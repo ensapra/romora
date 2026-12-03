@@ -174,11 +174,13 @@ export function pickFolder(): Promise<string | null> {
 const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
-const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null };
+const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };
+let biosSource = "romm";
 function folderList() {
   const sizes: Record<string, number> = {
     roms: games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0),
     saves: 1_200_000,
+    bios: 2_400_000,
     emulators: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "emulator").length * 61_000_000,
     recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "recomp").length * 61_000_000,
   };
@@ -262,6 +264,28 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "game_cover": {
       const i = games.findIndex((g) => g.id === args.id);
       return coverArt(games[i].name, i) as T;
+    }
+    case "bios_setup":
+      return { source: biosSource, folder: folderList().find((f) => f.place === "bios")!.path, romm_available: true } as T;
+    case "set_bios_source":
+      biosSource = args.source;
+      return undefined as T;
+    case "romm_sign_in_again":
+      await sleep(400);
+      return undefined as T;
+    case "setup_game": {
+      await sleep(1400);
+      // The preview has no PlayStation BIOS, so setting up a PlayStation game stops there.
+      const g = games.find((x) => x.id === args.id)!;
+      if (g.platform !== "psx") return null as T;
+      return {
+        emulator: "DuckStation",
+        system: "psx",
+        missing: [{ name: "PlayStation BIOS", files: ["scph5501.bin", "scph1001.bin", "scph7001.bin"], hint: "Any one of these, for US games" }],
+        folder: `${base}\bios\psx`,
+        sign_in: false,
+        message: "DuckStation needs a PlayStation BIOS to play this game. It isn't in your BIOS folder or on your RomM server.",
+      } as T;
     }
     case "cached_game_details":
       return null as T;

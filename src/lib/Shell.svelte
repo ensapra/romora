@@ -12,7 +12,8 @@
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
   import "./settingsSync.svelte";
-  import { askDownload, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
+  import BiosHelp from "./BiosHelp.svelte";
+  import { askDownload, dismissInstall, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
   import PlayTab from "./tabs/PlayTab.svelte";
   import LibraryTab from "./tabs/LibraryTab.svelte";
   import SavesTab from "./tabs/SavesTab.svelte";
@@ -235,7 +236,19 @@
   </main>
 </div>
 
-{#if searching}
+{#if lib.biosHelp}
+  {@const help = lib.biosHelp}
+  <BiosHelp
+    game={help.game}
+    missing={help.missing}
+    onRetry={async () => {
+      const still = await api.setupGame(help.gameId, lib.installs[help.gameId]?.choice ?? null);
+      if (!still) dismissInstall(help.gameId);
+      return still;
+    }}
+    onClose={() => (lib.biosHelp = null)}
+  />
+{:else if searching}
   <Search
     games={lib.games}
     items={storeItems}

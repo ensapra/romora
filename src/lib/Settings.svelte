@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
+  import { api, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
@@ -38,6 +38,17 @@
     { id: "ask", label: "Ask me", hint: "Leave both and ask in the Saves tab." },
   ];
   let policy = $state<ConflictPolicy>("keep_newest");
+  let biosSource = $state<BiosSource>("romm");
+  let biosRomm = $state(false);
+  async function setBiosSource(s: BiosSource) {
+    const before = biosSource;
+    biosSource = s;
+    try {
+      await api.setBiosSource(s);
+    } catch {
+      biosSource = before;
+    }
+  }
   let folderArtwork = $state(false);
   async function toggleFolderArtwork() {
     const on = !folderArtwork;
@@ -70,6 +81,8 @@
   }
 
   onMount(() => {
+    if (setup.can_pick_folder)
+      api.biosSetup().then((b) => ((biosSource = b.source), (biosRomm = b.romm_available))).catch(() => {});
     if (setup.source === "local") api.folderArtwork().then((on) => (folderArtwork = on)).catch(() => {});
     if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
@@ -95,8 +108,7 @@
     [
       { id: "appearance", label: "Appearance" },
       { id: "controller", label: "Controller" },
-      { id: "library", label: "Library" },
-      { id: "saves", label: "Saves" },
+      { id: "library", label: "Library and saves" },
       { id: "github", label: "GitHub" },
       { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
@@ -259,14 +271,6 @@
     {/if}
   
     </section>
-      {#if setup.source === "romm"}
-    <section>
-      <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} places={["roms", "recomps", "emulators"]} />
-    
-    </section>
-      {/if}
-    {:else if page === "saves"}
     <section>
       <h3>Saves</h3>
       {#if rommAvailable}
@@ -279,7 +283,7 @@
           </button>
         </div>
       {:else}
-        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server from Library › Switch library.</p>
+        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server with Switch library above.</p>
       {/if}
       {#if rommAvailable && saveTarget === "romm"}
         <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
@@ -294,8 +298,33 @@
       {/if}
     </section>
     <section>
-      <h3>Saves folder</h3>
-      <FolderList canPick={setup.can_pick_folder} places={["saves"]} />
+      <h3>BIOS</h3>
+      {#if setup.can_pick_folder}
+        <div class="segmented two" role="radiogroup" aria-label="Where BIOS files come from">
+          <button role="radio" aria-checked={biosSource === "romm"} class:on={biosSource === "romm"} onclick={() => setBiosSource("romm")}>
+            From RomM
+          </button>
+          <button role="radio" aria-checked={biosSource === "folder"} class:on={biosSource === "folder"} onclick={() => setBiosSource("folder")}>
+            Only my folder
+          </button>
+        </div>
+        <p class="muted small">
+          {biosSource === "romm"
+            ? biosRomm
+              ? "When a game needs a BIOS that isn't in the BIOS folder, Romora gets it from your RomM server's firmware."
+              : "Sign in to a RomM server (Saves above, or Switch library) so Romora can fetch BIOS files from it."
+            : "Romora only uses the BIOS folder, one folder per console. It tells you when one is missing."}
+        </p>
+      {:else}
+        <p class="muted small">On phones, each emulator app keeps its own BIOS files.</p>
+      {/if}
+    </section>
+    <section>
+      <h3>Storage</h3>
+      <FolderList
+        canPick={setup.can_pick_folder}
+        places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
+      />
     </section>
     {:else if page === "github"}
     <section>
