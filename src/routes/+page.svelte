@@ -7,6 +7,7 @@
   import Shell from "$lib/Shell.svelte";
   import Settings from "$lib/Settings.svelte";
   import { startInput } from "$lib/gamepad.svelte";
+  import { applyTheme } from "$lib/prefs.svelte";
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);
@@ -18,6 +19,7 @@
   }
 
   onMount(async () => {
+    applyTheme();
     startInput();
     await refreshSetup();
     if (inApp) update = await findUpdate();

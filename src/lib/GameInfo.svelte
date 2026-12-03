@@ -204,7 +204,7 @@
   .summary {
     margin: 0;
     line-height: 1.55;
-    color: #c9cdd6;
+    color: var(--text-2);
   }
   .clamped {
     display: -webkit-box;

@@ -149,7 +149,7 @@
   .desc {
     margin: 0;
     font-size: 0.88rem;
-    color: #c9cdd6;
+    color: var(--text-2);
     line-height: 1.45;
   }
   .for {

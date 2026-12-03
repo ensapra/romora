@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Game, type SetupState, type StoreItem } from "./api";
-  import logo from "./assets/logo.svg";
+  import Logo from "./Logo.svelte";
   import GameInfo from "./GameInfo.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
@@ -76,7 +76,7 @@
   <header>
     <nav class="tabs" aria-label="Sections">
       <button class="home" class:on={tab === "play"} aria-current={tab === "play" ? "page" : undefined} onclick={() => go("play")} title="Play" aria-label="Play">
-        <img class="mark" src={logo} alt="" />
+        <Logo class="mark" />
       </button>
       {#if pad.active}<Glyph action="prev" />{/if}
       {#each tabs.filter((t) => t.id !== "play") as t (t.id)}
@@ -150,7 +150,7 @@
     gap: 18px;
     margin-bottom: 26px;
   }
-  .mark {
+  .home :global(.mark) {
     height: 30px;
     display: block;
   }
@@ -252,7 +252,7 @@
       grid-template-columns: 1fr;
       gap: 12px;
     }
-    .mark {
+    .home :global(.mark) {
       height: 26px;
     }
     .search {

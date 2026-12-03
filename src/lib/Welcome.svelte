@@ -1,5 +1,5 @@
 <script lang="ts">
-  import logoFull from "./assets/logo-full.svg";
+  import Logo from "./Logo.svelte";
   import { api, pickFolder, type FolderScan, type ServerInfo } from "./api";
 
   import { onMount } from "svelte";
@@ -78,7 +78,7 @@
 
 <div class="welcome">
   <div class="panel">
-    <img class="logo" src={logoFull} alt="Romora" />
+    <Logo full class="logo" />
 
     {#if step === "choose"}
       <h1>Where are your games?</h1>
@@ -177,7 +177,7 @@
     flex-direction: column;
     gap: 14px;
   }
-  .logo {
+  :global(.logo) {
     height: 34px;
     align-self: flex-start;
     margin-bottom: 28px;

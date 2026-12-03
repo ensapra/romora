@@ -150,7 +150,7 @@
     background: #f5c542;
   }
   .other {
-    background: #3a404d;
+    background: var(--faint);
   }
   .apps.between {
     background: var(--surface);
@@ -173,7 +173,7 @@
   }
   h3 span {
     margin-left: 6px;
-    color: #4b5263;
+    color: var(--faint);
   }
   .small {
     padding: 6px 10px;

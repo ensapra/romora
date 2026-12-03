@@ -4,7 +4,7 @@
   import GameCard from "./GameCard.svelte";
   import { cancel } from "./cancel";
   import { downloadGame, lib, removeGame } from "./state.svelte";
-  import { artRatio, cardWidth, prefs } from "./prefs.svelte";
+  import { artRatio, prefs } from "./prefs.svelte";
 
   let {
     games,
@@ -25,18 +25,8 @@
   } = $props();
 
   let platform = $state("all");
-  let narrow = $state(false);
-
-  $effect(() => {
-    const mq = matchMedia("(max-width: 600px)");
-    narrow = mq.matches;
-    const on = () => (narrow = mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  });
-
   const style = $derived(
-    `--art-ratio: ${artRatio[prefs.artShape]}; --card-min: ${cardWidth(prefs.artSize, prefs.artShape, narrow)}px`,
+    `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
   );
 
   const platforms = $derived(
@@ -120,7 +110,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 150px), 1fr));
+    grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
     gap: 22px 18px;
   }
   @media (max-width: 600px) {
@@ -138,7 +128,7 @@
   }
   .section span {
     margin-left: 6px;
-    color: #4b5263;
+    color: var(--faint);
   }
   .grid + .section,
   :global(.between) + .section {

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { api, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { prefs, savePrefs, type ArtShape, type ArtSize, type ButtonLayout } from "./prefs.svelte";
+  import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
 
@@ -18,10 +18,9 @@
     { id: "square", label: "Square" },
     { id: "wide", label: "Wide" },
   ];
-  const sizes: { id: ArtSize; label: string }[] = [
-    { id: "small", label: "Small" },
-    { id: "medium", label: "Medium" },
-    { id: "large", label: "Large" },
+  const themes: { id: Theme; label: string }[] = [
+    { id: "dark", label: "Dark" },
+    { id: "light", label: "Light" },
   ];
 
   function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
@@ -68,6 +67,17 @@
   </header>
 
   <section>
+    <h3>Appearance</h3>
+    <div class="segmented two" role="radiogroup" aria-label="Theme">
+      {#each themes as t (t.id)}
+        <button role="radio" aria-checked={prefs.theme === t.id} class:on={prefs.theme === t.id} onclick={() => set("theme", t.id)}>
+          {t.label}
+        </button>
+      {/each}
+    </div>
+  </section>
+
+  <section>
     <h3>Controller</h3>
     <div class="row">
       <span>Connected</span>
@@ -99,14 +109,17 @@
         </button>
       {/each}
     </div>
-    <p class="muted small">Artwork size</p>
-    <div class="segmented three" role="radiogroup" aria-label="Artwork size">
-      {#each sizes as s (s.id)}
-        <button role="radio" aria-checked={prefs.artSize === s.id} class:on={prefs.artSize === s.id} onclick={() => set("artSize", s.id)}>
-          {s.label}
-        </button>
-      {/each}
-    </div>
+    <p class="muted small slider-label"><span>Games per row</span><strong>{prefs.perRow}</strong></p>
+    <input
+      class="slider"
+      type="range"
+      min="2"
+      max="10"
+      step="1"
+      aria-label="Games per row"
+      value={prefs.perRow}
+      oninput={(e) => set("perRow", Number(e.currentTarget.value))}
+    />
     <button class="toggle" role="switch" aria-checked={prefs.showName} onclick={() => set("showName", !prefs.showName)}>
       <span>Show game name</span><span class="knob" class:on={prefs.showName}></span>
     </button>
@@ -236,6 +249,21 @@
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .segmented.two {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+  }
+  .slider-label strong {
+    color: var(--text);
+  }
+  .slider {
+    width: 100%;
+    accent-color: var(--accent);
+    margin: 0 0 6px;
   }
   .segmented.three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
