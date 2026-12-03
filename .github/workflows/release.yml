@@ -4,7 +4,9 @@ name: Release
 #   1. pick the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
 #   2. create a draft release whose notes list the commits since the previous release
 #   3. build Windows, Linux and Android and upload them (desktop bundles are signed for the updater)
-#   4. publish the release, which makes the in-app updater offer it
+#   4. tidy the assets down to one file per platform, then publish, which makes the in-app updater offer it
+#
+# The updater's signatures live inside latest.json, so the separate .sig files are removed.
 #
 # Put [skip release] in a commit message to push without releasing.
 
@@ -79,8 +81,10 @@ jobs:
             echo "| Platform | File |"
             echo "| --- | --- |"
             echo "| Windows | \`Romora_${VERSION}_x64-setup.exe\` |"
-            echo "| Linux | \`.AppImage\`, \`.deb\` or \`.rpm\` |"
+            echo "| Linux | \`Romora_${VERSION}_amd64.AppImage\` |"
             echo "| Android | \`Romora_${VERSION}_android_arm64.apk\` |"
+            echo
+            echo "\`SHA256SUMS.txt\` lists checksums. \`latest.json\` is read by the in-app updater."
             echo
             echo "Already installed on desktop? Romora offers this update on its next start."
             if [ -n "$LAST" ]; then
@@ -182,6 +186,21 @@ jobs:
     needs: [prepare, desktop, android]
     runs-on: ubuntu-latest
     steps:
+      - name: Tidy assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ needs.prepare.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Signatures are embedded in latest.json; the .sig files are redundant.
+          for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name | select(endswith(".sig"))'); do
+            gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
+          done
+          mkdir dl && cd dl
+          gh release download "$TAG" -R "$REPO" -p '*.exe' -p '*.AppImage' -p '*.apk'
+          sha256sum * > ../SHA256SUMS.txt
+          cd .. && cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber -R "$REPO"
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
