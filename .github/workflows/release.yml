@@ -77,9 +77,8 @@ jobs:
       # Until a release keystore is set up, Android builds are debug-signed (installable by
       # sideloading, but each new build must replace the previous one by uninstalling first).
       - name: Build APK
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           npm run tauri android build -- --apk --target aarch64 --debug
       - name: Attach APK to the release
