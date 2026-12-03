@@ -1,0 +1,288 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { api, type Details, type Game } from "./api";
+  import { focusFirst, onAction } from "./gamepad.svelte";
+  import HintBar from "./HintBar.svelte";
+
+  let {
+    game,
+    cover,
+    downloading,
+    onClose,
+    onDownload,
+    onDelete,
+  }: {
+    game: Game;
+    cover: string | null;
+    downloading: boolean;
+    onClose: () => void;
+    onDownload: () => void;
+    onDelete: () => void;
+  } = $props();
+
+  let details = $state<Details | null>(null);
+  let error = $state("");
+  let expanded = $state(false);
+
+  onMount(() => {
+    api.gameDetails(game.id).then((d) => (details = d)).catch((e) => (error = String(e)));
+    const previous = document.activeElement as HTMLElement | null;
+    queueMicrotask(() => focusFirst("[data-primary]"));
+    const off = onAction((a) => {
+      if (a === "back" || a === "options") {
+        onClose();
+        return true;
+      }
+    });
+    return () => {
+      off();
+      previous?.focus({ preventScroll: true });
+    };
+  });
+
+  function played(minutes: number | null | undefined) {
+    if (minutes == null) return "—";
+    if (minutes < 60) return minutes === 0 ? "Not yet" : `${minutes} min`;
+    return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  }
+
+  function when(iso: string | null | undefined) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+    if (days <= 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 30) return `${days} days ago`;
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+</script>
+
+<div class="scrim" onclick={onClose} role="presentation"></div>
+<div class="panel" data-nav-scope role="dialog" aria-label={game.name}>
+  <div class="art">
+    {#if cover}<img src={cover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
+  </div>
+
+  <div class="body">
+    <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
+    <h2>{game.name}</h2>
+
+    {#if details?.rating != null || details?.genres?.length}
+      <div class="tags">
+        {#if details?.rating != null}
+          <span class="rating">★ {details.rating.toFixed(1)}</span>
+        {/if}
+        {#each details?.genres?.slice(0, 3) ?? [] as g}
+          <span class="tag">{g}</span>
+        {/each}
+      </div>
+    {/if}
+
+    {#if error}
+      <p class="error">{error}</p>
+    {:else if !details}
+      <div class="loading"><span></span><span></span><span></span></div>
+    {:else}
+      {#if details.summary}
+        <p class="summary" class:clamped={!expanded}>{details.summary}</p>
+        {#if details.summary.length > 260}
+          <button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
+        {/if}
+      {:else}
+        <p class="muted">No description on RomM.</p>
+      {/if}
+
+      <dl class="stats">
+        <div><dt>Played</dt><dd>{played(details.minutes_played)}</dd></div>
+        <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
+        <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
+      </dl>
+    {/if}
+
+    <div class="actions">
+      {#if downloading}
+        <button class="btn" data-primary disabled>Downloading...</button>
+      {:else if !game.downloaded}
+        <button class="btn primary" data-primary onclick={onDownload}>Download</button>
+      {:else}
+        <button class="btn primary" data-primary disabled title="Launching comes next">Play</button>
+        {#if game.deletable}
+          <button class="btn" onclick={onDelete}>Remove from device</button>
+        {/if}
+      {/if}
+      <button class="btn ghost" onclick={onClose}>Close</button>
+    </div>
+  </div>
+</div>
+
+<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
+
+<style>
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 7, 10, 0.72);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+    animation: fade 0.15s;
+  }
+  .panel {
+    position: fixed;
+    z-index: 11;
+    inset: 0;
+    margin: auto;
+    width: min(860px, calc(100% - 32px));
+    height: fit-content;
+    max-height: calc(100% - 48px);
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 28px;
+    padding: 28px;
+    background: var(--surface);
+    border-radius: 20px;
+    animation: rise 0.2s ease-out;
+  }
+  @media (max-width: 640px) {
+    .panel {
+      grid-template-columns: 1fr;
+    }
+    .art {
+      max-width: 180px;
+    }
+  }
+  .art {
+    aspect-ratio: 3 / 4;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface-2);
+    display: grid;
+    place-items: center;
+    font-size: 3rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .platform {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  h2 {
+    margin: -6px 0 0;
+    font-size: 1.8rem;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tag,
+  .rating {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .rating {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .summary {
+    margin: 0;
+    line-height: 1.55;
+    color: #c9cdd6;
+  }
+  .clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .more {
+    align-self: flex-start;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 6px 0 0;
+  }
+  .stats div {
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  dt {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  dd {
+    margin: 4px 0 0;
+    font-weight: 600;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .actions .ghost {
+    margin-left: auto;
+  }
+  .loading {
+    display: flex;
+    gap: 6px;
+    padding: 20px 0;
+  }
+  .loading span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: pulse 1s infinite;
+  }
+  .loading span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .loading span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.2;
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

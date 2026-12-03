@@ -98,7 +98,8 @@ jobs:
         run: |
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
             --title "Romora $VERSION" --notes-file notes.md
-          id=$(gh api "repos/${{ github.repository }}/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id" | head -1)
+          id=$(gh release view "v$VERSION" --json databaseId --jq .databaseId)
+          test -n "$id" || { echo "Could not read the draft release id"; exit 1; }
           echo "release_id=$id" >> "$GITHUB_OUTPUT"
 
   desktop:

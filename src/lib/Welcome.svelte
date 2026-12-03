@@ -2,6 +2,10 @@
   import logoFull from "./assets/logo-full.svg";
   import { api, pickFolder, type FolderScan, type ServerInfo } from "./api";
 
+  import { onMount } from "svelte";
+  import { focusFirst, onAction } from "./gamepad.svelte";
+  import HintBar from "./HintBar.svelte";
+
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
   type Step = "choose" | "romm-address" | "romm-signin" | "local-folder";
@@ -24,6 +28,19 @@
     error = "";
     step = next;
   }
+
+  onMount(() => {
+    focusFirst();
+    return onAction((a) => {
+      if (a !== "back" || busy) return;
+      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+      if (step === "romm-signin") go("romm-address");
+      else if (step !== "choose") go("choose");
+      else return;
+      queueMicrotask(() => focusFirst());
+      return true;
+    });
+  });
 
   async function run(task: () => Promise<void>) {
     busy = true;
@@ -144,6 +161,8 @@
     {/if}
   </div>
 </div>
+
+<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Back" }]} />
 
 <style>
   .welcome {

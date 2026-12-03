@@ -1,5 +1,37 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { api, type SetupState } from "./api";
+  import { focusFirst, onAction, pad } from "./gamepad.svelte";
+  import { prefs, savePrefs, type ButtonLayout } from "./prefs.svelte";
+  import Glyph from "./Glyph.svelte";
+  import HintBar from "./HintBar.svelte";
+
+  const layouts: { id: ButtonLayout; label: string }[] = [
+    { id: "auto", label: "Auto" },
+    { id: "xbox", label: "Xbox" },
+    { id: "playstation", label: "PlayStation" },
+    { id: "switch", label: "Switch" },
+  ];
+
+  function setLayout(id: ButtonLayout) {
+    prefs.buttonLayout = id;
+    savePrefs();
+  }
+
+  onMount(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    queueMicrotask(() => focusFirst());
+    const off = onAction((a) => {
+      if (a === "back" || a === "menu") {
+        onClose();
+        return true;
+      }
+    });
+    return () => {
+      off();
+      previous?.focus({ preventScroll: true });
+    };
+  });
 
   let { setup, onClose, onChangeSource }: { setup: SetupState; onClose: () => void; onChangeSource: () => void } =
     $props();
@@ -12,14 +44,34 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && onClose()} />
-
 <div class="scrim" onclick={onClose} role="presentation"></div>
-<aside class="sheet" aria-label="Settings">
+<aside class="sheet" aria-label="Settings" data-nav-scope>
   <header>
     <h2>Settings</h2>
     <button class="btn ghost" onclick={onClose}>Done</button>
   </header>
+
+  <section>
+    <h3>Controller</h3>
+    <div class="row">
+      <span>Connected</span>
+      <span class="muted name">{pad.name || "None detected"}</span>
+    </div>
+    <p class="muted small">Button icons</p>
+    <div class="segmented" role="radiogroup" aria-label="Button icons">
+      {#each layouts as l (l.id)}
+        <button role="radio" aria-checked={prefs.buttonLayout === l.id} class:on={prefs.buttonLayout === l.id} onclick={() => setLayout(l.id)}>
+          {l.label}
+        </button>
+      {/each}
+    </div>
+    <div class="preview-glyphs">
+      <span><Glyph action="confirm" /> Select</span>
+      <span><Glyph action="back" /> Back</span>
+      <span><Glyph action="options" /> Info</span>
+      <span><Glyph action="menu" /> Settings</span>
+    </div>
+  </section>
 
   <section>
     <h3>Library</h3>
@@ -59,14 +111,18 @@
   </section>
 </aside>
 
+<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
+
 <style>
   .scrim {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.5);
     animation: fade 0.15s;
+    z-index: 10;
   }
   .sheet {
+    z-index: 11;
     position: fixed;
     top: 0;
     right: 0;
@@ -116,6 +172,45 @@
     white-space: nowrap;
     direction: rtl;
     text-align: left;
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface);
+    border-radius: 12px;
+  }
+  .segmented button {
+    border: 0;
+    background: transparent;
+    border-radius: 9px;
+    padding: 9px 4px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .segmented button.on {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .preview-glyphs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 4px 2px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .preview-glyphs span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
   }
   .small {
     font-size: 0.88rem;

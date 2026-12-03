@@ -8,6 +8,7 @@
     onDownload,
     onCancel,
     onDelete,
+    onInfo,
   }: {
     game: Game;
     /** 0..1 while downloading, undefined otherwise. */
@@ -15,6 +16,7 @@
     onDownload: () => void;
     onCancel: () => void;
     onDelete: () => void;
+    onInfo: (cover: string | null) => void;
   } = $props();
 
   let el: HTMLElement;
@@ -26,6 +28,13 @@
   const C = 2 * Math.PI * R;
 
   // Load covers only when the card scrolls into view.
+  // The controller's options button (Triangle, Y, X) opens the info panel.
+  onMount(() => {
+    const info = () => onInfo(cover);
+    el.addEventListener("romora-options", info);
+    return () => el.removeEventListener("romora-options", info);
+  });
+
   onMount(() => {
     cover = imageSrc(game.cover);
     if (cover || !game.has_cover) return;
@@ -41,6 +50,7 @@
   function primary() {
     if (downloading) onCancel();
     else if (!game.downloaded) onDownload();
+    else onInfo(cover);
   }
 
   function sizeLabel(bytes: number) {
@@ -52,7 +62,9 @@
 <div class="card" class:missing={!game.downloaded} bind:this={el}>
   <button
     class="art"
+    data-card
     onclick={primary}
+    oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
     title={downloading ? "Cancel download" : game.downloaded ? game.name : `Download ${game.name}`}
   >
     {#if cover}
@@ -85,6 +97,9 @@
       <span class="name" title={game.name}>{game.name}</span>
       <span class="platform">{game.platform_name}</span>
     </div>
+    <button class="mini icon" onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+    </button>
     {#if game.downloaded && game.deletable}
       {#if confirmDelete}
         <button class="mini danger" onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>

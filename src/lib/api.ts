@@ -25,6 +25,17 @@ export type Game = {
   deletable: boolean;
 };
 
+export type Details = {
+  summary: string | null;
+  rating: number | null;
+  genres: string[];
+  release_year: number | null;
+  last_played: string | null;
+  minutes_played: number | null;
+  latest_save: string | null;
+  latest_save_name: string | null;
+};
+
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
 export type Progress = { id: string; received: number; total: number };
@@ -44,6 +55,7 @@ export const api = {
   resetSetup: () => call<void>("reset_setup"),
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
+  gameDetails: (id: string) => call<Details>("game_details", { id }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   deleteLocal: (id: string) => call<void>("delete_local", { id }),

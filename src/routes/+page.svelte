@@ -6,6 +6,7 @@
   import Welcome from "$lib/Welcome.svelte";
   import Library from "$lib/Library.svelte";
   import Settings from "$lib/Settings.svelte";
+  import { startInput } from "$lib/gamepad.svelte";
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);
@@ -17,6 +18,7 @@
   }
 
   onMount(async () => {
+    startInput();
     await refreshSetup();
     if (inApp) update = await findUpdate();
   });

@@ -122,6 +122,24 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const i = games.findIndex((g) => g.id === args.id);
       return coverArt(games[i].name, i) as T;
     }
+    case "game_details": {
+      const i = games.findIndex((g) => g.id === args.id);
+      const played = [0, 754, 95, 0, 1312, 48, 0, 2210, 12, 0, 380, 64][i];
+      const day = 86_400_000;
+      return {
+        summary:
+          `${games[i].name} is sample data for this preview. A real game shows its description from RomM here: ` +
+          "the story, what kind of game it is and what makes it worth playing. Long descriptions are cut to a few " +
+          "lines, with a button to read the rest, so the panel stays calm and quick to scan with a controller.",
+        rating: [8.7, 9.1, 7.4, 8.2, 6.9, 9.4, 7.8, 8.8, 6.5, 7.1, 8.0, 7.6][i],
+        genres: [["Platformer", "Adventure"], ["RPG"], ["Racing"], ["Action", "Puzzle"]][i % 4],
+        release_year: 1992 + i,
+        last_played: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
+        minutes_played: played,
+        latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
+        latest_save_name: played ? `${games[i].name}.srm` : null,
+      } as T;
+    }
     case "download_game": {
       const g = games.find((x) => x.id === args.id)!;
       let received = 0;

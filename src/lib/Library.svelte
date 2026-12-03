@@ -3,6 +3,9 @@
   import { api, onFinished, onProgress, type Game, type SetupState } from "./api";
   import GameCard from "./GameCard.svelte";
   import logo from "./assets/logo.svg";
+  import GameInfo from "./GameInfo.svelte";
+  import HintBar from "./HintBar.svelte";
+  import { focusFirst, onAction, pad } from "./gamepad.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
 
@@ -14,6 +17,8 @@
   /** Download progress 0..1 by game id, only while downloading. */
   let progress = $state<Record<string, number>>({});
   let notice = $state("");
+  let info = $state<{ id: string; cover: string | null } | null>(null);
+  const infoGame = $derived(info ? games.find((g) => g.id === info!.id) : undefined);
 
   const platforms = $derived(
     [...new Map(games.map((g) => [g.platform, g.platform_name])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
@@ -62,8 +67,30 @@
     }
   }
 
+  function cyclePlatform(step: number) {
+    const order = ["all", ...platforms.map(([slug]) => slug)];
+    const i = order.indexOf(platform);
+    platform = order[(i + step + order.length) % order.length];
+  }
+
   onMount(() => {
-    load();
+    load().then(() => pad.active && focusFirst("[data-card]"));
+    const offAction = onAction((a) => {
+      if (a === "menu") {
+        onOpenSettings();
+        return true;
+      }
+      if (a === "prev" || a === "next") {
+        cyclePlatform(a === "prev" ? -1 : 1);
+        queueMicrotask(() => focusFirst("[data-card]"));
+        return true;
+      }
+      if (a === "back" && document.activeElement instanceof HTMLInputElement) {
+        document.activeElement.blur();
+        focusFirst("[data-card]");
+        return true;
+      }
+    });
     const offProgress = onProgress((p) => {
       progress[p.id] = p.total > 0 ? p.received / p.total : 0;
     });
@@ -76,6 +103,7 @@
       }
     });
     return () => {
+      offAction();
       offProgress();
       offFinished();
     };
@@ -134,16 +162,40 @@
           onDownload={() => download(g)}
           onCancel={() => api.cancelDownload(g.id)}
           onDelete={() => remove(g)}
+          onInfo={(cover) => (info = { id: g.id, cover })}
         />
       {/each}
     </div>
-    <footer class="muted">
+    <footer class="muted" class:padded={pad.active}>
       {games.length} games{setup.source === "romm" ? ` · ${onDevice} on this device` : ""}
     </footer>
   {/if}
 </div>
 
+{#if info && infoGame}
+  <GameInfo
+    game={infoGame}
+    cover={info.cover}
+    downloading={progress[infoGame.id] !== undefined}
+    onClose={() => (info = null)}
+    onDownload={() => (download(infoGame), (info = null))}
+    onDelete={() => (remove(infoGame), (info = null))}
+  />
+{:else}
+  <HintBar
+    hints={[
+      { action: "confirm", label: "Select" },
+      { action: "options", label: "Info" },
+      { action: "prev", label: "Console" },
+      { action: "menu", label: "Settings" },
+    ]}
+  />
+{/if}
+
 <style>
+  .padded {
+    margin-bottom: 48px;
+  }
   .library {
     max-width: 1320px;
     margin: 0 auto;
