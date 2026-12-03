@@ -281,6 +281,7 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
 async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, Failure> {
     let lib = app.state::<Library>();
     let emulators = lib.folder(crate::storage::Place::Emulators);
+    let ra_login = app.state::<crate::achievements::Achievements>().emulator_login();
     let l = autosetup::Launch {
         manifest: m,
         platform: catalog::current_platform(),
@@ -290,6 +291,7 @@ async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, 
         rom: &game.path,
         saves: &game.save_dir,
         emulators: &emulators,
+        achievements: ra_login.as_ref(),
     };
     let missing = autosetup::missing_bios(&l);
     if !missing.is_empty() {
@@ -329,6 +331,9 @@ async fn finish(app: &AppHandle, game: &GameFile, m: &Manifest, emulator_saves: 
     }
     if let Err(e) = saves::sync_game(app, &game.id).await {
         notes.push(format!("Saves were not synced: {e}"));
+    }
+    if let Some(note) = crate::achievements::session_note(app, &game.id, ended - seconds as i64).await {
+        notes.push(note);
     }
     launcher.running().take();
     emit(app, &game.id, Stage::Finished, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));

@@ -87,6 +87,22 @@ pub struct Setup {
     /// Written only when missing, so the player's own changes stay.
     #[serde(default)]
     pub defaults: toml::Table,
+    /// RetroAchievements sign-in, written while the player is signed in.
+    #[serde(default)]
+    pub achievements: Option<AchievementsSetup>,
+}
+
+/// How an emulator learns the player's RetroAchievements sign-in. Values may use the
+/// `{ra.*}` placeholders on top of the usual ones.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AchievementsSetup {
+    /// Written before every game while signed in, like `[setup.always]`.
+    #[serde(default)]
+    pub values: toml::Table,
+    /// A file holding only the login token, for emulators that keep it outside their config
+    /// (PPSSPP).
+    #[serde(default)]
+    pub token_file: Option<String>,
 }
 
 /// A BIOS or firmware file an emulator needs for a console.

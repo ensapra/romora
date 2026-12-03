@@ -250,8 +250,9 @@ impl RomSource for FolderSource {
         let entry = self.entry(id)?;
         let path = Self::launch_path(&entry);
         // When saves sync with RomM, a folder game shares its RomM twin's save folder.
-        let save_dir = match romm_twin(lib, &entry).await {
-            Some(rom) => crate::saves::game_dir(&lib.folder(Place::Saves), &rom),
+        let twin = romm_twin(lib, &entry).await;
+        let save_dir = match &twin {
+            Some(rom) => crate::saves::game_dir(&lib.folder(Place::Saves), rom),
             None => local_save_dir(&lib.folder(Place::Saves), &entry),
         };
         Ok(GameFile {
@@ -262,6 +263,7 @@ impl RomSource for FolderSource {
             downloaded: path.is_file(),
             save_dir,
             path,
+            ra_id: twin.and_then(|r| r.ra_id()),
         })
     }
 
@@ -425,6 +427,7 @@ mod tests {
             path_cover_large: None,
             has_multiple_files: false,
             sha1_hash: None,
+            ra_id: None,
         }
     }
 

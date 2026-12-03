@@ -167,3 +167,31 @@ to set it up.
 
 See [`catalog/recomps/zelda64recomp.toml`](../catalog/recomps/zelda64recomp.toml) and
 [`catalog/emulators/rpcs3.toml`](../catalog/emulators/rpcs3.toml) (one repo per platform).
+
+### `[setup.achievements]`: RetroAchievements sign-in (optional)
+
+When the player signs in to RetroAchievements in Romora (Settings › Achievements, with their
+password once), these values are written before every game, like `always`. When they are not
+signed in, nothing here is written or removed.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `values` | no | Nested table of values, like `always` |
+| `token_file` | no | A file that holds only the login token, for emulators that keep it outside their config, e.g. `{config_dir}/ppsspp_retroachievements.dat` |
+
+Besides the placeholders above (and `{config_dir}`, the config file's folder), these may use:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `{ra.user}` | The RetroAchievements user name |
+| `{ra.token}` | The login token, as emulators keep it after signing in. Never the password |
+| `{ra.token_duckstation}` | The token sealed the way DuckStation stores it |
+| `{ra.login_time}` | Unix seconds of the sign-in |
+
+```toml
+[setup.achievements.values.Achievements]
+Enabled = true
+Username = "{ra.user}"
+Token = "{ra.token}"
+LoginTimestamp = "{ra.login_time}"
+```

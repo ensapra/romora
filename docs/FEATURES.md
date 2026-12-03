@@ -55,7 +55,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
-| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
+| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
 
@@ -104,6 +104,17 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Fullscreen and no first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
 | Set up so far | 🟡 | — | DuckStation, PCSX2, mGBA, PPSSPP (Windows, no save sync: its saves are folders), xemu (BIOS, flash and disk image; saves live on the disk image). Others start with their own defaults. Needs a check on real hardware |
 | Android: ROM handed to emulator apps as a `content://` link | 🟡 | unit (intent) | Romora's FileProvider shares only the one ROM, with read and write access, so ROMs can stay in Romora's folders. Azahar and Flycast have launch details. Needs a device check |
+
+## RetroAchievements
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Optional RetroAchievements sign-in in Settings › Achievements (user name + web API key, checked against the profile) | ✅ | preview | Kept in its own file in the app's config folder (owner-only on Linux and Android), never in the synced settings or the gist. Sign out forgets it |
+| Emulators signed in for the player before each game (catalog `[setup.achievements]`) | 🟡 | unit | Needs the password once: it is swapped for RetroAchievements' login token and not kept. DuckStation (token sealed the way it stores it), PCSX2 and PPSSPP (Windows). Others in the catalog have no RetroAchievements support or no auto-setup yet. Needs a check on real hardware |
+| Game matched to its achievement set | ✅ | unit (hashes, titles, console list) | RomM's own match (`ra_id`) first, then the ROM's RetroAchievements hash (cartridge consoles: headers dropped, N64 byte order fixed, zips read), then the title. Disc consoles match by title for now. Console lists are cached for a week |
+| Progress and recent unlocks in the game info panel, full list on demand, link to the game's page | ✅ | unit (parsing), preview | Points, hardcore unlocks, Mastered/Beaten award |
+| After playing: "Achievement unlocked" note for what was earned in the session | ✅ | unit | Shown when the game closes, from the Web API |
+| Hardcore mode setting, leaderboards | ⬜ | — | Emulators keep their own defaults (PPSSPP starts in hardcore) |
 
 ## Saves
 
