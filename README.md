@@ -1,4 +1,4 @@
-﻿<p align="center"><img src="docs/brand/banner.svg" alt="Romora" width="100%"></p>
+<p align="center"><img src="docs/brand/banner.svg" alt="Romora" width="100%"></p>
 
 <p align="center">
   <a href="https://github.com/ensapra/romora/releases/latest"><b>Download</b></a> ·
@@ -66,6 +66,21 @@ npm run tauri android init   # once, to generate the Android project
 npm run tauri android dev    # Android device or emulator
 npm run tauri build          # release build for the current OS
 ```
+
+## Releasing
+
+```sh
+npm run release -- 0.2.0
+```
+
+This bumps the version, tags `v0.2.0` and pushes. The Release workflow then builds the
+Windows and Linux installers and an Android APK and publishes them as a GitHub release.
+Installed copies of Romora on desktop see the new version on their next start and offer
+"Update and restart". Versions with a dash (`0.2.0-beta.1`) are published as pre-releases.
+
+Update bundles are signed. The workflow needs two repository secrets:
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public
+key is in `src-tauri/tauri.conf.json`.
 
 ## License
 

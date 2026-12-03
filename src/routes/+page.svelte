@@ -1,156 +1,156 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import type { Update } from "@tauri-apps/plugin-updater";
+  import { findUpdate, installAndRestart } from "$lib/updater";
 
-  let name = $state("");
-  let greetMsg = $state("");
+  type Entry = { id: string; name: string; kind: "recomp" | "emulator"; description?: string };
 
-  async function greet(event: Event) {
-    event.preventDefault();
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsg = await invoke("greet", { name });
+  let entries = $state<Entry[]>([]);
+  let query = $state("");
+  let update = $state<Update | null>(null);
+  let updating = $state(false);
+
+  const shown = $derived(
+    entries.filter((e) => e.name.toLowerCase().includes(query.trim().toLowerCase())),
+  );
+
+  onMount(async () => {
+    entries = await invoke<Entry[]>("list_catalog").catch(() => []);
+    update = await findUpdate();
+  });
+
+  async function applyUpdate() {
+    if (!update) return;
+    updating = true;
+    await installAndRestart(update).catch(() => (updating = false));
   }
 </script>
 
-<main class="container">
-  <h1>Welcome to Tauri + Svelte</h1>
+<main>
+  {#if update}
+    <div class="update">
+      <span>Romora {update.version} is available</span>
+      <button onclick={applyUpdate} disabled={updating}>
+        {updating ? "Updating…" : "Update and restart"}
+      </button>
+    </div>
+  {/if}
 
-  <div class="row">
-    <a href="https://vite.dev" target="_blank">
-      <img src="/vite.svg" class="logo vite" alt="Vite Logo" />
-    </a>
-    <a href="https://tauri.app" target="_blank">
-      <img src="/tauri.svg" class="logo tauri" alt="Tauri Logo" />
-    </a>
-    <a href="https://svelte.dev" target="_blank">
-      <img src="/svelte.svg" class="logo svelte-kit" alt="SvelteKit Logo" />
-    </a>
-  </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
+  <header>
+    <img src="/favicon.png" alt="" width="28" height="28" />
+    <input
+      type="search"
+      placeholder="Search games, recomps and emulators"
+      bind:value={query}
+    />
+  </header>
 
-  <form class="row" onsubmit={greet}>
-    <input id="greet-input" placeholder="Enter a name..." bind:value={name} />
-    <button type="submit">Greet</button>
-  </form>
-  <p>{greetMsg}</p>
+  <ul>
+    {#each shown as e (e.id)}
+      <li>
+        <button class="card">
+          <span class="name">{e.name}</span>
+          <span class="kind">{e.kind}</span>
+        </button>
+      </li>
+    {:else}
+      <li class="empty">Nothing here yet.</li>
+    {/each}
+  </ul>
 </main>
 
 <style>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.svelte-kit:hover {
-  filter: drop-shadow(0 0 2em #ff3e00);
-}
-
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+  :global(:root) {
+    --bg: #0b0d12;
+    --surface: #151922;
+    --text: #e8eaf0;
+    --muted: #8a90a2;
+    --accent: #6d5cf5;
+    color-scheme: dark;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
   }
-
-  a:hover {
-    color: #24c8db;
+  :global(body) {
+    margin: 0;
   }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 32px 24px;
   }
-  button:active {
-    background-color: #0f0f0f69;
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
   }
-}
-
+  input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font: inherit;
+    color: inherit;
+    outline: none;
+  }
+  input:focus {
+    border-color: var(--accent);
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    width: 100%;
+    text-align: left;
+    background: var(--surface);
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 18px;
+    color: inherit;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .card:hover,
+  .card:focus-visible {
+    border-color: var(--accent);
+    outline: none;
+  }
+  .name {
+    font-weight: 600;
+  }
+  .kind,
+  .empty {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-transform: capitalize;
+  }
+  .update {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+  }
+  .update button {
+    background: var(--accent);
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font: inherit;
+    cursor: pointer;
+  }
 </style>
