@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { Game, SetupState } from "./api";
+import type { Game, Installed, SetupState, StoreItem } from "./api";
 
 type Listener = (payload: any) => void;
 const listeners: Record<string, Set<Listener>> = {};
@@ -80,6 +80,8 @@ function setup(): SetupState {
   } catch {
     saved = memory;
   }
+  // `?demo` skips the welcome screen, for screenshots.
+  if (!saved && location.search.includes("demo")) saved = { source: "romm", url: "https://romm.example.com", username: "player" };
   return {
     source: saved?.source ?? null,
     romm_url: saved?.url ?? null,
@@ -91,6 +93,22 @@ function setup(): SetupState {
 }
 
 const active = new Map<string, number>();
+const installedApps = new Map<string, Installed>([["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }]]);
+
+const storeItems: StoreItem[] = [
+  { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
+  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
+  { id: "starship", name: "Starship", kind: "recomp", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
+  { id: "banjorecomp", name: "Banjo: Recompiled", kind: "recomp", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
+  { id: "unleashedrecomp", name: "Unleashed Recompiled", kind: "recomp", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
+  { id: "duckstation", name: "DuckStation", kind: "emulator", description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [] },
+  { id: "pcsx2", name: "PCSX2", kind: "emulator", description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [] },
+  { id: "mgba", name: "mGBA", kind: "emulator", description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
+  { id: "melonds", name: "melonDS", kind: "emulator", description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [] },
+  { id: "ppsspp", name: "PPSSPP", kind: "emulator", description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [] },
+  { id: "cemu", name: "Cemu", kind: "emulator", description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [] },
+  { id: "ares", name: "ares", kind: "emulator", description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
+];
 
 export function pickFolder(): Promise<string | null> {
   return Promise.resolve("D:\\Games\\ROMs");
@@ -140,6 +158,45 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         latest_save_name: played ? `${games[i].name}.srm` : null,
       } as T;
     }
+    case "list_saves": {
+      const hour = 3_600_000;
+      return games
+        .map((g, i) => ({ g, i }))
+        .filter(({ i }) => [1, 2, 4, 7, 10].includes(i))
+        .map(({ g, i }, n) => ({
+          game_id: g.id,
+          game: g.name,
+          platform: g.platform_name,
+          file_name: `${g.name}.srm`,
+          emulator: ["mgba", "ares", "snes9x", "duckstation", "duckstation"][n],
+          size: 32_768 * (n + 1),
+          updated_at: new Date(Date.now() - (n * 30 + 2) * hour - i * 1000).toISOString(),
+        })) as T;
+    }
+    case "store_items":
+      return storeItems as T;
+    case "resolve_download":
+      return { version: "v1.2.2", file: `${args.id}-windows.zip`, url: "", size: 48_000_000 } as T;
+    case "installed_apps":
+      return [...installedApps.values()] as T;
+    case "install_app": {
+      const id = `app:${args.id}`;
+      let received = 0;
+      const total = 48_000_000;
+      const timer = window.setInterval(() => {
+        received = Math.min(total, received + total / 25);
+        emit("download-progress", { id, received, total });
+        if (received >= total) {
+          clearInterval(timer);
+          installedApps.set(args.id, { id: args.id, version: "v1.2.2", file: "", path: "" });
+          emit("download-finished", { id, error: null, cancelled: false });
+        }
+      }, 160);
+      return undefined as T;
+    }
+    case "uninstall_app":
+      installedApps.delete(args.id);
+      return undefined as T;
     case "download_game": {
       const g = games.find((x) => x.id === args.id)!;
       let received = 0;

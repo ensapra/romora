@@ -36,6 +36,29 @@ export type Details = {
   latest_save_name: string | null;
 };
 
+export type SaveEntry = {
+  game_id: string;
+  game: string;
+  platform: string;
+  file_name: string;
+  emulator: string | null;
+  size: number;
+  updated_at: string;
+};
+
+export type StoreItem = {
+  id: string;
+  name: string;
+  kind: "recomp" | "emulator";
+  description: string | null;
+  homepage: string | null;
+  systems: string[];
+  games: { platform: string; title: string }[];
+};
+
+export type Installed = { id: string; version: string; file: string; path: string };
+export type Download = { version: string; file: string; url: string; size: number };
+
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
 export type Progress = { id: string; received: number; total: number };
@@ -56,6 +79,12 @@ export const api = {
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
+  listSaves: () => call<SaveEntry[]>("list_saves"),
+  storeItems: () => call<StoreItem[]>("store_items"),
+  resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
+  installedApps: () => call<Installed[]>("installed_apps"),
+  installApp: (id: string) => call<void>("install_app", { id }),
+  uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   deleteLocal: (id: string) => call<void>("delete_local", { id }),

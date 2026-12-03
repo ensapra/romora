@@ -4,7 +4,7 @@
   import { api, inApp, type SetupState } from "$lib/api";
   import { findUpdate, installAndRestart } from "$lib/updater";
   import Welcome from "$lib/Welcome.svelte";
-  import Library from "$lib/Library.svelte";
+  import Shell from "$lib/Shell.svelte";
   import Settings from "$lib/Settings.svelte";
   import { startInput } from "$lib/gamepad.svelte";
 
@@ -46,7 +46,7 @@
 {#if setup && !setup.source}
   <Welcome canPickFolder={setup.can_pick_folder} onDone={refreshSetup} />
 {:else if setup}
-  <Library {setup} onOpenSettings={() => (settingsOpen = true)} />
+  <Shell {setup} onOpenSettings={() => (settingsOpen = true)} />
   {#if settingsOpen}
     <Settings
       {setup}
