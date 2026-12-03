@@ -49,14 +49,17 @@ user data folder) and `{rom_name}` (ROM file name without extension).
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
 | `path` | yes | Folder or file glob holding the saves |
 
-## Recomp-only fields
+## Recomp-only fields: `[[games]]`
 
-Most recomps need a ROM you own to extract assets from.
+Each recomp lists the game (or games) it is a port of. Romora uses this to show the recomp
+on that game's page next to the emulators that can run it, and to pick the player's ROM
+to set it up.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `requires_rom.platform` | yes | RomM platform slug, e.g. `n64` |
-| `requires_rom.sha1` | no | Accepted ROM hashes. Romora picks a matching ROM from your library |
+| `platform` | yes | RomM platform slug, e.g. `n64` |
+| `title` | yes | Game title. Matched ignoring case and punctuation |
+| `sha1` | no | Accepted ROM hashes. When given, only matching ROMs qualify |
 
 ## Emulator-only fields
 

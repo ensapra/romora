@@ -1,0 +1,168 @@
+//! Recomp and emulator manifests from `catalog/`. See `docs/catalog-format.md`.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Recomp,
+    Emulator,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Source {
+    /// `owner/repo` on GitHub.
+    pub github: String,
+    #[serde(default)]
+    pub prerelease: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Build {
+    pub platform: String,
+    pub asset: String,
+    pub executable: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaveLocation {
+    pub platform: String,
+    pub path: String,
+}
+
+/// A game a recomp is built from. The player's ROM of this game is used to set it up.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GameRef {
+    /// RomM platform slug, e.g. `n64`.
+    pub platform: String,
+    pub title: String,
+    /// Accepted ROM hashes (lowercase hex). Empty means any ROM of this title.
+    #[serde(default)]
+    pub sha1: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Manifest {
+    pub id: String,
+    pub name: String,
+    pub kind: Kind,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub homepage: Option<String>,
+    #[serde(default)]
+    pub license: Option<String>,
+    pub source: Source,
+    #[serde(default)]
+    pub builds: Vec<Build>,
+    #[serde(default)]
+    pub saves: Vec<SaveLocation>,
+    /// Recomps: the games this recomp is a port of.
+    #[serde(default)]
+    pub games: Vec<GameRef>,
+    /// Emulators: RomM platform slugs this emulator runs.
+    #[serde(default)]
+    pub systems: Vec<String>,
+}
+
+impl Manifest {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let m: Manifest = toml::from_str(text).map_err(|e| e.to_string())?;
+        m.validate()?;
+        Ok(m)
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        let id_ok = !self.id.is_empty()
+            && self
+                .id
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if !id_ok {
+            return Err(format!("invalid id `{}`: use lowercase letters, digits and `-`", self.id));
+        }
+        if !self.source.github.contains('/') {
+            return Err(format!("{}: source.github must be `owner/repo`", self.id));
+        }
+        match self.kind {
+            Kind::Recomp if self.games.is_empty() => {
+                Err(format!("{}: a recomp must list at least one [[games]] entry", self.id))
+            }
+            Kind::Emulator if self.systems.is_empty() => {
+                Err(format!("{}: an emulator must list its systems", self.id))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The build for a platform id such as `windows-x86_64` or `android`.
+    pub fn build_for(&self, platform: &str) -> Option<&Build> {
+        self.builds.iter().find(|b| b.platform == platform)
+    }
+}
+
+/// Manifests shipped inside the app. A remote, updatable catalog comes later.
+pub fn bundled() -> Vec<Manifest> {
+    const FILES: &[&str] = &[
+        include_str!("../../catalog/recomps/zelda64recomp.toml"),
+        include_str!("../../catalog/emulators/duckstation.toml"),
+    ];
+    FILES
+        .iter()
+        .map(|t| Manifest::parse(t).expect("bundled catalog entry is valid"))
+        .collect()
+}
+
+/// Platform id of the running build, as used in `[[builds]]`.
+pub fn current_platform() -> &'static str {
+    if cfg!(target_os = "android") {
+        "android"
+    } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        "windows-x86_64"
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        "linux-x86_64"
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        "linux-aarch64"
+    } else {
+        "unsupported"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_catalog_parses() {
+        let all = bundled();
+        assert!(all.iter().any(|m| m.kind == Kind::Recomp));
+        assert!(all.iter().any(|m| m.kind == Kind::Emulator));
+    }
+
+    #[test]
+    fn rejects_recomp_without_games() {
+        let text = r#"
+            id = "x"
+            name = "X"
+            kind = "recomp"
+            [source]
+            github = "a/b"
+        "#;
+        assert!(Manifest::parse(text).is_err());
+    }
+
+    #[test]
+    fn rejects_bad_id() {
+        let text = r#"
+            id = "Bad Id"
+            name = "X"
+            kind = "emulator"
+            systems = ["psx"]
+            [source]
+            github = "a/b"
+        "#;
+        assert!(Manifest::parse(text).is_err());
+    }
+}

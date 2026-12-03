@@ -8,8 +8,9 @@ license = "GPL-3.0-only"
 [source]
 github = "Zelda64Recomp/Zelda64Recomp"
 
-[requires_rom]
+[[games]]
 platform = "n64"
+title = "The Legend of Zelda: Majora's Mask"
 
 [[builds]]
 platform = "windows-x86_64"
