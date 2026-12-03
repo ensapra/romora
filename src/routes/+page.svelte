@@ -32,7 +32,7 @@
     <div class="update">
       <span>Romora {update.version} is available</span>
       <button onclick={applyUpdate} disabled={updating}>
-        {updating ? "Updating???" : "Update and restart"}
+        {updating ? "Updating..." : "Update and restart"}
       </button>
     </div>
   {/if}
