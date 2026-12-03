@@ -1,5 +1,5 @@
 // App-wide state shared by the tabs: the game list, downloads in flight and installed apps.
-import { api, onFinished, onProgress, type Game, type Installed } from "./api";
+import { api, onFinished, onGameStatus, onProgress, type Game, type GameStatus, type Installed } from "./api";
 
 export const lib = $state({
   games: [] as Game[],
@@ -9,6 +9,10 @@ export const lib = $state({
   progress: {} as Record<string, number>,
   apps: [] as Installed[],
   notice: "",
+  /** A game waiting for the player to pick how to play it before it downloads. */
+  picking: null as Game | null,
+  /** The game being prepared or played, and where it is. */
+  playing: null as GameStatus | null,
 });
 
 export async function loadGames(refresh = false) {
@@ -38,6 +42,53 @@ export async function downloadGame(g: Game) {
   } catch (e) {
     delete lib.progress[g.id];
     lib.notice = `Could not download ${g.name}: ${e}`;
+  }
+}
+
+/** Download asks first which recomp or emulator to set up with the game. */
+export function askDownload(g: Game) {
+  lib.picking = g;
+}
+
+/** Downloads the game and installs the chosen way to play it, in the background. */
+export async function prepareGame(g: Game, option: string | null) {
+  lib.picking = null;
+  if (!g.downloaded) lib.progress[g.id] = 0;
+  if (option && !lib.apps.some((a) => a.id === option)) lib.progress[`app:${option}`] = 0;
+  try {
+    await api.prepareGame(g.id, option);
+  } catch (e) {
+    delete lib.progress[g.id];
+    if (option) delete lib.progress[`app:${option}`];
+    lib.notice = `Could not download ${g.name}: ${e}`;
+  }
+}
+
+export async function playGame(g: Game) {
+  if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
+    lib.notice = "A game is already running.";
+    return;
+  }
+  lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
+  try {
+    await api.playGame(g.id);
+  } catch (e) {
+    lib.playing = null;
+    lib.notice = `Could not play ${g.name}: ${e}`;
+  }
+}
+
+function onStatus(s: GameStatus) {
+  const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
+  lib.playing = s;
+  if (s.stage === "failed") {
+    lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
+    lib.playing = null;
+  } else if (s.stage === "finished") {
+    lib.playing = null;
+    if (s.message) lib.notice = s.message;
+  } else if (s.stage === "running" && s.message) {
+    lib.notice = s.message;
   }
 }
 
@@ -73,6 +124,10 @@ export function listen() {
   onProgress((p) => {
     lib.progress[p.id] = p.total > 0 ? p.received / p.total : 0;
   });
+  onGameStatus(onStatus);
+  api.runningGame().then((id) => {
+    if (id && !lib.playing) lib.playing = { id, stage: "running", with: null, message: null, minutes: null };
+  }).catch(() => {});
   onFinished((f) => {
     delete lib.progress[f.id];
     if (f.error) {

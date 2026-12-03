@@ -11,8 +11,10 @@ github = "RPCS3/rpcs3-binaries-win"
 [[builds]]
 platform = "windows-x86_64"
 asset = '_win64_msvc\.7z$'
+args = ["--no-gui", "{rom}"]
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '_linux64\.AppImage$'
+args = ["--no-gui", "{rom}"]
 github = "RPCS3/rpcs3-binaries-linux"

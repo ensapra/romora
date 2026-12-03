@@ -39,21 +39,35 @@ pins versions.
 | `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64` or `android` |
 | `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
-| `executable` | no | File to run inside the download. Romora finds it when left out |
-| `args` | no | Launch arguments. `{rom}` is replaced with the ROM path |
+| `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters) |
+| `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. Emulators get `["{rom}"]` when left out, recomps get none |
+| `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for recomps that look for it there |
+| `[builds.android]` | android only | How to hand a game to the emulator app, see below |
+
+### `[builds.android]`: starting an Android emulator app
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp` |
+| `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
+| `action` | no | Intent action. Default `android.intent.action.VIEW` |
+| `data` | no | Intent data. Default `{rom}`; `""` for none |
+| `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/com.retroarch/cores/x_libretro_android.so" }` |
 
 Run `node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
 pull request. The same check runs on every pull request that touches `catalog/` and every week.
 
 ## `[[saves]]`: where game saves live (optional)
 
-Used by save sync. Paths may use `{install}` (install folder), `{data}` (the platform's
-user data folder) and `{rom_name}` (ROM file name without extension).
+Where the emulator writes in-game saves, when it can't be told to use `{saves}`. Before a
+game starts Romora copies its synced saves there, and after it closes copies them back and
+syncs them with RomM. Files named `<ROM name>.<save extension>` (`.sav`, `.srm`, `.mcd`, …)
+are moved; save states are not.
 
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
-| `path` | yes | Folder or file glob holding the saves |
+| `path` | yes | Folder holding the saves. May use `{install}` (install folder) and `{rom_dir}` (the ROM's folder). `{data}` is not supported yet |
 
 ## Recomp-only fields: `[[games]]`
 

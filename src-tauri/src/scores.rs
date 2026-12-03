@@ -528,10 +528,15 @@ pub async fn play_options(
     title: String,
     sha1: Option<String>,
 ) -> Result<Vec<options::PlayOption>, String> {
-    let key = game_key(&platform, &title);
+    Ok(ranked(&scores, options::Game { platform, title, sha1 }).await)
+}
+
+/// Every way to play `game` on this device, best first. Used by the info panel, the
+/// download picker and the launcher, so all three agree on what "recommended" means.
+pub async fn ranked(scores: &Scores, game: options::Game) -> Vec<options::PlayOption> {
+    let key = game_key(&game.platform, &game.title);
     let catalog = crate::catalog::bundled();
     let community = scores.current().await.for_game(&key);
-    let game = options::Game { platform, title, sha1 };
     // Settings are not stored yet; defaults until they are.
     let settings = crate::settings::Settings::default();
     let platform = crate::catalog::current_platform();
@@ -539,7 +544,7 @@ pub async fn play_options(
     let ids: Vec<String> = candidates.into_iter().map(|o| o.id).collect();
     let (favourites, votes) = futures_util::join!(scores.favourites(&catalog), scores.votes(&key, &ids));
     let mine = Mine { favourites, votes };
-    Ok(options::for_game(&game, &catalog, &community, &mine, &settings, platform))
+    options::for_game(&game, &catalog, &community, &mine, &settings, platform)
 }
 
 /// Marks a recomp or emulator as a favourite, or not. Signed in, this also stars (or
