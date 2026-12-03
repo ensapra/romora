@@ -16,6 +16,17 @@
   let error = $state("");
 
   const installed = (id: string) => lib.apps.some((a) => a.id === id);
+  const chosenName = $derived(options?.find((o) => o.id === chosen)?.name ?? null);
+  /** Says exactly what pressing the button fetches: the game, and the program only when it is missing. */
+  const needsApp = $derived(!!chosen && !installed(chosen));
+  const action = $derived(needsApp && chosenName ? `Download game + ${chosenName}` : "Download game");
+  const summary = $derived(
+    !chosenName
+      ? "Romora downloads the game. You can choose how to play it later in the game's info."
+      : needsApp
+        ? `Romora downloads the game and installs ${chosenName}, then sets it up. You can change it later in the game's info.`
+        : `${chosenName} is already installed, so only the game downloads. You can change it later in the game's info.`,
+  );
 
   onMount(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -58,7 +69,7 @@
 <div class="panel" data-nav-scope role="dialog" aria-label="How to play {game.name}">
   <p class="platform">{game.platform_name}</p>
   <h2>How do you want to play {game.name}?</h2>
-  <p class="muted lead">Romora downloads the game and sets this up with it. You can change it later in the game's info.</p>
+  <p class="muted lead">{summary}</p>
 
   {#if options === null}
     <div class="loading"><span></span><span></span><span></span></div>
@@ -91,7 +102,7 @@
 
   <div class="actions">
     <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen, options?.find((o) => o.id === chosen)?.name ?? null)}>
-      {chosen && !installed(chosen) ? "Download both" : "Download"}
+      {action}
     </button>
     <button class="btn ghost" onclick={onClose}>Cancel</button>
   </div>

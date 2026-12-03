@@ -86,6 +86,13 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | preview | |
 | Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
 | Thin themed scrollbars, no arrows, starting under the title bar | ✅ | preview | Chromium/WebKit pseudo-elements; thin fallback elsewhere |
+| Install shown on the cover: red fills while the game downloads, green for the port or emulator, blue while setting up (BIOS, settings), with step and % | ✅ | preview | Stops on blue with a BIOS dialog when one is missing |
+| Missing BIOS dialog: which files, where they go, open folder, check again, sign in to RomM again if the old sign-in can't read firmware | ✅ | preview | Backend by the emulator-setup work (`setup_game`, `missing_bios`) |
+| BIOS location (folder or RomM firmware) in the welcome flow and Settings | ✅ | preview | Computers only; phones' emulator apps keep their own |
+| Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
+| Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
+| Download picker button says what it fetches ("Download game" or "Download game + ares") | ✅ | preview | |
+| Settings: Library and saves on one page (source, saves sync, BIOS, all folders) | ✅ | preview | |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
 | User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
 | Ways to play in the game info panel, with scores and voting | ✅ | preview | |
