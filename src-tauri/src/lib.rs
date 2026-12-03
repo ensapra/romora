@@ -5,9 +5,9 @@ mod github;
 mod library;
 mod options;
 mod romm;
+mod saves;
 mod settings;
 mod storage;
-#[allow(dead_code)] // wired up once RomM sync lands
 mod sync;
 
 use std::collections::HashMap;
@@ -82,6 +82,14 @@ pub fn run() {
             library::game_cover,
             library::game_details,
             library::list_saves,
+            saves::sync_game_saves,
+            saves::sync_all_saves,
+            saves::resolve_save_conflict,
+            saves::list_save_backups,
+            saves::restore_save_backup,
+            saves::game_save_dir,
+            saves::sync_settings,
+            saves::set_conflict_policy,
             library::storage_usage,
             storage::storage_folders,
             storage::set_storage_folder,

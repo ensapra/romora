@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::settings::Settings;
 use crate::storage::Place;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,6 +34,9 @@ pub struct AppConfig {
     /// Locations the player moved away from their defaults.
     #[serde(default)]
     pub folders: BTreeMap<Place, PathBuf>,
+    /// Choices that change how Romora picks and syncs things.
+    #[serde(default)]
+    pub settings: Settings,
 }
 
 impl AppConfig {
@@ -64,6 +68,7 @@ mod tests {
             source: Some(LibrarySource::Local { path: "/games".into() }),
             download_dir: None,
             folders: BTreeMap::from([(Place::Saves, PathBuf::from("/saves"))]),
+            ..Default::default()
         };
         cfg.save(&dir).unwrap();
         let back = AppConfig::load(&dir);

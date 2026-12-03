@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type SetupState } from "./api";
+  import { api, type ConflictPolicy, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
@@ -24,6 +24,24 @@
     { id: "light", label: "Light" },
   ];
 
+  const policies: { id: ConflictPolicy; label: string; hint: string }[] = [
+    { id: "keep_newest", label: "Newest", hint: "Keep whichever save was made last." },
+    { id: "keep_local", label: "This device", hint: "Keep this device's save; RomM's goes to a backup." },
+    { id: "keep_remote", label: "RomM", hint: "Keep RomM's save; this device's goes to a backup." },
+    { id: "ask", label: "Ask me", hint: "Leave both and ask in the Saves tab." },
+  ];
+  let policy = $state<ConflictPolicy>("keep_newest");
+
+  async function setPolicy(id: ConflictPolicy) {
+    const before = policy;
+    policy = id;
+    try {
+      await api.setConflictPolicy(id);
+    } catch {
+      policy = before;
+    }
+  }
+
   function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
     prefs[key] = value;
     savePrefs();
@@ -35,6 +53,7 @@
   }
 
   onMount(() => {
+    if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
     const off = onAction((a) => {
@@ -133,6 +152,19 @@
     <section>
       <h3>Storage</h3>
       <FolderList canPick={setup.can_pick_folder} />
+    </section>
+
+    <section>
+      <h3>Saves</h3>
+      <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
+      <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
+        {#each policies as p (p.id)}
+          <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
+            {p.label}
+          </button>
+        {/each}
+      </div>
+      <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
     </section>
   {/if}
 
