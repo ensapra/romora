@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{dir_size, Library};
 
@@ -186,11 +186,16 @@ pub async fn set_storage_folder(
     if !Place::available().contains(&place) {
         return Err("That location can't be changed on this device.".into());
     }
-    if place == Place::Roms && lib.downloading() {
-        return Err("Wait for downloads to finish first.".into());
-    }
     if lib.moving.swap(true, Ordering::SeqCst) {
         return Err("Another folder is still moving.".into());
+    }
+    // Checked after claiming `moving`, which stops new downloads from starting. Paused ones
+    // are fine: their partial files move with the folder.
+    let handle = app.clone();
+    let downloads = handle.state::<crate::downloads::Downloads>();
+    if place != Place::Saves && downloads.any_running() {
+        lib.moving.store(false, Ordering::SeqCst);
+        return Err("Pause or finish downloads first.".into());
     }
     // Checked after claiming `moving`: a sync checks `moving` after taking its lock, so one of
     // the two always sees the other.
@@ -220,6 +225,7 @@ pub async fn set_storage_folder(
     }
     .await;
     lib.moving.store(false, Ordering::SeqCst);
+    downloads.pump();
     result
 }
 

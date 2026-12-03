@@ -23,10 +23,7 @@ pub fn now() -> i64 {
 }
 
 pub fn http() -> Client {
-    Client::builder()
-        .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .expect("HTTP client builds")
+    crate::http::client()
 }
 
 /// `https://host/` from whatever the user typed: adds a scheme and drops a trailing `/api`.

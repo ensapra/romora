@@ -16,6 +16,9 @@ struct Asset {
     name: String,
     browser_download_url: String,
     size: u64,
+    /// `sha256:<hex>`, published by GitHub for assets uploaded since mid 2025.
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -24,6 +27,7 @@ pub struct Download {
     pub file: String,
     pub url: String,
     pub size: u64,
+    pub digest: Option<String>,
 }
 
 async fn latest(repo: &str, prerelease: bool) -> Result<Release, String> {
@@ -58,7 +62,13 @@ fn pick(release: Release, build: &Build) -> Result<Download, String> {
     let asset = hits
         .next()
         .ok_or_else(|| format!("No file in release {} matches `{}`", release.tag_name, build.asset))?;
-    Ok(Download { version: release.tag_name, file: asset.name, url: asset.browser_download_url, size: asset.size })
+    Ok(Download {
+        version: release.tag_name,
+        file: asset.name,
+        url: asset.browser_download_url,
+        size: asset.size,
+        digest: asset.digest,
+    })
 }
 
 /// The newest download of `manifest` for `platform`.

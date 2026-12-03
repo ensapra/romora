@@ -1,8 +1,10 @@
 mod apps;
 mod catalog;
 mod config;
+mod downloads;
 mod gist;
 mod github;
+mod http;
 mod library;
 mod options;
 mod romm;
@@ -44,6 +46,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             app.manage(library::Library::new(app.handle()));
+            app.manage(downloads::Downloads::new(app.handle()));
+            // Anything left unfinished last time carries on where it stopped.
+            app.state::<downloads::Downloads>().pump();
             app.manage(scores::Scores::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             Ok(())
@@ -82,10 +87,16 @@ pub fn run() {
             storage::storage_folders,
             storage::set_storage_folder,
             apps::installed_apps,
-            apps::install_app,
+            downloads::install_app,
             apps::uninstall_app,
-            library::download_game,
-            library::cancel_download,
+            downloads::download_game,
+            downloads::list_downloads,
+            downloads::pause_download,
+            downloads::resume_download,
+            downloads::pause_all_downloads,
+            downloads::resume_all_downloads,
+            downloads::cancel_download,
+            downloads::clear_finished_downloads,
             library::delete_local,
             scores::github_account,
             scores::github_sign_in_start,
