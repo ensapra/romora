@@ -32,13 +32,13 @@
     <div class="update">
       <span>Romora {update.version} is available</span>
       <button onclick={applyUpdate} disabled={updating}>
-        {updating ? "Updating…" : "Update and restart"}
+        {updating ? "Updating???" : "Update and restart"}
       </button>
     </div>
   {/if}
 
   <header>
-    <img src="/favicon.png" alt="" width="28" height="28" />
+    <img src="/logo.svg" alt="Romora" height="28" />
     <input
       type="search"
       placeholder="Search games, recomps and emulators"
@@ -62,11 +62,11 @@
 
 <style>
   :global(:root) {
-    --bg: #0b0d12;
-    --surface: #151922;
-    --text: #e8eaf0;
+    --bg: #0e1015;
+    --surface: #171a21;
+    --text: #eceef2;
     --muted: #8a90a2;
-    --accent: #6d5cf5;
+    --accent: #3ddc84;
     color-scheme: dark;
     font-family: Inter, "Segoe UI", system-ui, sans-serif;
     background: var(--bg);
@@ -146,7 +146,7 @@
   }
   .update button {
     background: var(--accent);
-    color: white;
+    color: #0e1015;
     border: 0;
     border-radius: 8px;
     padding: 8px 14px;
