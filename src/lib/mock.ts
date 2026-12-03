@@ -282,7 +282,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         emulator: "DuckStation",
         system: "psx",
         missing: [{ name: "PlayStation BIOS", files: ["scph5501.bin", "scph1001.bin", "scph7001.bin"], hint: "Any one of these, for US games" }],
-        folder: `${base}\bios\psx`,
+        folder: `${base}\\bios\\psx`,
         sign_in: false,
         message: "DuckStation needs a PlayStation BIOS to play this game. It isn't in your BIOS folder or on your RomM server.",
       } as T;
