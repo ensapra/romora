@@ -39,7 +39,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Library tab: ready to play first, then not on this device | ✅ | preview | |
 | Installed recomps and emulators under "Ready to play" | ✅ | preview | |
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
-| Saves tab: latest save, backups summary | 🟡 | preview | Reads RomM saves; backups need save sync |
+| Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
@@ -77,9 +77,11 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Two-way sync with RomM when a game closes | ⬜ | — | |
-| Conflict policy setting (default keep newest) | 🟡 | unit (decision logic) | Logic done; wiring and setting ⬜ |
-| Backup before every sync | ⬜ | — | |
+| Two-way sync with RomM (game saves only, matched by file name) | ✅ | unit (fake RomM) | Needs a check against a real RomM server. Saves live in `<saves>/<console>/<game>/`; files directly in that folder sync |
+| Sync runs automatically when a game closes | 🟡 | — | `saves::sync_game` is ready; launching games ⬜ has to call it on exit. Manual "Sync now" works |
+| Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
+| Backup before any save is replaced (last 5 per file) | ✅ | unit | Kept in `<saves>/.romora/backups/`, moves with the saves folder |
+| Sign-in asks for save write access (`assets.write`) | ✅ | — | Accounts signed in before this need to sign in again once |
 
 ## Releases and updates
 

@@ -82,14 +82,32 @@ impl Library {
         self.folder(Place::Roms)
     }
 
-    fn update_config(&self, f: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
+    pub(crate) fn settings(&self) -> crate::settings::Settings {
+        self.config.lock().unwrap().settings.clone()
+    }
+
+    pub(crate) fn is_romm(&self) -> bool {
+        matches!(self.config.lock().unwrap().source, Some(LibrarySource::Romm(_)))
+    }
+
+    /// RomM games known so far, fetching the list once if it is not loaded yet.
+    pub(crate) async fn roms(&self) -> Result<Vec<Rom>, String> {
+        if self.roms.lock().unwrap().is_empty() {
+            let auth = self.romm_auth().await?;
+            let roms = romm::list_roms(&auth).await?;
+            *self.roms.lock().unwrap() = roms;
+        }
+        Ok(self.roms.lock().unwrap().clone())
+    }
+
+    pub(crate) fn update_config(&self, f: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
         let mut cfg = self.config.lock().unwrap();
         f(&mut cfg);
         cfg.save(&self.config_dir)
     }
 
     /// A RomM sign-in with a fresh access token, persisted if it was refreshed.
-    async fn romm_auth(&self) -> Result<RommAuth, String> {
+    pub(crate) async fn romm_auth(&self) -> Result<RommAuth, String> {
         let mut auth = match &self.config.lock().unwrap().source {
             Some(LibrarySource::Romm(a)) => a.clone(),
             _ => return Err("RomM is not set up".into()),
@@ -101,7 +119,7 @@ impl Library {
         Ok(auth)
     }
 
-    fn rom(&self, id: &str) -> Result<Rom, String> {
+    pub(crate) fn rom(&self, id: &str) -> Result<Rom, String> {
         let rom_id: i64 = id
             .strip_prefix("romm:")
             .and_then(|n| n.parse().ok())
@@ -125,7 +143,7 @@ impl Library {
 }
 
 /// Keeps a server-supplied name from escaping its folder.
-fn sanitize(name: &str) -> String {
+pub(crate) fn sanitize(name: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { '_' } else { c })

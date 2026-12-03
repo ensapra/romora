@@ -1,33 +1,118 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type SaveEntry } from "../api";
+  import {
+    api,
+    onSavesSynced,
+    type ConflictPolicy,
+    type SaveBackup,
+    type SaveConflict,
+    type SaveEntry,
+    type SyncReport,
+  } from "../api";
 
   let { query, source }: { query: string; source: "romm" | "local" } = $props();
 
   let saves = $state<SaveEntry[]>([]);
+  let backups = $state<SaveBackup[]>([]);
+  let conflicts = $state<SaveConflict[]>([]);
+  let policy = $state<ConflictPolicy>("keep_newest");
   let loading = $state(true);
+  let syncing = $state(false);
+  let busy = $state<string | null>(null);
   let error = $state("");
+  let notice = $state("");
 
-  onMount(async () => {
+  const policyText: Record<ConflictPolicy, string> = {
+    keep_newest: "Conflicts keep the newest save",
+    keep_local: "Conflicts keep this device's save",
+    keep_remote: "Conflicts keep RomM's save",
+    ask: "You choose when both changed",
+  };
+
+  async function load() {
     try {
-      saves = await api.listSaves();
+      const [s, b, cfg] = await Promise.all([api.listSaves(), api.listSaveBackups(), api.syncSettings()]);
+      saves = s;
+      backups = b;
+      policy = cfg.conflict_policy;
+      error = "";
     } catch (e) {
       error = String(e);
     } finally {
       loading = false;
     }
+  }
+
+  function absorb(r: SyncReport) {
+    // Newly asked conflicts replace older ones for the same file.
+    const key = (c: SaveConflict) => c.game_id + "/" + c.file_name;
+    const fresh = new Set(r.conflicts.map(key));
+    conflicts = [...conflicts.filter((c) => !fresh.has(key(c))), ...r.conflicts];
+    const moved = r.uploaded.length + r.downloaded.length;
+    const parts = [];
+    if (r.uploaded.length) parts.push(`${r.uploaded.length} sent to RomM`);
+    if (r.downloaded.length) parts.push(`${r.downloaded.length} brought to this device`);
+    if (r.errors.length) parts.push(`${r.errors.length} failed: ${r.errors[0]}`);
+    notice = parts.length ? parts.join(" · ") : moved === 0 && !r.conflicts.length ? "Everything is in sync" : "";
+  }
+
+  onMount(() => {
+    if (source === "romm") load();
+    else loading = false;
+    return onSavesSynced((r) => {
+      absorb(r);
+      load();
+    });
   });
 
-  const shown = $derived(saves.filter((s) => s.game.toLowerCase().includes(query.trim().toLowerCase())));
+  async function syncNow() {
+    syncing = true;
+    notice = "";
+    try {
+      await api.syncAllSaves();
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  async function settle(c: SaveConflict, keep: "device" | "romm") {
+    busy = c.game_id + c.file_name;
+    try {
+      conflicts = conflicts.filter((x) => x !== c);
+      await api.resolveSaveConflict(c.game_id, c.file_name, keep);
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function restore(b: SaveBackup) {
+    busy = b.id;
+    try {
+      await api.restoreSaveBackup(b.id);
+      notice = `Restored ${b.file_name}`;
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+
+  const q = $derived(query.trim().toLowerCase());
+  const shown = $derived(saves.filter((s) => s.game.toLowerCase().includes(q)));
+  const shownBackups = $derived(backups.filter((b) => b.game.toLowerCase().includes(q)));
   const games = $derived(new Set(saves.map((s) => s.game_id)).size);
 
-  function when(iso: string) {
-    const d = new Date(iso);
+  function when(iso: string | number) {
+    const d = typeof iso === "number" ? new Date(iso * 1000) : new Date(iso);
     const mins = Math.floor((Date.now() - d.getTime()) / 60_000);
     if (mins < 60) return `${Math.max(1, mins)} min ago`;
     if (mins < 60 * 24) return `${Math.floor(mins / 60)} h ago`;
     const days = Math.floor(mins / 1440);
-    if (days < 30) return `${days} days ago`;
+    if (days < 30) return days === 1 ? "1 day ago" : `${days} days ago`;
     return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   }
 
@@ -48,12 +133,12 @@
   <div class="stat">
     <span class="label">Sync</span>
     <strong>When a game closes</strong>
-    <span class="muted">Conflicts keep the newest save</span>
+    <span class="muted">{policyText[policy]}</span>
   </div>
   <div class="stat">
     <span class="label">Backups on this device</span>
-    <strong>0</strong>
-    <span class="muted">One is kept before every sync</span>
+    <strong>{loading ? "…" : backups.length}</strong>
+    <span class="muted">Taken before a save is replaced</span>
   </div>
 </div>
 
@@ -61,26 +146,72 @@
   <p class="muted note">Save sync needs a RomM server. Connect one in Settings to back up and sync your saves.</p>
 {:else if error}
   <p class="error note">{error}</p>
-{:else if loading}
-  <div class="rows">
-    {#each Array(4) as _}<div class="row skeleton"></div>{/each}
-  </div>
-{:else if saves.length === 0}
-  <p class="muted note">No saves on RomM yet. They appear here after you play.</p>
 {:else}
-  <div class="rows">
-    {#each shown as s (s.game_id + s.file_name)}
-      <button class="row">
-        <span class="game">
-          <strong>{s.game}</strong>
-          <span class="muted">{s.platform}{s.emulator ? ` · ${s.emulator}` : ""}</span>
-        </span>
-        <span class="file muted">{s.file_name}</span>
-        <span class="size muted">{kb(s.size)}</span>
-        <span class="when">{when(s.updated_at)}</span>
-      </button>
-    {/each}
+  <div class="bar">
+    <span class="muted">{notice}</span>
+    <button class="btn" onclick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : "Sync now"}</button>
   </div>
+
+  {#if conflicts.length}
+    <h3>Needs your choice</h3>
+    <div class="rows">
+      {#each conflicts as c (c.game_id + c.file_name)}
+        <div class="row choice">
+          <span class="game">
+            <strong>{c.game}</strong>
+            <span class="muted">{c.file_name} changed on this device and on RomM</span>
+          </span>
+          <button class="btn" disabled={busy !== null} onclick={() => settle(c, "device")}>
+            Keep this device's <span class="muted">· {when(c.device_modified)}</span>
+          </button>
+          <button class="btn" disabled={busy !== null} onclick={() => settle(c, "romm")}>
+            Keep RomM's <span class="muted">· {when(c.romm_modified)}</span>
+          </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
+  {#if loading}
+    <div class="rows">
+      {#each Array(4) as _}<div class="row skeleton"></div>{/each}
+    </div>
+  {:else if saves.length === 0}
+    <p class="muted note">No saves on RomM yet. They appear here after you play.</p>
+  {:else}
+    <div class="rows">
+      {#each shown as s (s.game_id + s.file_name)}
+        <button class="row">
+          <span class="game">
+            <strong>{s.game}</strong>
+            <span class="muted">{s.platform}{s.emulator ? ` · ${s.emulator}` : ""}</span>
+          </span>
+          <span class="file muted">{s.file_name}</span>
+          <span class="size muted">{kb(s.size)}</span>
+          <span class="when">{when(s.updated_at)}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  {#if shownBackups.length}
+    <h3>Backups</h3>
+    <div class="rows">
+      {#each shownBackups as b (b.id)}
+        <div class="row">
+          <span class="game">
+            <strong>{b.game}</strong>
+            <span class="muted">{b.origin === "device" ? "From this device" : "From RomM"}</span>
+          </span>
+          <span class="file muted">{b.file_name}</span>
+          <span class="size muted">{when(b.created)}</span>
+          <button class="btn ghost" disabled={busy !== null} onclick={() => restore(b)}>
+            {busy === b.id ? "Restoring…" : "Restore"}
+          </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -167,6 +298,41 @@
     }
     .file,
     .size {
+      display: none;
+    }
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    min-height: 40px;
+  }
+  .bar .muted {
+    font-size: 0.85rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  h3 {
+    font-size: 0.9rem;
+    margin: 24px 0 10px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .row.choice {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  @media (max-width: 600px) {
+    .row.choice {
+      grid-template-columns: 1fr 1fr;
+    }
+    .row.choice .game {
+      grid-column: 1 / -1;
+    }
+    .row.choice .btn .muted {
       display: none;
     }
   }
