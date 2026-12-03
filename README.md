@@ -1,3 +1,10 @@
+﻿<p align="center"><img src="docs/brand/banner.svg" alt="Romora" width="100%"></p>
+
+<p align="center">
+  <a href="https://github.com/ensapra/romora/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/ensapra/romora/actions/workflows/ci.yml"><img src="https://github.com/ensapra/romora/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
 # Romora
 
 Romora is a lightweight, controller-first game launcher for **Windows, Linux and Android**.
