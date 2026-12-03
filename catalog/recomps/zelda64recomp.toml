@@ -1,0 +1,22 @@
+id = "zelda64recomp"
+name = "Zelda 64: Recompiled"
+kind = "recomp"
+description = "Native PC port of Majora's Mask built by static recompilation."
+homepage = "https://github.com/Zelda64Recomp/Zelda64Recomp"
+license = "GPL-3.0-only"
+
+[source]
+github = "Zelda64Recomp/Zelda64Recomp"
+
+[requires_rom]
+platform = "n64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = "*Windows*.zip"
+executable = "Zelda64Recompiled.exe"
+
+[[builds]]
+platform = "linux-x86_64"
+asset = "*Linux-X64*.zip"
+executable = "Zelda64Recompiled.AppImage"

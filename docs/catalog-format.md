@@ -1,0 +1,70 @@
+# Catalog format
+
+Romora learns about recomps and emulators from small TOML files in `catalog/`.
+One file describes one recomp or one emulator. Adding a new one is a single pull request.
+
+- Recomps go in `catalog/recomps/<id>.toml`
+- Emulators go in `catalog/emulators/<id>.toml`
+
+The file name (without `.toml`) must match `id`.
+
+## Common fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `id` | yes | Lowercase, dash-separated, unique. Example: `zelda64recomp` |
+| `name` | yes | Display name |
+| `kind` | yes | `recomp` or `emulator` |
+| `description` | no | One or two sentences |
+| `homepage` | no | Project page |
+| `license` | no | SPDX id of the project's license |
+
+## `[source]`: where Romora downloads it from
+
+Only GitHub releases are supported for now.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `github` | yes | `owner/repo` |
+| `prerelease` | no | Use pre-releases too. Default `false` |
+
+## `[[builds]]`: one entry per platform
+
+Each build says which release asset to download for a platform and how to run it.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64` or `android` |
+| `asset` | yes | Glob matched against release asset names, e.g. `*-Windows.zip` |
+| `executable` | yes | Path inside the extracted archive (desktop), or the Android package name |
+| `args` | no | Launch arguments. `{rom}` is replaced with the ROM path |
+
+## `[[saves]]`: where game saves live (optional)
+
+Used by save sync. Paths may use `{install}` (install folder), `{data}` (the platform's
+user data folder) and `{rom_name}` (ROM file name without extension).
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
+| `path` | yes | Folder or file glob holding the saves |
+
+## Recomp-only fields
+
+Most recomps need a ROM you own to extract assets from.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `requires_rom.platform` | yes | RomM platform slug, e.g. `n64` |
+| `requires_rom.sha1` | no | Accepted ROM hashes. Romora picks a matching ROM from your library |
+
+## Emulator-only fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `systems` | yes | RomM platform slugs this emulator runs, e.g. `["psx"]` |
+
+## Example
+
+See [`catalog/recomps/zelda64recomp.toml`](../catalog/recomps/zelda64recomp.toml) and
+[`catalog/emulators/duckstation.toml`](../catalog/emulators/duckstation.toml).

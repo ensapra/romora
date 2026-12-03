@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "romora"
 version = "0.1.0"
 description = "Lightweight, controller-first game launcher"

@@ -27,7 +27,7 @@ drops you back where you left off.
 | App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, Linux and Android; small installers, low memory use |
 | Core | Rust (`src-tauri/`) | RomM API, downloads, save sync, GitHub releases, launching emulators |
 | UI | Svelte 5 + TypeScript (`src/`) | Fast, small UI designed for TV and controller navigation |
-| Catalog | YAML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request |
+| Catalog | TOML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request |
 
 ## Repository layout
 
@@ -42,7 +42,7 @@ src-tauri/      Rust core and Tauri app shell
 
 ## Adding a recomp or emulator
 
-Add one YAML file to `catalog/recomps/` or `catalog/emulators/` and open a pull request.
+Add one TOML file to `catalog/recomps/` or `catalog/emulators/` and open a pull request.
 See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
 the file yourself, open an issue with the "New recomp" template.
 
