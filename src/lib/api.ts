@@ -89,7 +89,7 @@ export type Folder = { place: Place; path: string; default_path: string; is_defa
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
-export type Download = { version: string; file: string; url: string; size: number };
+export type Download = { version: string; file: string; url: string; size: number; digest: string | null };
 
 export type Score = { average: number; votes: number };
 export type PlayOption = {
@@ -108,7 +108,35 @@ export type SignIn = { status: "pending"; interval: number | null } | { status: 
 
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
-export type Progress = { id: string; received: number; total: number };
+export type Step = "download" | "verify" | "extract" | "install";
+export type JobStatus = "queued" | "running" | "paused" | "failed" | "done";
+/** One item in the download queue (a game, recomp or emulator). */
+export type DownloadJob = {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: "game" | "emulator" | "recomp";
+  status: JobStatus;
+  steps: Step[];
+  step: Step;
+  received: number;
+  total: number;
+  /** Bytes per second right now. */
+  speed: number;
+  /** Seconds left at the current speed. */
+  eta: number | null;
+  error: string | null;
+  added: number;
+  finished: number | null;
+};
+export type Progress = {
+  id: string;
+  received: number;
+  total: number;
+  speed?: number;
+  eta?: number | null;
+  step?: Step;
+};
 export type Finished = { id: string; error: string | null; cancelled: boolean };
 
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -142,6 +170,12 @@ export const api = {
   setStorageFolder: (place: Place, path: string | null) => call<Folder[]>("set_storage_folder", { place, path }),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
+  listDownloads: () => call<DownloadJob[]>("list_downloads"),
+  pauseDownload: (id: string) => call<void>("pause_download", { id }),
+  resumeDownload: (id: string) => call<void>("resume_download", { id }),
+  pauseAllDownloads: () => call<void>("pause_all_downloads"),
+  resumeAllDownloads: () => call<void>("resume_all_downloads"),
+  clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
@@ -183,6 +217,12 @@ export async function pickFolder(title = "Choose your games folder"): Promise<st
 export function onProgress(cb: (p: Progress) => void): () => void {
   if (!inApp) return mock.on("download-progress", cb);
   const un = listen<Progress>("download-progress", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+export function onDownloadsChanged(cb: (jobs: DownloadJob[]) => void): () => void {
+  if (!inApp) return mock.on("downloads-changed", cb);
+  const un = listen<DownloadJob[]>("downloads-changed", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }
 

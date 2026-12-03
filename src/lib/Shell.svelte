@@ -9,11 +9,12 @@
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
   import "./settingsSync.svelte";
-  import { downloadGame, lib, listen, loadApps, loadGames, removeGame } from "./state.svelte";
+  import { activeCount, cancelDownload, downloadGame, lib, listen, loadApps, loadGames, removeGame } from "./state.svelte";
   import PlayTab from "./tabs/PlayTab.svelte";
   import LibraryTab from "./tabs/LibraryTab.svelte";
   import SavesTab from "./tabs/SavesTab.svelte";
   import StoreTab from "./tabs/StoreTab.svelte";
+  import DownloadsTab from "./tabs/DownloadsTab.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
 
@@ -22,6 +23,7 @@
     { id: "library", label: "Library" },
     { id: "saves", label: "Saves" },
     { id: "store", label: "Store" },
+    { id: "downloads", label: "Downloads" },
   ] as const;
   type Tab = (typeof tabs)[number]["id"];
 
@@ -106,7 +108,13 @@
   });
 
   const placeholder = $derived(
-    { play: "Search ready games", library: "Search your library", saves: "Search saves", store: "Search recomps and emulators" }[tab],
+    {
+      play: "Search ready games",
+      library: "Search your library",
+      saves: "Search saves",
+      store: "Search recomps and emulators",
+      downloads: "Search downloads",
+    }[tab],
   );
 </script>
 
@@ -124,7 +132,13 @@
       {#if pad.active}<Glyph action="prev" />{/if}
       {#each tabs.filter((t) => t.id !== "play") as t (t.id)}
         <button class="tab" data-tab={t.id} class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => go(t.id)}>
-          {t.label}
+          {#if t.id === "downloads"}
+            <span class="label">{t.label}</span>
+            <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+            {#if activeCount() > 0}<span class="count">{activeCount()}</span>{/if}
+          {:else}
+            {t.label}
+          {/if}
         </button>
       {/each}
       {#if pad.active}<Glyph action="next" />{/if}
@@ -156,8 +170,10 @@
       <LibraryTab {query} {source} {storeNames} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "saves"}
       <SavesTab {query} {source} />
-    {:else}
+    {:else if tab === "store"}
       <StoreTab {query} items={storeItems} />
+    {:else}
+      <DownloadsTab {query} />
     {/if}
     </div>
     {/key}
@@ -171,6 +187,7 @@
     downloading={lib.progress[infoGame.id] !== undefined}
     onClose={() => (info = null)}
     onDownload={() => (downloadGame(infoGame), (info = null))}
+    onCancelDownload={() => cancelDownload(infoGame.id)}
     onDelete={() => (removeGame(infoGame), (info = null))}
   />
 {:else}
@@ -262,6 +279,34 @@
   .tab.on {
     color: var(--text);
   }
+  .tab {
+    white-space: nowrap;
+  }
+  .dl-icon {
+    display: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -4px;
+  }
+  .count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    margin-left: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.72rem;
+    font-weight: 700;
+    vertical-align: 1px;
+  }
   .tabs :global(.pill),
   .tabs :global(.glyph) {
     position: relative;
@@ -334,6 +379,13 @@
     }
     .tab {
       padding: 8px 10px;
+    }
+    /* Phones: the Downloads tab shrinks to an icon and its count. */
+    .tab .label {
+      display: none;
+    }
+    .dl-icon {
+      display: inline;
     }
   }
 </style>

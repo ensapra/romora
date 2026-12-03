@@ -11,6 +11,7 @@
     downloading,
     onClose,
     onDownload,
+    onCancelDownload,
     onDelete,
   }: {
     game: Game;
@@ -18,6 +19,7 @@
     downloading: boolean;
     onClose: () => void;
     onDownload: () => void;
+    onCancelDownload: () => void;
     onDelete: () => void;
   } = $props();
 
@@ -104,7 +106,8 @@
 
     <div class="actions">
       {#if downloading}
-        <button class="btn" data-primary disabled>Downloading...</button>
+        <button class="btn" data-primary disabled>Downloading…</button>
+        <button class="btn" onclick={onCancelDownload}>Cancel download</button>
       {:else if !game.downloaded}
         <button class="btn primary" data-primary onclick={onDownload}>Download</button>
       {:else}

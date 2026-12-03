@@ -1,21 +1,25 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, imageSrc, type Game } from "./api";
+  import { api, imageSrc, type Game, type JobStatus } from "./api";
   import { prefs } from "./prefs.svelte";
 
   let {
     game,
     progress,
+    status,
     onDownload,
-    onCancel,
+    onToggle,
     onDelete,
     onInfo,
   }: {
     game: Game;
     /** 0..1 while downloading, undefined otherwise. */
     progress: number | undefined;
+    /** Where its download stands in the queue, if it has one. */
+    status?: JobStatus;
     onDownload: () => void;
-    onCancel: () => void;
+    /** Pauses the download, or resumes a paused one. Cancelling lives in the Downloads tab. */
+    onToggle: () => void;
     onDelete: () => void;
     onInfo: (cover: string | null) => void;
   } = $props();
@@ -25,6 +29,8 @@
   let confirmDelete = $state(false);
 
   const downloading = $derived(progress !== undefined);
+  const paused = $derived(status === "paused");
+  const waitLabel = $derived(paused ? "Paused" : status === "queued" ? "Queued" : "");
   const R = 26;
   const C = 2 * Math.PI * R;
 
@@ -49,7 +55,7 @@
   });
 
   function primary() {
-    if (downloading) onCancel();
+    if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onInfo(cover);
   }
@@ -66,7 +72,7 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={downloading ? "Cancel download" : game.downloaded ? game.name : `Download ${game.name}`}
+    title={downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? game.name : `Download ${game.name}`}
   >
     {#if cover}
       <img src={cover} alt="" loading="lazy" />
@@ -75,13 +81,14 @@
     {/if}
 
     {#if downloading}
-      <span class="overlay">
+      <span class="overlay" class:paused>
         <svg class="ring" viewBox="0 0 64 64">
           <circle cx="32" cy="32" r={R} class="track" />
           <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - (progress ?? 0))} />
         </svg>
         <span class="pct">{Math.floor((progress ?? 0) * 100)}%</span>
-        <span class="cancel">Cancel</span>
+        {#if waitLabel}<span class="state">{waitLabel}</span>{/if}
+        <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       </span>
     {:else if !game.downloaded}
       <span class="overlay hover">
@@ -198,6 +205,19 @@
     font-weight: 700;
     font-size: 0.85rem;
     top: calc(50% - 0.6em);
+  }
+  .paused .bar {
+    stroke: var(--muted);
+  }
+  .state {
+    position: absolute;
+    top: calc(50% + 40px);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .art:hover .state {
+    opacity: 0;
   }
   .cancel {
     position: absolute;

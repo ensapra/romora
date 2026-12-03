@@ -23,7 +23,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | --- | --- | --- | --- |
 | Load games from RomM (paged) | ✅ | — | |
 | Artwork from RomM only, cached | ✅ | — | |
-| Async downloads with circular progress on the card | ✅ | preview | Cancel supported |
+| Async downloads with circular progress on the card | ✅ | preview | Click pauses or resumes; "Queued" and "Paused" shown under the ring. Cancel lives in the Downloads tab and the info panel |
 | Not-downloaded games greyed out | ✅ | preview | |
 | Remove local copy | ✅ | unit (path sanitising) | |
 | Game info panel (description, rating, hours, last played, latest save) | ✅ | preview | Opened with Options / Triangle / Y / X |
@@ -40,7 +40,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Installed recomps and emulators under "Ready to play" | ✅ | preview | |
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
-| Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
+| Store tab: install / remove recomps and emulators | ✅ | preview | Installs go through the download queue. Unzips .zip; AppImages made executable |
 | Store: filter by console; emulators grouped per console in expandable rows (an emulator for several consoles is listed under each) | ✅ | preview | |
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
@@ -48,6 +48,21 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
+
+## Downloads
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| One download queue for games, recomps and emulators | ✅ | unit (scheduling) | Two run at once, the rest wait in order (`downloads::manager::MAX_ACTIVE`) |
+| Multi-step jobs: download, verify, unpack, install | ✅ | unit (verify, unpack) | Games: download, install. Apps: download, verify (when GitHub publishes a digest), unpack (zip), install. A failed or paused install never breaks the copy already installed |
+| Resume after closing Romora mid download | ✅ | unit (local HTTP server: resume, changed file, server without ranges, cut connection) | HTTP Range + If-Range from the `.part` file. The queue is saved to `downloads.json` in the app data folder; unfinished jobs carry on at the next start, paused ones stay paused. Needs a check against a real RomM server |
+| Pause, resume, cancel, retry; pause all / resume all | ✅ | preview | Cancel asks once and deletes the partial file |
+| Downloads tab: per item progress, speed, time left, steps; total speed, time left and finish time | ✅ | preview | Count badge on the tab; icon only on phones. Finished items listed with Clear |
+| SHA-256 check of recomps and emulators against GitHub's `digest` | ✅ | unit | Mismatch deletes the file and fails the job. Releases uploaded before GitHub added digests are not checked |
+| Shared HTTP client with connect and read timeouts | ✅ | — | `http.rs`; a stalled server fails the job instead of hanging (resume continues it) |
+| Storage moves wait for running downloads | ✅ | — | Paused downloads move with their folder; the queue holds new starts until the move ends |
+| Setting for downloads at once | ⬜ | — | Fixed at 2 for now |
+| Speed limit | ⬜ | — | |
 
 ## Controller
 
