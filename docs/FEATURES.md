@@ -41,6 +41,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
+| Store: filter by console; emulators grouped per console in expandable rows (an emulator for several consoles is listed under each) | ✅ | preview | |
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
