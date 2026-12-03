@@ -50,9 +50,14 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | preview | Keyboard works too |
+| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | preview | Keyboard works too (arrows, Esc, I, PageUp/PageDown) |
 | Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | preview | Switch swaps confirm/back |
 | Button glyphs shown when a controller is connected | ✅ | preview | |
+| Back from any tab returns to Play; hint bar shows it | ✅ | preview | |
+| Right stick scrolls long text and lists | ✅ | preview | |
+| Several controllers: the last one used drives the UI | ✅ | preview | |
+| Input ignored while another window (a running game) is in front | ✅ | preview | |
+| Android: back gesture and controller B stay in Romora; d-pad and A key copies ignored | 🟡 | — | Needs a device check |
 
 ## Recomps, emulators and ranking
 

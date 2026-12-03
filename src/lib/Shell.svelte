@@ -94,6 +94,11 @@
         focusFirst("main [data-card], main button");
         return true;
       }
+      // Back from any other tab returns home, like a console menu.
+      if (a === "back" && tab !== "play") {
+        go("play");
+        return true;
+      }
     });
   });
 
@@ -171,6 +176,7 @@
       { action: "confirm", label: "Select" },
       ...(tab === "play" || tab === "library" ? [{ action: "options" as const, label: "Info" }] : []),
       { action: "next", label: "Tabs" },
+      ...(tab !== "play" ? [{ action: "back" as const, label: "Home" }] : []),
       { action: "menu", label: "Settings" },
     ]}
   />
