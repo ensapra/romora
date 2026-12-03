@@ -185,3 +185,23 @@ fn two_way_sync_with_a_real_server() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A missing BIOS comes from RomM's firmware for that console, checked against RomM's SHA-1.
+#[test]
+#[ignore]
+fn missing_bios_is_fetched_from_romm_firmware() {
+    let auth = sign_in();
+    let bios = crate::catalog::Bios {
+        system: "psx".into(),
+        name: "a PlayStation BIOS".into(),
+        id: None,
+        files: vec!["scph*.bin".into()],
+        optional: false,
+        hint: None,
+    };
+    let dir = tmp("bios");
+    let saved = block(crate::autosetup::firmware::fetch(&auth, "psx", &[&bios], &dir)).expect("fetches firmware");
+    assert_eq!(saved, 1, "RomM's psx firmware was not found");
+    assert_eq!(std::fs::read(dir.join("scph1001.bin")).unwrap(), seeded(64 * 1024, 3));
+    let _ = std::fs::remove_dir_all(&dir);
+}

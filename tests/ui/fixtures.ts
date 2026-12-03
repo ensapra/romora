@@ -12,6 +12,20 @@ export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store") =>
 /** The artwork button of a game card; a game that isn't on this device is "Download <name>". */
 export const art = (page: Page, name: string) => page.locator("main").getByRole("button", { name, exact: true });
 
+/** A console (emulators) or game (ports) tile in the Store, not the console chips above them. */
+export const storeTile = (page: Page, name: string) =>
+  page.locator("main [data-card]").filter({ has: page.locator(".cname", { hasText: new RegExp(`^${name}$`) }) });
+
+/** Opens a console's emulator sheet in the Store and returns one emulator's card in it. */
+export async function storeEmulator(page: Page, console: string, emulator: string) {
+  await tab(page, "Store").click();
+  await page.getByRole("radio", { name: "Emulators" }).click();
+  await storeTile(page, console).click();
+  const sheet = page.getByRole("dialog", { name: `${console} emulators` });
+  await expect(sheet).toBeVisible();
+  return sheet.locator("article").filter({ has: page.getByRole("heading", { name: emulator, exact: true }) });
+}
+
 export const test = base.extend<{ library: Page; noErrors: void }>({
   // Every test fails on an uncaught error or a console error in the page.
   noErrors: [

@@ -1,4 +1,4 @@
-import { test, expect, tab } from "./fixtures";
+import { test, expect, tab, storeEmulator, storeTile } from "./fixtures";
 
 // Saves tab (sync, conflicts, backups) and Store tab (filters, install, remove).
 
@@ -39,32 +39,37 @@ test("Saves: a backup can be restored", async ({ library: page }) => {
   await expect(row.getByRole("button", { name: "Restore" })).toBeEnabled({ timeout: 5_000 });
 });
 
-test("Store: filters by kind and console, installs and removes @phone", async ({ library: page }) => {
+test("Store: ports by game, emulators by console, install and remove @phone", async ({ library: page }) => {
   await tab(page, "Store").click();
-  const main = page.locator("main");
-  const item = (name: string) => main.locator("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
 
-  await page.getByRole("radio", { name: "Recomps" }).click();
-  await expect(item("Zelda 64: Recompiled")).toBeVisible();
-  await expect(item("DuckStation")).toHaveCount(0);
+  await page.getByRole("radio", { name: "Ports" }).click();
+  await expect(storeTile(page, "Star Fox 64")).toBeVisible();
+  await expect(storeTile(page, "PlayStation")).toHaveCount(0);
 
   await page.getByRole("radio", { name: "Emulators" }).click();
-  await expect(item("Zelda 64: Recompiled")).toHaveCount(0);
-  await page.getByRole("navigation", { name: "Consoles" }).getByRole("button", { name: "Game Boy Advance" }).click();
-  await expect(item("mGBA")).toBeVisible();
+  await expect(storeTile(page, "Star Fox 64")).toHaveCount(0);
+  // Greyed out until an emulator for that console is installed.
+  await expect(storeTile(page, "Game Boy Advance")).toContainText("None installed");
+  await expect(storeTile(page, "PlayStation")).toContainText("1 installed");
 
-  await item("mGBA").getByRole("button", { name: "Install" }).click();
-  await expect(item("mGBA")).toContainText("Installed", { timeout: 10_000 });
+  const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
+  await mgba.getByRole("button", { name: "Install" }).click();
+  await expect(mgba).toContainText("Installed", { timeout: 10_000 });
 
   // Remove asks once more before it removes.
-  await item("mGBA").getByRole("button", { name: "Remove" }).click();
-  await item("mGBA").getByRole("button", { name: "Remove" }).click();
-  await expect(item("mGBA").getByRole("button", { name: "Install" })).toBeVisible();
+  await mgba.getByRole("button", { name: "Remove" }).click();
+  await mgba.getByRole("button", { name: "Remove" }).click();
+  await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("Store: search finds recomps and emulators by name", async ({ library: page }) => {
+test("Store: search finds a port by name and opens it under its game", async ({ library: page }) => {
   await tab(page, "Store").click();
-  await page.getByPlaceholder("Search recomps and emulators").fill("starship");
-  await expect(page.locator("main article")).toHaveCount(1);
-  await expect(page.locator("main article")).toContainText("Star Fox 64");
+  await page.getByPlaceholder("Search ports and emulators").fill("starship");
+  const tile = storeTile(page, "Star Fox 64");
+  await expect(tile).toBeVisible();
+  await tile.click();
+  const sheet = page.getByRole("dialog", { name: "Ports of Star Fox 64" });
+  await expect(sheet.getByRole("heading", { name: "Starship" })).toBeVisible();
 });

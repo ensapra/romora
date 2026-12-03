@@ -7,7 +7,7 @@
 | Rust unit tests | Catalog, ranking, save sync logic (fake RomM), launcher arguments, storage moves, settings | `cargo test --manifest-path src-tauri/Cargo.toml` | Windows, Linux |
 | Command contract | Every command the UI calls exists in Rust, gets the argument names Rust expects, and has a mock | `npm run test:contract` | Windows, Linux |
 | UI tests (Playwright) | The real UI in Chromium with the preview's mock backend: welcome, library, download picker, cancel, play, game info, ways to play, saves (sync, conflicts, backups), store, settings, GitHub sign-in, controller (fake gamepad: Xbox and Switch layouts, focus, bumpers, Start, ignored while a game is in front, Android key copies), keyboard, phone layout | `npm run test:ui` (`-- --headed` to watch, `-- --ui` to debug) | Linux |
-| RomM live tests | Romora's RomM client and two-way save sync against a real RomM 5.4.1 in Docker: probe, sign-in, wrong password, token refresh, game list, details, exact ROM bytes, resumable downloads (HTTP Range), save upload / overwrite / download, full sync both ways with backups | `npm run test:romm` (needs Docker), then `node tests/romm/seed.mjs --down` | Linux |
+| RomM live tests | Romora's RomM client and two-way save sync against a real RomM 5.4.1 in Docker: probe, sign-in, wrong password, token refresh, game list, details, exact ROM bytes, resumable downloads (HTTP Range), save upload / overwrite / download, full sync both ways with backups, BIOS fetched from RomM firmware and checksum-checked | `npm run test:romm` (needs Docker), then `node tests/romm/seed.mjs --down` | Linux |
 
 The UI tests run against `src/lib/mock.ts`. When a command is added to `src/lib/api.ts`, give it a case in the mock or the contract test fails. Any console error in the page fails a UI test.
 
@@ -32,7 +32,7 @@ These can't be checked in CI. Tick them off on each release candidate, newest fi
 - [ ] Multi-file game (a folder on RomM) downloads and plays.
 - [ ] Saves: play, close the game, see the save on RomM's web UI. Change it from another device, start the game again here: the newer save is used and the old one is in Backups.
 - [ ] Conflict policy "Ask me": change the save on both sides, see it in Saves › Needs your choice, settle it both ways.
-- [ ] BIOS / firmware from RomM is fetched for a console that needs it (PlayStation, needs the emulator setup work).
+- [ ] BIOS / firmware from RomM is fetched the first time a console that needs it is played (PlayStation), and the game starts.
 - [ ] Leave Romora open past the token lifetime (or overnight): browsing and syncing still work without signing in again.
 
 ### Playing (per emulator and recomp, Windows and Linux)

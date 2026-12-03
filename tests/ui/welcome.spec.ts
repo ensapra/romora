@@ -36,7 +36,7 @@ test("RomM: address, sign-in, folders, saves synced with RomM @phone", async ({ 
   await expect(page.getByText("Uses the RomM server you just signed in to.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByRole("heading", { name: "Emulators and recomps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ports and emulators" })).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();
 
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
@@ -70,7 +70,7 @@ test("Folder: scan, then saves synced with a separate RomM sign-in", async ({ pa
   await page.getByPlaceholder("Password").fill("secret");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.getByRole("heading", { name: "Emulators and recomps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ports and emulators" })).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
 });
@@ -81,5 +81,5 @@ test("Folder: saves only on this device skip the RomM sign-in", async ({ page })
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: /Only on this device/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Emulators and recomps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ports and emulators" })).toBeVisible();
 });

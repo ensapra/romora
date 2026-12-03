@@ -23,7 +23,8 @@ if (process.argv.includes("--down")) {
   process.exit(0);
 }
 
-// 1. Library: two consoles, one game big enough to test resumed downloads, one firmware file.
+// 1. Library: three consoles, one game big enough to test resumed downloads, and a BIOS.
+// (RomM only looks for a console's firmware when that console has games.)
 const lib = join(here, "library");
 rmSync(lib, { recursive: true, force: true });
 const put = (rel, size, seed) => {
@@ -34,6 +35,7 @@ const put = (rel, size, seed) => {
 };
 put("roms/gba/Romora Test Quest (World).gba", 3 * 1024 * 1024, 7);
 put("roms/snes/Tiny Test (USA).sfc", 512 * 1024, 11);
+put("roms/psx/Romora Test Disc (USA).iso", 256 * 1024, 5);
 put("bios/psx/scph1001.bin", 64 * 1024, 3);
 
 // 2. Server.
@@ -74,13 +76,14 @@ const form = new URLSearchParams({
 const { access_token } = await api("/api/token", { method: "POST", body: form });
 const auth = { authorization: `Bearer ${access_token}` };
 
-// 4. Scan and wait until both games are in.
+// 4. Scan and wait until every game and the BIOS are in.
 await api("/api/tasks/scan", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: "{}" });
 for (const end = Date.now() + 120_000; ; ) {
   const page = await api("/api/roms?limit=10", { headers: auth });
   const items = page.items ?? page;
-  if (items.length >= 2) break;
-  if (Date.now() > end) throw new Error(`scan found ${items.length} of 2 games`);
+  const firmware = await api("/api/firmware", { headers: auth });
+  if (items.length >= 3 && firmware.length >= 1) break;
+  if (Date.now() > end) throw new Error(`scan found ${items.length} of 3 games and ${firmware.length} of 1 BIOS files`);
   await new Promise((r) => setTimeout(r, 2000));
 }
 

@@ -1,4 +1,4 @@
-import { test, expect, tab, art } from "./fixtures";
+import { test, expect, tab, art, storeEmulator } from "./fixtures";
 
 // Library, downloads with the way-to-play picker, game info and playing.
 
@@ -37,10 +37,7 @@ test("choosing a way to play that isn't installed downloads both", async ({ libr
   await picker.getByRole("button", { name: "Download both" }).click();
   await expect(picker).toBeHidden();
   // ares installs alongside the game.
-  await tab(page, "Store").click();
-  await page.getByRole("radio", { name: "Emulators" }).click();
-  await page.getByRole("navigation", { name: "Consoles" }).getByRole("button", { name: "Nintendo 64" }).click();
-  const ares = page.locator("main article").filter({ has: page.getByRole("heading", { name: "ares", exact: true }) });
+  const ares = await storeEmulator(page, "Nintendo 64", "ares");
   await expect(ares).toContainText("Installed", { timeout: 15_000 });
 });
 
