@@ -54,6 +54,8 @@ export function savePrefs() {
   } catch {
     // Storage unavailable (private mode, sandboxed preview): keep it for this session only.
   }
+  // Settings sync listens for this.
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("romora-prefs"));
 }
 
 export const artRatio: Record<ArtShape, string> = { tall: "3 / 4", square: "1 / 1", wide: "16 / 9" };
