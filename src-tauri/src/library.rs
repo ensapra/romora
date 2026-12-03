@@ -277,6 +277,17 @@ pub async fn game_cover(lib: State<'_, Library>, id: String) -> Result<Option<St
     Ok(Some(file.to_string_lossy().into_owned()))
 }
 
+/// Description, rating, play time and latest save for a game's info panel.
+#[tauri::command]
+pub async fn game_details(lib: State<'_, Library>, id: String) -> Result<romm::Details, String> {
+    if id.starts_with("local:") {
+        return Ok(romm::Details::default());
+    }
+    let rom = lib.rom(&id)?;
+    let auth = lib.romm_auth().await?;
+    romm::details(&auth, rom.id).await
+}
+
 // ---------- Downloads ----------
 
 #[derive(Clone, Serialize)]

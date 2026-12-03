@@ -10,6 +10,8 @@ use crate::config::RommAuth;
 
 /// Read-only access: enough to browse and download. Save sync will ask for more later.
 const SCOPES: &str = "me.read roms.read platforms.read assets.read";
+/// Adds play history. Not every account has these, so sign-in falls back to `SCOPES`.
+const SCOPES_WITH_HISTORY: &str = "me.read roms.read platforms.read assets.read roms.user.read devices.read";
 
 pub fn now() -> i64 {
     SystemTime::now()
@@ -113,16 +115,12 @@ async fn token_request(url: &str, form: &[(&str, &str)]) -> Result<TokenResponse
 }
 
 pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth, String> {
-    let t = token_request(
-        url,
-        &[
-            ("grant_type", "password"),
-            ("username", username),
-            ("password", password),
-            ("scope", SCOPES),
-        ],
-    )
-    .await?;
+    let form = |scope: &'static str| [("grant_type", "password"), ("username", username), ("password", password), ("scope", scope)];
+    let t = match token_request(url, &form(SCOPES_WITH_HISTORY)).await {
+        Ok(t) => t,
+        Err(e) if e.starts_with("Wrong username") => return Err(e),
+        Err(_) => token_request(url, &form(SCOPES)).await?,
+    };
     Ok(RommAuth {
         url: url.to_string(),
         username: username.to_string(),
@@ -223,6 +221,79 @@ fn url_escape(s: &str) -> String {
         }
     }
     out
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Details {
+    pub summary: Option<String>,
+    /// 0 to 10.
+    pub rating: Option<f64>,
+    pub genres: Vec<String>,
+    pub release_year: Option<i32>,
+    /// ISO 8601.
+    pub last_played: Option<String>,
+    pub minutes_played: Option<u64>,
+    /// ISO 8601 time of the newest save on RomM.
+    pub latest_save: Option<String>,
+    pub latest_save_name: Option<String>,
+}
+
+async fn json(auth: &RommAuth, path: &str) -> Option<serde_json::Value> {
+    get(auth, path).await.ok()?.json().await.ok()
+}
+
+/// Everything shown on a game's info panel. Each part is best effort: a server or account
+/// without play history or saves just leaves those fields empty.
+pub async fn details(auth: &RommAuth, rom_id: i64) -> Result<Details, String> {
+    let rom_path = format!("/api/roms/{rom_id}");
+    let sessions_path = format!("/api/play-sessions?rom_id={rom_id}&limit=1000");
+    let saves_path = format!("/api/saves?rom_id={rom_id}");
+    let (rom, sessions, saves) = futures_util::join!(
+        get(auth, &rom_path),
+        json(auth, &sessions_path),
+        json(auth, &saves_path)
+    );
+    let rom: serde_json::Value = rom?.json().await.map_err(|e| e.to_string())?;
+    let mut d = Details {
+        summary: rom.get("summary").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(str::to_string),
+        ..Default::default()
+    };
+    if let Some(m) = rom.get("metadatum") {
+        d.rating = m.get("average_rating").and_then(|v| v.as_f64()).map(|r| if r > 10.0 { r / 10.0 } else { r });
+        d.genres = m
+            .get("genres")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|g| g.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        d.release_year = m
+            .get("first_release_date")
+            .and_then(|v| v.as_i64())
+            // Unix seconds or milliseconds, depending on the provider.
+            .map(|t| if t > 100_000_000_000 { t / 1000 } else { t })
+            .map(|secs| 1970 + (secs as f64 / 31_556_952.0) as i32);
+    }
+    d.last_played = rom
+        .pointer("/rom_user/last_played")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    if let Some(list) = sessions.as_ref().and_then(|v| v.as_array()) {
+        let ms: u64 = list.iter().filter_map(|s| s.get("duration_ms")?.as_u64()).sum();
+        d.minutes_played = Some(ms / 60_000);
+        if d.last_played.is_none() {
+            d.last_played = list
+                .iter()
+                .filter_map(|s| s.get("end_time")?.as_str())
+                .max()
+                .map(str::to_string);
+        }
+    }
+    if let Some(list) = saves.as_ref().and_then(|v| v.as_array()) {
+        if let Some(newest) = list.iter().max_by_key(|s| s.get("updated_at").and_then(|v| v.as_str()).unwrap_or("")) {
+            d.latest_save = newest.get("updated_at").and_then(|v| v.as_str()).map(str::to_string);
+            d.latest_save_name = newest.get("file_name").and_then(|v| v.as_str()).map(str::to_string);
+        }
+    }
+    Ok(d)
 }
 
 #[cfg(test)]

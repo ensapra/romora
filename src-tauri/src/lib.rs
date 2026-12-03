@@ -58,6 +58,7 @@ pub fn run() {
             library::reset_setup,
             library::list_games,
             library::game_cover,
+            library::game_details,
             library::download_game,
             library::cancel_download,
             library::delete_local,
