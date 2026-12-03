@@ -64,12 +64,17 @@ test("Store: ports by game, emulators by console, install and remove @phone", as
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("Store: search finds a port by name and opens it under its game", async ({ library: page }) => {
-  await tab(page, "Store").click();
-  await page.getByPlaceholder("Search ports and emulators").fill("starship");
-  const tile = storeTile(page, "Star Fox 64");
-  await expect(tile).toBeVisible();
-  await tile.click();
-  const sheet = page.getByRole("dialog", { name: "Ports of Star Fox 64" });
-  await expect(sheet.getByRole("heading", { name: "Starship" })).toBeVisible();
+test("Store: search finds a port by name and shows it in the Store", async ({ library: page }) => {
+  await page.getByRole("button", { name: "Search games, ports and emulators" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.getByRole("searchbox").fill("starship");
+  await search.getByRole("button", { name: /Starship/ }).click();
+  await expect(tab(page, "Store")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("main [data-card]")).toHaveCount(1);
+  await storeTile(page, "Star Fox 64").click();
+  await expect(page.getByRole("dialog", { name: "Ports of Star Fox 64" }).getByRole("heading", { name: "Starship" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  // The search shows in the header and clears back to the whole Store.
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(storeTile(page, "PlayStation")).toBeVisible();
 });

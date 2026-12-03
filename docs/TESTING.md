@@ -4,9 +4,10 @@
 
 | Suite | What it covers | Run it | In CI |
 | --- | --- | --- | --- |
+| Vitest | UI logic such as search matching | `npm run test:unit` | Windows, Linux |
 | Rust unit tests | Catalog, ranking, save sync logic (fake RomM), launcher arguments, storage moves, settings | `cargo test --manifest-path src-tauri/Cargo.toml` | Windows, Linux |
 | Command contract | Every command the UI calls exists in Rust, gets the argument names Rust expects, and has a mock | `npm run test:contract` | Windows, Linux |
-| UI tests (Playwright) | The real UI in Chromium with the preview's mock backend: welcome, library, download picker, cancel, play, game info, ways to play, saves (sync, conflicts, backups), store, settings, GitHub sign-in, controller (fake gamepad: Xbox and Switch layouts, focus, bumpers, Start, ignored while a game is in front, Android key copies), keyboard, phone layout | `npm run test:ui` (`-- --headed` to watch, `-- --ui` to debug) | Linux |
+| UI tests (Playwright) | The real UI in Chromium with the preview's mock backend: welcome, library, download picker, cancel, play, game info, ways to play, saves (sync, conflicts, backups), store, settings, GitHub sign-in, global search (Ctrl+K, typos, console names), controller (fake gamepad: Xbox and Switch layouts, focus, bumpers, Start, ignored while a game is in front, Android key copies), keyboard, phone layout | `npm run test:ui` (`-- --headed` to watch, `-- --ui` to debug) | Linux |
 | RomM live tests | Romora's RomM client and two-way save sync against a real RomM 5.4.1 in Docker: probe, sign-in, wrong password, token refresh, game list, details, exact ROM bytes, resumable downloads (HTTP Range), save upload / overwrite / download, full sync both ways with backups, BIOS fetched from RomM firmware and checksum-checked | `npm run test:romm` (needs Docker), then `node tests/romm/seed.mjs --down` | Linux |
 
 The UI tests run against `src/lib/mock.ts`. When a command is added to `src/lib/api.ts`, give it a case in the mock or the contract test fails. Any console error in the page fails a UI test.
@@ -52,6 +53,17 @@ These can't be checked in CI. Tick them off on each release candidate, newest fi
 - [ ] RomM sign-in, downloads and save sync as above.
 - [ ] Play hands the game to the emulator app (Azahar, Flycast…) and the emulator opens the right file. Coming back to Romora syncs saves.
 - [ ] "Download" on an update opens Android's installer.
+
+### RetroAchievements
+
+- [ ] Settings › Achievements: sign in with user name and web API key; a wrong key says so.
+- [ ] Play a game in DuckStation, PCSX2 and PPSSPP (Windows): the emulator is already signed in, and an unlock shows in the game's info afterwards.
+- [ ] A disc game and a cartridge game both find their achievement set.
+
+### Search with a controller and on Android
+
+- [ ] Open search with the controller's View / Create / − button: the on-screen keyboard types, Y / △ / X deletes, Start jumps to results.
+- [ ] On Android, search shows the soft keyboard when opened by touch.
 
 ### GitHub (votes, favourites, settings sync)
 

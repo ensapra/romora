@@ -99,11 +99,24 @@ test("remove from device asks first, then greys the game out", async ({ library:
   await expect(page.getByTitle("Download Ember Knight")).toBeVisible();
 });
 
-test("search filters the library", async ({ library: page }) => {
-  await tab(page, "Library").click();
-  await page.getByPlaceholder("Search your library").fill("neon");
-  await expect(page.locator("main [data-card]")).toHaveCount(1);
-  await expect(page.getByTitle("Download Neon Rally 64")).toBeVisible();
+test("global search finds a game from any tab and opens its info", async ({ library: page }) => {
+  await tab(page, "Saves").click();
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "Search" });
+  await expect(search).toBeVisible();
+  await search.getByRole("searchbox").fill("neon raly"); // one typo is forgiven
+  await search.getByRole("button", { name: /Neon Rally 64/ }).click();
+  await expect(page.getByRole("dialog", { name: "Neon Rally 64" })).toBeVisible();
+});
+
+test("global search by console name, closed with Esc", async ({ library: page }) => {
+  await page.getByRole("button", { name: "Search games, ports and emulators" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.getByRole("searchbox").fill("ps1");
+  await expect(search.getByRole("button", { name: /Crystal Depths/ })).toBeVisible();
+  await expect(search.getByRole("button", { name: /Pixel Harbor/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
 });
 
 test("a favourite ranks first, votes are kept, and Use picks the way to play", async ({ library: page }) => {

@@ -149,11 +149,13 @@ test("keyboard: PageDown/PageUp switch tabs, Esc goes home, I opens info", async
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("typing in search doesn't switch tabs", async ({ page }) => {
+test("typing in search doesn't trigger shortcuts", async ({ page }) => {
   await openLibrary(page);
+  await page.keyboard.press("Control+k");
   const search = page.getByRole("searchbox");
-  await search.click();
   await search.pressSequentially("pixel i");
   await expect(search).toHaveValue("pixel i");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // "i" would open game info and PageDown-style keys would switch tabs; only the search panel is open.
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
 });
