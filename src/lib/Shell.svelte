@@ -4,12 +4,13 @@
   import { api, type Game, type SetupState, type StoreItem } from "./api";
   import Logo from "./Logo.svelte";
   import GameInfo from "./GameInfo.svelte";
+  import PlayPicker from "./PlayPicker.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
   import "./settingsSync.svelte";
-  import { downloadGame, lib, listen, loadApps, loadGames, removeGame } from "./state.svelte";
+    import { askDownload, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
   import PlayTab from "./tabs/PlayTab.svelte";
   import LibraryTab from "./tabs/LibraryTab.svelte";
   import SavesTab from "./tabs/SavesTab.svelte";
@@ -147,6 +148,18 @@
     </div>
   {/if}
 
+  {#if lib.playing}
+    {@const g = lib.games.find((x) => x.id === lib.playing?.id)}
+    <div class="playing" role="status">
+      <span class="pulse" aria-hidden="true"></span>
+      <span>
+        {#if lib.playing.stage === "preparing"}Getting {g?.name ?? "the game"} ready{lib.playing.with ? ` with ${lib.playing.with}` : ""}…
+        {:else if lib.playing.stage === "syncing"}Syncing saves for {g?.name ?? "the game"}…
+        {:else}Playing {g?.name ?? "a game"}{lib.playing.with ? ` with ${lib.playing.with}` : ""}. Saves sync when it closes.{/if}
+      </span>
+    </div>
+  {/if}
+
   <main class:padded={pad.active}>
     {#key tab}
     <div class="view" in:fly={{ x: 28 * dir, duration: 260, opacity: 0 }}>
@@ -164,13 +177,17 @@
   </main>
 </div>
 
-{#if info && infoGame}
+{#if lib.picking}
+  {@const picking = lib.picking}
+  <PlayPicker game={picking} onConfirm={(option) => prepareGame(picking, option)} onClose={() => (lib.picking = null)} />
+{:else if info && infoGame}
   <GameInfo
     game={infoGame}
     cover={info.cover}
     downloading={lib.progress[infoGame.id] !== undefined}
     onClose={() => (info = null)}
-    onDownload={() => (downloadGame(infoGame), (info = null))}
+    onDownload={() => (askDownload(infoGame), (info = null))}
+    onPlay={() => (playGame(infoGame), (info = null))}
     onDelete={() => (removeGame(infoGame), (info = null))}
   />
 {:else}
@@ -308,6 +325,29 @@
     padding: 8px 8px 8px 14px;
     margin-bottom: 18px;
     font-size: 0.9rem;
+  }
+  .playing {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    font-size: 0.9rem;
+  }
+  .pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: beat 1.2s ease-in-out infinite;
+  }
+  @keyframes beat {
+    50% {
+      transform: scale(0.5);
+    }
   }
   .padded {
     padding-bottom: 56px;

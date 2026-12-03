@@ -4,9 +4,21 @@
   import { github, loadGithub } from "./github.svelte";
   import GithubAccount from "./GithubAccount.svelte";
 
-  let { game }: { game: Game } = $props();
+  let {
+    game,
+    choice = null,
+    onChoose,
+  }: {
+    game: Game;
+    /** The way to play the player picked for this game; Play uses it. */
+    choice?: string | null;
+    onChoose?: (id: string) => void;
+  } = $props();
+
 
   let options = $state<PlayOption[] | null>(null);
+  // Play uses the player's pick when it is still offered, else the top option.
+  const inUse = $derived(options?.find((o) => o.id === choice)?.id ?? options?.[0]?.id ?? null);
   let votes = $state<Record<string, Vote>>({});
   let busy = $state("");
   let error = $state("");
@@ -96,6 +108,13 @@
             </span>
             <span class="muted score">{score(o)}</span>
           </div>
+          {#if onChoose}
+            {#if inUse === o.id}
+              <span class="using">Plays with this</span>
+            {:else}
+              <button class="btn ghost use" onclick={() => onChoose(o.id)}>Use</button>
+            {/if}
+          {/if}
           <div class="thumbs">
             <button
               class="thumb star"
@@ -181,6 +200,16 @@
     font-style: normal;
     color: var(--accent);
     font-weight: 600;
+  }
+  .using {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .use {
+    padding: 6px 12px;
+    font-size: 0.85rem;
   }
   .thumbs {
     display: flex;

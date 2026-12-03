@@ -8,6 +8,8 @@
   // Shown in the web preview too, so the look can be judged there; the buttons do nothing.
   const show = !isAndroid;
   let maximized = $state(false);
+  // On Windows, use the system's own caption glyphs so the buttons match native ones exactly.
+  const windows = typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
 
   async function act(f: (w: import("@tauri-apps/api/window").Window) => Promise<void>) {
     if (!inApp) return;
@@ -31,19 +33,21 @@
 
 {#if show}
   <div class="titlebar" data-tauri-drag-region>
-    <div class="controls">
+    <div class="controls" class:native={windows}>
       <button aria-label="Minimise" tabindex="-1" onclick={() => act((w) => w.minimize())}>
-        <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
+        {#if windows}<span class="glyph">&#xE921;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg>{/if}
       </button>
       <button aria-label={maximized ? "Restore" : "Maximise"} tabindex="-1" onclick={() => act((w) => w.toggleMaximize())}>
-        {#if maximized}
-          <svg viewBox="0 0 10 10"><path d="M2 2V0h8v8H8M0 2h8v8H0z" /></svg>
+        {#if windows}
+          <span class="glyph">{maximized ? "" : ""}</span>
+        {:else if maximized}
+          <svg viewBox="0 0 10 10"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /></svg>
         {:else}
-          <svg viewBox="0 0 10 10"><path d="M0 0h10v10H0z" /></svg>
+          <svg viewBox="0 0 10 10"><path d="M.5 .5h9v9h-9z" /></svg>
         {/if}
       </button>
       <button class="close" aria-label="Close" tabindex="-1" onclick={() => act((w) => w.close())}>
-        <svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>
+        {#if windows}<span class="glyph">&#xE8BB;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>{/if}
       </button>
     </div>
   </div>
@@ -86,12 +90,18 @@
     background: #e81123;
     color: #fff;
   }
+  .glyph {
+    font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 400;
+  }
   svg {
     width: 10px;
     height: 10px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1;
-    shape-rendering: crispEdges;
+    overflow: visible;
   }
 </style>

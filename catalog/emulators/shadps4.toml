@@ -11,7 +11,9 @@ github = "shadps4-emu/shadPS4"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^shadps4-win64-sdl-[\d.]+\.zip$'
+args = ["-g", "{rom}"]
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^shadps4-linux-sdl-[\d.]+\.zip$'
+args = ["-g", "{rom}"]

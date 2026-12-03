@@ -3,7 +3,7 @@
   import type { Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { cancel } from "./cancel";
-  import { downloadGame, lib, removeGame } from "./state.svelte";
+  import { askDownload, lib, removeGame } from "./state.svelte";
   import { artRatio, prefs } from "./prefs.svelte";
 
   let {
@@ -60,7 +60,7 @@
       <GameCard
         game={g}
         progress={lib.progress[g.id]}
-        onDownload={() => downloadGame(g)}
+        onDownload={() => askDownload(g)}
         onCancel={() => cancel(g.id)}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}

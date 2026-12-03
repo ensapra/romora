@@ -14,6 +14,7 @@ title = "The Legend of Zelda: Majora's Mask"
 [[builds]]
 platform = "windows-x86_64"
 asset = '-Win64\.zip$'
+rom_beside_executable = true
 
 [[builds]]
 platform = "linux-x86_64"

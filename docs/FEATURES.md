@@ -27,7 +27,11 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Not-downloaded games greyed out | ✅ | preview | |
 | Remove local copy | ✅ | unit (path sanitising) | |
 | Game info panel (description, rating, hours, last played, latest save) | ✅ | preview | Opened with Options / Triangle / Y / X |
-| Launch a game with the best recomp or emulator | ⬜ | — | |
+| Choose the way to play before a game downloads (recommended preselected); the game and that recomp or emulator download together | ✅ | preview | Choice is remembered per game and can be changed in the game's info ("Use") |
+| Play: launch the chosen (or best) recomp or emulator with the ROM | 🟡 | unit (args, executable pick, records), preview | Desktop: downloads anything missing, starts the program, waits for it to close. Needs a check on real hardware per emulator. Recomps without a ROM argument show where the ROM is the first time |
+| Play on Android: hand the game to the emulator app with an intent | 🟡 | — | Built (JNI, catalog `[builds.android]`), but no catalog entry has an Android launch section yet, and ROMs must live on shared storage for other apps to read them. Needs a device check |
+| Play time and last played tracked per game on this device | ✅ | unit | Merged with RomM's numbers in the info panel (larger wins). Sessions under 10 s don't count. Not reported back to RomM yet |
+| Emulator save folders bridged to the game's save folder (`[[saves]]`) | 🟡 | unit | mGBA, melonDS (next to the ROM) and Snes9x on Windows so far. Others need their save folder pointed at `{saves}` (emulator auto-setup) |
 | Resume where you left off | ⬜ | — | |
 | Unpack 7z / tar downloads | ⬜ | — | Zip is done |
 
@@ -82,7 +86,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Two-way sync with RomM (game saves only, matched by file name) | ✅ | unit (fake RomM) | Needs a check against a real RomM server. Saves live in `<saves>/<console>/<game>/`; files directly in that folder sync |
-| Sync runs automatically when a game closes | 🟡 | — | `saves::sync_game` is ready; launching games ⬜ has to call it on exit. Manual "Sync now" works |
+| Sync runs automatically before a game starts and when it closes | ✅ | — | The launcher calls `saves::sync_game` both times. Manual "Sync now" works |
 | Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
 | Backup before any save is replaced (last 5 per file) | ✅ | unit | Kept in `<saves>/.romora/backups/`, moves with the saves folder |
 | Sign-in asks for save write access (`assets.write`) | ✅ | — | Accounts signed in before this need to sign in again once |
