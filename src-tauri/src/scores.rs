@@ -6,7 +6,7 @@
 //! with GitHub's device flow and adds a reaction to the Discussion, creating it on the
 //! first vote. See `docs/scores.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 
-use crate::options::Score;
+use crate::catalog::Manifest;
+use crate::options::{self, Mine, Score, Vote};
 
 pub const OWNER: &str = "ensapra";
 pub const REPO: &str = "romora";
@@ -131,6 +132,10 @@ pub struct Scores {
     auth: Mutex<Option<GithubAuth>>,
     /// Discussions this device created since `scores.json` was last downloaded.
     created: Mutex<HashMap<(String, String), String>>,
+    /// Favourites kept on this device, by catalog id.
+    favourites: Mutex<HashSet<String>>,
+    /// Catalog ids whose GitHub repo the signed-in player has starred, and when checked.
+    starred: Mutex<Option<(Instant, HashSet<String>)>>,
 }
 
 impl Scores {
@@ -141,12 +146,15 @@ impl Scores {
         let auth = std::fs::read_to_string(config_dir.join("github.json"))
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok());
+        let favourites = read_favourites(&config_dir);
         Self {
             config_dir,
             cache_dir,
             file: Mutex::new(None),
             auth: Mutex::new(auth),
             created: Mutex::new(HashMap::new()),
+            favourites: Mutex::new(favourites),
+            starred: Mutex::new(None),
         }
     }
 
@@ -197,7 +205,92 @@ impl Scores {
             }
         }
         *self.auth.lock().unwrap() = auth;
+        *self.starred.lock().unwrap() = None;
         Ok(())
+    }
+
+    fn save_favourites(&self, set: &HashSet<String>) -> Result<(), String> {
+        let mut list: Vec<&String> = set.iter().collect();
+        list.sort();
+        std::fs::create_dir_all(&self.config_dir).map_err(|e| e.to_string())?;
+        let text = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
+        std::fs::write(self.config_dir.join("favourites.json"), text).map_err(|e| e.to_string())
+    }
+
+    /// Catalog entries whose repo the player starred on GitHub. Empty when signed out or
+    /// when GitHub refuses (for example, the app was not granted Starring).
+    async fn starred(&self, catalog: &[Manifest]) -> HashSet<String> {
+        if let Some((at, set)) = &*self.starred.lock().unwrap() {
+            if at.elapsed() < FRESH_FOR {
+                return set.clone();
+            }
+        }
+        let Ok(token) = self.token() else { return HashSet::new() };
+        let checks = catalog.iter().map(|m| {
+            let token = token.clone();
+            async move {
+                let url = format!("https://api.github.com/user/starred/{}", m.source.github);
+                let r = crate::romm::http().get(url).bearer_auth(token).send().await.ok()?;
+                (r.status() == reqwest::StatusCode::NO_CONTENT).then(|| m.id.clone())
+            }
+        });
+        let set: HashSet<String> = futures_util::future::join_all(checks).await.into_iter().flatten().collect();
+        *self.starred.lock().unwrap() = Some((Instant::now(), set.clone()));
+        set
+    }
+
+    /// Favourites on this device plus starred repos.
+    async fn favourites(&self, catalog: &[Manifest]) -> HashSet<String> {
+        let mut set = self.starred(catalog).await;
+        set.extend(self.favourites.lock().unwrap().iter().cloned());
+        set
+    }
+
+    /// The signed-in player's votes on a game's options, by catalog id. Options without
+    /// a Discussion yet, or any failure, mean no vote.
+    async fn votes(&self, key: &str, ids: &[String]) -> HashMap<String, Vote> {
+        let Ok(token) = self.token() else { return HashMap::new() };
+        let file = self.current().await;
+        let created = self.created.lock().unwrap().clone();
+        let known: Vec<(String, String)> = ids
+            .iter()
+            .filter_map(|id| {
+                let d = file
+                    .discussion(key, id)
+                    .or_else(|| created.get(&(key.to_string(), id.clone())).cloned())?;
+                Some((id.clone(), d))
+            })
+            .collect();
+        if known.is_empty() {
+            return HashMap::new();
+        }
+        let nodes: Vec<&str> = known.iter().map(|(_, d)| d.as_str()).collect();
+        let Ok(data) = graphql(
+            &token,
+            "query($ids: [ID!]!) { nodes(ids: $ids) { ... on Discussion { id
+               reactionGroups { content viewerHasReacted } } } }",
+            json!({ "ids": nodes }),
+        )
+        .await
+        else {
+            return HashMap::new();
+        };
+        let mut out = HashMap::new();
+        for node in data["nodes"].as_array().into_iter().flatten() {
+            let Some((id, _)) = known.iter().find(|(_, d)| node["id"] == d.as_str()) else { continue };
+            let reacted = |c: &str| {
+                node["reactionGroups"]
+                    .as_array()
+                    .is_some_and(|g| g.iter().any(|g| g["content"] == c && g["viewerHasReacted"] == true))
+            };
+            let vote = match (reacted("THUMBS_UP"), reacted("THUMBS_DOWN")) {
+                (true, false) => Vote::Up,
+                (false, true) => Vote::Down,
+                _ => Vote::None,
+            };
+            out.insert(id.clone(), vote);
+        }
+        out
     }
 
     /// The Discussion for a game and catalog entry, created when nobody has voted yet.
@@ -257,6 +350,14 @@ impl Scores {
         self.created.lock().unwrap().insert(pair, id.clone());
         Ok(id)
     }
+}
+
+fn read_favourites(dir: &Path) -> HashSet<String> {
+    std::fs::read_to_string(dir.join("favourites.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
+        .map(|v| v.into_iter().collect())
+        .unwrap_or_default()
 }
 
 fn read_cached(path: &Path) -> Option<ScoresFile> {
@@ -407,61 +508,66 @@ pub fn github_sign_out(scores: State<'_, Scores>) -> Result<(), String> {
     scores.save_auth(None)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Vote {
-    Up,
-    Down,
-    None,
-}
 
-/// The signed-in player's votes on a game's options, by catalog id. Options without a
-/// Discussion yet have no vote and are left out.
+/// Ranked ways to play a game on this device: the player's own picks first, then the
+/// community scores.
 #[tauri::command]
-pub async fn my_votes(
+pub async fn play_options(
     scores: State<'_, Scores>,
     platform: String,
     title: String,
-    ids: Vec<String>,
-) -> Result<HashMap<String, Vote>, String> {
-    let Ok(token) = scores.token() else { return Ok(HashMap::new()) };
+    sha1: Option<String>,
+) -> Result<Vec<options::PlayOption>, String> {
     let key = game_key(&platform, &title);
-    let file = scores.current().await;
-    let created = scores.created.lock().unwrap().clone();
-    let known: Vec<(String, String)> = ids
+    let catalog = crate::catalog::bundled();
+    let community = scores.current().await.for_game(&key);
+    let game = options::Game { platform, title, sha1 };
+    // Settings are not stored yet; defaults until they are.
+    let settings = crate::settings::Settings::default();
+    let platform = crate::catalog::current_platform();
+    let candidates = options::for_game(&game, &catalog, &community, &Mine::default(), &settings, platform);
+    let ids: Vec<String> = candidates.into_iter().map(|o| o.id).collect();
+    let (favourites, votes) = futures_util::join!(scores.favourites(&catalog), scores.votes(&key, &ids));
+    let mine = Mine { favourites, votes };
+    Ok(options::for_game(&game, &catalog, &community, &mine, &settings, platform))
+}
+
+/// Marks a recomp or emulator as a favourite, or not. Signed in, this also stars (or
+/// unstars) its GitHub repo, so favourites follow the player to other devices.
+#[tauri::command]
+pub async fn set_favourite(scores: State<'_, Scores>, id: String, favourite: bool) -> Result<(), String> {
+    let manifest = crate::catalog::bundled()
         .into_iter()
-        .filter_map(|id| {
-            let d = file.discussion(&key, &id).or_else(|| created.get(&(key.clone(), id.clone())).cloned())?;
-            Some((id, d))
-        })
-        .collect();
-    if known.is_empty() {
-        return Ok(HashMap::new());
+        .find(|m| m.id == id)
+        .ok_or_else(|| format!("{id} is not in the catalog"))?;
+    {
+        let mut set = scores.favourites.lock().unwrap();
+        if favourite {
+            set.insert(id.clone());
+        } else {
+            set.remove(&id);
+        }
+        scores.save_favourites(&set)?;
     }
-    let nodes: Vec<&str> = known.iter().map(|(_, d)| d.as_str()).collect();
-    let data = graphql(
-        &token,
-        "query($ids: [ID!]!) { nodes(ids: $ids) { ... on Discussion { id
-           reactionGroups { content viewerHasReacted } } } }",
-        json!({ "ids": nodes }),
-    )
-    .await?;
-    let mut out = HashMap::new();
-    for node in data["nodes"].as_array().into_iter().flatten() {
-        let Some((id, _)) = known.iter().find(|(_, d)| node["id"] == d.as_str()) else { continue };
-        let reacted = |c: &str| {
-            node["reactionGroups"]
-                .as_array()
-                .is_some_and(|g| g.iter().any(|g| g["content"] == c && g["viewerHasReacted"] == true))
-        };
-        let vote = match (reacted("THUMBS_UP"), reacted("THUMBS_DOWN")) {
-            (true, false) => Vote::Up,
-            (false, true) => Vote::Down,
-            _ => Vote::None,
-        };
-        out.insert(id.clone(), vote);
+    let Ok(token) = scores.token() else { return Ok(()) };
+    let url = format!("https://api.github.com/user/starred/{}", manifest.source.github);
+    let req = if favourite { crate::romm::http().put(url) } else { crate::romm::http().delete(url) };
+    let starred = req
+        .bearer_auth(token)
+        .header("Content-Length", "0")
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success());
+    if starred {
+        if let Some((_, set)) = &mut *scores.starred.lock().unwrap() {
+            if favourite {
+                set.insert(id);
+            } else {
+                set.remove(&id);
+            }
+        }
     }
-    Ok(out)
+    Ok(())
 }
 
 /// Votes for (or against) playing a game with a catalog entry. `none` takes a vote back.

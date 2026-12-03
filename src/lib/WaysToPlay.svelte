@@ -12,24 +12,45 @@
   let error = $state("");
   let askSignIn = $state(false);
 
-  onMount(() => {
+  let favourites = $state<Record<string, boolean>>({});
+
+  function load() {
     api
       .playOptions(game.platform, game.name)
-      .then((o) => (options = o))
+      .then((o) => {
+        options = o;
+        votes = Object.fromEntries(o.map((x) => [x.id, x.my_vote]));
+        favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
+      })
       .catch((e) => (error = String(e)));
+  }
+
+  onMount(() => {
+    load();
     if (!github.loaded) loadGithub();
   });
 
-  // Load the player's own votes once signed in and the options are known.
+  // Signing in brings the player's votes and starred repos; reload to show them.
+  let seenLogin: string | null | undefined;
   $effect(() => {
-    if (github.login && options?.length) {
+    const login = github.login;
+    if (seenLogin !== undefined && login !== seenLogin) {
       askSignIn = false;
-      api
-        .myVotes(game.platform, game.name, options.map((o) => o.id))
-        .then((v) => (votes = v))
-        .catch(() => {});
+      load();
     }
+    seenLogin = login;
   });
+
+  async function toggleFavourite(o: PlayOption) {
+    const next = !favourites[o.id];
+    favourites[o.id] = next;
+    try {
+      await api.setFavourite(o.id, next);
+    } catch (e) {
+      favourites[o.id] = !next;
+      error = String(e);
+    }
+  }
 
   function score(o: PlayOption) {
     if (!o.score.votes) return "No votes yet";
@@ -67,12 +88,20 @@
           <div class="name">
             <strong>{o.name}</strong>
             <span class="muted">
-              {o.kind === "recomp" ? "Recomp" : "Emulator"}{#if o.recommended}{" · "}<em>Recommended</em>{/if}
+              {o.kind === "recomp" ? "Recomp" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}
             </span>
             <span class="muted score">{score(o)}</span>
           </div>
-          {#if github.available}
-            <div class="thumbs">
+          <div class="thumbs">
+            <button
+              class="thumb star"
+              aria-label="Favourite"
+              aria-pressed={!!favourites[o.id]}
+              class:on={favourites[o.id]}
+              title={github.login ? "Favourite (stars it on GitHub)" : "Favourite"}
+              onclick={() => toggleFavourite(o)}>{favourites[o.id] ? "★" : "☆"}</button
+            >
+            {#if github.available}
               <button
                 class="thumb"
                 aria-label="Plays well"
@@ -89,8 +118,8 @@
                 disabled={busy === o.id}
                 onclick={() => cast(o, "down")}>👎</button
               >
-            </div>
-          {/if}
+            {/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -169,6 +198,13 @@
     filter: none;
     opacity: 1;
     border-color: var(--accent);
+  }
+  .star {
+    filter: none;
+    color: var(--muted);
+  }
+  .star.on {
+    color: #f5c542;
   }
   .thumb:focus-visible {
     outline: 2px solid var(--accent);
