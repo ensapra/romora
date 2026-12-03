@@ -6,6 +6,7 @@ mod library;
 mod options;
 mod romm;
 mod settings;
+mod storage;
 #[allow(dead_code)] // wired up once RomM sync lands
 mod sync;
 
@@ -82,6 +83,8 @@ pub fn run() {
             library::game_details,
             library::list_saves,
             library::storage_usage,
+            storage::storage_folders,
+            storage::set_storage_folder,
             apps::installed_apps,
             apps::install_app,
             apps::uninstall_app,

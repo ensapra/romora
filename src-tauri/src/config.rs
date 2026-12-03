@@ -1,8 +1,11 @@
 //! Where the library comes from, stored as JSON in the app's config folder.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::storage::Place;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RommAuth {
@@ -24,8 +27,12 @@ pub enum LibrarySource {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     pub source: Option<LibrarySource>,
-    /// Where downloaded ROMs go. Defaults to `<app data>/roms`.
+    /// Older setting for where downloaded ROMs go; `folders` wins when both are set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub download_dir: Option<PathBuf>,
+    /// Locations the player moved away from their defaults.
+    #[serde(default)]
+    pub folders: BTreeMap<Place, PathBuf>,
 }
 
 impl AppConfig {
@@ -56,10 +63,12 @@ mod tests {
         let cfg = AppConfig {
             source: Some(LibrarySource::Local { path: "/games".into() }),
             download_dir: None,
+            folders: BTreeMap::from([(Place::Saves, PathBuf::from("/saves"))]),
         };
         cfg.save(&dir).unwrap();
         let back = AppConfig::load(&dir);
         assert!(matches!(back.source, Some(LibrarySource::Local { .. })));
+        assert_eq!(back.folders.get(&Place::Saves), Some(&PathBuf::from("/saves")));
         std::fs::remove_dir_all(dir).ok();
     }
 

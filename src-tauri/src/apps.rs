@@ -1,10 +1,14 @@
-//! Installing recomps and emulators from the catalog into `<app data>/apps/<id>/`.
+//! Installing recomps and emulators from the catalog into the player's emulators or recomps
+//! folder, one subfolder per id.
 
 use std::path::{Path, PathBuf};
 
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
+
+use crate::library::Library;
+use crate::storage::Place;
 use tokio::io::AsyncWriteExt;
 
 use crate::{catalog, github};
@@ -18,8 +22,10 @@ pub struct Installed {
     pub path: String,
 }
 
-fn apps_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("apps"))
+/// Every folder that may hold installed apps, including the pre-0.2 location.
+fn app_dirs(app: &AppHandle) -> Vec<PathBuf> {
+    let lib = app.state::<Library>();
+    vec![lib.folder(Place::Emulators), lib.folder(Place::Recomps), lib.legacy_apps_dir()]
 }
 
 fn read_installed(dir: &Path) -> Option<Installed> {
@@ -28,9 +34,11 @@ fn read_installed(dir: &Path) -> Option<Installed> {
 
 #[tauri::command]
 pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
-    let dir = apps_dir(&app)?;
-    let Ok(entries) = std::fs::read_dir(dir) else { return Ok(Vec::new()) };
-    Ok(entries.flatten().filter_map(|e| read_installed(&e.path())).collect())
+    Ok(app_dirs(&app)
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flat_map(|entries| entries.flatten().filter_map(|e| read_installed(&e.path())))
+        .collect())
 }
 
 #[derive(Clone, Serialize)]
@@ -56,10 +64,24 @@ pub async fn install_app(app: AppHandle, id: String) -> Result<(), String> {
         .find(|m| m.id == id)
         .ok_or_else(|| format!("{id} is not in the catalog"))?;
     let download = github::resolve(&manifest, catalog::current_platform()).await?;
-    let dir = apps_dir(&app)?.join(&manifest.id);
+    let place = match manifest.kind {
+        catalog::Kind::Emulator => Place::Emulators,
+        catalog::Kind::Recomp => Place::Recomps,
+    };
+    let dir = app.state::<Library>().folder(place).join(&manifest.id);
+
     tauri::async_runtime::spawn(async move {
         let event_id = format!("app:{}", manifest.id);
         let result = fetch_and_unpack(&app, &event_id, &download, &dir).await;
+        if result.is_ok() {
+            // An older copy in another folder would show up twice.
+            for d in app_dirs(&app) {
+                let old = d.join(&manifest.id);
+                if old != dir && old.join("romora.json").is_file() {
+                    let _ = tokio::fs::remove_dir_all(old).await;
+                }
+            }
+        }
         let _ = app.emit("download-finished", Finished { id: event_id, error: result.err(), cancelled: false });
     });
     Ok(())
@@ -145,9 +167,11 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
     if id.is_empty() || id.contains(['/', '\\', '.']) {
         return Err("invalid id".into());
     }
-    let dir = apps_dir(&app)?.join(&id);
-    if dir.is_dir() {
-        tokio::fs::remove_dir_all(&dir).await.map_err(|e| e.to_string())?;
+    for d in app_dirs(&app) {
+        let dir = d.join(&id);
+        if dir.join("romora.json").is_file() {
+            tokio::fs::remove_dir_all(&dir).await.map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }

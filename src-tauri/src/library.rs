@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -14,6 +15,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::config::{AppConfig, LibrarySource, RommAuth};
 use crate::romm::{self, Rom};
+use crate::storage::Place;
 
 pub struct Library {
     config_dir: PathBuf,
@@ -22,6 +24,8 @@ pub struct Library {
     config: Mutex<AppConfig>,
     roms: Mutex<Vec<Rom>>,
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Set while a storage location is being moved.
+    pub moving: AtomicBool,
 }
 
 impl Library {
@@ -38,12 +42,44 @@ impl Library {
             config: Mutex::new(config),
             roms: Mutex::new(Vec::new()),
             downloads: Mutex::new(HashMap::new()),
+            moving: AtomicBool::new(false),
         }
     }
 
-    fn download_dir(&self) -> PathBuf {
+    pub fn default_folder(&self, place: Place) -> PathBuf {
+        self.data_dir.join(place.default_name())
+    }
+
+    /// Where a kind of file lives now: the player's choice, or the default.
+    pub fn folder(&self, place: Place) -> PathBuf {
         let cfg = self.config.lock().unwrap();
-        cfg.download_dir.clone().unwrap_or_else(|| self.data_dir.join("roms"))
+        let legacy = if place == Place::Roms { cfg.download_dir.clone() } else { None };
+        cfg.folders.get(&place).cloned().or(legacy).unwrap_or_else(|| self.default_folder(place))
+    }
+
+    pub fn set_folder(&self, place: Place, path: Option<PathBuf>) -> Result<(), String> {
+        self.update_config(|c| {
+            if place == Place::Roms {
+                c.download_dir = None;
+            }
+            match path {
+                Some(p) => c.folders.insert(place, p),
+                None => c.folders.remove(&place),
+            };
+        })
+    }
+
+    /// Recomps and emulators installed before locations were configurable.
+    pub fn legacy_apps_dir(&self) -> PathBuf {
+        self.data_dir.join("apps")
+    }
+
+    pub fn downloading(&self) -> bool {
+        !self.downloads.lock().unwrap().is_empty()
+    }
+
+    fn download_dir(&self) -> PathBuf {
+        self.folder(Place::Roms)
     }
 
     fn update_config(&self, f: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
@@ -353,7 +389,7 @@ pub struct Storage {
     total: Option<u64>,
 }
 
-fn dir_size(path: &Path) -> u64 {
+pub fn dir_size(path: &Path) -> u64 {
     let Ok(entries) = std::fs::read_dir(path) else { return 0 };
     entries
         .flatten()
@@ -369,13 +405,13 @@ fn dir_size(path: &Path) -> u64 {
 #[tauri::command]
 pub async fn storage_usage(lib: State<'_, Library>) -> Result<Storage, String> {
     let roms_dir = lib.download_dir();
-    let apps_dir = lib.data_dir.join("apps");
+    let app_dirs = [lib.folder(Place::Emulators), lib.folder(Place::Recomps), lib.legacy_apps_dir()];
     let covers_dir = lib.cache_dir.join("covers");
     tauri::async_runtime::spawn_blocking(move || {
         let probe = if roms_dir.exists() { roms_dir.clone() } else { roms_dir.ancestors().find(|p| p.exists()).map(Path::to_path_buf).unwrap_or_default() };
         Storage {
             roms: dir_size(&roms_dir),
-            apps: dir_size(&apps_dir),
+            apps: app_dirs.iter().map(|d| dir_size(d)).sum(),
             covers: dir_size(&covers_dir),
             free: fs2::available_space(&probe).ok(),
             total: fs2::total_space(&probe).ok(),
