@@ -45,6 +45,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
+| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
 

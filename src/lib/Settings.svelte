@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { fly } from "svelte/transition";
+  import Logo from "./Logo.svelte";
   import { api, type ConflictPolicy, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
@@ -77,21 +79,56 @@
 
   let confirming = $state(false);
 
+  const pages = $derived(
+    [
+      { id: "appearance", label: "Appearance" },
+      { id: "controller", label: "Controller" },
+      { id: "library", label: "Library" },
+      ...(setup.source === "romm" ? [{ id: "saves", label: "Saves" }] : []),
+      { id: "github", label: "GitHub" },
+      { id: "updates", label: "Updates" },
+      { id: "about", label: "About" },
+    ],
+  );
+  let page = $state("appearance");
+  const version = $derived(updates.current || (inApp ? "…" : "preview"));
+
+  async function openLink(url: string) {
+    if (!inApp) return void window.open(url, "_blank", "noopener");
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+  }
+
   async function changeSource() {
     await api.resetSetup();
     onChangeSource();
   }
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<aside class="sheet" aria-label="Settings" data-nav-scope>
-  <header>
+<div class="settings" aria-label="Settings" data-nav-scope>
+  <nav class="side" aria-label="Settings sections">
     <h2>Settings</h2>
-    <button class="btn ghost" onclick={onClose}>Done</button>
-  </header>
+    <div class="pages">
+      {#each pages as p (p.id)}
+        <button class="page" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => (page = p.id)}>
+          {p.label}
+        </button>
+      {/each}
+    </div>
+    <span class="version muted">Romora {version}</span>
+  </nav>
 
-  <section>
-    <h3>Appearance</h3>
+  <div class="content">
+    <header>
+      <h2>{pages.find((p) => p.id === page)?.label}</h2>
+      <button class="btn ghost" onclick={onClose}>Done</button>
+    </header>
+
+    {#key page}
+    <div class="pane" in:fly={{ y: 8, duration: 180 }}>
+    {#if page === "appearance"}
+    <section>
+      <h3>Theme</h3>
     <div class="segmented two" role="radiogroup" aria-label="Theme">
       {#each themes as t (t.id)}
         <button role="radio" aria-checked={prefs.theme === t.id} class:on={prefs.theme === t.id} onclick={() => set("theme", t.id)}>
@@ -99,32 +136,10 @@
         </button>
       {/each}
     </div>
-  </section>
-
-  <section>
-    <h3>Controller</h3>
-    <div class="row">
-      <span>Connected</span>
-      <span class="muted name">{pad.name || "None detected"}</span>
-    </div>
-    <p class="muted small">Button icons</p>
-    <div class="segmented" role="radiogroup" aria-label="Button icons">
-      {#each layouts as l (l.id)}
-        <button role="radio" aria-checked={prefs.buttonLayout === l.id} class:on={prefs.buttonLayout === l.id} onclick={() => setLayout(l.id)}>
-          {l.label}
-        </button>
-      {/each}
-    </div>
-    <div class="preview-glyphs">
-      <span><Glyph action="confirm" /> Select</span>
-      <span><Glyph action="back" /> Back</span>
-      <span><Glyph action="options" /> Info</span>
-      <span><Glyph action="menu" /> Settings</span>
-    </div>
-  </section>
-
-  <section>
-    <h3>Game grid</h3>
+  
+    </section>
+    <section>
+      <h3>Game grid</h3>
     <p class="muted small">Artwork shape</p>
     <div class="segmented three" role="radiogroup" aria-label="Artwork shape">
       {#each shapes as s (s.id)}
@@ -150,71 +165,34 @@
     <button class="toggle" role="switch" aria-checked={prefs.showPlatform} onclick={() => set("showPlatform", !prefs.showPlatform)}>
       <span>Show console</span><span class="knob" class:on={prefs.showPlatform}></span>
     </button>
-  </section>
-
-  {#if setup.source === "romm"}
-    <section>
-      <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} />
+  
     </section>
-
+    {:else if page === "controller"}
     <section>
-      <h3>Saves</h3>
-      <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
-      <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
-        {#each policies as p (p.id)}
-          <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
-            {p.label}
-          </button>
-        {/each}
-      </div>
-      <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
+      <h3>Controller</h3>
+    <div class="row">
+      <span>Connected</span>
+      <span class="muted name">{pad.name || "None detected"}</span>
+    </div>
+    <p class="muted small">Button icons</p>
+    <div class="segmented" role="radiogroup" aria-label="Button icons">
+      {#each layouts as l (l.id)}
+        <button role="radio" aria-checked={prefs.buttonLayout === l.id} class:on={prefs.buttonLayout === l.id} onclick={() => setLayout(l.id)}>
+          {l.label}
+        </button>
+      {/each}
+    </div>
+    <div class="preview-glyphs">
+      <span><Glyph action="confirm" /> Select</span>
+      <span><Glyph action="back" /> Back</span>
+      <span><Glyph action="options" /> Info</span>
+      <span><Glyph action="menu" /> Settings</span>
+    </div>
+  
     </section>
-  {/if}
-
-  <section>
-    <h3>GitHub</h3>
-    <GithubAccount />
-    <SyncSettings />
-  </section>
-
-  <section>
-    <h3>Updates</h3>
-    <div class="row">
-      <span>Version</span>
-      <span class="muted">{updates.current || (inApp ? "…" : "Preview")}</span>
-    </div>
-    <div class="row">
-      <span class="muted small">
-        {#if updates.status === "checking"}Checking…
-        {:else if updates.status === "downloading"}Downloading {updates.available}… {Math.round(updates.progress * 100)}%
-        {:else if updates.status === "ready"}{updates.available} is ready. Restart to finish.
-        {:else if updates.status === "error"}Couldn't check: {updates.error}
-        {:else if updates.available}{updates.available} is available
-        {:else if updates.lastChecked}Up to date
-        {:else}Not checked yet{/if}
-      </span>
-      {#if updates.status === "ready"}
-        <button class="btn primary small-btn" onclick={restart}>Restart now</button>
-      {:else if updates.available && updates.status !== "downloading"}
-        <button class="btn primary small-btn" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
-      {:else}
-        <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
-      {/if}
-    </div>
-    <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
-      <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
-    </button>
-    {#if !isAndroid}
-      <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
-        <span>Download updates automatically<span class="muted sub">Installed the next time you restart Romora</span></span>
-        <span class="knob" class:on={prefs.autoInstall}></span>
-      </button>
-    {/if}
-  </section>
-
-  <section>
-    <h3>Library</h3>
+    {:else if page === "library"}
+    <section>
+      <h3>Source</h3>
     {#if setup.source === "romm"}
       <div class="row">
         <span>RomM server</span>
@@ -244,34 +222,200 @@
         {setup.source === "romm" ? "Sign out or switch library" : "Switch library"}
       </button>
     {/if}
-  </section>
-</aside>
+  
+    </section>
+      {#if setup.source === "romm"}
+    <section>
+      <h3>Storage</h3>
+      <FolderList canPick={setup.can_pick_folder} />
+    
+    </section>
+      {/if}
+    {:else if page === "saves"}
+    <section>
+      <h3>Saves</h3>
+      <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
+      <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
+        {#each policies as p (p.id)}
+          <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
+            {p.label}
+          </button>
+        {/each}
+      </div>
+      <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
+    
+    </section>
+    {:else if page === "github"}
+    <section>
+      <h3>GitHub</h3>
+    <GithubAccount />
+    <SyncSettings />
+  
+    </section>
+    {:else if page === "updates"}
+    <section>
+      <h3>Updates</h3>
+    <div class="row">
+      <span>Installed version</span>
+      <span class="muted">{version}</span>
+    </div>
+    <div class="row">
+      <span class="muted small">
+        {#if updates.status === "checking"}Checking…
+        {:else if updates.status === "downloading"}Downloading {updates.available}… {Math.round(updates.progress * 100)}%
+        {:else if updates.status === "ready"}{updates.available} is ready. Restart to finish.
+        {:else if updates.status === "error"}Couldn't check: {updates.error}
+        {:else if updates.available}{updates.available} is available
+        {:else if updates.lastChecked}Up to date
+        {:else}Not checked yet{/if}
+      </span>
+      {#if updates.status === "ready"}
+        <button class="btn primary small-btn" onclick={restart}>Restart now</button>
+      {:else if updates.available && updates.status !== "downloading"}
+        <button class="btn primary small-btn" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
+      {:else}
+        <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
+      {/if}
+    </div>
+    <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
+      <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
+    </button>
+    {#if !isAndroid}
+      <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
+        <span>Download updates automatically<span class="muted sub">Installed the next time you restart Romora</span></span>
+        <span class="knob" class:on={prefs.autoInstall}></span>
+      </button>
+    {/if}
+  
+    </section>
+    {:else if page === "about"}
+    <section>
+      <div class="about">
+        <Logo full class="about-logo" />
+        <p class="muted">A lightweight, controller-first launcher for your games, recomps and emulators.</p>
+      </div>
+      <div class="row"><span>Version</span><span class="muted">{version}</span></div>
+      <div class="row"><span>License</span><span class="muted">MIT</span></div>
+      <div class="links">
+        <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
+        <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
+      </div>
+    </section>
+    {/if}
+    </div>
+    {/key}
+  </div>
+</div>
+
 
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    animation: fade 0.15s;
-    z-index: 10;
-  }
-  .sheet {
+  .settings {
     z-index: 11;
     position: fixed;
-    top: var(--titlebar, 0px);
-    right: 0;
-    bottom: 0;
-    width: min(420px, 100%);
+    inset: var(--titlebar, 0px) 0 0 0;
     background: var(--bg);
-    border-left: 1px solid var(--line);
-    padding: 22px 24px;
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    animation: fade 0.15s ease-out;
+  }
+  .side {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    animation: slide 0.2s ease-out;
+    gap: 18px;
+    padding: 22px 14px;
+    border-right: 1px solid var(--line);
     overflow-y: auto;
+  }
+  .side h2 {
+    padding: 0 12px;
+  }
+  .pages {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .page {
+    border: 0;
+    background: transparent;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: background 0.15s, color 0.15s;
+  }
+  .page:hover {
+    color: var(--text);
+  }
+  .page.on {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .version {
+    margin-top: auto;
+    padding: 0 12px;
+    font-size: 0.8rem;
+  }
+  .content {
+    overflow-y: auto;
+    padding: 22px 32px 60px;
+  }
+  .content header {
+    max-width: 640px;
+    margin-bottom: 18px;
+  }
+  .pane {
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .about :global(.about-logo) {
+    height: 30px;
+    align-self: flex-start;
+  }
+  .about p {
+    margin: 0;
+  }
+  .links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 700px) {
+    .settings {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .side {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 12px 14px 10px;
+      gap: 10px;
+    }
+    .side h2,
+    .version {
+      display: none;
+    }
+    .pages {
+      flex-direction: row;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .page {
+      white-space: nowrap;
+    }
+    .content {
+      padding: 16px 16px 60px;
+    }
   }
   header {
     display: flex;
