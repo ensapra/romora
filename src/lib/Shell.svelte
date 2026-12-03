@@ -32,7 +32,10 @@
   async function place() {
     await tick();
     const el = navEl?.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
-    if (el) ind = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, ready: true };
+    if (!el || !navEl) return;
+    const a = el.getBoundingClientRect();
+    const b = navEl.getBoundingClientRect();
+    ind = { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height, ready: true };
   }
 
   $effect(() => {
@@ -104,7 +107,6 @@
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
         class="indicator"
-        class:home={tab === "play"}
         class:ready={ind.ready}
         style="transform: translate({ind.x}px, {ind.y}px); width: {ind.w}px; height: {ind.h}px"
       ></span>
@@ -212,12 +214,7 @@
       transform 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
       width 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
       height 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
-      border-radius 0.38s,
-      background-color 0.3s;
-  }
-  .indicator.home {
-    border-radius: 14px;
-    background: var(--accent);
+      border-radius 0.38s;
   }
   .home,
   .tab {
@@ -226,17 +223,22 @@
     border: 0;
     background: transparent;
   }
+  /* An opaque tile, like the app icon: dark with a green dot, or green when Play is open.
+     The sliding highlight tucks in behind it. */
   .home {
+    z-index: 2;
     padding: 8px;
     margin-right: 10px;
     border-radius: 14px;
+    background: var(--surface);
     color: var(--text);
-    transition: color 0.3s, transform 0.2s;
+    transition: background-color 0.3s, color 0.3s, transform 0.2s;
   }
   .home:active {
     transform: scale(0.94);
   }
   .home.on {
+    background: var(--accent);
     color: var(--accent-ink);
     --logo-dot: var(--text);
   }
