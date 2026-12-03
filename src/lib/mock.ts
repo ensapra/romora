@@ -257,7 +257,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       store({ source: "local", path: args.path });
       return { platforms: 5, games: 12 } as T;
     case "reset_setup":
-      store(null);
+      store({}); // not null, so `?demo` doesn't sign straight back in
       return undefined as T;
     case "list_games":
       return games.map((g) => ({ ...g })) as T;

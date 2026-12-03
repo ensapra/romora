@@ -1,0 +1,126 @@
+import { test, expect, tab, art } from "./fixtures";
+
+// Library, downloads with the way-to-play picker, game info and playing.
+
+test("opens on Play with only the games on this device @phone", async ({ library: page }) => {
+  await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
+  await expect(art(page, "Pixel Harbor")).toBeVisible();
+  await expect(art(page, "Ember Knight")).toBeVisible();
+  await expect(page.locator("main").getByText("Crystal Depths")).toHaveCount(0);
+});
+
+test("download asks how to play, then downloads the game", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  await page.getByTitle("Download Crystal Depths").click();
+
+  const picker = page.getByRole("dialog", { name: "How to play Crystal Depths" });
+  await expect(picker).toBeVisible();
+  const duck = picker.getByRole("radio", { name: /DuckStation/ });
+  await expect(duck).toHaveAttribute("aria-checked", "true");
+  await expect(duck).toContainText("Recommended");
+  await expect(duck).toContainText("Installed");
+  await picker.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(picker).toBeHidden();
+
+  // Progress ring while downloading, then the card turns into a ready game.
+  await expect(page.getByTitle("Cancel download")).toBeVisible();
+  await expect(art(page, "Crystal Depths")).toBeVisible({ timeout: 20_000 });
+  await tab(page, "Play").click();
+  await expect(art(page, "Crystal Depths")).toBeVisible();
+});
+
+test("choosing a way to play that isn't installed downloads both", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  await page.getByTitle("Download Neon Rally 64").click();
+  const picker = page.getByRole("dialog", { name: "How to play Neon Rally 64" });
+  await expect(picker.getByRole("radio", { name: /ares/ })).toHaveAttribute("aria-checked", "true");
+  await picker.getByRole("button", { name: "Download both" }).click();
+  await expect(picker).toBeHidden();
+  // ares installs alongside the game.
+  await tab(page, "Store").click();
+  await page.getByRole("radio", { name: "Emulators" }).click();
+  await page.getByRole("navigation", { name: "Consoles" }).getByRole("button", { name: "Nintendo 64" }).click();
+  const ares = page.locator("main article").filter({ has: page.getByRole("heading", { name: "ares", exact: true }) });
+  await expect(ares).toContainText("Installed", { timeout: 15_000 });
+});
+
+test("cancelling the picker downloads nothing", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  await page.getByTitle("Download Moonlit Garden").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByTitle("Cancel download")).toHaveCount(0);
+  await expect(page.getByTitle("Download Moonlit Garden")).toBeVisible();
+});
+
+test("a running download can be cancelled from its card", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  await page.getByTitle("Download Iron Lanterns").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByTitle("Cancel download").click();
+  await expect(page.getByTitle("Cancel download")).toHaveCount(0);
+  await expect(page.getByTitle("Download Iron Lanterns")).toBeVisible();
+});
+
+test("game info shows details and plays the game until it closes", async ({ library: page }) => {
+  const game = page.locator("main .card").filter({ hasText: "Pixel Harbor" });
+  await game.getByRole("button", { name: "Game info" }).click();
+
+  const info = page.getByRole("dialog", { name: "Pixel Harbor" });
+  await expect(info).toBeVisible();
+  await expect(info.getByText("Played", { exact: true })).toBeVisible();
+  await expect(info.getByRole("region", { name: "Ways to play" }).getByText("mGBA")).toBeVisible();
+  await info.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(info).toBeHidden();
+
+  const status = page.getByRole("status");
+  await expect(status).toContainText("Pixel Harbor");
+  await expect(status).toContainText("Playing Pixel Harbor with mGBA", { timeout: 5_000 });
+  // The mock game closes after a few seconds; saves sync and the banner goes away.
+  await expect(status).toBeHidden({ timeout: 15_000 });
+});
+
+test("remove from device asks first, then greys the game out", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  const game = page.locator("main .card").filter({ hasText: "Ember Knight" });
+  await game.getByRole("button", { name: "Remove from this device" }).click();
+  await game.getByRole("button", { name: "Keep" }).click();
+  await expect(art(page, "Ember Knight")).toBeVisible();
+  await game.getByRole("button", { name: "Remove from this device" }).click();
+  await game.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByTitle("Download Ember Knight")).toBeVisible();
+});
+
+test("search filters the library", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  await page.getByPlaceholder("Search your library").fill("neon");
+  await expect(page.locator("main [data-card]")).toHaveCount(1);
+  await expect(page.getByTitle("Download Neon Rally 64")).toBeVisible();
+});
+
+test("a favourite ranks first, votes are kept, and Use picks the way to play", async ({ library: page }) => {
+  const openInfo = async () => {
+    await page.locator("main .card").filter({ hasText: "Pixel Harbor" }).getByRole("button", { name: "Game info" }).click();
+    const ways = page.getByRole("dialog", { name: "Pixel Harbor" }).getByRole("region", { name: "Ways to play" });
+    await expect(ways).toBeVisible();
+    return ways.getByRole("listitem");
+  };
+  let rows = await openInfo();
+  await expect(rows.first()).toContainText("mGBA");
+  await expect(rows.first()).toContainText("Plays with this");
+  const ares = rows.filter({ hasText: "ares" });
+  await ares.getByRole("button", { name: "Favourite" }).click();
+  await expect(ares.getByRole("button", { name: "Favourite" })).toHaveAttribute("aria-pressed", "true");
+  await ares.getByRole("button", { name: "Plays well" }).click();
+  await expect(page.getByText("Saved on this device. Sign in with GitHub to share your votes.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+  rows = await openInfo();
+  await expect(rows.first()).toContainText("ares");
+  await expect(rows.first()).toContainText("Your pick");
+  await expect(rows.first().getByRole("button", { name: "Plays well" })).toHaveAttribute("aria-pressed", "true");
+  // The ranking moved ares up, so Play now uses it.
+  await expect(rows.first()).toContainText("Plays with this");
+  await rows.filter({ hasText: "mGBA" }).getByRole("button", { name: "Use" }).click();
+  await expect(rows.filter({ hasText: "mGBA" })).toContainText("Plays with this");
+});

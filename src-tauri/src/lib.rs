@@ -11,6 +11,8 @@ mod library;
 mod options;
 mod platforms;
 mod romm;
+#[cfg(test)]
+mod romm_live;
 mod saves;
 mod scores;
 mod settings;

@@ -1,0 +1,34 @@
+import { test, expect, tab } from "./fixtures";
+
+// Nothing spills sideways on a phone or a small window: every tab, Settings and the info panel.
+
+const noSideScroll = async (page: import("@playwright/test").Page, where: string) => {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over, `${where} scrolls sideways by ${over}px`).toBeLessThanOrEqual(0);
+};
+
+test("every screen fits the width @phone", async ({ library: page }) => {
+  for (const name of ["Play", "Library", "Saves", "Store"] as const) {
+    await tab(page, name).click();
+    await page.waitForTimeout(350); // tab slide animation
+    await noSideScroll(page, name);
+  }
+  await tab(page, "Library").click();
+  await page.locator("main .card").first().getByRole("button", { name: "Game info" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await noSideScroll(page, "Game info");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  for (const section of ["Appearance", "Controller", "Library", "Saves", "GitHub", "Updates", "About"]) {
+    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section, exact: true }).click();
+    await noSideScroll(page, `Settings › ${section}`);
+  }
+});
+
+test("welcome fits the width @phone", async ({ page }) => {
+  await page.goto("/");
+  await noSideScroll(page, "Welcome");
+  await page.getByRole("button", { name: /Folder on this device/ }).click();
+  await noSideScroll(page, "Welcome › folder");
+});

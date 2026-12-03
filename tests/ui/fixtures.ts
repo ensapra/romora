@@ -1,0 +1,32 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+/** Opens Romora already set up with the sample RomM library (the preview's `?demo`). */
+export async function openLibrary(page: Page) {
+  await page.goto("/?demo");
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+}
+
+export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store") =>
+  page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name, exact: true });
+
+/** The artwork button of a game card; a game that isn't on this device is "Download <name>". */
+export const art = (page: Page, name: string) => page.locator("main").getByRole("button", { name, exact: true });
+
+export const test = base.extend<{ library: Page; noErrors: void }>({
+  // Every test fails on an uncaught error or a console error in the page.
+  noErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(`uncaught: ${e.message}`));
+      page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
+      await use();
+      expect(errors, "errors in the page").toEqual([]);
+    },
+    { auto: true },
+  ],
+  library: async ({ page }, use) => {
+    await openLibrary(page);
+    await use(page);
+  },
+});
+export { expect };

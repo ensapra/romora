@@ -1,0 +1,62 @@
+# Testing Romora
+
+## Automated
+
+| Suite | What it covers | Run it | In CI |
+| --- | --- | --- | --- |
+| Rust unit tests | Catalog, ranking, save sync logic (fake RomM), launcher arguments, storage moves, settings | `cargo test --manifest-path src-tauri/Cargo.toml` | Windows, Linux |
+| Command contract | Every command the UI calls exists in Rust, gets the argument names Rust expects, and has a mock | `npm run test:contract` | Windows, Linux |
+| UI tests (Playwright) | The real UI in Chromium with the preview's mock backend: welcome, library, download picker, cancel, play, game info, ways to play, saves (sync, conflicts, backups), store, settings, GitHub sign-in, controller (fake gamepad: Xbox and Switch layouts, focus, bumpers, Start, ignored while a game is in front, Android key copies), keyboard, phone layout | `npm run test:ui` (`-- --headed` to watch, `-- --ui` to debug) | Linux |
+| RomM live tests | Romora's RomM client and two-way save sync against a real RomM 5.4.1 in Docker: probe, sign-in, wrong password, token refresh, game list, details, exact ROM bytes, resumable downloads (HTTP Range), save upload / overwrite / download, full sync both ways with backups | `npm run test:romm` (needs Docker), then `node tests/romm/seed.mjs --down` | Linux |
+
+The UI tests run against `src/lib/mock.ts`. When a command is added to `src/lib/api.ts`, give it a case in the mock or the contract test fails. Any console error in the page fails a UI test.
+
+## By hand, on real devices
+
+These can't be checked in CI. Tick them off on each release candidate, newest first. Note the Romora version and the device.
+
+### Windows and Linux install and updates
+
+- [ ] Fresh install from the release page: Windows setup `.exe`, Linux AppImage (mark executable, run). App opens, title bar buttons work, window drags and double-click maximises.
+- [ ] `SHA256SUMS.txt` matches the downloaded file (`certutil -hashfile <file> SHA256` / `sha256sum <file>`).
+- [ ] Updater: install version N, publish N+1, start N. "Romora N+1 is available" shows, Update downloads, Restart now installs and comes back as N+1 with settings, sign-ins and games kept.
+- [ ] Updater with "download in background" on: the download happens by itself, only Restart is asked.
+- [ ] Uninstall leaves the games, saves, emulators and recomps folders in place.
+
+### Real RomM server
+
+- [ ] Welcome: type the address the way you open RomM in a browser (with and without `https://`, with a port, with `/api` at the end). A typo gives a clear error.
+- [ ] Sign in with your account; a wrong password says so. An account without save permission can still browse.
+- [ ] Library shows every platform with artwork; Refresh picks up a game added on RomM.
+- [ ] Download a large game (1 GB+). Pull the network cable halfway: the download stops with a message, and a retry continues from where it was rather than starting over (needs the downloads manager).
+- [ ] Multi-file game (a folder on RomM) downloads and plays.
+- [ ] Saves: play, close the game, see the save on RomM's web UI. Change it from another device, start the game again here: the newer save is used and the old one is in Backups.
+- [ ] Conflict policy "Ask me": change the save on both sides, see it in Saves › Needs your choice, settle it both ways.
+- [ ] BIOS / firmware from RomM is fetched for a console that needs it (PlayStation, needs the emulator setup work).
+- [ ] Leave Romora open past the token lifetime (or overnight): browsing and syncing still work without signing in again.
+
+### Playing (per emulator and recomp, Windows and Linux)
+
+- [ ] Download with the picker: the recommended option is preselected; "Download both" installs the emulator too.
+- [ ] Play starts the right program with the game, Romora's banner says Playing, input goes to the game only.
+- [ ] Closing the game: hours played go up (sessions under 10 s don't count), saves sync.
+- [ ] Emulator settings from auto-setup are used (save folder, BIOS path, controller works without mapping).
+- [ ] A recomp that needs the ROM file shows where it is the first time.
+
+### Android (APK on a phone or handheld)
+
+- [ ] Install the APK (allow unknown sources). Updating over an older APK works without uninstalling (needs release signing).
+- [ ] Portrait and landscape both lay out; nothing scrolls sideways.
+- [ ] Controller (Bluetooth or built-in): d-pad and A move and select exactly once; B and the back gesture go back inside Romora and never close it from a sub-screen; bumpers switch tabs; Start opens Settings.
+- [ ] Touch works everywhere a controller does.
+- [ ] RomM sign-in, downloads and save sync as above.
+- [ ] Play hands the game to the emulator app (Azahar, Flycast…) and the emulator opens the right file. Coming back to Romora syncs saves.
+- [ ] "Download" on an update opens Android's installer.
+
+### GitHub (votes, favourites, settings sync)
+
+- [ ] Settings › GitHub › Sign in: the code shows, Open GitHub opens the device page, entering the code signs in.
+- [ ] 👍/👎 on a way to play shows up as a reaction on the game's Discussion; the hourly Scores run changes the score.
+- [ ] Favourites and settings made while signed out are kept after signing in (merged, newest wins).
+- [ ] Settings sync: change the theme on device A, start device B, it follows. With a passphrase, B asks for it.
+- [ ] Signing out keeps everything working locally.
