@@ -295,6 +295,22 @@
     margin-bottom: 18px;
     font-size: 0.9rem;
   }
+  @media (max-width: 600px) {
+    .library {
+      padding: 14px 14px 32px;
+    }
+    header {
+      gap: 4px;
+    }
+    .mark {
+      height: 26px;
+      margin-right: 4px;
+    }
+    .grid {
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 16px 12px;
+    }
+  }
   footer {
     margin-top: 32px;
     font-size: 0.85rem;

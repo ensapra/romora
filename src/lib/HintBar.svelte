@@ -22,7 +22,8 @@
     bottom: 0;
     display: flex;
     justify-content: flex-end;
-    gap: 22px;
+    flex-wrap: wrap;
+    gap: 10px 22px;
     padding: 12px 28px;
     background: linear-gradient(to top, var(--bg) 60%, transparent);
     font-size: 0.85rem;
