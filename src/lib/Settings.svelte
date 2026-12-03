@@ -5,6 +5,7 @@
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
+  import FolderList from "./FolderList.svelte";
 
   const layouts: { id: ButtonLayout; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -128,6 +129,13 @@
     </button>
   </section>
 
+  {#if setup.source === "romm"}
+    <section>
+      <h3>Storage</h3>
+      <FolderList canPick={setup.can_pick_folder} />
+    </section>
+  {/if}
+
   <section>
     <h3>Library</h3>
     {#if setup.source === "romm"}
@@ -138,10 +146,6 @@
       <div class="row">
         <span>Signed in as</span>
         <span class="muted">{setup.username}</span>
-      </div>
-      <div class="row">
-        <span>Downloads</span>
-        <span class="muted path">{setup.download_dir}</span>
       </div>
     {:else if setup.source === "local"}
       <div class="row">

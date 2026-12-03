@@ -1,5 +1,6 @@
 <script lang="ts">
   import Logo from "./Logo.svelte";
+  import FolderList from "./FolderList.svelte";
   import { api, pickFolder, type FolderScan, type ServerInfo } from "./api";
 
   import { onMount } from "svelte";
@@ -8,7 +9,7 @@
 
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
-  type Step = "choose" | "romm-address" | "romm-signin" | "local-folder";
+  type Step = "choose" | "romm-address" | "romm-signin" | "romm-storage" | "local-folder";
   let step = $state<Step>("choose");
   let busy = $state(false);
   let error = $state("");
@@ -21,7 +22,7 @@
   let folder = $state<string | null>(null);
   let scan = $state<FolderScan | null>(null);
 
-  const flow = $derived(step.startsWith("romm") ? ["romm-address", "romm-signin"] : ["local-folder"]);
+  const flow = $derived(step.startsWith("romm") ? ["romm-address", "romm-signin", "romm-storage"] : ["local-folder"]);
   const position = $derived(flow.indexOf(step));
 
   function go(next: Step) {
@@ -32,7 +33,7 @@
   onMount(() => {
     focusFirst();
     return onAction((a) => {
-      if (a !== "back" || busy) return;
+      if (a !== "back" || busy || step === "romm-storage") return;
       if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
       if (step === "romm-signin") go("romm-address");
       else if (step !== "choose") go("choose");
@@ -64,7 +65,7 @@
     run(async () => {
       await api.rommLogin(server!.url, username, password);
       password = "";
-      onDone();
+      go("romm-storage");
     });
 
   const chooseFolder = () =>
@@ -136,6 +137,15 @@
           <button class="btn primary" disabled={busy || !username.trim() || !password}>{busy ? "Signing in…" : "Sign in"}</button>
         </div>
       </form>
+    {/if}
+
+    {#if step === "romm-storage"}
+      <h1>Where should things go?</h1>
+      <p class="muted">The defaults suit most people. You can change these later in Settings, and Romora moves what's there for you.</p>
+      <FolderList canPick={canPickFolder} />
+      <div class="actions">
+        <button class="btn primary" onclick={onDone}>Continue</button>
+      </div>
     {/if}
 
     {#if step === "local-folder"}

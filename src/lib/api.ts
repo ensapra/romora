@@ -56,6 +56,9 @@ export type StoreItem = {
   games: { platform: string; title: string }[];
 };
 
+export type Place = "roms" | "saves" | "emulators" | "recomps";
+export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
+export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
 export type Download = { version: string; file: string; url: string; size: number };
@@ -84,6 +87,8 @@ export const api = {
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
+  storageFolders: () => call<Folder[]>("storage_folders"),
+  setStorageFolder: (place: Place, path: string | null) => call<Folder[]>("set_storage_folder", { place, path }),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
@@ -98,16 +103,22 @@ export function imageSrc(path: string | null): string | null {
   return inApp ? convertFileSrc(path) : path;
 }
 
-export async function pickFolder(): Promise<string | null> {
+export async function pickFolder(title = "Choose your games folder"): Promise<string | null> {
   if (!inApp) return mock.pickFolder();
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: true, multiple: false, title: "Choose your games folder" });
+  const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
 }
 
 export function onProgress(cb: (p: Progress) => void): () => void {
   if (!inApp) return mock.on("download-progress", cb);
   const un = listen<Progress>("download-progress", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+export function onMoveProgress(cb: (p: MoveProgress) => void): () => void {
+  if (!inApp) return mock.on("move-progress", cb);
+  const un = listen<MoveProgress>("move-progress", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }
 

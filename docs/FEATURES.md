@@ -13,8 +13,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | RomM address check (server probe) | ✅ | unit (URL normalising) | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | — | Falls back if extra scopes are refused |
 | Local folder: scan `<root>/<console>/<file>` | ✅ | unit | Desktop only; Android picker ⬜ |
-| Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | 🟡 | — | In progress: defaults, chosen in welcome, changeable in Settings |
-| Moving a storage location without losing files | 🟡 | — | In progress: copy, verify, then remove |
+| Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | ✅ | unit (config round trip), preview | Defaults under app data; chosen in the RomM welcome step, changeable in Settings › Storage. Android shows the defaults; picking folders there is ⬜ |
+| Moving a storage location without losing files | ✅ | unit (move, copy check, clashes, nesting) | Same drive: rename. Other drive: copy and size-check everything, switch, then delete the old copy. Refuses non-empty clashes and moves while downloading |
 | Change library / sign out from Settings | ✅ | preview | |
 
 ## Library and games

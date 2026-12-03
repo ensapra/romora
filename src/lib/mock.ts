@@ -110,8 +110,28 @@ const storeItems: StoreItem[] = [
   { id: "ares", name: "ares", kind: "emulator", description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
 ];
 
+let picks = 0;
 export function pickFolder(): Promise<string | null> {
-  return Promise.resolve("D:\\Games\\ROMs");
+  picks++;
+  return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
+}
+
+const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
+const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null };
+function folderList() {
+  const sizes: Record<string, number> = {
+    roms: games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0),
+    saves: 1_200_000,
+    emulators: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "emulator").length * 61_000_000,
+    recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "recomp").length * 61_000_000,
+  };
+  return Object.entries(folders).map(([place, path]) => ({
+    place,
+    path: path ?? `${base}\\${place}`,
+    default_path: `${base}\\${place}`,
+    is_default: path === null,
+    size: sizes[place],
+  }));
 }
 
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
@@ -176,6 +196,17 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "storage_usage": {
       const roms = games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0);
       return { roms, apps: installedApps.size * 61_000_000, covers: 3_400_000, free: 212_000_000_000, total: 512_000_000_000 } as T;
+    }
+    case "storage_folders":
+      return folderList() as T;
+    case "set_storage_folder": {
+      const total = folderList().find((f) => f.place === args.place)!.size;
+      for (let i = 1; i <= 10 && total > 0; i++) {
+        await sleep(120);
+        emit("move-progress", { place: args.place, done: (total * i) / 10, total });
+      }
+      folders[args.place] = args.path;
+      return folderList() as T;
     }
     case "store_items":
       return storeItems as T;
