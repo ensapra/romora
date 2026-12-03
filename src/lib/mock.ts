@@ -173,6 +173,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           updated_at: new Date(Date.now() - (n * 30 + 2) * hour - i * 1000).toISOString(),
         })) as T;
     }
+    case "storage_usage": {
+      const roms = games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0);
+      return { roms, apps: installedApps.size * 61_000_000, covers: 3_400_000, free: 212_000_000_000, total: 512_000_000_000 } as T;
+    }
     case "store_items":
       return storeItems as T;
     case "resolve_download":

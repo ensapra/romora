@@ -56,6 +56,7 @@ export type StoreItem = {
   games: { platform: string; title: string }[];
 };
 
+export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
 export type Download = { version: string; file: string; url: string; size: number };
 
@@ -82,6 +83,7 @@ export const api = {
   listSaves: () => call<SaveEntry[]>("list_saves"),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
+  storageUsage: () => call<Storage>("storage_usage"),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),

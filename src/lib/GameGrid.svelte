@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { cancel } from "./cancel";
@@ -10,6 +11,7 @@
     query,
     chips = true,
     sections = false,
+    between,
     onInfo,
   }: {
     games: Game[];
@@ -17,6 +19,8 @@
     chips?: boolean;
     /** Split into "Ready to play" and "Not on this device". */
     sections?: boolean;
+    /** Shown between the two sections. */
+    between?: Snippet;
     onInfo: (g: Game, cover: string | null) => void;
   } = $props();
 
@@ -82,6 +86,7 @@
     <h3 class="section">Ready to play <span>{ready.length}</span></h3>
     {@render grid(ready)}
   {/if}
+  {@render between?.()}
   {#if rest.length}
     <h3 class="section">Not on this device <span>{rest.length}</span></h3>
     {@render grid(rest)}
@@ -135,7 +140,8 @@
     margin-left: 6px;
     color: #4b5263;
   }
-  .grid + .section {
+  .grid + .section,
+  :global(.between) + .section {
     margin-top: 34px;
   }
   .none {

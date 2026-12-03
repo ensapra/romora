@@ -81,6 +81,7 @@ pub fn run() {
             library::game_cover,
             library::game_details,
             library::list_saves,
+            library::storage_usage,
             apps::installed_apps,
             apps::install_app,
             apps::uninstall_app,

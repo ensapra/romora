@@ -74,10 +74,12 @@
 
 <div class="shell">
   <header>
-    <img class="mark" src={logo} alt="Romora" />
     <nav class="tabs" aria-label="Sections">
+      <button class="home" class:on={tab === "play"} aria-current={tab === "play" ? "page" : undefined} onclick={() => go("play")} title="Play" aria-label="Play">
+        <img class="mark" src={logo} alt="" />
+      </button>
       {#if pad.active}<Glyph action="prev" />{/if}
-      {#each tabs as t (t.id)}
+      {#each tabs.filter((t) => t.id !== "play") as t (t.id)}
         <button class="tab" class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => go(t.id)}>
           {t.label}
         </button>
@@ -143,22 +145,35 @@
   }
   header {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: 1fr auto;
     align-items: center;
     gap: 18px;
     margin-bottom: 26px;
   }
   .mark {
     height: 30px;
+    display: block;
   }
   .tabs {
     display: flex;
     align-items: center;
-    gap: 4px;
-    justify-self: center;
-    padding: 4px;
+    gap: 6px;
+  }
+  .home {
+    border: 0;
+    background: transparent;
+    padding: 6px;
+    margin-right: 8px;
+    border-radius: 12px;
+    opacity: 0.55;
+    transition: opacity 0.15s, background 0.15s;
+  }
+  .home:hover,
+  .home.on {
+    opacity: 1;
+  }
+  .home.on {
     background: var(--surface);
-    border-radius: 999px;
   }
   .tabs :global(.pill),
   .tabs :global(.glyph) {
@@ -225,17 +240,8 @@
     padding-bottom: 56px;
   }
   @media (max-width: 980px) {
-    header {
-      grid-template-columns: auto 1fr;
-    }
-    .tabs {
-      grid-row: 2;
-      grid-column: 1 / -1;
-      justify-self: stretch;
-      justify-content: space-between;
-    }
-    .tools {
-      justify-self: end;
+    .search {
+      width: 180px;
     }
   }
   @media (max-width: 600px) {
@@ -243,20 +249,18 @@
       padding: 12px 14px 32px;
     }
     header {
+      grid-template-columns: 1fr;
       gap: 12px;
     }
     .mark {
       height: 26px;
     }
     .search {
-      width: 100%;
-    }
-    .tools {
-      justify-self: stretch;
+      flex: 1;
+      width: auto;
     }
     .tab {
-      padding: 8px 12px;
-      flex: 1;
+      padding: 8px 10px;
     }
   }
 </style>
