@@ -166,19 +166,20 @@ async function latestRelease(repo) {
 
 async function main() {
   const skip = new Set([...known(), ...lines(IGNORE), ...lines(arg("--ignore-file"))]);
-  const list = await (await fetch(LIST_URL, { headers: { "User-Agent": headers["User-Agent"] } })).json();
+  const listed = await (await fetch(LIST_URL, { headers: { "User-Agent": headers["User-Agent"] } })).json();
+  const list = Array.isArray(listed) ? listed.filter((e) => e && typeof e === "object") : [];
 
   const candidates = [];
   const seen = new Set();
   for (const e of list) {
-    const m = e.url.match(/^https:\/\/github\.com\/([^/]+\/[^/#?]+)/);
+    const m = String(e.url ?? "").match(/^https:\/\/github\.com\/([^/]+\/[^/#?]+)/);
     if (!m || e.stage !== "Working") continue;
     const repo = m[1].replace(/\.git$/, "");
     const platform = CONSOLES[e.console];
     const method = METHODS[e.method];
     if (!platform || !method || skip.has(repo.toLowerCase()) || seen.has(repo.toLowerCase())) continue;
-    if (!e.platforms.some((p) => p === "Windows" || p === "Linux")) continue;
-    if (UNWANTED.some((re) => re.test(e.note))) continue;
+    if (!(e.platforms ?? []).some((p) => p === "Windows" || p === "Linux")) continue;
+    if (UNWANTED.some((re) => re.test(e.note ?? ""))) continue;
     seen.add(repo.toLowerCase());
     candidates.push({ repo, e, platform, method });
   }
