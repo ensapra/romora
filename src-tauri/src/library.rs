@@ -15,6 +15,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::config::{AppConfig, LibrarySource, RommAuth};
 use crate::romm::{self, Rom};
+use crate::secrets::{self, SecretStore};
 use crate::storage::Place;
 
 pub struct Library {
@@ -22,6 +23,7 @@ pub struct Library {
     data_dir: PathBuf,
     cache_dir: PathBuf,
     config: Mutex<AppConfig>,
+    secrets: Arc<dyn SecretStore>,
     roms: Mutex<Vec<Rom>>,
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Set while a storage location is being moved.
@@ -29,17 +31,22 @@ pub struct Library {
 }
 
 impl Library {
-    pub fn new(app: &AppHandle) -> Self {
+    pub fn new(app: &AppHandle, secrets: Arc<dyn SecretStore>) -> Self {
         let paths = app.path();
         let config_dir = paths.app_config_dir().expect("config dir");
         let data_dir = paths.app_data_dir().expect("data dir");
         let cache_dir = paths.app_cache_dir().expect("cache dir");
-        let config = AppConfig::load(&config_dir);
+        let mut config = AppConfig::load(&config_dir);
+        if attach_romm_tokens(&mut config, &*secrets) {
+            // The tokens are in the secret store now; rewrite config.json without them.
+            let _ = config.save(&config_dir);
+        }
         Self {
             config_dir,
             data_dir,
             cache_dir,
             config: Mutex::new(config),
+            secrets,
             roms: Mutex::new(Vec::new()),
             downloads: Mutex::new(HashMap::new()),
             moving: AtomicBool::new(false),
@@ -106,15 +113,30 @@ impl Library {
         cfg.save(&self.config_dir)
     }
 
+    /// Makes `auth` the library source, with its tokens in the secret store.
+    fn set_romm(&self, auth: RommAuth) -> Result<(), String> {
+        secrets::set_json(&*self.secrets, ROMM_SECRET, &RommTokens::from(&auth))?;
+        self.update_config(|c| c.source = Some(LibrarySource::Romm(auth)))
+    }
+
+    /// Replaces the library source with something that is not RomM, forgetting its tokens.
+    fn set_non_romm(&self, source: Option<LibrarySource>) -> Result<(), String> {
+        self.roms.lock().unwrap().clear();
+        self.update_config(|c| c.source = source)?;
+        self.secrets.delete(ROMM_SECRET)
+    }
+
     /// A RomM sign-in with a fresh access token, persisted if it was refreshed.
     pub(crate) async fn romm_auth(&self) -> Result<RommAuth, String> {
         let mut auth = match &self.config.lock().unwrap().source {
             Some(LibrarySource::Romm(a)) => a.clone(),
             _ => return Err("RomM is not set up".into()),
         };
+        if auth.refresh_token.is_empty() {
+            return Err("Your RomM sign-in is missing. Sign in again from Settings.".into());
+        }
         if romm::ensure_fresh(&mut auth).await? {
-            let saved = auth.clone();
-            self.update_config(|c| c.source = Some(LibrarySource::Romm(saved)))?;
+            self.set_romm(auth.clone())?;
         }
         Ok(auth)
     }
@@ -140,6 +162,35 @@ impl Library {
         }
         self.download_dir().join(sanitize(&rom.platform_slug)).join(name)
     }
+}
+
+const ROMM_SECRET: &str = "romm";
+
+#[derive(Serialize, serde::Deserialize)]
+struct RommTokens {
+    access_token: String,
+    refresh_token: String,
+}
+
+impl From<&RommAuth> for RommTokens {
+    fn from(a: &RommAuth) -> Self {
+        Self { access_token: a.access_token.clone(), refresh_token: a.refresh_token.clone() }
+    }
+}
+
+/// Fills in the RomM tokens from the secret store. A config.json written by an older version
+/// still holds them; those are moved into the store first. Returns true when config.json
+/// should be rewritten so the old copy is gone.
+fn attach_romm_tokens(cfg: &mut AppConfig, store: &dyn SecretStore) -> bool {
+    let Some(LibrarySource::Romm(auth)) = &mut cfg.source else { return false };
+    if !auth.refresh_token.is_empty() {
+        return secrets::set_json(store, ROMM_SECRET, &RommTokens::from(&*auth)).is_ok();
+    }
+    if let Some(t) = secrets::get_json::<RommTokens>(store, ROMM_SECRET) {
+        auth.access_token = t.access_token;
+        auth.refresh_token = t.refresh_token;
+    }
+    false
 }
 
 /// Keeps a server-supplied name from escaping its folder.
@@ -193,7 +244,7 @@ pub async fn romm_login(
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
     lib.roms.lock().unwrap().clear();
-    lib.update_config(|c| c.source = Some(LibrarySource::Romm(auth)))
+    lib.set_romm(auth)
 }
 
 #[derive(Serialize)]
@@ -211,14 +262,13 @@ pub fn set_local_folder(lib: State<'_, Library>, path: String) -> Result<FolderS
     let games = scan_local(&root);
     let platforms = games.iter().map(|g| &g.platform).collect::<std::collections::HashSet<_>>().len();
     let scan = FolderScan { platforms, games: games.len() };
-    lib.update_config(|c| c.source = Some(LibrarySource::Local { path: root }))?;
+    lib.set_non_romm(Some(LibrarySource::Local { path: root }))?;
     Ok(scan)
 }
 
 #[tauri::command]
 pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
-    lib.roms.lock().unwrap().clear();
-    lib.update_config(|c| c.source = None)
+    lib.set_non_romm(None)
 }
 
 // ---------- Games ----------
@@ -561,6 +611,33 @@ pub fn delete_local(lib: State<'_, Library>, id: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn romm_config(access: &str, refresh: &str) -> AppConfig {
+        AppConfig {
+            source: Some(LibrarySource::Romm(RommAuth {
+                url: "https://romm".into(),
+                username: "pau".into(),
+                access_token: access.into(),
+                refresh_token: refresh.into(),
+                access_expires_at: 0,
+            })),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn old_config_tokens_move_to_the_secret_store() {
+        let store = crate::secrets::MemoryStore::default();
+        let mut cfg = romm_config("a", "r");
+        assert!(attach_romm_tokens(&mut cfg, &store), "config.json must be rewritten");
+        let saved: RommTokens = secrets::get_json(&store, ROMM_SECRET).unwrap();
+        assert_eq!((saved.access_token.as_str(), saved.refresh_token.as_str()), ("a", "r"));
+
+        // Next start: config.json has no tokens; they come back from the store.
+        let mut cfg = romm_config("", "");
+        assert!(!attach_romm_tokens(&mut cfg, &store));
+        assert!(matches!(cfg.source, Some(LibrarySource::Romm(ref a)) if a.refresh_token == "r"));
+    }
 
     #[test]
     fn sanitize_blocks_traversal() {

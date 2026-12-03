@@ -125,6 +125,13 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.warning {
+  color: var(--danger);
+  font-size: 0.9rem;
+  border-left: 3px solid var(--danger);
+  padding-left: 10px;
+}
+
 /* Controller in use: make focus obvious from the couch. */
 body.pad :focus {
   outline: 2px solid var(--accent);

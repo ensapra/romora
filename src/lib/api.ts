@@ -106,7 +106,7 @@ export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
-export type ServerInfo = { url: string; version: string | null };
+export type ServerInfo = { url: string; version: string | null; insecure: boolean };
 export type FolderScan = { platforms: number; games: number };
 export type Progress = { id: string; received: number; total: number };
 export type Finished = { id: string; error: string | null; cancelled: boolean };

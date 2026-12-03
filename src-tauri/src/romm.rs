@@ -35,7 +35,7 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
     if s.is_empty() {
         return Err("Enter your RomM address".into());
     }
-    if !s.starts_with("http://") && !s.starts_with("https://") {
+    if !has_scheme(&s) {
         s = format!("https://{s}");
     }
     if let Some(stripped) = s.strip_suffix("/api") {
@@ -52,36 +52,59 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
 pub struct ServerInfo {
     pub url: String,
     pub version: Option<String>,
+    /// The connection is plain http: the UI warns before the password is sent.
+    pub insecure: bool,
 }
 
-/// Checks that `url` answers like a RomM server. Tries https first, then http, when no scheme was typed.
+/// Checks that `url` answers like a RomM server.
+///
+/// Without a scheme only https is used, so a password is never sent unencrypted unless the
+/// player typed `http://` themselves. When https fails but plain http answers, the error says
+/// so, and the player can choose to type `http://`.
 pub async fn probe(input: &str) -> Result<ServerInfo, String> {
-    let primary = normalize_url(input)?;
-    let mut candidates = vec![primary.clone()];
-    if !input.trim().starts_with("http") {
-        candidates.push(primary.replacen("https://", "http://", 1));
-    }
+    let url = normalize_url(input)?;
     let client = http();
-    let mut last_err = String::new();
-    for url in candidates {
-        match client.get(format!("{url}/api/heartbeat")).send().await {
-            Ok(r) if r.status().is_success() => {
-                let body: serde_json::Value = r.json().await.unwrap_or_default();
-                let version = body
-                    .pointer("/SYSTEM/VERSION")
-                    .and_then(|v| v.as_str())
-                    .map(str::to_string);
-                if body.get("SYSTEM").is_none() {
-                    last_err = format!("{url} answered, but it does not look like RomM");
-                    continue;
-                }
-                return Ok(ServerInfo { url, version });
+    match heartbeat(&client, &url).await {
+        Ok(info) => Ok(info),
+        Err(e) if !has_scheme(input) => {
+            let plain = url.replacen("https://", "http://", 1);
+            if heartbeat(&client, &plain).await.is_ok() {
+                Err(format!(
+                    "{url} has no secure connection, but {plain} answers. Type the address with http:// \
+                     to connect anyway. Your password will then travel unencrypted, so only do this on \
+                     a network you trust."
+                ))
+            } else {
+                Err(e)
             }
-            Ok(r) => last_err = format!("{url} answered with {}", r.status()),
-            Err(e) => last_err = format!("Could not reach {url}: {}", short_error(&e)),
         }
+        Err(e) => Err(e),
     }
-    Err(last_err)
+}
+
+fn has_scheme(input: &str) -> bool {
+    let t = input.trim().to_ascii_lowercase();
+    t.starts_with("http://") || t.starts_with("https://")
+}
+
+/// True when talking to `url` sends everything, passwords included, unencrypted.
+pub fn is_insecure(url: &str) -> bool {
+    url.trim().to_ascii_lowercase().starts_with("http://")
+}
+
+async fn heartbeat(client: &Client, url: &str) -> Result<ServerInfo, String> {
+    match client.get(format!("{url}/api/heartbeat")).send().await {
+        Ok(r) if r.status().is_success() => {
+            let body: serde_json::Value = r.json().await.unwrap_or_default();
+            if body.get("SYSTEM").is_none() {
+                return Err(format!("{url} answered, but it does not look like RomM"));
+            }
+            let version = body.pointer("/SYSTEM/VERSION").and_then(|v| v.as_str()).map(str::to_string);
+            Ok(ServerInfo { insecure: is_insecure(url), url: url.to_string(), version })
+        }
+        Ok(r) => Err(format!("{url} answered with {}", r.status())),
+        Err(e) => Err(format!("Could not reach {url}: {}", short_error(&e))),
+    }
 }
 
 fn short_error(e: &reqwest::Error) -> String {
@@ -437,6 +460,14 @@ mod tests {
         let saves: Vec<RemoteSave> = serde_json::from_str(json).unwrap();
         assert_eq!(saves[0].file_name, "Zelda.srm");
         assert_eq!(saves[0].emulator, None);
+    }
+
+    #[test]
+    fn only_typed_http_is_insecure() {
+        assert!(has_scheme("HTTP://10.0.0.2"));
+        assert!(!has_scheme("10.0.0.2:8080"));
+        assert!(is_insecure(&normalize_url("http://10.0.0.2").unwrap()));
+        assert!(!is_insecure(&normalize_url("10.0.0.2:8080").unwrap()));
     }
 
     #[test]
