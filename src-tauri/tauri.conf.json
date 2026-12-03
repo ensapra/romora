@@ -14,11 +14,19 @@
       {
         "title": "Romora",
         "width": 1280,
-        "height": 720
+        "height": 720,
+        "minWidth": 800,
+        "minHeight": 520
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$APPCACHE/**"
+        ]
+      }
     }
   },
   "bundle": {

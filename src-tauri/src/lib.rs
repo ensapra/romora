@@ -1,10 +1,15 @@
 mod catalog;
+mod config;
+mod library;
 mod options;
+mod romm;
 mod settings;
 #[allow(dead_code)] // wired up once RomM sync lands
 mod sync;
 
 use std::collections::HashMap;
+
+use tauri::Manager;
 
 /// Every catalog entry bundled with this build.
 #[tauri::command]
@@ -28,7 +33,13 @@ fn play_options(platform: String, title: String, sha1: Option<String>) -> Vec<op
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            app.manage(library::Library::new(app.handle()));
+            Ok(())
+        });
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]
@@ -37,7 +48,20 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
 
     builder
-        .invoke_handler(tauri::generate_handler![list_catalog, play_options])
+        .invoke_handler(tauri::generate_handler![
+            list_catalog,
+            play_options,
+            library::setup_state,
+            library::romm_probe,
+            library::romm_login,
+            library::set_local_folder,
+            library::reset_setup,
+            library::list_games,
+            library::game_cover,
+            library::download_game,
+            library::cancel_download,
+            library::delete_local,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
