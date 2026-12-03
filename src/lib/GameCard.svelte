@@ -8,6 +8,7 @@
     game,
     stage,
     onDownload,
+    onOpen,
     onCancel,
     onDelete,
     onInfo,
@@ -16,6 +17,8 @@
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
+    /** Click on a game that is here: plays it when it is set up, else shows its options. */
+    onOpen: (cover: string | null) => void;
     onCancel: () => void;
     onDelete: () => void;
     onInfo: (cover: string | null) => void;
@@ -52,7 +55,7 @@
   function primary() {
     if (downloading) onCancel();
     else if (!game.downloaded) onDownload();
-    else onInfo(cover);
+    else onOpen(cover);
   }
 
   function sizeLabel(bytes: number) {
@@ -67,7 +70,7 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={downloading ? "Cancel download" : game.downloaded ? game.name : `Download ${game.name}`}
+    title={downloading ? "Cancel download" : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
     {#snippet picture(cls = "")}
       {#if cover}

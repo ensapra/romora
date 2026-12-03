@@ -145,6 +145,7 @@ export const api = {
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
+  cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   syncAllSaves: () => call<SyncReport>("sync_all_saves"),

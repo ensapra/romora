@@ -320,10 +320,70 @@ pub async fn game_details(
     launcher: State<'_, crate::launcher::Launcher>,
     id: String,
 ) -> Result<romm::Details, String> {
-    let mut details = lib.require_source()?.details(&lib, &id).await?;
+    let mut details = match lib.require_source()?.details(&lib, &id).await {
+        Ok(d) => {
+            lib.save_details(&id, &d);
+            d
+        }
+        // Offline or the server is down: what was fetched last time is better than nothing.
+        Err(e) => lib.cached_details(&id).ok_or(e)?,
+    };
     // Play time on this device, which also covers local folders and offline play.
     launcher.records.get(&id).merge_into(&mut details);
     Ok(details)
+}
+
+/// What the info panel showed last time, read from disk so it opens at once; `game_details`
+/// then refreshes it.
+#[tauri::command]
+pub fn cached_game_details(
+    lib: State<'_, Library>,
+    launcher: State<'_, crate::launcher::Launcher>,
+    id: String,
+) -> Option<romm::Details> {
+    let mut details = lib.cached_details(&id)?;
+    launcher.records.get(&id).merge_into(&mut details);
+    Some(details)
+}
+
+/// A file name for a game id such as `romm:123`.
+fn cache_name(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
+}
+
+impl Library {
+    fn details_path(&self, id: &str) -> PathBuf {
+        self.cache_dir.join("details").join(format!("{}.json", cache_name(id)))
+    }
+
+    pub(crate) fn cached_details(&self, id: &str) -> Option<romm::Details> {
+        serde_json::from_slice(&std::fs::read(self.details_path(id)).ok()?).ok()
+    }
+
+    /// Best effort: a cache that can't be written only costs a slower panel next time.
+    pub(crate) fn save_details(&self, id: &str, details: &romm::Details) {
+        let path = self.details_path(id);
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Ok(bytes) = serde_json::to_vec(details) {
+            let tmp = path.with_extension("json.tmp");
+            if std::fs::write(&tmp, bytes).is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod details_cache_tests {
+    use super::cache_name;
+
+    #[test]
+    fn ids_become_safe_file_names() {
+        assert_eq!(cache_name("romm:123"), "romm_123");
+        assert_eq!(cache_name("folder:snes/Chrono Quest.sfc"), "folder_snes_Chrono_Quest_sfc");
+    }
 }
 
 /// Whether folder games look up box art online.

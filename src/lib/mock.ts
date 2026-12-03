@@ -220,6 +220,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const i = games.findIndex((g) => g.id === args.id);
       return coverArt(games[i].name, i) as T;
     }
+    case "cached_game_details":
+      return null as T;
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
       const played = [0, 754, 95, 0, 1312, 48, 0, 2210, 12, 0, 380, 64][i];

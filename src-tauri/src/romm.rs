@@ -266,7 +266,7 @@ pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>,
     Ok(bytes.to_vec())
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Clone, Serialize, serde::Deserialize)]
 pub struct Details {
     pub summary: Option<String>,
     /// 0 to 10.

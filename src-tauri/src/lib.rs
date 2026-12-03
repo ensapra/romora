@@ -82,6 +82,7 @@ pub fn run() {
             library::list_games,
             library::game_cover,
             library::game_details,
+            library::cached_game_details,
             library::folder_artwork,
             library::set_folder_artwork,
             library::list_saves,
