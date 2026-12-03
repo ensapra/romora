@@ -8,10 +8,12 @@ mod github;
 mod launcher;
 mod library;
 mod options;
+mod platforms;
 mod romm;
 mod saves;
 mod scores;
 mod settings;
+mod sources;
 mod storage;
 mod sync;
 
@@ -80,6 +82,8 @@ pub fn run() {
             library::list_games,
             library::game_cover,
             library::game_details,
+            library::folder_artwork,
+            library::set_folder_artwork,
             library::list_saves,
             saves::sync_game_saves,
             saves::sync_all_saves,

@@ -37,6 +37,16 @@
     { id: "ask", label: "Ask me", hint: "Leave both and ask in the Saves tab." },
   ];
   let policy = $state<ConflictPolicy>("keep_newest");
+  let folderArtwork = $state(false);
+  async function toggleFolderArtwork() {
+    const on = !folderArtwork;
+    folderArtwork = on;
+    try {
+      await api.setFolderArtwork(on);
+    } catch {
+      folderArtwork = !on;
+    }
+  }
 
   async function setPolicy(id: ConflictPolicy) {
     const before = policy;
@@ -59,6 +69,7 @@
   }
 
   onMount(() => {
+    if (setup.source === "local") api.folderArtwork().then((on) => (folderArtwork = on)).catch(() => {});
     if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
@@ -222,6 +233,13 @@
         <span>Games folder</span>
         <span class="muted path">{setup.local_path}</span>
       </div>
+      <button class="toggle" role="switch" aria-checked={folderArtwork} onclick={toggleFolderArtwork}>
+        <span>Find artwork online</span><span class="knob" class:on={folderArtwork}></span>
+      </button>
+      <p class="muted small">
+        Box art from libretro-thumbnails, matched by console and file name. Pictures you keep next to your games are always
+        used. Romora only reads your games folder; artwork is kept in its own cache.
+      </p>
     {/if}
 
     {#if confirming}

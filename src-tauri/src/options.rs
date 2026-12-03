@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::{Kind, Manifest};
+use crate::platforms;
 use crate::settings::{PreferredKind, Settings};
 
 /// A game in the player's library.
@@ -89,9 +90,9 @@ fn same_title(a: &str, b: &str) -> bool {
 
 fn plays(manifest: &Manifest, game: &Game) -> bool {
     match manifest.kind {
-        Kind::Emulator => manifest.systems.iter().any(|s| *s == game.platform),
+        Kind::Emulator => manifest.systems.iter().any(|s| platforms::same(s, &game.platform)),
         Kind::Recomp => manifest.games.iter().any(|g| {
-            g.platform == game.platform
+            platforms::same(&g.platform, &game.platform)
                 && match (&game.sha1, g.sha1.is_empty()) {
                     (Some(hash), false) => g.sha1.iter().any(|h| h.eq_ignore_ascii_case(hash)),
                     _ => same_title(&g.title, &game.title),

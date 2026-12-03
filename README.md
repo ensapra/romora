@@ -19,10 +19,12 @@ drops you back where you left off.
 - **Pick and play.** Romora downloads the ROM, installs the right emulator or recomp,
   applies sensible defaults for your device and launches the game.
 - **Your library, two ways.** ROMs come from a [RomM](https://github.com/rommapp/romm) server
-  (downloaded automatically) or from a local folder.
+  (downloaded automatically) or from a local folder laid out the way RomM lays out its library
+  (`roms/<console>/<game>`). Romora only reads that folder.
 - **Save sync.** Game saves sync both ways with RomM when you exit a game. Conflicts follow a
   policy you choose (default: keep the newest).
-- **Artwork** comes from RomM.
+- **Artwork** comes from RomM. For a local folder, pictures next to your games are used, and
+  box art from libretro-thumbnails can be turned on.
 - **Controller support** out of the box, on every platform.
 - **Recomps and emulators from GitHub.** Downloaded, installed and updated from their GitHub
   releases. Anyone can add a new one with a small manifest file (see below).
