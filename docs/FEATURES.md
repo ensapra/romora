@@ -9,12 +9,12 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Welcome screen: choose RomM or local folder | ✅ | preview | Step by step, controller friendly |
+| Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | preview | Saves can sync with RomM even when games come from a folder (separate RomM sign-in). Matching folder games to RomM entries for save sync comes with the folder-source work |
 | RomM address check (server probe) | ✅ | unit (URL normalising) | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | — | Falls back if extra scopes are refused |
 | Local folder: scan `<root>/<console>/<file>` | ✅ | unit | Desktop only; Android picker ⬜ |
 | Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | ✅ | unit (config round trip), preview | Defaults under app data; chosen in the RomM welcome step, changeable in Settings › Storage. Android shows the defaults; picking folders there is ⬜ |
-| Moving a storage location without losing files | ✅ | unit (move, copy check, clashes, nesting) | Same drive: rename. Other drive: copy and size-check everything, switch, then delete the old copy. Refuses non-empty clashes and moves while downloading |
+| Changing a folder never deletes or replaces anything already there | ✅ | unit (merge, clash kept, checked copy, overlay, nesting) | Settings asks "Move files" or "Just switch". Moving merges into the new folder; a file that already exists there stays as it is and the old one stays put (listed). Across drives each file is copied and size-checked before the original goes. Setup uses chosen folders as they are |
 | Change library / sign out from Settings | ✅ | preview | |
 
 ## Library and games
@@ -45,6 +45,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Installs go through the download queue. Unzips .zip; AppImages made executable |
+| Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (install folder) | |
 | Store: filter by console; emulators grouped per console in expandable rows (an emulator for several consoles is listed under each) | ✅ | preview | |
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
@@ -92,8 +93,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
 | User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
 | Ways to play in the game info panel, with scores and voting | ✅ | preview | |
-| Favourites (★ per option), synced as GitHub stars when signed in | ✅ | unit, preview | Own picks and 👍 rank first, 👎 last |
-| Settings sync in a secret gist, optional passphrase encryption | ✅ | preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
+| Favourites and votes without an account; own picks rank first | ✅ | unit, preview | Favourites and 👍 first, 👎 last. Signed in: votes uploaded, ★ synced via gist, starred repos count |
+| Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
 | GitHub sign-in to vote (device flow) | 🟡 | preview | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Community scores |
 
 ## Saves

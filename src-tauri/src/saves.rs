@@ -370,7 +370,7 @@ async fn rom_for(lib: &Library, game_id: &str) -> Result<Rom, String> {
 /// with a `saves-synced` event. Local libraries have nothing to sync.
 pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String> {
     let lib = app.state::<Library>();
-    if !lib.is_romm() || !game_id.starts_with("romm:") {
+    if !lib.saves_on_romm() || !game_id.starts_with("romm:") {
         return Ok(Report::default());
     }
     let rom = rom_for(&lib, game_id).await?;
@@ -396,7 +396,7 @@ pub async fn sync_game_saves(app: AppHandle, id: String) -> Result<Report, Strin
 /// Syncs every game that has saves on this device or on RomM.
 #[tauri::command]
 pub async fn sync_all_saves(app: AppHandle, lib: State<'_, Library>) -> Result<Report, String> {
-    if !lib.is_romm() {
+    if !lib.saves_on_romm() {
         return Ok(Report::default());
     }
     let roms = lib.roms().await?;
@@ -485,7 +485,7 @@ fn list_backup_entries(root: &Path, roms: &[Rom]) -> Vec<BackupEntry> {
 /// Every backup on this device, newest first.
 #[tauri::command]
 pub async fn list_save_backups(lib: State<'_, Library>) -> Result<Vec<BackupEntry>, String> {
-    let roms = if lib.is_romm() { lib.roms().await.unwrap_or_default() } else { Vec::new() };
+    let roms = if lib.saves_on_romm() { lib.roms().await.unwrap_or_default() } else { Vec::new() };
     let root = lib.folder(Place::Saves);
     tauri::async_runtime::spawn_blocking(move || list_backup_entries(&root, &roms))
         .await

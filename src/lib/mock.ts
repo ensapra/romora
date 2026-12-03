@@ -104,6 +104,8 @@ function setup(): SetupState {
     username: saved?.username ?? null,
     local_path: saved?.path ?? null,
     download_dir: "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app\\roms",
+    save_target: saveTarget as "folder" | "romm",
+    saves_romm_url: savesUrl,
     can_pick_folder: true,
   };
 }
@@ -186,6 +188,8 @@ export function pickFolder(): Promise<string | null> {
 }
 
 const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
+let saveTarget = "romm";
+let savesUrl: string | null = null;
 const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null };
 function folderList() {
   const sizes: Record<string, number> = {
@@ -297,6 +301,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const roms = games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0);
       return { roms, apps: installedApps.size * 61_000_000, covers: 3_400_000, free: 212_000_000_000, total: 512_000_000_000 } as T;
     }
+    case "romm_login_saves":
+      if (!args.password) throw "Wrong username or password";
+      saveTarget = "romm";
+      savesUrl = args.url;
+      return undefined as T;
+    case "set_save_target":
+      saveTarget = args.target;
+      return undefined as T;
     case "storage_folders":
       return folderList() as T;
     case "set_storage_folder": {
@@ -306,7 +318,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         emit("move-progress", { place: args.place, done: (total * i) / 10, total });
       }
       folders[args.place] = args.path;
-      return folderList() as T;
+      return { folders: folderList(), kept: args.moveFiles && args.place === "roms" ? ["snes/Chrono Quest.sfc"] : [] } as T;
     }
     case "store_items":
       return storeItems as T;
@@ -409,9 +421,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       else favourites.delete(args.id);
       return undefined as T;
     case "vote":
-      if (!githubLogin) throw "Sign in with GitHub to vote";
       votes.set(`${args.title}:${args.id}`, args.vote);
-      return undefined as T;
+      return !!githubLogin as T;
+    case "favourite_choices":
+      return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
+    case "merge_favourite_choices":
+      return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
+    case "upload_votes":
+      return 0 as T;
     default:
       throw `Preview has no mock for ${cmd}`;
   }

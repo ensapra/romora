@@ -42,7 +42,12 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
         .iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flat_map(|entries| entries.flatten().filter_map(|e| read_installed(&e.path())))
-        .collect())
+        .fold(Vec::<Installed>::new(), |mut all, i| {
+            if !all.iter().any(|a| a.id == i.id) {
+                all.push(i);
+            }
+            all
+        }))
 }
 
 #[tauri::command]

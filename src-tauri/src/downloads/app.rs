@@ -1,6 +1,8 @@
 //! Installing a recomp or emulator from its latest GitHub release into the emulators or
-//! recomps folder, one subfolder per catalog id. Work happens in `<id>.download/` next to
-//! it, which is then swapped in, so a failed or paused install never breaks the old copy.
+//! recomps folder, one subfolder per catalog id. Work happens in a hidden `.<id>.download/`
+//! next to it, which is then laid over the install folder: the release's files replace the
+//! old version's and whatever the program saved there stays. A failed or paused install
+//! never touches the copy already installed.
 
 use std::path::{Path, PathBuf};
 
@@ -39,13 +41,28 @@ fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
         catalog::Kind::Emulator => Place::Emulators,
         catalog::Kind::Recomp => Place::Recomps,
     };
-    app.state::<Library>().folder(place).join(&m.id)
+    let lib = app.state::<Library>();
+    install_dir(&apps::app_dirs(&lib), &lib.folder(place), &m.id)
+}
+
+/// Where to install `id`: over Romora's own earlier install if there is one (an update keeps
+/// whatever the program saved in its folder), else a new folder that nothing else is using.
+/// A folder Romora didn't make is never written into.
+fn install_dir(dirs: &[PathBuf], preferred: &Path, id: &str) -> PathBuf {
+    if let Some(existing) = dirs.iter().map(|d| d.join(id)).find(|d| d.join(apps::INSTALLED_FILE).is_file()) {
+        return existing;
+    }
+    let mut dir = preferred.join(id);
+    let mut n = 1;
+    while dir.exists() {
+        n += 1;
+        dir = preferred.join(format!("{id}-{n}"));
+    }
+    dir
 }
 
 fn staging(dir: &Path) -> PathBuf {
-    let mut name = dir.file_name().unwrap_or_default().to_os_string();
-    name.push(".download");
-    dir.with_file_name(name)
+    dir.with_file_name(format!(".{}.download", dir.file_name().unwrap_or_default().to_string_lossy()))
 }
 
 pub async fn source(app: &AppHandle, id: &str) -> Result<Source, Error> {
@@ -105,10 +122,12 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
 
     steps.step(Step::Install);
     let relative = path.strip_prefix(&staging).unwrap_or(&path).to_path_buf();
-    if dir.exists() {
-        tokio::fs::remove_dir_all(&dir).await?;
-    }
-    tokio::fs::rename(&staging, &dir).await?;
+    let (from, to) = (staging.clone(), dir.clone());
+    tauri::async_runtime::spawn_blocking(move || crate::storage::overlay(&from, &to))
+        .await
+        .map_err(|e| Error::Source(e.to_string()))?
+        .map_err(Error::Source)?;
+    let _ = tokio::fs::remove_dir_all(&staging).await;
     let info = Installed {
         id: m.id.clone(),
         version: src.version.clone().unwrap_or_default(),
@@ -116,13 +135,6 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
         path: dir.join(relative).to_string_lossy().into_owned(),
     };
     apps::write_installed(&dir, &info).await?;
-    // An older copy in another folder would show up twice.
-    for d in apps::app_dirs(&app.state::<Library>()) {
-        let old = d.join(&m.id);
-        if old != dir && old.join(apps::INSTALLED_FILE).is_file() {
-            let _ = tokio::fs::remove_dir_all(old).await;
-        }
-    }
     Ok(())
 }
 
@@ -138,7 +150,23 @@ mod tests {
 
     #[test]
     fn staging_sits_next_to_the_install() {
-        assert_eq!(staging(Path::new("/e/ares")), Path::new("/e/ares.download"));
-        assert_eq!(staging(Path::new("/e/n64.recomp")), Path::new("/e/n64.recomp.download"));
+        assert_eq!(staging(Path::new("/e/ares")), Path::new("/e/.ares.download"));
+    }
+
+    #[test]
+    fn installs_over_own_folder_and_never_into_others() {
+        let root = std::env::temp_dir().join(format!("romora-installdir-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let (emu, legacy) = (root.join("emulators"), root.join("apps"));
+        let dirs = vec![emu.clone(), legacy.clone()];
+        assert_eq!(install_dir(&dirs, &emu, "ares"), emu.join("ares"));
+        // Somebody else's folder with that name: pick a fresh one.
+        std::fs::create_dir_all(emu.join("ares")).unwrap();
+        assert_eq!(install_dir(&dirs, &emu, "ares"), emu.join("ares-2"));
+        // Romora's own earlier install, even in the legacy folder: update it in place.
+        std::fs::create_dir_all(legacy.join("ares")).unwrap();
+        std::fs::write(legacy.join("ares").join(apps::INSTALLED_FILE), "{}").unwrap();
+        assert_eq!(install_dir(&dirs, &emu, "ares"), legacy.join("ares"));
+        std::fs::remove_dir_all(root).ok();
     }
 }

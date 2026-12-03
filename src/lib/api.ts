@@ -10,6 +10,8 @@ export type SetupState = {
   username: string | null;
   local_path: string | null;
   download_dir: string;
+  save_target: SaveTarget;
+  saves_romm_url: string | null;
   can_pick_folder: boolean;
 };
 
@@ -84,8 +86,10 @@ export type StoreItem = {
   games: { platform: string; title: string }[];
 };
 
+export type SaveTarget = "folder" | "romm";
 export type Place = "roms" | "saves" | "emulators" | "recomps";
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
+export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
@@ -102,6 +106,8 @@ export type PlayOption = {
   my_vote: Vote;
 };
 export type Vote = "up" | "down" | "none";
+/** A ★ choice and when it was made (ms since 1970); the newest wins when syncing. */
+export type Choice = { on: boolean; at: number };
 export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
@@ -170,7 +176,11 @@ export const api = {
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
-  setStorageFolder: (place: Place, path: string | null) => call<Folder[]>("set_storage_folder", { place, path }),
+  setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
+    call<FolderChange>("set_storage_folder", { place, path, moveFiles }),
+  rommLoginSaves: (url: string, username: string, password: string) =>
+    call<void>("romm_login_saves", { url, username, password }),
+  setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
   listDownloads: () => call<DownloadJob[]>("list_downloads"),
@@ -191,7 +201,12 @@ export const api = {
   settingsSyncPull: () => call<string | null>("settings_sync_pull"),
   settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
-  vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
+  /** Resolves to true when GitHub has the vote now, false when it is kept on this device for later. */
+  vote: (platform: string, title: string, id: string, vote: Vote) => call<boolean>("vote", { platform, title, id, vote }),
+  favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
+  mergeFavouriteChoices: (choices: Record<string, Choice>) =>
+    call<Record<string, Choice>>("merge_favourite_choices", { choices }),
+  uploadVotes: () => call<number>("upload_votes"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
   playGame: (id: string, option: string | null = null) => call<void>("play_game", { id, option }),
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
