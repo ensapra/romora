@@ -8,7 +8,7 @@
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
-  let kind = $state<"all" | "recomp" | "emulator">("all");
+  let kind = $state<"all" | "port" | "emulator">("all");
   let console_ = $state("all");
   let consoleOpen = $state<string | null>(null);
   let confirmRemove = $state<string | null>(null);
@@ -27,7 +27,7 @@
   const name = (s: string) => systemNames[s] ?? s;
   const rank = (s: string) => (order.includes(s) ? order.indexOf(s) : order.length);
 
-  const consolesOf = (i: StoreItem) => (i.kind === "recomp" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
+  const consolesOf = (i: StoreItem) => (i.kind === "port" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
   const matches = (i: StoreItem) =>
     (i.name + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" ")).toLowerCase().includes(q);
@@ -37,7 +37,7 @@
   );
   const inConsole = (i: StoreItem) => console_ === "all" || consolesOf(i).includes(console_);
 
-  const recomps = $derived(items.filter((i) => i.kind === "recomp" && inConsole(i) && matches(i)));
+  const ports = $derived(items.filter((i) => i.kind === "port" && inConsole(i) && matches(i)));
   const emulators = $derived(items.filter((i) => i.kind === "emulator" && inConsole(i) && matches(i)));
   /** Each console with every emulator that plays it; an emulator for several consoles appears under each. */
   const byConsole = $derived(
@@ -75,7 +75,7 @@
   }
 
   function forLine(i: StoreItem) {
-    if (i.kind === "recomp") return i.games.map((g) => `${g.title} (${name(g.platform)})`).join(", ");
+    if (i.kind === "port") return i.games.map((g) => `${g.title} (${name(g.platform)})`).join(", ");
     return i.systems.map(name).join(" · ");
   }
 
@@ -93,7 +93,7 @@
 
 <div class="filters">
   <div class="filter" role="radiogroup" aria-label="Show">
-    {#each [["all", "All"], ["recomp", "Recomps"], ["emulator", "Emulators"]] as [id, label] (id)}
+    {#each [["all", "All"], ["port", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
       <button role="radio" aria-checked={kind === id} class:on={kind === id} onclick={() => setKind(id as typeof kind)}>{label}</button>
     {/each}
   </div>
@@ -110,8 +110,8 @@
   {@const p = lib.progress[`app:${i.id}`]}
   <article class="item" onmouseenter={() => peek(i.id)} onfocusin={() => peek(i.id)}>
     <div class="top">
-      <span class="badge" class:recomp={i.kind === "recomp"}>{i.name.slice(0, 1)}</span>
-      <span class="kind">{i.kind === "recomp" ? "Recomp" : "Emulator"}</span>
+      <span class="badge" class:port={i.kind === "port"}>{i.name.slice(0, 1)}</span>
+      <span class="kind">{i.kind === "port" ? "Port" : "Emulator"}</span>
     </div>
     <h3>{i.name}</h3>
     <p class="desc">{i.description ?? ""}</p>
@@ -135,14 +135,14 @@
   </article>
 {/snippet}
 
-{#if kind !== "emulator" && recomps.length}
-  {#if kind === "all"}<h2 class="section">Recomps <span>{recomps.length}</span></h2>{/if}
+{#if kind !== "emulator" && ports.length}
+  {#if kind === "all"}<h2 class="section">Ports <span>{ports.length}</span></h2>{/if}
   <div class="grid">
-    {#each recomps as i (i.id)}{@render card(i)}{/each}
+    {#each ports as i (i.id)}{@render card(i)}{/each}
   </div>
 {/if}
 
-{#if kind !== "recomp" && byConsole.length}
+{#if kind !== "port" && byConsole.length}
   {#if kind === "all"}<h2 class="section">Emulators <span>{byConsole.length} consoles</span></h2>{/if}
   <div class="consoles" style="--per-row: {prefs.perRow}">
     {#each byConsole as c (c.id)}
@@ -175,7 +175,7 @@
   </div>
 {/if}
 
-{#if !recomps.length && !byConsole.length}
+{#if !ports.length && !byConsole.length}
   <p class="muted none">Nothing matches{q ? ` “${query.trim()}”` : ""}{console_ !== "all" ? ` for ${name(console_)}` : ""}.</p>
 {/if}
 
@@ -374,7 +374,7 @@
     background: var(--surface-2);
     color: #7aa7ff;
   }
-  .badge.recomp {
+  .badge.port {
     color: var(--accent);
   }
   .kind {

@@ -1,6 +1,6 @@
 id = "banjorecomp"
 name = "Banjo: Recompiled"
-kind = "recomp"
+kind = "port"
 description = "Banjo-Kazooie as a native PC game, built by static recompilation."
 homepage = "https://github.com/BanjoRecomp/BanjoRecomp"
 

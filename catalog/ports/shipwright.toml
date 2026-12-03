@@ -1,6 +1,6 @@
 id = "shipwright"
 name = "Ship of Harkinian"
-kind = "recomp"
+kind = "port"
 description = "Native PC port of Ocarina of Time, built from the decompilation."
 homepage = "https://github.com/HarbourMasters/Shipwright"
 

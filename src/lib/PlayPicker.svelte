@@ -78,7 +78,7 @@
             <span class="name">
               <strong>{o.name}</strong>
               <span class="muted">
-                {o.kind === "recomp" ? "Recomp" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
+                {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
               </span>
             </span>
             <span class="muted score">{score(o)}</span>

@@ -71,7 +71,7 @@ pub async fn install_app(app: AppHandle, id: String) -> Result<(), String> {
     let download = github::resolve(&manifest, catalog::current_platform()).await?;
     let place = match manifest.kind {
         catalog::Kind::Emulator => Place::Emulators,
-        catalog::Kind::Recomp => Place::Recomps,
+        catalog::Kind::Port => Place::Recomps,
     };
     let dir = install_dir(&app_dirs(&app), &app.state::<Library>().folder(place), &manifest.id);
 

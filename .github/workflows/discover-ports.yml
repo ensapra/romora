@@ -1,0 +1,89 @@
+name: Port discovery
+
+# Every Monday, looks for ports (recomps, decomp ports, game-specific runtimes) that the catalog
+# does not have yet and opens one pull request with a draft entry for each, for a person to
+# check and merge. Closing that pull request without merging turns its ports down for good.
+# On pull requests that change the script it only prints what it would propose.
+
+on:
+  pull_request:
+    paths: ["scripts/discover-ports.mjs", ".github/workflows/discover-ports.yml"]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: port-discovery
+  cancel-in-progress: false
+
+env:
+  BRANCH: catalog/discovered-ports
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Dry run
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/discover-ports.mjs --markdown report.md && cat report.md
+
+      - name: Ports turned down in closed pull requests
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/pulls?state=closed&head=${{ github.repository_owner }}:$BRANCH&per_page=100" \
+            --jq '.[] | select(.merged_at == null) | .body' \
+            | grep -o '<!-- discovered: [^>]* -->' | sed 's/<!-- discovered: //; s/ -->//' | tr ',' '\n' > turned-down.txt || true
+          wc -l turned-down.txt
+
+      - name: Draft new ports
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/discover-ports.mjs --write --ignore-file turned-down.txt --markdown report.md
+
+      - name: Check drafts against their releases
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/check-catalog.mjs
+
+      - name: Open or update the pull request
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$(git status --porcelain catalog/ports)" ]; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add catalog/ports
+          git commit -m "Catalog: new ports found by weekly discovery"
+          git push --force origin "$BRANCH"
+          title="New ports for the catalog"
+          number=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:$BRANCH" --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/pulls/$number" -F body=@report.md > /dev/null
+          elif ! gh api "repos/${{ github.repository }}/pulls" -f title="$title" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@report.md > /dev/null; then
+            # Actions may not be allowed to open pull requests in this repo: leave an issue instead.
+            echo "Could not open a pull request; opening an issue."
+            gh api "repos/${{ github.repository }}/issues" -f title="$title (branch $BRANCH)" -F body=@report.md > /dev/null
+          fi

@@ -1,6 +1,6 @@
 id = "unleashedrecomp"
 name = "Unleashed Recompiled"
-kind = "recomp"
+kind = "port"
 description = "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version."
 homepage = "https://github.com/hedge-dev/UnleashedRecomp"
 

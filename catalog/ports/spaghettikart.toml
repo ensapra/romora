@@ -1,6 +1,6 @@
 id = "spaghettikart"
 name = "SpaghettiKart"
-kind = "recomp"
+kind = "port"
 description = "Native PC port of Mario Kart 64."
 homepage = "https://github.com/HarbourMasters/SpaghettiKart"
 

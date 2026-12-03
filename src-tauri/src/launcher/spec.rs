@@ -54,7 +54,7 @@ pub struct Intent {
 pub fn args(build: &Build, kind: Kind, values: &Placeholders) -> Vec<String> {
     let default = match kind {
         Kind::Emulator => vec!["{rom}".to_string()],
-        Kind::Recomp => Vec::new(),
+        Kind::Port => Vec::new(),
     };
     build.args.as_ref().unwrap_or(&default).iter().map(|a| values.fill(a)).collect()
 }
@@ -191,7 +191,7 @@ mod tests {
     fn emulators_get_the_rom_by_default_recomps_get_nothing() {
         let build = Build::default();
         assert_eq!(args(&build, Kind::Emulator, &values()), ["/g/n64/Zelda.z64"]);
-        assert!(args(&build, Kind::Recomp, &values()).is_empty());
+        assert!(args(&build, Kind::Port, &values()).is_empty());
     }
 
     #[test]
