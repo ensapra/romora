@@ -580,8 +580,15 @@ pub async fn vote(
     id: String,
     vote: Vote,
 ) -> Result<(), String> {
+    // Only catalog entries can be voted on, so a bad call can't open Discussions for anything.
+    if !crate::catalog::bundled().iter().any(|m| m.id == id) {
+        return Err(format!("{id} is not in the catalog"));
+    }
     let token = scores.token()?;
     let key = game_key(&platform, &title);
+    if key.ends_with('/') {
+        return Err("This game has no title to vote on".into());
+    }
     let discussion = scores.discussion(&token, &key, &id, &title).await?;
     let (add, remove): (Option<&str>, &[&str]) = match vote {
         Vote::Up => (Some("THUMBS_UP"), &["THUMBS_DOWN"]),
