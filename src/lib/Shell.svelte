@@ -194,7 +194,7 @@
 
 {#if lib.picking}
   {@const picking = lib.picking}
-  <PlayPicker game={picking} onConfirm={(option) => prepareGame(picking, option)} onClose={() => (lib.picking = null)} />
+  <PlayPicker game={picking} onConfirm={(option, name) => prepareGame(picking, option, name)} onClose={() => (lib.picking = null)} />
 {:else if info && infoGame}
   <GameInfo
     game={infoGame}
