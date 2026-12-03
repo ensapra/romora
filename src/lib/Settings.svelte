@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { api, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { prefs, savePrefs, type ButtonLayout } from "./prefs.svelte";
+  import { prefs, savePrefs, type ArtShape, type ArtSize, type ButtonLayout } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
 
@@ -12,6 +12,22 @@
     { id: "playstation", label: "PlayStation" },
     { id: "switch", label: "Switch" },
   ];
+
+  const shapes: { id: ArtShape; label: string }[] = [
+    { id: "tall", label: "Box" },
+    { id: "square", label: "Square" },
+    { id: "wide", label: "Wide" },
+  ];
+  const sizes: { id: ArtSize; label: string }[] = [
+    { id: "small", label: "Small" },
+    { id: "medium", label: "Medium" },
+    { id: "large", label: "Large" },
+  ];
+
+  function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
+    prefs[key] = value;
+    savePrefs();
+  }
 
   function setLayout(id: ButtonLayout) {
     prefs.buttonLayout = id;
@@ -71,6 +87,32 @@
       <span><Glyph action="options" /> Info</span>
       <span><Glyph action="menu" /> Settings</span>
     </div>
+  </section>
+
+  <section>
+    <h3>Game grid</h3>
+    <p class="muted small">Artwork shape</p>
+    <div class="segmented three" role="radiogroup" aria-label="Artwork shape">
+      {#each shapes as s (s.id)}
+        <button role="radio" aria-checked={prefs.artShape === s.id} class:on={prefs.artShape === s.id} onclick={() => set("artShape", s.id)}>
+          <span class="shape {s.id}"></span>{s.label}
+        </button>
+      {/each}
+    </div>
+    <p class="muted small">Artwork size</p>
+    <div class="segmented three" role="radiogroup" aria-label="Artwork size">
+      {#each sizes as s (s.id)}
+        <button role="radio" aria-checked={prefs.artSize === s.id} class:on={prefs.artSize === s.id} onclick={() => set("artSize", s.id)}>
+          {s.label}
+        </button>
+      {/each}
+    </div>
+    <button class="toggle" role="switch" aria-checked={prefs.showName} onclick={() => set("showName", !prefs.showName)}>
+      <span>Show game name</span><span class="knob" class:on={prefs.showName}></span>
+    </button>
+    <button class="toggle" role="switch" aria-checked={prefs.showPlatform} onclick={() => set("showPlatform", !prefs.showPlatform)}>
+      <span>Show console</span><span class="knob" class:on={prefs.showPlatform}></span>
+    </button>
   </section>
 
   <section>
@@ -194,6 +236,70 @@
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .segmented.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .segmented button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .shape {
+    display: inline-block;
+    border: 1.6px solid currentColor;
+    border-radius: 2px;
+  }
+  .shape.tall {
+    width: 9px;
+    height: 12px;
+  }
+  .shape.square {
+    width: 11px;
+    height: 11px;
+  }
+  .shape.wide {
+    width: 14px;
+    height: 8px;
+  }
+  .toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    border: 0;
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 12px 14px;
+    text-align: left;
+  }
+  .knob {
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    position: relative;
+    transition: background 0.15s;
+    flex: none;
+  }
+  .knob::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .knob.on {
+    background: var(--accent);
+  }
+  .knob.on::after {
+    transform: translateX(16px);
+    background: var(--accent-ink);
   }
   .segmented button.on {
     background: var(--surface-2);

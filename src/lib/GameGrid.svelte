@@ -3,20 +3,37 @@
   import GameCard from "./GameCard.svelte";
   import { cancel } from "./cancel";
   import { downloadGame, lib, removeGame } from "./state.svelte";
+  import { artRatio, cardWidth, prefs } from "./prefs.svelte";
 
   let {
     games,
     query,
     chips = true,
+    sections = false,
     onInfo,
   }: {
     games: Game[];
     query: string;
     chips?: boolean;
+    /** Split into "Ready to play" and "Not on this device". */
+    sections?: boolean;
     onInfo: (g: Game, cover: string | null) => void;
   } = $props();
 
   let platform = $state("all");
+  let narrow = $state(false);
+
+  $effect(() => {
+    const mq = matchMedia("(max-width: 600px)");
+    narrow = mq.matches;
+    const on = () => (narrow = mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  });
+
+  const style = $derived(
+    `--art-ratio: ${artRatio[prefs.artShape]}; --card-min: ${cardWidth(prefs.artSize, prefs.artShape, narrow)}px`,
+  );
 
   const platforms = $derived(
     [...new Map(games.map((g) => [g.platform, g.platform_name])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
@@ -43,18 +60,35 @@
   <p class="muted none">Nothing matches “{query}”.</p>
 {/if}
 
-<div class="grid">
-  {#each shown as g (g.id)}
-    <GameCard
-      game={g}
-      progress={lib.progress[g.id]}
-      onDownload={() => downloadGame(g)}
-      onCancel={() => cancel(g.id)}
-      onDelete={() => removeGame(g)}
-      onInfo={(cover) => onInfo(g, cover)}
-    />
-  {/each}
-</div>
+{#snippet grid(list: Game[])}
+  <div class="grid" {style}>
+    {#each list as g (g.id)}
+      <GameCard
+        game={g}
+        progress={lib.progress[g.id]}
+        onDownload={() => downloadGame(g)}
+        onCancel={() => cancel(g.id)}
+        onDelete={() => removeGame(g)}
+        onInfo={(cover) => onInfo(g, cover)}
+      />
+    {/each}
+  </div>
+{/snippet}
+
+{#if sections}
+  {@const ready = shown.filter((g) => g.downloaded)}
+  {@const rest = shown.filter((g) => !g.downloaded)}
+  {#if ready.length}
+    <h3 class="section">Ready to play <span>{ready.length}</span></h3>
+    {@render grid(ready)}
+  {/if}
+  {#if rest.length}
+    <h3 class="section">Not on this device <span>{rest.length}</span></h3>
+    {@render grid(rest)}
+  {/if}
+{:else}
+  {@render grid(shown)}
+{/if}
 
 <style>
   .chips {
@@ -81,14 +115,28 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-min, 150px), 1fr));
     gap: 22px 18px;
   }
   @media (max-width: 600px) {
     .grid {
-      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
       gap: 16px 12px;
     }
+  }
+  .section {
+    margin: 8px 0 14px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .section span {
+    margin-left: 6px;
+    color: #4b5263;
+  }
+  .grid + .section {
+    margin-top: 34px;
   }
   .none {
     padding: 40px 0;

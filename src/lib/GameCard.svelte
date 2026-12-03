@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, imageSrc, type Game } from "./api";
+  import { prefs } from "./prefs.svelte";
 
   let {
     game,
@@ -94,8 +95,8 @@
 
   <div class="meta">
     <div class="text">
-      <span class="name" title={game.name}>{game.name}</span>
-      <span class="platform">{game.platform_name}</span>
+      {#if prefs.showName}<span class="name" title={game.name}>{game.name}</span>{/if}
+      {#if prefs.showPlatform}<span class="platform">{game.platform_name}</span>{/if}
     </div>
     <button class="mini icon" onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
@@ -122,7 +123,7 @@
   }
   .art {
     position: relative;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: var(--art-ratio, 3 / 4);
     width: 100%;
     padding: 0;
     border: 2px solid transparent;
@@ -234,7 +235,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 40px;
+    min-height: 32px;
   }
   .text {
     display: flex;

@@ -50,7 +50,7 @@
     <p class="muted">No games found{source === "romm" ? " on your RomM server" : " in your folder"}.</p>
   </div>
 {:else}
-  <GameGrid games={lib.games} {query} {onInfo} />
+  <GameGrid games={lib.games} {query} sections {onInfo} />
   <footer class="muted">
     {lib.games.length} games{source === "romm" ? ` · ${onDevice} on this device` : ""}
   </footer>
