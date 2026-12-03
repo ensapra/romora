@@ -15,7 +15,11 @@ let run = 0;
 
 /** Called whenever a GitHub account becomes known (app start or a new sign-in). */
 export const onSignedIn = new Set<() => void>();
-const signedIn = () => onSignedIn.forEach((f) => f());
+const signedIn = () => {
+  onSignedIn.forEach((f) => f());
+  // Votes made before signing in (or while offline) go up now.
+  api.uploadVotes().catch(() => {});
+};
 
 export async function loadGithub() {
   try {
