@@ -28,12 +28,12 @@ const FRESH_FOR: Duration = Duration::from_secs(30 * 60);
 /// Marks a Discussion as a Romora score, followed by its key as JSON.
 pub const MARKER: &str = "romora-score";
 
-/// Client id of the Romora GitHub App, which has device flow enabled. It is public by
-/// design (device flow has no secret). Builds can override it with
-/// `ROMORA_GITHUB_CLIENT_ID`; empty means voting is not set up yet.
+/// Client id of the "Romora Launcher" GitHub App, which has device flow enabled. It is
+/// public by design (device flow has no secret). Builds can override it with
+/// `ROMORA_GITHUB_CLIENT_ID` (forks with their own app); unset or empty uses this one.
 const CLIENT_ID: &str = match option_env!("ROMORA_GITHUB_CLIENT_ID") {
-    Some(id) => id,
-    None => "",
+    Some(id) if !id.is_empty() => id,
+    _ => "Iv23liavZP7Z3Ot2Ug4n",
 };
 
 // ---------------------------------------------------------------------------

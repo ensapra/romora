@@ -84,11 +84,9 @@ repositories or anything else.
    - Nothing else.
    - Where can it be installed: **Only on this account**.
    - Create it, then **Install App** › only `ensapra/romora`.
-4. **Give the app its client id:** copy the **Client ID** from the app's page (starts with
-   `Iv`). In the repo: Settings › Secrets and variables › Actions › **Variables** ›
-   New repository variable `ROMORA_GITHUB_CLIENT_ID`. The next release builds it in.
-   It is public by design; no client secret is needed.
+4. **Client id:** Romora's app id (`Iv23liavZP7Z3Ot2Ug4n`) is built in. A fork with its own
+   app sets the repo variable `ROMORA_GITHUB_CLIENT_ID` instead (Settings › Secrets and
+   variables › Actions › Variables). It is public by design; no client secret is needed.
 5. Run the **Scores** workflow once by hand (Actions › Scores › Run workflow) to create the
    `scores` branch.
 
-Until step 4 is done, the app still ranks by scores but shows "Voting is not open yet".
