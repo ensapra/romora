@@ -1,3 +1,4 @@
+mod apps;
 mod catalog;
 mod config;
 mod github;
@@ -32,6 +33,13 @@ fn play_options(platform: String, title: String, sha1: Option<String>) -> Vec<op
     )
 }
 
+/// Every catalog entry that has a build for this device.
+#[tauri::command]
+fn store_items() -> Vec<catalog::Manifest> {
+    let platform = catalog::current_platform();
+    catalog::bundled().into_iter().filter(|m| m.build_for(platform).is_some()).collect()
+}
+
 /// Where to download a catalog entry for this device, from its latest GitHub release.
 #[tauri::command]
 async fn resolve_download(id: String) -> Result<github::Download, String> {
@@ -63,6 +71,7 @@ pub fn run() {
             list_catalog,
             play_options,
             resolve_download,
+            store_items,
             library::setup_state,
             library::romm_probe,
             library::romm_login,
@@ -71,6 +80,10 @@ pub fn run() {
             library::list_games,
             library::game_cover,
             library::game_details,
+            library::list_saves,
+            apps::installed_apps,
+            apps::install_app,
+            apps::uninstall_app,
             library::download_game,
             library::cancel_download,
             library::delete_local,
