@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { slide } from "svelte/transition";
+  import { onMount } from "svelte";
+  import ConsoleArt from "../ConsoleArt.svelte";
+  import { focusFirst, onAction } from "../gamepad.svelte";
+  import { prefs } from "../prefs.svelte";
   import { api, type StoreItem } from "../api";
   import { installApp, lib, uninstallApp } from "../state.svelte";
 
@@ -7,7 +10,7 @@
 
   let kind = $state<"all" | "recomp" | "emulator">("all");
   let console_ = $state("all");
-  let open = $state<Record<string, boolean>>({});
+  let consoleOpen = $state<string | null>(null);
   let confirmRemove = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
 
@@ -44,8 +47,27 @@
       .map((s) => ({ id: s, list: emulators.filter((e) => e.systems.includes(s)) })),
   );
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
-  // Open everything while searching or when one console is picked.
-  const expanded = (id: string) => open[id] ?? (q !== "" || console_ !== "all");
+  const shownConsole = $derived(consoleOpen ? byConsole.find((c) => c.id === consoleOpen) : undefined);
+
+  function openConsole(id: string) {
+    consoleOpen = id;
+    queueMicrotask(() => focusFirst());
+  }
+
+  function closeConsole() {
+    const id = consoleOpen;
+    consoleOpen = null;
+    queueMicrotask(() => document.querySelector<HTMLElement>(`.console[data-id="${id}"]`)?.focus());
+  }
+
+  onMount(() =>
+    onAction((a) => {
+      if (a === "back" && consoleOpen) {
+        closeConsole();
+        return true;
+      }
+    }),
+  );
 
   function setKind(k: typeof kind) {
     kind = k;
@@ -121,25 +143,35 @@
 {/if}
 
 {#if kind !== "recomp" && byConsole.length}
-  {#if kind === "all"}<h2 class="section">Emulators by console <span>{byConsole.length}</span></h2>{/if}
-  <div class="consoles">
+  {#if kind === "all"}<h2 class="section">Emulators <span>{byConsole.length} consoles</span></h2>{/if}
+  <div class="consoles" style="--per-row: {prefs.perRow}">
     {#each byConsole as c (c.id)}
       {@const count = c.list.filter((e) => installed.has(e.id)).length}
-      <section class="console" class:open={expanded(c.id)}>
-        <button class="console-head" aria-expanded={expanded(c.id)} onclick={() => (open[c.id] = !expanded(c.id))}>
-          <span class="cname">{name(c.id)}</span>
-          <span class="muted small">
-            {c.list.length} emulator{c.list.length === 1 ? "" : "s"}{count ? ` · ${count} installed` : ""}
-          </span>
-          <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
-        </button>
-        {#if expanded(c.id)}
-          <div class="grid inner" transition:slide={{ duration: 200 }}>
-            {#each c.list as i (i.id)}{@render card(i)}{/each}
-          </div>
-        {/if}
-      </section>
+      <button class="console" class:off={count === 0} data-card data-id={c.id} onclick={() => openConsole(c.id)}>
+        <span class="art"><ConsoleArt id={c.id} /></span>
+        <span class="cname">{name(c.id)}</span>
+        <span class="muted small">
+          {count ? `${count} installed` : "None installed"} · {c.list.length} available
+        </span>
+      </button>
     {/each}
+  </div>
+{/if}
+
+{#if shownConsole}
+  <div class="scrim" onclick={closeConsole} role="presentation"></div>
+  <div class="sheet" role="dialog" aria-label="{name(shownConsole.id)} emulators" data-nav-scope>
+    <header>
+      <span class="sheet-art"><ConsoleArt id={shownConsole.id} /></span>
+      <div>
+        <h2>{name(shownConsole.id)}</h2>
+        <p class="muted small">Emulators that play {name(shownConsole.id)} games</p>
+      </div>
+      <button class="btn ghost" onclick={closeConsole}>Close</button>
+    </header>
+    <div class="grid">
+      {#each shownConsole.list as i (i.id)}{@render card(i)}{/each}
+    </div>
   </div>
 {/if}
 
@@ -200,47 +232,97 @@
     margin-top: 34px;
   }
   .consoles {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
+    gap: 22px 18px;
+  }
+  @media (max-width: 600px) {
+    .consoles {
+      grid-template-columns: repeat(min(var(--per-row, 3), 3), minmax(0, 1fr));
+      gap: 16px 12px;
+    }
   }
   .console {
-    background: var(--surface);
-    border-radius: var(--radius);
-  }
-  .console-head {
-    width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 14px;
     border: 0;
     background: transparent;
-    padding: 14px 18px;
+    padding: 0;
     text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .console .art {
+    aspect-ratio: 4 / 3;
     border-radius: var(--radius);
+    overflow: hidden;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s, filter 0.2s;
+  }
+  .console:hover .art,
+  .console:focus-visible .art {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .console:focus-visible {
+    outline: none;
+  }
+  /* Same as a game that isn't downloaded: grey until an emulator for it is installed. */
+  .console.off .art {
+    filter: grayscale(1) brightness(0.6);
   }
   .cname {
     font-weight: 600;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .chev {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.2s;
+  .console .small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .console.open .chev {
-    transform: rotate(180deg);
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 7, 10, 0.72);
+    z-index: 20;
   }
-  .grid.inner {
-    padding: 0 12px 12px;
+  .sheet {
+    position: fixed;
+    z-index: 21;
+    left: 50%;
+    top: calc(var(--titlebar, 0px) + 40px);
+    transform: translateX(-50%);
+    width: min(900px, calc(100% - 32px));
+    max-height: calc(100vh - var(--titlebar, 0px) - 80px);
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
   }
-  .grid.inner .item {
-    background: var(--surface-2);
+  .sheet header {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+  }
+  .sheet-art {
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .sheet h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .sheet p {
+    margin: 2px 0 0;
   }
   .none {
     padding: 40px 0;
