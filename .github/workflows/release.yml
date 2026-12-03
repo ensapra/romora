@@ -1,19 +1,108 @@
 name: Release
 
-# Runs when a version tag is pushed (`npm run release -- 0.2.0` does that for you).
-# Builds Windows and Linux installers, signs the update bundles and publishes a GitHub
-# release with `latest.json`, which the in-app updater reads.
+# Every push to main that changes the app publishes a new release automatically:
+#   1. pick the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
+#   2. create a draft release whose notes list the commits since the previous release
+#   3. build Windows, Linux and Android and upload them (desktop bundles are signed for the updater)
+#   4. publish the release, which makes the in-app updater offer it
+#
+# Put [skip release] in a commit message to push without releasing.
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  prepare:
+    if: "!contains(github.event.head_commit.message, '[skip release]')"
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release_id: ${{ steps.draft.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          if [ -z "$last" ]; then
+            next=$(node -p "require('./package.json').version")
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            patch=${patch%%-*}
+            case "$BUMP" in
+              major) next="$((major+1)).0.0" ;;
+              minor) next="$major.$((minor+1)).0" ;;
+              *)     next="$major.$minor.$((patch+1))" ;;
+            esac
+          fi
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          echo "Next version: $next (previous: ${last:-none})"
+
+      - name: Release notes
+        env:
+          LAST: ${{ steps.version.outputs.last }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          range=${LAST:+$LAST..HEAD}
+          {
+            echo "## What's new"
+            echo
+            git log $range --no-merges --pretty='- %s' | grep -v '^- CI:' || true
+            echo
+            echo "## Download"
+            echo
+            echo "| Platform | File |"
+            echo "| --- | --- |"
+            echo "| Windows | \`Romora_${VERSION}_x64-setup.exe\` |"
+            echo "| Linux | \`.AppImage\`, \`.deb\` or \`.rpm\` |"
+            echo "| Android | \`Romora_${VERSION}_android_arm64.apk\` |"
+            echo
+            echo "Already installed on desktop? Romora offers this update on its next start."
+            if [ -n "$LAST" ]; then
+              echo
+              echo "**Full changes:** https://github.com/${{ github.repository }}/compare/$LAST...v$VERSION"
+            fi
+          } > notes.md
+          cat notes.md
+
+      - name: Create draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "Romora $VERSION" --notes-file notes.md
+          id=$(gh api "repos/${{ github.repository }}/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id" | head -1)
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: prepare
     name: Build (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -38,6 +127,7 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
 
       - uses: tauri-apps/tauri-action@v0
         env:
@@ -45,16 +135,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Romora ${{ github.ref_name }}
-          releaseBody: See the commits since the last release for what changed.
-          releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          releaseId: ${{ needs.prepare.outputs.release_id }}
           includeUpdaterJson: true
 
   android:
+    needs: prepare
     name: Build (Android)
-    needs: desktop
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -73,19 +159,29 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
 
       # Until a release keystore is set up, Android builds are debug-signed (installable by
-      # sideloading, but each new build must replace the previous one by uninstalling first).
+      # sideloading; switching to a release-signed build later needs one reinstall).
       - name: Build APK
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           npm run tauri android build -- --apk --target aarch64 --debug
       - name: Attach APK to the release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
-          cp "$apk" "Romora_${GITHUB_REF_NAME#v}_android_arm64.apk"
-          gh release upload "$GITHUB_REF_NAME" "Romora_${GITHUB_REF_NAME#v}_android_arm64.apk" --clobber
+          cp "$apk" "Romora_${VERSION}_android_arm64.apk"
+          gh release upload "v$VERSION" "Romora_${VERSION}_android_arm64.apk" --clobber -R ${{ github.repository }}
+
+  publish:
+    needs: [prepare, desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v${{ needs.prepare.outputs.version }}" --draft=false --latest -R ${{ github.repository }}

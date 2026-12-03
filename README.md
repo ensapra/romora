@@ -69,14 +69,14 @@ npm run tauri build          # release build for the current OS
 
 ## Releasing
 
-```sh
-npm run release -- 0.2.0
-```
+Releases are automatic. Every push to `main` that changes the app builds Windows and Linux
+installers and an Android APK, and publishes them as a GitHub release whose notes list the
+commits since the previous one. The version is the previous release's patch number plus one.
 
-This bumps the version, tags `v0.2.0` and pushes. The Release workflow then builds the
-Windows and Linux installers and an Android APK and publishes them as a GitHub release.
-Installed copies of Romora on desktop see the new version on their next start and offer
-"Update and restart". Versions with a dash (`0.2.0-beta.1`) are published as pre-releases.
+- Put `[skip release]` in a commit message to push without releasing.
+- For a minor or major bump, run the Release workflow by hand from the Actions tab and pick it.
+- Installed copies of Romora on desktop see the new version on their next start and offer
+  "Update and restart".
 
 Update bundles are signed. The workflow needs two repository secrets:
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public
