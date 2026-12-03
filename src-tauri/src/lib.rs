@@ -5,6 +5,7 @@ mod downloads;
 mod gist;
 mod github;
 mod http;
+mod launcher;
 mod library;
 mod options;
 mod romm;
@@ -50,8 +51,14 @@ pub fn run() {
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
             app.manage(scores::Scores::new(app.handle()));
+            app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                launcher::on_focus(window.app_handle());
+            }
         });
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
@@ -104,6 +111,11 @@ pub fn run() {
             scores::github_sign_out,
             scores::set_favourite,
             scores::vote,
+            launcher::play_game,
+            launcher::prepare_game,
+            launcher::game_choice,
+            launcher::set_game_choice,
+            launcher::running_game,
             gist::settings_sync_pull,
             gist::settings_sync_push,
         ])

@@ -203,6 +203,9 @@ function folderList() {
   }));
 }
 
+const choices = new Map<string, string>();
+let running: string | null = null;
+
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   await sleep(cmd === "list_games" ? 500 : 250);
   switch (cmd) {
@@ -353,6 +356,35 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "delete_local":
       games.find((g) => g.id === args.id)!.downloaded = false;
       return undefined as T;
+    case "prepare_game": {
+      if (args.option) choices.set(args.id, args.option);
+      const g = games.find((x) => x.id === args.id)!;
+      if (!g.downloaded) void call("download_game", { id: args.id });
+      if (args.option && !installedApps.has(args.option)) void call("install_app", { id: args.option });
+      return undefined as T;
+    }
+    case "game_choice":
+      return (choices.get(args.id) ?? null) as T;
+    case "set_game_choice":
+      choices.set(args.id, args.option);
+      return undefined as T;
+    case "running_game":
+      return running as T;
+    case "play_game": {
+      const g = games.find((x) => x.id === args.id)!;
+      const opts = playOptions(g.platform, g.name);
+      const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];
+      if (!using) throw `Nothing in the catalog plays ${g.platform} games on this device yet`;
+      running = g.id;
+      const status = (stage: string, extra: object = {}) =>
+        emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
+      status("preparing");
+      setTimeout(() => status("syncing"), 600);
+      setTimeout(() => status("running"), 1200);
+      setTimeout(() => status("syncing"), 7000);
+      setTimeout(() => ((running = null), status("finished", { minutes: 0 })), 7800);
+      return undefined as T;
+    }
     case "play_options":
       return playOptions(args.platform, args.title) as T;
     case "github_account":

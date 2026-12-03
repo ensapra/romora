@@ -191,7 +191,6 @@ impl Downloads {
 
     /// Resolves when job `id` finishes: `Ok` once installed, `Err` if it fails or is cancelled.
     /// A paused job keeps the caller waiting until it is resumed and done.
-    #[allow(dead_code)] // first caller: the launcher
     pub async fn wait(&self, id: &str) -> Result<(), String> {
         let rx = {
             let mut inner = self.lock();

@@ -19,28 +19,41 @@ mod speed;
 mod stop;
 mod verify;
 
-pub use error::Error;
 pub use job::View;
 pub use manager::Downloads;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::library::Library;
+
+/// Queues RomM game `id` (`romm:<n>`) and returns its job id. Rust callers then `wait` on it.
+pub fn queue_game(app: &AppHandle, id: &str) -> Result<String, String> {
+    let rom = app.state::<Library>().rom(id)?;
+    let job = game::job(rom, crate::romm::now());
+    let job_id = job.id.clone();
+    app.state::<Downloads>().enqueue(job);
+    Ok(job_id)
+}
+
+/// Queues the latest release of catalog entry `id` and returns its job id (`app:<id>`).
+pub fn queue_app(app: &AppHandle, id: &str) -> Result<String, String> {
+    let job = app::job(id, crate::romm::now()).map_err(|e| e.to_string())?;
+    let job_id = job.id.clone();
+    app.state::<Downloads>().enqueue(job);
+    Ok(job_id)
+}
 
 /// Queues a RomM game for download. Progress arrives as `download-progress` events and the
 /// end as one `download-finished` event, both with id `romm:<id>`.
 #[tauri::command]
-pub fn download_game(lib: State<'_, Library>, dl: State<'_, Downloads>, id: String) -> Result<(), String> {
-    let rom = lib.rom(&id)?;
-    dl.enqueue(game::job(rom, crate::romm::now()));
-    Ok(())
+pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
+    queue_game(&app, &id).map(drop)
 }
 
 /// Queues the latest release of a recomp or emulator. Same events as games, id `app:<id>`.
 #[tauri::command]
-pub fn install_app(dl: State<'_, Downloads>, id: String) -> Result<(), Error> {
-    dl.enqueue(app::job(&id, crate::romm::now())?);
-    Ok(())
+pub fn install_app(app: AppHandle, id: String) -> Result<(), String> {
+    queue_app(&app, &id).map(drop)
 }
 
 #[tauri::command]
@@ -78,10 +91,7 @@ pub fn clear_finished_downloads(dl: State<'_, Downloads>) {
     dl.clear_finished();
 }
 
-/// Waits until `id` is downloaded and installed. For Rust callers such as the launcher:
-/// call `download_game` / `install_app` first, then this.
-#[allow(dead_code)] // first caller: the launcher
+/// Waits until job `id` is downloaded and installed: call `queue_game` / `queue_app` first.
 pub async fn wait(app: &AppHandle, id: &str) -> Result<(), String> {
-    use tauri::Manager;
     app.state::<Downloads>().wait(id).await
 }

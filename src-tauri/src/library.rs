@@ -132,6 +132,62 @@ impl Library {
     }
 }
 
+/// Everything the launcher needs to know about one game on this device.
+#[derive(Debug, Clone)]
+pub struct GameFile {
+    pub id: String,
+    pub title: String,
+    /// RomM platform slug or the local folder's platform name.
+    pub platform: String,
+    pub sha1: Option<String>,
+    /// Where the ROM is (or will be, once downloaded).
+    pub path: PathBuf,
+    pub downloaded: bool,
+    /// The game's own save folder, which save sync keeps in step with RomM.
+    pub save_dir: PathBuf,
+}
+
+impl Library {
+    /// Looks a game up by id, from RomM or the local folder.
+    pub async fn game_file(&self, id: &str) -> Result<GameFile, String> {
+        let saves_root = self.folder(Place::Saves);
+        if let Some(rest) = id.strip_prefix("local:") {
+            let root = match &self.config.lock().unwrap().source {
+                Some(LibrarySource::Local { path }) => path.clone(),
+                _ => return Err("No local folder is set up".into()),
+            };
+            let (platform, file) = rest.split_once('/').ok_or_else(|| format!("unknown game {id}"))?;
+            // Ids come from our own scan, but never let one point outside the folder.
+            if sanitize(platform) != platform || sanitize(file) != file {
+                return Err(format!("unknown game {id}"));
+            }
+            let path = root.join(platform).join(file);
+            let title = Path::new(file).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            return Ok(GameFile {
+                id: id.to_string(),
+                save_dir: saves_root.join(platform).join(sanitize(&title)),
+                title,
+                platform: platform.to_string(),
+                sha1: None,
+                downloaded: path.exists(),
+                path,
+            });
+        }
+        self.roms().await?;
+        let rom = self.rom(id)?;
+        let path = self.rom_local_path(&rom);
+        Ok(GameFile {
+            id: id.to_string(),
+            title: rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| rom.fs_name.clone()),
+            platform: rom.platform_slug.clone(),
+            sha1: rom.sha1_hash.clone().map(|h| h.to_lowercase()),
+            downloaded: path.is_file(),
+            save_dir: crate::saves::game_dir(&saves_root, &rom),
+            path,
+        })
+    }
+}
+
 /// Keeps a server-supplied name from escaping its folder.
 pub(crate) fn sanitize(name: &str) -> String {
     let cleaned: String = name
@@ -323,13 +379,21 @@ pub async fn game_cover(lib: State<'_, Library>, id: String) -> Result<Option<St
 
 /// Description, rating, play time and latest save for a game's info panel.
 #[tauri::command]
-pub async fn game_details(lib: State<'_, Library>, id: String) -> Result<romm::Details, String> {
-    if id.starts_with("local:") {
-        return Ok(romm::Details::default());
-    }
-    let rom = lib.rom(&id)?;
-    let auth = lib.romm_auth().await?;
-    romm::details(&auth, rom.id).await
+pub async fn game_details(
+    lib: State<'_, Library>,
+    launcher: State<'_, crate::launcher::Launcher>,
+    id: String,
+) -> Result<romm::Details, String> {
+    let mut details = if id.starts_with("local:") {
+        romm::Details::default()
+    } else {
+        let rom = lib.rom(&id)?;
+        let auth = lib.romm_auth().await?;
+        romm::details(&auth, rom.id).await?
+    };
+    // Play time on this device, which also covers local folders and offline play.
+    launcher.records.get(&id).merge_into(&mut details);
+    Ok(details)
 }
 
 #[derive(Serialize)]
