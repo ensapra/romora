@@ -1,5 +1,6 @@
 // Controller-first input. Reads gamepads (and the keyboard, which behaves the same way),
 // moves focus spatially and turns buttons into app actions.
+import { onBackButtonPress } from "@tauri-apps/api/app";
 import { prefs } from "./prefs.svelte";
 
 export type Family = "xbox" | "playstation" | "switch";
@@ -45,6 +46,11 @@ function dispatch(a: Action) {
   defaultAction(a);
 }
 
+/** Only react while Romora is the window in front, so input meant for a running game is ignored. */
+function inFront() {
+  return !document.hidden && document.hasFocus();
+}
+
 function defaultAction(a: Action) {
   const el = document.activeElement as HTMLElement | null;
   switch (a) {
@@ -77,8 +83,12 @@ function visible(el: Element) {
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
 }
 
+/** Focus the first visible match in the open panel or page, or else the first focusable element. */
 export function focusFirst(selector = FOCUSABLE) {
-  const el = [...scope().querySelectorAll<HTMLElement>(selector)].find(visible);
+  const usable = (el: HTMLElement) => visible(el) && !(el as HTMLButtonElement).disabled;
+  const el =
+    [...scope().querySelectorAll<HTMLElement>(selector)].find(usable) ??
+    [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].find(usable);
   el?.focus();
 }
 
@@ -146,30 +156,62 @@ function pressed(gp: Gamepad, a: Action, fam: Family): boolean {
   return (a === "left" && x < -T) || (a === "right" && x > T) || (a === "up" && y < -T) || (a === "down" && y > T);
 }
 
+/** When each action was last pressed on a controller, to drop the copies some platforms also send as keys. */
+const padPressedAt = new Map<Action, number>();
+
+/** The controller to read: the most recently used one when several are connected. */
+function activePad(): Gamepad | null {
+  let best: Gamepad | null = null;
+  for (const p of navigator.getGamepads?.() ?? []) {
+    if (p && p.connected && (!best || p.timestamp > best.timestamp)) best = p;
+  }
+  return best;
+}
+
+/** The element the right stick scrolls: the focused element's scrollable parent, else the page. */
+function scroller(): Element {
+  let el = document.activeElement as Element | null;
+  while (el && el !== document.body) {
+    const s = getComputedStyle(el);
+    if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight) return el;
+    el = el.parentElement;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
 function poll(now: number) {
-  const pads = navigator.getGamepads?.() ?? [];
-  const gp = [...pads].find((p) => p && p.connected) ?? null;
+  const gp = activePad();
   if (gp) {
     if (pad.name !== gp.id) {
       pad.name = gp.id;
       pad.detected = detect(gp.id);
     }
-    const fam = family();
-    for (const a of ALL) {
-      if (pressed(gp, a, fam)) {
-        const next = held.get(a);
-        if (next === undefined) {
-          pad.active = true;
-          document.body.classList.add("pad");
-          dispatch(a);
-          held.set(a, now + 380);
-        } else if (DIRS.has(a) && now >= next) {
-          dispatch(a);
-          held.set(a, now + 110);
+    if (!inFront()) {
+      // A game or another app has focus: forget held buttons so nothing fires on return.
+      for (const a of ALL) held.set(a, Infinity);
+    } else {
+      const fam = family();
+      for (const a of ALL) {
+        if (pressed(gp, a, fam)) {
+          const next = held.get(a);
+          if (next === undefined) {
+            pad.active = true;
+            document.body.classList.add("pad");
+            padPressedAt.set(a, now);
+            dispatch(a);
+            held.set(a, now + 380);
+          } else if (DIRS.has(a) && now >= next) {
+            padPressedAt.set(a, now);
+            dispatch(a);
+            held.set(a, now + 110);
+          }
+        } else {
+          held.delete(a);
         }
-      } else {
-        held.delete(a);
       }
+      // Right stick scrolls long text and lists.
+      const ry = gp.axes[3] ?? 0;
+      if (Math.abs(ry) > 0.25) scroller().scrollBy({ top: ry * 18 });
     }
   } else if (pad.name) {
     pad.name = "";
@@ -189,18 +231,36 @@ const KEYS: Record<string, Action> = {
   Escape: "back",
   i: "options",
   I: "options",
+  PageUp: "prev",
+  PageDown: "next",
 };
 
+// Keys a controller can also produce (Android turns the d-pad into arrow keys and A into Enter).
+const PAD_KEYS: Record<string, Action> = { ...KEYS, Enter: "confirm", " ": "confirm" };
+
+/** True when the same input just came from the controller, so the key is a copy. */
+function echoOfPad(key: string) {
+  const a = PAD_KEYS[key];
+  const t = a && padPressedAt.get(a);
+  return !!t && performance.now() - t < 150;
+}
+
 function onKey(e: KeyboardEvent) {
+  if (pad.name && echoOfPad(e.key)) {
+    e.preventDefault();
+    return;
+  }
   const typing = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
   const a = KEYS[e.key];
   if (!a) return;
-  if (typing && (a === "left" || a === "right" || a === "options")) return;
+  if (typing && a !== "up" && a !== "down" && a !== "back") return;
   e.preventDefault();
   dispatch(a);
 }
 
 let started = false;
+/** Kept so the Android back handler stays registered once and could be removed. */
+let backListener: { unregister: () => Promise<void> } | null = null;
 
 export function startInput() {
   if (started) return;
@@ -217,4 +277,14 @@ export function startInput() {
     pad.active = true;
   });
   requestAnimationFrame(poll);
+  // Android: the system back gesture, and controller B which Android also turns into back,
+  // go through Romora instead of closing the app.
+  if (/android/i.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window) {
+    onBackButtonPress(() => {
+      const t = padPressedAt.get("back");
+      if (!t || performance.now() - t > 300) dispatch("back");
+    })
+      .then((l) => (backListener = l))
+      .catch(() => {});
+  }
 }

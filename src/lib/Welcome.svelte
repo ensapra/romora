@@ -176,7 +176,7 @@
 
 <style>
   .welcome {
-    min-height: 100vh;
+    min-height: calc(100vh - var(--titlebar, 0px));
     display: grid;
     place-items: center;
     padding: 32px 20px;

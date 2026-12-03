@@ -94,6 +94,11 @@
         focusFirst("main [data-card], main button");
         return true;
       }
+      // Back from any other tab returns home, like a console menu.
+      if (a === "back" && tab !== "play") {
+        go("play");
+        return true;
+      }
     });
   });
 
@@ -103,7 +108,7 @@
 </script>
 
 <div class="shell">
-  <header>
+  <header data-tauri-drag-region>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
         class="indicator"
@@ -171,6 +176,7 @@
       { action: "confirm", label: "Select" },
       ...(tab === "play" || tab === "library" ? [{ action: "options" as const, label: "Info" }] : []),
       { action: "next", label: "Tabs" },
+      ...(tab !== "play" ? [{ action: "back" as const, label: "Home" }] : []),
       { action: "menu", label: "Settings" },
     ]}
   />
@@ -180,7 +186,7 @@
   .shell {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 20px 28px 40px;
+    padding: 8px 28px 40px;
   }
   header {
     display: grid;

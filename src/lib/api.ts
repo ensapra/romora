@@ -46,6 +46,34 @@ export type SaveEntry = {
   updated_at: string;
 };
 
+export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
+export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number };
+
+export type SaveConflict = {
+  game_id: string;
+  game: string;
+  file_name: string;
+  device_modified: number;
+  romm_modified: number;
+};
+
+export type SyncReport = {
+  uploaded: string[];
+  downloaded: string[];
+  conflicts: SaveConflict[];
+  errors: string[];
+};
+
+export type SaveBackup = {
+  id: string;
+  game_id: string;
+  game: string;
+  file_name: string;
+  origin: "device" | "romm";
+  created: number;
+  size: number;
+};
+
 export type StoreItem = {
   id: string;
   name: string;
@@ -99,6 +127,14 @@ export const api = {
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
+  syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
+  syncAllSaves: () => call<SyncReport>("sync_all_saves"),
+  resolveSaveConflict: (id: string, fileName: string, keep: "device" | "romm") =>
+    call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
+  listSaveBackups: () => call<SaveBackup[]>("list_save_backups"),
+  restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
+  syncSettings: () => call<SyncSettings>("sync_settings"),
+  setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
@@ -157,5 +193,12 @@ export function onMoveProgress(cb: (p: MoveProgress) => void): () => void {
 export function onFinished(cb: (f: Finished) => void): () => void {
   if (!inApp) return mock.on("download-finished", cb);
   const un = listen<Finished>("download-finished", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** Fires after every save sync, including the automatic one when a game closes. */
+export function onSavesSynced(cb: (r: SyncReport) => void): () => void {
+  if (!inApp) return mock.on("saves-synced", cb);
+  const un = listen<SyncReport>("saves-synced", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }

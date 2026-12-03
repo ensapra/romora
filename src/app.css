@@ -129,6 +129,8 @@ button:disabled {
 body.pad :focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  /* Keep the focused item clear of the header and the button hint bar when scrolling to it. */
+  scroll-margin: 24px 0 72px;
 }
 
 body.pad [data-card]:focus {

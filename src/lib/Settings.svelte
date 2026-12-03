@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type SetupState } from "./api";
+  import { api, type ConflictPolicy, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
+  import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
+  import { inApp } from "./api";
 
   const layouts: { id: ButtonLayout; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -25,6 +27,24 @@
     { id: "light", label: "Light" },
   ];
 
+  const policies: { id: ConflictPolicy; label: string; hint: string }[] = [
+    { id: "keep_newest", label: "Newest", hint: "Keep whichever save was made last." },
+    { id: "keep_local", label: "This device", hint: "Keep this device's save; RomM's goes to a backup." },
+    { id: "keep_remote", label: "RomM", hint: "Keep RomM's save; this device's goes to a backup." },
+    { id: "ask", label: "Ask me", hint: "Leave both and ask in the Saves tab." },
+  ];
+  let policy = $state<ConflictPolicy>("keep_newest");
+
+  async function setPolicy(id: ConflictPolicy) {
+    const before = policy;
+    policy = id;
+    try {
+      await api.setConflictPolicy(id);
+    } catch {
+      policy = before;
+    }
+  }
+
   function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
     prefs[key] = value;
     savePrefs();
@@ -36,6 +56,7 @@
   }
 
   onMount(() => {
+    if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
     const off = onAction((a) => {
@@ -135,11 +156,59 @@
       <h3>Storage</h3>
       <FolderList canPick={setup.can_pick_folder} />
     </section>
+
+    <section>
+      <h3>Saves</h3>
+      <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
+      <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
+        {#each policies as p (p.id)}
+          <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
+            {p.label}
+          </button>
+        {/each}
+      </div>
+      <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
+    </section>
   {/if}
 
   <section>
     <h3>Community scores</h3>
     <GithubAccount />
+  </section>
+
+  <section>
+    <h3>Updates</h3>
+    <div class="row">
+      <span>Version</span>
+      <span class="muted">{updates.current || (inApp ? "…" : "Preview")}</span>
+    </div>
+    <div class="row">
+      <span class="muted small">
+        {#if updates.status === "checking"}Checking…
+        {:else if updates.status === "downloading"}Downloading {updates.available}… {Math.round(updates.progress * 100)}%
+        {:else if updates.status === "ready"}{updates.available} is ready. Restart to finish.
+        {:else if updates.status === "error"}Couldn't check: {updates.error}
+        {:else if updates.available}{updates.available} is available
+        {:else if updates.lastChecked}Up to date
+        {:else}Not checked yet{/if}
+      </span>
+      {#if updates.status === "ready"}
+        <button class="btn primary small-btn" onclick={restart}>Restart now</button>
+      {:else if updates.available && updates.status !== "downloading"}
+        <button class="btn primary small-btn" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
+      {:else}
+        <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
+      {/if}
+    </div>
+    <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
+      <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
+    </button>
+    {#if !isAndroid}
+      <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
+        <span>Download updates automatically<span class="muted sub">Installed the next time you restart Romora</span></span>
+        <span class="knob" class:on={prefs.autoInstall}></span>
+      </button>
+    {/if}
   </section>
 
   <section>
@@ -189,7 +258,7 @@
   .sheet {
     z-index: 11;
     position: fixed;
-    top: 0;
+    top: var(--titlebar, 0px);
     right: 0;
     bottom: 0;
     width: min(420px, 100%);
@@ -259,6 +328,15 @@
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .small-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+  .sub {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 400;
   }
   .segmented.two {
     grid-template-columns: repeat(2, 1fr);

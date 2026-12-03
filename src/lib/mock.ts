@@ -73,6 +73,21 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   deletable: true,
 }));
 
+let conflictPolicy = "keep_newest";
+const now = Math.floor(Date.now() / 1000);
+const backups = [
+  { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
+  { id: "5/a/1", game_id: "romm:5", game: "Orbit Runners", file_name: "Orbit Runners.srm", origin: "romm", created: now - 86_400 * 2, size: 8_192 },
+  { id: "2/a/2", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 86_400 * 3, size: 32_768 },
+];
+const mockConflict = {
+  game_id: "romm:3",
+  game: "Neon Rally 64",
+  file_name: "Neon Rally 64.eep",
+  device_modified: now - 3_600,
+  romm_modified: now - 5_400,
+};
+
 function setup(): SetupState {
   let saved: any = null;
   try {
@@ -230,6 +245,34 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           updated_at: new Date(Date.now() - (n * 30 + 2) * hour - i * 1000).toISOString(),
         })) as T;
     }
+    case "sync_settings":
+      return { conflict_policy: conflictPolicy, backups_per_file: 5 } as T;
+    case "set_conflict_policy":
+      conflictPolicy = args.policy;
+      return undefined as T;
+    case "list_save_backups":
+      return backups as T;
+    case "sync_game_saves":
+    case "sync_all_saves": {
+      await sleep(900);
+      const report = {
+        uploaded: [],
+        downloaded: [],
+        conflicts: conflictPolicy === "ask" ? [mockConflict] : [],
+        errors: [],
+      };
+      emit("saves-synced", report);
+      return report as T;
+    }
+    case "resolve_save_conflict":
+    case "restore_save_backup": {
+      await sleep(600);
+      const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };
+      emit("saves-synced", report);
+      return report as T;
+    }
+    case "game_save_dir":
+      return `/home/player/.local/share/romora/saves/${args.id}` as T;
     case "storage_usage": {
       const roms = games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0);
       return { roms, apps: installedApps.size * 61_000_000, covers: 3_400_000, free: 212_000_000_000, total: 512_000_000_000 } as T;

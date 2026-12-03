@@ -1,5 +1,6 @@
-//! Minimal RomM API client: sign in, list games, fetch covers and download ROMs.
-//! Written against RomM 5.x (`/api/token`, `/api/roms`, `/api/roms/{id}/content/{file}`).
+//! Minimal RomM API client: sign in, list games, fetch covers, download ROMs and sync saves.
+//! Written against RomM 5.x (`/api/token`, `/api/roms`, `/api/roms/{id}/content/{file}`,
+//! `/api/saves`), with fallbacks for 4.x where the save endpoints differ.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -8,10 +9,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::RommAuth;
 
-/// Read-only access: enough to browse and download. Save sync will ask for more later.
-const SCOPES: &str = "me.read roms.read platforms.read assets.read";
+/// Browse, download, and read and write the player's own saves (`assets.write`).
+const SCOPES: &str = "me.read roms.read platforms.read assets.read assets.write";
 /// Adds play history. Not every account has these, so sign-in falls back to `SCOPES`.
-const SCOPES_WITH_HISTORY: &str = "me.read roms.read platforms.read assets.read roms.user.read devices.read";
+const SCOPES_WITH_HISTORY: &str =
+    "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read";
 
 pub fn now() -> i64 {
     SystemTime::now()
@@ -296,9 +298,146 @@ pub async fn details(auth: &RommAuth, rom_id: i64) -> Result<Details, String> {
     Ok(d)
 }
 
+// ---------- Saves ----------
+
+/// One save file stored on RomM.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteSave {
+    pub id: i64,
+    pub rom_id: i64,
+    pub file_name: String,
+    #[serde(default)]
+    pub emulator: Option<String>,
+    #[serde(default)]
+    pub file_size_bytes: u64,
+    /// ISO 8601, changes whenever the file is replaced.
+    pub updated_at: String,
+    /// Older servers serve the file from here instead of `/api/saves/{id}/content`.
+    #[serde(default)]
+    pub download_path: Option<String>,
+    #[serde(default)]
+    pub missing_from_fs: bool,
+}
+
+const RESIGN_FOR_SAVES: &str =
+    "RomM did not let Romora change your saves. Sign in again from Settings to allow save sync.";
+
+/// The account's saves, for one game or all of them.
+pub async fn list_saves(auth: &RommAuth, rom_id: Option<i64>) -> Result<Vec<RemoteSave>, String> {
+    let path = match rom_id {
+        Some(id) => format!("/api/saves?rom_id={id}"),
+        None => "/api/saves".to_string(),
+    };
+    let all: Vec<RemoteSave> = get(auth, &path).await?.json().await.map_err(|e| e.to_string())?;
+    // Some servers ignore the filter; never let another game's save through.
+    Ok(all
+        .into_iter()
+        .filter(|s| !s.missing_from_fs && rom_id.is_none_or(|id| s.rom_id == id))
+        .collect())
+}
+
+/// The bytes of a save on RomM.
+pub async fn download_save(auth: &RommAuth, save: &RemoteSave) -> Result<Vec<u8>, String> {
+    let current = format!("/api/saves/{}/content", save.id);
+    let response = match get(auth, &current).await {
+        Ok(r) => r,
+        Err(e) => match save.download_path.as_deref().filter(|p| p.starts_with('/')) {
+            Some(legacy) => get(auth, legacy).await?,
+            None => return Err(e),
+        },
+    };
+    Ok(response.bytes().await.map_err(|e| format!("Save download interrupted: {e}"))?.to_vec())
+}
+
+/// Stores `bytes` as `file_name` for a game, replacing the save of that name if there is one.
+pub async fn upload_save(
+    auth: &RommAuth,
+    rom_id: i64,
+    emulator: Option<&str>,
+    file_name: &str,
+    bytes: Vec<u8>,
+) -> Result<RemoteSave, String> {
+    let mut query: Vec<(&str, String)> = vec![("rom_id", rom_id.to_string()), ("overwrite", "true".into())];
+    if let Some(e) = emulator {
+        query.push(("emulator", e.to_string()));
+    }
+    let part = reqwest::multipart::Part::bytes(bytes)
+        .file_name(file_name.to_string())
+        .mime_str("application/octet-stream")
+        .map_err(|e| e.to_string())?;
+    let form = reqwest::multipart::Form::new().part("saveFile", part);
+    let r = http()
+        .post(format!("{}/api/saves", auth.url))
+        .query(&query)
+        .bearer_auth(&auth.access_token)
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|e| short_error(&e))?;
+    match r.status() {
+        s if s.is_success() => r.json().await.map_err(|e| format!("RomM answered the upload oddly: {e}")),
+        StatusCode::UNAUTHORIZED => Err("Your RomM sign-in expired. Sign in again.".into()),
+        StatusCode::FORBIDDEN => Err(RESIGN_FOR_SAVES.into()),
+        StatusCode::PAYLOAD_TOO_LARGE => Err(format!("{file_name} is larger than your RomM server accepts")),
+        s => Err(format!("RomM refused to store {file_name} ({s})")),
+    }
+}
+
+/// Unix seconds from RomM's ISO 8601 times (`2026-12-03T20:37:02.123+00:00` or `...Z`).
+pub fn parse_time(iso: &str) -> Option<i64> {
+    let (date, rest) = iso.trim().split_once(['T', ' '])?;
+    let mut d = date.splitn(3, '-').map(|p| p.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let time_end = rest.find(['Z', 'z', '+', '-']).unwrap_or(rest.len());
+    let (time, zone) = rest.split_at(time_end);
+    let mut t = time.split(':');
+    let h: i64 = t.next()?.parse().ok()?;
+    let min: i64 = t.next()?.parse().ok()?;
+    let sec: i64 = t.next().map(|s| s.split('.').next().unwrap_or("0").parse().ok()).unwrap_or(Some(0))?;
+    let offset = match zone.chars().next() {
+        Some(sign @ ('+' | '-')) => {
+            let z = zone[1..].replace(':', "");
+            let (zh, zm) = (z.get(0..2)?.parse::<i64>().ok()?, z.get(2..4).unwrap_or("00").parse::<i64>().ok()?);
+            let o = zh * 3600 + zm * 60;
+            if sign == '+' { o } else { -o }
+        }
+        _ => 0,
+    };
+    // Days since 1970-01-01, from Howard Hinnant's civil calendar algorithm.
+    let y2 = if m <= 2 { y - 1 } else { y };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + h * 3600 + min * 60 + sec - offset)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_times() {
+        assert_eq!(parse_time("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_time("2026-12-03T20:37:02Z"), Some(1_796_330_222));
+        assert_eq!(parse_time("2026-12-03T20:37:02.123456+00:00"), Some(1_796_330_222));
+        assert_eq!(parse_time("2026-12-03T22:37:02+02:00"), Some(1_796_330_222));
+        assert_eq!(parse_time("2024-02-29 12:00:00"), Some(1_709_208_000));
+        assert_eq!(parse_time("not a time"), None);
+    }
+
+    #[test]
+    fn parses_saves() {
+        let json = r#"[{"id":3,"rom_id":7,"user_id":1,"file_name":"Zelda.srm","emulator":null,
+            "file_size_bytes":8192,"updated_at":"2026-12-01T10:00:00+00:00",
+            "download_path":"/api/raw/assets/users/x/saves/n64/7/Zelda.srm","missing_from_fs":false,
+            "screenshot":null}]"#;
+        let saves: Vec<RemoteSave> = serde_json::from_str(json).unwrap();
+        assert_eq!(saves[0].file_name, "Zelda.srm");
+        assert_eq!(saves[0].emulator, None);
+    }
 
     #[test]
     fn normalizes_urls() {

@@ -39,9 +39,10 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Library tab: ready to play first, then not on this device | ✅ | preview | |
 | Installed recomps and emulators under "Ready to play" | ✅ | preview | |
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
-| Saves tab: latest save, backups summary | 🟡 | preview | Reads RomM saves; backups need save sync |
+| Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
 | Tab switch animation | ✅ | preview | |
+| Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
@@ -50,9 +51,14 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | preview | Keyboard works too |
+| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | preview | Keyboard works too (arrows, Esc, I, PageUp/PageDown) |
 | Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | preview | Switch swaps confirm/back |
 | Button glyphs shown when a controller is connected | ✅ | preview | |
+| Back from any tab returns to Play; hint bar shows it | ✅ | preview | |
+| Right stick scrolls long text and lists | ✅ | preview | |
+| Several controllers: the last one used drives the UI | ✅ | preview | |
+| Input ignored while another window (a running game) is in front | ✅ | preview | |
+| Android: back gesture and controller B stay in Romora; d-pad and A key copies ignored | 🟡 | — | Needs a device check |
 
 ## Recomps, emulators and ranking
 
@@ -72,9 +78,11 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Two-way sync with RomM when a game closes | ⬜ | — | |
-| Conflict policy setting (default keep newest) | 🟡 | unit (decision logic) | Logic done; wiring and setting ⬜ |
-| Backup before every sync | ⬜ | — | |
+| Two-way sync with RomM (game saves only, matched by file name) | ✅ | unit (fake RomM) | Needs a check against a real RomM server. Saves live in `<saves>/<console>/<game>/`; files directly in that folder sync |
+| Sync runs automatically when a game closes | 🟡 | — | `saves::sync_game` is ready; launching games ⬜ has to call it on exit. Manual "Sync now" works |
+| Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
+| Backup before any save is replaced (last 5 per file) | ✅ | unit | Kept in `<saves>/.romora/backups/`, moves with the saves folder |
+| Sign-in asks for save write access (`assets.write`) | ✅ | — | Accounts signed in before this need to sign in again once |
 
 ## Releases and updates
 
@@ -82,7 +90,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | --- | --- | --- | --- |
 | Automatic GitHub release on every push to main, with notes | ✅ | ci | `[skip release]` to opt out |
 | One file per platform (setup .exe, AppImage, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
-| In-app auto updater (Windows, Linux) | ✅ | — | Needs an end-to-end check across two versions |
+| Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Updates |
+| Desktop auto update (Windows, Linux): opt-in background download, installed on "Restart now" | ✅ | — | Tauri updater; signature checked from latest.json. Needs an end-to-end check across two versions |
+| Android update: in-app check, "Download" opens the new APK for Android's installer | 🟡 | — | Installing over the current app needs every APK signed with the same release key (see Android release signing). A fully in-app installer (REQUEST_INSTALL_PACKAGES) comes with that |
 | Android release signing | ⬜ | — | Not started, on Pau's list. Needs a release keystore, 4 repo secrets (keystore, store password, key alias, key password), the release build signed with them in CI, and a safe backup of the keystore. APK is debug-signed for now, so switching later needs one reinstall |
 | CI: Windows, Linux tests and Android build | ✅ | ci | |
 | README banner and icon | ✅ | — | |

@@ -192,6 +192,12 @@ pub async fn set_storage_folder(
     if lib.moving.swap(true, Ordering::SeqCst) {
         return Err("Another folder is still moving.".into());
     }
+    // Checked after claiming `moving`: a sync checks `moving` after taking its lock, so one of
+    // the two always sees the other.
+    if place == Place::Saves && crate::saves::syncing() {
+        lib.moving.store(false, Ordering::SeqCst);
+        return Err("Wait for save sync to finish first.".into());
+    }
     let result = async {
         let from = lib.folder(place);
         let to = path.map(PathBuf::from).unwrap_or_else(|| lib.default_folder(place));
