@@ -10,6 +10,8 @@ export type SetupState = {
   username: string | null;
   local_path: string | null;
   download_dir: string;
+  save_target: SaveTarget;
+  saves_romm_url: string | null;
   can_pick_folder: boolean;
 };
 
@@ -84,8 +86,10 @@ export type StoreItem = {
   games: { platform: string; title: string }[];
 };
 
+export type SaveTarget = "folder" | "romm";
 export type Place = "roms" | "saves" | "emulators" | "recomps";
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
+export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
@@ -142,7 +146,11 @@ export const api = {
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
-  setStorageFolder: (place: Place, path: string | null) => call<Folder[]>("set_storage_folder", { place, path }),
+  setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
+    call<FolderChange>("set_storage_folder", { place, path, moveFiles }),
+  rommLoginSaves: (url: string, username: string, password: string) =>
+    call<void>("romm_login_saves", { url, username, password }),
+  setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),

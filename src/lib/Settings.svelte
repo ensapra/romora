@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, type ConflictPolicy, type SetupState } from "./api";
+  import { api, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
@@ -84,13 +84,28 @@
       { id: "appearance", label: "Appearance" },
       { id: "controller", label: "Controller" },
       { id: "library", label: "Library" },
-      ...(setup.source === "romm" ? [{ id: "saves", label: "Saves" }] : []),
+      { id: "saves", label: "Saves" },
       { id: "github", label: "GitHub" },
       { id: "updates", label: "Updates" },
       { id: "about", label: "About" },
     ],
   );
   let page = $state("appearance");
+  const rommAvailable = $derived(setup.source === "romm" || !!setup.saves_romm_url);
+  let saveTarget = $state<SaveTarget>("romm");
+  $effect.pre(() => {
+    saveTarget = setup.save_target;
+  });
+
+  async function setTarget(t: SaveTarget) {
+    const before = saveTarget;
+    saveTarget = t;
+    try {
+      await api.setSaveTarget(t);
+    } catch {
+      saveTarget = before;
+    }
+  }
   const version = $derived(updates.current || (inApp ? "…" : "preview"));
 
   async function openLink(url: string) {
@@ -227,23 +242,40 @@
       {#if setup.source === "romm"}
     <section>
       <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} />
+      <FolderList canPick={setup.can_pick_folder} places={["roms", "emulators", "recomps"]} />
     
     </section>
       {/if}
     {:else if page === "saves"}
     <section>
       <h3>Saves</h3>
-      <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
-      <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
-        {#each policies as p (p.id)}
-          <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
-            {p.label}
+      {#if rommAvailable}
+        <div class="segmented two" role="radiogroup" aria-label="Where saves go">
+          <button role="radio" aria-checked={saveTarget === "romm"} class:on={saveTarget === "romm"} onclick={() => setTarget("romm")}>
+            Sync with RomM
           </button>
-        {/each}
-      </div>
-      <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
-    
+          <button role="radio" aria-checked={saveTarget === "folder"} class:on={saveTarget === "folder"} onclick={() => setTarget("folder")}>
+            Only this device
+          </button>
+        </div>
+      {:else}
+        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server from Library › Switch library.</p>
+      {/if}
+      {#if rommAvailable && saveTarget === "romm"}
+        <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
+        <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
+          {#each policies as p (p.id)}
+            <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
+              {p.label}
+            </button>
+          {/each}
+        </div>
+        <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
+      {/if}
+    </section>
+    <section>
+      <h3>Saves folder</h3>
+      <FolderList canPick={setup.can_pick_folder} places={["saves"]} />
     </section>
     {:else if page === "github"}
     <section>

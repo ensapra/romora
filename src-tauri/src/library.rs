@@ -13,7 +13,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::AsyncWriteExt;
 
-use crate::config::{AppConfig, LibrarySource, RommAuth};
+use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
 use crate::romm::{self, Rom};
 use crate::storage::Place;
 
@@ -90,6 +90,12 @@ impl Library {
         matches!(self.config.lock().unwrap().source, Some(LibrarySource::Romm(_)))
     }
 
+    /// Whether saves should sync with RomM: chosen in setup, and a RomM sign-in exists.
+    pub(crate) fn saves_on_romm(&self) -> bool {
+        let cfg = self.config.lock().unwrap();
+        cfg.save_target == SaveTarget::Romm && (matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some())
+    }
+
     /// RomM games known so far, fetching the list once if it is not loaded yet.
     pub(crate) async fn roms(&self) -> Result<Vec<Rom>, String> {
         if self.roms.lock().unwrap().is_empty() {
@@ -108,13 +114,23 @@ impl Library {
 
     /// A RomM sign-in with a fresh access token, persisted if it was refreshed.
     pub(crate) async fn romm_auth(&self) -> Result<RommAuth, String> {
-        let mut auth = match &self.config.lock().unwrap().source {
-            Some(LibrarySource::Romm(a)) => a.clone(),
-            _ => return Err("RomM is not set up".into()),
+        let (mut auth, from_source) = {
+            let cfg = self.config.lock().unwrap();
+            match (&cfg.source, &cfg.romm) {
+                (Some(LibrarySource::Romm(a)), _) => (a.clone(), true),
+                (_, Some(a)) => (a.clone(), false),
+                _ => return Err("RomM is not set up".into()),
+            }
         };
         if romm::ensure_fresh(&mut auth).await? {
             let saved = auth.clone();
-            self.update_config(|c| c.source = Some(LibrarySource::Romm(saved)))?;
+            self.update_config(|c| {
+                if from_source {
+                    c.source = Some(LibrarySource::Romm(saved))
+                } else {
+                    c.romm = Some(saved)
+                }
+            })?;
         }
         Ok(auth)
     }
@@ -218,6 +234,10 @@ pub struct SetupState {
     username: Option<String>,
     local_path: Option<String>,
     download_dir: String,
+    /// `folder` or `romm`.
+    save_target: SaveTarget,
+    /// RomM address used for saves when games come from a folder.
+    saves_romm_url: Option<String>,
     /// Folder picking is desktop-only for now.
     can_pick_folder: bool,
 }
@@ -231,7 +251,16 @@ pub fn setup_state(lib: State<'_, Library>) -> SetupState {
         Some(LibrarySource::Local { path }) => (Some("local"), None, None, Some(path.to_string_lossy().into_owned())),
         None => (None, None, None, None),
     };
-    SetupState { source, romm_url, username, local_path, download_dir, can_pick_folder: cfg!(desktop) }
+    SetupState {
+        source,
+        romm_url,
+        username,
+        local_path,
+        download_dir,
+        save_target: cfg.save_target,
+        saves_romm_url: cfg.romm.as_ref().map(|a| a.url.clone()),
+        can_pick_folder: cfg!(desktop),
+    }
 }
 
 #[tauri::command]
@@ -250,6 +279,22 @@ pub async fn romm_login(
     let auth = romm::login(&url, username.trim(), &password).await?;
     lib.roms.lock().unwrap().clear();
     lib.update_config(|c| c.source = Some(LibrarySource::Romm(auth)))
+}
+
+/// Signs in to RomM for saves only, keeping games where they are.
+#[tauri::command]
+pub async fn romm_login_saves(lib: State<'_, Library>, url: String, username: String, password: String) -> Result<(), String> {
+    let url = romm::normalize_url(&url)?;
+    let auth = romm::login(&url, username.trim(), &password).await?;
+    lib.update_config(|c| {
+        c.romm = Some(auth);
+        c.save_target = SaveTarget::Romm;
+    })
+}
+
+#[tauri::command]
+pub fn set_save_target(lib: State<'_, Library>, target: SaveTarget) -> Result<(), String> {
+    lib.update_config(|c| c.save_target = target)
 }
 
 #[derive(Serialize)]
@@ -274,7 +319,11 @@ pub fn set_local_folder(lib: State<'_, Library>, path: String) -> Result<FolderS
 #[tauri::command]
 pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
     lib.roms.lock().unwrap().clear();
-    lib.update_config(|c| c.source = None)
+    lib.update_config(|c| {
+        c.source = None;
+        c.romm = None;
+        c.save_target = SaveTarget::default();
+    })
 }
 
 // ---------- Games ----------
