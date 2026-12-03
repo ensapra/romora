@@ -24,3 +24,18 @@ asset = '^azahar-android-vanilla-[\d.]+\.apk$'
 [builds.android]
 package = "org.azahar_emu.azahar"
 activity = "org.citra.citra_emu.activities.EmulationActivity"
+
+# Keys for encrypted 3DS games, in Azahar's sysdata folder.
+[[bios]]
+system = "3ds"
+name = "the 3DS AES keys (aes_keys.txt)"
+files = ["aes_keys.txt"]
+optional = true
+
+[bios.place]
+windows-x86_64 = "{program_dir}/user/sysdata/aes_keys.txt"
+linux-x86_64 = "{data_home}/azahar-emu/sysdata/aes_keys.txt"
+
+# A `user` folder next to the program keeps Azahar's settings and data in Romora's install.
+[setup]
+portable = ["user/"]

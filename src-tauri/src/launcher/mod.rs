@@ -21,8 +21,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::catalog::{self, Kind, Manifest};
+use crate::config::BiosSource;
 use crate::library::{GameFile, Library};
-use crate::{autosetup, options, saves, scores};
+use crate::{autosetup, options, romm, saves, scores};
 
 pub use records::Records;
 
@@ -72,12 +73,13 @@ pub struct Status {
     pub message: Option<String>,
     /// Minutes counted for this session, when finished.
     pub minutes: Option<u64>,
-    /// A folder the player can open to fix a failure, e.g. where a missing BIOS goes.
-    pub folder: Option<String>,
+    /// Set when the game failed because BIOS, firmware or key files are missing: what, and
+    /// where they go (or that signing in to RomM again fixes it).
+    pub missing_bios: Option<autosetup::MissingBios>,
 }
 
 fn emit(app: &AppHandle, id: &str, stage: Stage, with: Option<&str>, message: Option<String>, minutes: Option<u64>) {
-    let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes, folder: None };
+    let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes, missing_bios: None };
     let _ = app.emit("game-status", status);
 }
 
@@ -85,20 +87,18 @@ fn emit(app: &AppHandle, id: &str, stage: Stage, with: Option<&str>, message: Op
 #[derive(Debug)]
 struct Failure {
     message: String,
-    folder: Option<PathBuf>,
+    missing_bios: Option<autosetup::MissingBios>,
 }
 
 impl From<String> for Failure {
     fn from(message: String) -> Self {
-        Self { message, folder: None }
+        Self { message, missing_bios: None }
     }
 }
 
-impl From<autosetup::Problem> for Failure {
-    fn from(p: autosetup::Problem) -> Self {
-        match p {
-            autosetup::Problem::MissingBios { message, folder } => Self { message, folder: Some(folder) },
-        }
+impl From<autosetup::MissingBios> for Failure {
+    fn from(m: autosetup::MissingBios) -> Self {
+        Self { message: m.message.clone(), missing_bios: Some(m) }
     }
 }
 
@@ -109,7 +109,7 @@ fn emit_failure(app: &AppHandle, id: &str, f: Failure) {
         with: None,
         message: Some(f.message),
         minutes: None,
-        folder: f.folder.map(|p| p.to_string_lossy().into_owned()),
+        missing_bios: f.missing_bios,
     };
     let _ = app.emit("game-status", status);
 }
@@ -275,12 +275,36 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
     }
 }
 
-/// Emulator auto-setup before a desktop launch: BIOS files (from RomM when they are
-/// missing here) and the emulator's own settings. Returns the emulator's environment.
+/// Makes sure the BIOS, firmware and key files an emulator needs for a console are in the
+/// console's BIOS folder, fetching what RomM has when the BIOS source is RomM. Offline or
+/// without RomM, the files already there have to do.
+async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), autosetup::MissingBios> {
+    if !autosetup::uses_bios(m, system) {
+        return Ok(());
+    }
+    let lib = app.state::<Library>();
+    let dir = lib.bios_dir(system);
+    let mut not_allowed = false;
+    if lib.bios_source() == BiosSource::Romm {
+        if let Ok(auth) = lib.romm_auth().await {
+            match autosetup::firmware::sync(&auth, system, &dir).await {
+                Err(romm::FirmwareError::NotAllowed) => not_allowed = true,
+                Err(romm::FirmwareError::Failed(e)) => eprintln!("Firmware from RomM for {system}: {e}"),
+                Ok(_) => {}
+            }
+        }
+    }
+    autosetup::check_bios(m, system, &dir, not_allowed)
+}
+
+/// Emulator auto-setup before a desktop launch: BIOS files, then the emulator's own
+/// settings. Returns the emulator's environment.
 #[cfg(not(target_os = "android"))]
 async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, Failure> {
+    ensure_bios(app, m, &game.platform).await?;
     let lib = app.state::<Library>();
     let emulators = lib.folder(crate::storage::Place::Emulators);
+    let bios_dir = lib.bios_dir(&game.platform);
     let l = autosetup::Launch {
         manifest: m,
         platform: catalog::current_platform(),
@@ -290,26 +314,39 @@ async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, 
         rom: &game.path,
         saves: &game.save_dir,
         emulators: &emulators,
+        bios_dir: &bios_dir,
     };
-    let missing = autosetup::missing_bios(&l);
-    if !missing.is_empty() {
-        // The player's RomM server may keep the files as firmware for this console.
-        if let Ok(auth) = lib.romm_auth().await {
-            let _ = autosetup::firmware::fetch(&auth, &game.platform, &missing, &l.bios_dir()).await;
-        }
-        let still = autosetup::missing_bios(&l);
-        if !still.is_empty() {
-            return Err(autosetup::bios_problem(&l, &still).into());
+    Ok(autosetup::configure(&l)?)
+}
+
+/// Gets a game's way to play ready without starting it: BIOS, firmware and keys (from
+/// RomM when that is the BIOS source) and, once the emulator is installed, its settings.
+/// Returns what is missing, if anything; the game cannot start until it is there.
+#[tauri::command]
+pub async fn setup_game(app: AppHandle, id: String, option: Option<String>) -> Result<Option<autosetup::MissingBios>, String> {
+    let game = app.state::<Library>().game_file(&id).await?;
+    let m = choose(&app, &game, option).await?;
+    if let Err(missing) = ensure_bios(&app, &m, &game.platform).await {
+        return Ok(Some(missing));
+    }
+    #[cfg(not(target_os = "android"))]
+    if let Some(installed) = install::installed(&app, &m.id) {
+        let platform = catalog::current_platform();
+        if let Some(build) = m.build_for(platform) {
+            let install_path = PathBuf::from(installed.path);
+            let install_dir = if install_path.is_file() { install_path.parent().unwrap_or(Path::new("")).to_path_buf() } else { install_path.clone() };
+            let program = spec::resolve_program(&install_path, build, &m.id, &m.name)?;
+            set_up(&app, &m, &game, &program, &install_dir).await.map_err(|f| f.message)?;
         }
     }
-    Ok(autosetup::configure(&l)?)
+    Ok(None)
 }
 
 /// Opens a console's BIOS folder (creating it) in the file manager.
 #[tauri::command]
 pub fn open_bios_folder(app: AppHandle, system: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let dir = autosetup::bios_dir(&app.state::<Library>().folder(crate::storage::Place::Emulators), &system);
+    let dir = app.state::<Library>().bios_dir(&system);
     std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }

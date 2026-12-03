@@ -74,11 +74,15 @@ pub enum ConfigFormat {
 /// save folder, controller, fullscreen. See `docs/catalog-format.md`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Setup {
-    pub format: ConfigFormat,
-    /// Config file per platform id. Platforms left out are not set up.
+    /// Format of the config file. Needed when `config` lists any file.
+    #[serde(default)]
+    pub format: Option<ConfigFormat>,
+    /// Config file per platform id. Platforms left out get no config written.
+    #[serde(default)]
     pub config: BTreeMap<String, String>,
-    /// Empty files created next to the program to turn on portable mode, when the config
-    /// file lives there (`{program_dir}/...`).
+    /// Windows: created next to the program to turn on portable mode, so everything the
+    /// emulator keeps stays in Romora's install. A name ending in `/` is a folder, any other
+    /// an empty file.
     #[serde(default)]
     pub portable: Vec<String>,
     /// Written before every game: folders Romora owns.
@@ -107,6 +111,18 @@ pub struct Bios {
     /// Shown instead of the patterns, e.g. "scph5501.bin for US games".
     #[serde(default)]
     pub hint: Option<String>,
+    /// Where the emulator wants the file, per platform id (`*` for all), when it cannot be
+    /// pointed at the BIOS folder. Romora copies the file there before each game. A path
+    /// ending in `/` keeps the file's own name.
+    #[serde(default)]
+    pub place: BTreeMap<String, String>,
+}
+
+impl Bios {
+    /// Where this file goes on a platform, if anywhere.
+    pub fn place_for(&self, platform: &str) -> Option<&str> {
+        self.place.get(platform).or_else(|| self.place.get("*")).map(String::as_str)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
