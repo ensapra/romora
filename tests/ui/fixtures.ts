@@ -9,8 +9,15 @@ export async function openLibrary(page: Page) {
 export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store") =>
   page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name, exact: true });
 
-/** The artwork button of a game card; a game that isn't on this device is "Download <name>". */
-export const art = (page: Page, name: string) => page.locator("main").getByRole("button", { name, exact: true });
+/**
+ * The artwork button of a game card: "Play <name> (right click for options)" for a game on this device,
+ * or pass "Download <name>" for one that isn't.
+ */
+export const art = (page: Page, name: string) => {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const label = name.startsWith("Download ") ? `^${escaped}$` : `^Play ${escaped} \\(`;
+  return page.locator("main").getByRole("button", { name: new RegExp(label) });
+};
 
 /** A console (emulators) or game (ports) tile in the Store, not the console chips above them. */
 export const storeTile = (page: Page, name: string) =>

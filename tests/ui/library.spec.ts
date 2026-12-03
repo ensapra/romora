@@ -27,6 +27,17 @@ test("download asks how to play, then downloads the game", async ({ library: pag
   await expect(art(page, "Crystal Depths")).toBeVisible({ timeout: 20_000 });
   await tab(page, "Play").click();
   await expect(art(page, "Crystal Depths")).toBeVisible();
+
+  // Its way to play is chosen and installed, so a click plays it straight away.
+  await art(page, "Crystal Depths").click();
+  await expect(page.getByRole("status")).toContainText("Crystal Depths");
+  await expect(page.getByRole("status")).toContainText("with DuckStation", { timeout: 5_000 });
+});
+
+test("clicking a game that isn't set up yet opens its options instead of playing", async ({ library: page }) => {
+  await art(page, "Pixel Harbor").click();
+  await expect(page.getByRole("dialog", { name: "Pixel Harbor" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveCount(0);
 });
 
 test("choosing a way to play that isn't installed downloads both", async ({ library: page }) => {
