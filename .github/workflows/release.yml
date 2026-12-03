@@ -28,8 +28,9 @@ on:
 permissions:
   contents: write
 
+# Skipped pushes get their own group, so they never replace a release waiting in the queue.
 concurrency:
-  group: release
+  group: ${{ contains(github.event.head_commit.message, '[skip release]') && format('skipped-{0}', github.run_id) || 'release' }}
   cancel-in-progress: false
 
 jobs:
