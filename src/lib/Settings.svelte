@@ -4,6 +4,7 @@
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
+  import GithubAccount from "./GithubAccount.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
 
@@ -135,6 +136,11 @@
       <FolderList canPick={setup.can_pick_folder} />
     </section>
   {/if}
+
+  <section>
+    <h3>Community scores</h3>
+    <GithubAccount />
+  </section>
 
   <section>
     <h3>Library</h3>

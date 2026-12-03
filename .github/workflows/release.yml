@@ -28,6 +28,11 @@ on:
 permissions:
   contents: write
 
+# Client id of the Romora GitHub App used to sign in for voting (public, not a secret).
+# Set it under Settings > Secrets and variables > Actions > Variables. See docs/scores.md.
+env:
+  ROMORA_GITHUB_CLIENT_ID: ${{ vars.ROMORA_GITHUB_CLIENT_ID }}
+
 # Skipped pushes get their own group, so they never replace a release waiting in the queue.
 concurrency:
   group: ${{ contains(github.event.head_commit.message, '[skip release]') && format('skipped-{0}', github.run_id) || 'release' }}

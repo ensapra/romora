@@ -1,0 +1,56 @@
+name: Scores
+
+# Counts 👍 and 👎 reactions on the Discussions in the "Scores" category and publishes the
+# totals as scores.json on the `scores` branch, which the app downloads to rank the ways
+# to play each game. Reactions fire no workflow events, so this runs on a schedule.
+# See docs/scores.md.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  discussions: read
+
+concurrency:
+  group: scores
+  cancel-in-progress: false
+
+jobs:
+  tally:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Count votes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/tally-scores.mjs --out "$RUNNER_TEMP/scores.json"
+
+      - name: Publish to the scores branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin scores; then
+            git worktree add out FETCH_HEAD
+            git -C out checkout -B scores
+          else
+            git worktree add --detach out
+            git -C out checkout --orphan scores
+            git -C out rm -rqf .
+          fi
+          # The timestamp alone changing is not worth a commit.
+          if [ -f out/scores.json ] && diff -q \
+              <(jq 'del(.updated)' out/scores.json) <(jq 'del(.updated)' "$RUNNER_TEMP/scores.json") >/dev/null; then
+            echo "No vote changes."
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/scores.json" out/scores.json
+          git -C out add scores.json
+          git -C out commit -qm "Update scores"
+          git -C out push origin scores

@@ -5,12 +5,11 @@ mod github;
 mod library;
 mod options;
 mod romm;
+mod scores;
 mod settings;
 mod storage;
 #[allow(dead_code)] // wired up once RomM sync lands
 mod sync;
-
-use std::collections::HashMap;
 
 use tauri::Manager;
 
@@ -20,18 +19,25 @@ fn list_catalog() -> Vec<catalog::Manifest> {
     catalog::bundled()
 }
 
-/// Ranked ways to play a game on this device.
+/// Ranked ways to play a game on this device, using the community scores.
 #[tauri::command]
-fn play_options(platform: String, title: String, sha1: Option<String>) -> Vec<options::PlayOption> {
+async fn play_options(
+    scores: tauri::State<'_, scores::Scores>,
+    platform: String,
+    title: String,
+    sha1: Option<String>,
+) -> Result<Vec<options::PlayOption>, String> {
+    let key = scores::game_key(&platform, &title);
+    let community = scores.current().await.for_game(&key);
     let game = options::Game { platform, title, sha1 };
-    // Scores and settings are not stored yet; defaults until they are.
-    options::for_game(
+    // Settings are not stored yet; defaults until they are.
+    Ok(options::for_game(
         &game,
         &catalog::bundled(),
-        &HashMap::new(),
+        &community,
         &settings::Settings::default(),
         catalog::current_platform(),
-    )
+    ))
 }
 
 /// Every catalog entry that has a build for this device.
@@ -58,6 +64,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             app.manage(library::Library::new(app.handle()));
+            app.manage(scores::Scores::new(app.handle()));
             Ok(())
         });
 
@@ -91,6 +98,12 @@ pub fn run() {
             library::download_game,
             library::cancel_download,
             library::delete_local,
+            scores::github_account,
+            scores::github_sign_in_start,
+            scores::github_sign_in_poll,
+            scores::github_sign_out,
+            scores::my_votes,
+            scores::vote,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
