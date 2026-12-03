@@ -259,7 +259,7 @@ mod tests {
         assert!(env.is_empty());
         assert!(install.join("portable.txt").is_file());
         let ini = std::fs::read_to_string(install.join("settings.ini")).unwrap();
-        let bios = root.join("emulators/bios/psx");
+        let bios = root.join("emulators").join("bios").join("psx");
         assert_eq!(ini::get(&ini, Some("BIOS"), "SearchDirectory").as_deref(), Some(&*bios.to_string_lossy()));
         assert_eq!(ini::get(&ini, Some("MemoryCards"), "Directory").as_deref(), Some(&*saves.to_string_lossy()));
         assert_eq!(ini::get(&ini, Some("Main"), "SetupWizardIncomplete").as_deref(), Some("false"));
@@ -293,7 +293,7 @@ mod tests {
             emulators: &root.join("emulators"),
         };
         let env = configure(&l).unwrap();
-        let profile = root.join("emulators/.profiles/duckstation");
+        let profile = root.join("emulators").join(".profiles").join("duckstation");
         assert_eq!(env[0], ("XDG_CONFIG_HOME".to_string(), profile.join("config").to_string_lossy().into_owned()));
         assert!(profile.join("config/duckstation/settings.ini").is_file());
         assert!(!install.join("portable.txt").exists());
