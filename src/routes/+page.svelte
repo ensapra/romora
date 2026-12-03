@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Update } from "@tauri-apps/plugin-updater";
   import { api, inApp, type SetupState } from "$lib/api";
-  import { findUpdate, installAndRestart } from "$lib/updater";
+  import { download, isAndroid, restart, startUpdateChecks, updates } from "$lib/updater.svelte";
   import Welcome from "$lib/Welcome.svelte";
   import Shell from "$lib/Shell.svelte";
   import Settings from "$lib/Settings.svelte";
@@ -11,37 +10,37 @@
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);
-  let update = $state<Update | null>(null);
-  let updating = $state(false);
+  let dismissed = $state("");
 
   async function refreshSetup() {
     setup = await api.setupState();
   }
 
-  onMount(async () => {
+  onMount(() => {
     applyTheme();
     startInput();
-    await refreshSetup();
-    if (inApp) update = await findUpdate();
+    refreshSetup();
+    return startUpdateChecks();
   });
-
-  async function applyUpdate() {
-    if (!update) return;
-    updating = true;
-    await installAndRestart(update).catch(() => (updating = false));
-  }
 </script>
 
 {#if !inApp}
   <div class="preview">Preview with sample data. Nothing here connects to a real server.</div>
 {/if}
 
-{#if update}
+{#if updates.available && dismissed !== updates.available}
   <div class="update">
-    <span>Romora {update.version} is ready</span>
-    <button class="btn primary" onclick={applyUpdate} disabled={updating}>
-      {updating ? "Updating..." : "Update and restart"}
-    </button>
+    {#if updates.status === "ready"}
+      <span>Romora {updates.available} is ready. Restart to finish updating.</span>
+      <button class="btn ghost" onclick={() => (dismissed = updates.available ?? "")}>Later</button>
+      <button class="btn primary" onclick={restart}>Restart now</button>
+    {:else if updates.status === "downloading"}
+      <span>Downloading Romora {updates.available}… {Math.round(updates.progress * 100)}%</span>
+    {:else}
+      <span>Romora {updates.available} is available</span>
+      <button class="btn ghost" onclick={() => (dismissed = updates.available ?? "")}>Later</button>
+      <button class="btn primary" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
+    {/if}
   </div>
 {/if}
 

@@ -7,6 +7,8 @@
   import GithubAccount from "./GithubAccount.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
+  import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
+  import { inApp } from "./api";
 
   const layouts: { id: ButtonLayout; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -143,6 +145,41 @@
   </section>
 
   <section>
+    <h3>Updates</h3>
+    <div class="row">
+      <span>Version</span>
+      <span class="muted">{updates.current || (inApp ? "…" : "Preview")}</span>
+    </div>
+    <div class="row">
+      <span class="muted small">
+        {#if updates.status === "checking"}Checking…
+        {:else if updates.status === "downloading"}Downloading {updates.available}… {Math.round(updates.progress * 100)}%
+        {:else if updates.status === "ready"}{updates.available} is ready. Restart to finish.
+        {:else if updates.status === "error"}Couldn't check: {updates.error}
+        {:else if updates.available}{updates.available} is available
+        {:else if updates.lastChecked}Up to date
+        {:else}Not checked yet{/if}
+      </span>
+      {#if updates.status === "ready"}
+        <button class="btn primary small-btn" onclick={restart}>Restart now</button>
+      {:else if updates.available && updates.status !== "downloading"}
+        <button class="btn primary small-btn" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
+      {:else}
+        <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
+      {/if}
+    </div>
+    <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
+      <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
+    </button>
+    {#if !isAndroid}
+      <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
+        <span>Download updates automatically<span class="muted sub">Installed the next time you restart Romora</span></span>
+        <span class="knob" class:on={prefs.autoInstall}></span>
+      </button>
+    {/if}
+  </section>
+
+  <section>
     <h3>Library</h3>
     {#if setup.source === "romm"}
       <div class="row">
@@ -259,6 +296,15 @@
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .small-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+  .sub {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 400;
   }
   .segmented.two {
     grid-template-columns: repeat(2, 1fr);

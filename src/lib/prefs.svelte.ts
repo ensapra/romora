@@ -12,6 +12,10 @@ type Prefs = {
   perRow: number;
   showName: boolean;
   showPlatform: boolean;
+  /** Look for new versions at start and every few hours. */
+  autoCheck: boolean;
+  /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
+  autoInstall: boolean;
 };
 
 const KEY = "romora-prefs";
@@ -23,6 +27,8 @@ const defaults: Prefs = {
   perRow: narrow ? 3 : 6,
   showName: true,
   showPlatform: true,
+  autoCheck: true,
+  autoInstall: false,
 };
 
 function load(): Prefs {

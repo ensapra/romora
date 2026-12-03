@@ -86,7 +86,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | --- | --- | --- | --- |
 | Automatic GitHub release on every push to main, with notes | ✅ | ci | `[skip release]` to opt out |
 | One file per platform (setup .exe, AppImage, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
-| In-app auto updater (Windows, Linux) | ✅ | — | Needs an end-to-end check across two versions |
+| Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Updates |
+| Desktop auto update (Windows, Linux): opt-in background download, installed on "Restart now" | ✅ | — | Tauri updater; signature checked from latest.json. Needs an end-to-end check across two versions |
+| Android update: in-app check, "Download" opens the new APK for Android's installer | 🟡 | — | Installing over the current app needs every APK signed with the same release key (see Android release signing). A fully in-app installer (REQUEST_INSTALL_PACKAGES) comes with that |
 | Android release signing | ⬜ | — | Not started, on Pau's list. Needs a release keystore, 4 repo secrets (keystore, store password, key alias, key password), the release build signed with them in CI, and a safe backup of the keystore. APK is debug-signed for now, so switching later needs one reinstall |
 | CI: Windows, Linux tests and Android build | ✅ | ci | |
 | README banner and icon | ✅ | — | |
