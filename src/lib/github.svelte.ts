@@ -13,11 +13,16 @@ export const github = $state({
 
 let run = 0;
 
+/** Called whenever a GitHub account becomes known (app start or a new sign-in). */
+export const onSignedIn = new Set<() => void>();
+const signedIn = () => onSignedIn.forEach((f) => f());
+
 export async function loadGithub() {
   try {
     const a = await api.githubAccount();
     github.available = a.voting_available;
     github.login = a.login;
+    if (a.login) signedIn();
   } catch {
     github.available = false;
   }
@@ -42,6 +47,7 @@ export async function signIn() {
       const r = await api.githubSignInPoll(code.device_code);
       if (r.status === "done") {
         github.login = r.login;
+        signedIn();
         break;
       }
       if (r.interval) interval = r.interval * 1000;

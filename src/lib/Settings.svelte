@@ -5,6 +5,7 @@
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
+  import SyncSettings from "./SyncSettings.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
   import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
@@ -172,8 +173,9 @@
   {/if}
 
   <section>
-    <h3>Community scores</h3>
+    <h3>GitHub</h3>
     <GithubAccount />
+    <SyncSettings />
   </section>
 
   <section>

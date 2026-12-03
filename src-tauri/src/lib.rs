@@ -1,6 +1,7 @@
 mod apps;
 mod catalog;
 mod config;
+mod gist;
 mod github;
 mod library;
 mod options;
@@ -44,6 +45,7 @@ pub fn run() {
         .setup(|app| {
             app.manage(library::Library::new(app.handle()));
             app.manage(scores::Scores::new(app.handle()));
+            app.manage(gist::GistSync::new(app.handle()));
             Ok(())
         });
 
@@ -91,6 +93,8 @@ pub fn run() {
             scores::github_sign_out,
             scores::set_favourite,
             scores::vote,
+            gist::settings_sync_pull,
+            gist::settings_sync_push,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

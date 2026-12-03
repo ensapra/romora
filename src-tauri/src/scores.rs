@@ -183,6 +183,16 @@ impl Scores {
         file
     }
 
+    /// The signed-in GitHub login and token.
+    pub fn account(&self) -> Result<(String, String), String> {
+        self.auth
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|a| (a.login.clone(), a.token.clone()))
+            .ok_or_else(|| "Sign in with GitHub first".to_string())
+    }
+
     fn token(&self) -> Result<String, String> {
         self.auth
             .lock()
