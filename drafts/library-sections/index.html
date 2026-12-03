@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Romora draft: Library by console</title>
+<style>
+  :root {
+    --bg: #0e1015; --surface: #161920; --surface-2: #1e222b; --line: #262b35;
+    --text: #eceef2; --muted: #8b92a3; --faint: #4b5263; --accent: #3ddc84; --accent-ink: #0e1015;
+    color-scheme: dark;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 15px; background: var(--bg); color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    --titlebar: 32px;
+  }
+  :root.light {
+    --bg: #f4f5f8; --surface: #fff; --surface-2: #eceef2; --line: #dde0e6;
+    --text: #14171d; --muted: #5f6676; --faint: #a3a9b6; --accent: #1fa463; --accent-ink: #fff;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  html::-webkit-scrollbar-track { margin-top: var(--titlebar); }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 18%, transparent) padding-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, var(--text) 34%, transparent); }
+
+  .titlebar { position: fixed; inset: 0 0 auto 0; height: var(--titlebar); background: var(--bg); z-index: 30;
+    display: flex; align-items: center; padding: 0 14px; font-size: 0.75rem; color: var(--faint); }
+  .note { position: fixed; right: 14px; top: 4px; z-index: 31; display: flex; gap: 8px; }
+  .note button { border: 0; border-radius: 8px; padding: 4px 10px; background: var(--surface-2); font-size: 0.75rem; }
+
+  .shell { padding: calc(var(--titlebar) + 8px) 28px 60px; max-width: 1400px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 6px; margin-bottom: 22px; }
+  .logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    font-weight: 800; font-size: 1.4rem; background: var(--surface); }
+  .tab { border: 0; background: transparent; padding: 9px 14px; border-radius: 10px; color: var(--muted); font-weight: 600; }
+  .tab.on { background: var(--surface); color: var(--text); }
+
+  /* The console bar: sticks under the title bar once scrolled past. */
+  .bar { position: sticky; top: var(--titlebar); z-index: 20; margin: 0 -28px 18px; padding: 10px 28px;
+    display: flex; align-items: center; gap: 10px; background: transparent;
+    transition: background 0.2s, box-shadow 0.2s; }
+  .bar.stuck { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px);
+    box-shadow: 0 1px 0 var(--line); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0;
+    scroll-behavior: smooth; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { border: 0; border-radius: 999px; padding: 7px 14px; background: var(--surface); color: var(--muted);
+    white-space: nowrap; font-size: 0.88rem; font-weight: 500; transition: background 0.2s, color 0.2s; }
+  .chip:hover { color: var(--text); }
+  .chip.on { background: var(--text); color: var(--bg); }
+  .chip .n { margin-left: 6px; opacity: 0.55; font-size: 0.8em; }
+  .top { flex: none; width: 34px; height: 34px; border-radius: 999px; border: 0; background: var(--surface);
+    display: grid; place-items: center; opacity: 0; transform: translateY(-4px) scale(0.9); pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s, background 0.15s; }
+  .bar.stuck .top { opacity: 1; transform: none; pointer-events: auto; }
+  .top:hover { background: var(--accent); color: var(--accent-ink); }
+
+  .section { margin: 8px 0 14px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); font-weight: 600; }
+  .section span { margin-left: 6px; color: var(--faint); }
+  .group { scroll-margin-top: calc(var(--titlebar) + 70px); }
+  .group + .group { margin-top: 30px; }
+  .console-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 1.05rem; font-weight: 700; }
+  .console-head span { color: var(--faint); font-size: 0.85rem; font-weight: 500; }
+  .big { margin-top: 38px; }
+
+  .grid { display: grid; grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr)); gap: 22px 18px; }
+  .card .art { aspect-ratio: 3 / 4; border-radius: var(--r, 12px); display: flex; align-items: flex-end; padding: 10px;
+    font-weight: 700; font-size: 0.85rem; color: #fff; text-shadow: 0 1px 6px #0008; }
+  .card .name { margin-top: 8px; font-size: 0.86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .plat { font-size: 0.75rem; color: var(--muted); }
+  .card.dim .art { filter: saturate(0.55) brightness(0.8); }
+  @media (max-width: 700px) { .shell { padding-inline: 14px; } .bar { margin-inline: -14px; padding-inline: 14px; }
+    .grid { --per-row: 3 !important; gap: 16px 12px; } }
+</style>
+</head>
+<body>
+<div class="titlebar">Romora · draft</div>
+<div class="note"><button id="theme">Light / dark</button></div>
+
+<div class="shell">
+  <header>
+    <div class="logo">R</div>
+    <button class="tab on">Library</button><button class="tab">Store</button><button class="tab">Saves</button>
+  </header>
+
+  <h3 class="section">Ready to play <span id="readyN"></span></h3>
+  <div class="grid" id="ready" style="--per-row:6"></div>
+
+  <h3 class="section big">Not on this device <span id="restN"></span></h3>
+  <div class="bar" id="bar">
+    <nav class="chips" id="chips" aria-label="Consoles"></nav>
+    <button class="top" id="top" title="Back to top" aria-label="Back to top">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+    </button>
+  </div>
+  <div id="groups"></div>
+</div>
+
+<script>
+  const consoles = [
+    ["n64", "Nintendo 64", 210, ["Super Mario 64", "Ocarina of Time", "Majora's Mask", "Banjo-Kazooie", "GoldenEye 007", "Mario Kart 64", "Star Fox 64", "Paper Mario", "Pokémon Snap"]],
+    ["snes", "Super Nintendo", 280, ["Super Metroid", "A Link to the Past", "Chrono Trigger", "Donkey Kong Country", "Earthbound", "F-Zero", "Super Mario World", "Yoshi's Island", "Final Fantasy VI", "Secret of Mana", "Kirby Super Star"]],
+    ["gba", "Game Boy Advance", 330, ["Metroid Fusion", "Minish Cap", "Advance Wars", "Golden Sun", "Pokémon Emerald", "Fire Emblem"]],
+    ["nds", "Nintendo DS", 20, ["Phantom Hourglass", "New Super Mario Bros.", "Mario Kart DS", "Professor Layton", "Pokémon Platinum", "The World Ends with You", "Chrono Trigger DS"]],
+    ["psx", "PlayStation", 250, ["Metal Gear Solid", "Final Fantasy VII", "Crash Bandicoot", "Spyro the Dragon", "Castlevania: SotN", "Tekken 3", "Gran Turismo", "Silent Hill"]],
+    ["ps2", "PlayStation 2", 230, ["Shadow of the Colossus", "Ico", "Okami", "Kingdom Hearts", "Jak and Daxter"]],
+    ["gc", "GameCube", 270, ["Wind Waker", "Metroid Prime", "Super Mario Sunshine", "Melee", "Pikmin", "F-Zero GX"]],
+    ["md", "Mega Drive", 200, ["Sonic the Hedgehog", "Streets of Rage 2", "Gunstar Heroes", "Phantasy Star IV"]],
+    ["dc", "Dreamcast", 30, ["Jet Set Radio", "Shenmue", "Sonic Adventure", "Crazy Taxi", "Skies of Arcadia"]],
+    ["psp", "PSP", 190, ["Patapon", "Daxter", "Crisis Core", "Monster Hunter FU"]],
+    ["gb", "Game Boy", 100, ["Link's Awakening", "Tetris", "Pokémon Red", "Kirby's Dream Land", "Metroid II"]],
+    ["nes", "NES", 0, ["Super Mario Bros. 3", "The Legend of Zelda", "Mega Man 2", "Metroid", "Punch-Out!!"]],
+  ];
+  const ready = [["Super Mario 64", "Nintendo 64", 210], ["Super Metroid", "Super Nintendo", 280], ["Metal Gear Solid", "PlayStation", 250], ["Wind Waker", "GameCube", 270]];
+
+  const card = (name, plat, hue, i, dim) =>
+    `<div class="card${dim ? " dim" : ""}"><div class="art" style="background:linear-gradient(${140 + i * 17}deg,hsl(${hue + i * 9} 55% 42%),hsl(${hue + 40 + i * 5} 60% 22%))">${name}</div>
+     <div class="name">${name}</div><div class="plat">${plat}</div></div>`;
+
+  document.getElementById("ready").innerHTML = ready.map((g, i) => card(g[0], g[1], g[2], i)).join("");
+  document.getElementById("readyN").textContent = ready.length;
+  document.getElementById("restN").textContent = consoles.reduce((n, c) => n + c[3].length, 0);
+
+  const chips = document.getElementById("chips");
+  chips.innerHTML = consoles.map(([id, name, , list]) => `<button class="chip" data-id="${id}">${name}<span class="n">${list.length}</span></button>`).join("");
+  document.getElementById("groups").innerHTML = consoles.map(([id, name, hue, list]) =>
+    `<section class="group" id="g-${id}"><h4 class="console-head">${name}<span>${list.length}</span></h4>
+     <div class="grid" style="--per-row:6">${list.map((g, i) => card(g, name, hue, i, true)).join("")}</div></section>`).join("");
+
+  // Clicking a chip only scrolls to its section.
+  let jumping = false;
+  addEventListener("scrollend", () => setTimeout(() => (jumping = false), 50));
+  chips.addEventListener("click", (e) => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    setOn(b.dataset.id);
+    jumping = true; // keep the clicked chip lit until this jump finishes
+    setTimeout(() => (jumping = false), 1500);
+    document.getElementById("g-" + b.dataset.id).scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.getElementById("top").onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  document.getElementById("theme").onclick = () => document.documentElement.classList.toggle("light");
+
+  // Scroll-spy: the section under the bar is the highlighted chip.
+  function setOn(id) {
+    for (const c of chips.children) {
+      const on = c.dataset.id === id;
+      if (on && !c.classList.contains("on")) c.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+      c.classList.toggle("on", on);
+    }
+  }
+  const bar = document.getElementById("bar");
+  function onScroll() {
+    const line = bar.getBoundingClientRect().bottom + 12;
+    bar.classList.toggle("stuck", bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar")) + 0.5 && window.scrollY > 0);
+    if (jumping) return;
+    let current = null;
+    for (const s of document.querySelectorAll(".group")) if (s.getBoundingClientRect().top <= line) current = s.id.slice(2);
+    // At the very bottom, the last section wins even if it is short.
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = consoles.at(-1)[0];
+    setOn(current);
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+</script>
+</body>
+</html>
