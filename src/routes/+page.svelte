@@ -1,23 +1,24 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { invoke } from "@tauri-apps/api/core";
   import type { Update } from "@tauri-apps/plugin-updater";
+  import { api, inApp, type SetupState } from "$lib/api";
   import { findUpdate, installAndRestart } from "$lib/updater";
+  import Welcome from "$lib/Welcome.svelte";
+  import Library from "$lib/Library.svelte";
+  import Settings from "$lib/Settings.svelte";
 
-  type Entry = { id: string; name: string; kind: "recomp" | "emulator"; description?: string };
-
-  let entries = $state<Entry[]>([]);
-  let query = $state("");
+  let setup = $state<SetupState | null>(null);
+  let settingsOpen = $state(false);
   let update = $state<Update | null>(null);
   let updating = $state(false);
 
-  const shown = $derived(
-    entries.filter((e) => e.name.toLowerCase().includes(query.trim().toLowerCase())),
-  );
+  async function refreshSetup() {
+    setup = await api.setupState();
+  }
 
   onMount(async () => {
-    entries = await invoke<Entry[]>("list_catalog").catch(() => []);
-    update = await findUpdate();
+    await refreshSetup();
+    if (inApp) update = await findUpdate();
   });
 
   async function applyUpdate() {
@@ -27,130 +28,51 @@
   }
 </script>
 
-<main>
-  {#if update}
-    <div class="update">
-      <span>Romora {update.version} is available</span>
-      <button onclick={applyUpdate} disabled={updating}>
-        {updating ? "Updating..." : "Update and restart"}
-      </button>
-    </div>
-  {/if}
+{#if !inApp}
+  <div class="preview">Preview with sample data. Nothing here connects to a real server.</div>
+{/if}
 
-  <header>
-    <img src="/logo.svg" alt="Romora" height="28" />
-    <input
-      type="search"
-      placeholder="Search games, recomps and emulators"
-      bind:value={query}
+{#if update}
+  <div class="update">
+    <span>Romora {update.version} is ready</span>
+    <button class="btn primary" onclick={applyUpdate} disabled={updating}>
+      {updating ? "Updating..." : "Update and restart"}
+    </button>
+  </div>
+{/if}
+
+{#if setup && !setup.source}
+  <Welcome canPickFolder={setup.can_pick_folder} onDone={refreshSetup} />
+{:else if setup}
+  <Library {setup} onOpenSettings={() => (settingsOpen = true)} />
+  {#if settingsOpen}
+    <Settings
+      {setup}
+      onClose={() => (settingsOpen = false)}
+      onChangeSource={() => ((settingsOpen = false), refreshSetup())}
     />
-  </header>
-
-  <ul>
-    {#each shown as e (e.id)}
-      <li>
-        <button class="card">
-          <span class="name">{e.name}</span>
-          <span class="kind">{e.kind}</span>
-        </button>
-      </li>
-    {:else}
-      <li class="empty">Nothing here yet.</li>
-    {/each}
-  </ul>
-</main>
+  {/if}
+{/if}
 
 <style>
-  :global(:root) {
-    --bg: #0e1015;
-    --surface: #171a21;
-    --text: #eceef2;
-    --muted: #8a90a2;
-    --accent: #3ddc84;
-    color-scheme: dark;
-    font-family: Inter, "Segoe UI", system-ui, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-  }
-  :global(body) {
-    margin: 0;
-  }
-  main {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 32px 24px;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 28px;
-  }
-  input {
-    flex: 1;
-    background: var(--surface);
-    border: 1px solid transparent;
-    border-radius: 12px;
-    padding: 12px 16px;
-    font: inherit;
-    color: inherit;
-    outline: none;
-  }
-  input:focus {
-    border-color: var(--accent);
-  }
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
-  }
-  .card {
-    width: 100%;
-    text-align: left;
-    background: var(--surface);
-    border: 2px solid transparent;
-    border-radius: 14px;
-    padding: 18px;
-    color: inherit;
-    font: inherit;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    cursor: pointer;
-  }
-  .card:hover,
-  .card:focus-visible {
-    border-color: var(--accent);
-    outline: none;
-  }
-  .name {
-    font-weight: 600;
-  }
-  .kind,
-  .empty {
+  .preview {
+    text-align: center;
+    font-size: 0.8rem;
     color: var(--muted);
-    font-size: 0.85rem;
-    text-transform: capitalize;
+    padding: 6px;
+    background: var(--surface);
   }
   .update {
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
+    gap: 14px;
+    padding: 8px 16px;
     background: var(--surface);
-    border-radius: 12px;
-    padding: 10px 16px;
-    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.9rem;
   }
-  .update button {
-    background: var(--accent);
-    color: #0e1015;
-    border: 0;
-    border-radius: 8px;
-    padding: 8px 14px;
-    font: inherit;
-    cursor: pointer;
+  .update .btn {
+    padding: 6px 12px;
   }
 </style>
