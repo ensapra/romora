@@ -1,0 +1,86 @@
+# Romora features
+
+Every feature asked for so far, where it stands, and how it is tested. Update this file in the same commit as the change.
+
+**Status:** ✅ done · 🟡 partial · ⬜ todo
+**Tests:** `unit` = Rust `cargo test` · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
+
+## Setup
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Welcome screen: choose RomM or local folder | ✅ | preview | Step by step, controller friendly |
+| RomM address check (server probe) | ✅ | unit (URL normalising) | |
+| RomM sign-in (OAuth2 password grant, refresh) | ✅ | — | Falls back if extra scopes are refused |
+| Local folder: scan `<root>/<console>/<file>` | ✅ | unit | Desktop only; Android picker ⬜ |
+| Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | 🟡 | — | In progress: defaults, chosen in welcome, changeable in Settings |
+| Moving a storage location without losing files | 🟡 | — | In progress: copy, verify, then remove |
+| Change library / sign out from Settings | ✅ | preview | |
+
+## Library and games
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Load games from RomM (paged) | ✅ | — | |
+| Artwork from RomM only, cached | ✅ | — | |
+| Async downloads with circular progress on the card | ✅ | preview | Cancel supported |
+| Not-downloaded games greyed out | ✅ | preview | |
+| Remove local copy | ✅ | unit (path sanitising) | |
+| Game info panel (description, rating, hours, last played, latest save) | ✅ | preview | Opened with Options / Triangle / Y / X |
+| Launch a game with the best recomp or emulator | ⬜ | — | |
+| Resume where you left off | ⬜ | — | |
+| Unpack 7z / tar downloads | ⬜ | — | Zip is done |
+
+## Layout
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| R logo is the Play tab (ready games only) | ✅ | preview | Accent tile when active, sliding indicator |
+| Library tab: ready to play first, then not on this device | ✅ | preview | |
+| Installed recomps and emulators under "Ready to play" | ✅ | preview | |
+| Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
+| Saves tab: latest save, backups summary | 🟡 | preview | Reads RomM saves; backups need save sync |
+| Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
+| Tab switch animation | ✅ | preview | |
+| Dark (default) and light theme | ✅ | preview | Settings › Appearance |
+| Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
+| Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
+
+## Controller
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | preview | Keyboard works too |
+| Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | preview | Switch swaps confirm/back |
+| Button glyphs shown when a controller is connected | ✅ | preview | |
+
+## Recomps, emulators and ranking
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Own catalog (TOML), seeded from libretro, ES-DE and RecompLauncher | 🟡 | unit (validation) | 15 emulators, 9 recomps; seeding scripts ⬜ |
+| Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |
+| RecompLauncher `recomplauncher.json` support | ⬜ | — | |
+| Every option shown per game, ranked | ✅ | unit | |
+| Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
+| User scores via GitHub Discussions, aggregated by an Action into JSON | ⬜ | — | |
+
+## Saves
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Two-way sync with RomM when a game closes | ⬜ | — | |
+| Conflict policy setting (default keep newest) | 🟡 | unit (decision logic) | Logic done; wiring and setting ⬜ |
+| Backup before every sync | ⬜ | — | |
+
+## Releases and updates
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Automatic GitHub release on every push to main, with notes | ✅ | ci | `[skip release]` to opt out |
+| One file per platform (setup .exe, AppImage, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
+| In-app auto updater (Windows, Linux) | ✅ | — | Needs an end-to-end check across two versions |
+| Android release signing | ⬜ | — | APK is debug-signed for now |
+| CI: Windows, Linux tests and Android build | ✅ | ci | |
+| README banner and icon | ✅ | — | |
+| UI preview page | ✅ | — | Mock backend, rebuilt after each UI change |
