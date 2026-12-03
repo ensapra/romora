@@ -1,6 +1,8 @@
 id = "2ship2harkinian"
 name = "2 Ship 2 Harkinian"
 kind = "port"
+method = "decomp"
+requires = "Your own US N64 ROM (.z64)"
 description = "Native PC port of Majora's Mask, built from the decompilation."
 homepage = "https://github.com/HarbourMasters/2ship2harkinian"
 

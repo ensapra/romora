@@ -1,6 +1,8 @@
 id = "banjorecomp"
 name = "Banjo: Recompiled"
 kind = "port"
+method = "recomp"
+requires = "Your own US N64 ROM (.z64)"
 description = "Banjo-Kazooie as a native PC game, built by static recompilation."
 homepage = "https://github.com/BanjoRecomp/BanjoRecomp"
 

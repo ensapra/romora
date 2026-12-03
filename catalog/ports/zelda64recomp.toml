@@ -1,6 +1,8 @@
 id = "zelda64recomp"
 name = "Zelda 64: Recompiled"
 kind = "port"
+method = "recomp"
+requires = "Your own US N64 ROM (.z64)"
 description = "Majora's Mask as a native PC game, built by static recompilation."
 homepage = "https://github.com/Zelda64Recomp/Zelda64Recomp"
 
