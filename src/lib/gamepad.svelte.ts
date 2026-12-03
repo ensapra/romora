@@ -219,14 +219,6 @@ function poll(now: number) {
     document.body.classList.remove("pad");
   }
   requestAnimationFrame(poll);
-  // Android: the system back gesture, and controller B which Android also turns into back,
-  // go through Romora instead of closing the app.
-  if (/android/i.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window) {
-    onBackButtonPress(() => {
-      const t = padPressedAt.get("back");
-      if (!t || performance.now() - t > 300) dispatch("back");
-    }).catch(() => {});
-  }
 }
 
 // ---------- Keyboard ----------
@@ -267,6 +259,8 @@ function onKey(e: KeyboardEvent) {
 }
 
 let started = false;
+/** Kept so the Android back handler stays registered once and could be removed. */
+let backListener: { unregister: () => Promise<void> } | null = null;
 
 export function startInput() {
   if (started) return;
@@ -289,6 +283,8 @@ export function startInput() {
     onBackButtonPress(() => {
       const t = padPressedAt.get("back");
       if (!t || performance.now() - t > 300) dispatch("back");
-    }).catch(() => {});
+    })
+      .then((l) => (backListener = l))
+      .catch(() => {});
   }
 }
