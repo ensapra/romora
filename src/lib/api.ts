@@ -80,6 +80,8 @@ export type StoreItem = {
   id: string;
   name: string;
   kind: "recomp" | "emulator";
+  /** Other names people search for it by. */
+  aliases?: string[];
   /** For ports: recomp, decomp or native. Missing in older catalogs. */
   method?: string | null;
   description: string | null;

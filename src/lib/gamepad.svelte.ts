@@ -4,7 +4,7 @@ import { onBackButtonPress } from "@tauri-apps/api/app";
 import { prefs } from "./prefs.svelte";
 
 export type Family = "xbox" | "playstation" | "switch";
-export type Action = "up" | "down" | "left" | "right" | "confirm" | "back" | "options" | "menu" | "prev" | "next";
+export type Action = "up" | "down" | "left" | "right" | "confirm" | "back" | "options" | "menu" | "prev" | "next" | "search";
 
 export const pad = $state({
   /** A controller is connected and was used recently: show button glyphs. */
@@ -128,7 +128,7 @@ function move(dir: "up" | "down" | "left" | "right") {
 
 // ---------- Gamepad polling ----------
 
-// Standard mapping: 0 bottom, 1 right, 2 left, 3 top, 4 LB, 5 RB, 9 start, 12-15 d-pad.
+// Standard mapping: 0 bottom, 1 right, 2 left, 3 top, 4 LB, 5 RB, 8 view/select, 9 start, 12-15 d-pad.
 function buttonFor(a: Action, fam: Family): number[] {
   const nintendo = fam === "switch";
   switch (a) {
@@ -136,6 +136,7 @@ function buttonFor(a: Action, fam: Family): number[] {
     case "back": return [nintendo ? 0 : 1];
     case "options": return [3];
     case "menu": return [9];
+    case "search": return [8];
     case "prev": return [4];
     case "next": return [5];
     case "up": return [12];
@@ -145,7 +146,7 @@ function buttonFor(a: Action, fam: Family): number[] {
   }
 }
 
-const ALL: Action[] = ["up", "down", "left", "right", "confirm", "back", "options", "menu", "prev", "next"];
+const ALL: Action[] = ["up", "down", "left", "right", "confirm", "back", "options", "menu", "prev", "next", "search"];
 const DIRS = new Set<Action>(["up", "down", "left", "right"]);
 const held = new Map<Action, number>(); // action -> time of next repeat
 
@@ -245,12 +246,23 @@ function echoOfPad(key: string) {
   return !!t && performance.now() - t < 150;
 }
 
+/** Ctrl+K (⌘K on a Mac) anywhere, or "/" when not typing, opens search. */
+function isSearchKey(e: KeyboardEvent, typing: boolean) {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") return true;
+  return !typing && e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+
 function onKey(e: KeyboardEvent) {
   if (pad.name && echoOfPad(e.key)) {
     e.preventDefault();
     return;
   }
   const typing = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
+  if (isSearchKey(e, typing)) {
+    e.preventDefault();
+    dispatch("search");
+    return;
+  }
   const a = KEYS[e.key];
   if (!a) return;
   if (typing && a !== "up" && a !== "down" && a !== "back") return;

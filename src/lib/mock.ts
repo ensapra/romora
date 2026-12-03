@@ -115,7 +115,7 @@ const installedApps = new Map<string, Installed>([["duckstation", { id: "ducksta
 
 const storeItems: StoreItem[] = [
   { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
-  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
+  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", aliases: ["SoH"], description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
   { id: "starship", name: "Starship", kind: "recomp", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
   { id: "banjorecomp", name: "Banjo: Recompiled", kind: "recomp", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
   { id: "unleashedrecomp", name: "Unleashed Recompiled", kind: "recomp", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },

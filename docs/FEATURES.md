@@ -3,7 +3,7 @@
 Every feature asked for so far, where it stands, and how it is tested. Update this file in the same commit as the change.
 
 **Status:** ✅ done · 🟡 partial · ⬜ todo
-**Tests:** `unit` = Rust `cargo test` · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
+**Tests:** `unit` = Rust `cargo test` or `npm test` (UI logic, Vitest) · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
 
 ## Setup
 
@@ -53,6 +53,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (overlay) | |
 | Store: console filter; emulators shown as console tiles (Romora-drawn art), greyed out until an emulator for that console is installed; opening one lists its emulators | ✅ | preview | An emulator for several consoles is listed under each |
 | Tab switch animation | ✅ | preview | |
+| Global search from any tab: games, ports (recomps, decomps) and emulators in one grouped list | ✅ | unit (`npm test`), preview | Header field, Ctrl+K / ⌘K or `/`, controller View / Create / − button. Forgiving matching: words in any order, one typo, initials ("oot", "sm64"), letters in order, accents ignored. Console names and aliases ("ps1", "mega drive") and catalog `aliases` ("soh", "citra") count. A game opens its info; a port or emulator opens its Store entry; "Show all" filters the Library or Store, shown in the header with a clear button |
+| On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
 | Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
