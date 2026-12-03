@@ -86,3 +86,11 @@ RDown = "SDL-0/+RightY"
 Analog = "SDL-0/Guide"
 SmallMotor = "SDL-0/SmallMotor"
 LargeMotor = "SDL-0/LargeMotor"
+
+# RetroAchievements, while the player is signed in from Romora's settings. DuckStation keeps
+# the login token sealed; {ra.token_duckstation} seals it the same way.
+[setup.achievements.values.Cheevos]
+Enabled = true
+Username = "{ra.user}"
+Token = "{ra.token_duckstation}"
+LoginTimestamp = "{ra.login_time}"

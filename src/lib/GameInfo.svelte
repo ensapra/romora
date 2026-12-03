@@ -11,6 +11,7 @@
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import GameAchievements from "./GameAchievements.svelte";
 
   let {
     game,
@@ -125,6 +126,8 @@
         <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
       </dl>
     {/if}
+
+    <GameAchievements gameId={game.id} />
 
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => (choice = id)).catch((e) => (error = String(e)))} />
 
