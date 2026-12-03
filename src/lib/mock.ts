@@ -115,6 +115,7 @@ let picks = 0;
 let githubLogin: string | null = null;
 let signInPolls = 0;
 const votes = new Map<string, "up" | "down" | "none">();
+const favourites = new Set<string>();
 const sampleScores: Record<string, { average: number; votes: number }> = {
   zelda64recomp: { average: 4.8, votes: 212 },
   shipwright: { average: 4.7, votes: 388 },
@@ -132,9 +133,19 @@ function playOptions(platform: string, title: string) {
     const s = sampleScores[id] ?? { average: 0, votes: 0 };
     return (s.average * s.votes + 15) / (s.votes + 5);
   };
+  const vote = (id: string) => votes.get(`${title}:${id}`) ?? "none";
+  const mine = (id: string) => (vote(id) === "down" ? 2 : favourites.has(id) || vote(id) === "up" ? 0 : 1);
   return found
-    .sort((a, b) => weighted(b.id) - weighted(a.id))
-    .map((i, n) => ({ id: i.id, name: i.name, kind: i.kind, score: sampleScores[i.id] ?? { average: 0, votes: 0 }, recommended: n === 0 }));
+    .sort((a, b) => mine(a.id) - mine(b.id) || weighted(b.id) - weighted(a.id))
+    .map((i, n) => ({
+      id: i.id,
+      name: i.name,
+      kind: i.kind,
+      score: sampleScores[i.id] ?? { average: 0, votes: 0 },
+      recommended: n === 0,
+      favourite: favourites.has(i.id),
+      my_vote: vote(i.id),
+    }));
 }
 
 export function pickFolder(): Promise<string | null> {
@@ -301,8 +312,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       githubLogin = null;
       votes.clear();
       return undefined as T;
-    case "my_votes":
-      return Object.fromEntries(args.ids.map((id: string) => [id, votes.get(`${args.title}:${id}`) ?? "none"])) as T;
+    case "set_favourite":
+      if (args.favourite) favourites.add(args.id);
+      else favourites.delete(args.id);
+      return undefined as T;
     case "vote":
       if (!githubLogin) throw "Sign in with GitHub to vote";
       votes.set(`${args.title}:${args.id}`, args.vote);

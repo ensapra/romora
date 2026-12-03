@@ -19,27 +19,6 @@ fn list_catalog() -> Vec<catalog::Manifest> {
     catalog::bundled()
 }
 
-/// Ranked ways to play a game on this device, using the community scores.
-#[tauri::command]
-async fn play_options(
-    scores: tauri::State<'_, scores::Scores>,
-    platform: String,
-    title: String,
-    sha1: Option<String>,
-) -> Result<Vec<options::PlayOption>, String> {
-    let key = scores::game_key(&platform, &title);
-    let community = scores.current().await.for_game(&key);
-    let game = options::Game { platform, title, sha1 };
-    // Settings are not stored yet; defaults until they are.
-    Ok(options::for_game(
-        &game,
-        &catalog::bundled(),
-        &community,
-        &settings::Settings::default(),
-        catalog::current_platform(),
-    ))
-}
-
 /// Every catalog entry that has a build for this device.
 #[tauri::command]
 fn store_items() -> Vec<catalog::Manifest> {
@@ -77,7 +56,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             list_catalog,
-            play_options,
+            scores::play_options,
             resolve_download,
             store_items,
             library::setup_state,
@@ -102,7 +81,7 @@ pub fn run() {
             scores::github_sign_in_start,
             scores::github_sign_in_poll,
             scores::github_sign_out,
-            scores::my_votes,
+            scores::set_favourite,
             scores::vote,
         ])
         .run(tauri::generate_context!())

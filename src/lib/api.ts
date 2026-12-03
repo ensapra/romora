@@ -64,7 +64,15 @@ export type Installed = { id: string; version: string; file: string; path: strin
 export type Download = { version: string; file: string; url: string; size: number };
 
 export type Score = { average: number; votes: number };
-export type PlayOption = { id: string; name: string; kind: "recomp" | "emulator"; score: Score; recommended: boolean };
+export type PlayOption = {
+  id: string;
+  name: string;
+  kind: "recomp" | "emulator";
+  score: Score;
+  recommended: boolean;
+  favourite: boolean;
+  my_vote: Vote;
+};
 export type Vote = "up" | "down" | "none";
 export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
@@ -107,8 +115,7 @@ export const api = {
   githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),
   githubSignInPoll: (deviceCode: string) => call<SignIn>("github_sign_in_poll", { deviceCode }),
   githubSignOut: () => call<void>("github_sign_out"),
-  myVotes: (platform: string, title: string, ids: string[]) =>
-    call<Record<string, Vote>>("my_votes", { platform, title, ids }),
+  setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
   vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
 };
 

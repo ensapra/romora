@@ -24,10 +24,19 @@ from players' votes, stored on GitHub so they are public and need no server of o
 ## Ranking
 
 A vote is turned into a 0 to 5 score: `5 × 👍 / (👍 + 👎)`. Options are sorted by the
-player's preferred ids, then the preferred kind (Settings: best rated, recomps or
+player's preferred ids, then their own picks (below), then the preferred kind (Settings: best rated, recomps or
 emulators), then a Bayesian average of the score, so a single 👍 does not beat a hundred
 votes at 90%. Votes for this exact game are used when there are any; otherwise the
 entry's votes across all games.
+
+## The player's own picks
+
+Each option has a ★ favourite button, which works without an account. When the player is
+signed in, ★ also stars the recomp's or emulator's GitHub repo, and repos they already
+starred count as favourites, so favourites follow them to other devices. Their own picks
+rank ahead of community scores: favourites and options they voted 👍 come first, and
+options they voted 👎 go last. Favourites on the device are kept in `favourites.json` in
+the app's config folder.
 
 ## `scores.json`
 
@@ -47,8 +56,9 @@ entry's votes across all games.
 
 Romora signs in with GitHub's device flow: the app shows a short code, the player enters it
 at github.com/login/device, and the app gets a token for the **Romora GitHub App**. That
-app only has permission to read and write Discussions, and only on repositories it is
-installed on (this one), so the token cannot touch anything else in the player's account.
+app can only read and write Discussions on this repo, and read and write the player's
+stars (for favourites) and gists (for settings sync). It cannot touch their code,
+repositories or anything else.
 
 ## One-time setup (repo owner)
 
@@ -62,7 +72,9 @@ installed on (this one), so the token cannot touch anything else in the player's
    - Callback URL: leave empty. Untick **Expire user authorization tokens**.
    - Tick **Enable Device Flow**.
    - Webhook: untick **Active**.
-   - Repository permissions: **Discussions: Read and write**. Nothing else.
+   - Repository permissions: **Discussions: Read and write**.
+   - Account permissions: **Starring: Read and write** and **Gists: Read and write**.
+   - Nothing else.
    - Where can it be installed: **Only on this account**.
    - Create it, then **Install App** › only `ensapra/romora`.
 4. **Give the app its client id:** copy the **Client ID** from the app's page (starts with
