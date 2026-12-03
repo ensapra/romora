@@ -20,8 +20,14 @@ pub struct Source {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Build {
     pub platform: String,
+    /// Regular expression matched against the release's file names.
     pub asset: String,
-    pub executable: String,
+    /// Other `owner/repo` for this platform, when a project publishes per-platform repos.
+    #[serde(default)]
+    pub github: Option<String>,
+    /// File to run, inside the download. Found automatically when left out.
+    #[serde(default)]
+    pub executable: Option<String>,
     #[serde(default)]
     pub args: Vec<String>,
 }
@@ -86,6 +92,10 @@ impl Manifest {
         if !self.source.github.contains('/') {
             return Err(format!("{}: source.github must be `owner/repo`", self.id));
         }
+        for b in &self.builds {
+            regex_lite::Regex::new(&b.asset)
+                .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
+        }
         match self.kind {
             Kind::Recomp if self.games.is_empty() => {
                 Err(format!("{}: a recomp must list at least one [[games]] entry", self.id))
@@ -105,10 +115,8 @@ impl Manifest {
 
 /// Manifests shipped inside the app. A remote, updatable catalog comes later.
 pub fn bundled() -> Vec<Manifest> {
-    const FILES: &[&str] = &[
-        include_str!("../../catalog/recomps/zelda64recomp.toml"),
-        include_str!("../../catalog/emulators/duckstation.toml"),
-    ];
+    // Every file in catalog/, listed by build.rs.
+    const FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
     FILES
         .iter()
         .map(|t| Manifest::parse(t).expect("bundled catalog entry is valid"))

@@ -1,0 +1,17 @@
+id = "shadps4"
+name = "shadPS4"
+kind = "emulator"
+description = "PlayStation 4 emulator."
+homepage = "https://github.com/shadps4-emu/shadPS4"
+systems = ["ps4"]
+
+[source]
+github = "shadps4-emu/shadPS4"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^shadps4-win64-sdl-[\d.]+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^shadps4-linux-sdl-[\d.]+\.zip$'

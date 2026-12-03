@@ -30,14 +30,20 @@ Only GitHub releases are supported for now.
 
 ## `[[builds]]`: one entry per platform
 
-Each build says which release asset to download for a platform and how to run it.
+Each build says which file of the latest release to download for a platform. Romora asks
+GitHub for the latest release when the player installs or updates, so the catalog never
+pins versions.
 
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64` or `android` |
-| `asset` | yes | Glob matched against release asset names, e.g. `*-Windows.zip` |
-| `executable` | yes | Path inside the extracted archive (desktop), or the Android package name |
+| `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
+| `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
+| `executable` | no | File to run inside the download. Romora finds it when left out |
 | `args` | no | Launch arguments. `{rom}` is replaced with the ROM path |
+
+Run `node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
+pull request. The same check runs on every pull request that touches `catalog/` and every week.
 
 ## `[[saves]]`: where game saves live (optional)
 
@@ -70,4 +76,4 @@ to set it up.
 ## Example
 
 See [`catalog/recomps/zelda64recomp.toml`](../catalog/recomps/zelda64recomp.toml) and
-[`catalog/emulators/duckstation.toml`](../catalog/emulators/duckstation.toml).
+[`catalog/emulators/rpcs3.toml`](../catalog/emulators/rpcs3.toml) (one repo per platform).

@@ -1,0 +1,17 @@
+id = "cemu"
+name = "Cemu"
+kind = "emulator"
+description = "Wii U emulator."
+homepage = "https://github.com/cemu-project/Cemu"
+systems = ["wiiu"]
+
+[source]
+github = "cemu-project/Cemu"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^cemu-[\d.]+-windows-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^Cemu-[\d.]+-x86_64\.AppImage$'

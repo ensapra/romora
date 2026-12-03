@@ -1,0 +1,17 @@
+id = "mgba"
+name = "mGBA"
+kind = "emulator"
+description = "Game Boy Advance, Game Boy and Game Boy Color emulator."
+homepage = "https://github.com/mgba-emu/mgba"
+systems = ["gba", "gb", "gbc"]
+
+[source]
+github = "mgba-emu/mgba"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^mGBA-[\d.]+-win64\.7z$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^mGBA-[\d.]+-appimage-x64\.appimage$'

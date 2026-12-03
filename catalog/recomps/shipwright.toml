@@ -1,0 +1,20 @@
+id = "shipwright"
+name = "Ship of Harkinian"
+kind = "recomp"
+description = "Native PC port of Ocarina of Time, built from the decompilation."
+homepage = "https://github.com/HarbourMasters/Shipwright"
+
+[source]
+github = "HarbourMasters/Shipwright"
+
+[[games]]
+platform = "n64"
+title = "The Legend of Zelda: Ocarina of Time"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.appimage$'

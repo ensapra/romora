@@ -1,5 +1,6 @@
 mod catalog;
 mod config;
+mod github;
 mod library;
 mod options;
 mod romm;
@@ -31,6 +32,16 @@ fn play_options(platform: String, title: String, sha1: Option<String>) -> Vec<op
     )
 }
 
+/// Where to download a catalog entry for this device, from its latest GitHub release.
+#[tauri::command]
+async fn resolve_download(id: String) -> Result<github::Download, String> {
+    let manifest = catalog::bundled()
+        .into_iter()
+        .find(|m| m.id == id)
+        .ok_or_else(|| format!("{id} is not in the catalog"))?;
+    github::resolve(&manifest, catalog::current_platform()).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -51,6 +62,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_catalog,
             play_options,
+            resolve_download,
             library::setup_state,
             library::romm_probe,
             library::romm_login,

@@ -1,0 +1,17 @@
+id = "snes9x"
+name = "Snes9x"
+kind = "emulator"
+description = "Super Nintendo emulator."
+homepage = "https://github.com/snes9xgit/snes9x"
+systems = ["snes"]
+
+[source]
+github = "snes9xgit/snes9x"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^snes9x-[\d.]+-win32-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^Snes9x-[\d.]+-x86_64\.AppImage$'

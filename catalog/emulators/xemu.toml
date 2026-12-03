@@ -1,0 +1,17 @@
+id = "xemu"
+name = "xemu"
+kind = "emulator"
+description = "Original Xbox emulator."
+homepage = "https://github.com/xemu-project/xemu"
+systems = ["xbox"]
+
+[source]
+github = "xemu-project/xemu"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^xemu-[\d.]+-windows-x86_64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^xemu-[\d.]+-x86_64\.AppImage$'

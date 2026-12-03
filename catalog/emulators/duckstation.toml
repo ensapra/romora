@@ -1,26 +1,17 @@
 id = "duckstation"
 name = "DuckStation"
 kind = "emulator"
-description = "Fast and accurate PlayStation 1 emulator."
+description = "Fast, accurate PlayStation emulator."
 homepage = "https://github.com/stenzek/duckstation"
 systems = ["psx"]
 
 [source]
 github = "stenzek/duckstation"
-prerelease = true
 
 [[builds]]
 platform = "windows-x86_64"
-asset = "duckstation-windows-x64-release.zip"
-executable = "duckstation-qt-x64-ReleaseLTCG.exe"
-args = ["-batch", "-fullscreen", "--", "{rom}"]
+asset = '^duckstation-windows-x64-release\.zip$'
 
 [[builds]]
 platform = "linux-x86_64"
-asset = "DuckStation-x64.AppImage"
-executable = "DuckStation-x64.AppImage"
-args = ["-batch", "-fullscreen", "--", "{rom}"]
-
-[[saves]]
-platform = "*"
-path = "{data}/duckstation/memcards"
+asset = '^DuckStation-x64\.AppImage$'

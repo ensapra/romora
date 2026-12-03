@@ -1,0 +1,21 @@
+id = "flycast"
+name = "Flycast"
+kind = "emulator"
+description = "Sega Dreamcast, Naomi and Atomiswave emulator."
+homepage = "https://github.com/flyinghead/flycast"
+systems = ["dc"]
+
+[source]
+github = "flyinghead/flycast"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^flycast-win64-[\d.]+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^flycast-x86_64-[\d.]+\.AppImage$'
+
+[[builds]]
+platform = "android"
+asset = '^flycast-[\d.]+\.apk$'

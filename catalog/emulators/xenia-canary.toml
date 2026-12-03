@@ -1,0 +1,17 @@
+id = "xenia-canary"
+name = "Xenia Canary"
+kind = "emulator"
+description = "Xbox 360 emulator."
+homepage = "https://github.com/xenia-canary/xenia-canary-releases"
+systems = ["xbox360"]
+
+[source]
+github = "xenia-canary/xenia-canary-releases"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^xenia_canary_windows_?\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^xenia_canary_linux\.tar_?\.xz$'

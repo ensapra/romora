@@ -140,8 +140,7 @@ mod tests {
                 title = "The Legend of Zelda: Majora's Mask"
                 [[builds]]
                 platform = "windows-x86_64"
-                asset = "*.zip"
-                executable = "mm.exe"
+                asset = '\.zip$'
                 "#,
             ),
             manifest(
@@ -154,8 +153,7 @@ mod tests {
                 github = "a/emu"
                 [[builds]]
                 platform = "windows-x86_64"
-                asset = "*.zip"
-                executable = "emu.exe"
+                asset = '\.zip$'
                 "#,
             ),
             manifest(
@@ -168,8 +166,7 @@ mod tests {
                 github = "a/psx"
                 [[builds]]
                 platform = "windows-x86_64"
-                asset = "*.zip"
-                executable = "psx.exe"
+                asset = '\.zip$'
                 "#,
             ),
         ]

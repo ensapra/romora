@@ -1,0 +1,47 @@
+name: Catalog check
+
+# Makes sure every recomp and emulator in catalog/ still matches a file in its latest
+# GitHub release. Runs on changes to the catalog and every Monday; a scheduled failure
+# opens (or updates) an issue listing what broke.
+
+on:
+  pull_request:
+    paths: ["catalog/**", "scripts/check-catalog.mjs"]
+  push:
+    branches: [main]
+    paths: ["catalog/**", "scripts/check-catalog.mjs"]
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check catalog against GitHub releases
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/check-catalog.mjs --markdown report.md
+      - name: Report on schedule
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Catalog entries no longer match their releases"
+          number=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file report.md
+          else
+            gh issue create --title "$title" --body-file report.md
+          fi

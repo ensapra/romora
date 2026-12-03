@@ -1,0 +1,20 @@
+id = "2ship2harkinian"
+name = "2 Ship 2 Harkinian"
+kind = "recomp"
+description = "Native PC port of Majora's Mask, built from the decompilation."
+homepage = "https://github.com/HarbourMasters/2ship2harkinian"
+
+[source]
+github = "HarbourMasters/2ship2harkinian"
+
+[[games]]
+platform = "n64"
+title = "The Legend of Zelda: Majora's Mask"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux\.zip$'

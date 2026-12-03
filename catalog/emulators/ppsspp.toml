@@ -1,0 +1,17 @@
+id = "ppsspp"
+name = "PPSSPP"
+kind = "emulator"
+description = "PlayStation Portable emulator."
+homepage = "https://github.com/hrydgard/ppsspp"
+systems = ["psp"]
+
+[source]
+github = "hrydgard/ppsspp"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^PPSSPP-v[\d.]+-Windows-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^PPSSPP-v[\d.]+-anylinux-x86_64\.AppImage$'

@@ -1,0 +1,13 @@
+id = "ares"
+name = "ares"
+kind = "emulator"
+description = "Multi-system emulator focused on accuracy."
+homepage = "https://github.com/ares-emulator/ares"
+systems = ["n64", "snes", "nes", "genesis", "sms", "gb", "gbc", "gba", "pce", "ngp", "ws"]
+
+[source]
+github = "ares-emulator/ares"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^ares-windows-x64\.zip$'

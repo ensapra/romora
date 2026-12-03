@@ -1,0 +1,21 @@
+id = "vita3k"
+name = "Vita3K"
+kind = "emulator"
+description = "PlayStation Vita emulator."
+homepage = "https://github.com/Vita3K/Vita3K"
+systems = ["psvita"]
+
+[source]
+github = "Vita3K/Vita3K"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^windows-latest\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^Vita3K-x86_64\.AppImage$'
+
+[[builds]]
+platform = "android"
+asset = '^android-latest\.apk$'

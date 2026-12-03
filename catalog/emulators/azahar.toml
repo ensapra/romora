@@ -1,0 +1,21 @@
+id = "azahar"
+name = "Azahar"
+kind = "emulator"
+description = "Nintendo 3DS emulator."
+homepage = "https://github.com/azahar-emu/azahar"
+systems = ["3ds"]
+
+[source]
+github = "azahar-emu/azahar"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^azahar-windows-msvc-[\d.]+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^azahar\.AppImage$'
+
+[[builds]]
+platform = "android"
+asset = '^azahar-android-vanilla-[\d.]+\.apk$'

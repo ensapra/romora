@@ -1,0 +1,17 @@
+id = "pcsx2"
+name = "PCSX2"
+kind = "emulator"
+description = "PlayStation 2 emulator."
+homepage = "https://github.com/PCSX2/pcsx2"
+systems = ["ps2"]
+
+[source]
+github = "PCSX2/pcsx2"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^pcsx2-v[\d.]+-windows-x64-Qt\.7z$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^pcsx2-v[\d.]+-linux-appimage-x64-Qt\.AppImage$'
