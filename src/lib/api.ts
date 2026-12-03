@@ -80,6 +80,8 @@ export type StoreItem = {
   id: string;
   name: string;
   kind: "recomp" | "emulator";
+  /** Other names people search for it by. */
+  aliases?: string[];
   description: string | null;
   homepage: string | null;
   systems: string[];

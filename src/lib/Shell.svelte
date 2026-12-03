@@ -1,16 +1,18 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fly } from "svelte/transition";
-  import { api, type Game, type SetupState, type StoreItem } from "./api";
+  import { api, imageSrc, type Game, type SetupState, type StoreItem } from "./api";
   import Logo from "./Logo.svelte";
   import GameInfo from "./GameInfo.svelte";
   import PlayPicker from "./PlayPicker.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
+  import Search from "./Search.svelte";
+  import type { Result, ResultKind } from "./search";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
   import "./settingsSync.svelte";
-    import { askDownload, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
+  import { askDownload, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
   import PlayTab from "./tabs/PlayTab.svelte";
   import LibraryTab from "./tabs/LibraryTab.svelte";
   import SavesTab from "./tabs/SavesTab.svelte";
@@ -65,6 +67,33 @@
     info = { id: g.id, cover };
   }
 
+  let searching = $state(false);
+  const installedIds = $derived(new Set(lib.apps.map((a) => a.id)));
+
+  /** Shows one tab filtered by a search, e.g. a store entry or every game that matched. */
+  function showFiltered(next: Tab, text: string) {
+    searching = false;
+    go(next);
+    query = text;
+    if (pad.active) queueMicrotask(() => focusFirst("main .item button, main [data-card], main button"));
+  }
+
+  function pick(r: Result) {
+    if (r.kind !== "game") return showFiltered("store", r.title);
+    searching = false;
+    const g = lib.games.find((x) => x.id === r.id);
+    if (!g) return;
+    openInfo(g, imageSrc(g.cover));
+    if (!g.cover && g.has_cover)
+      api.gameCover(g.id).then((c) => {
+        if (info?.id === g.id) info = { id: g.id, cover: imageSrc(c) };
+      }).catch(() => {});
+  }
+
+  function showAll(kind: ResultKind, text: string) {
+    showFiltered(kind === "game" ? "library" : "store", text);
+  }
+
   function go(next: Tab) {
     if (next === tab) return;
     const order = tabs.map((t) => t.id as Tab);
@@ -88,6 +117,11 @@
         onOpenSettings();
         return true;
       }
+      if (a === "search") {
+        // Not on top of a game's info or the way-to-play picker.
+        if (!info && !lib.picking) searching = true;
+        return true;
+      }
       if (a === "prev" || a === "next") {
         const i = tabs.findIndex((t) => t.id === tab);
         go(tabs[(i + (a === "prev" ? -1 : 1) + tabs.length) % tabs.length].id);
@@ -106,9 +140,7 @@
     });
   });
 
-  const placeholder = $derived(
-    { play: "Search ready games", library: "Search your library", saves: "Search saves", store: "Search recomps and emulators" }[tab],
-  );
+  const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
 </script>
 
 <div class="shell">
@@ -131,7 +163,18 @@
       {#if pad.active}<Glyph action="next" />{/if}
     </nav>
     <div class="tools">
-      <input class="field search" type="search" placeholder={placeholder} bind:value={query} />
+      <div class="search">
+        <button class="field trigger" onclick={() => (searching = true)} aria-label="Search games, recomps and emulators" title="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <span class="label" class:muted={!query}>{query || "Search"}</span>
+          {#if pad.active}<Glyph action="search" />{:else if !query}<kbd>{mac ? "⌘" : "Ctrl"} K</kbd>{/if}
+        </button>
+        {#if query}
+          <button class="clear" onclick={() => (query = "")} aria-label="Clear search" title="Clear search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+          </button>
+        {/if}
+      </div>
       <button class="btn ghost square" onclick={() => loadGames(true)} title="Refresh library" aria-label="Refresh library" disabled={lib.loading}>
         <svg viewBox="0 0 24 24" class:spin={lib.loading}><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
       </button>
@@ -192,7 +235,17 @@
   </main>
 </div>
 
-{#if lib.picking}
+{#if searching}
+  <Search
+    games={lib.games}
+    items={storeItems}
+    installed={installedIds}
+    initial={query}
+    onPick={pick}
+    onShowAll={showAll}
+    onClose={() => (searching = false)}
+  />
+{:else if lib.picking}
   {@const picking = lib.picking}
   <PlayPicker game={picking} onConfirm={(option) => prepareGame(picking, option)} onClose={() => (lib.picking = null)} />
 {:else if info && infoGame}
@@ -211,6 +264,7 @@
       { action: "confirm", label: "Select" },
       ...(tab === "play" || tab === "library" ? [{ action: "options" as const, label: "Info" }] : []),
       { action: "next", label: "Tabs" },
+      { action: "search", label: "Search" },
       ...(tab !== "play" ? [{ action: "back" as const, label: "Home" }] : []),
       { action: "menu", label: "Settings" },
     ]}
@@ -306,7 +360,63 @@
     gap: 6px;
   }
   .search {
+    position: relative;
     width: 240px;
+  }
+  .trigger {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    text-align: left;
+    cursor: text;
+  }
+  .trigger:hover {
+    border-color: var(--faint);
+  }
+  .trigger svg,
+  .clear svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    color: var(--muted);
+  }
+  .trigger .label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .search:has(.clear) .trigger {
+    padding-right: 40px;
+  }
+  .clear {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    padding: 7px;
+    border-radius: 8px;
+    display: grid;
+  }
+  .clear:hover {
+    background: var(--surface-2);
+  }
+  kbd {
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-radius: 6px;
+    padding: 2px 6px;
   }
   .square {
     padding: 10px;
@@ -370,6 +480,11 @@
   @media (max-width: 980px) {
     .search {
       width: 180px;
+    }
+  }
+  @media (pointer: coarse) {
+    kbd {
+      display: none;
     }
   }
   @media (max-width: 600px) {

@@ -4,6 +4,7 @@
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
   import { api, type StoreItem } from "../api";
+  import { consoleName, consoleRank } from "../consoles";
   import { installApp, lib, uninstallApp } from "../state.svelte";
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
@@ -14,18 +15,8 @@
   let confirmRemove = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
 
-  // Display names, in shelf order: Nintendo, Sony, Microsoft, Sega, others.
-  const systemNames: Record<string, string> = {
-    nes: "NES", snes: "SNES", n64: "Nintendo 64", gb: "Game Boy", gbc: "Game Boy Color", gba: "Game Boy Advance",
-    nds: "Nintendo DS", "3ds": "Nintendo 3DS", wiiu: "Wii U",
-    psx: "PlayStation", ps2: "PlayStation 2", ps3: "PlayStation 3", ps4: "PlayStation 4", psp: "PSP", psvita: "PS Vita",
-    xbox: "Xbox", xbox360: "Xbox 360",
-    sms: "Master System", genesis: "Genesis / Mega Drive", dc: "Dreamcast",
-    pce: "PC Engine", ngp: "Neo Geo Pocket", ws: "WonderSwan",
-  };
-  const order = Object.keys(systemNames);
-  const name = (s: string) => systemNames[s] ?? s;
-  const rank = (s: string) => (order.includes(s) ? order.indexOf(s) : order.length);
+  const name = consoleName;
+  const rank = consoleRank;
 
   const consolesOf = (i: StoreItem) => (i.kind === "recomp" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
