@@ -2,7 +2,17 @@
   import { onMount } from "svelte";
   import { api, onMoveProgress, pickFolder, type Folder, type Place } from "./api";
 
-  let { canPick = true }: { canPick?: boolean } = $props();
+  let {
+    canPick = true,
+    places,
+    ask = true,
+  }: {
+    canPick?: boolean;
+    /** Only these locations, in this order. */
+    places?: Place[];
+    /** Ask before moving files (Settings). Off during setup, where a chosen folder is used as it is. */
+    ask?: boolean;
+  } = $props();
 
   const labels: Record<Place, { name: string; hint: string }> = {
     roms: { name: "Games", hint: "Downloaded games" },
@@ -14,6 +24,8 @@
   let folders = $state<Folder[]>([]);
   let error = $state("");
   let pending = $state<{ place: Place; path: string | null } | null>(null);
+  let kept = $state<{ place: Place; files: string[] } | null>(null);
+  const shown = $derived(places ? places.map((p) => folders.find((f) => f.place === p)).filter((f) => !!f) : folders);
   let moving = $state<{ place: Place; done: number; total: number } | null>(null);
 
   onMount(() => {
@@ -34,21 +46,24 @@
     error = "";
     const path = await pickFolder(`Choose a folder for ${labels[f.place].name.toLowerCase()}`);
     if (!path || path === f.path) return;
-    if (f.size > 0) pending = { place: f.place, path };
-    else apply(f.place, path);
+    if (ask && f.size > 0) pending = { place: f.place, path };
+    else apply(f.place, path, false);
   }
 
   function reset(f: Folder) {
     error = "";
-    if (f.size > 0) pending = { place: f.place, path: null };
-    else apply(f.place, null);
+    if (ask && f.size > 0) pending = { place: f.place, path: null };
+    else apply(f.place, null, false);
   }
 
-  async function apply(place: Place, path: string | null) {
+  async function apply(place: Place, path: string | null, moveFiles: boolean) {
     pending = null;
+    kept = null;
     moving = { place, done: 0, total: 0 };
     try {
-      folders = await api.setStorageFolder(place, path);
+      const r = await api.setStorageFolder(place, path, moveFiles);
+      folders = r.folders;
+      if (r.kept.length) kept = { place, files: r.kept };
     } catch (e) {
       error = String(e);
     } finally {
@@ -61,7 +76,7 @@
 </script>
 
 <div class="folders">
-  {#each folders as f (f.place)}
+  {#each shown as f (f.place)}
     <div class="folder">
       <div class="info">
         <span class="name">{labels[f.place].name}<span class="muted size">{size(f.size)}</span></span>
@@ -79,14 +94,22 @@
       {#if pending?.place === f.place}
         <div class="confirm">
           <p>
-            Move {size(f.size)} of {labels[f.place].name.toLowerCase()} to <strong>{target(pending)}</strong>? Everything is
-            copied and checked before the old copy is removed.
+            This folder holds {size(f.size)}. Move it to <strong>{target(pending)}</strong>? Nothing already in the new
+            folder is replaced or deleted. Files are copied and checked before the old copy goes.
           </p>
           <div class="buttons">
             <button class="btn ghost small" onclick={() => (pending = null)}>Cancel</button>
-            <button class="btn primary small" onclick={() => apply(f.place, pending!.path)}>Move</button>
+            <button class="btn small" onclick={() => apply(f.place, pending!.path, false)}>Just switch</button>
+            <button class="btn primary small" onclick={() => apply(f.place, pending!.path, true)}>Move files</button>
           </div>
         </div>
+      {/if}
+
+      {#if kept?.place === f.place}
+        <p class="muted small note">
+          {kept.files.length} file{kept.files.length === 1 ? "" : "s"} stayed in the old folder because the new one already
+          had a file with the same name: {kept.files.slice(0, 3).join(", ")}{kept.files.length > 3 ? "…" : ""}
+        </p>
       {/if}
 
       {#if moving?.place === f.place}
@@ -153,6 +176,7 @@
     padding: 6px 12px;
   }
   .confirm,
+  .note,
   .progress,
   .folder > .muted.small {
     grid-column: 1 / -1;

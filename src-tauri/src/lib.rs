@@ -73,6 +73,8 @@ pub fn run() {
             library::setup_state,
             library::romm_probe,
             library::romm_login,
+            library::romm_login_saves,
+            library::set_save_target,
             library::set_local_folder,
             library::reset_setup,
             library::list_games,

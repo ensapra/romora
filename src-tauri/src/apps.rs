@@ -38,7 +38,12 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
         .iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flat_map(|entries| entries.flatten().filter_map(|e| read_installed(&e.path())))
-        .collect())
+        .fold(Vec::<Installed>::new(), |mut all, i| {
+            if !all.iter().any(|a| a.id == i.id) {
+                all.push(i);
+            }
+            all
+        }))
 }
 
 #[derive(Clone, Serialize)]
@@ -68,27 +73,34 @@ pub async fn install_app(app: AppHandle, id: String) -> Result<(), String> {
         catalog::Kind::Emulator => Place::Emulators,
         catalog::Kind::Recomp => Place::Recomps,
     };
-    let dir = app.state::<Library>().folder(place).join(&manifest.id);
+    let dir = install_dir(&app_dirs(&app), &app.state::<Library>().folder(place), &manifest.id);
 
     tauri::async_runtime::spawn(async move {
         let event_id = format!("app:{}", manifest.id);
         let result = fetch_and_unpack(&app, &event_id, &download, &dir).await;
-        if result.is_ok() {
-            // An older copy in another folder would show up twice.
-            for d in app_dirs(&app) {
-                let old = d.join(&manifest.id);
-                if old != dir && old.join("romora.json").is_file() {
-                    let _ = tokio::fs::remove_dir_all(old).await;
-                }
-            }
-        }
         let _ = app.emit("download-finished", Finished { id: event_id, error: result.err(), cancelled: false });
     });
     Ok(())
 }
 
+/// Where to install `id`: over Romora's own earlier install if there is one (an update keeps
+/// whatever the program saved in its folder), else a new folder that nothing else is using.
+/// A folder Romora didn't make is never written into.
+fn install_dir(dirs: &[PathBuf], preferred: &Path, id: &str) -> PathBuf {
+    if let Some(existing) = dirs.iter().map(|d| d.join(id)).find(|d| d.join("romora.json").is_file()) {
+        return existing;
+    }
+    let mut dir = preferred.join(id);
+    let mut n = 1;
+    while dir.exists() {
+        n += 1;
+        dir = preferred.join(format!("{id}-{n}"));
+    }
+    dir
+}
+
 async fn fetch_and_unpack(app: &AppHandle, event_id: &str, d: &github::Download, dir: &Path) -> Result<(), String> {
-    let staging = dir.with_extension("download");
+    let staging = dir.with_file_name(format!(".{}.download", dir.file_name().unwrap_or_default().to_string_lossy()));
     let _ = tokio::fs::remove_dir_all(&staging).await;
     tokio::fs::create_dir_all(&staging).await.map_err(|e| e.to_string())?;
     let file_path = staging.join(&d.file);
@@ -132,8 +144,12 @@ async fn fetch_and_unpack(app: &AppHandle, event_id: &str, d: &github::Download,
     };
 
     let relative = path.strip_prefix(&staging).unwrap_or(&path).to_path_buf();
-    let _ = tokio::fs::remove_dir_all(dir).await;
-    tokio::fs::rename(&staging, dir).await.map_err(|e| e.to_string())?;
+    // Lay the release over the folder: its files replace the old version's, anything else stays.
+    let (from, to) = (staging.clone(), dir.to_path_buf());
+    tauri::async_runtime::spawn_blocking(move || crate::storage::overlay(&from, &to))
+        .await
+        .map_err(|e| e.to_string())??;
+    let _ = tokio::fs::remove_dir_all(&staging).await;
     let info = Installed {
         id: dir.file_name().unwrap_or_default().to_string_lossy().into_owned(),
         version: d.version.clone(),

@@ -9,12 +9,12 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Welcome screen: choose RomM or local folder | ✅ | preview | Step by step, controller friendly |
+| Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | preview | Saves can sync with RomM even when games come from a folder (separate RomM sign-in). Matching folder games to RomM entries for save sync comes with the folder-source work |
 | RomM address check (server probe) | ✅ | unit (URL normalising) | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | — | Falls back if extra scopes are refused |
 | Local folder: scan `<root>/<console>/<file>` | ✅ | unit | Desktop only; Android picker ⬜ |
 | Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | ✅ | unit (config round trip), preview | Defaults under app data; chosen in the RomM welcome step, changeable in Settings › Storage. Android shows the defaults; picking folders there is ⬜ |
-| Moving a storage location without losing files | ✅ | unit (move, copy check, clashes, nesting) | Same drive: rename. Other drive: copy and size-check everything, switch, then delete the old copy. Refuses non-empty clashes and moves while downloading |
+| Changing a folder never deletes or replaces anything already there | ✅ | unit (merge, clash kept, checked copy, overlay, nesting) | Settings asks "Move files" or "Just switch". Moving merges into the new folder; a file that already exists there stays as it is and the old one stays put (listed). Across drives each file is copied and size-checked before the original goes. Setup uses chosen folders as they are |
 | Change library / sign out from Settings | ✅ | preview | |
 
 ## Library and games
@@ -45,6 +45,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
+| Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (overlay) | |
 | Store: filter by console; emulators grouped per console in expandable rows (an emulator for several consoles is listed under each) | ✅ | preview | |
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |

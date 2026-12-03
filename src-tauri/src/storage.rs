@@ -49,85 +49,111 @@ pub fn check_move(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Moves everything inside `from` into `to`.
-///
-/// On the same drive each entry is renamed, which is instant. Otherwise everything is copied
-/// and size-checked first; the originals are returned so the caller can delete them only after
-/// the new location is saved. If anything fails, what was already copied or renamed is undone.
-pub fn move_contents(from: &Path, to: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<PathBuf>, String> {
-    check_move(from, to)?;
-    std::fs::create_dir_all(to).map_err(|e| format!("Could not create {}: {e}", to.display()))?;
-    let Ok(read) = std::fs::read_dir(from) else { return Ok(Vec::new()) };
-    let entries: Vec<PathBuf> = read.flatten().map(|e| e.path()).collect();
-    for src in &entries {
-        let name = src.file_name().unwrap_or_default();
-        if to.join(name).exists() {
-            return Err(format!("{} already has {}. Choose an empty folder.", to.display(), name.to_string_lossy()));
-        }
-    }
-
-    // Fast path: rename within the same drive.
-    let mut renamed: Vec<(PathBuf, PathBuf)> = Vec::new();
-    let mut all_renamed = true;
-    for src in &entries {
-        let dst = to.join(src.file_name().unwrap_or_default());
-        if std::fs::rename(src, &dst).is_ok() {
-            renamed.push((src.clone(), dst));
-        } else {
-            all_renamed = false;
-            break;
-        }
-    }
-    if all_renamed {
-        let _ = std::fs::remove_dir(from);
-        return Ok(Vec::new());
-    }
-    for (src, dst) in renamed.iter().rev() {
-        std::fs::rename(dst, src).map_err(|e| format!("Could not put {} back: {e}", src.display()))?;
-    }
-
-    // Different drive: copy, then check every file arrived whole.
-    let total = dir_size(from);
-    let mut done = 0u64;
-    let mut created: Vec<PathBuf> = Vec::new();
-    for src in &entries {
-        let dst = to.join(src.file_name().unwrap_or_default());
-        created.push(dst.clone());
-        if let Err(e) = copy_tree(src, &dst, &mut done, total, progress) {
-            for c in &created {
-                let _ = if c.is_dir() { std::fs::remove_dir_all(c) } else { std::fs::remove_file(c) };
-            }
-            return Err(e);
-        }
-    }
-    Ok(entries)
+/// What a move left behind.
+#[derive(Debug, Default, Serialize)]
+pub struct MoveReport {
+    /// Files now in the new folder.
+    pub moved: u64,
+    /// Files left in the old folder because the new one already had a file at that path.
+    pub kept: Vec<String>,
 }
 
-fn copy_tree(src: &Path, dst: &Path, done: &mut u64, total: u64, progress: &mut dyn FnMut(u64, u64)) -> Result<(), String> {
-    let meta = std::fs::symlink_metadata(src).map_err(|e| e.to_string())?;
-    if meta.is_dir() {
-        std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
-        for entry in std::fs::read_dir(src).map_err(|e| e.to_string())?.flatten() {
-            copy_tree(&entry.path(), &dst.join(entry.file_name()), done, total, progress)?;
+/// Moves everything inside `from` into `to`, merging into whatever `to` already holds.
+///
+/// Nothing that is already in `to` is ever deleted or replaced: a clash leaves the old file
+/// where it was and lists it in `kept`. On one drive files are renamed (instant); across drives
+/// each file is copied, checked for size, and only then removed from `from`.
+pub fn merge_into(from: &Path, to: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<MoveReport, String> {
+    check_move(from, to)?;
+    std::fs::create_dir_all(to).map_err(|e| format!("Could not create {}: {e}", to.display()))?;
+    let mut report = MoveReport::default();
+    if from.is_dir() {
+        let total = dir_size(from);
+        let mut done = 0;
+        merge_dir(from, to, Path::new(""), false, &mut report, &mut done, total, progress)?;
+        let _ = std::fs::remove_dir(from); // only succeeds when nothing was kept
+    }
+    Ok(report)
+}
+
+/// Lays `from` over `to`, replacing files with the same path. For installing a newer release over
+/// an older one: whatever the program saved in its own folder stays.
+pub fn overlay(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    let mut report = MoveReport::default();
+    merge_dir(from, to, Path::new(""), true, &mut report, &mut 0, 0, &mut |_, _| {})
+}
+
+#[allow(clippy::too_many_arguments)]
+fn merge_dir(
+    src: &Path,
+    dst: &Path,
+    rel: &Path,
+    replace: bool,
+    report: &mut MoveReport,
+    done: &mut u64,
+    total: u64,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    for entry in std::fs::read_dir(src).map_err(|e| e.to_string())?.flatten() {
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        let here = rel.join(entry.file_name());
+        let meta = std::fs::symlink_metadata(&from).map_err(|e| e.to_string())?;
+        if meta.is_dir() {
+            if to.is_dir() {
+                merge_dir(&from, &to, &here, replace, report, done, total, progress)?;
+                let _ = std::fs::remove_dir(&from);
+            } else if to.exists() {
+                report.kept.push(here.to_string_lossy().into_owned());
+            } else {
+                let size = dir_size(&from);
+                if std::fs::rename(&from, &to).is_ok() {
+                    *done += size;
+                    report.moved += count_files(&to);
+                    progress(*done, total);
+                } else {
+                    merge_dir(&from, &to, &here, replace, report, done, total, progress)?;
+                    let _ = std::fs::remove_dir(&from);
+                }
+            }
+        } else if meta.is_file() {
+            if to.exists() {
+                if !replace || to.is_dir() {
+                    report.kept.push(here.to_string_lossy().into_owned());
+                    continue;
+                }
+                std::fs::remove_file(&to).map_err(|e| format!("Could not replace {}: {e}", to.display()))?;
+            }
+            if std::fs::rename(&from, &to).is_err() {
+                copy_checked(&from, &to, meta.len())?;
+                std::fs::remove_file(&from).map_err(|e| e.to_string())?;
+            }
+            *done += meta.len();
+            report.moved += 1;
+            progress(*done, total);
         }
-    } else if meta.is_file() {
-        let copied = std::fs::copy(src, dst).map_err(|e| format!("Could not copy {}: {e}", src.display()))?;
-        let landed = std::fs::metadata(dst).map(|m| m.len()).unwrap_or(0);
-        if copied != meta.len() || landed != meta.len() {
-            return Err(format!("{} did not copy completely", src.display()));
-        }
-        *done += copied;
-        progress(*done, total);
     }
     Ok(())
 }
 
-/// Deletes the originals once the new location is in use.
-pub fn remove_originals(from: &Path, originals: &[PathBuf]) {
-    for p in originals {
-        let _ = if p.is_dir() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) };
+fn copy_checked(from: &Path, to: &Path, len: u64) -> Result<(), String> {
+    let copied = std::fs::copy(from, to).map_err(|e| format!("Could not copy {}: {e}", from.display()))?;
+    let landed = std::fs::metadata(to).map(|m| m.len()).unwrap_or(0);
+    if copied != len || landed != len {
+        let _ = std::fs::remove_file(to);
+        return Err(format!("{} did not copy completely; the original is untouched", from.display()));
     }
-    let _ = std::fs::remove_dir(from);
+    Ok(())
+}
+
+fn count_files(dir: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else { return 1 };
+    entries
+        .flatten()
+        .map(|e| if e.path().is_dir() { count_files(&e.path()) } else { 1 })
+        .sum()
 }
 
 // ---------- Commands ----------
@@ -176,13 +202,22 @@ struct MoveProgress {
 
 /// Points a location somewhere else (or back to its default when `path` is null) and moves
 /// what is already there. Progress arrives as `move-progress` events.
+#[derive(Serialize)]
+pub struct FolderChange {
+    folders: Vec<Folder>,
+    /// Files left in the old folder because the new one already had them.
+    kept: Vec<String>,
+}
+
+/// With `move_files` off, the new folder is simply used as it is and the old one is left alone.
 #[tauri::command]
 pub async fn set_storage_folder(
     app: AppHandle,
     lib: State<'_, Library>,
     place: Place,
     path: Option<String>,
-) -> Result<Vec<Folder>, String> {
+    move_files: bool,
+) -> Result<FolderChange, String> {
     if !Place::available().contains(&place) {
         return Err("That location can't be changed on this device.".into());
     }
@@ -201,22 +236,27 @@ pub async fn set_storage_folder(
     let result = async {
         let from = lib.folder(place);
         let to = path.map(PathBuf::from).unwrap_or_else(|| lib.default_folder(place));
+        let mut kept = Vec::new();
         if to != from {
-            let (f, t) = (from.clone(), to.clone());
-            let originals = tauri::async_runtime::spawn_blocking(move || {
-                move_contents(&f, &t, &mut |done, total| {
-                    let _ = app.emit("move-progress", MoveProgress { place, done, total });
+            check_move(&from, &to)?;
+            if move_files {
+                let (f, t) = (from.clone(), to.clone());
+                let report = tauri::async_runtime::spawn_blocking(move || {
+                    merge_into(&f, &t, &mut |done, total| {
+                        let _ = app.emit("move-progress", MoveProgress { place, done, total });
+                    })
                 })
-            })
-            .await
-            .map_err(|e| e.to_string())??;
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| format!("{e}. Nothing was deleted; files already moved are in {}.", to.display()))?;
+                kept = report.kept;
+            } else {
+                std::fs::create_dir_all(&to).map_err(|e| format!("Could not create {}: {e}", to.display()))?;
+            }
             let is_default = to == lib.default_folder(place);
             lib.set_folder(place, if is_default { None } else { Some(to) })?;
-            tauri::async_runtime::spawn_blocking(move || remove_originals(&from, &originals))
-                .await
-                .map_err(|e| e.to_string())?;
         }
-        describe(folders(&lib)).await
+        Ok::<FolderChange, String>(FolderChange { folders: describe(folders(&lib)).await?, kept })
     }
     .await;
     lib.moving.store(false, Ordering::SeqCst);
@@ -241,49 +281,75 @@ mod tests {
         std::fs::create_dir_all(from.join("snes")).unwrap();
         std::fs::write(from.join("snes/game.sfc"), b"rom").unwrap();
         std::fs::write(from.join("top.txt"), b"x").unwrap();
-        let leftovers = move_contents(&from, &to, &mut |_, _| {}).unwrap();
-        remove_originals(&from, &leftovers);
+        let r = merge_into(&from, &to, &mut |_, _| {}).unwrap();
+        assert_eq!(r.moved, 2);
+        assert!(r.kept.is_empty());
         assert_eq!(std::fs::read(to.join("snes/game.sfc")).unwrap(), b"rom");
-        assert!(to.join("top.txt").exists());
         assert!(!from.exists());
         std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
-    fn copy_keeps_originals_until_told() {
-        let root = tmp("copy");
+    fn never_replaces_what_is_there() {
+        let root = tmp("merge");
         let from = root.join("a");
         let to = root.join("b");
-        std::fs::create_dir_all(from.join("d")).unwrap();
-        std::fs::write(from.join("d/f"), vec![7u8; 4096]).unwrap();
-        let mut done = 0;
-        copy_tree(&from.join("d"), &to.join("d"), &mut done, 4096, &mut |_, _| {}).unwrap();
-        assert_eq!(done, 4096);
-        assert!(from.join("d/f").exists());
-        assert_eq!(std::fs::read(to.join("d/f")).unwrap().len(), 4096);
+        std::fs::create_dir_all(from.join("snes")).unwrap();
+        std::fs::create_dir_all(to.join("snes")).unwrap();
+        std::fs::write(from.join("snes/same.sfc"), b"old-device").unwrap();
+        std::fs::write(from.join("snes/new.sfc"), b"n").unwrap();
+        std::fs::write(to.join("snes/same.sfc"), b"already-there").unwrap();
+        std::fs::write(to.join("theirs.txt"), b"t").unwrap();
+        let r = merge_into(&from, &to, &mut |_, _| {}).unwrap();
+        assert_eq!(std::fs::read(to.join("snes/same.sfc")).unwrap(), b"already-there");
+        assert_eq!(std::fs::read(from.join("snes/same.sfc")).unwrap(), b"old-device");
+        assert_eq!(std::fs::read(to.join("snes/new.sfc")).unwrap(), b"n");
+        assert!(to.join("theirs.txt").exists());
+        assert_eq!(r.kept.len(), 1);
         std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
-    fn refuses_clashes_and_nesting() {
-        let root = tmp("clash");
-        let from = root.join("a");
-        let to = root.join("b");
-        std::fs::create_dir_all(&from).unwrap();
-        std::fs::create_dir_all(&to).unwrap();
-        std::fs::write(from.join("same"), b"1").unwrap();
-        std::fs::write(to.join("same"), b"2").unwrap();
-        assert!(move_contents(&from, &to, &mut |_, _| {}).is_err());
-        assert_eq!(std::fs::read(from.join("same")).unwrap(), b"1");
-        assert!(check_move(&from, &from.join("inner")).is_err());
-        assert!(check_move(&from.join("inner"), &from).is_err());
+    fn copy_is_checked() {
+        let root = tmp("copy");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("f"), vec![7u8; 4096]).unwrap();
+        copy_checked(&root.join("f"), &root.join("g"), 4096).unwrap();
+        assert_eq!(std::fs::read(root.join("g")).unwrap().len(), 4096);
+        assert!(copy_checked(&root.join("f"), &root.join("h"), 5000).is_err());
+        assert!(!root.join("h").exists());
+        assert!(root.join("f").exists());
         std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn overlay_updates_and_keeps_the_rest() {
+        let root = tmp("overlay");
+        let rel = root.join("release");
+        let app = root.join("app");
+        std::fs::create_dir_all(&rel).unwrap();
+        std::fs::create_dir_all(app.join("saves")).unwrap();
+        std::fs::write(rel.join("game.exe"), b"v2").unwrap();
+        std::fs::write(app.join("game.exe"), b"v1").unwrap();
+        std::fs::write(app.join("saves/slot1"), b"progress").unwrap();
+        overlay(&rel, &app).unwrap();
+        assert_eq!(std::fs::read(app.join("game.exe")).unwrap(), b"v2");
+        assert_eq!(std::fs::read(app.join("saves/slot1")).unwrap(), b"progress");
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn refuses_nesting() {
+        let root = tmp("nest");
+        assert!(check_move(&root, &root.join("inner")).is_err());
+        assert!(check_move(&root.join("inner"), &root).is_err());
     }
 
     #[test]
     fn missing_source_is_fine() {
         let root = tmp("missing");
-        assert!(move_contents(&root.join("nope"), &root.join("new"), &mut |_, _| {}).unwrap().is_empty());
+        let r = merge_into(&root.join("nope"), &root.join("new"), &mut |_, _| {}).unwrap();
+        assert_eq!(r.moved, 0);
         assert!(root.join("new").is_dir());
         std::fs::remove_dir_all(root).ok();
     }
