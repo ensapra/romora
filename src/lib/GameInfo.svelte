@@ -3,6 +3,7 @@
   import { api, type Details, type Game } from "./api";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
+  import WaysToPlay from "./WaysToPlay.svelte";
 
   let {
     game,
@@ -98,6 +99,8 @@
         <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
       </dl>
     {/if}
+
+    <WaysToPlay {game} />
 
     <div class="actions">
       {#if downloading}
