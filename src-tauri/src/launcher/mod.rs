@@ -302,9 +302,16 @@ async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), 
 #[cfg(not(target_os = "android"))]
 async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, Failure> {
     ensure_bios(app, m, &game.platform).await?;
+    Ok(configure_emulator(app, m, game, program, install)?)
+}
+
+/// The emulator's own settings for this game, once its BIOS files are in place.
+#[cfg(not(target_os = "android"))]
+fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, String> {
     let lib = app.state::<Library>();
     let emulators = lib.folder(crate::storage::Place::Emulators);
     let bios_dir = lib.bios_dir(&game.platform);
+    let ra_login = app.state::<crate::achievements::Achievements>().emulator_login();
     let l = autosetup::Launch {
         manifest: m,
         platform: catalog::current_platform(),
@@ -315,8 +322,9 @@ async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, 
         saves: &game.save_dir,
         emulators: &emulators,
         bios_dir: &bios_dir,
+        achievements: ra_login.as_ref(),
     };
-    Ok(autosetup::configure(&l)?)
+    autosetup::configure(&l)
 }
 
 /// Gets a game's way to play ready without starting it: BIOS, firmware and keys (from
@@ -336,7 +344,7 @@ pub async fn setup_game(app: AppHandle, id: String, option: Option<String>) -> R
             let install_path = PathBuf::from(installed.path);
             let install_dir = if install_path.is_file() { install_path.parent().unwrap_or(Path::new("")).to_path_buf() } else { install_path.clone() };
             let program = spec::resolve_program(&install_path, build, &m.id, &m.name)?;
-            set_up(&app, &m, &game, &program, &install_dir).await.map_err(|f| f.message)?;
+            configure_emulator(&app, &m, &game, &program, &install_dir)?;
         }
     }
     Ok(None)
@@ -366,6 +374,9 @@ async fn finish(app: &AppHandle, game: &GameFile, m: &Manifest, emulator_saves: 
     }
     if let Err(e) = saves::sync_game(app, &game.id).await {
         notes.push(format!("Saves were not synced: {e}"));
+    }
+    if let Some(note) = crate::achievements::session_note(app, &game.id, ended - seconds as i64).await {
+        notes.push(note);
     }
     launcher.running().take();
     emit(app, &game.id, Stage::Finished, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));

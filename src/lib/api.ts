@@ -125,6 +125,35 @@ export type GameStatus = {
   folder?: string | null;
 };
 
+export type RaAccount = { user: string | null; emulators: boolean };
+export type RaAchievement = {
+  id: number;
+  title: string;
+  description: string;
+  points: number;
+  badge: string;
+  /** ISO 8601 (UTC) when unlocked. */
+  unlocked: string | null;
+  hardcore: boolean;
+};
+export type RaProgress = {
+  game_id: number;
+  title: string;
+  console: string;
+  icon: string | null;
+  url: string;
+  total: number;
+  earned: number;
+  earned_hardcore: number;
+  points: number;
+  points_earned: number;
+  award: string | null;
+  achievements: RaAchievement[];
+};
+export type GameAchievements =
+  | { status: "signed_out" | "unsupported" | "not_found" }
+  | { status: "found"; matched_by: "romm" | "hash" | "title"; progress: RaProgress };
+
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
 export type Progress = { id: string; received: number; total: number };
@@ -145,6 +174,7 @@ export const api = {
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
+  cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   syncAllSaves: () => call<SyncReport>("sync_all_saves"),
@@ -192,6 +222,12 @@ export const api = {
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
   runningGame: () => call<string | null>("running_game"),
+  raAccount: () => call<RaAccount>("ra_account"),
+  /** The password, when given, is used once to sign emulators in and is not kept. */
+  raSignIn: (user: string, apiKey: string, password: string | null) =>
+    call<RaAccount>("ra_sign_in", { user, apiKey, password }),
+  raSignOut: () => call<void>("ra_sign_out"),
+  raGameProgress: (id: string, refresh = false) => call<GameAchievements>("ra_game_progress", { id, refresh }),
   /** Opens (creating) the BIOS folder for a console. */
   openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
 };

@@ -19,6 +19,20 @@ pub const KNOWN: &[&str] = &[
     // Linux: the emulator's own config and data folders (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`).
     "config_home",
     "data_home",
+    // The folder holding the emulator's config file. Not usable in the config path itself.
+    "config_dir",
+];
+
+/// RetroAchievements placeholders, only for `[setup.achievements]` (see `achievements`).
+pub const RA: &[&str] = &[
+    // The player's RetroAchievements user name.
+    "ra.user",
+    // Their login token, as emulators keep it after signing in.
+    "ra.token",
+    // The same token sealed the way DuckStation stores it.
+    "ra.token_duckstation",
+    // Unix seconds of the sign-in.
+    "ra.login_time",
 ];
 
 /// Names of the placeholders in `text`, e.g. `["bios", "saves"]` for `{bios}/x{saves}`.
@@ -44,7 +58,11 @@ pub struct Values(BTreeMap<String, String>);
 
 impl Values {
     pub fn set(&mut self, name: &str, path: &Path) -> &mut Self {
-        self.0.insert(name.to_string(), path.to_string_lossy().into_owned());
+        self.set_text(name, &path.to_string_lossy())
+    }
+
+    pub fn set_text(&mut self, name: &str, text: &str) -> &mut Self {
+        self.0.insert(name.to_string(), text.to_string());
         self
     }
 

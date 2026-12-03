@@ -1,10 +1,10 @@
 <script lang="ts">
   import ScrollRow from "./ScrollRow.svelte";
   import type { Snippet } from "svelte";
-  import type { Game } from "./api";
+  import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { cancel } from "./cancel";
-  import { askDownload, lib, removeGame } from "./state.svelte";
+  import { askDownload, installStage, lib, playGame, removeGame } from "./state.svelte";
   import { artRatio, prefs } from "./prefs.svelte";
 
   let {
@@ -26,6 +26,13 @@
   } = $props();
 
   let platform = $state("all");
+
+  /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
+  async function open(g: Game, cover: string | null) {
+    const choice = await api.gameChoice(g.id).catch(() => null);
+    if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
+    else onInfo(g, cover);
+  }
   const style = $derived(
     `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
   );
@@ -60,8 +67,9 @@
     {#each list as g (g.id)}
       <GameCard
         game={g}
-        progress={lib.progress[g.id]}
+        stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
+        onOpen={(cover) => open(g, cover)}
         onCancel={() => cancel(g.id)}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}

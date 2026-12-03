@@ -86,3 +86,11 @@ RDown = "SDL-0/+RightY"
 Analog = "SDL-0/Guide"
 SmallMotor = "SDL-0/SmallMotor"
 LargeMotor = "SDL-0/LargeMotor"
+
+# RetroAchievements, while the player is signed in from Romora's settings. PCSX2 moves the
+# token from here into its own secrets file when it starts.
+[setup.achievements.values.Achievements]
+Enabled = true
+Username = "{ra.user}"
+Token = "{ra.token}"
+LoginTimestamp = "{ra.login_time}"

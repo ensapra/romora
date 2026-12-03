@@ -8,7 +8,7 @@
   import HintBar from "./HintBar.svelte";
   import { lib } from "./state.svelte";
 
-  let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null) => void; onClose: () => void } =
+  let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null, name: string | null) => void; onClose: () => void } =
     $props();
 
   let options = $state<PlayOption[] | null>(null);
@@ -49,7 +49,7 @@
 
   function pick(id: string) {
     // Selecting the option that is already selected confirms it (one press on a controller).
-    if (chosen === id) onConfirm(id);
+    if (chosen === id) onConfirm(id, options?.find((o) => o.id === id)?.name ?? null);
     else chosen = id;
   }
 </script>
@@ -90,7 +90,7 @@
   {/if}
 
   <div class="actions">
-    <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen)}>
+    <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen, options?.find((o) => o.id === chosen)?.name ?? null)}>
       {chosen && !installed(chosen) ? "Download both" : "Download"}
     </button>
     <button class="btn ghost" onclick={onClose}>Cancel</button>

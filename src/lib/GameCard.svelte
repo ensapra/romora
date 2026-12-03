@@ -2,19 +2,23 @@
   import { onMount } from "svelte";
   import { api, imageSrc, type Game } from "./api";
   import { prefs } from "./prefs.svelte";
+  import type { Stage } from "./state.svelte";
 
   let {
     game,
-    progress,
+    stage,
     onDownload,
+    onOpen,
     onCancel,
     onDelete,
     onInfo,
   }: {
     game: Game;
-    /** 0..1 while downloading, undefined otherwise. */
-    progress: number | undefined;
+    /** Where its install stands while downloading or setting up, null otherwise. */
+    stage: Stage | null;
     onDownload: () => void;
+    /** Click on a game that is here: plays it when it is set up, else shows its options. */
+    onOpen: (cover: string | null) => void;
     onCancel: () => void;
     onDelete: () => void;
     onInfo: (cover: string | null) => void;
@@ -24,9 +28,9 @@
   let cover = $state<string | null>(null);
   let confirmDelete = $state(false);
 
-  const downloading = $derived(progress !== undefined);
-  const R = 26;
-  const C = 2 * Math.PI * R;
+  const downloading = $derived(stage !== null);
+  /** The cover fills in colour one channel per step, bottom to top: red, green, blue. */
+  const fill = (v: number) => `inset(${(100 - v * 100).toFixed(2)}% 0 0 0)`;
 
   // Load covers only when the card scrolls into view.
   // The controller's options button (Triangle, Y, X) opens the info panel.
@@ -51,7 +55,7 @@
   function primary() {
     if (downloading) onCancel();
     else if (!game.downloaded) onDownload();
-    else onInfo(cover);
+    else onOpen(cover);
   }
 
   function sizeLabel(bytes: number) {
@@ -66,23 +70,38 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={downloading ? "Cancel download" : game.downloaded ? game.name : `Download ${game.name}`}
+    title={downloading ? "Cancel download" : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
-    {#if cover}
-      <img src={cover} alt="" loading="lazy" />
+    {#snippet picture(cls = "")}
+      {#if cover}
+        <img class={cls} src={cover} alt="" loading="lazy" />
+      {:else}
+        <span class="placeholder {cls}">{game.name.slice(0, 1)}</span>
+      {/if}
+    {/snippet}
+
+    {#if stage}
+      <span class="channels" class:done={stage.blue >= 1}>
+        <span class="ghost">{@render picture()}</span>
+        <span class="ch r" style:clip-path={fill(stage.red)}>{@render picture()}</span>
+        <span class="ch g" style:clip-path={fill(stage.green)}>{@render picture()}</span>
+        <span class="ch b" style:clip-path={fill(stage.blue)}>{@render picture()}</span>
+      </span>
+      <span class="steps">
+        <span class="dots">
+          {#each [0, 1, 2] as i (i)}
+            <span class="dot d{i}" class:on={stage.step >= i}></span>
+          {/each}
+        </span>
+        <span class="label">{stage.label}{stage.pct !== null ? ` ${Math.floor(stage.pct * 100)}%` : ""}</span>
+      </span>
+      <span class="cancel">Cancel</span>
     {:else}
-      <span class="placeholder">{game.name.slice(0, 1)}</span>
+      {@render picture()}
     {/if}
 
     {#if downloading}
-      <span class="overlay">
-        <svg class="ring" viewBox="0 0 64 64">
-          <circle cx="32" cy="32" r={R} class="track" />
-          <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - (progress ?? 0))} />
-        </svg>
-        <span class="pct">{Math.floor((progress ?? 0) * 100)}%</span>
-        <span class="cancel">Cancel</span>
-      </span>
+      <!-- The fill above shows the progress. -->
     {:else if !game.downloaded}
       <span class="overlay hover">
         <span class="dl">
@@ -176,32 +195,85 @@
   .art:focus-visible .overlay.hover {
     opacity: 1;
   }
-  .ring {
-    width: 64px;
-    height: 64px;
-    transform: rotate(-90deg);
-  }
-  .ring circle {
-    fill: none;
-    stroke-width: 5;
-  }
-  .track {
-    stroke: rgba(236, 238, 242, 0.18);
-  }
-  .bar {
-    stroke: var(--accent);
-    stroke-linecap: round;
-    transition: stroke-dashoffset 0.2s linear;
-  }
-  .pct {
+  /* Install fill: three copies of the cover, each keeping one colour channel, added together
+     (screen on black) so the finished picture is the original. */
+  .channels {
     position: absolute;
-    font-weight: 700;
-    font-size: 0.85rem;
-    top: calc(50% - 0.6em);
+    inset: 0;
+    background: #000;
+    isolation: isolate;
+  }
+  .channels > span {
+    position: absolute;
+    inset: 0;
+  }
+  .channels :global(img),
+  .channels :global(.placeholder) {
+    filter: none;
+    opacity: 1;
+  }
+  .ghost {
+    filter: grayscale(1) brightness(0.55);
+    opacity: 0.35;
+    transition: opacity 0.5s;
+  }
+  .done .ghost {
+    opacity: 0;
+  }
+  .ch {
+    mix-blend-mode: screen;
+    transition: clip-path 0.35s ease-out;
+  }
+  .ch.r { filter: url(#romora-only-r); }
+  .ch.g { filter: url(#romora-only-g); }
+  .ch.b { filter: url(#romora-only-b); }
+  .channels .placeholder {
+    background: linear-gradient(150deg, #8a5cf6, #22c3a6);
+    color: #fff;
+  }
+  .steps {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    backdrop-filter: blur(8px);
+    color: #eceef2;
+    font-size: 0.74rem;
+    font-weight: 600;
+    min-width: 0;
+  }
+  .dots {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(236, 238, 242, 0.22);
+    transition: background 0.3s, transform 0.3s;
+  }
+  .dot.on.d0 { background: #ff5a5a; }
+  .dot.on.d1 { background: #3ddc84; }
+  .dot.on.d2 { background: #4d8dff; }
+  .label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
   }
   .cancel {
     position: absolute;
-    bottom: 14px;
+    top: 8px;
+    right: 10px;
+    text-shadow: 0 1px 4px #000;
     font-size: 0.8rem;
     color: var(--muted);
     opacity: 0;
