@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ScrollRow from "./ScrollRow.svelte";
   import type { Snippet } from "svelte";
   import type { Game } from "./api";
   import GameCard from "./GameCard.svelte";
@@ -42,12 +43,12 @@
 </script>
 
 {#if chips && platforms.length > 1}
-  <nav class="chips" aria-label="Consoles">
+  <div class="chips"><ScrollRow label="Consoles">
     <button class="chip" class:on={platform === "all"} onclick={() => (platform = "all")}>All</button>
     {#each platforms as [slug, name] (slug)}
       <button class="chip" class:on={platform === slug} onclick={() => (platform = slug)}>{name}</button>
     {/each}
-  </nav>
+  </ScrollRow></div>
 {/if}
 
 {#if shown.length === 0 && query}
@@ -87,12 +88,8 @@
 
 <style>
   .chips {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 2px 2px 6px;
+    min-width: 0;
     margin-bottom: 18px;
-    scrollbar-width: none;
   }
   .chip {
     border: 0;

@@ -41,7 +41,7 @@
     (
       [
         { kind: "game", label: "Games", list: found.games },
-        { kind: "recomp", label: "Recomps", list: found.recomps },
+        { kind: "recomp", label: "Ports", list: found.recomps },
         { kind: "emulator", label: "Emulators", list: found.emulators },
       ] as const
     ).filter((g) => g.list.length),
@@ -111,8 +111,8 @@
       bind:this={input}
       bind:value={query}
       type="search"
-      placeholder="Games, recomps, emulators"
-      aria-label="Search games, recomps and emulators"
+      placeholder="Games, ports, emulators"
+      aria-label="Search games, ports and emulators"
       autocomplete="off"
       autocapitalize="off"
       spellcheck="false"

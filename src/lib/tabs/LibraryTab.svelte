@@ -44,7 +44,7 @@
   <section class="storage" aria-label="Storage">
     <div class="legend">
       <span><i class="dot roms"></i>Games <strong>{size(storage.roms)}</strong></span>
-      <span><i class="dot apps"></i>Recomps and emulators <strong>{size(storage.apps)}</strong></span>
+      <span><i class="dot apps"></i>Ports and emulators <strong>{size(storage.apps)}</strong></span>
       <span><i class="dot covers"></i>Artwork <strong>{size(storage.covers)}</strong></span>
       {#if storage.free != null}
         <span class="free">{size(storage.free)} free{storage.total ? ` of ${size(storage.total)}` : ""}</span>
@@ -64,7 +64,7 @@
 {#snippet installed()}
   <section class="apps between">
     <div class="apps-head">
-      <h3>Installed recomps and emulators <span>{lib.apps.length}</span></h3>
+      <h3>Installed ports and emulators <span>{lib.apps.length}</span></h3>
       <button class="btn ghost small" onclick={onStore}>Store</button>
     </div>
     {#if lib.apps.length === 0}

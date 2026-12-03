@@ -164,7 +164,7 @@
     </nav>
     <div class="tools">
       <div class="search">
-        <button class="field trigger" onclick={() => (searching = true)} aria-label="Search games, recomps and emulators" title="Search">
+        <button class="field trigger" onclick={() => (searching = true)} aria-label="Search games, ports and emulators" title="Search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
           <span class="label" class:muted={!query}>{query || "Search"}</span>
           {#if pad.active}<Glyph action="search" />{:else if !query}<kbd>{mac ? "⌘" : "Ctrl"} K</kbd>{/if}
