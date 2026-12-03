@@ -8,7 +8,9 @@
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { askDownload, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
+  import { loadGithub } from "./github.svelte";
+  import "./settingsSync.svelte";
+    import { askDownload, lib, listen, loadApps, loadGames, playGame, prepareGame, removeGame } from "./state.svelte";
   import PlayTab from "./tabs/PlayTab.svelte";
   import LibraryTab from "./tabs/LibraryTab.svelte";
   import SavesTab from "./tabs/SavesTab.svelte";
@@ -79,6 +81,7 @@
       if (pad.active) focusFirst("main [data-card], main button");
     });
     loadApps();
+    loadGithub(); // pulls synced settings when signed in
     api.storeItems().then((s) => (storeItems = s)).catch(() => {});
     return onAction((a) => {
       if (a === "menu") {

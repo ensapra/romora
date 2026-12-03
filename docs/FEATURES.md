@@ -49,6 +49,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Tab switch animation | ✅ | preview | |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
+| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
 
@@ -77,6 +78,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
 | Ways to play in the game info panel, with scores and voting | ✅ | preview | |
 | Favourites (★ per option), synced as GitHub stars when signed in | ✅ | unit, preview | Own picks and 👍 rank first, 👎 last |
+| Settings sync in a secret gist, optional passphrase encryption | ✅ | preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
 | GitHub sign-in to vote (device flow) | 🟡 | preview | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Community scores |
 
 ## Saves

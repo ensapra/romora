@@ -154,6 +154,8 @@ export const api = {
   githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),
   githubSignInPoll: (deviceCode: string) => call<SignIn>("github_sign_in_poll", { deviceCode }),
   githubSignOut: () => call<void>("github_sign_out"),
+  settingsSyncPull: () => call<string | null>("settings_sync_pull"),
+  settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
   vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */

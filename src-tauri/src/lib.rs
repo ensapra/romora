@@ -1,6 +1,7 @@
 mod apps;
 mod catalog;
 mod config;
+mod gist;
 mod github;
 mod launcher;
 mod library;
@@ -46,6 +47,7 @@ pub fn run() {
             app.manage(library::Library::new(app.handle()));
             app.manage(scores::Scores::new(app.handle()));
             app.manage(launcher::Launcher::new(app.handle()));
+            app.manage(gist::GistSync::new(app.handle()));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -103,6 +105,8 @@ pub fn run() {
             launcher::game_choice,
             launcher::set_game_choice,
             launcher::running_game,
+            gist::settings_sync_pull,
+            gist::settings_sync_push,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

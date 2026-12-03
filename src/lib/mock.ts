@@ -387,6 +387,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       githubLogin = null;
       votes.clear();
       return undefined as T;
+    case "settings_sync_pull":
+      return null as T;
+    case "settings_sync_push":
+      return undefined as T;
     case "set_favourite":
       if (args.favourite) favourites.add(args.id);
       else favourites.delete(args.id);
