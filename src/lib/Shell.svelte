@@ -163,6 +163,18 @@
     </div>
   {/if}
 
+  {#if lib.playing}
+    {@const g = lib.games.find((x) => x.id === lib.playing?.id)}
+    <div class="playing" role="status">
+      <span class="pulse" aria-hidden="true"></span>
+      <span>
+        {#if lib.playing.stage === "preparing"}Getting {g?.name ?? "the game"} ready{lib.playing.with ? ` with ${lib.playing.with}` : ""}…
+        {:else if lib.playing.stage === "syncing"}Syncing saves for {g?.name ?? "the game"}…
+        {:else}Playing {g?.name ?? "a game"}{lib.playing.with ? ` with ${lib.playing.with}` : ""}. Saves sync when it closes.{/if}
+      </span>
+    </div>
+  {/if}
+
   <main class:padded={pad.active}>
     {#key tab}
     <div class="view" in:fly={{ x: 28 * dir, duration: 260, opacity: 0 }}>
