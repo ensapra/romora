@@ -9,6 +9,9 @@ export const lib = $state({
   progress: {} as Record<string, number>,
   apps: [] as Installed[],
   notice: "",
+  /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
+   * missing BIOS goes in. Any other notice hides it. */
+  noticeAction: null as { for: string; label: string; run: () => void } | null,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -82,7 +85,12 @@ function onStatus(s: GameStatus) {
   const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
   lib.playing = s;
   if (s.stage === "failed") {
+    const platform = lib.games.find((g) => g.id === s.id)?.platform;
     lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
+    lib.noticeAction =
+      s.folder && platform
+        ? { for: lib.notice, label: "Open BIOS folder", run: () => void api.openBiosFolder(platform) }
+        : null;
     lib.playing = null;
   } else if (s.stage === "finished") {
     lib.playing = null;

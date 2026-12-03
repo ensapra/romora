@@ -29,11 +29,11 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Game info panel (description, rating, hours, last played, latest save) | ✅ | preview | Opened with Options / Triangle / Y / X |
 | Choose the way to play before a game downloads (recommended preselected); the game and that recomp or emulator download together | ✅ | preview | Choice is remembered per game and can be changed in the game's info ("Use") |
 | Play: launch the chosen (or best) recomp or emulator with the ROM | 🟡 | unit (args, executable pick, records), preview | Desktop: downloads anything missing, starts the program, waits for it to close. Needs a check on real hardware per emulator. Recomps without a ROM argument show where the ROM is the first time |
-| Play on Android: hand the game to the emulator app with an intent | 🟡 | — | Built (JNI, catalog `[builds.android]`), but no catalog entry has an Android launch section yet, and ROMs must live on shared storage for other apps to read them. Needs a device check |
+| Play on Android: hand the game to the emulator app with an intent | 🟡 | unit (intent) | Built (JNI, catalog `[builds.android]`). Azahar and Flycast have launch details; the ROM goes as a `content://` link, so it can stay in Romora's folders (see Emulator auto-setup). Needs a device check |
 | Play time and last played tracked per game on this device | ✅ | unit | Merged with RomM's numbers in the info panel (larger wins). Sessions under 10 s don't count. Not reported back to RomM yet |
 | Emulator save folders bridged to the game's save folder (`[[saves]]`) | 🟡 | unit | mGBA, melonDS (next to the ROM) and Snes9x on Windows so far. Others need their save folder pointed at `{saves}` (emulator auto-setup) |
 | Resume where you left off | ⬜ | — | |
-| Unpack 7z / tar downloads | ⬜ | — | Zip is done |
+| Unpack 7z / tar downloads | ✅ | unit | Zip, 7z, tar, .tar.gz and .tar.xz, pure Rust; entries outside the folder are refused |
 
 ## Layout
 
@@ -81,6 +81,20 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Favourites and votes without an account; own picks rank first | ✅ | unit, preview | Favourites and 👍 first, 👎 last. Signed in: votes uploaded, ★ synced via gist, starred repos count |
 | Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
 | GitHub sign-in to vote (device flow) | 🟡 | preview | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Community scores |
+
+## Emulator auto-setup
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Emulator settings written before each game, from catalog data (`[setup]`) | ✅ | unit | INI and TOML, edited in place. Folders Romora owns are rewritten every time; other defaults only when missing, so the player's changes stay ([catalog format](catalog-format.md)) |
+| Portable mode on Windows, own config folders on Linux | ✅ | unit | Windows: marker file next to the program. Linux: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `<emulators>/.profiles/<id>` |
+| BIOS check per console, with a clear message and an "Open BIOS folder" button | ✅ | unit, preview | Files go in `<emulators>/bios/<console>` |
+| Missing BIOS downloaded from RomM's firmware | 🟡 | unit (matching, checksum) | Needs the `firmware.read` scope: accounts signed in before this need to sign in again. Needs a check against a real RomM server |
+| Saves straight into the game's synced save folder | ✅ | unit | DuckStation and PCSX2 memory cards, mGBA battery saves |
+| Controller mapped and a menu combo (Back + Start) to quit | ✅ | — | DuckStation, PCSX2 (first controller as a DualShock). mGBA maps controllers itself |
+| Fullscreen and no first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
+| Set up so far | 🟡 | — | DuckStation, PCSX2, mGBA, PPSSPP (Windows, no save sync: its saves are folders), xemu (BIOS, flash and disk image; saves live on the disk image). Others start with their own defaults. Needs a check on real hardware |
+| Android: ROM handed to emulator apps as a `content://` link | 🟡 | unit (intent) | Romora's FileProvider shares only the one ROM, with read and write access, so ROMs can stay in Romora's folders. Azahar and Flycast have launch details. Needs a device check |
 
 ## Saves
 

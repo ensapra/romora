@@ -11,14 +11,20 @@ pub struct Placeholders {
     pub rom: PathBuf,
     pub saves: PathBuf,
     pub install: PathBuf,
+    /// Android: a `content://` link to the ROM that the emulator app is allowed to read.
+    pub rom_uri: Option<String>,
 }
 
 impl Placeholders {
     pub fn fill(&self, template: &str) -> String {
-        template
+        let filled = template
             .replace("{rom}", &self.rom.to_string_lossy())
             .replace("{saves}", &self.saves.to_string_lossy())
-            .replace("{install}", &self.install.to_string_lossy())
+            .replace("{install}", &self.install.to_string_lossy());
+        match &self.rom_uri {
+            Some(uri) => filled.replace("{rom_uri}", uri),
+            None => filled,
+        }
     }
 }
 
@@ -29,6 +35,8 @@ pub struct Command {
     pub args: Vec<String>,
     /// The program's own folder: many emulators look for their files relative to it.
     pub cwd: PathBuf,
+    /// Extra environment, e.g. the emulator's own config folders from auto-setup.
+    pub env: Vec<(String, String)>,
 }
 
 /// An Android intent that hands the game to another app.
@@ -53,7 +61,7 @@ pub fn args(build: &Build, kind: Kind, values: &Placeholders) -> Vec<String> {
 
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn intent(android: &AndroidLaunch, values: &Placeholders) -> Intent {
-    let data = android.data.as_deref().unwrap_or("{rom}");
+    let data = android.data.as_deref().unwrap_or("{rom_uri}");
     Intent {
         package: android.package.clone(),
         activity: android.activity.clone(),
@@ -171,7 +179,12 @@ mod tests {
     use super::*;
 
     fn values() -> Placeholders {
-        Placeholders { rom: "/g/n64/Zelda.z64".into(), saves: "/s/n64/Zelda".into(), install: "/e/x".into() }
+        Placeholders {
+            rom: "/g/n64/Zelda.z64".into(),
+            saves: "/s/n64/Zelda".into(),
+            install: "/e/x".into(),
+            rom_uri: Some("content://app.romora.fileprovider/roms/n64/Zelda.z64".into()),
+        }
     }
 
     #[test]
@@ -202,7 +215,8 @@ mod tests {
         assert_eq!(i.extras, [("ROM".to_string(), "/g/n64/Zelda.z64".to_string())]);
 
         let plain = AndroidLaunch { package: "org.ppsspp.ppsspp".into(), activity: None, action: None, data: None, extras: Default::default() };
-        assert_eq!(intent(&plain, &values()).data.as_deref(), Some("/g/n64/Zelda.z64"));
+        // Apps get a content:// link by default: they cannot read Romora's folders directly.
+        assert_eq!(intent(&plain, &values()).data.as_deref(), Some("content://app.romora.fileprovider/roms/n64/Zelda.z64"));
     }
 
     #[test]

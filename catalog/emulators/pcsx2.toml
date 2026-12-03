@@ -17,3 +17,72 @@ args = ["-batch", "-fullscreen", "--", "{rom}"]
 platform = "linux-x86_64"
 asset = '^pcsx2-v[\d.]+-linux-appimage-x64-Qt\.AppImage$'
 args = ["-batch", "-fullscreen", "--", "{rom}"]
+
+# A PlayStation 2 BIOS is required. PCSX2 recognises it by content, so any name works.
+[[bios]]
+system = "ps2"
+name = "a PlayStation 2 BIOS"
+files = ["*.bin", "*.rom0"]
+hint = "for example SCPH-70012.bin, dumped from your own console"
+
+[setup]
+format = "ini"
+portable = ["portable.txt"]
+
+[setup.config]
+windows-x86_64 = "{program_dir}/inis/PCSX2.ini"
+linux-x86_64 = "{config_home}/PCSX2/inis/PCSX2.ini"
+
+# Romora's folders: BIOS per console, and memory cards in the game's own save folder so
+# each game gets its own card and it syncs with RomM.
+[setup.always.Folders]
+Bios = "{bios}"
+MemoryCards = "{saves}"
+
+# PCSX2 resets a settings file without this version number.
+[setup.always.UI]
+SettingsVersion = 1
+
+[setup.defaults.UI]
+SetupWizardIncomplete = false
+StartFullscreen = true
+ConfirmShutdown = false
+
+[setup.defaults.MemoryCards]
+Slot1_Enable = true
+Slot1_Filename = "Mcd001.ps2"
+
+# Back + Start opens PCSX2's menu, where "Exit Game" returns to Romora.
+[setup.defaults.Hotkeys]
+OpenPauseMenu = "SDL-0/Back & SDL-0/Start"
+
+# First controller as a DualShock 2.
+[setup.defaults.Pad1]
+Type = "DualShock2"
+Up = "SDL-0/DPadUp"
+Down = "SDL-0/DPadDown"
+Left = "SDL-0/DPadLeft"
+Right = "SDL-0/DPadRight"
+Cross = "SDL-0/A"
+Circle = "SDL-0/B"
+Square = "SDL-0/X"
+Triangle = "SDL-0/Y"
+Select = "SDL-0/Back"
+Start = "SDL-0/Start"
+L1 = "SDL-0/LeftShoulder"
+R1 = "SDL-0/RightShoulder"
+L2 = "SDL-0/+LeftTrigger"
+R2 = "SDL-0/+RightTrigger"
+L3 = "SDL-0/LeftStick"
+R3 = "SDL-0/RightStick"
+LLeft = "SDL-0/-LeftX"
+LRight = "SDL-0/+LeftX"
+LUp = "SDL-0/-LeftY"
+LDown = "SDL-0/+LeftY"
+RLeft = "SDL-0/-RightX"
+RRight = "SDL-0/+RightX"
+RUp = "SDL-0/-RightY"
+RDown = "SDL-0/+RightY"
+Analog = "SDL-0/Guide"
+SmallMotor = "SDL-0/SmallMotor"
+LargeMotor = "SDL-0/LargeMotor"

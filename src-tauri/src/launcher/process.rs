@@ -19,6 +19,7 @@ pub fn run_and_wait(cmd: &spec::Command) -> Result<std::process::ExitStatus, Str
     }
     let mut child = std::process::Command::new(&cmd.program)
         .args(&cmd.args)
+        .envs(cmd.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&cmd.cwd)
         .stdin(std::process::Stdio::null())
         .spawn()
@@ -26,11 +27,13 @@ pub fn run_and_wait(cmd: &spec::Command) -> Result<std::process::ExitStatus, Str
     child.wait().map_err(|e| format!("Lost track of {name}: {e}"))
 }
 
-/// Hands the game to another Android app. Returns once Android accepted the intent; the
-/// session ends when Romora comes back to the front.
+/// Runs `f` with a JNI environment and the application context, turning a Java exception
+/// into an error.
 #[cfg(target_os = "android")]
-pub fn start_intent(intent: &spec::Intent) -> Result<(), String> {
-    use jni::objects::{JObject, JValue};
+fn with_android<T>(
+    f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> jni::errors::Result<T>,
+) -> Result<T, String> {
+    use jni::objects::JObject;
     use jni::JavaVM;
 
     let ctx = ndk_context::android_context();
@@ -39,8 +42,56 @@ pub fn start_intent(intent: &spec::Intent) -> Result<(), String> {
     let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
     let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
     let context = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let outcome = f(&mut env, &context);
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_describe();
+        let _ = env.exception_clear();
+        return Err("Android refused the request".into());
+    }
+    outcome.map_err(|e| e.to_string())
+}
 
-    let outcome = (|| -> jni::errors::Result<()> {
+/// A `content://` link to a file through Romora's FileProvider, which the app the game is
+/// handed to may read for as long as it runs. Emulator apps cannot open Romora's own
+/// folders directly. See `scripts/android-setup.mjs` for the folders it may share.
+#[cfg(target_os = "android")]
+pub fn content_uri(path: &std::path::Path) -> Result<String, String> {
+    use jni::objects::{JClass, JObject, JString, JValue};
+
+    with_android(|env, context| {
+        let package = env.call_method(context, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
+        let package: String = env.get_string(&JString::from(package))?.into();
+        let authority = env.new_string(format!("{package}.fileprovider"))?;
+        let text = env.new_string(path.to_string_lossy())?;
+        let file = env.new_object("java/io/File", "(Ljava/lang/String;)V", &[JValue::from(&text)])?;
+        // App classes are not visible to a native thread's default class loader.
+        let loader = env.call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+        let name = env.new_string("androidx.core.content.FileProvider")?;
+        let class = env
+            .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::from(&name)])?
+            .l()?;
+        let class = JClass::from(class);
+        let uri = env
+            .call_static_method(
+                &class,
+                "getUriForFile",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+                &[JValue::from(context), JValue::from(&authority), JValue::from(&file)],
+            )?
+            .l()?;
+        let text: JObject = env.call_method(&uri, "toString", "()Ljava/lang/String;", &[])?.l()?;
+        Ok(env.get_string(&JString::from(text))?.into())
+    })
+    .map_err(|e| format!("Could not share {} with the emulator: {e}", path.display()))
+}
+
+/// Hands the game to another Android app. Returns once Android accepted the intent; the
+/// session ends when Romora comes back to the front.
+#[cfg(target_os = "android")]
+pub fn start_intent(intent: &spec::Intent) -> Result<(), String> {
+    use jni::objects::JValue;
+
+    with_android(|env, context| {
         let action = env.new_string(&intent.action)?;
         let i = env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[JValue::from(&action)])?;
         if let Some(data) = &intent.data {
@@ -75,16 +126,13 @@ pub fn start_intent(intent: &spec::Intent) -> Result<(), String> {
                 &[JValue::from(&k), JValue::from(&v)],
             )?;
         }
-        // FLAG_ACTIVITY_NEW_TASK (needed from the application context) and
-        // FLAG_GRANT_READ_URI_PERMISSION for content:// ROMs.
-        env.call_method(&i, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(0x1000_0000 | 0x0000_0001)])?;
-        env.call_method(&context, "startActivity", "(Landroid/content/Intent;)V", &[JValue::from(&i)])?;
+        // NEW_TASK (needed from the application context), CLEAR_TASK (start the game fresh
+        // rather than resume the emulator's last screen), and read and write access to the
+        // content:// link, so the emulator can open the ROM and keep its saves beside it.
+        const FLAGS: i32 = 0x1000_0000 | 0x0000_8000 | 0x0000_0001 | 0x0000_0002;
+        env.call_method(&i, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(FLAGS)])?;
+        env.call_method(context, "startActivity", "(Landroid/content/Intent;)V", &[JValue::from(&i)])?;
         Ok(())
-    })();
-
-    if env.exception_check().unwrap_or(false) {
-        let _ = env.exception_clear();
-        return Err(format!("Android could not open {}. Is it installed?", intent.package));
-    }
-    outcome.map_err(|e| format!("Could not start {}: {e}", intent.package))
+    })
+    .map_err(|_| format!("Android could not open {}. Is it installed?", intent.package))
 }

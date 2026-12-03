@@ -369,14 +369,30 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "running_game":
       return running as T;
+    case "open_bios_folder":
+      return undefined as T;
     case "play_game": {
       const g = games.find((x) => x.id === args.id)!;
       const opts = playOptions(g.platform, g.name);
       const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];
       if (!using) throw `Nothing in the catalog plays ${g.platform} games on this device yet`;
-      running = g.id;
       const status = (stage: string, extra: object = {}) =>
         emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
+      // The preview has no PlayStation BIOS, so those games show the setup prompt.
+      if (using.id === "duckstation") {
+        status("preparing");
+        setTimeout(
+          () =>
+            status("failed", {
+              message:
+                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/emulators/bios/psx or add it to your RomM server's firmware, then press Play again.",
+              folder: "~/Romora/emulators/bios/psx",
+            }),
+          500,
+        );
+        return undefined as T;
+      }
+      running = g.id;
       status("preparing");
       setTimeout(() => status("syncing"), 600);
       setTimeout(() => status("running"), 1200);

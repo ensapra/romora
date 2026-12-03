@@ -144,7 +144,22 @@
   {#if lib.notice}
     <div class="notice">
       <span>{lib.notice}</span>
-      <button class="btn ghost" onclick={() => (lib.notice = "")}>Dismiss</button>
+      {#if lib.noticeAction?.for === lib.notice}
+        <button class="btn ghost" onclick={() => lib.noticeAction?.run()}>{lib.noticeAction?.label}</button>
+      {/if}
+      <button class="btn ghost" onclick={() => ((lib.notice = ""), (lib.noticeAction = null))}>Dismiss</button>
+    </div>
+  {/if}
+
+  {#if lib.playing}
+    {@const g = lib.games.find((x) => x.id === lib.playing?.id)}
+    <div class="playing" role="status">
+      <span class="pulse" aria-hidden="true"></span>
+      <span>
+        {#if lib.playing.stage === "preparing"}Getting {g?.name ?? "the game"} ready{lib.playing.with ? ` with ${lib.playing.with}` : ""}…
+        {:else if lib.playing.stage === "syncing"}Syncing saves for {g?.name ?? "the game"}…
+        {:else}Playing {g?.name ?? "a game"}{lib.playing.with ? ` with ${lib.playing.with}` : ""}. Saves sync when it closes.{/if}
+      </span>
     </div>
   {/if}
 

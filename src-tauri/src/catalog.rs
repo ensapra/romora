@@ -1,5 +1,7 @@
 //! Recomp and emulator manifests from `catalog/`. See `docs/catalog-format.md`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,7 +59,54 @@ pub struct AndroidLaunch {
     pub data: Option<String>,
     /// String extras, with the same `{rom}` and `{saves}` placeholders.
     #[serde(default)]
-    pub extras: std::collections::BTreeMap<String, String>,
+    pub extras: BTreeMap<String, String>,
+}
+
+/// The format of an emulator's config file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConfigFormat {
+    Ini,
+    Toml,
+}
+
+/// How Romora sets an emulator up before a game, so it runs without fiddling: BIOS folder,
+/// save folder, controller, fullscreen. See `docs/catalog-format.md`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Setup {
+    pub format: ConfigFormat,
+    /// Config file per platform id. Platforms left out are not set up.
+    pub config: BTreeMap<String, String>,
+    /// Empty files created next to the program to turn on portable mode, when the config
+    /// file lives there (`{program_dir}/...`).
+    #[serde(default)]
+    pub portable: Vec<String>,
+    /// Written before every game: folders Romora owns.
+    #[serde(default)]
+    pub always: toml::Table,
+    /// Written only when missing, so the player's own changes stay.
+    #[serde(default)]
+    pub defaults: toml::Table,
+}
+
+/// A BIOS or firmware file an emulator needs for a console.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Bios {
+    /// RomM platform slug of the console.
+    pub system: String,
+    /// What to call it when it is missing, e.g. "a PlayStation BIOS".
+    pub name: String,
+    /// Lets setup values point at the file with `{bios.<id>}`.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// File name patterns (`*` = anything, case ignored). Any one match is enough.
+    pub files: Vec<String>,
+    /// Games start without it.
+    #[serde(default)]
+    pub optional: bool,
+    /// Shown instead of the patterns, e.g. "scph5501.bin for US games".
+    #[serde(default)]
+    pub hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,6 +148,12 @@ pub struct Manifest {
     /// Emulators: RomM platform slugs this emulator runs.
     #[serde(default)]
     pub systems: Vec<String>,
+    /// Emulators: settings Romora writes before a game starts.
+    #[serde(default)]
+    pub setup: Option<Setup>,
+    /// BIOS and firmware files needed per console.
+    #[serde(default)]
+    pub bios: Vec<Bios>,
 }
 
 impl Manifest {
@@ -114,9 +169,10 @@ impl Manifest {
                 .id
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-        if !id_ok {
+        if !id_ok || self.id == "bios" {
             return Err(format!("invalid id `{}`: use lowercase letters, digits and `-`", self.id));
         }
+        crate::autosetup::validate(self).map_err(|e| format!("{}: {e}", self.id))?;
         if !self.source.github.contains('/') {
             return Err(format!("{}: source.github must be `owner/repo`", self.id));
         }
