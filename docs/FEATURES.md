@@ -9,10 +9,13 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | preview | Saves can sync with RomM even when games come from a folder (separate RomM sign-in). Matching folder games to RomM entries for save sync comes with the folder-source work |
+| Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | preview | Saves can sync with RomM even when games come from a folder (separate RomM sign-in); folder games are matched to their RomM entry by console and file name, then title |
 | RomM address check (server probe) | ✅ | unit (URL normalising) | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | — | Falls back if extra scopes are refused |
-| Local folder: scan `<root>/<console>/<file>` | ✅ | unit | Desktop only; Android picker ⬜ |
+| Games folder in RomM's layout: `roms/<console>/`, `<console>/roms/`, or a folder per console | ✅ | unit | Console folders use RomM slugs or Batocera / RetroBat / ES-DE names (`megadrive`, `gc`, `Nintendo 64`), mapped with RomM's own tables (`scripts/sync-platforms.mjs`). `bios/` is skipped. Desktop only; Android picker ⬜ |
+| Multi-file games (a folder per game, as in RomM) | ✅ | unit | Launches the `.m3u`, else `.cue`/`.gdi`/`.chd`..., else the first file. Sub-folders such as `dlc`, `patch`, `manual` are left alone |
+| Games folder is only read | ✅ | unit | Scanning, covers and play never rename, move, delete or add files in it. Emulators that keep saves next to the ROM (mGBA, melonDS) are the one exception, and only write their own save files |
+| Folder game names without tags ("Super Mario World (USA) [!]" shows as "Super Mario World") and console display names | ✅ | unit | |
 | Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | ✅ | unit (config round trip), preview | Defaults under app data; chosen in the RomM welcome step, changeable in Settings › Storage. Android shows the defaults; picking folders there is ⬜ |
 | Changing a folder never deletes or replaces anything already there | ✅ | unit (merge, clash kept, checked copy, overlay, nesting) | Settings asks "Move files" or "Just switch". Moving merges into the new folder; a file that already exists there stays as it is and the old one stays put (listed). Across drives each file is copied and size-checked before the original goes. Setup uses chosen folders as they are |
 | Change library / sign out from Settings | ✅ | preview | |
@@ -22,7 +25,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Load games from RomM (paged) | ✅ | — | |
-| Artwork from RomM only, cached | ✅ | — | |
+| Artwork from RomM, cached | ✅ | — | |
+| Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
+| Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: Settings › Library › "Find artwork online". Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
 | Async downloads with circular progress on the card | ✅ | preview | Cancel supported |
 | Not-downloaded games greyed out | ✅ | preview | |
 | Remove local copy | ✅ | unit (path sanitising) | |
@@ -87,6 +92,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Two-way sync with RomM (game saves only, matched by file name) | ✅ | unit (fake RomM) | Needs a check against a real RomM server. Saves live in `<saves>/<console>/<game>/`; files directly in that folder sync |
+| Saves for folder games: kept in `<saves>/<console>/<game>/` on this device, or synced with RomM when the game is also on RomM | ✅ | unit (matching, folder names) | Same folder shape as RomM games, so a folder game and its RomM copy share saves |
+| Emulators and recomps matched to games across console names (`psx` = `ps`, `genesis` = `genesis-slash-megadrive`) | ✅ | unit | Older RomM servers use the old slugs |
 | Sync runs automatically before a game starts and when it closes | ✅ | — | The launcher calls `saves::sync_game` both times. Manual "Sync now" works |
 | Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
 | Backup before any save is replaced (last 5 per file) | ✅ | unit | Kept in `<saves>/.romora/backups/`, moves with the saves folder |

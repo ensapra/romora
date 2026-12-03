@@ -74,6 +74,7 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
 }));
 
 let conflictPolicy = "keep_newest";
+let folderArtwork = false;
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
@@ -256,6 +257,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { conflict_policy: conflictPolicy, backups_per_file: 5 } as T;
     case "set_conflict_policy":
       conflictPolicy = args.policy;
+      return undefined as T;
+    case "folder_artwork":
+      return folderArtwork as T;
+    case "set_folder_artwork":
+      folderArtwork = args.on;
       return undefined as T;
     case "list_save_backups":
       return backups as T;
