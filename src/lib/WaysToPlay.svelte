@@ -1,0 +1,181 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { api, type Game, type PlayOption, type Vote } from "./api";
+  import { github, loadGithub } from "./github.svelte";
+  import GithubAccount from "./GithubAccount.svelte";
+
+  let { game }: { game: Game } = $props();
+
+  let options = $state<PlayOption[] | null>(null);
+  let votes = $state<Record<string, Vote>>({});
+  let busy = $state("");
+  let error = $state("");
+  let askSignIn = $state(false);
+
+  onMount(() => {
+    api
+      .playOptions(game.platform, game.name)
+      .then((o) => (options = o))
+      .catch((e) => (error = String(e)));
+    if (!github.loaded) loadGithub();
+  });
+
+  // Load the player's own votes once signed in and the options are known.
+  $effect(() => {
+    if (github.login && options?.length) {
+      askSignIn = false;
+      api
+        .myVotes(game.platform, game.name, options.map((o) => o.id))
+        .then((v) => (votes = v))
+        .catch(() => {});
+    }
+  });
+
+  function score(o: PlayOption) {
+    if (!o.score.votes) return "No votes yet";
+    const pct = Math.round((o.score.average / 5) * 100);
+    return `${pct}% liked · ${o.score.votes} ${o.score.votes === 1 ? "vote" : "votes"}`;
+  }
+
+  async function cast(o: PlayOption, v: "up" | "down") {
+    if (!github.login) {
+      askSignIn = true;
+      return;
+    }
+    const next: Vote = votes[o.id] === v ? "none" : v;
+    const before = votes[o.id] ?? "none";
+    busy = o.id;
+    error = "";
+    votes[o.id] = next;
+    try {
+      await api.vote(game.platform, game.name, o.id, next);
+    } catch (e) {
+      votes[o.id] = before;
+      error = String(e);
+    } finally {
+      busy = "";
+    }
+  }
+</script>
+
+{#if options && options.length}
+  <section class="ways" aria-label="Ways to play">
+    <h3>Ways to play</h3>
+    <ul>
+      {#each options as o (o.id)}
+        <li>
+          <div class="name">
+            <strong>{o.name}</strong>
+            <span class="muted">
+              {o.kind === "recomp" ? "Recomp" : "Emulator"}{#if o.recommended}{" · "}<em>Recommended</em>{/if}
+            </span>
+            <span class="muted score">{score(o)}</span>
+          </div>
+          {#if github.available}
+            <div class="thumbs">
+              <button
+                class="thumb"
+                aria-label="Plays well"
+                aria-pressed={votes[o.id] === "up"}
+                class:on={votes[o.id] === "up"}
+                disabled={busy === o.id}
+                onclick={() => cast(o, "up")}>👍</button
+              >
+              <button
+                class="thumb"
+                aria-label="Plays badly"
+                aria-pressed={votes[o.id] === "down"}
+                class:on={votes[o.id] === "down"}
+                disabled={busy === o.id}
+                onclick={() => cast(o, "down")}>👎</button
+              >
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#if askSignIn && !github.login}
+      <GithubAccount />
+    {/if}
+    {#if error}<p class="error small">{error}</p>{/if}
+    {#if github.login}
+      <p class="muted small">Your vote counts within the hour.</p>
+    {/if}
+  </section>
+{:else if error}
+  <p class="error small">{error}</p>
+{/if}
+
+<style>
+  .ways {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  h3 {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    font-size: 0.85rem;
+  }
+  .name strong {
+    font-size: 0.95rem;
+  }
+  em {
+    font-style: normal;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .thumbs {
+    display: flex;
+    gap: 6px;
+  }
+  .thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 1.05rem;
+    filter: grayscale(1);
+    opacity: 0.7;
+  }
+  .thumb.on {
+    filter: none;
+    opacity: 1;
+    border-color: var(--accent);
+  }
+  .thumb:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .small {
+    font-size: 0.85rem;
+    margin: 0;
+  }
+</style>

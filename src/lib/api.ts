@@ -91,6 +91,13 @@ export type Storage = { roms: number; apps: number; covers: number; free: number
 export type Installed = { id: string; version: string; file: string; path: string };
 export type Download = { version: string; file: string; url: string; size: number };
 
+export type Score = { average: number; votes: number };
+export type PlayOption = { id: string; name: string; kind: "recomp" | "emulator"; score: Score; recommended: boolean };
+export type Vote = "up" | "down" | "none";
+export type GithubAccount = { voting_available: boolean; login: string | null };
+export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
+export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
+
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
 export type Progress = { id: string; received: number; total: number };
@@ -131,12 +138,30 @@ export const api = {
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   deleteLocal: (id: string) => call<void>("delete_local", { id }),
+  playOptions: (platform: string, title: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null }),
+  githubAccount: () => call<GithubAccount>("github_account"),
+  githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),
+  githubSignInPoll: (deviceCode: string) => call<SignIn>("github_sign_in_poll", { deviceCode }),
+  githubSignOut: () => call<void>("github_sign_out"),
+  myVotes: (platform: string, title: string, ids: string[]) =>
+    call<Record<string, Vote>>("my_votes", { platform, title, ids }),
+  vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */
 export function imageSrc(path: string | null): string | null {
   if (!path) return null;
   return inApp ? convertFileSrc(path) : path;
+}
+
+/** Opens a link in the system browser. */
+export async function openUrl(url: string): Promise<void> {
+  if (!inApp) {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl(url);
 }
 
 export async function pickFolder(title = "Choose your games folder"): Promise<string | null> {

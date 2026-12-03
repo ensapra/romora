@@ -126,6 +126,32 @@ const storeItems: StoreItem[] = [
 ];
 
 let picks = 0;
+// Community scores and GitHub voting, kept in memory for the preview.
+let githubLogin: string | null = null;
+let signInPolls = 0;
+const votes = new Map<string, "up" | "down" | "none">();
+const sampleScores: Record<string, { average: number; votes: number }> = {
+  zelda64recomp: { average: 4.8, votes: 212 },
+  shipwright: { average: 4.7, votes: 388 },
+  ares: { average: 3.6, votes: 41 },
+  duckstation: { average: 4.6, votes: 150 },
+  mgba: { average: 4.5, votes: 96 },
+};
+
+function playOptions(platform: string, title: string) {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const found = storeItems.filter((i) =>
+    i.kind === "emulator" ? i.systems.includes(platform) : i.games.some((g) => g.platform === platform && norm(g.title) === norm(title)),
+  );
+  const weighted = (id: string) => {
+    const s = sampleScores[id] ?? { average: 0, votes: 0 };
+    return (s.average * s.votes + 15) / (s.votes + 5);
+  };
+  return found
+    .sort((a, b) => weighted(b.id) - weighted(a.id))
+    .map((i, n) => ({ id: i.id, name: i.name, kind: i.kind, score: sampleScores[i.id] ?? { average: 0, votes: 0 }, recommended: n === 0 }));
+}
+
 export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
@@ -302,6 +328,27 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "delete_local":
       games.find((g) => g.id === args.id)!.downloaded = false;
+      return undefined as T;
+    case "play_options":
+      return playOptions(args.platform, args.title) as T;
+    case "github_account":
+      return { voting_available: true, login: githubLogin } as T;
+    case "github_sign_in_start":
+      signInPolls = 0;
+      return { device_code: "mock", user_code: "R0M0-RA42", verification_uri: "https://github.com/login/device", interval: 2, expires_in: 900 } as T;
+    case "github_sign_in_poll":
+      if (++signInPolls < 3) return { status: "pending", interval: null } as T;
+      githubLogin = "preview-player";
+      return { status: "done", login: githubLogin } as T;
+    case "github_sign_out":
+      githubLogin = null;
+      votes.clear();
+      return undefined as T;
+    case "my_votes":
+      return Object.fromEntries(args.ids.map((id: string) => [id, votes.get(`${args.title}:${id}`) ?? "none"])) as T;
+    case "vote":
+      if (!githubLogin) throw "Sign in with GitHub to vote";
+      votes.set(`${args.title}:${args.id}`, args.vote);
       return undefined as T;
     default:
       throw `Preview has no mock for ${cmd}`;
