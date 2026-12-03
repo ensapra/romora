@@ -104,18 +104,25 @@ fn local_files(dir: &Path) -> BTreeMap<String, PathBuf> {
         .collect()
 }
 
-/// The newest RomM save for each file name.
+/// The newest RomM save for each file name, keyed by the name it gets on this device, so a
+/// remote name with characters the disk can't hold still pairs with its local file.
 fn newest_by_name(remote: Vec<RemoteSave>) -> BTreeMap<String, RemoteSave> {
     let mut out: BTreeMap<String, RemoteSave> = BTreeMap::new();
     for s in remote {
-        let newer = out.get(&s.file_name).is_none_or(|old| {
+        let name = sanitize(&s.file_name);
+        let newer = out.get(&name).is_none_or(|old| {
             romm::parse_time(&s.updated_at).unwrap_or(0) > romm::parse_time(&old.updated_at).unwrap_or(0)
         });
         if newer {
-            out.insert(s.file_name.clone(), s);
+            out.insert(name, s);
         }
     }
     out
+}
+
+/// True while a save sync is running, so the saves folder is not moved under it.
+pub fn syncing() -> bool {
+    SYNC_LOCK.try_lock().is_err()
 }
 
 // ---------- Backups ----------
@@ -335,6 +342,9 @@ pub async fn sync_rom(
 
 async fn sync_games(lib: &Library, roms: Vec<Rom>, overrides: HashMap<String, ConflictPolicy>) -> Result<Report, String> {
     let _guard = SYNC_LOCK.lock().await;
+    if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("A storage folder is being moved. Saves will sync when it is done.".into());
+    }
     let remote = Romm(lib.romm_auth().await?);
     let root = lib.folder(Place::Saves);
     let policy = lib.settings().conflict_policy;
@@ -507,6 +517,9 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
     let file = parts.next().ok_or("Unknown backup")?.to_string();
     {
         let _guard = SYNC_LOCK.lock().await;
+        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("A storage folder is being moved. Try again when it is done.".into());
+        }
         let target = game_dir(&root, &rom).join(&file);
         if let Ok(current) = std::fs::read(&target) {
             if current != bytes {
@@ -761,5 +774,7 @@ mod tests {
         };
         let m = newest_by_name(vec![mk(1, "2026-01-02T00:00:00Z"), mk(2, "2026-01-03T00:00:00Z"), mk(3, "2026-01-01T00:00:00Z")]);
         assert_eq!(m["a.srm"].id, 2);
+        let odd = newest_by_name(vec![RemoteSave { file_name: "a:b.srm".into(), ..mk(4, "2026-01-01T00:00:00Z") }]);
+        assert!(odd.contains_key("a_b.srm"), "remote names pair with the sanitised local name");
     }
 }
