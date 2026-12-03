@@ -1,3 +1,4 @@
+mod achievements;
 mod apps;
 mod archive;
 mod autosetup;
@@ -52,6 +53,7 @@ pub fn run() {
             app.manage(scores::Scores::new(app.handle()));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
+            app.manage(achievements::Achievements::new(app.handle()));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -82,6 +84,7 @@ pub fn run() {
             library::list_games,
             library::game_cover,
             library::game_details,
+            library::cached_game_details,
             library::folder_artwork,
             library::set_folder_artwork,
             library::list_saves,
@@ -119,6 +122,10 @@ pub fn run() {
             launcher::open_bios_folder,
             gist::settings_sync_pull,
             gist::settings_sync_push,
+            achievements::ra_account,
+            achievements::ra_sign_in,
+            achievements::ra_sign_out,
+            achievements::ra_game_progress,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

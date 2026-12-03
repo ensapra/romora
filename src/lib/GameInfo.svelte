@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  import type { Details as Known } from "./api";
+  /** Details already fetched this session, so reopening a panel is instant. */
+  const detailsSeen = new Map<string, Known>();
+</script>
+
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Details, type Game } from "./api";
@@ -5,6 +11,7 @@
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import GameAchievements from "./GameAchievements.svelte";
 
   let {
     game,
@@ -33,7 +40,19 @@
   let expanded = $state(false);
 
   onMount(() => {
-    api.gameDetails(game.id).then((d) => (details = d)).catch((e) => (error = String(e)));
+    // Show what was fetched before at once, then refresh it.
+    const known = detailsSeen.get(game.id);
+    if (known) details = known;
+    else api.cachedGameDetails(game.id).then((d) => d && !details && (details = d)).catch(() => {});
+    api
+      .gameDetails(game.id)
+      .then((d) => {
+        details = d;
+        detailsSeen.set(game.id, d);
+      })
+      .catch((e) => {
+        if (!details) error = String(e);
+      });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
@@ -107,6 +126,8 @@
         <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
       </dl>
     {/if}
+
+    <GameAchievements gameId={game.id} />
 
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => (choice = id)).catch((e) => (error = String(e)))} />
 

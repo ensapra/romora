@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kindLabel } from "./ports";
   // Asked before a game downloads: which recomp or emulator to set up with it.
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
@@ -7,7 +8,7 @@
   import HintBar from "./HintBar.svelte";
   import { lib } from "./state.svelte";
 
-  let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null) => void; onClose: () => void } =
+  let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null, name: string | null) => void; onClose: () => void } =
     $props();
 
   let options = $state<PlayOption[] | null>(null);
@@ -48,7 +49,7 @@
 
   function pick(id: string) {
     // Selecting the option that is already selected confirms it (one press on a controller).
-    if (chosen === id) onConfirm(id);
+    if (chosen === id) onConfirm(id, options?.find((o) => o.id === id)?.name ?? null);
     else chosen = id;
   }
 </script>
@@ -78,7 +79,7 @@
             <span class="name">
               <strong>{o.name}</strong>
               <span class="muted">
-                {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
+                {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
               </span>
             </span>
             <span class="muted score">{score(o)}</span>
@@ -89,7 +90,7 @@
   {/if}
 
   <div class="actions">
-    <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen)}>
+    <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen, options?.find((o) => o.id === chosen)?.name ?? null)}>
       {chosen && !installed(chosen) ? "Download both" : "Download"}
     </button>
     <button class="btn ghost" onclick={onClose}>Cancel</button>

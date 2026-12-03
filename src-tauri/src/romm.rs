@@ -170,6 +170,16 @@ pub struct Rom {
     /// SHA-1 of the ROM file, lowercase hex, when RomM has hashed it.
     #[serde(default)]
     pub sha1_hash: Option<String>,
+    /// RetroAchievements game id, when RomM matched the game there (RomM 4.0 and later).
+    #[serde(default)]
+    pub ra_id: Option<i64>,
+}
+
+impl Rom {
+    /// The RetroAchievements game id RomM matched, if any.
+    pub fn ra_id(&self) -> Option<u64> {
+        self.ra_id.filter(|&id| id > 0).map(|id| id as u64)
+    }
 }
 
 #[derive(Deserialize)]
@@ -266,7 +276,7 @@ pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>,
     Ok(bytes.to_vec())
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Clone, Serialize, serde::Deserialize)]
 pub struct Details {
     pub summary: Option<String>,
     /// 0 to 10.
@@ -500,6 +510,7 @@ mod tests {
             path_cover_large: None,
             has_multiple_files: false,
             sha1_hash: None,
+            ra_id: None,
         };
         assert_eq!(content_path(&rom), "/api/roms/7/content/Zelda%20%28USA%29%20%5B%21%5D.z64");
     }

@@ -7,6 +7,7 @@
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
+  import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
   import SyncSettings from "./SyncSettings.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
@@ -97,6 +98,7 @@
       { id: "library", label: "Library" },
       { id: "saves", label: "Saves" },
       { id: "github", label: "GitHub" },
+      { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
       { id: "about", label: "About" },
     ],
@@ -260,7 +262,7 @@
       {#if setup.source === "romm"}
     <section>
       <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} places={["roms", "emulators", "recomps"]} />
+      <FolderList canPick={setup.can_pick_folder} places={["roms", "recomps", "emulators"]} />
     
     </section>
       {/if}
@@ -302,6 +304,11 @@
     <SyncSettings />
   
     </section>
+    {:else if page === "achievements"}
+    <section>
+      <h3>RetroAchievements</h3>
+      <RetroAchievementsAccount />
+    </section>
     {:else if page === "updates"}
     <section>
       <h3>Updates</h3>
@@ -342,7 +349,7 @@
     <section>
       <div class="about">
         <Logo full class="about-logo" />
-        <p class="muted">A lightweight, controller-first launcher for your games, recomps and emulators.</p>
+        <p class="muted">A lightweight, controller-first launcher for your games, PC ports and emulators.</p>
       </div>
       <div class="row"><span>Version</span><span class="muted">{version}</span></div>
       <div class="row"><span>License</span><span class="muted">MIT</span></div>

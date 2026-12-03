@@ -16,7 +16,62 @@ export const lib = $state({
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
   playing: null as GameStatus | null,
+  /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
+  installs: {} as Record<string, Install>,
 });
+
+export type Install = {
+  /** The recomp or emulator downloaded with the game, if it was missing. */
+  app: string | null;
+  appName: string | null;
+  romDone: boolean;
+  appDone: boolean;
+  /** 0..1 for the green step when it was not seen filling (the program was already installed,
+   * or finished downloading while the game still was), so every install shows all three steps. */
+  have: number;
+  /** 0..1 through the last step, setting the program up. */
+  setup: number;
+};
+
+/** Where a game's install stands, for the colour fill on its cover. */
+export type Stage = { step: 0 | 1 | 2; label: string; red: number; green: number; blue: number; pct: number | null };
+
+export function installStage(id: string): Stage | null {
+  const i = lib.installs[id];
+  const rom = lib.progress[id];
+  if (!i) return rom === undefined ? null : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
+  const red = i.romDone ? 1 : (rom ?? 0);
+  if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
+  const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
+  if (i.appDone && i.have < 1)
+    return { step: 1, label: i.appName ? `${i.app ? "Got" : "Using"} ${i.appName}` : "Emulator ready", red, green: i.have, blue: 0, pct: null };
+  const green = i.appDone ? 1 : (app ?? 0);
+  if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
+  return { step: 2, label: "Setting up", red, green, blue: i.setup, pct: null };
+}
+
+/** Runs the last step once the game and its program are both here, then shows it as ready. */
+function advance(id: string) {
+  const i = lib.installs[id];
+  if (!i || !i.romDone || !i.appDone || i.setup > 0 || (i.have > 0 && i.have < 1)) return;
+  const start = performance.now();
+  const greenFor = i.have >= 1 ? 0 : 800;
+  // Settings are written again before every launch; this step shows it is ready for that.
+  const tick = (now: number) => {
+    const cur = lib.installs[id];
+    if (!cur) return;
+    const t = now - start;
+    cur.have = greenFor ? Math.min(1, t / greenFor) : 1;
+    cur.setup = Math.max(0, Math.min(1, (t - greenFor) / 1100));
+    if (cur.setup < 1) requestAnimationFrame(tick);
+    else
+      setTimeout(() => {
+        delete lib.installs[id];
+        patch(id, { downloaded: true });
+      }, 450);
+  };
+  requestAnimationFrame(tick);
+}
 
 export async function loadGames(refresh = false) {
   lib.loading = true;
@@ -54,14 +109,26 @@ export function askDownload(g: Game) {
 }
 
 /** Downloads the game and installs the chosen way to play it, in the background. */
-export async function prepareGame(g: Game, option: string | null) {
+export async function prepareGame(g: Game, option: string | null, optionName: string | null = null) {
   lib.picking = null;
+  const needApp = !!option && !lib.apps.some((a) => a.id === option);
   if (!g.downloaded) lib.progress[g.id] = 0;
-  if (option && !lib.apps.some((a) => a.id === option)) lib.progress[`app:${option}`] = 0;
+  if (needApp) lib.progress[`app:${option}`] = 0;
+  lib.installs[g.id] = {
+    app: needApp ? option : null,
+    appName: optionName,
+    romDone: g.downloaded,
+    appDone: !needApp,
+    have: 0,
+    setup: 0,
+  };
+  // The green step still plays when the program is already installed, so every install shows all three.
+  if (g.downloaded && !needApp) advance(g.id);
   try {
     await api.prepareGame(g.id, option);
   } catch (e) {
     delete lib.progress[g.id];
+    delete lib.installs[g.id];
     if (option) delete lib.progress[`app:${option}`];
     lib.notice = `Could not download ${g.name}: ${e}`;
   }
@@ -140,9 +207,27 @@ export function listen() {
     delete lib.progress[f.id];
     if (f.error) {
       lib.notice = `Download failed: ${f.error}`;
-    } else if (!f.cancelled) {
-      if (f.id.startsWith("app:")) loadApps();
-      else patch(f.id, { downloaded: true });
+    }
+    if (f.error || f.cancelled) {
+      // A failed or cancelled part stops the whole install it belonged to.
+      for (const [id, i] of Object.entries(lib.installs))
+        if (id === f.id || (i.app && `app:${i.app}` === f.id)) delete lib.installs[id];
+      return;
+    }
+    if (f.id.startsWith("app:")) {
+      loadApps();
+      for (const [id, i] of Object.entries(lib.installs))
+        if (i.app && `app:${i.app}` === f.id) {
+          i.appDone = true;
+          // Seen filling only if the game was already done.
+          i.have = i.romDone ? 1 : 0;
+          advance(id);
+        }
+    } else if (lib.installs[f.id]) {
+      lib.installs[f.id].romDone = true;
+      advance(f.id);
+    } else {
+      patch(f.id, { downloaded: true });
     }
   });
 }

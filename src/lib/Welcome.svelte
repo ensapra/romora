@@ -10,7 +10,7 @@
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
   // 1. Games: a RomM server or a folder.  2. Saves: a folder, or synced with RomM.
-  // 3. Emulators and recomps folders (computers only).
+  // 3. Ports and emulators folders (computers only).
   type Step = "games" | "romm-address" | "romm-signin" | "games-folder" | "local-folder" | "saves" | "apps";
   let step = $state<Step>("games");
   let history = $state<Step[]>([]);
@@ -31,7 +31,7 @@
   let folder = $state<string | null>(null);
   let scan = $state<FolderScan | null>(null);
 
-  const stages = $derived(["Games", "Saves", ...(canPickFolder ? ["Emulators and recomps"] : [])]);
+  const stages = $derived(["Games", "Saves", ...(canPickFolder ? ["Ports and emulators"] : [])]);
   const stage = $derived(
     step === "saves" || (purpose === "saves" && step.startsWith("romm")) ? 1 : step === "apps" ? 2 : 0,
   );
@@ -249,12 +249,12 @@
     {/if}
 
     {#if step === "apps"}
-      <h1>Emulators and recomps</h1>
+      <h1>Ports and emulators</h1>
       <p class="muted">
         Where Romora installs them. Pick folders you already use if you like: Romora only adds its own folders and never
         replaces or deletes anything that's there.
       </p>
-      <FolderList canPick={canPickFolder} places={["emulators", "recomps"]} ask={false} />
+      <FolderList canPick={canPickFolder} places={["recomps", "emulators"]} ask={false} />
       <div class="actions">
         <button class="btn ghost" onclick={back}>Back</button>
         <button class="btn primary" onclick={onDone}>Finish</button>
