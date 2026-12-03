@@ -42,6 +42,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Saves tab: latest save, backups summary | 🟡 | preview | Reads RomM saves; backups need save sync |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
 | Tab switch animation | ✅ | preview | |
+| Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |

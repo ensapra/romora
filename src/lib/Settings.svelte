@@ -226,7 +226,7 @@
   .sheet {
     z-index: 11;
     position: fixed;
-    top: 0;
+    top: var(--titlebar, 0px);
     right: 0;
     bottom: 0;
     width: min(420px, 100%);

@@ -108,7 +108,7 @@
 </script>
 
 <div class="shell">
-  <header>
+  <header data-tauri-drag-region>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
         class="indicator"
@@ -186,7 +186,7 @@
   .shell {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 20px 28px 40px;
+    padding: 8px 28px 40px;
   }
   header {
     display: grid;

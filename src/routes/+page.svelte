@@ -3,6 +3,7 @@
   import { api, inApp, type SetupState } from "$lib/api";
   import { download, isAndroid, restart, startUpdateChecks, updates } from "$lib/updater.svelte";
   import Welcome from "$lib/Welcome.svelte";
+  import TitleBar from "$lib/TitleBar.svelte";
   import Shell from "$lib/Shell.svelte";
   import Settings from "$lib/Settings.svelte";
   import { startInput } from "$lib/gamepad.svelte";
@@ -23,6 +24,8 @@
     return startUpdateChecks();
   });
 </script>
+
+<TitleBar />
 
 {#if !inApp}
   <div class="preview">Preview with sample data. Nothing here connects to a real server.</div>
