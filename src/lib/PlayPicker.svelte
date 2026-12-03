@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kindLabel } from "./ports";
   // Asked before a game downloads: which recomp or emulator to set up with it.
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
@@ -78,7 +79,7 @@
             <span class="name">
               <strong>{o.name}</strong>
               <span class="muted">
-                {o.kind === "recomp" ? "Recomp" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
+                {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
               </span>
             </span>
             <span class="muted score">{score(o)}</span>

@@ -260,7 +260,7 @@
       {#if setup.source === "romm"}
     <section>
       <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} places={["roms", "emulators", "recomps"]} />
+      <FolderList canPick={setup.can_pick_folder} places={["roms", "recomps", "emulators"]} />
     
     </section>
       {/if}
@@ -342,7 +342,7 @@
     <section>
       <div class="about">
         <Logo full class="about-logo" />
-        <p class="muted">A lightweight, controller-first launcher for your games, recomps and emulators.</p>
+        <p class="muted">A lightweight, controller-first launcher for your games, PC ports and emulators.</p>
       </div>
       <div class="row"><span>Version</span><span class="muted">{version}</span></div>
       <div class="row"><span>License</span><span class="muted">MIT</span></div>

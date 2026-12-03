@@ -107,7 +107,7 @@
   });
 
   const placeholder = $derived(
-    { play: "Search ready games", library: "Search your library", saves: "Search saves", store: "Search recomps and emulators" }[tab],
+    { play: "Search ready games", library: "Search your library", saves: "Search saves", store: "Search ports and emulators" }[tab],
   );
 </script>
 

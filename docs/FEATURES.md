@@ -72,7 +72,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Input ignored while another window (a running game) is in front | ✅ | preview | |
 | Android: back gesture and controller B stay in Romora; d-pad and A key copies ignored | 🟡 | — | Needs a device check |
 
-## Recomps, emulators and ranking
+## Ports, emulators and ranking
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
@@ -80,6 +80,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |
 | RecompLauncher `recomplauncher.json` support | ⬜ | — | |
 | Every option shown per game, ranked | ✅ | unit | |
+| Store: ports (recomps, decomp ports, other PC ports) grouped by game, with port art distinct from ROM art | ✅ | preview | Ribbon says Recomp / Decomp port / Port |
+| Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | preview | |
+| Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
 | User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
 | Ways to play in the game info panel, with scores and voting | ✅ | preview | |
