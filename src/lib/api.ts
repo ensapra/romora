@@ -107,7 +107,15 @@ export type DeviceCode = { device_code: string; user_code: string; verification_
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
 export type GameStage = "preparing" | "syncing" | "running" | "finished" | "failed";
-export type GameStatus = { id: string; stage: GameStage; with: string | null; message: string | null; minutes: number | null };
+export type GameStatus = {
+  id: string;
+  stage: GameStage;
+  with: string | null;
+  message: string | null;
+  minutes: number | null;
+  /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
+  folder?: string | null;
+};
 
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
@@ -165,6 +173,8 @@ export const api = {
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
   runningGame: () => call<string | null>("running_game"),
+  /** Opens (creating) the BIOS folder for a console. */
+  openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */

@@ -15,3 +15,17 @@ asset = '^PPSSPP-v[\d.]+-Windows-x64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^PPSSPP-v[\d.]+-anylinux-x86_64\.AppImage$'
+
+# PPSSPP keeps saves as folders inside its memory stick, so they are not synced yet.
+[setup]
+format = "ini"
+
+[setup.config]
+windows-x86_64 = "{program_dir}/memstick/PSP/SYSTEM/ppsspp.ini"
+
+[setup.defaults.General]
+FirstRun = false
+CheckForNewVersion = false
+
+[setup.defaults.Graphics]
+FullScreen = true

@@ -12,8 +12,9 @@ use crate::config::RommAuth;
 /// Browse, download, and read and write the player's own saves (`assets.write`).
 const SCOPES: &str = "me.read roms.read platforms.read assets.read assets.write";
 /// Adds play history. Not every account has these, so sign-in falls back to `SCOPES`.
+/// Also reads firmware, so emulators that need a BIOS can get it from the server.
 const SCOPES_WITH_HISTORY: &str =
-    "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read";
+    "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read firmware.read";
 
 pub fn now() -> i64 {
     SystemTime::now()
@@ -226,6 +227,43 @@ fn url_escape(s: &str) -> String {
         }
     }
     out
+}
+
+/// A BIOS or firmware file stored on the server for a platform.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Firmware {
+    pub id: i64,
+    pub file_name: String,
+    /// Lowercase hex, when RomM has hashed the file.
+    #[serde(default)]
+    pub sha1_hash: Option<String>,
+    #[serde(default)]
+    pub missing_from_fs: bool,
+}
+
+#[derive(Deserialize)]
+struct Platform {
+    id: i64,
+    slug: String,
+    #[serde(default)]
+    fs_slug: Option<String>,
+}
+
+/// Firmware files the server has for the platform with this slug.
+pub async fn list_firmware(auth: &RommAuth, platform_slug: &str) -> Result<Vec<Firmware>, String> {
+    let platforms: Vec<Platform> = get(auth, "/api/platforms").await?.json().await.map_err(|e| e.to_string())?;
+    let Some(p) = platforms.iter().find(|p| p.slug == platform_slug || p.fs_slug.as_deref() == Some(platform_slug)) else {
+        return Ok(Vec::new());
+    };
+    let all: Vec<Firmware> = get(auth, &format!("/api/firmware?platform_id={}", p.id)).await?.json().await.map_err(|e| e.to_string())?;
+    Ok(all.into_iter().filter(|f| !f.missing_from_fs).collect())
+}
+
+/// Downloads one firmware file. Small (a few MB at most), so it is read into memory.
+pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>, String> {
+    let path = format!("/api/firmware/{}/content/{}", f.id, url_escape(&f.file_name));
+    let bytes = get(auth, &path).await?.bytes().await.map_err(|e| e.to_string())?;
+    Ok(bytes.to_vec())
 }
 
 #[derive(Debug, Default, Serialize)]

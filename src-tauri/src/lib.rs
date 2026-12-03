@@ -1,4 +1,6 @@
 mod apps;
+mod archive;
+mod autosetup;
 mod catalog;
 mod config;
 mod gist;
@@ -105,6 +107,7 @@ pub fn run() {
             launcher::game_choice,
             launcher::set_game_choice,
             launcher::running_game,
+            launcher::open_bios_folder,
             gist::settings_sync_pull,
             gist::settings_sync_push,
         ])

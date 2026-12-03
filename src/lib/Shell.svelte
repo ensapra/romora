@@ -144,7 +144,10 @@
   {#if lib.notice}
     <div class="notice">
       <span>{lib.notice}</span>
-      <button class="btn ghost" onclick={() => (lib.notice = "")}>Dismiss</button>
+      {#if lib.noticeAction?.for === lib.notice}
+        <button class="btn ghost" onclick={() => lib.noticeAction?.run()}>{lib.noticeAction?.label}</button>
+      {/if}
+      <button class="btn ghost" onclick={() => ((lib.notice = ""), (lib.noticeAction = null))}>Dismiss</button>
     </div>
   {/if}
 

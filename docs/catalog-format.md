@@ -51,8 +51,14 @@ pins versions.
 | `package` | yes | Application id, e.g. `org.ppsspp.ppsspp` |
 | `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
 | `action` | no | Intent action. Default `android.intent.action.VIEW` |
-| `data` | no | Intent data. Default `{rom}`; `""` for none |
+| `data` | no | Intent data. Default `{rom_uri}`; `""` for none |
 | `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/com.retroarch/cores/x_libretro_android.so" }` |
+
+`{rom_uri}` is a `content://` link to the ROM through Romora's FileProvider. The emulator app
+gets read and write access to that one file for as long as it runs, so ROMs can stay in
+Romora's own folders. `{rom}` is the plain path, for apps that can read shared storage
+themselves. Romora starts the app with a fresh task each time, so it opens the game rather
+than its last screen.
 
 Run `node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
 pull request. The same check runs on every pull request that touches `catalog/` and every week.
@@ -68,6 +74,76 @@ are moved; save states are not.
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
 | `path` | yes | Folder holding the saves. May use `{install}` (install folder) and `{rom_dir}` (the ROM's folder). `{data}` is not supported yet |
+
+## `[[bios]]`: BIOS and firmware files (optional)
+
+Files an emulator needs for a console. Romora keeps them in `<emulators>/bios/<console>`.
+Before a game starts it checks that every required entry has a file there; if not, it
+downloads matching files from the player's RomM server (Firmware, checked against RomM's
+SHA-1), and failing that tells the player what is missing with a button that opens the folder.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `system` | yes | RomM platform slug of the console, e.g. `psx` |
+| `name` | yes | What it is, as read in "DuckStation needs *a PlayStation BIOS*" |
+| `files` | yes | File name patterns; `*` matches anything and case is ignored. Any one match is enough |
+| `id` | no | Lets `[setup]` values use the file's path as `{bios.<id>}` |
+| `optional` | no | `true` when games start without it. Default `false` |
+| `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
+
+## `[setup]`: emulator auto-setup (optional)
+
+Settings Romora writes into the emulator's own config file before every game, so it starts
+fullscreen, finds its BIOS, writes saves where sync sees them and works with a controller,
+without the player opening its menus. Supporting a new emulator is only this table.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `format` | yes | `ini` or `toml` |
+| `config` | yes | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out are not set up |
+| `portable` | no | Empty files created next to the program (e.g. `portable.txt`) to turn on portable mode, when the config path starts with `{program_dir}` |
+| `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
+| `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
+
+`always` and `defaults` are nested tables: for INI files the table name is the section
+(`[setup.always.BIOS]`, `[setup.defaults."ports.qt"]`), for TOML files the full table path
+(`[setup.defaults.display.window]`). Strings may use these placeholders:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `{saves}` | The game's own save folder, synced with RomM. Point the emulator's save or memory card folder here |
+| `{bios}` | The BIOS folder for the game's console |
+| `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
+| `{rom}`, `{rom_dir}` | The ROM and its folder |
+| `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
+| `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
+
+Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values
+(`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
+
+Example (DuckStation, shortened):
+
+```toml
+[setup]
+format = "ini"
+portable = ["portable.txt"]
+
+[setup.config]
+windows-x86_64 = "{program_dir}/settings.ini"
+linux-x86_64 = "{config_home}/duckstation/settings.ini"
+
+[setup.always.BIOS]
+SearchDirectory = "{bios}"
+
+[setup.always.MemoryCards]
+Directory = "{saves}"
+
+[setup.defaults.Main]
+StartFullscreen = true
+```
+
+Find the keys in the emulator's source or in a config file it wrote, never by guessing:
+a wrong key is silently ignored by most emulators.
 
 ## Recomp-only fields: `[[games]]`
 

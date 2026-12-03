@@ -19,3 +19,8 @@ asset = '^flycast-x86_64-[\d.]+\.AppImage$'
 [[builds]]
 platform = "android"
 asset = '^flycast-[\d.]+\.apk$'
+
+# The app gets the ROM as a content:// link (the default data), like ES-DE hands it over.
+[builds.android]
+package = "com.flycast.emulator"
+activity = "com.flycast.emulator.MainActivity"

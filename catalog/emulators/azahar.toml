@@ -19,3 +19,8 @@ asset = '^azahar\.AppImage$'
 [[builds]]
 platform = "android"
 asset = '^azahar-android-vanilla-[\d.]+\.apk$'
+
+# The app gets the ROM as a content:// link (the default data), like ES-DE hands it over.
+[builds.android]
+package = "org.azahar_emu.azahar"
+activity = "org.citra.citra_emu.activities.EmulationActivity"

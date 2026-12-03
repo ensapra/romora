@@ -114,12 +114,12 @@ async fn fetch_and_unpack(app: &AppHandle, event_id: &str, d: &github::Download,
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
 
-    // Unpack zips; other formats (7z, tar, AppImage, apk) stay as downloaded for now.
-    let path = if d.file.to_lowercase().ends_with(".zip") {
-        let zip_path = file_path.clone();
+    // Unpack archives (zip, 7z, tar); AppImages, exes and apks stay as downloaded.
+    let path = if crate::archive::is_archive(&d.file) {
+        let archive_path = file_path.clone();
         let out = staging.join("app");
         let out2 = out.clone();
-        tauri::async_runtime::spawn_blocking(move || unzip(&zip_path, &out2))
+        tauri::async_runtime::spawn_blocking(move || crate::archive::unpack(&archive_path, &out2))
             .await
             .map_err(|e| e.to_string())??;
         let _ = std::fs::remove_file(&file_path);
@@ -154,13 +154,6 @@ fn make_executable(path: &Path) {
 
 #[cfg(not(unix))]
 fn make_executable(_path: &Path) {}
-
-fn unzip(zip_path: &Path, out: &Path) -> Result<(), String> {
-    let file = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("Could not open the zip: {e}"))?;
-    // `extract` refuses entries that would land outside `out`.
-    archive.extract(out).map_err(|e| format!("Could not unpack: {e}"))
-}
 
 #[tauri::command]
 pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
