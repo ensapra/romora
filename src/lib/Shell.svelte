@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { fly } from "svelte/transition";
   import { api, type Game, type SetupState, type StoreItem } from "./api";
   import Logo from "./Logo.svelte";
   import GameInfo from "./GameInfo.svelte";
@@ -23,6 +24,29 @@
   type Tab = (typeof tabs)[number]["id"];
 
   let tab = $state<Tab>("play");
+  let dir = $state(1);
+  let navEl = $state<HTMLElement>();
+  let ind = $state({ x: 0, y: 0, w: 0, h: 0, ready: false });
+
+  /** Slide the indicator under the active tab (the logo tile counts as the Play tab). */
+  async function place() {
+    await tick();
+    const el = navEl?.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+    if (el) ind = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, ready: true };
+  }
+
+  $effect(() => {
+    void tab;
+    void pad.active;
+    place();
+  });
+
+  $effect(() => {
+    if (!navEl) return;
+    const ro = new ResizeObserver(() => place());
+    ro.observe(navEl);
+    return () => ro.disconnect();
+  });
   let query = $state("");
   let info = $state<{ id: string; cover: string | null } | null>(null);
   let storeItems = $state<StoreItem[]>([]);
@@ -36,6 +60,9 @@
   }
 
   function go(next: Tab) {
+    if (next === tab) return;
+    const order = tabs.map((t) => t.id as Tab);
+    dir = order.indexOf(next) > order.indexOf(tab) ? 1 : -1;
     tab = next;
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
@@ -74,13 +101,19 @@
 
 <div class="shell">
   <header>
-    <nav class="tabs" aria-label="Sections">
-      <button class="home" class:on={tab === "play"} aria-current={tab === "play" ? "page" : undefined} onclick={() => go("play")} title="Play" aria-label="Play">
+    <nav class="tabs" aria-label="Sections" bind:this={navEl}>
+      <span
+        class="indicator"
+        class:home={tab === "play"}
+        class:ready={ind.ready}
+        style="transform: translate({ind.x}px, {ind.y}px); width: {ind.w}px; height: {ind.h}px"
+      ></span>
+      <button class="home" data-tab="play" class:on={tab === "play"} aria-current={tab === "play" ? "page" : undefined} onclick={() => go("play")} title="Play" aria-label="Play">
         <Logo class="mark" />
       </button>
       {#if pad.active}<Glyph action="prev" />{/if}
       {#each tabs.filter((t) => t.id !== "play") as t (t.id)}
-        <button class="tab" class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => go(t.id)}>
+        <button class="tab" data-tab={t.id} class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => go(t.id)}>
           {t.label}
         </button>
       {/each}
@@ -105,6 +138,8 @@
   {/if}
 
   <main class:padded={pad.active}>
+    {#key tab}
+    <div class="view" in:fly={{ x: 28 * dir, duration: 260, opacity: 0 }}>
     {#if tab === "play"}
       <PlayTab {query} onInfo={openInfo} onBrowse={() => go("library")} />
     {:else if tab === "library"}
@@ -114,6 +149,8 @@
     {:else}
       <StoreTab {query} items={storeItems} />
     {/if}
+    </div>
+    {/key}
   </main>
 </div>
 
@@ -155,45 +192,70 @@
     display: block;
   }
   .tabs {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
   }
-  .home {
+  .indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 999px;
+    background: var(--surface-2);
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .indicator.ready {
+    visibility: visible;
+    transition:
+      transform 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
+      width 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
+      height 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
+      border-radius 0.38s,
+      background-color 0.3s;
+  }
+  .indicator.home {
+    border-radius: 14px;
+    background: var(--accent);
+  }
+  .home,
+  .tab {
+    position: relative;
+    z-index: 1;
     border: 0;
     background: transparent;
-    padding: 6px;
-    margin-right: 8px;
-    border-radius: 12px;
-    opacity: 0.55;
-    transition: opacity 0.15s, background 0.15s;
   }
-  .home:hover,
-  .home.on {
-    opacity: 1;
+  .home {
+    padding: 8px;
+    margin-right: 10px;
+    border-radius: 14px;
+    color: var(--text);
+    transition: color 0.3s, transform 0.2s;
+  }
+  .home:active {
+    transform: scale(0.94);
   }
   .home.on {
-    background: var(--surface);
+    color: var(--accent-ink);
+    --logo-dot: var(--text);
+  }
+  .tab {
+    border-radius: 999px;
+    padding: 9px 18px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: color 0.25s;
+  }
+  .tab:hover,
+  .tab.on {
+    color: var(--text);
   }
   .tabs :global(.pill),
   .tabs :global(.glyph) {
+    position: relative;
+    z-index: 1;
     margin: 0 6px;
-  }
-  .tab {
-    border: 0;
-    background: transparent;
-    border-radius: 999px;
-    padding: 8px 18px;
-    font-weight: 600;
-    color: var(--muted);
-    transition: background 0.15s, color 0.15s;
-  }
-  .tab:hover {
-    color: var(--text);
-  }
-  .tab.on {
-    background: var(--text);
-    color: var(--bg);
   }
   .tools {
     display: flex;
