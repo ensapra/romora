@@ -31,12 +31,19 @@ entry's votes across all games.
 
 ## The player's own picks
 
-Each option has a ★ favourite button, which works without an account. When the player is
-signed in, ★ also stars the recomp's or emulator's GitHub repo, and repos they already
-starred count as favourites, so favourites follow them to other devices. Their own picks
-rank ahead of community scores: favourites and options they voted 👍 come first, and
-options they voted 👎 go last. Favourites on the device are kept in `favourites.json` in
-the app's config folder.
+Nothing here needs a GitHub account. Each option has a ★ favourite button and 👍 / 👎
+buttons; both are kept on the device (`picks.json` in the app's config folder) and count
+for the player's own ranking at once: favourites and 👍 first, 👎 last, ahead of community
+scores.
+
+Signing in with GitHub adds sharing, never a requirement:
+
+- Votes go up as Discussion reactions and count for everyone. Votes made before signing
+  in (or while offline) are uploaded on sign-in.
+- ★ choices sync between devices through the settings gist ([settings-sync.md](settings-sync.md)),
+  merged per entry so the newest choice wins.
+- Repos the player already starred on GitHub count as favourites. Romora only reads stars;
+  un-★ing one in the app overrides the star without touching GitHub.
 
 ## `scores.json`
 
@@ -56,8 +63,8 @@ the app's config folder.
 
 Romora signs in with GitHub's device flow: the app shows a short code, the player enters it
 at github.com/login/device, and the app gets a token for the **Romora GitHub App**. That
-app can only read and write Discussions on this repo, and read and write the player's
-stars (for favourites) and gists (for settings sync). It cannot touch their code,
+app can only read and write Discussions on this repo, read the player's stars (for
+favourites) and read and write their gists (for settings sync). It cannot touch their code,
 repositories or anything else.
 
 ## One-time setup (repo owner)
@@ -68,12 +75,12 @@ repositories or anything else.
    and emulator plays a game. React 👍 or 👎."
 3. **Create the GitHub App:** github.com › Settings › Developer settings › GitHub Apps ›
    **New GitHub App**.
-   - Name: `Romora`, homepage: `https://github.com/ensapra/romora`
+   - Name: `Romora Launcher` (`Romora` is reserved), homepage: `https://github.com/ensapra/romora`
    - Callback URL: leave empty. Untick **Expire user authorization tokens**.
    - Tick **Enable Device Flow**.
    - Webhook: untick **Active**.
    - Repository permissions: **Discussions: Read and write**.
-   - Account permissions: **Starring: Read and write** and **Gists: Read and write**.
+   - Account permissions: **Starring: Read-only** and **Gists: Read and write**.
    - Nothing else.
    - Where can it be installed: **Only on this account**.
    - Create it, then **Install App** › only `ensapra/romora`.

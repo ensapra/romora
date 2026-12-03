@@ -102,6 +102,8 @@ export type PlayOption = {
   my_vote: Vote;
 };
 export type Vote = "up" | "down" | "none";
+/** A ★ choice and when it was made (ms since 1970); the newest wins when syncing. */
+export type Choice = { on: boolean; at: number };
 export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
@@ -154,7 +156,12 @@ export const api = {
   settingsSyncPull: () => call<string | null>("settings_sync_pull"),
   settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
-  vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
+  /** Resolves to true when GitHub has the vote now, false when it is kept on this device for later. */
+  vote: (platform: string, title: string, id: string, vote: Vote) => call<boolean>("vote", { platform, title, id, vote }),
+  favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
+  mergeFavouriteChoices: (choices: Record<string, Choice>) =>
+    call<Record<string, Choice>>("merge_favourite_choices", { choices }),
+  uploadVotes: () => call<number>("upload_votes"),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */

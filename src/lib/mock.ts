@@ -364,9 +364,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       else favourites.delete(args.id);
       return undefined as T;
     case "vote":
-      if (!githubLogin) throw "Sign in with GitHub to vote";
       votes.set(`${args.title}:${args.id}`, args.vote);
-      return undefined as T;
+      return !!githubLogin as T;
+    case "favourite_choices":
+      return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
+    case "merge_favourite_choices":
+      return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
+    case "upload_votes":
+      return 0 as T;
     default:
       throw `Preview has no mock for ${cmd}`;
   }
