@@ -618,6 +618,7 @@ mod tests {
             path_cover_small: None,
             path_cover_large: None,
             has_multiple_files: false,
+            sha1_hash: None,
         }
     }
 

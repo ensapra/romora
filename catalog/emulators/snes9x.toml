@@ -15,3 +15,8 @@ asset = '^snes9x-[\d.]+-win32-x64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^Snes9x-[\d.]+-x86_64\.AppImage$'
+
+# Battery saves go to the Saves folder next to snes9x.exe.
+[[saves]]
+platform = "windows-x86_64"
+path = "{install}/Saves"

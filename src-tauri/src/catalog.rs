@@ -17,7 +17,7 @@ pub struct Source {
     pub prerelease: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Build {
     pub platform: String,
     /// Regular expression matched against the release's file names.
@@ -28,8 +28,36 @@ pub struct Build {
     /// File to run, inside the download. Found automatically when left out.
     #[serde(default)]
     pub executable: Option<String>,
+    /// Launch arguments. `{rom}` is the ROM's path and `{saves}` the game's save folder.
+    /// Emulators get `["{rom}"]` when left out; recomps get none.
     #[serde(default)]
-    pub args: Vec<String>,
+    pub args: Option<Vec<String>>,
+    /// Copy the player's ROM into the install folder before launch (recomps that look for
+    /// it next to their executable).
+    #[serde(default)]
+    pub rom_beside_executable: bool,
+    /// Android: the emulator app to hand the game to.
+    #[serde(default)]
+    pub android: Option<AndroidLaunch>,
+}
+
+/// How to start a game in a separate Android app, as an intent.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AndroidLaunch {
+    /// Application id, e.g. `org.ppsspp.ppsspp`.
+    pub package: String,
+    /// Activity to open. Android picks the app's handler for the data when left out.
+    #[serde(default)]
+    pub activity: Option<String>,
+    /// Intent action. Default `android.intent.action.VIEW`.
+    #[serde(default)]
+    pub action: Option<String>,
+    /// Intent data. Default `{rom}`; empty for none.
+    #[serde(default)]
+    pub data: Option<String>,
+    /// String extras, with the same `{rom}` and `{saves}` placeholders.
+    #[serde(default)]
+    pub extras: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

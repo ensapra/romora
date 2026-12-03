@@ -11,7 +11,14 @@ github = "mgba-emu/mgba"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^mGBA-[\d.]+-win64\.7z$'
+args = ["-f", "{rom}"]
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^mGBA-[\d.]+-appimage-x64\.appimage$'
+args = ["-f", "{rom}"]
+
+# Battery saves are written next to the ROM.
+[[saves]]
+platform = "*"
+path = "{rom_dir}"

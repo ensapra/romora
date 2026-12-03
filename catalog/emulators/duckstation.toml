@@ -11,7 +11,9 @@ github = "stenzek/duckstation"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^duckstation-windows-x64-release\.zip$'
+args = ["-batch", "-fullscreen", "--", "{rom}"]
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^DuckStation-x64\.AppImage$'
+args = ["-batch", "-fullscreen", "--", "{rom}"]

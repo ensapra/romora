@@ -106,6 +106,9 @@ export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
+export type GameStage = "preparing" | "syncing" | "running" | "finished" | "failed";
+export type GameStatus = { id: string; stage: GameStage; with: string | null; message: string | null; minutes: number | null };
+
 export type ServerInfo = { url: string; version: string | null };
 export type FolderScan = { platforms: number; games: number };
 export type Progress = { id: string; received: number; total: number };
@@ -153,6 +156,13 @@ export const api = {
   githubSignOut: () => call<void>("github_sign_out"),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
   vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
+  /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
+  playGame: (id: string, option: string | null = null) => call<void>("play_game", { id, option }),
+  /** Remembers the way to play, then downloads the ROM and installs it in the background. */
+  prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
+  gameChoice: (id: string) => call<string | null>("game_choice", { id }),
+  setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
+  runningGame: () => call<string | null>("running_game"),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */
@@ -200,5 +210,12 @@ export function onFinished(cb: (f: Finished) => void): () => void {
 export function onSavesSynced(cb: (r: SyncReport) => void): () => void {
   if (!inApp) return mock.on("saves-synced", cb);
   const un = listen<SyncReport>("saves-synced", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** Where a game is on its way to being played, and when it closes. */
+export function onGameStatus(cb: (s: GameStatus) => void): () => void {
+  if (!inApp) return mock.on("game-status", cb);
+  const un = listen<GameStatus>("game-status", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }

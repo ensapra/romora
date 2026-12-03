@@ -166,6 +166,9 @@ pub struct Rom {
     pub path_cover_large: Option<String>,
     #[serde(default)]
     pub has_multiple_files: bool,
+    /// SHA-1 of the ROM file, lowercase hex, when RomM has hashed it.
+    #[serde(default)]
+    pub sha1_hash: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -458,6 +461,7 @@ mod tests {
             path_cover_small: None,
             path_cover_large: None,
             has_multiple_files: false,
+            sha1_hash: None,
         };
         assert_eq!(content_path(&rom), "/api/roms/7/content/Zelda%20%28USA%29%20%5B%21%5D.z64");
     }
