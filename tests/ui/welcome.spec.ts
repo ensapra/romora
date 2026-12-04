@@ -3,7 +3,7 @@ import { test, expect } from "./fixtures";
 // The welcome flow, from an empty install to the library.
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?plainart");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 });

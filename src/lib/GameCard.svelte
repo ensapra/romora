@@ -184,7 +184,7 @@
   </button>
 
   <div class="meta">
-    <div class="text">
+    <div class="text" class:named={prefs.showName}>
       {#if prefs.showName}<span class="name" title={game.name}>{game.name}</span>{/if}
       {#if prefs.showPlatform}<span class="platform">{game.platform_name}</span>{/if}
     </div>
@@ -425,7 +425,7 @@
   }
   .meta {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     min-height: 32px;
   }
@@ -435,17 +435,27 @@
     min-width: 0;
     flex: 1;
   }
+  /* Room for a two-line title always, so every card in a row is the same height. */
+  .text.named {
+    min-height: calc(2.5em + 1rem);
+  }
   .name {
     font-weight: 600;
-    white-space: nowrap;
+    line-height: 1.25;
+    /* Real titles run long ("The Legend of Zelda: ..."): two lines, then an ellipsis. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .missing .name {
     color: var(--muted);
   }
   .platform {
     font-size: 0.8rem;
+    line-height: 1.25;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;

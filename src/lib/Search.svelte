@@ -2,7 +2,7 @@
   // Search everything from any tab: library games, recomps and emulators in one list.
   // Works with a mouse, a keyboard, a touch screen (soft keyboard) or a controller (on-screen keyboard).
   import { onMount, tick } from "svelte";
-  import type { Game, StoreItem } from "./api";
+  import { api, imageSrc, type Game, type StoreItem } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { search, type Result, type ResultKind } from "./search";
   import HintBar from "./HintBar.svelte";
@@ -47,6 +47,22 @@
     ).filter((g) => g.list.length),
   );
   const first = $derived(groups[0]?.list[0]);
+
+  // Box art next to the games shown, fetched once each (the same cached covers the library uses).
+  let covers = $state<Record<string, string | null>>({});
+  const asked = new Set<string>();
+  $effect(() => {
+    for (const r of found.games.slice(0, LIMIT.game)) {
+      if (asked.has(r.id)) continue;
+      asked.add(r.id);
+      const g = games.find((x) => x.id === r.id);
+      if (g?.cover) covers[r.id] = imageSrc(g.cover);
+      if (g && !g.cover && g.has_cover)
+        api.gameCover(g.id).then((c) => (covers[g.id] = imageSrc(c))).catch(() => {});
+    }
+  });
+  /** The letter shown when there's no picture, skipping a leading "The". */
+  const letter = (title: string) => title.replace(/^the\s+/i, "").slice(0, 1);
   const typed = $derived(query.trim());
 
   function type(ch: string) {
@@ -149,7 +165,11 @@
               {#each g.list.slice(0, LIMIT[g.kind]) as r (r.id)}
                 <li>
                   <button type="button" class="result" data-result onclick={() => onPick(r)}>
-                    <span class="badge {r.kind}" aria-hidden="true">{r.title.slice(0, 1)}</span>
+                    {#if covers[r.id]}
+                      <img class="badge cover" src={covers[r.id]} alt="" />
+                    {:else}
+                      <span class="badge {r.kind}" aria-hidden="true">{letter(r.title)}</span>
+                    {/if}
                     <span class="text">
                       <strong>{r.title}</strong>
                       <span class="muted">{r.detail}</span>
@@ -326,6 +346,13 @@
     background: var(--surface-2);
     font-weight: 700;
     text-transform: uppercase;
+  }
+  .badge.cover {
+    width: 30px;
+    height: 40px;
+    margin-inline: 2px;
+    border-radius: 6px;
+    object-fit: cover;
   }
   .result:hover .badge,
   .result:focus-visible .badge {
