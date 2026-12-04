@@ -20,3 +20,7 @@ rom_beside_executable = true
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.appimage$'
+
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

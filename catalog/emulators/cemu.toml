@@ -18,6 +18,10 @@ platform = "linux-x86_64"
 asset = '^Cemu-[\d.]+-x86_64\.AppImage$'
 args = ["-f", "-g", "{rom}"]
 
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+
 # Keys for encrypted Wii U games. Cemu reads keys.txt from its data folder.
 [[bios]]
 system = "wiiu"

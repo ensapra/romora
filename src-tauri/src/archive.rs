@@ -1,5 +1,5 @@
-//! Unpacking downloaded archives: zip, 7z and tar (plain, .gz or .xz). Every format refuses
-//! entries that would land outside the output folder.
+//! Unpacking downloaded archives: zip, 7z and tar (plain, .gz or .xz), and macOS disk images
+//! (.dmg). Every format refuses entries that would land outside the output folder.
 
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -12,6 +12,8 @@ pub enum Format {
     Tar,
     TarGz,
     TarXz,
+    /// A macOS disk image: its apps are copied out. Only a Mac can open one.
+    Dmg,
 }
 
 /// The archive format of a download, from its name. None: not an archive (an AppImage,
@@ -30,6 +32,8 @@ pub fn format(file_name: &str) -> Option<Format> {
         Some(Format::TarGz)
     } else if n.ends_with(".tar.xz") || n.ends_with(".txz") {
         Some(Format::TarXz)
+    } else if n.ends_with(".dmg") {
+        Some(Format::Dmg)
     } else {
         None
     }
@@ -111,7 +115,71 @@ pub fn unpack(archive: &Path, out: &Path) -> Result<(), String> {
         Format::Tar => unpack_tar(open()?, out),
         Format::TarGz => unpack_tar(flate2::read::GzDecoder::new(open()?), out),
         Format::TarXz => unpack_tar(lzma_rust2::XzReader::new(open()?, true), out),
+        Format::Dmg => unpack_dmg(archive, out),
     }
+}
+
+/// Mounts the disk image read-only and out of sight, copies every app on it (`ditto` keeps
+/// the bundle's links, permissions and signature intact), then unmounts it.
+#[cfg(target_os = "macos")]
+fn unpack_dmg(image: &Path, out: &Path) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mount = out.with_file_name(format!(".{}.mount", out.file_name().unwrap_or_default().to_string_lossy()));
+    let _ = std::fs::remove_dir_all(&mount);
+    std::fs::create_dir_all(&mount).map_err(|e| format!("Could not create {}: {e}", mount.display()))?;
+    let mut attach = Command::new("/usr/bin/hdiutil")
+        .args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-noverify", "-mountpoint"])
+        .arg(&mount)
+        .arg(image)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Could not open the disk image: {e}"))?;
+    // Images with a licence ask to agree on the terminal first.
+    if let Some(mut stdin) = attach.stdin.take() {
+        let _ = stdin.write_all(b"Y\n");
+    }
+    let attached = attach.wait_with_output().map_err(|e| format!("Could not open the disk image: {e}"))?;
+    if !attached.status.success() {
+        let _ = std::fs::remove_dir(&mount);
+        return Err(format!("Could not open the disk image: {}", String::from_utf8_lossy(&attached.stderr).trim()));
+    }
+
+    let copied = (|| {
+        let apps: Vec<PathBuf> = std::fs::read_dir(&mount)
+            .map_err(|e| format!("Could not read the disk image: {e}"))?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("app")) && !p.is_symlink())
+            .collect();
+        if apps.is_empty() {
+            return Err("The disk image has no app on it".to_string());
+        }
+        for app in apps {
+            let dest = out.join(app.file_name().unwrap_or_default());
+            let status = Command::new("/usr/bin/ditto")
+                .arg(&app)
+                .arg(&dest)
+                .status()
+                .map_err(|e| format!("Could not copy {}: {e}", app.display()))?;
+            if !status.success() {
+                return Err(format!("Could not copy {} from the disk image", app.display()));
+            }
+        }
+        Ok(())
+    })();
+
+    let _ = Command::new("/usr/bin/hdiutil").args(["detach", "-quiet", "-force"]).arg(&mount).status();
+    let _ = std::fs::remove_dir(&mount);
+    copied
+}
+
+#[cfg(not(target_os = "macos"))]
+fn unpack_dmg(image: &Path, _out: &Path) -> Result<(), String> {
+    Err(format!("{} is a macOS disk image; only a Mac can open it", image.display()))
 }
 
 #[cfg(test)]
@@ -134,6 +202,7 @@ mod tests {
         assert_eq!(format("app.tar.gz"), Some(Format::TarGz));
         assert_eq!(format("a.tar"), Some(Format::Tar));
         assert_eq!(format("DuckStation-x64.AppImage"), None);
+        assert_eq!(format("ares-macos-universal.DMG"), Some(Format::Dmg));
         assert_eq!(format("azahar.apk"), None);
     }
 

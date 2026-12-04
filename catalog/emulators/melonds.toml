@@ -16,6 +16,10 @@ asset = '^melonDS-[\d.]+-windows-x86_64\.zip$'
 platform = "linux-x86_64"
 asset = '^melonDS-[\d.]+-appimage-x86_64\.zip$'
 
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+
 # Battery saves are written next to the ROM.
 [[saves]]
 platform = "*"

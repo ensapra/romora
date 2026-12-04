@@ -19,6 +19,9 @@ pub const KNOWN: &[&str] = &[
     // Linux: the emulator's own config and data folders (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`).
     "config_home",
     "data_home",
+    // macOS: the emulator's own home folder (`HOME`), for emulators that keep their settings
+    // under `$HOME/Library/Application Support`.
+    "home",
     // The folder holding the emulator's config file. Not usable in the config path itself.
     "config_dir",
 ];

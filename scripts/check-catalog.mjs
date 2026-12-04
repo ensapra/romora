@@ -59,7 +59,11 @@ for (const dir of dirs) {
           rows.push({ id: m.id, platform: b.platform, status: "ok", detail: `${rel.tag_name}: ${hits[0].name}` });
         } else {
           failures++;
-          const what = hits.length ? `matches ${hits.length} files: ${hits.map((h) => h.name).join(", ")}` : "matches no file";
+          // Name the release's files, so the pattern can be fixed from the report alone.
+          const files = rel.assets.map((a) => a.name).join(", ") || "none";
+          const what = hits.length
+            ? `matches ${hits.length} files: ${hits.map((h) => h.name).join(", ")}`
+            : `matches no file (release files: ${files})`;
           rows.push({ id: m.id, platform: b.platform, status: "FAIL", detail: `${rel.tag_name}: \`${b.asset}\` ${what}` });
         }
       } catch (e) {

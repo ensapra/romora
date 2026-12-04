@@ -17,6 +17,10 @@ asset = '^ares-windows-x64\.zip$'
 # it closes); other consoles need none.
 args = ["--fullscreen", "--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
 
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+
 [[bios]]
 system = "gba"
 name = "a Game Boy Advance BIOS"

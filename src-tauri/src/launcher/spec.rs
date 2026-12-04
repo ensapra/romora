@@ -169,10 +169,20 @@ pub fn resolve_program(installed: &Path, build: &Build, id: &str, name: &str) ->
     if let Some(exe) = &build.executable {
         let path = installed.join(exe);
         // The manifest is trusted, but keep it inside the install.
-        if exe.contains("..") || !path.is_file() {
+        if exe.contains("..") || !path.exists() {
             return Err(format!("{name} is installed, but {exe} is missing. Reinstall it from the Store."));
         }
+        // macOS: `executable` may name the app bundle to start.
+        if path.is_dir() {
+            return super::bundle::resolve(&path, id, name)
+                .unwrap_or_else(|| Err(format!("{name} is installed, but {exe} is not an app. Reinstall it from the Store.")));
+        }
         return Ok(path);
+    }
+    if cfg!(target_os = "macos") {
+        if let Some(found) = super::bundle::resolve(installed, id, name) {
+            return found;
+        }
     }
     pick_executable(&list_programs(installed), id, name, cfg!(windows))
         .map(|rel| installed.join(rel))

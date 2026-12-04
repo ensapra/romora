@@ -16,6 +16,10 @@ asset = '^PPSSPP-v[\d.]+-Windows-x64\.zip$'
 platform = "linux-x86_64"
 asset = '^PPSSPP-v[\d.]+-anylinux-x86_64\.AppImage$'
 
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+
 # PPSSPP keeps saves as folders inside its memory stick, so they are not synced yet.
 [setup]
 format = "ini"

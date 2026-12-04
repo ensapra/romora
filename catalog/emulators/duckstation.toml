@@ -18,6 +18,10 @@ platform = "linux-x86_64"
 asset = '^DuckStation-x64\.AppImage$'
 args = ["-batch", "-fullscreen", "--", "{rom}"]
 
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+
 # A PlayStation BIOS is required. DuckStation recognises it by content, so any name works.
 [[bios]]
 system = "psx"

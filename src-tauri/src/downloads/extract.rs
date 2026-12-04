@@ -27,6 +27,21 @@ pub fn make_executable(path: &Path) {
 #[cfg(not(unix))]
 pub fn make_executable(_path: &Path) {}
 
+/// macOS: drops the "downloaded from the internet" mark from an install, if anything in
+/// it carries one, so Gatekeeper does not stop the emulator on its first start. Best effort.
+#[cfg(target_os = "macos")]
+pub fn allow_to_run(dir: &Path) {
+    let _ = std::process::Command::new("/usr/bin/xattr")
+        .args(["-dr", "com.apple.quarantine"])
+        .arg(dir)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn allow_to_run(_dir: &Path) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
