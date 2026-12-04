@@ -300,16 +300,18 @@ mod tests {
     #[test]
     fn recomphaven_tier_breaks_ties_between_unrated_options() {
         let mut cat = catalog();
+        let mut game = mm();
+        game.title = "the legend of zelda majoras mask".into();
         // Alphabetically "MM Recomp" sorts before "N64 Emu"; a rough tier puts it after.
         cat[0].tier = Some(Tier::C);
-        let opts = for_game(&mm(), &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
+        let opts = for_game(&game, &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
         assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
         cat[0].tier = Some(Tier::A);
-        let opts = for_game(&mm(), &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
+        let opts = for_game(&game, &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
         assert_eq!(ids(&opts), ["mm-recomp", "n64-emu"]);
         // Votes still count first.
         let scores = HashMap::from([("n64-emu".to_string(), Score { average: 4.8, votes: 50 })]);
-        let opts = for_game(&mm(), &cat, &scores, &Mine::default(), &Settings::default(), "windows-x86_64");
+        let opts = for_game(&game, &cat, &scores, &Mine::default(), &Settings::default(), "windows-x86_64");
         assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
     }
 
