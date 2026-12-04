@@ -29,8 +29,57 @@
   let confirmDelete = $state(false);
 
   const downloading = $derived(stage !== null);
-  /** The cover fills in colour one channel per step, bottom to top: red, green, blue. */
-  const fill = (v: number) => `inset(${(100 - v * 100).toFixed(2)}% 0 0 0)`;
+
+  // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
+  // rising: each level eases towards its target and its surface is a moving wave.
+  let shown = $state({ r: 0, g: 0, b: 0 });
+  let phase = $state(0);
+  $effect(() => {
+    if (!stage) {
+      shown = { r: 0, g: 0, b: 0 };
+      return;
+    }
+    let frame = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const k = 1 - Math.exp(-dt / 220);
+      const s = stage;
+      if (s) {
+        shown = {
+          r: shown.r + (s.red - shown.r) * k,
+          g: shown.g + (s.green - shown.g) * k,
+          b: shown.b + (s.blue - shown.b) * k,
+        };
+      }
+      phase = (phase + dt / 520) % (Math.PI * 2);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  });
+
+  /** A clip path filled to `v` (0..1) with a wavy top; the wave flattens when empty or full. */
+  function liquid(v: number, offset: number) {
+    if (v <= 0.001) return "inset(100% 0 0 0)";
+    if (v >= 0.999) return "inset(0 0 0 0)";
+    const amp = 5 * Math.sin(Math.PI * Math.min(1, v * 1.4)) * Math.min(1, (1 - v) * 8);
+    const top = (1 - v) * 100;
+    const pts: string[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const x = (i / 16) * 100;
+      const y = amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
+    }
+    return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
+  }
+
+  const ringColour = ["#ff5a5a", "#3ddc84", "#4d8dff"];
+  const R = 26;
+  const C = 2 * Math.PI * R;
+  /** How far the ring is round: the current step's progress (setup has no %, so its fill). */
+  const ring = $derived(stage ? (stage.pct ?? stage.blue) : 0);
 
   // Load covers only when the card scrolls into view.
   // The controller's options button (Triangle, Y, X) opens the info panel.
@@ -84,10 +133,19 @@
     {#if stage}
       <span class="channels" class:done={stage.blue >= 1}>
         <span class="ghost">{@render picture()}</span>
-        <span class="ch r" style:clip-path={fill(stage.red)}>{@render picture()}</span>
-        <span class="ch g" style:clip-path={fill(stage.green)}>{@render picture()}</span>
-        <span class="ch b" style:clip-path={fill(stage.blue)}>{@render picture()}</span>
+        <span class="ch r" style:clip-path={liquid(shown.r, 0)}>{@render picture()}</span>
+        <span class="ch g" style:clip-path={liquid(shown.g, 2.1)}>{@render picture()}</span>
+        <span class="ch b" style:clip-path={liquid(shown.b, 4.2)}>{@render picture()}</span>
       </span>
+      {#if !stage.problem}
+        <span class="ringwrap">
+          <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
+            <circle cx="32" cy="32" r={R} class="track" />
+            <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - ring)} />
+          </svg>
+          <span class="pct">{stage.pct !== null ? `${Math.floor(stage.pct * 100)}%` : `${stage.step + 1}/3`}</span>
+        </span>
+      {/if}
       <span class="steps" class:problem={stage.problem}>
         <span class="dots">
           {#each [0, 1, 2] as i (i)}
@@ -230,7 +288,39 @@
   }
   .ch {
     mix-blend-mode: screen;
-    transition: clip-path 0.35s ease-out;
+  }
+  .ringwrap {
+    position: absolute;
+    inset: 0 0 34px 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .ring {
+    grid-area: 1 / 1;
+    width: 64px;
+    height: 64px;
+    transform: rotate(-90deg);
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+  }
+  .ring circle {
+    fill: none;
+    stroke-width: 5;
+  }
+  .track {
+    stroke: rgba(14, 16, 21, 0.55);
+  }
+  .bar {
+    stroke: var(--ring);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.25s linear, stroke 0.4s;
+  }
+  .pct {
+    grid-area: 1 / 1;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: #fff;
+    text-shadow: 0 1px 6px #000;
   }
   .ch.r { filter: url(#romora-only-r); }
   .ch.g { filter: url(#romora-only-g); }

@@ -400,6 +400,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     }
     case "uninstall_app":
+      await sleep(900);
       installedApps.delete(args.id);
       return undefined as T;
     case "download_game": {
