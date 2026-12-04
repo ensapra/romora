@@ -91,7 +91,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | BIOS location (folder or RomM firmware) in the welcome flow and Settings | ✅ | preview | Computers only; phones' emulator apps keep their own |
 | Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
 | Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
-| Store console tiles show real console pictures: libretro Systematic icons (CC BY 4.0), linked from jsDelivr at a pinned commit, credited in About; drawn shape offline | ✅ | preview | |
+| Store console tiles show real console pictures: libretro Systematic icons (CC BY 4.0), linked from GitHub at a pinned commit, credited in About; drawn shape offline | ✅ | preview | |
 | Ports labelled just "Port"; recomp or decomp is said in the description | ✅ | preview | |
 | Install fill rises like liquid (wavy surface) with the circular ring recoloured per step | ✅ | preview | |
 | Store Remove: one click, "Removing…" state, no double delete; clear message when Windows blocks it | ✅ | preview | |
