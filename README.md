@@ -34,7 +34,7 @@ drops you back where you left off.
   <img src="docs/screenshots/phone-library.webp" alt="Romora on a phone: library" width="32%">
 </p>
 
-<sub>Screenshots use the web preview's sample data. Regenerate them with `npm run screenshots`.</sub>
+<sub>Screenshots use the web preview's sample library: real games, with box art linked from libretro-thumbnails at run time (as Romora looks it up), not shipped. Regenerate them with `npm run screenshots`.</sub>
 
 ## What it will do
 

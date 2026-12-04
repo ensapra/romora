@@ -28,7 +28,7 @@ test("every screen fits the width @phone", async ({ library: page }) => {
 });
 
 test("welcome fits the width @phone", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?plainart");
   await noSideScroll(page, "Welcome");
   await page.getByRole("button", { name: /Folder on this device/ }).click();
   await noSideScroll(page, "Welcome › folder");

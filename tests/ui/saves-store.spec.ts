@@ -5,7 +5,7 @@ import { test, expect, tab, storeEmulator, storeTile } from "./fixtures";
 test("Saves: lists saves and backups, Sync now reports back", async ({ library: page }) => {
   await tab(page, "Saves").click();
   const main = page.locator("main");
-  await expect(main.getByRole("button", { name: /Pixel Harbor.*Pixel Harbor\.srm/ })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Pokémon Emerald.*Pokémon Emerald\.sav/ })).toBeVisible();
   await expect(main.getByRole("heading", { name: "Backups" })).toBeVisible();
   const sync = main.getByRole("button", { name: "Sync now" });
   await sync.click();
@@ -26,14 +26,14 @@ test("Saves: with “Ask me” a conflict waits for a choice and is settled", as
   await tab(page, "Saves").click();
   await page.getByRole("button", { name: "Sync now" }).click();
   await expect(page.getByRole("heading", { name: "Needs your choice" })).toBeVisible();
-  await expect(page.getByText("Neon Rally 64.eep changed on this device and on RomM")).toBeVisible();
+  await expect(page.getByText("Mario Kart 64.eep changed on this device and on RomM")).toBeVisible();
   await page.getByRole("button", { name: /Keep RomM's/ }).click();
-  await expect(page.getByText("Neon Rally 64.eep changed on this device and on RomM")).toBeHidden({ timeout: 5_000 });
+  await expect(page.getByText("Mario Kart 64.eep changed on this device and on RomM")).toBeHidden({ timeout: 5_000 });
 });
 
 test("Saves: a backup can be restored", async ({ library: page }) => {
   await tab(page, "Saves").click();
-  const row = page.locator("main .row").filter({ hasText: "Orbit Runners.srm" });
+  const row = page.locator("main .row").filter({ hasText: "Chrono Trigger.srm" });
   await row.getByRole("button", { name: "Restore" }).click();
   await expect(row.getByRole("button", { name: "Restoring…" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Restore" })).toBeEnabled({ timeout: 5_000 });

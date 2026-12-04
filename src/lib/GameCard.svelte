@@ -413,9 +413,13 @@
   }
   .name {
     font-weight: 600;
-    white-space: nowrap;
+    /* Real titles run long ("The Legend of Zelda: ..."): two lines, then an ellipsis. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .missing .name {
     color: var(--muted);

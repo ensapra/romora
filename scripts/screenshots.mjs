@@ -1,5 +1,6 @@
-// Takes the README screenshots from the web preview (sample data, dark theme) and saves them
-// as WebP in docs/screenshots/.
+// Takes the README screenshots from the web preview (sample library with real box art, dark theme)
+// and saves them
+// as WebP in docs/screenshots/. Box art loads from GitHub, so run it online.
 //
 //   npm run build:preview
 //   node scripts/screenshots.mjs
@@ -39,7 +40,7 @@ const shots = [
   { name: "library", ctx: desktop, act: tab("library") },
   { name: "game", ctx: desktop, act: (p) => p.locator('button[aria-label="Game info"]').first().click({ force: true }) },
   { name: "store", ctx: desktop, act: tab("store") },
-  { name: "search", ctx: desktop, act: async (p) => { await p.keyboard.press("Control+k"); await p.keyboard.type("ha"); } },
+  { name: "search", ctx: desktop, act: async (p) => { await p.keyboard.press("Control+k"); await p.keyboard.type("zelda"); } },
   { name: "welcome", ctx: desktop, welcome: true },
   { name: "phone-home", ctx: phone },
   { name: "phone-library", ctx: phone, act: tab("library") },
