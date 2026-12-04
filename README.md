@@ -7,7 +7,8 @@
 
 # Romora
 
-Romora is a lightweight, controller-first game launcher for **Windows, Linux and Android**.
+Romora is a lightweight, controller-first game launcher for **Windows, Linux and Android**
+(macOS in progress).
 Search your games, PC ports (recomps and decomp ports) and emulators, pick one, and Romora sets everything up and
 drops you back where you left off.
 
@@ -36,27 +37,41 @@ drops you back where you left off.
 
 <sub>Screenshots use the web preview's sample library: real games, with box art linked from libretro-thumbnails at run time (as Romora looks it up), not shipped. Regenerate them with `npm run screenshots`.</sub>
 
-## What it will do
+## Features
 
-- **One search** across your games, ports and emulators.
-- **Pick and play.** Romora downloads the ROM, installs the right emulator or port,
-  applies sensible defaults for your device and launches the game.
+The full list, with how each one is tested, is in [docs/FEATURES.md](docs/FEATURES.md); what's
+planned is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+- **One search** across your games, ports and emulators (Ctrl+K, or the on-screen keyboard with
+  a controller).
+- **Pick and play.** Every way to play a game is listed and ranked. Romora downloads the ROM,
+  installs the port or emulator, fetches the BIOS, writes sensible settings (folders,
+  controller, no first-run wizards) and launches the game.
 - **Your library, two ways.** ROMs come from a [RomM](https://github.com/rommapp/romm) server
-  (downloaded automatically) or from a local folder laid out the way RomM lays out its library
-  (`roms/<console>/<game>`). Romora only reads that folder.
-- **Save sync.** Game saves sync both ways with RomM when you exit a game. Conflicts follow a
-  policy you choose (default: keep the newest).
-- **Artwork** comes from RomM. For a local folder, pictures next to your games are used, and
-  box art from libretro-thumbnails can be turned on.
-- **Controller support** out of the box, on every platform.
-- **Recomps and emulators from GitHub.** Downloaded, installed and updated from their GitHub
-  releases. Anyone can add a new one with a small manifest file (see below).
+  (downloaded on demand, playable offline afterwards) or from a local folder laid out the way
+  RomM, Batocera or ES-DE lay out a library. Romora only reads that folder.
+- **Save sync.** Game saves sync both ways with RomM before a game starts and after it closes,
+  with backups of anything replaced. Conflicts follow a policy you choose (default: newest).
+- **Ports and emulators from GitHub.** About 70 PC ports (recomps and decomp ports) and 30
+  emulators, installed and updated from their GitHub releases. The Store groups ports by game,
+  with their own pictures, and emulators by console. Anyone can add one with a small TOML file.
+- **Safe downloads.** One resumable download queue for games, ports and emulators. Every port
+  and emulator is checked on [VirusTotal](docs/virustotal.md) by its SHA-256 before it
+  downloads, with the result shown in the Store, and its checksum is verified before install.
+- **Game window setting:** fullscreen, borderless or windowed, for emulators and ports.
+- **RetroAchievements:** progress in each game's info panel and a note when you unlock one.
+- **Community scores.** Vote 👍 or 👎 on how well a port or emulator plays a game, and star your
+  favourites. Optional GitHub sign-in syncs preferences in a secret gist.
+- **Controller first,** on every platform: spatial navigation, Xbox, PlayStation or Switch
+  button glyphs. Keyboard and mouse work too. Dark and light themes.
+- **Report a bug from Settings,** with a scrubbed log attached.
+- **Updates** install themselves on Windows and Linux (signed, weekly releases).
 
 ## Tech stack
 
 | Part | Choice | Why |
 | --- | --- | --- |
-| App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, Linux and Android; small installers, low memory use |
+| App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, Linux and Android (macOS next); small installers, low memory use |
 | Core | Rust (`src-tauri/`) | RomM API, downloads, save sync, GitHub releases, launching emulators |
 | UI | Svelte 5 + TypeScript (`src/`) | Fast, small UI designed for TV and controller navigation |
 | Catalog | TOML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request |
@@ -64,13 +79,13 @@ drops you back where you left off.
 ## Repository layout
 
 ```
-.github/workflows/  CI, releases, catalog checks and score tallies
+.github/workflows/  CI, releases, catalog checks, port discovery, score tallies and VirusTotal lookups
 catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
 docs/               Catalog format, design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
 preview/            Web preview of the UI with sample data (`npm run build:preview`)
-scripts/            Release, catalog and screenshot helpers (Node)
+scripts/            Release, catalog, VirusTotal and screenshot helpers (Node)
 src/                Svelte UI
   lib/              Components, state and the API layer (`api.ts`, mock in `mock.ts`)
   lib/tabs/         One component per tab

@@ -137,7 +137,8 @@ function catalogAssets() {
 
 const seenFiles = new Set();
 const seenAssets = new Set();
-const rows = [];
+/** Printed as it goes, so a long run shows its progress in the Actions log. */
+const log = (line) => console.log(line);
 let stopped = "";
 
 function save() {
@@ -154,7 +155,7 @@ for (const b of catalogAssets()) {
     asset = rel.assets.find((a) => new RegExp(b.asset).test(a.name));
     if (!asset) throw new Error("no matching file (see the Catalog check)");
   } catch (e) {
-    rows.push(`skip ${b.id} ${b.platform}: ${e.message}`);
+    log(`skip ${b.id} ${b.platform}: ${e.message}`);
     continue;
   }
   const url = asset.browser_download_url;
@@ -176,28 +177,28 @@ for (const b of catalogAssets()) {
 
     const had = files[sha256];
     if (had && !had.pending && daysSince(had.checked) < RECHECK_DAYS) {
-      rows.push(`keep ${b.id} ${b.platform}: ${had.malicious}/${had.engines}`);
+      log(`keep ${b.id} ${b.platform}: ${had.malicious}/${had.engines}`);
       continue;
     }
     if (stopped) continue;
     const found = await report(sha256);
     if (found) {
       files[sha256] = found;
-      rows.push(`${found.pending ? "wait" : found.malicious ? "FLAG" : "ok  "} ${b.id} ${b.platform}: ${found.pending ? "analysis pending" : `${found.malicious}/${found.engines}`}`);
+      log(`${found.pending ? "wait" : found.malicious ? "FLAG" : "ok  "} ${b.id} ${b.platform}: ${found.pending ? "analysis pending" : `${found.malicious}/${found.engines}`}`);
     } else if (asset.size > MAX_UPLOAD) {
-      rows.push(`skip ${b.id} ${b.platform}: unknown to VirusTotal and over its upload limit`);
+      log(`skip ${b.id} ${b.platform}: unknown to VirusTotal and over its upload limit`);
     } else {
       local ??= await fetchFile(url);
       if (local.sha256 !== sha256) throw new Error(`downloaded file does not match its digest`);
       await upload(local.path, statSync(local.path).size);
       files[sha256] = { pending: true, checked: now.toISOString() };
-      rows.push(`sent ${b.id} ${b.platform}: uploaded to VirusTotal`);
+      log(`sent ${b.id} ${b.platform}: uploaded to VirusTotal`);
     }
   } catch (e) {
     if (e instanceof QuotaExceeded) {
       stopped = e.message;
-      rows.push(`stop: ${e.message}; the rest waits for the next run`);
-    } else rows.push(`err  ${b.id} ${b.platform}: ${e.message}`);
+      log(`stop: ${e.message}; the rest waits for the next run`);
+    } else log(`err  ${b.id} ${b.platform}: ${e.message}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -205,5 +206,4 @@ for (const b of catalogAssets()) {
 }
 
 save();
-for (const r of rows) console.log(r);
 console.log(`\n${calls} VirusTotal requests.`);
