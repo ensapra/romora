@@ -1,5 +1,6 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
 import type { Game, Installed, SetupState, StoreItem } from "./api";
+import { createQueue } from "./mockQueue";
 
 type Listener = (payload: any) => void;
 const listeners: Record<string, Set<Listener>> = {};
@@ -110,8 +111,24 @@ function setup(): SetupState {
   };
 }
 
-const active = new Map<string, number>();
 const installedApps = new Map<string, Installed>([["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }]]);
+
+const queue = createQueue(emit, (id) => {
+  const g = games.find((x) => x.id === id);
+  if (g) g.downloaded = true;
+  else installedApps.set(id.slice(4), { id: id.slice(4), version: "v1.2.2", file: "", path: "" });
+});
+// As if Romora was closed half way through a download, plus one that finished earlier.
+queue.seed({
+  id: games[3].id, title: games[3].name, subtitle: games[3].platform_name, kind: "game", status: "paused",
+  steps: ["download", "install"], step: "download", received: Math.round(games[3].size * 0.41), total: games[3].size,
+  speed: 0, eta: null, error: null, added: now - 3_000, finished: null,
+});
+queue.seed({
+  id: "app:duckstation", title: "DuckStation", subtitle: "v0.1-9226", kind: "emulator", status: "done",
+  steps: ["download", "verify", "extract", "install"], step: "install", received: 61_000_000, total: 61_000_000,
+  speed: 0, eta: null, error: null, added: now - 7_400, finished: now - 7_200,
+});
 
 const storeItems: StoreItem[] = [
   { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
@@ -382,22 +399,15 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "store_items":
       return storeItems as T;
     case "resolve_download":
-      return { version: "v1.2.2", file: `${args.id}-windows.zip`, url: "", size: 48_000_000 } as T;
+      return { version: "v1.2.2", file: `${args.id}-windows.zip`, url: "", size: 48_000_000, digest: null } as T;
     case "installed_apps":
       return [...installedApps.values()] as T;
     case "install_app": {
-      const id = `app:${args.id}`;
-      let received = 0;
-      const total = 48_000_000;
-      const timer = window.setInterval(() => {
-        received = Math.min(total, received + total / 25);
-        emit("download-progress", { id, received, total });
-        if (received >= total) {
-          clearInterval(timer);
-          installedApps.set(args.id, { id: args.id, version: "v1.2.2", file: "", path: "" });
-          emit("download-finished", { id, error: null, cancelled: false });
-        }
-      }, 160);
+      const item = storeItems.find((i) => i.id === args.id)!;
+      queue.add(
+        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind, steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
+        9_000_000,
+      );
       return undefined as T;
     }
     case "uninstall_app":
@@ -406,29 +416,32 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "download_game": {
       const g = games.find((x) => x.id === args.id)!;
-      let received = 0;
-      const total = g.size;
-      const step = total / (20 + Math.random() * 30);
-      const timer = window.setInterval(() => {
-        received = Math.min(total, received + step);
-        emit("download-progress", { id: g.id, received, total });
-        if (received >= total) {
-          clearInterval(timer);
-          active.delete(g.id);
-          g.downloaded = true;
-          emit("download-finished", { id: g.id, error: null, cancelled: false });
-        }
-      }, 200);
-      active.set(g.id, timer);
+      queue.add(
+        { id: g.id, title: g.name, subtitle: g.platform_name, kind: "game", steps: ["download", "install"], total: g.size },
+        2_000_000 + Math.random() * 8_000_000,
+      );
       return undefined as T;
     }
-    case "cancel_download": {
-      const t = active.get(args.id);
-      if (t) clearInterval(t);
-      active.delete(args.id);
-      emit("download-finished", { id: args.id, error: null, cancelled: true });
+    case "list_downloads":
+      return queue.list() as T;
+    case "pause_download":
+      queue.pause(args.id);
       return undefined as T;
-    }
+    case "resume_download":
+      queue.resume(args.id);
+      return undefined as T;
+    case "pause_all_downloads":
+      queue.pauseAll();
+      return undefined as T;
+    case "resume_all_downloads":
+      queue.resumeAll();
+      return undefined as T;
+    case "cancel_download":
+      queue.cancel(args.id);
+      return undefined as T;
+    case "clear_finished_downloads":
+      queue.clearFinished();
+      return undefined as T;
     case "delete_local":
       games.find((g) => g.id === args.id)!.downloaded = false;
       return undefined as T;

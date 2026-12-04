@@ -1,17 +1,14 @@
-//! The player's library: setup, listing games, covers, downloads and local copies.
+//! The player's library: setup, listing games, covers and local copies.
+//! Downloading lives in `downloads`.
 //! Everything the UI calls lives here as Tauri commands.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use futures_util::StreamExt;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::io::AsyncWriteExt;
+use tauri::{AppHandle, Manager, State};
 
 use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
 use crate::romm::{self, Rom};
@@ -26,7 +23,6 @@ pub struct Library {
     config: Mutex<AppConfig>,
     secrets: Arc<dyn SecretStore>,
     roms: Mutex<Vec<Rom>>,
-    downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Set while a storage location is being moved.
     pub moving: AtomicBool,
 }
@@ -49,7 +45,6 @@ impl Library {
             config: Mutex::new(config),
             secrets,
             roms: Mutex::new(Vec::new()),
-            downloads: Mutex::new(HashMap::new()),
             moving: AtomicBool::new(false),
         }
     }
@@ -80,10 +75,6 @@ impl Library {
     /// Recomps and emulators installed before locations were configurable.
     pub fn legacy_apps_dir(&self) -> PathBuf {
         self.data_dir.join("apps")
-    }
-
-    pub fn downloading(&self) -> bool {
-        !self.downloads.lock().unwrap().is_empty()
     }
 
     fn download_dir(&self) -> PathBuf {
@@ -564,114 +555,6 @@ pub async fn storage_usage(lib: State<'_, Library>) -> Result<Storage, String> {
     })
     .await
     .map_err(|e| e.to_string())
-}
-
-// ---------- Downloads ----------
-
-#[derive(Clone, Serialize)]
-struct Progress {
-    id: String,
-    received: u64,
-    total: u64,
-}
-
-#[derive(Clone, Serialize)]
-struct Finished {
-    id: String,
-    /// Null on success.
-    error: Option<String>,
-    cancelled: bool,
-}
-
-/// Starts downloading a game in the background. Progress arrives as `download-progress`
-/// events and the end as one `download-finished` event.
-#[tauri::command]
-pub async fn download_game(app: AppHandle, lib: State<'_, Library>, id: String) -> Result<(), String> {
-    let rom = lib.rom(&id)?;
-    let cancel = Arc::new(AtomicBool::new(false));
-    {
-        let mut active = lib.downloads.lock().unwrap();
-        if active.contains_key(&id) {
-            return Ok(());
-        }
-        active.insert(id.clone(), cancel.clone());
-    }
-    let auth = match lib.romm_auth().await {
-        Ok(a) => a,
-        Err(e) => {
-            lib.downloads.lock().unwrap().remove(&id);
-            return Err(e);
-        }
-    };
-    let target = lib.rom_local_path(&rom);
-    tauri::async_runtime::spawn(async move {
-        let result = fetch_to_file(&app, &auth, &rom, &id, &target, &cancel).await;
-        let lib = app.state::<Library>();
-        lib.downloads.lock().unwrap().remove(&id);
-        let cancelled = cancel.load(Ordering::Relaxed);
-        let error = match result {
-            Err(e) if !cancelled => Some(e),
-            _ => None,
-        };
-        let _ = app.emit("download-finished", Finished { id, error, cancelled });
-    });
-    Ok(())
-}
-
-async fn fetch_to_file(
-    app: &AppHandle,
-    auth: &RommAuth,
-    rom: &Rom,
-    id: &str,
-    target: &Path,
-    cancel: &AtomicBool,
-) -> Result<(), String> {
-    let response = romm::get(auth, &romm::content_path(rom)).await?;
-    let total = response.content_length().unwrap_or(rom.fs_size_bytes);
-    let dir = target.parent().ok_or("bad target path")?;
-    tokio::fs::create_dir_all(dir).await.map_err(|e| e.to_string())?;
-    let part = target.with_extension("part");
-    let mut file = tokio::fs::File::create(&part).await.map_err(|e| e.to_string())?;
-
-    let mut stream = response.bytes_stream();
-    let mut received: u64 = 0;
-    let mut last_emit = Instant::now() - Duration::from_secs(1);
-    let outcome: Result<(), String> = async {
-        while let Some(chunk) = stream.next().await {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("cancelled".into());
-            }
-            let chunk = chunk.map_err(|e| format!("Download interrupted: {e}"))?;
-            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
-            received += chunk.len() as u64;
-            if last_emit.elapsed() >= Duration::from_millis(200) {
-                last_emit = Instant::now();
-                let _ = app.emit("download-progress", Progress { id: id.to_string(), received, total });
-            }
-        }
-        file.flush().await.map_err(|e| e.to_string())?;
-        Ok(())
-    }
-    .await;
-    drop(file);
-    match outcome {
-        Ok(()) => {
-            tokio::fs::rename(&part, target).await.map_err(|e| e.to_string())?;
-            let _ = app.emit("download-progress", Progress { id: id.to_string(), received, total: received });
-            Ok(())
-        }
-        Err(e) => {
-            let _ = tokio::fs::remove_file(&part).await;
-            Err(e)
-        }
-    }
-}
-
-#[tauri::command]
-pub fn cancel_download(lib: State<'_, Library>, id: String) {
-    if let Some(flag) = lib.downloads.lock().unwrap().get(&id) {
-        flag.store(true, Ordering::Relaxed);
-    }
 }
 
 /// Removes the downloaded copy of a RomM game from this device. The game stays on RomM.

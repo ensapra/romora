@@ -4,8 +4,10 @@ mod archive;
 mod autosetup;
 mod catalog;
 mod config;
+mod downloads;
 mod gist;
 mod github;
+mod http;
 mod launcher;
 mod library;
 mod options;
@@ -53,6 +55,9 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let secrets = secrets::open(&config_dir);
             app.manage(library::Library::new(app.handle(), secrets.clone()));
+            app.manage(downloads::Downloads::new(app.handle()));
+            // Anything left unfinished last time carries on where it stopped.
+            app.state::<downloads::Downloads>().pump();
             app.manage(scores::Scores::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
@@ -103,10 +108,16 @@ pub fn run() {
             storage::storage_folders,
             storage::set_storage_folder,
             apps::installed_apps,
-            apps::install_app,
+            downloads::install_app,
             apps::uninstall_app,
-            library::download_game,
-            library::cancel_download,
+            downloads::download_game,
+            downloads::list_downloads,
+            downloads::pause_download,
+            downloads::resume_download,
+            downloads::pause_all_downloads,
+            downloads::resume_all_downloads,
+            downloads::cancel_download,
+            downloads::clear_finished_downloads,
             library::delete_local,
             scores::github_account,
             scores::github_sign_in_start,

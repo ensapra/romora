@@ -9,7 +9,8 @@
     stage,
     onDownload,
     onOpen,
-    onCancel,
+    paused = false,
+    onToggle,
     onDelete,
     onInfo,
   }: {
@@ -19,7 +20,10 @@
     onDownload: () => void;
     /** Click on a game that is here: plays it when it is set up, else shows its options. */
     onOpen: (cover: string | null) => void;
-    onCancel: () => void;
+    /** Its download is paused (shown on hover as Resume). */
+    paused?: boolean;
+    /** Pauses the download, or resumes a paused one. Cancelling lives in the Downloads tab. */
+    onToggle: () => void;
     onDelete: () => void;
     onInfo: (cover: string | null) => void;
   } = $props();
@@ -103,7 +107,7 @@
 
   function primary() {
     if (stage?.problem) onOpen(cover);
-    else if (downloading) onCancel();
+    else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
   }
@@ -120,7 +124,7 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={stage?.problem ? "See which BIOS is missing" : downloading ? "Cancel download" : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
+    title={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
     {#snippet picture(cls = "")}
       {#if cover}
@@ -160,7 +164,7 @@
       {#if stage.problem}
         <span class="fix">What's missing?</span>
       {:else}
-        <span class="cancel">Cancel</span>
+        <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
     {:else}
       {@render picture()}
@@ -443,6 +447,9 @@
   .platform {
     font-size: 0.8rem;
     color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mini {
     border: 0;
@@ -461,6 +468,16 @@
   .card:hover .mini.icon,
   .mini.icon:focus-visible {
     opacity: 1;
+  }
+  /* Touch screens never hover, so the hidden icons would only eat the name's room on a
+     narrow card. Keep them out of the layout until a controller focuses one. */
+  @media (hover: none) {
+    .mini.icon:not(:focus-visible) {
+      width: 0;
+      padding: 0;
+      margin-left: -6px;
+      overflow: hidden;
+    }
   }
   .mini.icon svg {
     width: 18px;

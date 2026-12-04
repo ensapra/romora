@@ -148,12 +148,12 @@ pub async fn prepare_game(app: AppHandle, id: String, option: Option<String>) ->
         app.state::<Launcher>().records.update(&id, |r| r.choice = Some(m.id.clone()))?;
     }
     if !game.downloaded {
-        crate::library::download_game(app.clone(), app.state(), id.clone()).await?;
+        crate::downloads::queue_game(&app, &id)?;
     }
     // Android emulators are separate apps the player installs; only desktop builds are ours.
     if let Some(m) = chosen.filter(|_| !cfg!(target_os = "android")) {
         if install::installed(&app, &m.id).is_none() {
-            crate::apps::install_app(app.clone(), m.id).await?;
+            crate::downloads::queue_app(&app, &m.id)?;
         }
     }
     Ok(())
