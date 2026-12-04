@@ -8,7 +8,7 @@
 # Romora
 
 Romora is a lightweight, controller-first game launcher for **Windows, macOS, Linux and Android**.
-Search your games, PC recomps and emulators, pick one, and Romora sets everything up and
+Search your games, PC ports (recomps and decomp ports) and emulators, pick one, and Romora sets everything up and
 drops you back where you left off.
 
 > Status: early development. Expect rough edges and breaking changes between releases.
@@ -38,8 +38,8 @@ drops you back where you left off.
 
 ## What it will do
 
-- **One search** across your games, recomps and emulators.
-- **Pick and play.** Romora downloads the ROM, installs the right emulator or recomp,
+- **One search** across your games, ports and emulators.
+- **Pick and play.** Romora downloads the ROM, installs the right emulator or port,
   applies sensible defaults for your device and launches the game.
 - **Your library, two ways.** ROMs come from a [RomM](https://github.com/rommapp/romm) server
   (downloaded automatically) or from a local folder laid out the way RomM lays out its library
@@ -65,7 +65,7 @@ drops you back where you left off.
 
 ```
 .github/workflows/  CI, releases, catalog checks and score tallies
-catalog/            Recomp, port and emulator manifests (one TOML file each)
+catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
 docs/               Catalog format, design notes, feature checklist (FEATURES.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
@@ -78,9 +78,9 @@ src-tauri/          Rust core and Tauri app shell
 static/             Files served as-is (favicon)
 ```
 
-## Adding a recomp or emulator
+## Adding a port or emulator
 
-Add one TOML file to `catalog/recomps/` or `catalog/emulators/` and open a pull request.
+Add one TOML file to `catalog/ports/` or `catalog/emulators/` and open a pull request.
 See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
 the file yourself, [open an issue](https://github.com/ensapra/romora/issues/new) with a link to
 the project's releases.

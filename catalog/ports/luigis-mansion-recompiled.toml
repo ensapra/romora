@@ -1,0 +1,22 @@
+id = "luigis-mansion-recompiled"
+name = "Luigi's Mansion Recompiled"
+kind = "port"
+method = "recomp"
+description = "Luigi's Mansion Recompiled: a PC port of Luigi's Mansion (GameCube) built from your own disc"
+homepage = "https://github.com/rob646464/luigis-mansion-recompiled"
+requires = "Your own copy of Luigi's Mansion (GameCube)"
+
+[source]
+github = "rob646464/luigis-mansion-recompiled"
+
+[[games]]
+platform = "ngc"
+title = "Luigi's Mansion"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

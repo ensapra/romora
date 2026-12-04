@@ -1,0 +1,23 @@
+id = "shadowrecomp"
+name = "Shadow Recompiled"
+kind = "port"
+method = "recomp"
+description = "An unofficial PC port of the Xbox version of Shadow the Hedgehog, created through the process of static recompilation."
+homepage = "https://github.com/FoxWorkshop/ShadowRecomp"
+license = "GPL-3.0"
+requires = "Your own copy of Shadow the Hedgehog (Xbox)"
+
+[source]
+github = "FoxWorkshop/ShadowRecomp"
+
+[[games]]
+platform = "xbox"
+title = "Shadow the Hedgehog"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^ShadowRecomp-Windows-x\d+-v\d+\.\d+\.\d+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^ShadowRecomp-Linux-x\d+_\d+-v\d+\.\d+\.\d+\.tar\.gz$'

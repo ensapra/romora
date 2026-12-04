@@ -1,0 +1,23 @@
+id = "snowboardkids2-recomp"
+name = "Snowboard Kids 2: Recompiled"
+kind = "port"
+method = "recomp"
+description = "Snowboard Kids 2 for PC (Windows/Linux/MacOS)"
+homepage = "https://github.com/cdlewis/snowboardkids2-recomp"
+license = "GPL-3.0"
+requires = "Your own copy of Snowboard Kids 2 (N64)"
+
+[source]
+github = "cdlewis/snowboardkids2-recomp"
+
+[[games]]
+platform = "n64"
+title = "Snowboard Kids 2"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux-X64\.tar\.gz$'

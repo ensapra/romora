@@ -1,0 +1,25 @@
+id = "skyemu"
+name = "SkyEmu"
+kind = "emulator"
+description = "Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS emulator."
+homepage = "https://github.com/skylersaleh/SkyEmu"
+systems = ["gb", "gbc", "gba", "nds"]
+
+[source]
+github = "skylersaleh/SkyEmu"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.exe$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux\.zip$'
+
+[[builds]]
+platform = "android"
+asset = '-Android\.apk$'
+
+[builds.android]
+package = "com.sky.SkyEmu"
+activity = ".EnhancedNativeActivity"

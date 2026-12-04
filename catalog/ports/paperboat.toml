@@ -1,0 +1,23 @@
+id = "paperboat"
+name = "PaperBoat"
+kind = "port"
+method = "decomp"
+description = "Paper Mario 64 port based on the Paper Mario DX decompilation"
+homepage = "https://github.com/HarbourMasters/PaperBoat"
+license = "CC0-1.0"
+requires = "Your own copy of Paper Mario (N64)"
+
+[source]
+github = "HarbourMasters/PaperBoat"
+
+[[games]]
+platform = "n64"
+title = "Paper Mario"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux\.zip$'

@@ -1,0 +1,17 @@
+id = "ymir"
+name = "Ymir"
+kind = "emulator"
+description = "Sega Saturn emulator."
+homepage = "https://github.com/StrikerX3/Ymir"
+systems = ["saturn"]
+
+[source]
+github = "StrikerX3/Ymir"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^ymir-windows-x86_64-SSE2-v[\d.]+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^ymir-linux-x86_64-SSE2-v[\d.]+\.tar\.xz$'

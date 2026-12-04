@@ -1,0 +1,22 @@
+id = "donkey-kong-64-recompiled"
+name = "Donkey Kong 64: Recompiled"
+kind = "port"
+method = "recomp"
+homepage = "https://github.com/Rainchus/Donkey-Kong-64-Recompiled"
+license = "GPL-3.0"
+requires = "Your own copy of Donkey Kong 64 (N64)"
+
+[source]
+github = "Rainchus/Donkey-Kong-64-Recompiled"
+
+[[games]]
+platform = "n64"
+title = "Donkey Kong 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows-Release-[\d-]+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux-X64-Release-[\d-]+\.zip$'

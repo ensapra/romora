@@ -1,6 +1,8 @@
 id = "spaghettikart"
 name = "SpaghettiKart"
-kind = "recomp"
+kind = "port"
+method = "decomp"
+requires = "Your own US N64 ROM (.z64)"
 aliases = ["MK64"]
 description = "Native PC port of Mario Kart 64."
 homepage = "https://github.com/HarbourMasters/SpaghettiKart"

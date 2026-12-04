@@ -1,0 +1,20 @@
+id = "aps3e"
+name = "aPS3e"
+kind = "emulator"
+description = "PlayStation 3 emulator for Android, based on RPCS3."
+homepage = "https://github.com/aenu1/aps3e"
+systems = ["ps3"]
+
+[source]
+github = "aenu1/aps3e"
+
+[[builds]]
+platform = "android"
+asset = '^[\d.]+\.apk$'
+
+[builds.android]
+package = "aenu.aps3e"
+activity = "aenu.aps3e.EmulatorActivity"
+action = "aenu.intent.action.APS3E"
+data = ""
+extras = { iso_uri = "{rom_uri}" }
