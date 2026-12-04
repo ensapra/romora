@@ -23,5 +23,9 @@ platform = "windows-x86_64"
 asset = '-win32-x86_64\.zip$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '-macos-arm64\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '-macos-x86_64\.zip$'

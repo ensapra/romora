@@ -22,7 +22,7 @@ asset = '-Android\.apk$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '-macOS\.dmg$'
 
 [builds.android]
 package = "com.sky.SkyEmu"

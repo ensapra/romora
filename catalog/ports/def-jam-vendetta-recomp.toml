@@ -17,7 +17,3 @@ title = "Def Jam: Vendetta"
 [[builds]]
 platform = "windows-x86_64"
 asset = '-Windows\.zip$'
-
-[[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

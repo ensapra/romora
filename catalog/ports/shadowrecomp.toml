@@ -21,7 +21,3 @@ asset = '^ShadowRecomp-Windows-x\d+-v\d+\.\d+\.\d+\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^ShadowRecomp-Linux-x\d+_\d+-v\d+\.\d+\.\d+\.tar\.gz$'
-
-[[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

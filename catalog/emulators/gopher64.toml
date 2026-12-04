@@ -13,5 +13,5 @@ platform = "windows-x86_64"
 asset = '^gopher64-windows-x86_64\.exe$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '^gopher64-macos-aarch64\.zip$'

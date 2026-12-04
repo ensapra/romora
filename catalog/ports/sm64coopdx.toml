@@ -22,5 +22,9 @@ platform = "linux-x86_64"
 asset = '_Linux\.zip$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '_macOS_ARM\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '_macOS_Intel\.zip$'

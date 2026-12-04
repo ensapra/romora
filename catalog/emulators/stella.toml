@@ -14,4 +14,4 @@ asset = '-windows\.zip$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '-macos\.dmg$'

@@ -19,5 +19,5 @@ platform = "linux-x86_64"
 asset = '-linux-amd64\.tar\.gz$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '-macos-arm64-EXPERIMENTAL\.tar\.gz$'

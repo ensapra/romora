@@ -22,5 +22,5 @@ platform = "linux-x86_64"
 asset = '-Linux-X64-Release-[\d-]+\.zip$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '-macOS-ARM64-Release-[\d-]+\.zip$'

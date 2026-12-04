@@ -28,4 +28,4 @@ asset = '^sonic3air_game\.tar\.gz$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '_mac_\d+\.dmg$'

@@ -21,7 +21,3 @@ asset = '-Win64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux-Experimental\.zip$'
-
-[[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

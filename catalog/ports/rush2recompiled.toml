@@ -19,4 +19,4 @@ asset = '\.AppImage$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '-macOS\.dmg$'

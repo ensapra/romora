@@ -17,7 +17,3 @@ title = "Driver 2"
 [[builds]]
 platform = "linux-x86_64"
 asset = '_Linux_Release\.tar\.gz$'
-
-[[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
