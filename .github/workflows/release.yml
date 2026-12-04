@@ -1,22 +1,21 @@
 name: Release
 
-# Every push to main that changes the app publishes a new release automatically:
-#   1. pick the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
-#   2. create a draft release whose notes list the commits since the previous release
-#   3. build Windows, Linux and Android and upload them (desktop bundles are signed for the updater)
-#   4. tidy the assets down to one file per platform, then publish, which makes the in-app updater offer it
+# Releases are batched instead of one per commit:
+#   - every Monday at 06:00 UTC, if main has app changes since the last v* tag
+#   - or by hand: Actions > Release > Run workflow (always releases, bump of your choice)
+#
+# Each run:
+#   1. picks the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
+#   2. creates a draft release whose notes list the commits since the previous release
+#   3. builds Windows, Linux and Android and uploads them (desktop bundles are signed for the updater)
+#   4. tidies the assets down to one file per platform, then publishes, which makes the in-app updater offer it
+#   5. deletes releases (and their tags) older than the newest KEEP_RELEASES
 #
 # The updater's signatures live inside latest.json, so the separate .sig files are removed.
-#
-# Put [skip release] in a commit message to push without releasing.
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".github/workflows/ci.yml"
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       bump:
@@ -32,15 +31,39 @@ permissions:
 # Settings > Secrets and variables > Actions > Variables. See docs/scores.md.
 env:
   ROMORA_GITHUB_CLIENT_ID: ${{ vars.ROMORA_GITHUB_CLIENT_ID }}
+  # How many published releases to keep; older ones and their tags are deleted after each release.
+  KEEP_RELEASES: 3
 
-# Skipped pushes get their own group, so they never replace a release waiting in the queue.
 concurrency:
-  group: ${{ contains(github.event.head_commit.message, '[skip release]') && format('skipped-{0}', github.run_id) || 'release' }}
+  group: release
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs only release when the app changed since the last release.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.changes.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Changes since last release
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$last" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$last" HEAD -- . ':(exclude)*.md' ':(exclude)docs/**' ':(exclude).github/workflows/ci.yml' | wc -l)
+          echo "$changed app files changed since $last"
+          if [ "$changed" -gt 0 ]; then echo "release=true"; else echo "release=false"; fi >> "$GITHUB_OUTPUT"
+
   prepare:
-    if: "!contains(github.event.head_commit.message, '[skip release]')"
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -212,3 +235,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "v${{ needs.prepare.outputs.version }}" --draft=false --latest -R ${{ github.repository }}
+      - name: Prune old releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Published releases, newest first; drafts are left alone. --cleanup-tag removes the tag too.
+          gh release list -R "$REPO" --exclude-drafts --limit 1000 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[(env.KEEP_RELEASES | tonumber):] | .[].tagName' |
+          while read -r tag; do
+            echo "Deleting $tag"
+            gh release delete "$tag" -R "$REPO" --cleanup-tag --yes
+          done
