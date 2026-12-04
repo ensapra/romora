@@ -1,5 +1,19 @@
 {
-  "updated": "2026-12-03T21:24:16.027Z",
-  "entries": {},
-  "games": {}
+  "updated": "2026-12-04T10:39:29.632Z",
+  "entries": {
+    "ares": {
+      "up": 0,
+      "down": 0
+    }
+  },
+  "games": {
+    "gba/wario-land-4": {
+      "ares": {
+        "up": 0,
+        "down": 0,
+        "discussion": "D_kwDOWF4_X84Arvak",
+        "url": "https://github.com/ensapra/romora/discussions/18"
+      }
+    }
+  }
 }
