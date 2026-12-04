@@ -127,7 +127,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
 | `{rom}`, `{rom_dir}` | The ROM and its folder |
 | `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
-| `{home}`, `{app_data}`, `{local_app_data}` | The player's own folders: home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`. For ports that keep their settings there. A config path using one the system lacks is skipped |
+| `{home}`, `{app_data}`, `{local_app_data}` | Config paths only: the player's own folders, home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`, for ports that keep their settings there. The config is skipped when the system lacks the folder, or when a `portable.txt` beside the program means it reads its own folder instead |
 | `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
 
 Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values

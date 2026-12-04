@@ -123,6 +123,9 @@ fn apply_json(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String
                     .as_object_mut()
                     .ok_or_else(|| format!("`{part}` in {} is not an object", e.path.join(".")))?;
             }
+            if matches!(e.value, toml::Value::Datetime(_)) {
+                return Err(format!("{} is a date, which JSON has no type for", e.path.join(".")));
+            }
             let wanted = serde_json::to_value(&e.value).map_err(|err| err.to_string())?;
             if table.get(key) == Some(&wanted) || (!overwrite && table.contains_key(key)) {
                 continue;
@@ -134,7 +137,17 @@ fn apply_json(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String
     if !changed {
         return Ok(text.to_string());
     }
-    serde_json::to_string_pretty(&doc).map(|t| t + "\n").map_err(|e| e.to_string())
+    // Keep the file's own indent (programs using nlohmann::json write 4 spaces).
+    let indent = text
+        .lines()
+        .skip(1)
+        .find(|l| l.starts_with([' ', '\t']))
+        .map(|l| &l[..l.len() - l.trim_start().len()])
+        .unwrap_or("    ");
+    let mut out = Vec::new();
+    let mut ser = serde_json::Serializer::with_formatter(&mut out, serde_json::ser::PrettyFormatter::with_indent(indent.as_bytes()));
+    serde::Serialize::serialize(&doc, &mut ser).map_err(|e| e.to_string())?;
+    Ok(String::from_utf8(out).map_err(|e| e.to_string())? + "\n")
 }
 
 /// `text` (the current config file, or empty) with the settings applied.
@@ -224,7 +237,12 @@ mod tests {
         assert!(out.find("Zoom").unwrap() < out.find("Window").unwrap());
         assert_eq!(apply(ConfigFormat::Json, &out, &always, &[]).unwrap(), out);
         let wm = entries(&table("wm_option = \"Windowed\""), &values()).unwrap();
-        assert_eq!(apply(ConfigFormat::Json, "", &wm, &[]).unwrap(), "{\n  \"wm_option\": \"Windowed\"\n}\n");
+        assert_eq!(apply(ConfigFormat::Json, "", &wm, &[]).unwrap(), "{\n    \"wm_option\": \"Windowed\"\n}\n");
+        // The file's own indent and float values come back as they were.
+        let two = "{\n  \"scale\": 1.5,\n  \"wm_option\": \"Fullscreen\"\n}\n";
+        assert_eq!(apply(ConfigFormat::Json, two, &wm, &[]).unwrap(), "{\n  \"scale\": 1.5,\n  \"wm_option\": \"Windowed\"\n}\n");
+        let date = entries(&table("when = 1979-05-27"), &values()).unwrap();
+        assert!(apply(ConfigFormat::Json, "{}", &date, &[]).is_err());
         assert!(apply(ConfigFormat::Json, "[1]", &wm, &[]).is_err());
         assert!(apply(ConfigFormat::Json, "{oops", &wm, &[]).is_err());
     }

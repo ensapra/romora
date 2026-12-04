@@ -34,16 +34,18 @@ const PROFILES_DIR: &str = ".profiles";
 /// Checks the `[setup]` and `[[bios]]` parts of a manifest when the catalog is read.
 pub fn validate(m: &Manifest) -> Result<(), String> {
     let ids: Vec<&str> = m.bios.iter().filter_map(|b| b.id.as_deref()).collect();
-    let check_with = |text: &str, ra: bool| -> Result<(), String> {
-        let known = |n: &str| values::is_known(n, &ids) || (ra && values::RA.contains(&n));
+    let check_with = |text: &str, ra: bool, user_dirs: bool| -> Result<(), String> {
+        let known = |n: &str| {
+            (values::is_known(n, &ids) && (user_dirs || !values::USER_DIRS.contains(&n))) || (ra && values::RA.contains(&n))
+        };
         match values::names(text).into_iter().find(|n| !known(n)) {
             Some(bad) => Err(format!("unknown placeholder `{{{bad}}}` in `{text}`")),
             None => Ok(()),
         }
     };
-    let check = |text: &str| check_with(text, false);
+    let check = |text: &str| check_with(text, false, false);
     let check_path = |what: &str, path: &str| -> Result<(), String> {
-        check(path)?;
+        check_with(path, false, what == "config path")?;
         if !path.starts_with('{') || path.contains("..") {
             return Err(format!("{what} `{path}` must start with a folder placeholder such as {{program_dir}}"));
         }
@@ -66,7 +68,9 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         }
         for arg in build.args.iter().flatten().chain(build.window.all().flatten()) {
             // `{rom_uri}` is Android's, and Android builds have no arguments to fill.
-            let bad = values::names(arg).into_iter().find(|n| !(values::is_known(n, &ids) && *n != "config_dir"));
+            let bad = values::names(arg)
+                .into_iter()
+                .find(|n| !(values::is_known(n, &ids) && *n != "config_dir" && !values::USER_DIRS.contains(n)));
             if let Some(bad) = bad {
                 return Err(format!("unknown placeholder `{{{bad}}}` in launch argument `{arg}`"));
             }
@@ -104,7 +108,7 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     if let Some(ra) = &setup.achievements {
         let mut all = Vec::new();
         strings(&ra.values, &mut all);
-        all.into_iter().try_for_each(|t| check_with(t, true))?;
+        all.into_iter().try_for_each(|t| check_with(t, true, false))?;
         if let Some(file) = &ra.token_file {
             check(file)?;
             if !file.starts_with('{') {
@@ -269,9 +273,20 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             profile |= uses_profile(template);
             std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
             std::fs::create_dir_all(l.bios_dir).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
-            // A path that cannot be made here (a user folder this system lacks) is skipped, and
-            // with `only_existing` so is a file the program has not made yet.
-            let path = values.fill(template).ok().map(PathBuf::from).filter(|p| !setup.only_existing || p.is_file());
+            // Skipped: a path in one of the player's own folders when this system has none, or
+            // when the program runs in portable mode (`portable.txt` beside it) and so reads its
+            // own folder instead; and with `only_existing`, a file the program has not made yet.
+            let in_user_dir = values::names(template).iter().any(|n| values::USER_DIRS.contains(n));
+            let portable = l.program.parent().unwrap_or(l.install).join("portable.txt").is_file();
+            let path = if in_user_dir && portable {
+                None
+            } else {
+                match values.fill(template) {
+                    Err(_) if in_user_dir => None,
+                    filled => Some(PathBuf::from(filled?)),
+                }
+            }
+            .filter(|p| !setup.only_existing || p.is_file());
             if let Some(path) = path {
                 values.set("config_dir", path.parent().unwrap_or(Path::new("")));
                 let mut extra = match setup.window.get(l.window) {
@@ -291,7 +306,9 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
                 }
                 match write_settings(setup, format, &path, &values, &extra) {
                     // Only the window setting was at stake (ports): the game still starts.
-                    Err(e) if setup.always.is_empty() && setup.defaults.is_empty() => eprintln!("Window setting not applied: {e}"),
+                    Err(e) if setup.always.is_empty() && setup.defaults.is_empty() && setup.achievements.is_none() => {
+                        eprintln!("Window setting not applied: {e}")
+                    }
                     other => other?,
                 }
                 if let Some((_, Some(file))) = &signed_in {
@@ -380,6 +397,9 @@ mod tests {
         let mut m = duckstation();
         m.setup.as_mut().unwrap().portable = vec!["../x".into()];
         assert!(validate(&m).is_err());
+        let mut m = duckstation();
+        m.builds[0].args = Some(vec!["{home}/x".into()]);
+        assert!(validate(&m).unwrap_err().contains("{home}"), "the player's folders are for config paths only");
         let mut m = duckstation();
         m.builds[0].platform = "android".into();
         assert!(validate(&m).unwrap_err().contains("window"));

@@ -28,6 +28,10 @@ pub const KNOWN: &[&str] = &[
     "local_app_data",
 ];
 
+/// The player's own folders: only config paths may use them, and a config whose folder this
+/// system lacks is skipped rather than failing the game.
+pub const USER_DIRS: &[&str] = &["home", "app_data", "local_app_data"];
+
 /// RetroAchievements placeholders, only for `[setup.achievements]` (see `achievements`).
 pub const RA: &[&str] = &[
     // The player's RetroAchievements user name.
