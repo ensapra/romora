@@ -1,0 +1,22 @@
+id = "severed-chains"
+name = "Severed Chains"
+kind = "port"
+method = "decomp"
+description = "Legend of Dragoon decompiled, reverse engineered, and ported to PC/Mac/Linux/Steam Deck"
+homepage = "https://github.com/Legend-of-Dragoon-Modding/Severed-Chains"
+requires = "Your own copy of The Legend of Dragoon (PS1)"
+
+[source]
+github = "Legend-of-Dragoon-Modding/Severed-Chains"
+
+[[games]]
+platform = "psx"
+title = "The Legend of Dragoon"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '_Windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_Linux\.tar\.gz$'

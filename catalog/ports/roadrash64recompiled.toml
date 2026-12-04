@@ -1,0 +1,23 @@
+id = "roadrash64recompiled"
+name = "Road Rash 64 Recompiled"
+kind = "port"
+method = "recomp"
+description = "Unofficial Road Rash 64 PC recompilation with 60 FPS presentation, MAX LOD, widescreen, custom music and experimental multiplayer. Requires your own ROM."
+homepage = "https://github.com/linkssy2/RoadRash64Recompiled"
+license = "GPL-3.0"
+requires = "Your own copy of Road Rash 64 (N64)"
+
+[source]
+github = "linkssy2/RoadRash64Recompiled"
+
+[[games]]
+platform = "n64"
+title = "Road Rash 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux-Experimental\.zip$'

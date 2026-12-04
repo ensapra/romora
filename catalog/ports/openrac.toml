@@ -1,0 +1,18 @@
+id = "openrac"
+name = "OpenRAC"
+kind = "port"
+method = "decomp"
+description = "A matching decompilation and PC port for the Ratchet & Clank series"
+homepage = "https://github.com/OpenRAC/OpenRAC"
+requires = "Your own copy of Ratchet & Clank (PS2)"
+
+[source]
+github = "OpenRAC/OpenRAC"
+
+[[games]]
+platform = "ps2"
+title = "Ratchet & Clank"
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_amd64\.AppImage$'

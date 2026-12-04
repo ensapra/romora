@@ -102,7 +102,7 @@ export function patternFor(name, all) {
   };
   // Shortest ending, from a separator on, that names the platform and matches only this file,
   // e.g. "-Windows.zip" in "Game-v1.2.0-Windows.zip". Endings never include the version.
-  const version = [...name.matchAll(/v?\d+(?:\.\d+)+/gi)].pop();
+  const version = [...name.matchAll(/v?\d+(?:[.-]\d+)+/gi)].pop();
   const from = version ? version.index + version[0].length : 0;
   for (let i = name.length - 1; i >= from; i--) {
     if (!"-_. ".includes(name[i])) continue;

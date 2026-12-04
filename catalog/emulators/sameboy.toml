@@ -1,0 +1,13 @@
+id = "sameboy"
+name = "SameBoy"
+kind = "emulator"
+description = "Accurate Game Boy and Game Boy Color emulator."
+homepage = "https://github.com/LIJI32/SameBoy"
+systems = ["gb", "gbc"]
+
+[source]
+github = "LIJI32/SameBoy"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^sameboy_winsdl_v[\d.]+\.zip$'

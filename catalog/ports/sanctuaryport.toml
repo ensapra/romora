@@ -1,0 +1,23 @@
+id = "sanctuaryport"
+name = "SanctuaryPort"
+kind = "port"
+method = "runtime"
+description = "Native PC port of Diablo III: Reaper of Souls – Ultimate Evil Edition (PS4). Local co-op for 4."
+homepage = "https://github.com/CaduGimenes/SanctuaryPort"
+license = "GPL-2.0"
+requires = "Your own copy of Diablo III (PS4)"
+
+[source]
+github = "CaduGimenes/SanctuaryPort"
+
+[[games]]
+platform = "ps4"
+title = "Diablo III"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

@@ -1,0 +1,23 @@
+id = "starfox64recomp"
+name = "Starfox 64: Recompiled"
+kind = "port"
+method = "recomp"
+description = "Starfox 64 for PC (Windows/Linux/MacOS)"
+homepage = "https://github.com/sonicdcer/Starfox64Recomp"
+license = "GPL-3.0"
+requires = "Your own copy of Star Fox 64 (N64)"
+
+[source]
+github = "sonicdcer/Starfox64Recomp"
+
+[[games]]
+platform = "n64"
+title = "Star Fox 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows-RelWithDebInfo\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux-X64-Release\.zip$'
