@@ -138,7 +138,7 @@
 {/if}
 
 {#if active.length}
-  <h3>In progress <span>{active.length}</span></h3>
+  <h3 class="section-title">In progress <span class="count">{active.length}</span></h3>
   <div class="rows">
     {#each active as j (j.id)}
       {@const art = cover(j)}
@@ -189,7 +189,7 @@
 
 {#if finished.length}
   <div class="section-bar">
-    <h3>Finished <span>{finished.length}</span></h3>
+    <h3 class="section-title">Finished <span class="count">{finished.length}</span></h3>
     <button class="btn small ghost" onclick={() => api.clearFinishedDownloads()}>Clear</button>
   </div>
   <div class="rows">
@@ -253,14 +253,7 @@
     text-overflow: ellipsis;
   }
   h3 {
-    font-size: 0.9rem;
     margin: 24px 0 10px;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  h3 span {
-    color: var(--faint);
-    margin-left: 4px;
   }
   .section-bar {
     display: flex;

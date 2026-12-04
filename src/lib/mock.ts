@@ -62,6 +62,10 @@ const titles: [string, string, string][] = [
   ["Cloud Atlas Racer", "n64", "Nintendo 64"],
 ];
 
+const DAY = 86_400;
+/** Days since each sample game was last played; null = never. */
+const playedDaysAgo = [null, 4, 1, null, 9, 3, null, 0.2, 12, null, 6, 2];
+
 const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   id: `romm:${i + 1}`,
   name,
@@ -72,6 +76,7 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   has_cover: true,
   downloaded: i % 4 === 1,
   deletable: true,
+  last_played: playedDaysAgo[i] == null ? null : Math.floor(Date.now() / 1000 - playedDaysAgo[i]! * DAY),
 }));
 
 let conflictPolicy = "keep_newest";
@@ -318,7 +323,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         rating: [8.7, 9.1, 7.4, 8.2, 6.9, 9.4, 7.8, 8.8, 6.5, 7.1, 8.0, 7.6][i],
         genres: [["Platformer", "Adventure"], ["RPG"], ["Racing"], ["Action", "Puzzle"]][i % 4],
         release_year: 1992 + i,
-        last_played: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
+        last_played: games[i].last_played ? new Date(games[i].last_played! * 1000).toISOString() : null,
         minutes_played: played,
         latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
         latest_save_name: played ? `${games[i].name}.srm` : null,

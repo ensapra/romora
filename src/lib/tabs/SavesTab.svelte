@@ -153,7 +153,7 @@
   </div>
 
   {#if conflicts.length}
-    <h3>Needs your choice</h3>
+    <h3 class="section-title">Needs your choice</h3>
     <div class="rows">
       {#each conflicts as c (c.game_id + c.file_name)}
         <div class="row choice">
@@ -195,7 +195,7 @@
   {/if}
 
   {#if shownBackups.length}
-    <h3>Backups</h3>
+    <h3 class="section-title">Backups</h3>
     <div class="rows">
       {#each shownBackups as b (b.id)}
         <div class="row">
@@ -317,10 +317,7 @@
     white-space: nowrap;
   }
   h3 {
-    font-size: 0.9rem;
     margin: 24px 0 10px;
-    color: var(--muted);
-    font-weight: 600;
   }
   .row.choice {
     grid-template-columns: minmax(0, 1fr) auto auto;
