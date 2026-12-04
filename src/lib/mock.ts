@@ -451,18 +451,25 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "store_items":
       return storeItems as T;
-    case "resolve_download":
+    case "resolve_download": {
+      // melonDS stands in for a file VirusTotal flags.
+      const flagged = args.id === "melonds";
       return {
         version: "v1.2.2",
         file: `${args.id}-windows.zip`,
         url: "",
         size: 48_000_000,
         digest: null,
-        scan: { status: "clean", flagged: 0, engines: 71, link: "https://www.virustotal.com/gui/file/0" },
+        scan: flagged
+          ? { status: "flagged", flagged: 4, engines: 70, link: "https://www.virustotal.com/gui/file/1" }
+          : { status: "clean", flagged: 0, engines: 71, link: "https://www.virustotal.com/gui/file/0" },
+        sha256: flagged ? "1".repeat(64) : "0".repeat(64),
       } as T;
+    }
     case "installed_apps":
       return [...installedApps.values()] as T;
     case "install_app": {
+      if (args.id === "melonds" && args.accepted !== "1".repeat(64)) throw "VirusTotal: 4 of 70 security engines flag this file";
       const item = storeItems.find((i) => i.id === args.id)!;
       queue.add(
         { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },

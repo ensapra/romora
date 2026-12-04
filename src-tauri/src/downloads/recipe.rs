@@ -19,8 +19,13 @@ use crate::romm::Rom;
 pub enum Spec {
     /// A ROM from RomM. The whole record is kept so a resume needs no game list.
     Game { rom: Rom },
-    /// A recomp or emulator from the catalog.
-    App { id: String },
+    /// A recomp or emulator from the catalog. `accepted` is the SHA-256 of a file VirusTotal
+    /// flags that the player chose to install anyway.
+    App {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        accepted: Option<String>,
+    },
 }
 
 /// Where to fetch from, resolved fresh each time a job starts (tokens and release links expire).
@@ -48,7 +53,7 @@ impl Spec {
     pub async fn source(&self, app: &AppHandle) -> Result<Source, Error> {
         match self {
             Spec::Game { rom } => game::source(app, rom).await,
-            Spec::App { id } => app::source(app, id).await,
+            Spec::App { id, accepted } => app::source(app, id, accepted.as_deref()).await,
         }
     }
 
@@ -56,7 +61,7 @@ impl Spec {
     pub async fn install(&self, app: &AppHandle, src: &Source, steps: &dyn StepReporter) -> Result<(), Error> {
         match self {
             Spec::Game { rom } => game::install(app, rom, src, steps).await,
-            Spec::App { id } => app::install(app, id, src, steps).await,
+            Spec::App { id, .. } => app::install(app, id, src, steps).await,
         }
     }
 
@@ -64,7 +69,7 @@ impl Spec {
     pub async fn discard(&self, app: &AppHandle) {
         match self {
             Spec::Game { rom } => game::discard(app, rom).await,
-            Spec::App { id } => app::discard(app, id).await,
+            Spec::App { id, .. } => app::discard(app, id).await,
         }
     }
 }
@@ -89,9 +94,9 @@ mod tests {
 
     #[test]
     fn spec_round_trips() {
-        let s = Spec::App { id: "ares".into() };
+        let s = Spec::App { id: "ares".into(), accepted: None };
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(json, r#"{"type":"app","id":"ares"}"#);
-        assert!(matches!(serde_json::from_str::<Spec>(&json).unwrap(), Spec::App { id } if id == "ares"));
+        assert!(matches!(serde_json::from_str::<Spec>(&json).unwrap(), Spec::App { id, accepted: None } if id == "ares"));
     }
 }

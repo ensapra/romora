@@ -91,11 +91,15 @@ pub struct Check {
 }
 
 impl Check {
-    /// Blocks installs of files flagged by `BLOCK_AT` engines or more.
-    pub fn allowed(&self) -> Result<(), String> {
+    /// Blocks installs of files flagged by `BLOCK_AT` engines or more, unless the player chose
+    /// "Install anyway" for this exact file (`accepted` is its SHA-256). Accepting one release
+    /// never lets a later, different file through.
+    pub fn allowed(&self, accepted: Option<&str>) -> Result<(), String> {
+        let ok = accepted.is_some_and(|a| self.sha256.as_deref() == Some(a));
         match self.scan.status {
-            Status::Flagged => Err(format!(
-                "VirusTotal: {} of {} security engines flag this file as malicious, so Romora won't install it.",
+            Status::Flagged if !ok => Err(format!(
+                "VirusTotal: {} of {} security engines flag this file as malicious, so Romora didn't install it. \
+                 Use Install anyway in the Store if you trust it.",
                 self.scan.flagged, self.scan.engines
             )),
             _ => Ok(()),
@@ -189,7 +193,9 @@ mod tests {
             let file = reports(&format!(r#"{{"files":{{"{H}":{{"malicious":{n},"engines":70}}}}}}"#));
             let c = check(&download(Some(&format!("sha256:{H}"))), &file);
             assert_eq!(c.scan.status, status);
-            assert_eq!(c.allowed().is_err(), status == Status::Flagged);
+            assert_eq!(c.allowed(None).is_err(), status == Status::Flagged);
+            assert!(c.allowed(Some(H)).is_ok());
+            assert_eq!(c.allowed(Some(&"0".repeat(64))).is_err(), status == Status::Flagged);
         }
     }
 
@@ -198,10 +204,10 @@ mod tests {
         let file = reports(&format!(r#"{{"files":{{"{H}":{{"pending":true}}}}}}"#));
         let c = check(&download(Some(&format!("sha256:{H}"))), &file);
         assert_eq!(c.scan.status, Status::Pending);
-        assert!(c.allowed().is_ok());
+        assert!(c.allowed(None).is_ok());
         let c = check(&download(None), &ReportFile::default());
         assert_eq!(c.scan.status, Status::Unknown);
-        assert!(c.sha256.is_none() && c.allowed().is_ok());
+        assert!(c.sha256.is_none() && c.allowed(None).is_ok());
     }
 
     #[test]

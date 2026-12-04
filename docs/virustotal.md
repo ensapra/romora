@@ -26,7 +26,7 @@ before a byte is downloaded, and the Store shows the result.
 | --- | --- | --- |
 | No engine flags it | VirusTotal: clean (70 engines) | Yes |
 | 1 or 2 engines flag it | VirusTotal: 1 of 70 engines flag it, often a false positive | Yes |
-| 3 or more engines flag it | VirusTotal: 5 of 70 engines flag it, so it won't install | No, also refused by the download queue |
+| 3 or more engines flag it | VirusTotal: 5 of 70 engines flag it as malicious | Only with Install anyway, confirmed with a second click. The download queue refuses it otherwise, and the choice covers only that exact file (by SHA-256), not later releases |
 | Uploaded, waiting | VirusTotal: scan in progress | Yes |
 | Not checked yet | VirusTotal: not checked yet | Yes |
 

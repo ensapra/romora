@@ -18,6 +18,10 @@
   let sheet = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
   let scans = $state<Record<string, Scan>>({});
+  /** SHA-256 of each item's release file, for "Install anyway". */
+  let hashes = $state<Record<string, string | null>>({});
+  /** The flagged item whose "Install anyway" is waiting for a second click. */
+  let confirming = $state<string | null>(null);
 
   const name = consoleName;
   const rank = consoleRank;
@@ -100,7 +104,7 @@
       case "caution":
         return `VirusTotal: ${of} flag it, often a false positive`;
       case "flagged":
-        return `VirusTotal: ${of} flag it, so it won't install`;
+        return `VirusTotal: ${of} flag it as malicious`;
       case "pending":
         return "VirusTotal: scan in progress";
       default:
@@ -115,6 +119,7 @@
       const d = await api.resolveDownload(id);
       sizes[id] = `${d.version} · ${Math.max(1, Math.round(d.size / 1024 / 1024))} MB`;
       scans[id] = d.scan;
+      hashes[id] = d.sha256;
     } catch {
       sizes[id] = "";
     }
@@ -170,11 +175,18 @@
         </button>
       {:else}
         <span class="muted small">{sizes[i.id] ?? ""}</span>
-        <button
-          class="btn small primary"
-          disabled={scans[i.id]?.status === "flagged"}
-          onclick={() => installApp(i.id, i.name)}>Install</button
-        >
+        {#if scans[i.id]?.status !== "flagged"}
+          <button class="btn small primary" onclick={() => installApp(i.id, i.name)}>Install</button>
+        {:else if confirming === i.id}
+          <span class="anyway">
+            <button class="btn small danger" onclick={() => ((confirming = null), installApp(i.id, i.name, hashes[i.id]))}
+              >Yes, install</button
+            >
+            <button class="btn small ghost" aria-label="Don't install" onclick={() => (confirming = null)}>✕</button>
+          </span>
+        {:else}
+          <button class="btn small ghost" onclick={() => (confirming = i.id)}>Install anyway</button>
+        {/if}
       {/if}
     </div>
   </article>
@@ -470,6 +482,14 @@
   }
   .btn.small {
     padding: 7px 14px;
+  }
+  .anyway {
+    display: flex;
+    gap: 6px;
+  }
+  .btn.danger {
+    background: var(--danger);
+    color: var(--bg);
   }
   .vt {
     align-self: flex-start;

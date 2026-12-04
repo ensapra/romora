@@ -51,6 +51,8 @@ struct Resolved {
     #[serde(flatten)]
     download: github::Download,
     scan: virustotal::Scan,
+    /// The file's SHA-256, passed back to `install_app` to install a flagged file anyway.
+    sha256: Option<String>,
 }
 
 /// Where to download a catalog entry for this device, from its latest GitHub release.
@@ -61,8 +63,8 @@ async fn resolve_download(app: tauri::AppHandle, id: String) -> Result<Resolved,
         .find(|m| m.id == id)
         .ok_or_else(|| format!("{id} is not in the catalog"))?;
     let download = github::resolve(&manifest, catalog::current_platform()).await?;
-    let scan = app.state::<virustotal::VirusTotal>().check(&download).await.scan;
-    Ok(Resolved { download, scan })
+    let check = app.state::<virustotal::VirusTotal>().check(&download).await;
+    Ok(Resolved { download, scan: check.scan, sha256: check.sha256 })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -72,7 +72,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Pause, resume, cancel, retry; pause all / resume all | ✅ | preview | Cancel asks once and deletes the partial file |
 | Downloads tab: per item progress, speed, time left, steps; total speed, time left and finish time | ✅ | preview | Count badge on the tab; icon only on phones. Finished items listed with Clear |
 | SHA-256 check of recomps and emulators against GitHub's `digest` | ✅ | unit | Mismatch deletes the file and fails the job. Releases uploaded before GitHub added digests are checked against the SHA-256 the VirusTotal workflow computed |
-| VirusTotal result in the Store before install; files flagged by 3+ engines are not installed | 🟡 | unit, ui (mock) | Looked up by SHA-256 without downloading, by a daily Action that publishes `virustotal.json` to the `virustotal` branch; no key in the app. Needs the `VIRUSTOTAL_API_KEY` repo secret ([docs/virustotal.md](virustotal.md)) |
+| VirusTotal result in the Store before install; files flagged by 3+ engines need Install anyway | 🟡 | unit, ui (mock) | Looked up by SHA-256 without downloading, by a daily Action that publishes `virustotal.json` to the `virustotal` branch; no key in the app. Needs the `VIRUSTOTAL_API_KEY` repo secret ([docs/virustotal.md](virustotal.md)) |
 | Shared HTTP client with connect and read timeouts | ✅ | — | `http.rs`; a stalled server fails the job instead of hanging (resume continues it) |
 | Storage moves wait for running downloads | ✅ | — | Paused downloads move with their folder; the queue holds new starts until the move ends |
 | Setting for downloads at once | ⬜ | — | Fixed at 2 for now |

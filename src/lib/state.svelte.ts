@@ -305,10 +305,10 @@ export async function removeGame(g: Game) {
   }
 }
 
-export async function installApp(id: string, name: string) {
+export async function installApp(id: string, name: string, accepted: string | null = null) {
   lib.progress[`app:${id}`] ??= 0;
   try {
-    await api.installApp(id);
+    await api.installApp(id, accepted);
   } catch (e) {
     delete lib.progress[`app:${id}`];
     lib.notice = `Could not install ${name}: ${e}`;

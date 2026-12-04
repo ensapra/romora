@@ -27,14 +27,14 @@ fn manifest(id: &str) -> Result<Manifest, Error> {
         .ok_or_else(|| Error::Source(format!("{id} is not in the catalog")))
 }
 
-/// A new job for catalog entry `id`.
-pub fn job(id: &str, now: i64) -> Result<Job, Error> {
+/// A new job for catalog entry `id`; `accepted` as in `Spec::App`.
+pub fn job(id: &str, accepted: Option<String>, now: i64) -> Result<Job, Error> {
     let m = manifest(id)?;
     let kind = match m.kind {
         catalog::Kind::Emulator => Kind::Emulator,
         catalog::Kind::Port => Kind::Recomp,
     };
-    Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string() }, now) })
+    Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string(), accepted }, now) })
 }
 
 fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
@@ -66,12 +66,12 @@ fn staging(dir: &Path) -> PathBuf {
     dir.with_file_name(format!(".{}.download", dir.file_name().unwrap_or_default().to_string_lossy()))
 }
 
-pub async fn source(app: &AppHandle, id: &str) -> Result<Source, Error> {
+pub async fn source(app: &AppHandle, id: &str, accepted: Option<&str>) -> Result<Source, Error> {
     let m = manifest(id)?;
     let d = crate::github::resolve(&m, catalog::current_platform()).await?;
     // Checked before a byte is downloaded; its SHA-256 also checks files GitHub has no digest for.
     let scan = app.state::<VirusTotal>().check(&d).await;
-    scan.allowed().map_err(Error::Flagged)?;
+    scan.allowed(accepted).map_err(Error::Flagged)?;
     let staging = staging(&target_dir(app, &m));
     let file = sanitize(&d.file);
     let part = staging.join(format!("{file}.part"));
