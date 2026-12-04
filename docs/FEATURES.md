@@ -164,7 +164,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Automatic GitHub release on every push to main, with notes | ✅ | ci | `[skip release]` to opt out |
+| Automatic GitHub release, batched weekly (Monday 06:00 UTC, only if the app changed) or by hand, with notes; keeps the newest 3 releases | ✅ | ci | Run by hand from Actions > Release |
 | One file per platform (setup .exe, AppImage, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
 | Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Updates |
 | Desktop auto update (Windows, Linux): opt-in background download, installed on "Restart now" | ✅ | device | Tauri updater; signature checked from latest.json. Needs an end-to-end check across two versions |

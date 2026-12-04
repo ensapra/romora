@@ -25,6 +25,8 @@ export type Game = {
   has_cover: boolean;
   downloaded: boolean;
   deletable: boolean;
+  /** Unix seconds of the last play, here or on any device RomM knows about. */
+  last_played: number | null;
 };
 
 export type Details = {

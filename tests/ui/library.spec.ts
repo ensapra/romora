@@ -93,7 +93,7 @@ test("a running download pauses from its card and is cancelled in Downloads", as
   await page.getByRole("dialog").getByRole("button", { name: "Download game", exact: true }).click();
   const card = page.locator("main .card").filter({ hasText: "Iron Lanterns" });
   // (The mock queues the download a moment after the picker closes; wait until it is moving.)
-  await expect(card).toContainText(/(^|\s)[1-9]\d*%/, { timeout: 15_000 });
+  await expect(card).toContainText(/\b[1-9]\d*%/, { timeout: 15_000 });
   await card.getByTitle("Pause download").click();
   await expect(card.getByTitle("Resume download")).toBeVisible();
 

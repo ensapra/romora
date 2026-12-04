@@ -101,12 +101,14 @@ npm run tauri build          # release build for the current OS
 
 ## Releasing
 
-Releases are automatic. Every push to `main` that changes the app builds Windows and Linux
-installers and an Android APK, and publishes them as a GitHub release whose notes list the
-commits since the previous one. The version is the previous release's patch number plus one.
+Releases are batched, not one per commit. Every Monday at 06:00 UTC, if the app changed since
+the last release, the Release workflow builds Windows and Linux installers and an Android APK,
+and publishes them as a GitHub release whose notes list the commits since the previous one.
+The version is the previous release's patch number plus one. Only the newest 3 releases are
+kept; older releases and their tags are deleted.
 
-- Put `[skip release]` in a commit message to push without releasing.
-- For a minor or major bump, run the Release workflow by hand from the Actions tab and pick it.
+- To release right away, run the Release workflow by hand from the Actions tab (pick a minor or
+  major bump there if needed).
 - Installed copies of Romora on desktop see the new version on their next start and offer
   "Update and restart".
 

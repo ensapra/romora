@@ -97,7 +97,7 @@
 
 {#if options && options.length}
   <section class="ways" aria-label="Ways to play">
-    <h3>Ways to play</h3>
+    <h3 class="section-title">Ways to play</h3>
     <ul>
       {#each options as o (o.id)}
         <li>
@@ -161,14 +161,10 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    container-type: inline-size;
   }
   h3 {
-    margin: 6px 0 0;
-    font-size: 0.8rem;
-    color: var(--muted);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    margin: 0;
   }
   ul {
     list-style: none;
@@ -236,6 +232,19 @@
   }
   .star.on {
     color: #f5c542;
+  }
+  /* Narrow, as under the cover: name on its own line, the buttons below it. */
+  @container (max-width: 420px) {
+    li {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+    .name {
+      flex-basis: 100%;
+    }
+    .thumbs {
+      margin-left: auto;
+    }
   }
   .thumb:focus-visible {
     outline: 2px solid var(--accent);
