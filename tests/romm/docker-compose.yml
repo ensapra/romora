@@ -1,0 +1,37 @@
+# A throwaway RomM for the live API tests (npm run test:romm). Nothing here is persistent.
+# The library is seeded by seed.mjs: a few tiny homebrew-sized test ROMs and one firmware file.
+name: romora-test-romm
+services:
+  romm:
+    image: rommapp/romm:${ROMM_VERSION:-5.4.1}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: romm
+      DB_USER: romm
+      DB_PASSWD: romm-test
+      IPV4_ONLY: "true" # some Docker hosts (CI sandboxes) have no IPv6
+      ROMM_AUTH_SECRET_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      # No metadata providers: scans stay offline and fast.
+      HASHEOUS_API_ENABLED: "false"
+      PLAYMATCH_API_ENABLED: "false"
+      LAUNCHBOX_API_ENABLED: "false"
+      ENABLE_SCHEDULED_RESCAN: "false"
+    volumes:
+      - ./library:/romm/library
+    ports:
+      - "${ROMM_PORT:-8099}:8080"
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root-test
+      MARIADB_DATABASE: romm
+      MARIADB_USER: romm
+      MARIADB_PASSWORD: romm-test
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30

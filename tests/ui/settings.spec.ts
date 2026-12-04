@@ -1,0 +1,72 @@
+import { test, expect } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+// Settings screen: sections, appearance, storage folders, GitHub sign-in, switching library.
+
+async function openSettings(page: Page, section: string) {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section, exact: true }).click();
+  await expect(page.locator(".settings h2").last()).toHaveText(section);
+}
+
+test("theme and grid settings apply at once and survive a restart @phone", async ({ library: page }) => {
+  await openSettings(page, "Appearance");
+  await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Light" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const showName = page.getByRole("switch").first();
+  await showName.click();
+  await expect(showName).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("main .name")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("main [data-card]").first()).toBeVisible();
+  await expect(page.locator("main .name")).toHaveCount(0);
+});
+
+test("button icons setting", async ({ library: page }) => {
+  await openSettings(page, "Controller");
+  const layouts = page.getByRole("radiogroup", { name: "Button icons" });
+  await expect(layouts.getByRole("radio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
+  await layouts.getByRole("radio", { name: "PlayStation" }).click();
+  await expect(layouts.getByRole("radio", { name: "PlayStation" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("moving the games folder asks first, shows progress and lists files kept back", async ({ library: page }) => {
+  await openSettings(page, "Library and saves");
+  const games = page.locator(".folder").filter({ hasText: "Games" }).first();
+  await games.getByRole("button", { name: "Change" }).click();
+  await expect(games.getByText("Nothing already in the new folder is replaced or deleted.", { exact: false })).toBeVisible();
+  await games.getByRole("button", { name: "Move files" }).click();
+  await expect(games.getByRole("progressbar")).toBeVisible();
+  await expect(games.getByText(/stayed in the old folder/)).toBeVisible({ timeout: 5_000 });
+  await expect(games).toContainText("D:\\Games\\ROMs");
+  await expect(games.getByRole("button", { name: "Default" })).toBeVisible();
+});
+
+test("GitHub sign-in shows the device code, then the account, and signs out", async ({ library: page }) => {
+  await openSettings(page, "GitHub");
+  await page.getByRole("button", { name: "Sign in with GitHub" }).click();
+  await expect(page.getByText("R0M0-RA42")).toBeVisible();
+  await expect(page.getByText("preview-player")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Sign out of GitHub" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toBeVisible();
+});
+
+test("About shows the version and Updates can't check in the preview", async ({ library: page }) => {
+  await openSettings(page, "About");
+  await expect(page.locator(".settings")).toContainText("preview");
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Updates" }).click();
+  await expect(page.getByRole("button", { name: "Check for updates" })).toBeDisabled();
+});
+
+test("switching library signs out and returns to the welcome screen", async ({ library: page }) => {
+  await openSettings(page, "Library and saves");
+  await expect(page.getByText("romm.example.com")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out or switch library" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Sign out or switch library" }).click();
+  await page.getByRole("button", { name: "Change library" }).click();
+  await expect(page.getByRole("heading", { name: "Where are your games?" })).toBeVisible();
+});
