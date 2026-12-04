@@ -171,7 +171,14 @@
       </button>
       {#if pad.active}<Glyph action="prev" />{/if}
       {#each tabs.filter((t) => t.id !== "play") as t (t.id)}
-        <button class="tab" data-tab={t.id} class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => go(t.id)}>
+        <button
+          class="tab"
+          data-tab={t.id}
+          class:on={tab === t.id}
+          aria-current={tab === t.id ? "page" : undefined}
+          aria-label={t.id === "downloads" ? `Downloads${activeCount() ? `, ${activeCount()} running` : ""}` : undefined}
+          onclick={() => go(t.id)}
+        >
           {#if t.id === "downloads"}
             <span class="label">{t.label}</span>
             <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>

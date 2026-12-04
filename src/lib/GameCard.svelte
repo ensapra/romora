@@ -64,16 +64,21 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  /** A clip path filled to `v` (0..1) with a wavy top; the wave flattens when empty or full. */
+  /**
+   * A clip path filled to `v` (0..1) with a wavy top. The waterline travels from one wave height
+   * below the card (empty) to one wave height above it (full), so the whole wave stays visible
+   * as it rises and only leaves the card at 100%, instead of being cut off by the top edge.
+   */
   function liquid(v: number, offset: number) {
     if (v <= 0.001) return "inset(100% 0 0 0)";
     if (v >= 0.999) return "inset(0 0 0 0)";
-    const amp = 5 * Math.sin(Math.PI * Math.min(1, v * 1.4)) * Math.min(1, (1 - v) * 8);
+    const amp = 5;
     const top = (1 - v) * 100;
+    const lift = (1 - v) * 2 * amp - amp; // +amp when empty, -amp when full
     const pts: string[] = [];
     for (let i = 0; i <= 16; i++) {
       const x = (i / 16) * 100;
-      const y = amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
       pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
     }
     return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
@@ -150,18 +155,9 @@
           <span class="pct">{stage.pct !== null ? `${Math.floor(stage.pct * 100)}%` : `${stage.step + 1}/3`}</span>
         </span>
       {/if}
-      <span class="steps" class:problem={stage.problem}>
-        <span class="dots">
-          {#each [0, 1, 2] as i (i)}
-            <span class="dot d{i}" class:on={stage.step >= i}></span>
-          {/each}
-        </span>
-        <span class="label">
-          <span class="of">{stage.step + 1}/3</span>
-          {stage.label}{stage.pct !== null ? ` · ${Math.floor(stage.pct * 100)}%` : ""}
-        </span>
-      </span>
       {#if stage.problem}
+        <!-- The ring and the fill show progress; only a problem needs words. -->
+        <span class="steps problem"><span class="label">{stage.label}</span></span>
         <span class="fix">What's missing?</span>
       {:else}
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
@@ -340,7 +336,6 @@
     bottom: 8px;
     display: flex;
     align-items: center;
-    gap: 8px;
     padding: 6px 10px;
     border-radius: 999px;
     background: rgba(14, 16, 21, 0.72);
@@ -350,27 +345,8 @@
     font-weight: 600;
     min-width: 0;
   }
-  .dots {
-    display: flex;
-    gap: 4px;
-    flex: none;
-  }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgba(236, 238, 242, 0.22);
-    transition: background 0.3s, transform 0.3s;
-  }
-  .dot.on.d0 { background: #ff5a5a; }
-  .dot.on.d1 { background: #3ddc84; }
-  .dot.on.d2 { background: #4d8dff; }
   .steps.problem {
     background: color-mix(in srgb, var(--danger) 82%, #000);
-  }
-  .of {
-    opacity: 0.6;
-    margin-right: 4px;
   }
   .fix {
     position: absolute;

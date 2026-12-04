@@ -50,8 +50,8 @@ export const consoleTerms = (slug: string, displayName?: string) => [
 ];
 
 // Console pictures: libretro's "Systematic" icons from retroarch-assets (CC BY 4.0), loaded from
-// jsDelivr at a pinned commit. Romora links to them and does not ship or host them.
-const ICONS = "https://cdn.jsdelivr.net/gh/libretro/retroarch-assets@8c918e2872482139273374ef4cc6c7aff34d7585/xmb/systematic/png/";
+// GitHub at a pinned commit. Romora links to them and does not ship or host them.
+const ICONS = "https://raw.githubusercontent.com/libretro/retroarch-assets/8c918e2872482139273374ef4cc6c7aff34d7585/xmb/systematic/png/";
 export const ICON_CREDIT = { name: "libretro retroarch-assets", license: "CC BY 4.0", url: "https://github.com/libretro/retroarch-assets" };
 
 /** libretro system names, keyed by RomM platform slug (with the common alternative slugs). */
@@ -79,7 +79,7 @@ const iconNames: Record<string, string> = {
   psx: "Sony - PlayStation",
   ps: "Sony - PlayStation",
   ps2: "Sony - PlayStation 2",
-  ps3: "Sony - PlayStation 3 (PSN)",
+  ps3: "Sony - Playstation 3",
   ps4: "Sony - PlayStation 4",
   psp: "Sony - PlayStation Portable",
   psvita: "Sony - PlayStation Vita",
@@ -118,6 +118,37 @@ const iconNames: Record<string, string> = {
   vectrex: "GCE - Vectrex",
   "3do": "The 3DO Company - 3DO",
   msx: "Microsoft - MSX",
+  // Other consoles and computers RomM libraries often hold, plus IGDB's alternative slugs.
+  "new-nintendo-3ds": "Nintendo - New Nintendo 3DS",
+  "nintendo-dsi": "Nintendo - Nintendo DSi",
+  "64dd": "Nintendo - Nintendo 64DD",
+  "family-computer-disk-system": "Nintendo - Family Computer Disk System",
+  satellaview: "Nintendo - Satellaview",
+  "sufami-turbo": "Nintendo - Sufami Turbo",
+  "g-and-w": "Nintendo - Game & Watch",
+  virtualboy: "Nintendo - Virtual Boy",
+  "switch-2": "Nintendo - Switch 2",
+  ps5: "Sony - PlayStation 5",
+  xboxone: "Microsoft - Xbox One",
+  msx2: "Microsoft - MSX2",
+  naomi: "Sega - Naomi",
+  "turbografx16--1": "NEC - PC Engine - TurboGrafx 16",
+  "pc-9800-series": "NEC - PC-98",
+  neogeoaes: "SNK - Neo Geo",
+  neogeomvs: "SNK - Neo Geo",
+  "neo-geo-cd": "SNK - Neo Geo CD",
+  "neo-geo-pocket": "SNK - Neo Geo Pocket",
+  "neo-geo-pocket-color": "SNK - Neo Geo Pocket Color",
+  wonderswan: "Bandai - WonderSwan",
+  "wonderswan-color": "Bandai - WonderSwan Color",
+  "atari-st": "Atari - ST",
+  arcade: "MAME",
+  dos: "DOS",
+  c64: "Commodore - 64",
+  amiga: "Commodore - Amiga",
+  acpc: "Amstrad - CPC",
+  zxs: "Sinclair - ZX Spectrum",
+  "sharp-x68000": "Sharp - X68000",
 };
 
 /** The console's picture, or null when libretro has none for it (Romora's drawn art shows instead). */

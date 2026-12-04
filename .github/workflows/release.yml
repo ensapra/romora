@@ -67,7 +67,7 @@ jobs:
           if [ "$EVENT" = workflow_dispatch ] || [ -z "$last" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          changed=$(git diff --name-only "$last" HEAD -- . ':(exclude)*.md' ':(exclude)docs/**' ':(exclude).github/workflows/ci.yml' | wc -l)
+          changed=$(git diff --name-only "$last" HEAD -- . ':(exclude)*.md' ':(exclude)docs/**' ':(exclude).github/workflows/ci.yml' ':(exclude)tests/**' ':(exclude)playwright.config.ts' | wc -l)
           echo "$changed app files changed since $last"
           if [ "$changed" -gt 0 ]; then echo "release=true"; else echo "release=false"; fi >> "$GITHUB_OUTPUT"
 
