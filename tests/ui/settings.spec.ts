@@ -34,7 +34,7 @@ test("button icons setting", async ({ library: page }) => {
 });
 
 test("moving the games folder asks first, shows progress and lists files kept back", async ({ library: page }) => {
-  await openSettings(page, "Library");
+  await openSettings(page, "Library and saves");
   const games = page.locator(".folder").filter({ hasText: "Games" }).first();
   await games.getByRole("button", { name: "Change" }).click();
   await expect(games.getByText("Nothing already in the new folder is replaced or deleted.", { exact: false })).toBeVisible();
@@ -62,7 +62,7 @@ test("About shows the version and Updates can't check in the preview", async ({ 
 });
 
 test("switching library signs out and returns to the welcome screen", async ({ library: page }) => {
-  await openSettings(page, "Library");
+  await openSettings(page, "Library and saves");
   await expect(page.getByText("romm.example.com")).toBeVisible();
   await page.getByRole("button", { name: "Sign out or switch library" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();

@@ -9,7 +9,7 @@ test("opens on Play with only the games on this device @phone", async ({ library
   await expect(page.locator("main").getByText("Crystal Depths")).toHaveCount(0);
 });
 
-test("download asks how to play, then downloads the game", async ({ library: page }) => {
+test("download asks how to play, then stops at a missing BIOS with what to do", async ({ library: page }) => {
   await tab(page, "Library").click();
   await page.getByTitle("Download Crystal Depths").click();
 
@@ -19,19 +19,36 @@ test("download asks how to play, then downloads the game", async ({ library: pag
   await expect(duck).toHaveAttribute("aria-checked", "true");
   await expect(duck).toContainText("Recommended");
   await expect(duck).toContainText("Installed");
-  await picker.getByRole("button", { name: "Download", exact: true }).click();
+  await picker.getByRole("button", { name: "Download game", exact: true }).click();
   await expect(picker).toBeHidden();
-
-  // Progress ring while downloading, then the card turns into a ready game.
   await expect(page.getByTitle("Cancel download")).toBeVisible();
-  await expect(art(page, "Crystal Depths")).toBeVisible({ timeout: 20_000 });
-  await tab(page, "Play").click();
-  await expect(art(page, "Crystal Depths")).toBeVisible();
 
-  // Its way to play is chosen and installed, so a click plays it straight away.
-  await art(page, "Crystal Depths").click();
-  await expect(page.getByRole("status")).toContainText("Crystal Depths");
-  await expect(page.getByRole("status")).toContainText("with DuckStation", { timeout: 5_000 });
+  // The preview has no PlayStation BIOS: setup stops and says which files and where.
+  const bios = page.getByRole("dialog", { name: "BIOS needed for Crystal Depths" });
+  await expect(bios).toBeVisible({ timeout: 25_000 });
+  await expect(bios).toContainText("scph1001.bin");
+  await bios.getByRole("button", { name: "Check again" }).click();
+  await expect(bios).toBeVisible();
+  await bios.getByRole("button", { name: "Close" }).click();
+  await expect(bios).toBeHidden();
+  // The game itself is on this device, marked with what's missing; that badge reopens the help.
+  await tab(page, "Play").click();
+  const card = page.locator("main .card").filter({ hasText: "Crystal Depths" });
+  await expect(card).toContainText("BIOS needed");
+  await card.getByText("What's missing?").click();
+  await expect(bios).toBeVisible();
+});
+
+test("a game set up with its way to play starts with one click", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  await page.getByTitle("Download Neon Rally 64").click();
+  const picker = page.getByRole("dialog", { name: "How to play Neon Rally 64" });
+  await expect(picker.getByRole("radio", { name: /ares/ })).toHaveAttribute("aria-checked", "true");
+  await picker.getByRole("button", { name: "Download game + ares" }).click();
+  await expect(art(page, "Neon Rally 64")).toBeVisible({ timeout: 25_000 });
+  await art(page, "Neon Rally 64").click();
+  await expect(page.getByRole("status")).toContainText("Neon Rally 64");
+  await expect(page.getByRole("status")).toContainText("with ares", { timeout: 5_000 });
 });
 
 test("clicking a game that isn't set up yet opens its options instead of playing", async ({ library: page }) => {
@@ -45,7 +62,7 @@ test("choosing a way to play that isn't installed downloads both", async ({ libr
   await page.getByTitle("Download Neon Rally 64").click();
   const picker = page.getByRole("dialog", { name: "How to play Neon Rally 64" });
   await expect(picker.getByRole("radio", { name: /ares/ })).toHaveAttribute("aria-checked", "true");
-  await picker.getByRole("button", { name: "Download both" }).click();
+  await picker.getByRole("button", { name: "Download game + ares" }).click();
   await expect(picker).toBeHidden();
   // ares installs alongside the game.
   const ares = await storeEmulator(page, "Nintendo 64", "ares");
@@ -64,7 +81,7 @@ test("cancelling the picker downloads nothing", async ({ library: page }) => {
 test("a running download can be cancelled from its card", async ({ library: page }) => {
   await tab(page, "Library").click();
   await page.getByTitle("Download Iron Lanterns").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Download", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Download game", exact: true }).click();
   await page.getByTitle("Cancel download").click();
   await expect(page.getByTitle("Cancel download")).toHaveCount(0);
   await expect(page.getByTitle("Download Iron Lanterns")).toBeVisible();

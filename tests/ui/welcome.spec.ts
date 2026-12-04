@@ -36,6 +36,10 @@ test("RomM: address, sign-in, folders, saves synced with RomM @phone", async ({ 
   await expect(page.getByText("Uses the RomM server you just signed in to.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
 
+  await expect(page.getByRole("heading", { name: "Where are your BIOS files?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /From RomM/ })).toContainText("Uses your RomM server's firmware.");
+  await page.getByRole("button", { name: "Continue" }).click();
+
   await expect(page.getByRole("heading", { name: "Ports and emulators" })).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();
 
@@ -62,13 +66,17 @@ test("Folder: scan, then saves synced with a separate RomM sign-in", async ({ pa
   await expect(page.getByText("Sign in to a RomM server next.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Connect to RomM for saves" })).toBeVisible();
-  await expect(page.getByText("Step 2 of 3 · Saves")).toBeVisible();
+  await expect(page.getByText("Step 2 of 4 · Saves")).toBeVisible();
   await page.getByPlaceholder(/romm.example.com/).fill("192.168.1.20:8080");
   // The mock only accepts addresses with a dot or localhost, like a real probe would fail on garbage.
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByPlaceholder("Username").fill("player");
   await page.getByPlaceholder("Password").fill("secret");
   await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page.getByRole("heading", { name: "Where are your BIOS files?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /From RomM/ })).toContainText("Uses your RomM server's firmware.");
+  await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Ports and emulators" })).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();
@@ -80,6 +88,9 @@ test("Folder: saves only on this device skip the RomM sign-in", async ({ page })
   await page.getByRole("button", { name: "Choose folder" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: /Only on this device/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Where are your BIOS files?" })).toBeVisible();
+  await page.getByRole("button", { name: /Only this folder/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Ports and emulators" })).toBeVisible();
 });
