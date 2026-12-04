@@ -118,7 +118,16 @@ export type Scan = {
   engines: number;
   link: string | null;
 };
-export type Download = { version: string; file: string; url: string; size: number; digest: string | null; scan: Scan };
+export type Download = {
+  version: string;
+  file: string;
+  url: string;
+  size: number;
+  digest: string | null;
+  scan: Scan;
+  /** Passed back to `installApp` to install a file VirusTotal flags anyway. */
+  sha256: string | null;
+};
 
 export type Score = { average: number; votes: number };
 export type PlayOption = {
@@ -276,7 +285,8 @@ export const api = {
     call<void>("romm_login_saves", { url, username, password }),
   setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
-  installApp: (id: string) => call<void>("install_app", { id }),
+  /** `accepted`: SHA-256 of a VirusTotal-flagged file the player chose to install anyway. */
+  installApp: (id: string, accepted: string | null = null) => call<void>("install_app", { id, accepted }),
   listDownloads: () => call<DownloadJob[]>("list_downloads"),
   pauseDownload: (id: string) => call<void>("pause_download", { id }),
   resumeDownload: (id: string) => call<void>("resume_download", { id }),

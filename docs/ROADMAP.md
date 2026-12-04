@@ -37,7 +37,7 @@ Decisions and account steps only Pau can do.
 - [ ] Android release signing: release keystore, 4 repo secrets, keystore backup (unblocks Android in-app updates)
 - [ ] macOS notarization with an Apple Developer account
 - [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
-- [ ] VirusTotal: add the repo secret `VIRUSTOTAL_API_KEY` (free key from virustotal.com) so the daily check runs
+- [x] VirusTotal: add the repo secret `VIRUSTOTAL_API_KEY` (free key from virustotal.com) so the daily check runs
 - [ ] Updater signing key: repo secrets confirmed set
 - [x] Check that GitHub starring works
 - [x] Add "UI tests" back as a required check in the branch ruleset

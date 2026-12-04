@@ -38,7 +38,12 @@ pub fn queue_game(app: &AppHandle, id: &str) -> Result<String, String> {
 
 /// Queues the latest release of catalog entry `id` and returns its job id (`app:<id>`).
 pub fn queue_app(app: &AppHandle, id: &str) -> Result<String, String> {
-    let job = app::job(id, crate::romm::now()).map_err(|e| e.to_string())?;
+    queue_app_accepting(app, id, None)
+}
+
+/// `queue_app`, also installing a file VirusTotal flags if its SHA-256 is `accepted`.
+fn queue_app_accepting(app: &AppHandle, id: &str, accepted: Option<String>) -> Result<String, String> {
+    let job = app::job(id, accepted, crate::romm::now()).map_err(|e| e.to_string())?;
     let job_id = job.id.clone();
     app.state::<Downloads>().enqueue(job);
     Ok(job_id)
@@ -52,9 +57,10 @@ pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 /// Queues the latest release of a recomp or emulator. Same events as games, id `app:<id>`.
+/// `accepted` is the SHA-256 of a VirusTotal-flagged file the player chose to install anyway.
 #[tauri::command]
-pub fn install_app(app: AppHandle, id: String) -> Result<(), String> {
-    queue_app(&app, &id).map(drop)
+pub fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<(), String> {
+    queue_app_accepting(&app, &id, accepted).map(drop)
 }
 
 #[tauri::command]

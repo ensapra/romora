@@ -75,7 +75,7 @@ mod tests {
     use crate::downloads::recipe::Spec;
 
     fn job(id: &str, status: Status) -> Job {
-        let mut j = Job::new(id.into(), Kind::Emulator, Spec::App { id: id.into() }, 0);
+        let mut j = Job::new(id.into(), Kind::Emulator, Spec::App { id: id.into(), accepted: None }, 0);
         j.status = status;
         j
     }

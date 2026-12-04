@@ -36,23 +36,21 @@ drops you back where you left off.
 
 <sub>Screenshots use the web preview's sample library: real games, with box art linked from libretro-thumbnails at run time (as Romora looks it up), not shipped. Regenerate them with `npm run screenshots`.</sub>
 
-## What it will do
+## Features
 
 - **One search** across your games, ports and emulators.
-- **Pick and play.** Romora downloads the ROM, installs the right emulator or port,
-  applies sensible defaults for your device and launches the game.
-- **Your library, two ways.** ROMs come from a [RomM](https://github.com/rommapp/romm) server
-  (downloaded automatically) or from a local folder laid out the way RomM lays out its library
-  (`roms/<console>/<game>`). Romora only reads that folder.
-- **Save sync.** Game saves sync both ways with RomM when you exit a game. Conflicts follow a
-  policy you choose (default: keep the newest).
-- **Artwork** comes from RomM. For a local folder, pictures next to your games are used, and
-  box art from libretro-thumbnails can be turned on.
-- **Controller support** out of the box, on every platform.
-- **Recomps and emulators from GitHub.** Downloaded, installed and updated from their GitHub
-  releases. New ports are found automatically (with [RecompHaven](https://recomphaven.com)'s
-  help, whose quality tiers also rank ways to play nobody has rated yet), and anyone can add one
-  with a small manifest file (see below).
+- **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
+  BIOS, applies sensible settings and launches the game.
+- **Your library, two ways:** a [RomM](https://github.com/rommapp/romm) server, or a local
+  folder in RomM's layout (only ever read).
+- **Save sync** with RomM, both ways, with backups.
+- **~70 PC ports and 30 emulators** installed and updated from GitHub, each checked on
+  [VirusTotal](docs/virustotal.md) before it downloads. New ports are found automatically, with
+  [RecompHaven](https://recomphaven.com)'s help.
+- **Controller first** on every platform, with achievements and community scores built in.
+
+Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Tech stack
 
@@ -66,13 +64,13 @@ drops you back where you left off.
 ## Repository layout
 
 ```
-.github/workflows/  CI, releases, catalog checks and score tallies
+.github/workflows/  CI, releases, catalog checks, port discovery, score tallies and VirusTotal lookups
 catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
 docs/               Catalog format, design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
 preview/            Web preview of the UI with sample data (`npm run build:preview`)
-scripts/            Release, catalog and screenshot helpers (Node)
+scripts/            Release, catalog, VirusTotal and screenshot helpers (Node)
 src/                Svelte UI
   lib/              Components, state and the API layer (`api.ts`, mock in `mock.ts`)
   lib/tabs/         One component per tab
