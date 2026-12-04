@@ -18,6 +18,12 @@ platform = "linux-x86_64"
 asset = '^mGBA-[\d.]+-appimage-x64\.appimage$'
 window = { fullscreen = ["-f"] }
 
+# The -osx.dmg is for macOS versions before 11.
+[[builds]]
+platform = "macos"
+asset = '^mGBA-[\d.]+-macos\.dmg$'
+window = { fullscreen = ["-f"] }
+
 # Battery saves go straight into the game's own save folder, which syncs with RomM.
 [setup]
 format = "ini"

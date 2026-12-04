@@ -5,6 +5,7 @@ method = "recomp"
 requires = "Your own US N64 ROM (.z64)"
 aliases = ["Z64 Recomp", "MM Recomp"]
 description = "Majora's Mask as a native PC game, built by static recompilation."
+tier = "S"
 homepage = "https://github.com/Zelda64Recomp/Zelda64Recomp"
 art = "icons/512.png"
 
@@ -22,6 +23,10 @@ asset = '-Windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux-X64\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '-macOS\.zip$'
 
 # Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
 # to its defaults, so only this one is written). Fullscreen is its only full-screen mode.

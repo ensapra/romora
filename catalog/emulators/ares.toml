@@ -18,6 +18,12 @@ asset = '^ares-windows-x64\.zip$'
 args = ["--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
 window = { fullscreen = ["--fullscreen"], borderless = ["--pseudofullscreen"] }
 
+[[builds]]
+platform = "macos"
+asset = '^ares-macos-universal\.zip$'
+args = ["--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
+window = { fullscreen = ["--fullscreen"], borderless = ["--pseudofullscreen"] }
+
 [[bios]]
 system = "gba"
 name = "a Game Boy Advance BIOS"

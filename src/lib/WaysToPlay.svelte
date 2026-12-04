@@ -65,10 +65,13 @@
     }
   }
 
+  const TIERS = { S: "Definitive", A: "Complete", B: "Playable", C: "Rough", D: "Experimental" } as const;
+
   function score(o: PlayOption) {
-    if (!o.score.votes) return "No votes yet";
+    const tier = o.tier ? `RecompHaven: ${TIERS[o.tier]}` : "";
+    if (!o.score.votes) return tier || "No votes yet";
     const pct = Math.round((o.score.average / 5) * 100);
-    return `${pct}% liked · ${o.score.votes} ${o.score.votes === 1 ? "vote" : "votes"}`;
+    return [`${pct}% liked · ${o.score.votes} ${o.score.votes === 1 ? "vote" : "votes"}`, tier].filter(Boolean).join(" · ");
   }
 
   let note = $state("");

@@ -28,6 +28,22 @@ pub enum Method {
     Runtime,
 }
 
+/// RecompHaven's quality tier for a port (https://recomphaven.com), refreshed by port
+/// discovery. Ranks ports nobody has voted on yet; votes always count first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Tier {
+    /// Definitive.
+    S,
+    /// Complete.
+    A,
+    /// Playable.
+    B,
+    /// Rough.
+    C,
+    /// Experimental.
+    D,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Source {
     /// `owner/repo` on GitHub.
@@ -127,6 +143,13 @@ pub struct Setup {
     pub achievements: Option<AchievementsSetup>,
 }
 
+impl Setup {
+    /// The config file template for a platform id, if this setup writes one there.
+    pub fn config_for(&self, platform: &str) -> Option<&str> {
+        lookup(&self.config, platform).map(String::as_str)
+    }
+}
+
 /// How an emulator learns the player's RetroAchievements sign-in. Values may use the
 /// `{ra.*}` placeholders on top of the usual ones.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -168,7 +191,7 @@ pub struct Bios {
 impl Bios {
     /// Where this file goes on a platform, if anywhere.
     pub fn place_for(&self, platform: &str) -> Option<&str> {
-        self.place.get(platform).or_else(|| self.place.get("*")).map(String::as_str)
+        lookup(&self.place, platform).or_else(|| self.place.get("*")).map(String::as_str)
     }
 }
 
@@ -205,6 +228,9 @@ pub struct Manifest {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// Ports: RecompHaven's quality tier, when it lists the port.
+    #[serde(default)]
+    pub tier: Option<Tier>,
     #[serde(default)]
     pub homepage: Option<String>,
     /// Ports: a picture inside the port's own repository (`source.github`), such as its app
@@ -257,6 +283,9 @@ impl Manifest {
             art_path_ok(art).map_err(|e| format!("{}: art {e}", self.id))?;
         }
         for b in &self.builds {
+            if !known_platform(&b.platform) {
+                return Err(format!("{}: unknown platform `{}`", self.id, b.platform));
+            }
             regex_lite::Regex::new(&b.asset)
                 .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
         }
@@ -289,8 +318,10 @@ impl Manifest {
     }
 
     /// The build for a platform id such as `windows-x86_64` or `android`.
+    ///
+    /// A Mac also takes a build listed for plain `macos` (universal, or one Rosetta runs).
     pub fn build_for(&self, platform: &str) -> Option<&Build> {
-        self.builds.iter().find(|b| b.platform == platform)
+        platform_ids(platform).find_map(|p| self.builds.iter().find(|b| b.platform == p))
     }
 }
 
@@ -333,14 +364,77 @@ pub fn current_platform() -> &'static str {
         "linux-x86_64"
     } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
         "linux-aarch64"
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        "macos-aarch64"
+    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+        "macos-x86_64"
     } else {
         "unsupported"
     }
 }
 
+/// The ids a device's platform answers to in the catalog, most specific first: a Mac takes
+/// `macos-aarch64` (or `macos-x86_64`) builds, then `macos` ones, which are universal.
+pub fn platform_ids(platform: &str) -> impl Iterator<Item = &str> {
+    let family = platform.strip_prefix("macos-").map(|_| "macos");
+    std::iter::once(platform).chain(family)
+}
+
+/// The value for a platform id in a per-platform table, following `platform_ids`.
+fn lookup<'a, V>(table: &'a BTreeMap<String, V>, platform: &str) -> Option<&'a V> {
+    platform_ids(platform).find_map(|p| table.get(p))
+}
+
+/// Whether `id` is a platform id manifests may use.
+pub fn known_platform(id: &str) -> bool {
+    const KNOWN: &[&str] = &[
+        "windows-x86_64", "linux-x86_64", "linux-aarch64", "android", "macos", "macos-aarch64", "macos-x86_64",
+    ];
+    KNOWN.contains(&id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn macs_fall_back_to_universal_builds() {
+        let text = r#"
+            id = "x"
+            name = "X"
+            kind = "emulator"
+            systems = ["psx"]
+            [source]
+            github = "a/b"
+            [[builds]]
+            platform = "macos"
+            asset = 'universal'
+            [[builds]]
+            platform = "macos-x86_64"
+            asset = 'intel'
+        "#;
+        let m = Manifest::parse(text).unwrap();
+        assert_eq!(m.build_for("macos-aarch64").unwrap().asset, "universal");
+        assert_eq!(m.build_for("macos-x86_64").unwrap().asset, "intel");
+        assert!(m.build_for("linux-x86_64").is_none());
+        assert_eq!(platform_ids("linux-x86_64").collect::<Vec<_>>(), ["linux-x86_64"]);
+    }
+
+    #[test]
+    fn rejects_unknown_platform() {
+        let text = r#"
+            id = "x"
+            name = "X"
+            kind = "emulator"
+            systems = ["psx"]
+            [source]
+            github = "a/b"
+            [[builds]]
+            platform = "mac"
+            asset = 'x'
+        "#;
+        assert!(Manifest::parse(text).is_err());
+    }
 
     #[test]
     fn bundled_catalog_parses() {

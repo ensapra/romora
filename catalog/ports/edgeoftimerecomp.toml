@@ -3,6 +3,7 @@ name = "Edge of Time Recompiled"
 kind = "port"
 method = "recomp"
 description = "An unofficial PC port of the Xbox 360 version of Spider-Man: Edge of Time created through the process of static recompilation."
+tier = "S"
 homepage = "https://github.com/goliathret/EdgeOfTimeRecomp"
 license = "BSD-3-Clause"
 requires = "Your own copy of Spider-Man: Edge of Time (Xbox 360)"
@@ -21,3 +22,7 @@ asset = '-win-amd64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-mac-arm64\.zip$'

@@ -3,6 +3,7 @@ name = "P.T. PC"
 kind = "port"
 method = "runtime"
 description = "Native PC port of P.T. (runs from your own PS4 game files)"
+tier = "S"
 homepage = "https://github.com/LoreanXavier/pt-pc"
 license = "GPL-3.0"
 requires = "Your own copy of P.T. (PS4)"
@@ -21,3 +22,11 @@ asset = '-windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-linux\.zip$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-macOS-arm64\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '-macOS-x64\.zip$'

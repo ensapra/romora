@@ -26,3 +26,7 @@ asset = '^sonic3air_game_64bit\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^sonic3air_game\.tar\.gz$'
+
+[[builds]]
+platform = "macos"
+asset = '_mac_\d+\.dmg$'

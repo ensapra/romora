@@ -3,6 +3,7 @@ name = "Skate 3 Recomp"
 kind = "port"
 method = "recomp"
 description = "A native recompilation of Skate 3 for Windows, Linux, and macOS."
+tier = "B"
 homepage = "https://github.com/mchughalex/skate3recomp"
 art = "banner.png"
 license = "BSD-3-Clause"
@@ -22,3 +23,7 @@ asset = '-Windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '-macOS\.zip$'

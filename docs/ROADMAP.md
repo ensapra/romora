@@ -12,8 +12,14 @@ Asked for, not started yet.
 - [ ] Clearer download UI while unpacking, so it's obvious a game isn't stuck (progress or activity, file count, elapsed time)
 - [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
 - [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
-- [ ] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source
+- [x] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source (new ports, updates and quality tiers)
+- [ ] Load the catalog remotely, so new and updated ports and emulators reach players without an app update: publish a checksummed (or signed) catalog JSON from CI to a branch, like `scores.json` and `virustotal.json`; the app fetches and caches it and falls back to the copy built into the app (today the catalog is compiled in)
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
+- [ ] Android handhelds: the on-screen keyboard covers the text field being typed in (seen on the Welcome screen). Scroll the focused field above the keyboard, or resize the page for it
+- [ ] Android layout: keep the top bars stuck to the top, and hide the system notification bar while Romora is open (immersive mode)
+- [ ] Bug (Android): after the ROM downloads, the game stays red at 0% with no info (maybe the emulator is downloading). Show what is downloading or being set up, with progress, and find out why it sticks at 0%
+- [ ] Gear icon for Settings
+- [ ] Search results show the game's cover art instead of the letter placeholder icon
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
 
 ## In progress
@@ -38,7 +44,7 @@ Decisions and account steps only Pau can do.
 - [x] Allow auto-merge in the repository settings
 - [ ] GitHub App: Issues read and write, for in-app bug reports
 - [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable, Discussions on with a Scores category ([scores.md](scores.md))
-- [ ] Review the Library-by-console draft
+- [x] Library by console: sticky console bar, a chip glides to its section, the bar follows the scroll
 
 ## Partly done
 
@@ -73,6 +79,7 @@ Planned, not started.
 
 ## Done
 
+- [x] Android launcher icon uses the Romora logo (adaptive, with themed-icon monochrome layer)
 - [x] Welcome in steps: games (RomM or folder), saves, BIOS, emulators and ports folders
 - [x] RomM sign-in, address check, token refresh
 - [x] Local games folder in RomM's layout, multi-file games, tag-free names; folder only ever read
@@ -87,7 +94,7 @@ Planned, not started.
 - [x] Download queue: resumable, multi-step, pause, cancel, retry, SHA-256 checked
 - [x] Controller-first navigation, button layouts and glyphs, several controllers
 - [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases
-- [x] Weekly port discovery pull request
+- [x] Port discovery pull request (runs when RecompHaven's feeds change, weekly at the latest)
 - [x] Store: ports by game with port art, consoles as tiles, install and remove
 - [x] Install shown on the cover: red game, green port or emulator, blue setup, liquid fill
 - [x] BIOS, firmware and keys from a folder or RomM, missing-BIOS dialog

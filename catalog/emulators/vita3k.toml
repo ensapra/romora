@@ -21,3 +21,13 @@ window = { fullscreen = ["--fullscreen"] }
 [[builds]]
 platform = "android"
 asset = '^android-latest\.apk$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '^macos-arm64-latest\.dmg$'
+window = { fullscreen = ["--fullscreen"] }
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '^macos-latest\.dmg$'
+window = { fullscreen = ["--fullscreen"] }

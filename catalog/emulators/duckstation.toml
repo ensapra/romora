@@ -20,6 +20,12 @@ asset = '^DuckStation-x64\.AppImage$'
 args = ["-batch", "--", "{rom}"]
 window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
 
+[[builds]]
+platform = "macos"
+asset = '^duckstation-mac-release\.zip$'
+args = ["-batch", "--", "{rom}"]
+window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
+
 # A PlayStation BIOS is required. DuckStation recognises it by content, so any name works.
 [[bios]]
 system = "psx"
@@ -34,6 +40,7 @@ portable = ["portable.txt"]
 [setup.config]
 windows-x86_64 = "{program_dir}/settings.ini"
 linux-x86_64 = "{config_home}/duckstation/settings.ini"
+macos = "{profile_home}/Library/Application Support/DuckStation/settings.ini"
 
 # Romora's folders: BIOS per console, and memory cards in the game's own save folder so
 # they sync with RomM.

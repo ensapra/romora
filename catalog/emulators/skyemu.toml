@@ -20,6 +20,10 @@ asset = '-Linux\.zip$'
 platform = "android"
 asset = '-Android\.apk$'
 
+[[builds]]
+platform = "macos"
+asset = '-macOS\.dmg$'
+
 [builds.android]
 package = "com.sky.SkyEmu"
 activity = ".EnhancedNativeActivity"

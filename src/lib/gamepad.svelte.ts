@@ -71,7 +71,8 @@ function defaultAction(a: Action) {
 
 // ---------- Spatial navigation ----------
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]';
+// Buttons taken out of the tab order (title bar, scroll arrows) are mouse-only.
+const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), a[href], [tabindex="0"]';
 
 function scope(): ParentNode {
   const scopes = document.querySelectorAll("[data-nav-scope]");

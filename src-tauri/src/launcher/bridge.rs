@@ -19,10 +19,9 @@ pub struct Where<'a> {
 
 /// The emulator's save folder for this platform, or None when the entry has no usable one.
 pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<PathBuf> {
-    let loc = locations
-        .iter()
-        .find(|l| l.platform == platform)
-        .or_else(|| locations.iter().find(|l| l.platform == "*"))?;
+    let loc = crate::catalog::platform_ids(platform)
+        .chain(["*"])
+        .find_map(|p| locations.iter().find(|l| l.platform == p))?;
     let rom_dir = at.rom.parent()?;
     let path = loc
         .path

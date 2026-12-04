@@ -3,6 +3,7 @@ name = "Takedawn"
 kind = "port"
 method = "recomp"
 description = "Unofficial native PC/handheld port of Burnout 3: Takedown (static recompilation). Bring your own disc."
+tier = "B"
 homepage = "https://github.com/xenophobentx/takedawn"
 art = "assets/icon/takedawn.svg"
 license = "MIT"
@@ -19,3 +20,7 @@ title = "Burnout 3: Takedown"
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-macos-arm64\.dmg$'

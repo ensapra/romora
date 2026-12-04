@@ -3,6 +3,7 @@ name = "OpenGOAL"
 kind = "port"
 method = "decomp"
 description = "Reviving the language that brought us the Jak & Daxter Series"
+tier = "S"
 homepage = "https://github.com/open-goal/jak-project"
 art = "docs/img/logo-text-colored-new.png"
 license = "ISC"
@@ -30,3 +31,11 @@ asset = '^opengoal-windows-v\d+\.\d+\.\d+\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^opengoal-linux-v\d+\.\d+\.\d+\.tar\.gz$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '^opengoal-macos-arm-v[\d.]+\.tar\.gz$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '^opengoal-macos-intel-v[\d.]+\.tar\.gz$'

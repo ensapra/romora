@@ -2,6 +2,8 @@ id = "sdoj-recomp"
 name = "SDOJ-Recomp"
 kind = "port"
 method = "recomp"
+description = "Recompilation of DoDonPachi SaiDaiOuJou using ReXGlue. It supports both the disc release and the Games on Demand release."
+tier = "A"
 homepage = "https://github.com/eandis/SDOJ-Recomp"
 requires = "Your own copy of DoDonPachi SaiDaiOuJou (Xbox 360)"
 

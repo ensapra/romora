@@ -104,7 +104,27 @@ fn merge_dir(
         let to = dst.join(entry.file_name());
         let here = rel.join(entry.file_name());
         let meta = std::fs::symlink_metadata(&from).map_err(|e| e.to_string())?;
-        if meta.is_dir() {
+        // A newer macOS app replaces the old one whole: leftovers inside a bundle would
+        // break its signature. Bundles hold the program only, never the player's data.
+        if replace && meta.is_dir() && is_app_bundle(&from) && to.is_dir() {
+            std::fs::remove_dir_all(&to).map_err(|e| format!("Could not replace {}: {e}", to.display()))?;
+        }
+        if meta.is_symlink() {
+            // Links inside programs (macOS frameworks) are moved as they are.
+            if std::fs::symlink_metadata(&to).is_ok() {
+                if !replace || (to.is_dir() && !to.is_symlink()) {
+                    report.kept.push(here.to_string_lossy().into_owned());
+                    continue;
+                }
+                std::fs::remove_file(&to).map_err(|e| format!("Could not replace {}: {e}", to.display()))?;
+            }
+            if std::fs::rename(&from, &to).is_err() {
+                // Another drive: make the same link there.
+                copy_link(&from, &to)?;
+                std::fs::remove_file(&from).map_err(|e| e.to_string())?;
+            }
+            report.moved += 1;
+        } else if meta.is_dir() {
             if to.is_dir() {
                 merge_dir(&from, &to, &here, replace, report, done, total, progress)?;
                 let _ = std::fs::remove_dir(&from);
@@ -139,6 +159,21 @@ fn merge_dir(
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> Result<(), String> {
+    let target = std::fs::read_link(from).map_err(|e| format!("Could not read {}: {e}", from.display()))?;
+    std::os::unix::fs::symlink(target, to).map_err(|e| format!("Could not link {}: {e}", to.display()))
+}
+
+#[cfg(not(unix))]
+fn copy_link(from: &Path, _to: &Path) -> Result<(), String> {
+    Err(format!("Could not move the link {}", from.display()))
+}
+
+fn is_app_bundle(dir: &Path) -> bool {
+    dir.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")) && dir.join("Contents").is_dir()
 }
 
 fn copy_checked(from: &Path, to: &Path, len: u64) -> Result<(), String> {
@@ -344,6 +379,28 @@ mod tests {
         overlay(&rel, &app).unwrap();
         assert_eq!(std::fs::read(app.join("game.exe")).unwrap(), b"v2");
         assert_eq!(std::fs::read(app.join("saves/slot1")).unwrap(), b"progress");
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn overlay_replaces_mac_apps_whole_and_keeps_links() {
+        let root = tmp("overlay-app");
+        let (rel, app) = (root.join("release"), root.join("app"));
+        let new = rel.join("Emu.app/Contents/Frameworks/Qt.framework/Versions/B");
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(new.join("Qt"), b"v2").unwrap();
+        std::os::unix::fs::symlink("B", new.parent().unwrap().join("Current")).unwrap();
+        let old = app.join("Emu.app/Contents/Frameworks/Qt.framework/Versions/A");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("Qt"), b"v1").unwrap();
+        std::fs::write(app.join("settings.ini"), b"mine").unwrap();
+        overlay(&rel, &app).unwrap();
+        let versions = app.join("Emu.app/Contents/Frameworks/Qt.framework/Versions");
+        assert!(!versions.join("A").exists(), "the old bundle's files are gone");
+        assert_eq!(std::fs::read(versions.join("Current/Qt")).unwrap(), b"v2");
+        assert!(std::fs::symlink_metadata(versions.join("Current")).unwrap().is_symlink());
+        assert_eq!(std::fs::read(app.join("settings.ini")).unwrap(), b"mine");
         std::fs::remove_dir_all(root).ok();
     }
 

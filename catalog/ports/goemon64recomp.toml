@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 requires = "Your own US N64 ROM (.z64)"
 description = "Mystical Ninja Starring Goemon as a native PC game, built by static recompilation."
+tier = "B"
 homepage = "https://github.com/klorfmorf/Goemon64Recomp"
 art = "icons/512.png"
 
@@ -21,6 +22,10 @@ asset = '-Windows-RelWithDebInfo\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-AppImage-X64-Release\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '-macOS-Release\.zip$'
 
 # Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
 # to its defaults, so only this one is written). Fullscreen is its only full-screen mode.

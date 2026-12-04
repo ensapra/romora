@@ -3,6 +3,7 @@ name = "Fukami"
 kind = "port"
 method = "recomp"
 description = "Fukami: native macOS / Steam Deck port of Ridge Racer V (USA) by static recompilation. No game data."
+tier = "A"
 homepage = "https://github.com/danisandoval/fukami"
 art = "tools/fukami-app/fukami.png"
 license = "GPL-3.0"
@@ -22,3 +23,7 @@ asset = '-windows-x86_64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-linux-x86_64\.tar\.gz$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-macos-arm64\.zip$'

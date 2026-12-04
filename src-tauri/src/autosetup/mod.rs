@@ -27,7 +27,7 @@ use crate::settings::WindowMode;
 
 pub use values::Values;
 
-/// Folder under the emulators folder holding Linux emulators' own config and data, kept
+/// Folder under the emulators folder holding Linux and macOS emulators' own config and data, kept
 /// apart from the install so updates do not wipe the player's settings.
 const PROFILES_DIR: &str = ".profiles";
 
@@ -158,7 +158,8 @@ impl Launch<'_> {
             .set("install", self.install)
             .set("program_dir", program_dir)
             .set("config_home", &profile.join("config"))
-            .set("data_home", &profile.join("data"));
+            .set("data_home", &profile.join("data"))
+            .set("profile_home", &profile.join("home"));
         // The player's own folders. Left unset where the system has none, so a path using
         // one fails to fill and that config is skipped.
         let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -247,12 +248,12 @@ pub fn check_bios(m: &Manifest, system: &str, dir: &Path, sign_in: bool) -> Resu
 pub type Env = Vec<(String, String)>;
 
 fn uses_profile(template: &str) -> bool {
-    template.contains("{config_home}") || template.contains("{data_home}")
+    ["{config_home}", "{data_home}", "{profile_home}"].iter().any(|p| template.contains(p))
 }
 
 /// Gets the emulator ready for this game: portable mode, its config file, and BIOS files
 /// copied where it wants them. Returns the environment the emulator must start with
-/// (Linux: its own config and data folders).
+/// (Linux: its own config and data folders; macOS: its own home folder).
 pub fn configure(l: &Launch) -> Result<Env, String> {
     let mut values = l.values();
     let mut profile = false;
@@ -269,7 +270,7 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
                 result.map_err(|e| format!("Could not turn on portable mode: {e}"))?;
             }
         }
-        if let (Some(template), Some(format)) = (setup.config.get(l.platform), setup.format) {
+        if let (Some(template), Some(format)) = (setup.config_for(l.platform), setup.format) {
             profile |= uses_profile(template);
             std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
             std::fs::create_dir_all(l.bios_dir).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
@@ -329,7 +330,13 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
 
     let mut env = Vec::new();
     if profile {
-        for (var, name) in [("XDG_CONFIG_HOME", "config_home"), ("XDG_DATA_HOME", "data_home")] {
+        // macOS apps keep settings under `$HOME/Library`; Linux ones follow the XDG folders.
+        let vars: &[(&str, &str)] = if l.platform.starts_with("macos") {
+            &[("HOME", "profile_home")]
+        } else {
+            &[("XDG_CONFIG_HOME", "config_home"), ("XDG_DATA_HOME", "data_home")]
+        };
+        for &(var, name) in vars {
             let dir = values.fill(&format!("{{{name}}}"))?;
             std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {dir}: {e}"))?;
             env.push((var.to_string(), dir));
@@ -475,6 +482,34 @@ mod tests {
         assert_eq!(env[0], ("XDG_CONFIG_HOME".to_string(), profile.join("config").to_string_lossy().into_owned()));
         assert!(profile.join("config/duckstation/settings.ini").is_file());
         assert!(!install.join("portable.txt").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn mac_setup_gives_the_emulator_its_own_home() {
+        let root = tmp("mac");
+        let m = duckstation();
+        let install = root.join("emulators/duckstation");
+        let program = install.join("DuckStation.app/Contents/MacOS/DuckStation");
+        let l = Launch {
+            manifest: &m,
+            platform: "macos-aarch64",
+            system: "psx",
+            program: &program,
+            install: &install,
+            rom: &root.join("roms/psx/Crash.chd"),
+            saves: &root.join("saves/psx/Crash"),
+            emulators: &root.join("emulators"),
+            bios_dir: &root.join("bios/psx"),
+            achievements: None,
+            window: WindowMode::Fullscreen,
+        };
+        let env = configure(&l).unwrap();
+        let home = root.join("emulators").join(".profiles").join("duckstation").join("home");
+        assert_eq!(env, [("HOME".to_string(), home.to_string_lossy().into_owned())]);
+        assert!(home.join("Library/Application Support/DuckStation/settings.ini").is_file());
+        // Nothing is written inside the signed app bundle.
+        assert!(!install.join("DuckStation.app").exists());
         std::fs::remove_dir_all(root).ok();
     }
 

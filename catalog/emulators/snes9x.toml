@@ -16,6 +16,10 @@ asset = '^snes9x-[\d.]+-win32-x64\.zip$'
 platform = "linux-x86_64"
 asset = '^Snes9x-[\d.]+-x86_64\.AppImage$'
 
+[[builds]]
+platform = "macos"
+asset = '^Snes9x-[\d.]+-Mac\.zip$'
+
 # Battery saves go to the Saves folder next to snes9x.exe.
 [[saves]]
 platform = "windows-x86_64"

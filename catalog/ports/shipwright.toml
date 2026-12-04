@@ -5,6 +5,7 @@ method = "decomp"
 requires = "Your own N64 ROM of Ocarina of Time (.z64)"
 aliases = ["SoH"]
 description = "Native PC port of Ocarina of Time, built from the decompilation."
+tier = "S"
 homepage = "https://github.com/HarbourMasters/Shipwright"
 art = "soh/macosx/sohIcon.png"
 
@@ -23,6 +24,10 @@ rom_beside_executable = true
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.appimage$'
+
+[[builds]]
+platform = "macos"
+asset = '-Mac\.zip$'
 
 # Window mode, in the settings file it keeps next to its program on Windows. Only edited once
 # it has made that file itself. Linux builds keep it elsewhere and are left as they are.

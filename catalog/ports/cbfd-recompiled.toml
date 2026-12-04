@@ -3,6 +3,7 @@ name = "Conker's Bad Fur Day: Recompiled"
 kind = "port"
 method = "recomp"
 description = "Conker's Bad Fur Day Recompiled"
+tier = "B"
 homepage = "https://github.com/sciaschi/CBFD-Recompiled"
 license = "MIT"
 requires = "Your own copy of Conker's Bad Fur Day (N64)"
@@ -21,6 +22,10 @@ asset = '-Windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux\.tar\.gz$'
+
+[[builds]]
+platform = "macos"
+asset = '-macOS\.zip$'
 
 # Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
 # to its defaults, so only this one is written). Fullscreen is its only full-screen mode.

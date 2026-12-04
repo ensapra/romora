@@ -132,6 +132,8 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
         .map_err(|e| Error::Source(e.to_string()))?
         .map_err(Error::Source)?;
     let _ = tokio::fs::remove_dir_all(&staging).await;
+    let unblock = dir.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || extract::allow_to_run(&unblock)).await;
     let info = Installed {
         id: m.id.clone(),
         version: src.version.clone().unwrap_or_default(),

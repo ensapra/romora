@@ -2,6 +2,8 @@ id = "ghostship"
 name = "Ghostship"
 kind = "port"
 method = "decomp"
+description = "Ghostship: the Harbour Masters' port of Super Mario 64, built on the decompilation and libultraship, for Windows, Linux, macOS and Android with DirectX 11, OpenGL, Metal or Vulkan, mods and saves…"
+tier = "A"
 homepage = "https://github.com/HarbourMasters/Ghostship"
 art = "ios/Icon.png"
 license = "MIT"
@@ -21,3 +23,7 @@ asset = '-Win64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '-Mac\.zip$'

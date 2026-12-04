@@ -19,6 +19,7 @@ The file name (without `.toml`) must match `id`.
 | `kind` | yes | `port` or `emulator` (older files say `recomp`, read as `port`) |
 | `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a port and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
+| `tier` | no | Ports: [RecompHaven](https://recomphaven.com)'s quality tier, `S` (Definitive), `A` (Complete), `B` (Playable), `C` (Rough) or `D` (Experimental). Kept up to date by port discovery. Ranks ways to play nobody has voted on yet; votes always count first |
 | `homepage` | no | Project page |
 | `art` | no | Ports: a picture in the port's own repository (path inside `source.github`, e.g. `icons/512.png`; png, jpg, webp or svg), such as its app icon. Shown on its Store tile when the player's library has no cover for the game. Fetched when shown, never bundled |
 | `license` | no | SPDX id of the project's license |
@@ -40,10 +41,10 @@ pins versions.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64` or `android` |
+| `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `android`, `macos` (universal, or Intel-only that Apple silicon runs through Rosetta), `macos-aarch64` or `macos-x86_64`. A Mac takes its own `macos-<arch>` build first, then the `macos` one. The same fallback applies to `[setup.config]`, `[[bios]] place` and `[[saves]]` |
 | `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
-| `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters) |
+| `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters). On macOS it finds the best matching `.app` and starts the program its `Info.plist` names; `executable` may name the `.app`. Disk images (`.dmg`), also inside a zip, are opened and their apps copied out |
 | `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. On computers they may also use the `[setup]` placeholders below except `{config_dir}`, e.g. `{bios.<id>}` for an emulator told where its BIOS is on the command line (ares). Emulators get `["{rom}"]` when left out, ports get none |
 | `window` | no | Computers: arguments for the player's game window setting, put before `args`. A table with `fullscreen`, `borderless` and `windowed` lists, e.g. `window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }`. `borderless` uses `fullscreen`'s when left out (most emulators' fullscreen is a borderless window already); a mode left out adds nothing. See [Game window](#game-window) |
 | `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for ports that look for it there |
@@ -130,6 +131,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
 | `{home}`, `{app_data}`, `{local_app_data}` | Config paths only: the player's own folders, home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`, for ports that keep their settings there. The config is skipped when the system lacks the folder, or when a `portable.txt` beside the program means it reads its own folder instead |
 | `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
+| `{profile_home}` | macOS: the emulator's own home folder, `<emulators>/.profiles/<id>/home`. When the config path uses it, Romora starts the emulator with `HOME` set to it, for emulators that keep their settings under `$HOME/Library/Application Support` (DuckStation, PCSX2). App bundles are never written into, since that would break their signature |
 
 Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values
 (`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
@@ -180,6 +182,7 @@ portable = ["portable.txt"]
 [setup.config]
 windows-x86_64 = "{program_dir}/settings.ini"
 linux-x86_64 = "{config_home}/duckstation/settings.ini"
+macos = "{profile_home}/Library/Application Support/DuckStation/settings.ini"
 
 [setup.always.BIOS]
 SearchDirectory = "{bios}"

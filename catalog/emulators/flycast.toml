@@ -20,6 +20,10 @@ asset = '^flycast-x86_64-[\d.]+\.AppImage$'
 platform = "android"
 asset = '^flycast-[\d.]+\.apk$'
 
+[[builds]]
+platform = "macos"
+asset = '^flycast-macOS-[\d.]+\.zip$'
+
 # The app gets the ROM as a content:// link (the default data), like ES-DE hands it over.
 [builds.android]
 package = "com.flycast.emulator"

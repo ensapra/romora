@@ -5,6 +5,7 @@ method = "decomp"
 requires = "Your own US N64 ROM (.z64)"
 aliases = ["2S2H"]
 description = "Native PC port of Majora's Mask, built from the decompilation."
+tier = "S"
 homepage = "https://github.com/2ship2harkinian/2ship2harkinian"
 art = "mm/linux/2s2hIcon.png"
 
@@ -23,6 +24,10 @@ rom_beside_executable = true
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '-Mac\.zip$'
 
 # Window mode, in the settings file it keeps next to its program on Windows. Only edited once
 # it has made that file itself. Linux builds keep it elsewhere and are left as they are.

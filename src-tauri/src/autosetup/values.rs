@@ -19,6 +19,9 @@ pub const KNOWN: &[&str] = &[
     // Linux: the emulator's own config and data folders (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`).
     "config_home",
     "data_home",
+    // macOS: the emulator's own home folder, given to it as `HOME`, for emulators that keep
+    // their settings under `$HOME/Library/Application Support`.
+    "profile_home",
     // The folder holding the emulator's config file. Not usable in the config path itself.
     "config_dir",
     // The player's own folders, for programs that keep their settings there (ports):
@@ -115,5 +118,6 @@ mod tests {
         assert!(is_known("bios.flash", &["flash"]));
         assert!(!is_known("bios.hdd", &["flash"]));
         assert!(!is_known("homes", &[]));
+        assert!(is_known("profile_home", &[]));
     }
 }

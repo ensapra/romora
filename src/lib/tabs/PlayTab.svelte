@@ -20,7 +20,7 @@
     <button class="btn primary" onclick={onBrowse}>Open library</button>
   </div>
 {:else}
-  <GameGrid games={ready} {query} chips={false} {onInfo} />
+  <GameGrid games={ready} {query} {onInfo} />
 {/if}
 
 <style>
