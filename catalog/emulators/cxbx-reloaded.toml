@@ -1,0 +1,14 @@
+id = "cxbx-reloaded"
+name = "Cxbx-Reloaded"
+kind = "emulator"
+description = "Original Xbox emulator for Windows."
+homepage = "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded"
+systems = ["xbox"]
+
+[source]
+github = "Cxbx-Reloaded/Cxbx-Reloaded"
+prerelease = true
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^CxbxReloaded-Release\.zip$'

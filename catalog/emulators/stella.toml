@@ -1,0 +1,13 @@
+id = "stella"
+name = "Stella"
+kind = "emulator"
+description = "Atari 2600 emulator."
+homepage = "https://github.com/stella-emu/stella"
+systems = ["atari2600"]
+
+[source]
+github = "stella-emu/stella"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows\.zip$'

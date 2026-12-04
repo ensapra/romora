@@ -93,7 +93,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Own catalog (TOML), seeded from libretro, ES-DE and RecompLauncher | 🟡 | unit (validation) | 15 emulators, 9 recomps; seeding scripts ⬜ |
+| Own catalog (TOML): ports (recomps, decomp ports, runtimes) and emulators | ✅ | unit (validation), weekly catalog check | 30 emulators, 68 ports, each with `method` and `requires` |
+| Weekly port discovery: drafts new ports from the Recompiled games list and GitHub topics into a pull request | ✅ | dry run on pull requests | Turned-down ports go in `catalog/discovery-ignore.txt` |
 | Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |
 | RecompLauncher `recomplauncher.json` support | ⬜ | — | |
 | Every option shown per game, ranked | ✅ | unit | |

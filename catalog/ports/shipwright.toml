@@ -1,6 +1,8 @@
 id = "shipwright"
 name = "Ship of Harkinian"
-kind = "recomp"
+kind = "port"
+method = "decomp"
+requires = "Your own N64 ROM of Ocarina of Time (.z64)"
 aliases = ["SoH"]
 description = "Native PC port of Ocarina of Time, built from the decompilation."
 homepage = "https://github.com/HarbourMasters/Shipwright"

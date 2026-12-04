@@ -25,6 +25,8 @@ export type Game = {
   has_cover: boolean;
   downloaded: boolean;
   deletable: boolean;
+  /** Unix seconds of the last play, here or on any device RomM knows about. */
+  last_played: number | null;
 };
 
 export type Details = {
@@ -78,14 +80,18 @@ export type SaveBackup = {
   size: number;
 };
 
+/** How a port was made: static recompilation, built from a decompilation, or a game-specific runtime. */
+export type PortMethod = "recomp" | "decomp" | "runtime";
+
 export type StoreItem = {
   id: string;
   name: string;
-  kind: "recomp" | "emulator";
+  kind: "port" | "emulator";
+  method?: PortMethod | null;
+  /** Ports: what the player supplies, e.g. "Your own US ROM". */
+  requires?: string | null;
   /** Other names people search for it by. */
   aliases?: string[];
-  /** For ports: recomp, decomp or native. Missing in older catalogs. */
-  method?: string | null;
   description: string | null;
   homepage: string | null;
   systems: string[];
@@ -105,7 +111,8 @@ export type Score = { average: number; votes: number };
 export type PlayOption = {
   id: string;
   name: string;
-  kind: "recomp" | "emulator";
+  kind: "port" | "emulator";
+  method?: PortMethod | null;
   score: Score;
   recommended: boolean;
   favourite: boolean;

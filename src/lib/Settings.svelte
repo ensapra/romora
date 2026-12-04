@@ -186,7 +186,7 @@
     <div class="pane" in:fly={{ y: 8, duration: 180 }}>
     {#if page === "appearance"}
     <section>
-      <h3>Theme</h3>
+      <h3 class="section-title">Theme</h3>
     <div class="segmented two" role="radiogroup" aria-label="Theme">
       {#each themes as t (t.id)}
         <button role="radio" aria-checked={prefs.theme === t.id} class:on={prefs.theme === t.id} onclick={() => set("theme", t.id)}>
@@ -197,7 +197,7 @@
   
     </section>
     <section>
-      <h3>Game grid</h3>
+      <h3 class="section-title">Game grid</h3>
     <p class="muted small">Artwork shape</p>
     <div class="segmented three" role="radiogroup" aria-label="Artwork shape">
       {#each shapes as s (s.id)}
@@ -227,7 +227,7 @@
     </section>
     {:else if page === "controller"}
     <section>
-      <h3>Controller</h3>
+      <h3 class="section-title">Controller</h3>
     <div class="row">
       <span>Connected</span>
       <span class="muted name">{pad.name || "None detected"}</span>
@@ -250,7 +250,7 @@
     </section>
     {:else if page === "library"}
     <section>
-      <h3>Source</h3>
+      <h3 class="section-title">Source</h3>
     {#if setup.source === "romm"}
       <div class="row">
         <span>RomM server</span>
@@ -290,7 +290,7 @@
   
     </section>
     <section>
-      <h3>Saves</h3>
+      <h3 class="section-title">Saves</h3>
       {#if rommAvailable}
         <div class="segmented two" role="radiogroup" aria-label="Where saves go">
           <button role="radio" aria-checked={saveTarget === "romm"} class:on={saveTarget === "romm"} onclick={() => setTarget("romm")}>
@@ -317,7 +317,7 @@
     </section>
     {#if !isAndroid}
       <section>
-        <h3>Game window</h3>
+        <h3 class="section-title">Game window</h3>
         <div class="segmented three" role="radiogroup" aria-label="Game window">
           {#each windowModes as w (w.id)}
             <button role="radio" aria-checked={windowMode === w.id} class:on={windowMode === w.id} onclick={() => setWindowMode(w.id)}>
@@ -332,7 +332,7 @@
       </section>
     {/if}
     <section>
-      <h3>BIOS</h3>
+      <h3 class="section-title">BIOS</h3>
       {#if setup.can_pick_folder}
         <div class="segmented two" role="radiogroup" aria-label="Where BIOS files come from">
           <button role="radio" aria-checked={biosSource === "romm"} class:on={biosSource === "romm"} onclick={() => setBiosSource("romm")}>
@@ -354,7 +354,7 @@
       {/if}
     </section>
     <section>
-      <h3>Storage</h3>
+      <h3 class="section-title">Storage</h3>
       <FolderList
         canPick={setup.can_pick_folder}
         places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
@@ -362,19 +362,19 @@
     </section>
     {:else if page === "github"}
     <section>
-      <h3>GitHub</h3>
+      <h3 class="section-title">GitHub</h3>
     <GithubAccount />
     <SyncSettings />
   
     </section>
     {:else if page === "achievements"}
     <section>
-      <h3>RetroAchievements</h3>
+      <h3 class="section-title">RetroAchievements</h3>
       <RetroAchievementsAccount />
     </section>
     {:else if page === "updates"}
     <section>
-      <h3>Updates</h3>
+      <h3 class="section-title">Updates</h3>
     <div class="row">
       <span>Installed version</span>
       <span class="muted">{version}</span>
@@ -552,10 +552,6 @@
   }
   h3 {
     margin: 0 0 6px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
   }
   section {
     display: flex;

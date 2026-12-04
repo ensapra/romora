@@ -170,6 +170,15 @@ pub struct Rom {
     /// RetroAchievements game id, when RomM matched the game there (RomM 4.0 and later).
     #[serde(default)]
     pub ra_id: Option<i64>,
+    /// The signed-in player's own data for this ROM (last played), when RomM sends it.
+    #[serde(default)]
+    pub rom_user: Option<RomUser>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RomUser {
+    #[serde(default)]
+    pub last_played: Option<String>,
 }
 
 impl Rom {
@@ -571,6 +580,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            rom_user: None,
         };
         assert_eq!(content_path(&rom), "/api/roms/7/content/Zelda%20%28USA%29%20%5B%21%5D.z64");
     }
@@ -583,5 +593,16 @@ mod tests {
         let page: Page = serde_json::from_str(json).unwrap();
         assert_eq!(page.items[0].name.as_deref(), Some("Doom"));
         assert_eq!(page.total, Some(1));
+        assert!(page.items[0].rom_user.is_none());
+    }
+
+    #[test]
+    fn reads_last_played_from_the_list() {
+        let json = r#"{"items":[{"id":2,"fs_name":"a.sfc","platform_slug":"snes",
+            "rom_user":{"last_played":"2026-11-30T18:04:05","is_main_sibling":true}}]}"#;
+        let page: Page = serde_json::from_str(json).unwrap();
+        let when = page.items[0].rom_user.as_ref().and_then(|u| u.last_played.as_deref());
+        assert_eq!(when, Some("2026-11-30T18:04:05"));
+        assert!(when.and_then(parse_time).is_some());
     }
 }

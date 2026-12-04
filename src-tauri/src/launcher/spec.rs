@@ -52,11 +52,11 @@ pub struct Intent {
 }
 
 /// A build's launch arguments before filling: the ones for the window mode, then its own,
-/// or `{rom}` for emulators and nothing for recomps.
+/// or `{rom}` for emulators and nothing for ports.
 pub fn arg_templates(build: &Build, kind: Kind, window: WindowMode) -> Vec<String> {
     let own = build.args.clone().unwrap_or_else(|| match kind {
         Kind::Emulator => vec!["{rom}".to_string()],
-        Kind::Recomp => Vec::new(),
+        Kind::Port => Vec::new(),
     });
     build.window.get(window).into_iter().flatten().cloned().chain(own).collect()
 }
@@ -198,7 +198,7 @@ mod tests {
     fn emulators_get_the_rom_by_default_recomps_get_nothing() {
         let build = Build::default();
         assert_eq!(args(&build, Kind::Emulator, WindowMode::Fullscreen, &values()), ["/g/n64/Zelda.z64"]);
-        assert!(args(&build, Kind::Recomp, WindowMode::Fullscreen, &values()).is_empty());
+        assert!(args(&build, Kind::Port, WindowMode::Fullscreen, &values()).is_empty());
     }
 
     #[test]

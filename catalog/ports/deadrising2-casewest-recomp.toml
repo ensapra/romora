@@ -1,0 +1,22 @@
+id = "deadrising2-casewest-recomp"
+name = "Case West Recomp"
+kind = "port"
+method = "recomp"
+description = "Native PC port of the Xbox 360 XBLA game Dead Rising 2: Case West, by static recompilation. Windows and Linux, Vulkan, keyboard/mouse and controller. You supply your own copy of the game."
+homepage = "https://github.com/wivi514/Dead_Rising_2_Case_West_Xenon_Recomp"
+requires = "Your own copy of Dead Rising 2: Case West (Xbox 360)"
+
+[source]
+github = "wivi514/Dead_Rising_2_Case_West_Xenon_Recomp"
+
+[[games]]
+platform = "xbox360"
+title = "Dead Rising 2: Case West"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x86_64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'
