@@ -49,6 +49,17 @@ for (const dir of dirs) {
       rows.push({ id: m.id, platform: "-", status: "FAIL", detail: `file name must be ${m.id}.toml` });
       failures++;
     }
+    if (m.art) {
+      // The picture on the port's Store tile, read straight from its repository.
+      const url = `https://raw.githubusercontent.com/${m.source.github}/HEAD/${m.art.split("/").map(encodeURIComponent).join("/")}`;
+      const r = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      const type = r?.headers.get("content-type") ?? "";
+      const ok = !!r?.ok && type.startsWith("image/");
+      // Art is optional and the app copes without it: only a wrong path fails, not a network hiccup.
+      const status = ok ? "ok" : r ? "FAIL" : "warn";
+      rows.push({ id: m.id, platform: "art", status, detail: ok ? m.art : `${m.art}: ${r ? `${r.status} ${type}` : "unreachable"}` });
+      if (status === "FAIL") failures++;
+    }
     for (const b of m.builds ?? []) {
       const repo = b.github ?? m.source.github;
       try {

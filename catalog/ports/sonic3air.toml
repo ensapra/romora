@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data."
 homepage = "https://github.com/Eukaryot/sonic3air"
+art = "Oxygen/sonic3air/___internal/icon/app-no-border.png"
 requires = "Your own Sonic 3 & Knuckles ROM (Genesis) or the Steam version"
 aliases = ["Sonic 3 AIR"]
 

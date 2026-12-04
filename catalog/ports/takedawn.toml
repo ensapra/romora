@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Unofficial native PC/handheld port of Burnout 3: Takedown (static recompilation). Bring your own disc."
 homepage = "https://github.com/xenophobentx/takedawn"
+art = "assets/icon/takedawn.svg"
 license = "MIT"
 requires = "Your own copy of Burnout 3: Takedown (Xbox)"
 

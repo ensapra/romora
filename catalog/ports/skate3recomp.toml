@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "A native recompilation of Skate 3 for Windows, Linux, and macOS."
 homepage = "https://github.com/mchughalex/skate3recomp"
+art = "banner.png"
 license = "BSD-3-Clause"
 requires = "Your own copy of Skate 3 (Xbox 360)"
 

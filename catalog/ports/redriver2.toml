@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Driver 2 Playstation game reverse engineering effort"
 homepage = "https://github.com/OpenDriver2/REDRIVER2"
+art = ".flatpak/icon.png"
 license = "MIT"
 requires = "Your own copy of Driver 2 (PS1)"
 

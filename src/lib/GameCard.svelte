@@ -13,8 +13,11 @@
     onToggle,
     onDelete,
     onInfo,
+    tag = null,
   }: {
     game: Game;
+    /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
+    tag?: "Port" | "Emu" | null;
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
@@ -164,6 +167,8 @@
       {/if}
     {:else}
       {@render picture()}
+      <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
+      {#if tag}<span class="tag" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
     {/if}
 
     {#if downloading}
@@ -179,7 +184,7 @@
   </button>
 
   <div class="meta">
-    <div class="text">
+    <div class="text" class:named={prefs.showName}>
       {#if prefs.showName}<span class="name" title={game.name}>{game.name}</span>{/if}
       {#if prefs.showPlatform}<span class="platform">{game.platform_name}</span>{/if}
     </div>
@@ -359,6 +364,25 @@
     font-size: 0.72rem;
     font-weight: 600;
   }
+  /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
+  .tag {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    backdrop-filter: blur(8px);
+    color: #eceef2;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .tag.port {
+    color: var(--accent);
+  }
   .label {
     white-space: nowrap;
     overflow: hidden;
@@ -401,7 +425,7 @@
   }
   .meta {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     min-height: 32px;
   }
@@ -411,17 +435,27 @@
     min-width: 0;
     flex: 1;
   }
+  /* Room for a two-line title always, so every card in a row is the same height. */
+  .text.named {
+    min-height: calc(2.5em + 1rem);
+  }
   .name {
     font-weight: 600;
-    white-space: nowrap;
+    line-height: 1.25;
+    /* Real titles run long ("The Legend of Zelda: ..."): two lines, then an ellipsis. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .missing .name {
     color: var(--muted);
   }
   .platform {
     font-size: 0.8rem;
+    line-height: 1.25;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;

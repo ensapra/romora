@@ -34,7 +34,7 @@ drops you back where you left off.
   <img src="docs/screenshots/phone-library.webp" alt="Romora on a phone: library" width="32%">
 </p>
 
-<sub>Screenshots use the web preview's sample data. Regenerate them with `npm run screenshots`.</sub>
+<sub>Screenshots use the web preview's sample library: real games, with box art linked from libretro-thumbnails at run time (as Romora looks it up), not shipped. Regenerate them with `npm run screenshots`.</sub>
 
 ## What it will do
 
@@ -66,7 +66,7 @@ drops you back where you left off.
 ```
 .github/workflows/  CI, releases, catalog checks and score tallies
 catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
-docs/               Catalog format, design notes, feature checklist (FEATURES.md)
+docs/               Catalog format, design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
 preview/            Web preview of the UI with sample data (`npm run build:preview`)

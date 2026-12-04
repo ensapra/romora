@@ -47,34 +47,57 @@ function coverArt(title: string, i: number): string {
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
-const titles: [string, string, string][] = [
-  ["Skyward Drift", "snes", "Super Nintendo"],
-  ["Pixel Harbor", "gba", "Game Boy Advance"],
-  ["Neon Rally 64", "n64", "Nintendo 64"],
-  ["Crystal Depths", "psx", "PlayStation"],
-  ["Orbit Runners", "snes", "Super Nintendo"],
-  ["Ember Knight", "gba", "Game Boy Advance"],
-  ["Tidal Quest", "n64", "Nintendo 64"],
-  ["Moonlit Garden", "psx", "PlayStation"],
-  ["Turbo Sprout", "genesis", "Sega Genesis"],
-  ["Paper Comets", "gb", "Game Boy"],
-  ["Iron Lanterns", "psx", "PlayStation"],
-  ["Cloud Atlas Racer", "n64", "Nintendo 64"],
+// Real games, so the preview and README screenshots look like a real library. Box art is linked from
+// libretro-thumbnails (as the app itself looks it up), never shipped; offline it falls back to `coverArt`.
+const SN = "Nintendo_-_Super_Nintendo_Entertainment_System", GBA = "Nintendo_-_Game_Boy_Advance", N64 = "Nintendo_-_Nintendo_64";
+const PS = "Sony_-_PlayStation", MD = "Sega_-_Mega_Drive_-_Genesis", GB = "Nintendo_-_Game_Boy";
+const titles: [string, string, string, string, string][] = [
+  ["Super Metroid", "snes", "Super Nintendo", SN, "Super Metroid (Japan, USA) (En,Ja)"],
+  ["Pokémon Emerald", "gba", "Game Boy Advance", GBA, "Pokemon - Emerald Version (USA, Europe)"],
+  ["Mario Kart 64", "n64", "Nintendo 64", N64, "Mario Kart 64 (USA)"],
+  ["Crash Bandicoot", "psx", "PlayStation", PS, "Crash Bandicoot (USA)"],
+  ["Chrono Trigger", "snes", "Super Nintendo", SN, "Chrono Trigger (USA)"],
+  ["The Legend of Zelda: The Minish Cap", "gba", "Game Boy Advance", GBA, "Legend of Zelda, The - The Minish Cap (USA)"],
+  ["The Legend of Zelda: Majora's Mask", "n64", "Nintendo 64", N64, "Legend of Zelda, The - Majora's Mask (USA)"],
+  ["Spyro the Dragon", "psx", "PlayStation", PS, "Spyro the Dragon (USA)"],
+  ["Sonic the Hedgehog 2", "genesis", "Sega Genesis", MD, "Sonic The Hedgehog 2 (World)"],
+  ["Tetris", "gb", "Game Boy", GB, "Tetris (World) (Rev 1)"],
+  ["Castlevania: Symphony of the Night", "psx", "PlayStation", PS, "Castlevania - Symphony of the Night (USA)"],
+  ["Banjo-Kazooie", "n64", "Nintendo 64", N64, "Banjo-Kazooie (USA)"],
 ];
+const boxArt = (i: number) =>
+  `https://raw.githubusercontent.com/libretro-thumbnails/${titles[i][3]}/master/Named_Boxarts/${encodeURIComponent(titles[i][4])}.png`;
+// `?plainart` keeps the drawn covers, so UI tests never wait on the network.
+const realArt = typeof location !== "undefined" && !location.search.includes("plainart");
+const covers = new Map<number, Promise<string>>();
+function cover(i: number): Promise<string> {
+  const fallback = () => coverArt(games[i].name, i);
+  if (!realArt) return Promise.resolve(fallback());
+  if (!covers.has(i)) {
+    covers.set(i, new Promise((done) => {
+      const img = new Image();
+      const timer = setTimeout(() => done(fallback()), 5000);
+      img.onload = () => (clearTimeout(timer), done(img.src));
+      img.onerror = () => (clearTimeout(timer), done(fallback()));
+      img.src = boxArt(i);
+    }));
+  }
+  return covers.get(i)!;
+}
 
 const DAY = 86_400;
 /** Days since each sample game was last played; null = never. */
-const playedDaysAgo = [null, 4, 1, null, 9, 3, null, 0.2, 12, null, 6, 2];
+const playedDaysAgo = [5, 4, 20, null, 9, 3, 1, 30, 40, 12, 25, 45];
 
 const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   id: `romm:${i + 1}`,
   name,
   platform,
   platform_name,
-  size: [4, 16, 32, 512, 8, 16, 64, 640, 2, 1, 480, 32][i] * 1024 * 1024,
+  size: [3, 16, 12, 512, 4, 16, 32, 640, 1, 1, 480, 16][i] * 1024 * 1024,
   cover: null,
   has_cover: true,
-  downloaded: i % 4 === 1,
+  downloaded: [0, 1, 4, 5, 6, 9].includes(i),
   deletable: true,
   last_played: playedDaysAgo[i] == null ? null : Math.floor(Date.now() / 1000 - playedDaysAgo[i]! * DAY),
 }));
@@ -84,14 +107,14 @@ let folderArtwork = false;
 let windowMode: WindowMode = "fullscreen";
 const now = Math.floor(Date.now() / 1000);
 const backups = [
-  { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
-  { id: "5/a/1", game_id: "romm:5", game: "Orbit Runners", file_name: "Orbit Runners.srm", origin: "romm", created: now - 86_400 * 2, size: 8_192 },
-  { id: "2/a/2", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 86_400 * 3, size: 32_768 },
+  { id: "2/a/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 7_200, size: 32_768 },
+  { id: "5/a/1", game_id: "romm:5", game: "Chrono Trigger", file_name: "Chrono Trigger.srm", origin: "romm", created: now - 86_400 * 2, size: 8_192 },
+  { id: "2/a/2", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 86_400 * 3, size: 32_768 },
 ];
 const mockConflict = {
   game_id: "romm:3",
-  game: "Neon Rally 64",
-  file_name: "Neon Rally 64.eep",
+  game: "Mario Kart 64",
+  file_name: "Mario Kart 64.eep",
   device_modified: now - 3_600,
   romm_modified: now - 5_400,
 };
@@ -233,7 +256,7 @@ const raNames = [
   ["Collector", "Find 50 gems in one run"],
   ["No Hits", "Beat a boss without taking damage"],
   ["Speed Demon", "Finish world 2 in under 6 minutes"],
-  ["Secret Path", "Find the hidden exit in the harbour"],
+  ["Secret Path", "Find a hidden exit"],
   ["Completionist", "Open every chest"],
   ["Night Owl", "Play past midnight in game time"],
   ["Finale", "See the credits"],
@@ -263,6 +286,27 @@ function raProgress(g: Game) {
   };
 }
 
+// Short descriptions in our own words, with the real genres and release years.
+const summaries = [
+  "Samus lands on Zebes again to recover the last Metroid. A dark, quiet world opens up one upgrade at a time, rewarding curiosity and sequence breaks.",
+  "Catch, train and trade across Hoenn, then take on the Battle Frontier. The most complete version of the third generation.",
+  "Eight racers, items flying everywhere and some of the best battle arenas ever made. Four players on one screen.",
+  "A marsupial with a spin attack takes on Dr. Neo Cortex across jungles, ruins and factories, one crate at a time.",
+  "A group of friends travels through time to stop a disaster far in the future. Fast battles, many endings and a soundtrack people still hum.",
+  "Link shrinks to the size of a Picori to explore Hyrule from underneath, with a talking hat for company.",
+  "Three days until the moon falls on Termina. Live them again and again, helping the town one mask at a time.",
+  "A small purple dragon glides and charges across six homeworlds to free his frozen elders.",
+  "Sonic and Tails race through Emerald Hill and beyond to stop Robotnik's Death Egg. Faster than the first, with spin dash and two players.",
+  "Falling blocks, one more line. The handheld classic that sold the Game Boy.",
+  "Alucard wakes to find Dracula's castle back. Explore, level up and find the secret that turns the whole map upside down.",
+  "A bear and a bird with a backpack climb, fly and collect their way through Gruntilda's lair to rescue Tooty.",
+];
+const details: [string[], number][] = [
+  [["Action", "Adventure"], 1994], [["RPG"], 2004], [["Racing"], 1996], [["Platformer"], 1996],
+  [["RPG"], 1995], [["Action", "Adventure"], 2004], [["Action", "Adventure"], 2000], [["Platformer"], 1998],
+  [["Platformer"], 1992], [["Puzzle"], 1989], [["Action", "RPG"], 1997], [["Platformer", "Adventure"], 1998],
+];
+
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   await sleep(cmd === "list_games" ? 500 : 250);
   switch (cmd) {
@@ -271,7 +315,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";
-      return { url: url.startsWith("http") ? url : `https://${url}`, version: "5.4.1" } as T;
+      const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      return { url: full, version: "5.4.1", insecure: full.toLowerCase().startsWith("http://") } as T;
     }
     case "romm_login":
       if (!args.password) throw "Wrong username or password";
@@ -287,7 +332,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return games.map((g) => ({ ...g })) as T;
     case "game_cover": {
       const i = games.findIndex((g) => g.id === args.id);
-      return coverArt(games[i].name, i) as T;
+      return (await cover(i)) as T;
     }
     case "bios_setup":
       return { source: biosSource, folder: folderList().find((f) => f.place === "bios")!.path, romm_available: true } as T;
@@ -315,20 +360,17 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return null as T;
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
-      const played = [0, 754, 95, 0, 1312, 48, 0, 2210, 12, 0, 380, 64][i];
+      const played = [520, 754, 95, 0, 1312, 48, 610, 2210, 12, 35, 380, 64][i];
       const day = 86_400_000;
       return {
-        summary:
-          `${games[i].name} is sample data for this preview. A real game shows its description from RomM here: ` +
-          "the story, what kind of game it is and what makes it worth playing. Long descriptions are cut to a few " +
-          "lines, with a button to read the rest, so the panel stays calm and quick to scan with a controller.",
-        rating: [8.7, 9.1, 7.4, 8.2, 6.9, 9.4, 7.8, 8.8, 6.5, 7.1, 8.0, 7.6][i],
-        genres: [["Platformer", "Adventure"], ["RPG"], ["Racing"], ["Action", "Puzzle"]][i % 4],
-        release_year: 1992 + i,
+        summary: summaries[i],
+        rating: [9.4, 8.9, 8.5, 8.1, 9.5, 8.7, 9.2, 8.3, 8.6, 8.8, 9.3, 9.0][i],
+        genres: details[i][0],
+        release_year: details[i][1],
         last_played: games[i].last_played ? new Date(games[i].last_played! * 1000).toISOString() : null,
         minutes_played: played,
         latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
-        latest_save_name: played ? `${games[i].name}.srm` : null,
+        latest_save_name: played ? `${games[i].name}.${games[i].platform === "gba" ? "sav" : "srm"}` : null,
       } as T;
     }
     case "list_saves": {
@@ -340,7 +382,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           game_id: g.id,
           game: g.name,
           platform: g.platform_name,
-          file_name: `${g.name}.srm`,
+          file_name: `${g.name}.${g.platform === "gba" ? "sav" : "srm"}`,
           emulator: ["mgba", "ares", "snes9x", "duckstation", "duckstation"][n],
           size: 32_768 * (n + 1),
           updated_at: new Date(Date.now() - (n * 30 + 2) * hour - i * 1000).toISOString(),
@@ -463,6 +505,26 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (args.option && !installedApps.has(args.option)) void call("install_app", { id: args.option });
       return undefined as T;
     }
+    case "game_setups": {
+      const out: Record<string, { option: string; kind: string; installed: boolean }> = {};
+      for (const [id, option] of choices) {
+        const item = storeItems.find((s) => s.id === option);
+        if (item) out[id] = { option, kind: item.kind, installed: installedApps.has(option) };
+      }
+      return out as T;
+    }
+    case "port_art": {
+      // The game's cover when it's in the library, as the app does.
+      const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const mine = games.findIndex((g) => g.platform === args.platform && norm(g.name) === norm(args.title));
+      if (mine >= 0) return { path: await cover(mine), kind: "cover" } as T;
+      // Otherwise a stand-in for the port's own icon, so the preview shows how one sits on a tile.
+      const i = storeItems.findIndex((s) => s.games.some((g) => g.title === args.title));
+      if (i < 0 || i % 2) return null as T;
+      const [a, b] = palette[i % palette.length];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="${b}"/><circle cx="64" cy="64" r="34" fill="${a}"/><text x="64" y="78" text-anchor="middle" font-family="Segoe UI,Arial" font-size="40" font-weight="800" fill="#fff">${args.title[0]}</text></svg>`;
+      return { path: "data:image/svg+xml;utf8," + encodeURIComponent(svg), kind: "logo" } as T;
+    }
     case "game_choice":
       return (choices.get(args.id) ?? null) as T;
     case "set_game_choice":
@@ -477,6 +539,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const opts = playOptions(g.platform, g.name);
       const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];
       if (!using) throw `Nothing in the catalog plays ${g.platform} games on this device yet`;
+      // Like the app: playing remembers the way it was played.
+      choices.set(g.id, using.id);
       const status = (stage: string, extra: object = {}) =>
         emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
       // The preview has no PlayStation BIOS, so those games show the setup prompt.

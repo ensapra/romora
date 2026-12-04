@@ -1,8 +1,8 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-/** Opens Romora already set up with the sample RomM library (the preview's `?demo`). */
+/** Opens Romora already set up with the sample RomM library (the preview's `?demo`, drawn covers). */
 export async function openLibrary(page: Page) {
-  await page.goto("/?demo");
+  await page.goto("/?demo&plainart");
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
 }
 

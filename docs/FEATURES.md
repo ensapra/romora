@@ -1,6 +1,6 @@
 # Romora features
 
-Every feature asked for so far, where it stands, and how it is tested. Update this file in the same commit as the change.
+Every feature asked for so far, where it stands, and how it is tested. Update this file in the same commit as the change. What is still to do is the checklist in [ROADMAP.md](ROADMAP.md).
 
 **Status:** ✅ done · 🟡 partial · ⬜ todo
 **Tests:** `unit` = Rust `cargo test` or `npm test` (UI logic, Vitest) · `ui` = Playwright UI test with the mock backend · `live` = against a real RomM server in Docker · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `device` = needs a manual check on real hardware ([TESTING.md](TESTING.md)) · `—` = none yet

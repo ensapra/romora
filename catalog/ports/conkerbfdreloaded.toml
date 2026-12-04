@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Conker's Bad Fur Day running natively on PC: an N64 recompilation with a Classic mode true to the N64 and a Modern mode (widescreen, smooth frame rate, free camera)."
 homepage = "https://github.com/DahSidiAbdallah/ConkerBFDReloaded"
+art = "docs/logo.png"
 license = "MIT"
 requires = "Your own copy of Conker's Bad Fur Day (N64)"
 

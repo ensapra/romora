@@ -209,6 +209,12 @@
       <form onsubmit={(e) => (e.preventDefault(), signIn())}>
         <input class="field" placeholder="Username" bind:value={username} autocomplete="username" />
         <input class="field" type="password" placeholder="Password" bind:value={password} autocomplete="current-password" />
+        {#if server?.insecure}
+          <p class="warning">
+            This connection is not encrypted. Anyone on your network could read your password. Only continue on a
+            network you trust, or set up https for your RomM server.
+          </p>
+        {/if}
         {#if error}<p class="error">{error}</p>{/if}
         <div class="actions">
           <button type="button" class="btn ghost" onclick={back}>Back</button>
@@ -234,9 +240,9 @@
       <h1>Choose your games folder</h1>
       <p class="muted">Romora reads it the way RomM lays out a library, one folder per console:</p>
       <pre class="tree">Games/
-  snes/   Chrono Quest.sfc
-  psx/    Iron Lanterns.chd
-  n64/    Neon Rally 64.z64</pre>
+  snes/   Chrono Trigger.sfc
+  psx/    Spyro the Dragon.chd
+  n64/    Banjo-Kazooie.z64</pre>
       <p class="muted small">Nothing in the folder is moved, renamed or deleted.</p>
       {#if scan}
         <p class="found">Found <strong>{scan.games}</strong> games on <strong>{scan.platforms}</strong> consoles in {folder}.</p>

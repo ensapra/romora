@@ -14,11 +14,13 @@ mod library;
 mod migrate;
 mod options;
 mod platforms;
+mod port_art;
 mod romm;
 #[cfg(test)]
 mod romm_live;
 mod saves;
 mod scores;
+mod secrets;
 mod settings;
 mod sources;
 mod storage;
@@ -60,11 +62,13 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            app.manage(library::Library::new(app.handle()));
+            let config_dir = app.path().app_config_dir()?;
+            let secrets = secrets::open(&config_dir);
+            app.manage(library::Library::new(app.handle(), secrets.clone()));
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
-            app.manage(scores::Scores::new(app.handle()));
+            app.manage(scores::Scores::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
@@ -140,6 +144,8 @@ pub fn run() {
             launcher::prepare_game,
             launcher::game_choice,
             launcher::set_game_choice,
+            launcher::game_setups,
+            port_art::port_art,
             launcher::running_game,
             launcher::open_bios_folder,
             launcher::setup_game,

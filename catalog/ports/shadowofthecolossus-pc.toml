@@ -4,6 +4,7 @@ kind = "port"
 method = "runtime"
 description = "Native Windows port of Shadow of the Colossus (PS4, CUSA08809) - bring your own game dump. Port nativo para PC."
 homepage = "https://github.com/AjncSystem/ShadowOfTheColossus-PC"
+art = "launcher/window_icon.png"
 license = "GPL-2.0"
 requires = "Your own copy of Shadow of the Colossus (PS4 remake) (PS4)"
 
