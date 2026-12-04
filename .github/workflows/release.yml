@@ -11,6 +11,8 @@ name: Release
 #   4. tidies the assets down to one file per platform, then publishes, which makes the in-app updater offer it
 #   5. deletes releases (and their tags) older than the newest KEEP_RELEASES
 #
+# Run by hand with "prune_only" ticked to just delete old releases.
+#
 # The updater's signatures live inside latest.json, so the separate .sig files are removed.
 
 on:
@@ -23,6 +25,10 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      prune_only:
+        description: Only delete old releases (keep the newest KEEP_RELEASES), do not build a new one
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -52,7 +58,11 @@ jobs:
         id: changes
         env:
           EVENT: ${{ github.event_name }}
+          PRUNE_ONLY: ${{ inputs.prune_only || false }}
         run: |
+          if [ "$PRUNE_ONLY" = true ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           last=$(git tag --list 'v*' --sort=-v:refname | head -1)
           if [ "$EVENT" = workflow_dispatch ] || [ -z "$last" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
@@ -235,6 +245,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "v${{ needs.prepare.outputs.version }}" --draft=false --latest -R ${{ github.repository }}
+
+  prune:
+    needs: [check, publish]
+    if: always() && (inputs.prune_only || needs.publish.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
       - name: Prune old releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
