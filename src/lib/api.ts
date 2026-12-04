@@ -80,6 +80,8 @@ export type StoreItem = {
   id: string;
   name: string;
   kind: "recomp" | "emulator";
+  /** Other names people search for it by. */
+  aliases?: string[];
   /** For ports: recomp, decomp or native. Missing in older catalogs. */
   method?: string | null;
   description: string | null;
@@ -121,25 +123,21 @@ export type GameStatus = {
   with: string | null;
   message: string | null;
   minutes: number | null;
-  /** Why a game could not start: BIOS, firmware or key files it needs are missing. */
   missing_bios?: MissingBios | null;
 };
 
-export type MissingFile = { name: string; files: string[]; hint: string | null };
+export type BiosSource = "romm" | "folder";
+export type BiosSetup = { source: BiosSource; folder: string; romm_available: boolean };
+/** BIOS files an emulator needs that are neither in the BIOS folder nor on RomM. */
 export type MissingBios = {
   emulator: string;
-  /** Console (RomM platform slug). */
   system: string;
-  missing: MissingFile[];
-  /** Where the files go. */
+  missing: { name: string; files: string[]; hint: string | null }[];
   folder: string;
-  /** RomM may have them, but the RomM sign-in is too old to read firmware: sign in again. */
+  /** RomM could have them but the sign-in can't read firmware: sign in again. */
   sign_in: boolean;
   message: string;
 };
-/** Where BIOS, firmware and keys come from: the player's own folder, or RomM's firmware too. */
-export type BiosSource = "folder" | "romm";
-export type BiosSetup = { source: BiosSource; folder: string; romm_available: boolean };
 
 export type RaAccount = { user: string | null; emulators: boolean };
 export type RaAchievement = {
@@ -246,14 +244,10 @@ export const api = {
   raGameProgress: (id: string, refresh = false) => call<GameAchievements>("ra_game_progress", { id, refresh }),
   /** Opens (creating) the BIOS folder for a console. */
   openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
-  /** Gets a game's BIOS, firmware and keys (from RomM when that is the source) and the
-   * emulator's settings ready without playing. Returns what is still missing. */
-  setupGame: (id: string, option: string | null = null) => call<MissingBios | null>("setup_game", { id, option }),
   biosSetup: () => call<BiosSetup>("bios_setup"),
   setBiosSource: (source: BiosSource) => call<void>("set_bios_source", { source }),
-  /** The RomM account in use, for signing in to it again. */
-  rommAccount: () => call<{ url: string; username: string } | null>("romm_account"),
-  /** Signs in to the same RomM account again, e.g. so Romora may read its firmware. */
+  /** Gets BIOS files and writes the emulator's settings without starting the game. */
+  setupGame: (id: string, option: string | null) => call<MissingBios | null>("setup_game", { id, option }),
   rommSignInAgain: (password: string) => call<void>("romm_sign_in_again", { password }),
 };
 

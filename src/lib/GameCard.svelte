@@ -53,7 +53,8 @@
   });
 
   function primary() {
-    if (downloading) onCancel();
+    if (stage?.problem) onOpen(cover);
+    else if (downloading) onCancel();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
   }
@@ -70,7 +71,7 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={downloading ? "Cancel download" : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
+    title={stage?.problem ? "See which BIOS is missing" : downloading ? "Cancel download" : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
     {#snippet picture(cls = "")}
       {#if cover}
@@ -87,15 +88,22 @@
         <span class="ch g" style:clip-path={fill(stage.green)}>{@render picture()}</span>
         <span class="ch b" style:clip-path={fill(stage.blue)}>{@render picture()}</span>
       </span>
-      <span class="steps">
+      <span class="steps" class:problem={stage.problem}>
         <span class="dots">
           {#each [0, 1, 2] as i (i)}
             <span class="dot d{i}" class:on={stage.step >= i}></span>
           {/each}
         </span>
-        <span class="label">{stage.label}{stage.pct !== null ? ` ${Math.floor(stage.pct * 100)}%` : ""}</span>
+        <span class="label">
+          <span class="of">{stage.step + 1}/3</span>
+          {stage.label}{stage.pct !== null ? ` · ${Math.floor(stage.pct * 100)}%` : ""}
+        </span>
       </span>
-      <span class="cancel">Cancel</span>
+      {#if stage.problem}
+        <span class="fix">What's missing?</span>
+      {:else}
+        <span class="cancel">Cancel</span>
+      {/if}
     {:else}
       {@render picture()}
     {/if}
@@ -263,6 +271,24 @@
   .dot.on.d0 { background: #ff5a5a; }
   .dot.on.d1 { background: #3ddc84; }
   .dot.on.d2 { background: #4d8dff; }
+  .steps.problem {
+    background: color-mix(in srgb, var(--danger) 82%, #000);
+  }
+  .of {
+    opacity: 0.6;
+    margin-right: 4px;
+  }
+  .fix {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    color: #eceef2;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
   .label {
     white-space: nowrap;
     overflow: hidden;

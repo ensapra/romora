@@ -1,6 +1,7 @@
 id = "ares"
 name = "ares"
 kind = "emulator"
+aliases = ["higan"]
 description = "Multi-system emulator focused on accuracy."
 homepage = "https://github.com/ares-emulator/ares"
 systems = ["n64", "snes", "nes", "genesis", "sms", "gb", "gbc", "gba", "pce", "ngp", "ws"]
