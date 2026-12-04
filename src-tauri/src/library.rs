@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
-use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
+use crate::config::{AppConfig, BiosSource, LibrarySource, RommAuth, SaveTarget};
 use crate::romm::{self, Rom};
 use crate::sources::{RomSource, Source};
 use crate::storage::Place;
@@ -253,6 +253,86 @@ pub async fn romm_login_saves(lib: State<'_, Library>, url: String, username: St
 #[tauri::command]
 pub fn set_save_target(lib: State<'_, Library>, target: SaveTarget) -> Result<(), String> {
     lib.update_config(|c| c.save_target = target)
+}
+
+/// Signs in to the same RomM server and account again, e.g. so a sign-in from before
+/// Romora asked to read firmware gets that permission. Both places a sign-in is kept
+/// (games and saves) are refreshed when they are the same account.
+#[tauri::command]
+pub async fn romm_sign_in_again(lib: State<'_, Library>, password: String) -> Result<(), String> {
+    let current = {
+        let cfg = lib.config.lock().unwrap();
+        match (&cfg.source, &cfg.romm) {
+            (Some(LibrarySource::Romm(a)), _) => a.clone(),
+            (_, Some(a)) => a.clone(),
+            _ => return Err("RomM is not set up".into()),
+        }
+    };
+    let auth = romm::login(&current.url, &current.username, &password).await?;
+    let same = |a: &RommAuth| a.url == current.url && a.username == current.username;
+    lib.update_config(|c| {
+        if let Some(LibrarySource::Romm(a)) = &c.source {
+            if same(a) {
+                c.source = Some(LibrarySource::Romm(auth.clone()));
+            }
+        }
+        if c.romm.as_ref().is_some_and(same) {
+            c.romm = Some(auth.clone());
+        }
+    })
+}
+
+/// The RomM server and account Romora is signed in to, for a "sign in again" prompt.
+#[derive(Serialize)]
+pub struct RommAccount {
+    url: String,
+    username: String,
+}
+
+#[tauri::command]
+pub fn romm_account(lib: State<'_, Library>) -> Option<RommAccount> {
+    let cfg = lib.config.lock().unwrap();
+    let a = match (&cfg.source, &cfg.romm) {
+        (Some(LibrarySource::Romm(a)), _) => a,
+        (_, Some(a)) => a,
+        _ => return None,
+    };
+    Some(RommAccount { url: a.url.clone(), username: a.username.clone() })
+}
+
+/// Where BIOS, firmware and keys come from, and the folder they are kept in.
+#[derive(Serialize)]
+pub struct BiosSetup {
+    source: BiosSource,
+    folder: String,
+    /// RomM is signed in, so `romm` can be chosen.
+    romm_available: bool,
+}
+
+#[tauri::command]
+pub fn bios_setup(lib: State<'_, Library>) -> BiosSetup {
+    let cfg = lib.config.lock().unwrap();
+    let romm_available = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
+    let source = cfg.bios_source;
+    drop(cfg);
+    BiosSetup { source, folder: lib.folder(Place::Bios).to_string_lossy().into_owned(), romm_available }
+}
+
+/// `folder`: only the BIOS folder. `romm`: also fetch missing files from RomM's firmware.
+#[tauri::command]
+pub fn set_bios_source(lib: State<'_, Library>, source: BiosSource) -> Result<(), String> {
+    lib.update_config(|c| c.bios_source = source)
+}
+
+impl Library {
+    /// The BIOS folder for one console.
+    pub fn bios_dir(&self, system: &str) -> PathBuf {
+        self.folder(Place::Bios).join(sanitize(system))
+    }
+
+    pub fn bios_source(&self) -> BiosSource {
+        self.config.lock().unwrap().bios_source
+    }
 }
 
 #[derive(Serialize)]

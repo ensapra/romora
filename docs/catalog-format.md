@@ -41,7 +41,7 @@ pins versions.
 | `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
 | `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters) |
-| `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. Emulators get `["{rom}"]` when left out, recomps get none |
+| `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. On computers they may also use the `[setup]` placeholders below except `{config_dir}`, e.g. `{bios.<id>}` for an emulator told where its BIOS is on the command line (ares). Emulators get `["{rom}"]` when left out, recomps get none |
 | `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for recomps that look for it there |
 | `[builds.android]` | android only | How to hand a game to the emulator app, see below |
 
@@ -78,10 +78,13 @@ are moved; save states are not.
 
 ## `[[bios]]`: BIOS and firmware files (optional)
 
-Files an emulator needs for a console. Romora keeps them in `<emulators>/bios/<console>`.
-Before a game starts it checks that every required entry has a file there; if not, it
-downloads matching files from the player's RomM server (Firmware, checked against RomM's
-SHA-1), and failing that tells the player what is missing with a button that opens the folder.
+BIOS, firmware and key files an emulator needs for a console. Romora keeps them in the BIOS
+folder (`<BIOS folder>/<console>`, chosen in the welcome flow and Settings). When the BIOS
+source is RomM, before a game every firmware file RomM has for the console that is not in the
+folder yet is downloaded there (checked against RomM's SHA-1). Then every required entry must
+have a file, or the game stops on the blue setup step with a dialog saying what is missing.
+A RomM sign-in from before Romora asked for the `firmware.read` scope is detected and the
+dialog asks the player to sign in again.
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -91,6 +94,7 @@ SHA-1), and failing that tells the player what is missing with a button that ope
 | `id` | no | Lets `[setup]` values use the file's path as `{bios.<id>}` |
 | `optional` | no | `true` when games start without it. Default `false` |
 | `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
+| `place` | no | Table of platform id (or `*`) → where the emulator wants the file, for emulators that cannot be pointed at the BIOS folder (keys files). Romora copies it there before each game. A path ending in `/` keeps the file's name. Must start with a folder placeholder |
 
 ## `[setup]`: emulator auto-setup (optional)
 
@@ -100,9 +104,9 @@ without the player opening its menus. Supporting a new emulator is only this tab
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `format` | yes | `ini` or `toml` |
-| `config` | yes | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out are not set up |
-| `portable` | no | Empty files created next to the program (e.g. `portable.txt`) to turn on portable mode, when the config path starts with `{program_dir}` |
+| `format` | with `config` | `ini` or `toml` |
+| `config` | no | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out get no config written |
+| `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
 

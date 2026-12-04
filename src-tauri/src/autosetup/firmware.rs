@@ -1,25 +1,21 @@
-//! Getting missing BIOS files from the player's RomM server, which keeps firmware per
-//! platform. Files are checked against RomM's SHA-1 before they are kept.
+//! Getting BIOS, firmware and key files from the player's RomM server, which keeps them per
+//! platform under Firmware. Before a game, every file RomM has for the console that is not
+//! in the console's BIOS folder yet is downloaded there, checked against RomM's SHA-1.
 
 use std::path::Path;
 
-use crate::catalog::Bios;
 use crate::config::RommAuth;
 use crate::library::sanitize;
-use crate::romm::{self, Firmware};
-
-use super::bios;
-
-/// Server files worth downloading: those whose name fits one of the missing entries.
-pub fn wanted<'a>(available: &'a [Firmware], missing: &[&Bios]) -> Vec<&'a Firmware> {
-    available
-        .iter()
-        .filter(|f| missing.iter().any(|b| b.files.iter().any(|p| bios::matches(p, &f.file_name))))
-        .collect()
-}
+use crate::romm::{self, Firmware, FirmwareError};
 
 fn sha1_hex(bytes: &[u8]) -> String {
     sha1_smol::Sha1::from(bytes).digest().to_string()
+}
+
+/// Whether `dir` already has this file: same name, and the same size when RomM knows it.
+pub fn have(dir: &Path, f: &Firmware) -> bool {
+    let Ok(meta) = std::fs::metadata(dir.join(sanitize(&f.file_name))) else { return false };
+    meta.is_file() && (f.file_size_bytes == 0 || meta.len() == f.file_size_bytes)
 }
 
 /// Writes a downloaded file into `dir` when it is what the server said it is.
@@ -36,15 +32,16 @@ pub fn keep(dir: &Path, f: &Firmware, bytes: &[u8]) -> Result<(), String> {
     std::fs::rename(&tmp, dir.join(&name)).map_err(|e| format!("Could not save {name}: {e}"))
 }
 
-/// Downloads the server's firmware for `system` that fits the missing entries. Returns how
-/// many files it saved; a server without firmware (or without the scope) saves none.
-pub async fn fetch(auth: &RommAuth, system: &str, missing: &[&Bios], dir: &Path) -> Result<usize, String> {
+/// Downloads every firmware file the server has for `system` that `dir` lacks. Returns how
+/// many it saved. A file that fails its checksum is skipped, not fatal.
+pub async fn sync(auth: &RommAuth, system: &str, dir: &Path) -> Result<usize, FirmwareError> {
     let available = romm::list_firmware(auth, system).await?;
     let mut saved = 0;
-    for f in wanted(&available, missing) {
+    for f in available.iter().filter(|f| !have(dir, f)) {
         let bytes = romm::download_firmware(auth, f).await?;
-        keep(dir, f, &bytes)?;
-        saved += 1;
+        if keep(dir, f, &bytes).is_ok() {
+            saved += 1;
+        }
     }
     Ok(saved)
 }
@@ -53,21 +50,8 @@ pub async fn fetch(auth: &RommAuth, system: &str, missing: &[&Bios], dir: &Path)
 mod tests {
     use super::*;
 
-    fn fw(name: &str, sha1: Option<&str>) -> Firmware {
-        Firmware { id: 1, file_name: name.into(), sha1_hash: sha1.map(str::to_string), missing_from_fs: false }
-    }
-
-    fn entry(files: &[&str]) -> Bios {
-        Bios { system: "psx".into(), name: "BIOS".into(), id: None, files: files.iter().map(|s| s.to_string()).collect(), optional: false, hint: None }
-    }
-
-    #[test]
-    fn picks_only_files_that_fill_a_gap() {
-        let available = [fw("scph5501.bin", None), fw("readme.txt", None), fw("SCPH1001.BIN", None)];
-        let b = entry(&["scph*.bin"]);
-        let names: Vec<&str> = wanted(&available, &[&b]).iter().map(|f| f.file_name.as_str()).collect();
-        assert_eq!(names, ["scph5501.bin", "SCPH1001.BIN"]);
-        assert!(wanted(&available, &[]).is_empty());
+    fn fw(name: &str, size: u64, sha1: Option<&str>) -> Firmware {
+        Firmware { id: 1, file_name: name.into(), file_size_bytes: size, sha1_hash: sha1.map(str::to_string), missing_from_fs: false }
     }
 
     #[test]
@@ -75,12 +59,19 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("romora-fw-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let good = sha1_hex(b"bios");
-        keep(&dir, &fw("scph5501.bin", Some(&good)), b"bios").unwrap();
+        let f = fw("scph5501.bin", 4, Some(&good));
+        assert!(!have(&dir, &f));
+        keep(&dir, &f, b"bios").unwrap();
         assert_eq!(std::fs::read(dir.join("scph5501.bin")).unwrap(), b"bios");
-        assert!(keep(&dir, &fw("other.bin", Some(&good)), b"tampered").is_err());
+        assert!(have(&dir, &f));
+        // A different size on the server means a different file: fetch it again.
+        assert!(!have(&dir, &fw("scph5501.bin", 9, None)));
+        assert!(have(&dir, &fw("scph5501.bin", 0, None)));
+
+        assert!(keep(&dir, &fw("other.bin", 8, Some(&good)), b"tampered").is_err());
         assert!(!dir.join("other.bin").exists());
         // Names from the server never leave the folder.
-        keep(&dir, &fw("../../evil.bin", None), b"x").unwrap();
+        keep(&dir, &fw("../../evil.bin", 1, None), b"x").unwrap();
         assert!(!dir.parent().unwrap().join("evil.bin").exists());
         std::fs::remove_dir_all(dir).ok();
     }

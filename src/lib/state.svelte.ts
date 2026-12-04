@@ -245,12 +245,8 @@ function onStatus(s: GameStatus) {
     lib.biosHelp = { gameId: s.id, game: name, missing: s.missing_bios };
     lib.playing = null;
   } else if (s.stage === "failed") {
-    const platform = lib.games.find((g) => g.id === s.id)?.platform;
     lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
-    lib.noticeAction =
-      s.folder && platform
-        ? { for: lib.notice, label: "Open BIOS folder", run: () => void api.openBiosFolder(platform) }
-        : null;
+    lib.noticeAction = null;
     lib.playing = null;
   } else if (s.stage === "finished") {
     lib.playing = null;

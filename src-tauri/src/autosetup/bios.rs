@@ -64,6 +64,30 @@ pub fn message(emulator: &str, missing: &[&Bios], dir: &Path) -> String {
     )
 }
 
+/// What to tell the player when RomM may have the files but this sign-in cannot read them.
+pub fn sign_in_message(emulator: &str, missing: &[&Bios]) -> String {
+    let names: Vec<&str> = missing.iter().map(|b| b.name.as_str()).collect();
+    format!(
+        "{emulator} needs {}. Romora gets it from your RomM server's firmware, but your RomM sign-in is from before Romora asked to read firmware. Sign in to RomM again and press Play.",
+        names.join(" and ")
+    )
+}
+
+/// Copies a BIOS file to where an emulator wants it, unless an identical copy is there.
+pub fn place(file: &Path, dest: &Path) -> Result<(), String> {
+    let same = match (std::fs::metadata(file), std::fs::metadata(dest)) {
+        (Ok(a), Ok(b)) => a.len() == b.len() && a.modified().ok() <= b.modified().ok(),
+        _ => false,
+    };
+    if same {
+        return Ok(());
+    }
+    if let Some(dir) = dest.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
+    }
+    std::fs::copy(file, dest).map(|_| ()).map_err(|e| format!("Could not copy {} to {}: {e}", file.display(), dest.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,6 +100,7 @@ mod tests {
             files: files.iter().map(|s| s.to_string()).collect(),
             optional,
             hint: None,
+            place: Default::default(),
         }
     }
 
@@ -106,6 +131,15 @@ mod tests {
 
         let msg = message("xemu", &[&all[0]], &dir);
         assert!(msg.contains("xemu needs Xbox flash ROM (complex_4627*.bin, *flash*.bin)"), "{msg}");
+        assert!(sign_in_message("xemu", &[&all[0]]).contains("Sign in to RomM again"));
+
+        // Copied once, then left alone while unchanged.
+        let dest = dir.join("emu/keys/flash.bin");
+        place(&dir.join("my_flash.bin"), &dest).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"x");
+        std::fs::write(dir.join("my_flash.bin"), b"newer").unwrap();
+        place(&dir.join("my_flash.bin"), &dest).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"newer");
         std::fs::remove_dir_all(dir).ok();
     }
 }

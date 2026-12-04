@@ -123,8 +123,6 @@ export type GameStatus = {
   with: string | null;
   message: string | null;
   minutes: number | null;
-  /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
-  folder?: string | null;
   missing_bios?: MissingBios | null;
 };
 
