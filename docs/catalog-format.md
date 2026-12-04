@@ -15,6 +15,7 @@ The file name (without `.toml`) must match `id`.
 | `id` | yes | Lowercase, dash-separated, unique. Example: `zelda64recomp` |
 | `name` | yes | Display name |
 | `kind` | yes | `recomp` or `emulator` |
+| `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a recomp and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
 | `homepage` | no | Project page |
 | `license` | no | SPDX id of the project's license |

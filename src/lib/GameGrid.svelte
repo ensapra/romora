@@ -29,6 +29,11 @@
 
   /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
   async function open(g: Game, cover: string | null) {
+    const stopped = lib.installs[g.id]?.problem;
+    if (stopped) {
+      lib.biosHelp = { gameId: g.id, game: g.name, missing: stopped };
+      return;
+    }
     const choice = await api.gameChoice(g.id).catch(() => null);
     if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
     else onInfo(g, cover);

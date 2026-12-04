@@ -10,18 +10,19 @@
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
   // 1. Games: a RomM server or a folder.  2. Saves: a folder, or synced with RomM.
-  // 3. Ports and emulators folders (computers only).
-  type Step = "games" | "romm-address" | "romm-signin" | "games-folder" | "local-folder" | "saves" | "apps";
+  // 3. BIOS: from RomM, or only a folder.  4. Ports and emulators folders (computers only).
+  type Step = "games" | "romm-address" | "romm-signin" | "games-folder" | "local-folder" | "saves" | "bios" | "apps";
   let step = $state<Step>("games");
   let history = $state<Step[]>([]);
   let busy = $state(false);
   let error = $state("");
 
   /** What the RomM sign-in is for. */
-  let purpose = $state<"games" | "saves">("games");
+  let purpose = $state<"games" | "saves" | "bios">("games");
   let gamesFrom = $state<"romm" | "folder" | null>(null);
   let savesTo = $state<"romm" | "folder">("romm");
   let savesSignedIn = $state(false);
+  let biosFrom = $state<"romm" | "folder">("romm");
 
   let address = $state("");
   let server = $state<ServerInfo | null>(null);
@@ -31,10 +32,18 @@
   let folder = $state<string | null>(null);
   let scan = $state<FolderScan | null>(null);
 
-  const stages = $derived(["Games", "Saves", ...(canPickFolder ? ["Ports and emulators"] : [])]);
+  const stages = $derived(["Games", "Saves", ...(canPickFolder ? ["BIOS", "Ports and emulators"] : [])]);
   const stage = $derived(
-    step === "saves" || (purpose === "saves" && step.startsWith("romm")) ? 1 : step === "apps" ? 2 : 0,
+    step === "saves" || (purpose === "saves" && step.startsWith("romm"))
+      ? 1
+      : step === "bios" || (purpose === "bios" && step.startsWith("romm"))
+        ? 2
+        : step === "apps"
+          ? 3
+          : 0,
   );
+  /** Signed in to RomM in an earlier step (games or saves), so BIOS files can come from it. */
+  const rommReady = $derived(gamesFrom === "romm" || savesSignedIn || savesTo === "romm");
 
   function go(next: Step) {
     error = "";
@@ -73,7 +82,7 @@
     }
   }
 
-  function startRomm(p: "games" | "saves") {
+  function startRomm(p: "games" | "saves" | "bios") {
     purpose = p;
     password = "";
     go("romm-address");
@@ -93,10 +102,12 @@
         password = "";
         go("games-folder");
       } else {
+        // The same sign-in serves saves and BIOS files when games come from a folder.
         await api.rommLoginSaves(server!.url, username, password);
         savesSignedIn = true;
         password = "";
-        finishSaves();
+        if (purpose === "saves") finishSaves();
+        else await finishBios();
       }
     });
 
@@ -121,8 +132,25 @@
     });
 
   function finishSaves() {
-    if (canPickFolder) go("apps");
-    else onDone();
+    if (canPickFolder) {
+      biosFrom = rommReady ? "romm" : "folder";
+      go("bios");
+    } else onDone();
+  }
+
+  /** BIOS step: RomM needs a sign-in when neither games nor saves use it. */
+  const confirmBios = () =>
+    run(async () => {
+      if (biosFrom === "romm" && !rommReady) {
+        startRomm("bios");
+        return;
+      }
+      await finishBios();
+    });
+
+  async function finishBios() {
+    await api.setBiosSource(biosFrom);
+    go("apps");
   }
 </script>
 
@@ -161,7 +189,7 @@
     {/if}
 
     {#if step === "romm-address"}
-      <h1>{purpose === "games" ? "Connect to RomM" : "Connect to RomM for saves"}</h1>
+      <h1>{purpose === "games" ? "Connect to RomM" : purpose === "saves" ? "Connect to RomM for saves" : "Connect to RomM for BIOS files"}</h1>
       <p class="muted">The address you open RomM at in your browser.</p>
       <form onsubmit={(e) => (e.preventDefault(), checkAddress())}>
         <input class="field" placeholder="romm.example.com or 192.168.1.20:8080" bind:value={address} autocomplete="url" />
@@ -245,6 +273,32 @@
       <div class="actions">
         <button class="btn ghost" onclick={back}>Back</button>
         <button class="btn primary" onclick={confirmSaves} disabled={busy}>Continue</button>
+      </div>
+    {/if}
+
+    {#if step === "bios"}
+      <h1>Where are your BIOS files?</h1>
+      <p class="muted">
+        Some emulators need a console's BIOS to start a game. Romora sets them up for you before a game starts, and tells
+        you if one is missing.
+      </p>
+      <div class="choices">
+        <button class="choice" class:on={biosFrom === "romm"} aria-pressed={biosFrom === "romm"} onclick={() => (biosFrom = "romm")}>
+          <span class="label">From RomM</span>
+          <span class="muted small">
+            {rommReady ? "Uses your RomM server's firmware." : "Sign in to a RomM server next."} Fetched into the folder below when a game needs them.
+          </span>
+        </button>
+        <button class="choice" class:on={biosFrom === "folder"} aria-pressed={biosFrom === "folder"} onclick={() => (biosFrom = "folder")}>
+          <span class="label">Only this folder</span>
+          <span class="muted small">Put them in yourself, one folder per console, like RomM's bios folder.</span>
+        </button>
+      </div>
+      <FolderList canPick={canPickFolder} places={["bios"]} ask={false} />
+      {#if error}<p class="error">{error}</p>{/if}
+      <div class="actions">
+        <button class="btn ghost" onclick={back}>Back</button>
+        <button class="btn primary" onclick={confirmBios} disabled={busy}>Continue</button>
       </div>
     {/if}
 

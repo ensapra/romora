@@ -83,9 +83,11 @@ export type StoreItem = {
   id: string;
   name: string;
   kind: "port" | "emulator";
-  method: PortMethod | null;
+  method?: PortMethod | null;
   /** Ports: what the player supplies, e.g. "Your own US ROM". */
-  requires: string | null;
+  requires?: string | null;
+  /** Other names people search for it by. */
+  aliases?: string[];
   description: string | null;
   homepage: string | null;
   systems: string[];
@@ -93,7 +95,7 @@ export type StoreItem = {
 };
 
 export type SaveTarget = "folder" | "romm";
-export type Place = "roms" | "saves" | "emulators" | "recomps";
+export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios";
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
@@ -106,7 +108,7 @@ export type PlayOption = {
   id: string;
   name: string;
   kind: "port" | "emulator";
-  method: PortMethod | null;
+  method?: PortMethod | null;
   score: Score;
   recommended: boolean;
   favourite: boolean;
@@ -128,6 +130,20 @@ export type GameStatus = {
   minutes: number | null;
   /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
   folder?: string | null;
+  missing_bios?: MissingBios | null;
+};
+
+export type BiosSource = "romm" | "folder";
+export type BiosSetup = { source: BiosSource; folder: string; romm_available: boolean };
+/** BIOS files an emulator needs that are neither in the BIOS folder nor on RomM. */
+export type MissingBios = {
+  emulator: string;
+  system: string;
+  missing: { name: string; files: string[]; hint: string | null }[];
+  folder: string;
+  /** RomM could have them but the sign-in can't read firmware: sign in again. */
+  sign_in: boolean;
+  message: string;
 };
 
 export type RaAccount = { user: string | null; emulators: boolean };
@@ -235,6 +251,11 @@ export const api = {
   raGameProgress: (id: string, refresh = false) => call<GameAchievements>("ra_game_progress", { id, refresh }),
   /** Opens (creating) the BIOS folder for a console. */
   openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
+  biosSetup: () => call<BiosSetup>("bios_setup"),
+  setBiosSource: (source: BiosSource) => call<void>("set_bios_source", { source }),
+  /** Gets BIOS files and writes the emulator's settings without starting the game. */
+  setupGame: (id: string, option: string | null) => call<MissingBios | null>("setup_game", { id, option }),
+  rommSignInAgain: (password: string) => call<void>("romm_sign_in_again", { password }),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */

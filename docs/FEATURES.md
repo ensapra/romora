@@ -3,7 +3,7 @@
 Every feature asked for so far, where it stands, and how it is tested. Update this file in the same commit as the change.
 
 **Status:** ✅ done · 🟡 partial · ⬜ todo
-**Tests:** `unit` = Rust `cargo test` · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
+**Tests:** `unit` = Rust `cargo test` or `npm test` (UI logic, Vitest) · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
 
 ## Setup
 
@@ -53,6 +53,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (overlay) | |
 | Store: console filter; emulators shown as console tiles (Romora-drawn art), greyed out until an emulator for that console is installed; opening one lists its emulators | ✅ | preview | An emulator for several consoles is listed under each |
 | Tab switch animation | ✅ | preview | |
+| Global search from any tab: games, ports (recomps, decomps) and emulators in one grouped list | ✅ | unit (`npm test`), preview | Header field, Ctrl+K / ⌘K or `/`, controller View / Create / − button. Forgiving matching: words in any order, one typo, initials ("oot", "sm64"), letters in order, accents ignored. Console names and aliases ("ps1", "mega drive") and catalog `aliases` ("soh", "citra") count. A game opens its info; a port or emulator opens its Store entry; "Show all" filters the Library or Store, shown in the header with a clear button |
+| On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
 | Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
@@ -84,6 +86,13 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | preview | |
 | Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
 | Thin themed scrollbars, no arrows, starting under the title bar | ✅ | preview | Chromium/WebKit pseudo-elements; thin fallback elsewhere |
+| Install shown on the cover: red fills while the game downloads, green for the port or emulator, blue while setting up (BIOS, settings), with step and % | ✅ | preview | Stops on blue with a BIOS dialog when one is missing |
+| Missing BIOS dialog: which files, where they go, open folder, check again, sign in to RomM again if the old sign-in can't read firmware | ✅ | preview | Backend by the emulator-setup work (`setup_game`, `missing_bios`) |
+| BIOS location (folder or RomM firmware) in the welcome flow and Settings | ✅ | preview | Computers only; phones' emulator apps keep their own |
+| Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
+| Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
+| Download picker button says what it fetches ("Download game" or "Download game + ares") | ✅ | preview | |
+| Settings: Library and saves on one page (source, saves sync, BIOS, all folders) | ✅ | preview | |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
 | User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
 | Ways to play in the game info panel, with scores and voting | ✅ | preview | |

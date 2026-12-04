@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Kind, Manifest};
+use crate::catalog::{Kind, Manifest, Method};
 use crate::platforms;
 use crate::settings::{PreferredKind, Settings};
 
@@ -129,7 +129,7 @@ pub fn for_game(
             .unwrap_or(usize::MAX)
     };
     let kind_rank = |k: Kind| match (settings.preferred_kind, k) {
-        (PreferredKind::Ports, Kind::Port) | (PreferredKind::Emulators, Kind::Emulator) => 0,
+        (PreferredKind::Recomps, Kind::Port) | (PreferredKind::Emulators, Kind::Emulator) => 0,
         (PreferredKind::BestRated, _) => 0,
         _ => 1,
     };

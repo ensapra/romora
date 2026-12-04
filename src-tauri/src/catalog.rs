@@ -168,6 +168,9 @@ pub struct Manifest {
     /// Ports: what the player supplies, e.g. "Your own US ROM (.z64)". Shown before install.
     #[serde(default)]
     pub requires: Option<String>,
+    /// Other names people search for it by, e.g. an older project name or a common abbreviation.
+    #[serde(default)]
+    pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
@@ -291,6 +294,22 @@ mod tests {
         let m = Manifest::parse(text).unwrap();
         assert_eq!(m.kind, Kind::Port);
         assert_eq!(m.method, Some(Method::Decomp));
+    }
+
+    #[test]
+    fn aliases_are_optional_and_read_when_given() {
+        let all = bundled();
+        let soh = all.iter().find(|m| m.id == "shipwright").expect("shipwright in catalog");
+        assert!(soh.aliases.iter().any(|a| a == "SoH"));
+        let text = r#"
+            id = "x"
+            name = "X"
+            kind = "emulator"
+            systems = ["nes"]
+            [source]
+            github = "a/b"
+        "#;
+        assert!(Manifest::parse(text).unwrap().aliases.is_empty());
     }
 
     #[test]

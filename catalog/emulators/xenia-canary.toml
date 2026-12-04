@@ -1,6 +1,7 @@
 id = "xenia-canary"
 name = "Xenia Canary"
 kind = "emulator"
+aliases = ["Xenia"]
 description = "Xbox 360 emulator."
 homepage = "https://github.com/xenia-canary/xenia-canary-releases"
 systems = ["xbox360"]

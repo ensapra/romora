@@ -1,6 +1,7 @@
 id = "azahar"
 name = "Azahar"
 kind = "emulator"
+aliases = ["Citra", "Lime3DS"]
 description = "Nintendo 3DS emulator."
 homepage = "https://github.com/azahar-emu/azahar"
 systems = ["3ds"]
