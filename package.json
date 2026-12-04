@@ -12,6 +12,7 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "build:preview": "vite build --config preview/vite.config.ts",
+    "screenshots": "npm run build:preview && node scripts/screenshots.mjs",
     "test": "vitest run && npm run test:contract",
     "test:unit": "vitest run",
     "test:contract": "node --test tests/contract.test.mjs",

@@ -28,10 +28,10 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Artwork from RomM, cached | ✅ | — | |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
 | Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: Settings › Library › "Find artwork online". Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
-| Async downloads with circular progress on the card | ✅ | ui, live (exact bytes, Range resume) | Cancel supported |
-| Not-downloaded games greyed out | ✅ | ui | |
-| Remove local copy | ✅ | unit (path sanitising), ui | |
-| Game info panel (description, rating, hours, last played, latest save) | ✅ | ui, live (details) | Opened with Options / Triangle / Y / X |
+| Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |
+| Not-downloaded games greyed out | ✅ | ui |  |
+| Remove local copy | ✅ | unit (path sanitising), ui |  |
+| Game info panel (description, rating, hours, last played, latest save) | ✅ | ui, live | Opened with Options / Triangle / Y / X |
 | Choose the way to play before a game downloads (recommended preselected); the game and that recomp or emulator download together | ✅ | ui | Choice is remembered per game and can be changed in the game's info ("Use") |
 | Play: launch the chosen (or best) recomp or emulator with the ROM | 🟡 | unit (args, executable pick, records), ui, device | Desktop: downloads anything missing, starts the program, waits for it to close. Needs a check on real hardware per emulator. Recomps without a ROM argument show where the ROM is the first time |
 | Play on Android: hand the game to the emulator app with an intent | 🟡 | unit (intent), device | Built (JNI, catalog `[builds.android]`). Azahar and Flycast have launch details; the ROM goes as a `content://` link, so it can stay in Romora's folders (see Emulator auto-setup). Needs a device check |
@@ -49,8 +49,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Installed recomps and emulators under "Ready to play" | ✅ | preview | |
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | ui | Backups can be restored; a restore is synced to RomM |
-| Store tab: install / remove recomps and emulators | ✅ | ui | Unzips .zip; AppImages made executable |
-| Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (overlay) | |
+| Store tab: install / remove recomps and emulators | ✅ | ui | Installs go through the download queue. Unpacks zip, 7z and tar; AppImages made executable |
+| Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (install folder) |  |
 | Store: console filter; emulators shown as console tiles (Romora-drawn art), greyed out until an emulator for that console is installed; opening one lists its emulators | ✅ | ui | An emulator for several consoles is listed under each |
 | Tab switch animation | ✅ | preview | |
 | Global search from any tab: games, ports (recomps, decomps) and emulators in one grouped list | ✅ | unit (`npm test`), preview | Header field, Ctrl+K / ⌘K or `/`, controller View / Create / − button. Forgiving matching: words in any order, one typo, initials ("oot", "sm64"), letters in order, accents ignored. Console names and aliases ("ps1", "mega drive") and catalog `aliases` ("soh", "citra") count. A game opens its info; a port or emulator opens its Store entry; "Show all" filters the Library or Store, shown in the header with a clear button |
@@ -60,6 +60,21 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About) | ✅ | ui (incl. phone width) | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | |
 | Android portrait and landscape | 🟡 | ui (phone width), device | Uses Tauri's default (rotates); needs a device check |
+
+## Downloads
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| One download queue for games, recomps and emulators | ✅ | unit (scheduling) | Two run at once, the rest wait in order (`downloads::manager::MAX_ACTIVE`) |
+| Multi-step jobs: download, verify, unpack, install | ✅ | unit (verify, unpack) | Games: download, install. Apps: download, verify (when GitHub publishes a digest), unpack (zip), install. A failed or paused install never breaks the copy already installed |
+| Resume after closing Romora mid download | ✅ | unit (local HTTP server: resume, changed file, server without ranges, cut connection) | HTTP Range + If-Range from the `.part` file. The queue is saved to `downloads.json` in the app data folder; unfinished jobs carry on at the next start, paused ones stay paused. Needs a check against a real RomM server |
+| Pause, resume, cancel, retry; pause all / resume all | ✅ | preview | Cancel asks once and deletes the partial file |
+| Downloads tab: per item progress, speed, time left, steps; total speed, time left and finish time | ✅ | preview | Count badge on the tab; icon only on phones. Finished items listed with Clear |
+| SHA-256 check of recomps and emulators against GitHub's `digest` | ✅ | unit | Mismatch deletes the file and fails the job. Releases uploaded before GitHub added digests are not checked |
+| Shared HTTP client with connect and read timeouts | ✅ | — | `http.rs`; a stalled server fails the job instead of hanging (resume continues it) |
+| Storage moves wait for running downloads | ✅ | — | Paused downloads move with their folder; the queue holds new starts until the move ends |
+| Setting for downloads at once | ⬜ | — | Fixed at 2 for now |
+| Speed limit | ⬜ | — | |
 
 ## Controller
 
@@ -91,6 +106,11 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | BIOS location (folder or RomM firmware) in the welcome flow and Settings | ✅ | preview | Computers only; phones' emulator apps keep their own |
 | Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
 | Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
+| Store console tiles show real console pictures: libretro Systematic icons (CC BY 4.0), linked from jsDelivr at a pinned commit, credited in About; drawn shape offline | ✅ | preview | |
+| Ports labelled just "Port"; recomp or decomp is said in the description | ✅ | preview | |
+| Install fill rises like liquid (wavy surface) with the circular ring recoloured per step | ✅ | preview | |
+| Store Remove: one click, "Removing…" state, no double delete; clear message when Windows blocks it | ✅ | preview | |
+| Library opens from the last RomM list: installed games show and play offline; RomM refreshes in the background | ✅ | unit (atomic save), ci | PR #23 |
 | Download picker button says what it fetches ("Download game" or "Download game + ares") | ✅ | preview | |
 | Settings: Library and saves on one page (source, saves sync, BIOS, all folders) | ✅ | preview | |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
