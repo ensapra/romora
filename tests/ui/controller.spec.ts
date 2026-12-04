@@ -55,7 +55,7 @@ test.describe("Xbox controller", () => {
     await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
     // LB from the first tab wraps to the last.
     await press(page, B.LB);
-    await expect(tab(page, "Store")).toHaveAttribute("aria-current", "page");
+    await expect(tab(page, "Downloads")).toHaveAttribute("aria-current", "page");
 
     await press(page, B.START);
     await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();

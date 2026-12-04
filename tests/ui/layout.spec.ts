@@ -8,13 +8,14 @@ const noSideScroll = async (page: import("@playwright/test").Page, where: string
 };
 
 test("every screen fits the width @phone", async ({ library: page }) => {
-  for (const name of ["Play", "Library", "Saves", "Store"] as const) {
+  for (const name of ["Play", "Library", "Saves", "Store", "Downloads"] as const) {
     await tab(page, name).click();
     await page.waitForTimeout(350); // tab slide animation
     await noSideScroll(page, name);
   }
   await tab(page, "Library").click();
-  await page.locator("main .card").first().getByRole("button", { name: "Game info" }).click();
+  // Long press on a phone, right click on a computer: both open the game's info.
+  await page.locator("main [data-card]").first().click({ button: "right" });
   await expect(page.getByRole("dialog")).toBeVisible();
   await noSideScroll(page, "Game info");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();

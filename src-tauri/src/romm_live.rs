@@ -116,16 +116,17 @@ fn rom_downloads_can_resume_from_an_offset() {
     let auth = sign_in();
     let rom = game(&auth, "gba");
     let from = 1024 * 1024 + 17;
-    let r = block(
-        romm::http()
+    let (status, body) = block(async {
+        let r = romm::http()
             .get(format!("{}{}", auth.url, romm::content_path(&rom)))
             .bearer_auth(&auth.access_token)
             .header("Range", format!("bytes={from}-"))
-            .send(),
-    )
-    .unwrap();
-    assert_eq!(r.status(), reqwest::StatusCode::PARTIAL_CONTENT, "RomM ignored the Range header");
-    let body = block(r.bytes()).unwrap();
+            .send()
+            .await
+            .unwrap();
+        (r.status(), r.bytes().await.unwrap())
+    });
+    assert_eq!(status, reqwest::StatusCode::PARTIAL_CONTENT, "RomM ignored the Range header");
     assert_eq!(body.as_ref(), &seeded(3 * 1024 * 1024, 7)[from..]);
 }
 
@@ -186,22 +187,16 @@ fn two_way_sync_with_a_real_server() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A missing BIOS comes from RomM's firmware for that console, checked against RomM's SHA-1.
+/// A console's BIOS comes from RomM's firmware, checked against RomM's SHA-1, and only once.
 #[test]
 #[ignore]
-fn missing_bios_is_fetched_from_romm_firmware() {
+fn bios_is_fetched_from_romm_firmware() {
     let auth = sign_in();
-    let bios = crate::catalog::Bios {
-        system: "psx".into(),
-        name: "a PlayStation BIOS".into(),
-        id: None,
-        files: vec!["scph*.bin".into()],
-        optional: false,
-        hint: None,
-    };
     let dir = tmp("bios");
-    let saved = block(crate::autosetup::firmware::fetch(&auth, "psx", &[&bios], &dir)).expect("fetches firmware");
+    let saved = block(crate::autosetup::firmware::sync(&auth, "psx", &dir)).expect("fetches firmware");
     assert_eq!(saved, 1, "RomM's psx firmware was not found");
     assert_eq!(std::fs::read(dir.join("scph1001.bin")).unwrap(), seeded(64 * 1024, 3));
+    let again = block(crate::autosetup::firmware::sync(&auth, "psx", &dir)).expect("second sync");
+    assert_eq!(again, 0, "a file already there was downloaded again");
     let _ = std::fs::remove_dir_all(&dir);
 }

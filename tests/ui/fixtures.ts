@@ -6,8 +6,9 @@ export async function openLibrary(page: Page) {
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
 }
 
-export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store") =>
-  page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name, exact: true });
+export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store" | "Downloads") =>
+  // Downloads also says how many are running ("Downloads, 2 running").
+  page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: new RegExp(`^${name}(,|$)`) });
 
 /**
  * The artwork button of a game card: "Play <name> (right click for options)" for a game on this device,
