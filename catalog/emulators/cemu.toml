@@ -12,13 +12,13 @@ github = "cemu-project/Cemu"
 platform = "windows-x86_64"
 asset = '^cemu-[\d.]+-windows-x64\.zip$'
 args = ["-g", "{rom}"]
-window = { fullscreen = ["-f"] }
+window = { fullscreen = ["-f"], windowed = ["--fullscreen=false"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^Cemu-[\d.]+-x86_64\.AppImage$'
 args = ["-g", "{rom}"]
-window = { fullscreen = ["-f"] }
+window = { fullscreen = ["-f"], windowed = ["--fullscreen=false"] }
 
 # Keys for encrypted Wii U games. Cemu reads keys.txt from its data folder.
 [[bios]]

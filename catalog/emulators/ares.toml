@@ -16,7 +16,7 @@ asset = '^ares-windows-x64\.zip$'
 # Advance one is passed for each launch with --setting (ares puts its saved value back when
 # it closes); other consoles need none.
 args = ["--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
-window = { fullscreen = ["--fullscreen"] }
+window = { fullscreen = ["--fullscreen"], borderless = ["--pseudofullscreen"] }
 
 [[bios]]
 system = "gba"

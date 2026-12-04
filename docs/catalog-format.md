@@ -131,27 +131,27 @@ Unknown placeholders fail the catalog check. Write booleans and numbers as TOML 
 ### Game window
 
 On computers the player picks Fullscreen, Borderless window or Windowed in Settings (it is
-hidden on Android). Romora asks for it with `[builds.window]` arguments and `[setup.window]`
-values; an entry with neither starts the way it always does. Prefer a command-line option
+hidden on Android). Romora asks for it with the `window` arguments of each `[[builds]]` entry and
+`[setup.window]` values; an entry with neither starts the way it always does. Prefer a command-line option
 when the program has one, and add a config value only for what it would otherwise remember
 from last time (mGBA's `fullscreen`). Check options against the project's own source.
 
 | Entry | Fullscreen | Borderless | Windowed |
 | --- | --- | --- | --- |
-| ares | `--fullscreen` | as fullscreen | nothing added |
+| ares | `--fullscreen` | `--pseudofullscreen` | nothing added (ares does not remember fullscreen) |
 | Azahar | `--fullscreen` | as fullscreen | `--windowed` |
-| Cemu | `-f` | as fullscreen | nothing added |
+| Cemu | `-f` | as fullscreen | `--fullscreen=false` (Cemu remembers fullscreen otherwise) |
 | DuckStation, PCSX2 | `-fullscreen` | as fullscreen | `-nofullscreen` |
-| melonDS, Vita3K | `--fullscreen` | as fullscreen | nothing added |
+| melonDS, Vita3K | `--fullscreen` | as fullscreen | nothing added (neither remembers fullscreen) |
 | mGBA | `-f` | as fullscreen | config `fullscreen = 0` |
 | PPSSPP | `--fullscreen` | as fullscreen | `--windowed` |
-| RPCS3 | `--fullscreen` | as fullscreen | nothing added |
+| RPCS3 | `--fullscreen` | as fullscreen | nothing added (unless "Start games in fullscreen mode" is on in RPCS3) |
 | shadPS4 | `--fullscreen true` | as fullscreen | `--fullscreen false` |
-| Snes9x (Windows) | `-fullscreen` | as fullscreen | nothing added |
-| xemu | config, exclusive | config, not exclusive | config |
+| xemu | config, exclusive (replaces a choice made inside xemu) | config, not exclusive | config |
 | Xenia Canary | `--fullscreen=true` | as fullscreen | `--fullscreen=false` |
 
-Not supported yet, so they start as they always do: Flycast, Snes9x on Linux, and the
+Not supported yet, so they start as they always do: Flycast, Snes9x (it remembers
+fullscreen in its own file, so a flag alone would stick), and the
 ports (recomps and decomp ports keep their window setting in their own JSON or TOML files
 in the player's app data folder, which Romora does not write yet).
 

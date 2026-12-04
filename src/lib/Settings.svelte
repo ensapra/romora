@@ -62,7 +62,8 @@
     try {
       await api.setWindowMode(m);
     } catch {
-      windowMode = before;
+      // Only undo when no later choice has replaced this one.
+      if (windowMode === m) windowMode = before;
     }
   }
   let folderArtwork = $state(false);

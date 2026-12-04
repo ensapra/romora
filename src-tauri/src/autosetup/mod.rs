@@ -61,6 +61,9 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         }
     }
     for build in &m.builds {
+        if build.platform == "android" && build.window.all().next().is_some() {
+            return Err("android builds cannot have window arguments: the emulator app decides".into());
+        }
         for arg in build.args.iter().flatten().chain(build.window.all().flatten()) {
             // `{rom_uri}` is Android's, and Android builds have no arguments to fill.
             let bad = values::names(arg).into_iter().find(|n| !(values::is_known(n, &ids) && *n != "config_dir"));
@@ -361,6 +364,9 @@ mod tests {
         let mut m = duckstation();
         m.setup.as_mut().unwrap().portable = vec!["../x".into()];
         assert!(validate(&m).is_err());
+        let mut m = duckstation();
+        m.builds[0].platform = "android".into();
+        assert!(validate(&m).unwrap_err().contains("window"));
     }
 
     #[test]
