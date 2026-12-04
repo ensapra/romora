@@ -11,6 +11,7 @@
   import SyncSettings from "./SyncSettings.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
+  import BugReport from "./BugReport.svelte";
   import { ICON_CREDIT } from "./consoles";
   import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
   import { inApp } from "./api";
@@ -131,6 +132,7 @@
       { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
       { id: "about", label: "About" },
+      { id: "report", label: "Report a bug" },
     ],
   );
   let page = $state("appearance");
@@ -423,8 +425,11 @@
       <div class="links">
         <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
         <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
+        <button class="btn ghost" onclick={() => (page = "report")}>Report a bug</button>
       </div>
     </section>
+    {:else if page === "report"}
+    <BugReport />
     {/if}
     </div>
     {/key}

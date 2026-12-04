@@ -82,6 +82,10 @@ pub struct Status {
 }
 
 fn emit(app: &AppHandle, id: &str, stage: Stage, with: Option<&str>, message: Option<String>, minutes: Option<u64>) {
+    match &message {
+        Some(m) => log::info!("game {id}: {stage:?} with {}: {m}", with.unwrap_or("-")),
+        None => log::info!("game {id}: {stage:?} with {}", with.unwrap_or("-")),
+    }
     let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes, missing_bios: None };
     let _ = app.emit("game-status", status);
 }
@@ -106,6 +110,7 @@ impl From<autosetup::MissingBios> for Failure {
 }
 
 fn emit_failure(app: &AppHandle, id: &str, f: Failure) {
+    log::warn!("game {id} failed: {}", f.message);
     let status = Status {
         id: id.into(),
         stage: Stage::Failed,

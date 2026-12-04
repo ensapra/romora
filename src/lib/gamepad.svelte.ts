@@ -266,6 +266,8 @@ function onKey(e: KeyboardEvent) {
   const a = KEYS[e.key];
   if (!a) return;
   if (typing && a !== "up" && a !== "down" && a !== "back") return;
+  // In a multi-line box the arrows and Enter edit text; only Esc leaves.
+  if (e.target instanceof HTMLTextAreaElement && a !== "back") return;
   e.preventDefault();
   dispatch(a);
 }

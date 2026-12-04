@@ -1,0 +1,25 @@
+name: Label in-app reports
+
+# Reports filed from Romora by players without write access can't set labels themselves,
+# so this adds "in-app report" to any new issue carrying Romora's hidden marker.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    if: contains(github.event.issue.body, '<!-- romora-in-app-report -->')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh label create "in-app report" --repo "$REPO" --color 3ddc84 \
+            --description "Sent from Romora's Report a bug" 2>/dev/null || true
+          gh issue edit "$NUMBER" --repo "$REPO" --add-label "in-app report"

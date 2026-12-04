@@ -98,6 +98,11 @@ impl Library {
         self.folder(Place::Roms)
     }
 
+    /// The current setup, with RomM tokens attached (bug reports use it to scrub them).
+    pub(crate) fn config(&self) -> AppConfig {
+        self.config.lock().unwrap().clone()
+    }
+
     pub(crate) fn settings(&self) -> crate::settings::Settings {
         self.config.lock().unwrap().settings.clone()
     }

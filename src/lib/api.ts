@@ -181,6 +181,10 @@ export type RaProgress = {
 export type GameAchievements =
   | { status: "signed_out" | "unsupported" | "not_found" }
   | { status: "found"; matched_by: "romm" | "hash" | "title"; progress: RaProgress };
+/** A bug report exactly as it would be sent, after secrets were removed. */
+export type ReportPreview = { title: string; body: string; log_lines: number; login: string | null };
+export type ReportSent = { number: number; url: string };
+export type ReportFallback = { url: string; file: string };
 
 export type ServerInfo = { url: string; version: string | null; insecure: boolean };
 export type FolderScan = { platforms: number; games: number };
@@ -218,7 +222,13 @@ export type Finished = { id: string; error: string | null; cancelled: boolean };
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
-  inApp ? invoke<T>(cmd, args) : mock.call<T>(cmd, args);
+  inApp
+    ? invoke<T>(cmd, args).catch((e) => {
+        // Failed commands go in the log, so bug reports show what went wrong.
+        if (cmd !== "log_from_ui") void invoke("log_from_ui", { level: "warn", message: `${cmd} failed: ${e}` }).catch(() => {});
+        throw e;
+      })
+    : mock.call<T>(cmd, args);
 
 export const api = {
   setupState: () => call<SetupState>("setup_state"),
@@ -301,6 +311,15 @@ export const api = {
   /** Gets BIOS files and writes the emulator's settings without starting the game. */
   setupGame: (id: string, option: string | null) => call<MissingBios | null>("setup_game", { id, option }),
   rommSignInAgain: (password: string) => call<void>("romm_sign_in_again", { password }),
+  /** Adds a line to Romora's log file. */
+  log: (level: "info" | "warn" | "error", message: string) => call<void>("log_from_ui", { level, message }),
+  bugReportPreview: (title: string, description: string, steps: string, includeLogs: boolean) =>
+    call<ReportPreview>("bug_report_preview", { title, description, steps, includeLogs }),
+  /** Files the previewed report as a GitHub issue with the signed-in account. */
+  bugReportSend: (title: string, body: string) => call<ReportSent>("bug_report_send", { title, body }),
+  /** Saves the report to a file and returns a filled-in GitHub new-issue link. */
+  bugReportFallback: (title: string, body: string) => call<ReportFallback>("bug_report_fallback", { title, body }),
+  openBugReportFolder: () => call<void>("open_bug_report_folder"),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */

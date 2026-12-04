@@ -57,7 +57,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | ui | Settings › Appearance |
-| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About) | ✅ | ui (incl. phone width) | App version in the side list, Updates and About; becomes a top row of tabs on phones |
+| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About, Report a bug) | ✅ | ui (incl. phone width) | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | |
 | Android portrait and landscape | 🟡 | ui (phone width), device | Uses Tauri's default (rotates); needs a device check |
 
@@ -160,6 +160,16 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit, ui | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
 | Backup before any save is replaced (last 5 per file) | ✅ | unit, live | Kept in `<saves>/.romora/backups/`, moves with the saves folder |
 | Sign-in asks for save write access (`assets.write`) | ✅ | live | Accounts signed in before this need to sign in again once |
+
+## Logs and bug reports
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Log file, rotated at 1 MiB, three files kept (`romora.log`, `.1`, `.2`) in the app's log folder | ✅ | unit | Romora's lines from info up, other crates' from warn; panics, game launches and failures, failed commands and uncaught UI errors. Tokens and passwords are masked as lines are written |
+| Settings › Report a bug: title, what happened, optional steps, include the log (on) | ✅ | preview | Also linked from About. Shows exactly what will be sent before anything leaves the device |
+| Report scrubbing: RomM addresses and user names, tokens, passwords, API keys, emails, IP addresses, home and chosen folders, any address that isn't GitHub or libretro | ✅ | unit | System info: app version, OS and version, CPU type, library kind, save mode, installed recomps and emulators with versions. Applied again on send |
+| Signed in with GitHub: filed as an issue on ensapra/romora with the `in-app report` label | 🟡 | unit (body, link) | The GitHub App needs **Issues: Read and write** and to be installed on the repo; until then Romora offers the browser. Labels from players without write access are added by the `issue-labels` workflow |
+| Not signed in (or sending failed): GitHub's new-issue page opens filled in; the full report is copied and saved to Downloads (app data on Android) | ✅ | unit (link), preview | Uses the `in-app-report.md` issue template, which sets the label |
 
 ## Releases and updates
 

@@ -12,9 +12,11 @@ mod launcher;
 mod library;
 #[cfg(desktop)]
 mod migrate;
+mod logging;
 mod options;
 mod platforms;
 mod port_art;
+mod report;
 mod romm;
 #[cfg(test)]
 mod romm_live;
@@ -62,6 +64,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_log_dir() {
+                logging::init(dir);
+            }
+            log::info!(
+                "Romora {} started on {} ({})",
+                app.package_info().version,
+                os_info::get(),
+                std::env::consts::ARCH
+            );
             let config_dir = app.path().app_config_dir()?;
             let secrets = secrets::open(&config_dir);
             app.manage(library::Library::new(app.handle(), secrets.clone()));
@@ -159,6 +170,11 @@ pub fn run() {
             achievements::ra_sign_in,
             achievements::ra_sign_out,
             achievements::ra_game_progress,
+            logging::log_from_ui,
+            report::bug_report_preview,
+            report::bug_report_send,
+            report::bug_report_fallback,
+            report::open_bug_report_folder,
         ])
         .run(context)
         .expect("error while running tauri application");
