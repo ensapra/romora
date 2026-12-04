@@ -4,6 +4,7 @@ kind = "recomp"
 aliases = ["2S2H"]
 description = "Native PC port of Majora's Mask, built from the decompilation."
 homepage = "https://github.com/HarbourMasters/2ship2harkinian"
+art = "mm/linux/2s2hIcon.png"
 
 [source]
 github = "HarbourMasters/2ship2harkinian"

@@ -1,13 +1,65 @@
-<script lang="ts">
-  // Tile art for a game's recomps. Deliberately unlike a ROM's box art: a plain colour field with
-  // the game's name, a "Port" tag and a code-bracket mark, so it never reads as the ROM.
-  let { title, console: consoleName, label = "PC port" }: { title: string; console: string; label?: string } = $props();
-  const hue = $derived([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 11));
+<script lang="ts" module>
+  import { api, imageSrc, type PortArt } from "./api";
+
+  /** One lookup per game for the whole session, shared by its tile and its sheet. */
+  const found = new Map<string, Promise<PortArt | null>>();
+  function artFor(platform: string, title: string): Promise<PortArt | null> {
+    const key = `${platform}|${title}`;
+    if (!found.has(key)) found.set(key, api.portArt(platform, title).catch(() => null));
+    return found.get(key)!;
+  }
 </script>
 
-<div class="recomp-art" style="--h: {hue}">
+<script lang="ts">
+  // Tile art for a game's ports: a colour field with the game's name and a "Port" tag, so it
+  // never reads as the ROM. On it goes the game's cover when the player's library has one,
+  // else the port's own icon, else a code-bracket mark.
+  let {
+    title,
+    platform,
+    console: consoleName,
+    label = "PC port",
+  }: { title: string; platform: string; console: string; label?: string } = $props();
+  const hue = $derived([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 11));
+
+  let el: HTMLElement;
+  let art = $state<{ src: string; kind: PortArt["kind"] } | null>(null);
+  let failed = $state(false);
+
+  // Looked up once the tile is near the screen, like game covers.
+  $effect(() => {
+    const key = `${platform}|${title}`;
+    art = null;
+    failed = false;
+    let live = true;
+    const io = new IntersectionObserver(
+      async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        const a = await artFor(platform, title);
+        const src = imageSrc(a?.path ?? null);
+        if (live && a && src && key === `${platform}|${title}`) art = { src, kind: a.kind };
+      },
+      { rootMargin: "300px" },
+    );
+    io.observe(el);
+    return () => {
+      live = false;
+      io.disconnect();
+    };
+  });
+</script>
+
+<div class="recomp-art" class:cover={art?.kind === "cover" && !failed} style="--h: {hue}" bind:this={el}>
+  {#if art && !failed && art.kind === "cover"}
+    <img class="cover-img" src={art.src} alt="" onerror={() => (failed = true)} />
+  {/if}
   <span class="ribbon">{label}</span>
-  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16" /></svg>
+  {#if art && !failed && art.kind === "logo"}
+    <img class="logo" src={art.src} alt="" onerror={() => (failed = true)} />
+  {:else if !art || failed}
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16" /></svg>
+  {/if}
   <span class="title">{title}</span>
   <span class="from">PC port · from {consoleName}</span>
 </div>
@@ -31,6 +83,42 @@
       repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 10px),
       linear-gradient(160deg, hsl(var(--h) 35% 30%), hsl(calc(var(--h) + 40) 40% 14%));
     border-radius: inherit;
+  }
+  /* The game's own box art fills the tile, darkened at the foot so the name stays readable. */
+  .cover-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent 60%);
+  }
+  .cover .title,
+  .cover .from,
+  .cover .ribbon {
+    position: relative;
+    z-index: 1;
+  }
+  .cover .ribbon {
+    position: absolute;
+  }
+  /* The port's own icon or logo, centred above the name. */
+  .logo {
+    position: absolute;
+    top: 12%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    height: auto;
+    max-width: 60%;
+    max-height: 38%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
   }
   .ribbon {
     position: absolute;
@@ -90,6 +178,10 @@
     }
     .from {
       display: none;
+    }
+    .logo {
+      top: 10%;
+      max-height: 34%;
     }
   }
 </style>

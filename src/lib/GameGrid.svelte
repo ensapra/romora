@@ -37,6 +37,12 @@
     if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
     else onInfo(g, cover);
   }
+  /** "Port" or "Emu" once the game and the way it plays are both on this device. */
+  function tagFor(g: Game): "Port" | "Emu" | null {
+    const s = lib.setups[g.id];
+    if (!g.downloaded || !s?.installed) return null;
+    return s.kind === "emulator" ? "Emu" : "Port";
+  }
   const style = $derived(
     `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
   );
@@ -78,6 +84,7 @@
         onToggle={() => toggleDownload(g.id)}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
+        tag={tagFor(g)}
       />
     {/each}
   </div>

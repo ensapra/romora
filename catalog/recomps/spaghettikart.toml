@@ -4,6 +4,7 @@ kind = "recomp"
 aliases = ["MK64"]
 description = "Native PC port of Mario Kart 64."
 homepage = "https://github.com/HarbourMasters/SpaghettiKart"
+art = "icon.png"
 
 [source]
 github = "HarbourMasters/SpaghettiKart"

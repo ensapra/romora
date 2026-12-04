@@ -45,6 +45,8 @@ test("Store: ports by game, emulators by console, install and remove @phone", as
   await page.getByRole("radio", { name: "Ports" }).click();
   await expect(storeTile(page, "Star Fox 64")).toBeVisible();
   await expect(storeTile(page, "PlayStation")).toHaveCount(0);
+  // A port's own icon sits on its tile when the library has no cover for the game.
+  await expect(storeTile(page, "Star Fox 64").locator("img")).toBeVisible();
 
   await page.getByRole("radio", { name: "Emulators" }).click();
   await expect(storeTile(page, "Star Fox 64")).toHaveCount(0);

@@ -90,6 +90,11 @@ export type StoreItem = {
   games: { platform: string; title: string }[];
 };
 
+/** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
+export type PortArt = { path: string; kind: "cover" | "logo" };
+/** How a game is set up to play: its picked port or emulator, and whether that is here yet. */
+export type GameSetup = { option: string; kind: "recomp" | "emulator"; installed: boolean };
+
 export type SaveTarget = "folder" | "romm";
 export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios";
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
@@ -268,6 +273,8 @@ export const api = {
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
   prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
+  gameSetups: () => call<Record<string, GameSetup>>("game_setups"),
+  portArt: (platform: string, title: string) => call<PortArt | null>("port_art", { platform, title }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
   runningGame: () => call<string | null>("running_game"),
   raAccount: () => call<RaAccount>("ra_account"),

@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Details, type Game } from "./api";
-  import { lib } from "./state.svelte";
+  import { lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -131,7 +131,7 @@
 
     <GameAchievements gameId={game.id} />
 
-    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => (choice = id)).catch((e) => (error = String(e)))} />
+    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => ((choice = id), loadSetups())).catch((e) => (error = String(e)))} />
 
     <div class="actions">
       {#if downloading}

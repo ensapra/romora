@@ -3,6 +3,7 @@ name = "Banjo: Recompiled"
 kind = "recomp"
 description = "Banjo-Kazooie as a native PC game, built by static recompilation."
 homepage = "https://github.com/BanjoRecomp/BanjoRecomp"
+art = "icons/app.png"
 
 [source]
 github = "BanjoRecomp/BanjoRecomp"

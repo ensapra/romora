@@ -4,6 +4,7 @@ kind = "recomp"
 aliases = ["SoH"]
 description = "Native PC port of Ocarina of Time, built from the decompilation."
 homepage = "https://github.com/HarbourMasters/Shipwright"
+art = "soh/macosx/sohIcon.png"
 
 [source]
 github = "HarbourMasters/Shipwright"
