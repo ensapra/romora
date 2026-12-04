@@ -259,11 +259,13 @@ fn url_escape(s: &str) -> String {
     out
 }
 
-/// A BIOS or firmware file stored on the server for a platform.
+/// A BIOS, firmware or key file stored on the server for a platform.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Firmware {
     pub id: i64,
     pub file_name: String,
+    #[serde(default)]
+    pub file_size_bytes: u64,
     /// Lowercase hex, when RomM has hashed the file.
     #[serde(default)]
     pub sha1_hash: Option<String>,
@@ -279,20 +281,68 @@ struct Platform {
     fs_slug: Option<String>,
 }
 
+/// Why firmware could not be read from the server.
+#[derive(Debug, PartialEq)]
+pub enum FirmwareError {
+    /// This sign-in may not read firmware (signed in before Romora asked for it). Signing in
+    /// again fixes it.
+    NotAllowed,
+    Failed(String),
+}
+
+/// The permissions (`scopes`) a RomM access token carries, read from its JWT payload.
+/// None when the token is not a readable JWT.
+pub fn token_scopes(access_token: &str) -> Option<Vec<String>> {
+    use base64::Engine;
+    let payload = access_token.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?;
+    let claims: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let scopes = claims.get("scopes")?;
+    Some(match scopes {
+        serde_json::Value::String(s) => s.split_whitespace().map(str::to_string).collect(),
+        serde_json::Value::Array(a) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        _ => return None,
+    })
+}
+
+/// Whether this sign-in may read firmware. Tokens Romora cannot read are given the benefit
+/// of the doubt; the server has the last word.
+pub fn can_read_firmware(auth: &RommAuth) -> bool {
+    token_scopes(&auth.access_token).is_none_or(|s| s.iter().any(|x| x == "firmware.read"))
+}
+
+async fn get_firmware(auth: &RommAuth, path: &str) -> Result<Response, FirmwareError> {
+    let r = http()
+        .get(format!("{}{}", auth.url, path))
+        .bearer_auth(&auth.access_token)
+        .send()
+        .await
+        .map_err(|e| FirmwareError::Failed(short_error(&e)))?;
+    match r.status() {
+        s if s.is_success() => Ok(r),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(FirmwareError::NotAllowed),
+        s => Err(FirmwareError::Failed(format!("RomM answered {s} for {path}"))),
+    }
+}
+
 /// Firmware files the server has for the platform with this slug.
-pub async fn list_firmware(auth: &RommAuth, platform_slug: &str) -> Result<Vec<Firmware>, String> {
-    let platforms: Vec<Platform> = get(auth, "/api/platforms").await?.json().await.map_err(|e| e.to_string())?;
+pub async fn list_firmware(auth: &RommAuth, platform_slug: &str) -> Result<Vec<Firmware>, FirmwareError> {
+    if !can_read_firmware(auth) {
+        return Err(FirmwareError::NotAllowed);
+    }
+    let failed = |e: reqwest::Error| FirmwareError::Failed(e.to_string());
+    let platforms: Vec<Platform> = get_firmware(auth, "/api/platforms").await?.json().await.map_err(failed)?;
     let Some(p) = platforms.iter().find(|p| p.slug == platform_slug || p.fs_slug.as_deref() == Some(platform_slug)) else {
         return Ok(Vec::new());
     };
-    let all: Vec<Firmware> = get(auth, &format!("/api/firmware?platform_id={}", p.id)).await?.json().await.map_err(|e| e.to_string())?;
+    let all: Vec<Firmware> = get_firmware(auth, &format!("/api/firmware?platform_id={}", p.id)).await?.json().await.map_err(failed)?;
     Ok(all.into_iter().filter(|f| !f.missing_from_fs).collect())
 }
 
 /// Downloads one firmware file. Small (a few MB at most), so it is read into memory.
-pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>, String> {
+pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>, FirmwareError> {
     let path = format!("/api/firmware/{}/content/{}", f.id, url_escape(&f.file_name));
-    let bytes = get(auth, &path).await?.bytes().await.map_err(|e| e.to_string())?;
+    let bytes = get_firmware(auth, &path).await?.bytes().await.map_err(|e| FirmwareError::Failed(e.to_string()))?;
     Ok(bytes.to_vec())
 }
 
@@ -523,6 +573,19 @@ mod tests {
         assert_eq!(normalize_url("romm.local:8080/").unwrap(), "https://romm.local:8080");
         assert_eq!(normalize_url("http://10.0.0.2/api").unwrap(), "http://10.0.0.2");
         assert!(normalize_url("  ").is_err());
+    }
+
+    #[test]
+    fn reads_scopes_from_the_token() {
+        use base64::Engine;
+        let enc = |json: &str| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json);
+        let token = format!("{}.{}.sig", enc(r#"{"alg":"HS256"}"#), enc(r#"{"sub":"pau","scopes":"roms.read firmware.read"}"#));
+        assert_eq!(token_scopes(&token).unwrap(), ["roms.read", "firmware.read"]);
+        let old = format!("x.{}.sig", enc(r#"{"scopes":"roms.read assets.read"}"#));
+        let auth = |t: &str| RommAuth { url: "u".into(), username: "p".into(), access_token: t.into(), refresh_token: String::new(), access_expires_at: 0 };
+        assert!(can_read_firmware(&auth(&token)));
+        assert!(!can_read_firmware(&auth(&old)));
+        assert!(can_read_firmware(&auth("not-a-jwt")));
     }
 
     #[test]

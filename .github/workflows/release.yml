@@ -17,6 +17,8 @@ on:
       - "**.md"
       - "docs/**"
       - ".github/workflows/ci.yml"
+      - "tests/**"
+      - "playwright.config.ts"
   workflow_dispatch:
     inputs:
       bump:

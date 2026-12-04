@@ -24,3 +24,24 @@ asset = '^flycast-[\d.]+\.apk$'
 [builds.android]
 package = "com.flycast.emulator"
 activity = "com.flycast.emulator.MainActivity"
+
+# Flycast runs without a BIOS, but uses the real one when it is there.
+[[bios]]
+system = "dc"
+name = "the Dreamcast boot ROM"
+files = ["dc_boot.bin"]
+optional = true
+
+[bios.place]
+windows-x86_64 = "{program_dir}/data/"
+linux-x86_64 = "{data_home}/flycast/"
+
+[[bios]]
+system = "dc"
+name = "the Dreamcast flash ROM"
+files = ["dc_flash.bin"]
+optional = true
+
+[bios.place]
+windows-x86_64 = "{program_dir}/data/"
+linux-x86_64 = "{data_home}/flycast/"
