@@ -13,6 +13,7 @@ Asked for, not started yet.
 - [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
 - [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
 - [x] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source (new ports, updates and quality tiers)
+- [ ] Load the catalog remotely, so new and updated ports and emulators reach players without an app update: publish a checksummed (or signed) catalog JSON from CI to a branch, like `scores.json` and `virustotal.json`; the app fetches and caches it and falls back to the copy built into the app (today the catalog is compiled in)
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
 
