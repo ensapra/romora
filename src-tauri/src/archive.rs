@@ -105,7 +105,7 @@ pub fn unpack(archive: &Path, out: &Path) -> Result<(), String> {
         .ok_or_else(|| format!("{} is not an archive Romora can unpack", archive.display()))?;
     std::fs::create_dir_all(out).map_err(|e| format!("Could not create {}: {e}", out.display()))?;
     let open = || File::open(archive).map(BufReader::new).map_err(|e| format!("Could not open {}: {e}", archive.display()));
-    match format {
+    let unpacked = match format {
         Format::Zip => {
             let mut zip = zip::ZipArchive::new(open()?).map_err(|e| format!("Could not open the zip: {e}"))?;
             // `extract` refuses entries that would land outside `out`.
@@ -116,7 +116,40 @@ pub fn unpack(archive: &Path, out: &Path) -> Result<(), String> {
         Format::TarGz => unpack_tar(flate2::read::GzDecoder::new(open()?), out),
         Format::TarXz => unpack_tar(lzma_rust2::XzReader::new(open()?, true), out),
         Format::Dmg => unpack_dmg(archive, out),
+    };
+    unpacked?;
+    if cfg!(target_os = "macos") && format != Format::Dmg {
+        open_inner_images(out)?;
     }
+    Ok(())
+}
+
+/// macOS: some projects zip their disk image. Its apps are copied out next to it.
+fn open_inner_images(out: &Path) -> Result<(), String> {
+    let mut images = Vec::new();
+    for dir in [out.to_path_buf()].into_iter().chain(subfolders(out)) {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if name.ends_with(".app") {
+                return Ok(());
+            }
+            if name.ends_with(".dmg") && e.path().is_file() {
+                images.push(e.path());
+            }
+        }
+    }
+    for image in images {
+        unpack_dmg(&image, image.parent().unwrap_or(out))?;
+        let _ = std::fs::remove_file(&image);
+    }
+    Ok(())
+}
+
+fn subfolders(dir: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(dir)
+        .map(|it| it.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+        .unwrap_or_default()
 }
 
 /// Mounts the disk image read-only and out of sight, copies every app on it (`ditto` keeps

@@ -18,7 +18,7 @@ asset = '^melonDS-[\d.]+-appimage-x86_64\.zip$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^melonDS-[\d.]+-macOS-universal\.zip$'
 
 # Battery saves are written next to the ROM.
 [[saves]]

@@ -1,6 +1,8 @@
 <script lang="ts">
   // Desktop window chrome drawn by Romora: a drag strip in the app's own colours and the
   // minimise / maximise / close buttons. The native title bar is turned off in tauri.conf.json.
+  // macOS keeps its own traffic-light buttons over the strip (tauri.macos.conf.json), so only
+  // the strip is drawn there.
   import { onMount } from "svelte";
   import { inApp } from "./api";
   import { isAndroid } from "./updater.svelte";
@@ -10,6 +12,7 @@
   let maximized = $state(false);
   // On Windows, use the system's own caption glyphs so the buttons match native ones exactly.
   const windows = typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
+  const mac = typeof navigator !== "undefined" && /macintosh|mac os x/i.test(navigator.userAgent);
 
   async function act(f: (w: import("@tauri-apps/api/window").Window) => Promise<void>) {
     if (!inApp) return;
@@ -33,7 +36,7 @@
 
 {#if show}
   <div class="titlebar" data-tauri-drag-region>
-    <div class="controls" class:native={windows}>
+    {#if !mac}<div class="controls" class:native={windows}>
       <button aria-label="Minimise" tabindex="-1" onclick={() => act((w) => w.minimize())}>
         {#if windows}<span class="glyph">&#xE921;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg>{/if}
       </button>
@@ -49,7 +52,7 @@
       <button class="close" aria-label="Close" tabindex="-1" onclick={() => act((w) => w.close())}>
         {#if windows}<span class="glyph">&#xE8BB;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>{/if}
       </button>
-    </div>
+    </div>{/if}
   </div>
   <div class="spacer"></div>
 {/if}

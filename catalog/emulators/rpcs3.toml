@@ -18,7 +18,3 @@ platform = "linux-x86_64"
 asset = '_linux64\.AppImage$'
 args = ["--no-gui", "{rom}"]
 github = "RPCS3/rpcs3-binaries-linux"
-
-[[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

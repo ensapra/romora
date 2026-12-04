@@ -21,4 +21,4 @@ asset = '-Linux-X64\.tar\.gz$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '-macOS\.zip$'

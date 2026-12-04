@@ -18,9 +18,11 @@ platform = "linux-x86_64"
 asset = '^mGBA-[\d.]+-appimage-x64\.appimage$'
 args = ["-f", "{rom}"]
 
+# The -osx.dmg is for macOS versions before 11.
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^mGBA-[\d.]+-macos\.dmg$'
+args = ["-f", "{rom}"]
 
 # Battery saves go straight into the game's own save folder, which syncs with RomM.
 [setup]

@@ -23,7 +23,7 @@ asset = '^azahar-android-vanilla-[\d.]+\.apk$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^azahar-macos-universal-[\d.]+\.zip$'
 
 # The app gets the ROM as a content:// link (the default data), like ES-DE hands it over.
 [builds.android]

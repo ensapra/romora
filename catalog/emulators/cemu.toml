@@ -18,9 +18,11 @@ platform = "linux-x86_64"
 asset = '^Cemu-[\d.]+-x86_64\.AppImage$'
 args = ["-f", "-g", "{rom}"]
 
+# Intel only; Apple silicon Macs run it through Rosetta.
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^cemu-[\d.]+-macos-12-x64\.dmg$'
+args = ["-f", "-g", "{rom}"]
 
 # Keys for encrypted Wii U games. Cemu reads keys.txt from its data folder.
 [[bios]]

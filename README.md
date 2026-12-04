@@ -7,7 +7,7 @@
 
 # Romora
 
-Romora is a lightweight, controller-first game launcher for **Windows, Linux and Android**.
+Romora is a lightweight, controller-first game launcher for **Windows, macOS, Linux and Android**.
 Search your games, PC recomps and emulators, pick one, and Romora sets everything up and
 drops you back where you left off.
 
@@ -56,7 +56,7 @@ drops you back where you left off.
 
 | Part | Choice | Why |
 | --- | --- | --- |
-| App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, Linux and Android; small installers, low memory use |
+| App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, macOS, Linux and Android; small installers, low memory use |
 | Core | Rust (`src-tauri/`) | RomM API, downloads, save sync, GitHub releases, launching emulators |
 | UI | Svelte 5 + TypeScript (`src/`) | Fast, small UI designed for TV and controller navigation |
 | Catalog | TOML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request |
@@ -102,7 +102,7 @@ npm run tauri build          # release build for the current OS
 ## Releasing
 
 Releases are batched, not one per commit. Every Monday at 06:00 UTC, if the app changed since
-the last release, the Release workflow builds Windows and Linux installers and an Android APK,
+the last release, the Release workflow builds Windows and Linux installers, a universal macOS app (Apple silicon and Intel) and an Android APK,
 and publishes them as a GitHub release whose notes list the commits since the previous one.
 The version is the previous release's patch number plus one. Only the newest 3 releases are
 kept; older releases and their tags are deleted.
@@ -111,6 +111,11 @@ kept; older releases and their tags are deleted.
   major bump there if needed).
 - Installed copies of Romora on desktop see the new version on their next start and offer
   "Update and restart".
+- macOS builds are not signed or notarized by Apple yet, so the first start needs a
+  right-click > Open (or System Settings > Privacy & Security > Open Anyway). Notarizing needs
+  an Apple Developer account: add its certificate and notarization secrets
+  (`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,
+  `APPLE_PASSWORD`, `APPLE_TEAM_ID`) and pass them to the macOS build in `release.yml`.
 
 Update bundles are signed. The workflow needs two repository secrets:
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public

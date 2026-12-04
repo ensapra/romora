@@ -19,7 +19,8 @@ args = ["--fullscreen", "--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.g
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^ares-macos-universal\.zip$'
+args = ["--fullscreen", "--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
 
 [[bios]]
 system = "gba"

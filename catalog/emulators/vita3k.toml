@@ -21,5 +21,9 @@ platform = "android"
 asset = '^android-latest\.apk$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '^macos-arm64-latest\.dmg$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '^macos-latest\.dmg$'

@@ -108,6 +108,6 @@ mod tests {
         assert_eq!(names("{bios}/{bios.flash}x{rom}"), ["bios", "bios.flash", "rom"]);
         assert!(is_known("bios.flash", &["flash"]));
         assert!(!is_known("bios.hdd", &["flash"]));
-        assert!(!is_known("home", &[]));
+        assert!(is_known("home", &[]) && !is_known("appdata", &[]));
     }
 }

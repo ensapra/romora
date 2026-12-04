@@ -20,4 +20,5 @@ args = ["-g", "{rom}"]
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^shadps4-macos-sdl-[\d.]+\.zip$'
+args = ["-g", "{rom}"]

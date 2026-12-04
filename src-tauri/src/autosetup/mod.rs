@@ -429,6 +429,33 @@ mod tests {
     }
 
     #[test]
+    fn mac_setup_gives_the_emulator_its_own_home() {
+        let root = tmp("mac");
+        let m = duckstation();
+        let install = root.join("emulators/duckstation");
+        let program = install.join("DuckStation.app/Contents/MacOS/DuckStation");
+        let l = Launch {
+            manifest: &m,
+            platform: "macos-aarch64",
+            system: "psx",
+            program: &program,
+            install: &install,
+            rom: &root.join("roms/psx/Crash.chd"),
+            saves: &root.join("saves/psx/Crash"),
+            emulators: &root.join("emulators"),
+            bios_dir: &root.join("bios/psx"),
+            achievements: None,
+        };
+        let env = configure(&l).unwrap();
+        let home = root.join("emulators").join(".profiles").join("duckstation").join("home");
+        assert_eq!(env, [("HOME".to_string(), home.to_string_lossy().into_owned())]);
+        assert!(home.join("Library/Application Support/DuckStation/settings.ini").is_file());
+        // Nothing is written inside the signed app bundle.
+        assert!(!install.join("DuckStation.app").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
     fn signed_in_players_are_signed_in_to_emulators() {
         let root = tmp("ra");
         let all = catalog::bundled();

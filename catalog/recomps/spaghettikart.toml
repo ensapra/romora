@@ -21,5 +21,9 @@ platform = "linux-x86_64"
 asset = '^spaghetti-linux\.zip$'
 
 [[builds]]
-platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+platform = "macos-aarch64"
+asset = '^spaghetti-mac-arm64\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '^spaghetti-mac-intel-x64\.zip$'

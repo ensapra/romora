@@ -18,7 +18,7 @@ asset = '^Snes9x-[\d.]+-x86_64\.AppImage$'
 
 [[builds]]
 platform = "macos"
-asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
+asset = '^Snes9x-[\d.]+-Mac\.zip$'
 
 # Battery saves go to the Saves folder next to snes9x.exe.
 [[saves]]
