@@ -3,6 +3,7 @@ import {
   api,
   onDownloadsChanged,
   onFinished,
+  onGamesChanged,
   onGameStatus,
   onProgress,
   type DownloadJob,
@@ -311,6 +312,7 @@ export function listen() {
     }
   });
   onGameStatus(onStatus);
+  onGamesChanged(() => void loadGames());
   api.runningGame().then((id) => {
     if (id && !lib.playing) lib.playing = { id, stage: "running", with: null, message: null, minutes: null };
   }).catch(() => {});

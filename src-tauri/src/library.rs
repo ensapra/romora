@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::config::{AppConfig, BiosSource, LibrarySource, RommAuth, SaveTarget};
 use crate::romm::{self, Rom};
@@ -83,14 +83,43 @@ impl Library {
         cfg.save_target == SaveTarget::Romm && (matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some())
     }
 
-    /// RomM games known so far, fetching the list once if it is not loaded yet.
+    /// RomM games known so far. Starts from the list saved last time, so the library (and every
+    /// installed game) is there at once and without a connection; only the very first run waits
+    /// for the server. `fetch_roms` brings it up to date.
     pub(crate) async fn roms(&self) -> Result<Vec<Rom>, String> {
         if self.roms.lock().unwrap().is_empty() {
-            let auth = self.romm_auth().await?;
-            let roms = romm::list_roms(&auth).await?;
-            *self.roms.lock().unwrap() = roms;
+            match self.saved_roms() {
+                Some(saved) => *self.roms.lock().unwrap() = saved,
+                None => {
+                    self.fetch_roms().await?;
+                }
+            }
         }
         Ok(self.roms.lock().unwrap().clone())
+    }
+
+    /// Asks RomM for the whole list again and keeps it, in memory and on disk.
+    pub(crate) async fn fetch_roms(&self) -> Result<Vec<Rom>, String> {
+        let auth = self.romm_auth().await?;
+        let roms = romm::list_roms(&auth).await?;
+        save_json(&self.roms_file(), &roms);
+        *self.roms.lock().unwrap() = roms.clone();
+        Ok(roms)
+    }
+
+    /// Whether a RomM list is loaded in memory.
+    pub(crate) fn has_roms(&self) -> bool {
+        !self.roms.lock().unwrap().is_empty()
+    }
+
+    fn roms_file(&self) -> PathBuf {
+        self.cache_dir.join("romm-games.json")
+    }
+
+    /// The RomM list saved by the last successful fetch.
+    pub(crate) fn saved_roms(&self) -> Option<Vec<Rom>> {
+        let roms: Vec<Rom> = serde_json::from_slice(&std::fs::read(self.roms_file()).ok()?).ok()?;
+        (!roms.is_empty()).then_some(roms)
     }
 
     pub(crate) fn update_config(&self, f: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
@@ -162,9 +191,10 @@ impl Library {
         self.require_source()?.game_file(self, id).await
     }
 
-    /// Drops the cached RomM game list so the next call asks the server again.
+    /// Drops the RomM game list, in memory and on disk, e.g. when the server changes.
     pub(crate) fn forget_roms(&self) {
         self.roms.lock().unwrap().clear();
+        let _ = std::fs::remove_file(self.roms_file());
     }
 
     pub(crate) fn covers_dir(&self) -> PathBuf {
@@ -235,7 +265,7 @@ pub async fn romm_login(
 ) -> Result<(), String> {
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
-    lib.roms.lock().unwrap().clear();
+    lib.forget_roms();
     lib.update_config(|c| c.source = Some(LibrarySource::Romm(auth)))
 }
 
@@ -356,7 +386,7 @@ pub fn set_local_folder(lib: State<'_, Library>, path: String) -> Result<FolderS
 
 #[tauri::command]
 pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
-    lib.roms.lock().unwrap().clear();
+    lib.forget_roms();
     lib.update_config(|c| {
         c.source = None;
         c.romm = None;
@@ -366,12 +396,39 @@ pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
 
 // ---------- Games ----------
 
-/// All games. RomM results are cached in memory; pass `refresh` to ask the server again.
+/// All games. RomM games come from the list saved last time straight away, so installed games
+/// show and play without a connection; the server is then asked in the background and
+/// `games-changed` tells the app when the list changed. Pass `refresh` to wait for the server.
 #[tauri::command]
-pub async fn list_games(lib: State<'_, Library>, refresh: bool) -> Result<Vec<Game>, String> {
-    match lib.source() {
-        None => Ok(Vec::new()),
-        Some(source) => source.games(&lib, refresh).await,
+pub async fn list_games(app: AppHandle, lib: State<'_, Library>, refresh: bool) -> Result<Vec<Game>, String> {
+    let Some(source) = lib.source() else { return Ok(Vec::new()) };
+    let from_saved = matches!(source, Source::Romm(_)) && !refresh && !lib.has_roms() && lib.saved_roms().is_some();
+    let games = source.games(&lib, refresh).await?;
+    if from_saved {
+        tauri::async_runtime::spawn(async move {
+            let lib = app.state::<Library>();
+            let before = lib.roms.lock().unwrap().iter().map(|r| r.id).collect::<Vec<_>>();
+            if let Ok(now) = lib.fetch_roms().await {
+                if now.iter().map(|r| r.id).collect::<Vec<_>>() != before {
+                    let _ = app.emit("games-changed", ());
+                }
+            }
+        });
+    }
+    Ok(games)
+}
+
+/// Writes JSON next to the file and renames it over, so a crash never leaves half a file.
+/// Best effort: a cache that can't be written only costs a slower start.
+fn save_json<T: Serialize + ?Sized>(path: &Path, value: &T) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(bytes) = serde_json::to_vec(value) {
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(&tmp, path);
+        }
     }
 }
 
@@ -447,7 +504,18 @@ impl Library {
 
 #[cfg(test)]
 mod details_cache_tests {
-    use super::cache_name;
+    use super::{cache_name, save_json};
+
+    #[test]
+    fn saved_lists_read_back_and_leave_no_temp_file() {
+        let dir = std::env::temp_dir().join(format!("romora-save-json-{}", std::process::id()));
+        let file = dir.join("romm-games.json");
+        save_json(&file, &vec![1, 2, 3]);
+        let back: Vec<i32> = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(back, vec![1, 2, 3]);
+        assert!(!file.with_extension("json.tmp").exists());
+        std::fs::remove_dir_all(dir).ok();
+    }
 
     #[test]
     fn ids_become_safe_file_names() {
