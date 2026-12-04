@@ -127,11 +127,15 @@ export type PlayOption = {
   kind: "port" | "emulator";
   method?: PortMethod | null;
   score: Score;
+  /** Ports: RecompHaven's quality tier, when it lists the port. */
+  tier?: Tier | null;
   recommended: boolean;
   favourite: boolean;
   my_vote: Vote;
 };
 export type Vote = "up" | "down" | "none";
+/** RecompHaven's quality tiers, best first. */
+export type Tier = "S" | "A" | "B" | "C" | "D";
 /** A ★ choice and when it was made (ms since 1970); the newest wins when syncing. */
 export type Choice = { on: boolean; at: number };
 export type GithubAccount = { voting_available: boolean; login: string | null };

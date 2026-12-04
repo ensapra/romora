@@ -3,6 +3,7 @@ name = "Rush 2 Recompiled"
 kind = "port"
 method = "recomp"
 description = "A recompilation of the N64 Classic: Rush 2"
+tier = "A"
 homepage = "https://github.com/bryantmh/rush2recompiled"
 requires = "Your own copy of Rush 2: Extreme Racing USA (N64)"
 

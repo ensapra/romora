@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 requires = "Your own US N64 ROM (.z64)"
 description = "Mystical Ninja Starring Goemon as a native PC game, built by static recompilation."
+tier = "B"
 homepage = "https://github.com/klorfmorf/Goemon64Recomp"
 art = "icons/512.png"
 

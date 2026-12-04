@@ -12,7 +12,7 @@ Asked for, not started yet.
 - [ ] Clearer download UI while unpacking, so it's obvious a game isn't stuck (progress or activity, file count, elapsed time)
 - [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
 - [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
-- [ ] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source
+- [x] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source (new ports, updates and quality tiers)
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
 
@@ -87,7 +87,7 @@ Planned, not started.
 - [x] Download queue: resumable, multi-step, pause, cancel, retry, SHA-256 checked
 - [x] Controller-first navigation, button layouts and glyphs, several controllers
 - [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases
-- [x] Weekly port discovery pull request
+- [x] Port discovery pull request (runs when RecompHaven's feeds change, weekly at the latest)
 - [x] Store: ports by game with port art, consoles as tiles, install and remove
 - [x] Install shown on the cover: red game, green port or emulator, blue setup, liquid fill
 - [x] BIOS, firmware and keys from a folder or RomM, missing-BIOS dialog

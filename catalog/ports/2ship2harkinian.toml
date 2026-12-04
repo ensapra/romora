@@ -5,6 +5,7 @@ method = "decomp"
 requires = "Your own US N64 ROM (.z64)"
 aliases = ["2S2H"]
 description = "Native PC port of Majora's Mask, built from the decompilation."
+tier = "S"
 homepage = "https://github.com/2ship2harkinian/2ship2harkinian"
 art = "mm/linux/2s2hIcon.png"
 

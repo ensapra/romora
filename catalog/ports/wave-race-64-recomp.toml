@@ -3,6 +3,7 @@ name = "Wave Race 64: Recompiled"
 kind = "port"
 method = "recomp"
 description = "An AI-coded PC port of the Nintendo 64 game 'Wave Race 64'."
+tier = "A"
 homepage = "https://github.com/danielgomesvieira2000/wave-race-64-recomp"
 requires = "Your own copy of Wave Race 64 (N64)"
 

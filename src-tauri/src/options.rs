@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Kind, Manifest, Method};
+use crate::catalog::{Kind, Manifest, Method, Tier};
 use crate::platforms;
 use crate::settings::{PreferredKind, Settings};
 
@@ -74,6 +74,8 @@ pub struct PlayOption {
     /// Ports: recomp, decomp or runtime.
     pub method: Option<Method>,
     pub score: Score,
+    /// Ports: RecompHaven's quality tier, when it lists the port.
+    pub tier: Option<Tier>,
     /// True for the top option, which "Play" uses.
     pub recommended: bool,
     pub favourite: bool,
@@ -106,7 +108,8 @@ fn plays(manifest: &Manifest, game: &Game) -> bool {
 /// All catalog entries that can play `game` on `platform`, best first.
 ///
 /// Order: the player's preferred ids, then their own picks (favourites and 👍 first,
-/// 👎 last), then the preferred kind, then community score.
+/// 👎 last), then the preferred kind, then community score, then RecompHaven's quality tier
+/// (so options nobody has rated yet are not just alphabetical).
 pub fn for_game(
     game: &Game,
     catalog: &[Manifest],
@@ -128,6 +131,16 @@ pub fn for_game(
             .position(|p| p == id)
             .unwrap_or(usize::MAX)
     };
+    // Unrated options sit between Playable (B) and Rough (C): an emulator is a safer bet than
+    // a rough port, but not than a complete one.
+    let tier_rank = |t: Option<Tier>| match t {
+        Some(Tier::S) => 0,
+        Some(Tier::A) => 1,
+        Some(Tier::B) => 2,
+        None => 3,
+        Some(Tier::C) => 4,
+        Some(Tier::D) => 5,
+    };
     let kind_rank = |k: Kind| match (settings.preferred_kind, k) {
         (PreferredKind::Recomps, Kind::Port) | (PreferredKind::Emulators, Kind::Emulator) => 0,
         (PreferredKind::BestRated, _) => 0,
@@ -140,6 +153,7 @@ pub fn for_game(
             .then(mine.rank(&a.id).cmp(&mine.rank(&b.id)))
             .then(kind_rank(a.kind).cmp(&kind_rank(b.kind)))
             .then(sb.weighted().total_cmp(&sa.weighted()))
+            .then(tier_rank(a.tier).cmp(&tier_rank(b.tier)))
             .then(a.name.cmp(&b.name))
     });
 
@@ -152,6 +166,7 @@ pub fn for_game(
             kind: m.kind,
             method: m.method,
             score,
+            tier: m.tier,
             recommended: i == 0,
             favourite: mine.favourites.contains(&m.id),
             my_vote: mine.votes.get(&m.id).copied().unwrap_or_default(),
@@ -279,6 +294,22 @@ mod tests {
             votes: HashMap::from([("mm-recomp".to_string(), Vote::Down)]),
         };
         let opts = for_game(&game, &catalog(), &scores, &disliked, &Settings::default(), "windows-x86_64");
+        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
+    }
+
+    #[test]
+    fn recomphaven_tier_breaks_ties_between_unrated_options() {
+        let mut cat = catalog();
+        // Alphabetically "MM Recomp" sorts before "N64 Emu"; a rough tier puts it after.
+        cat[0].tier = Some(Tier::C);
+        let opts = for_game(&mm(), &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
+        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
+        cat[0].tier = Some(Tier::A);
+        let opts = for_game(&mm(), &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
+        assert_eq!(ids(&opts), ["mm-recomp", "n64-emu"]);
+        // Votes still count first.
+        let scores = HashMap::from([("n64-emu".to_string(), Score { average: 4.8, votes: 50 })]);
+        let opts = for_game(&mm(), &cat, &scores, &Mine::default(), &Settings::default(), "windows-x86_64");
         assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
     }
 
