@@ -56,8 +56,6 @@ test("Store: ports by game, emulators by console, install and remove @phone", as
   await mgba.getByRole("button", { name: "Install" }).click();
   await expect(mgba).toContainText("Installed", { timeout: 10_000 });
 
-  // Remove asks once more before it removes.
-  await mgba.getByRole("button", { name: "Remove" }).click();
   await mgba.getByRole("button", { name: "Remove" }).click();
   await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();

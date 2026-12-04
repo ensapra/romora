@@ -37,6 +37,11 @@ export const test = base.extend<{ library: Page; noErrors: void }>({
   // Every test fails on an uncaught error or a console error in the page.
   noErrors: [
     async ({ page }, use) => {
+      // Stay offline: pictures from the internet (console art) get a blank image instead.
+      const blank = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+      await page.route(/^https?:\/\/(?!localhost[:/])/, (route) =>
+        route.fulfill({ status: 200, contentType: "image/png", body: blank }),
+      );
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(`uncaught: ${e.message}`));
       page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
