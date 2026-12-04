@@ -25,6 +25,8 @@ export type Game = {
   has_cover: boolean;
   downloaded: boolean;
   deletable: boolean;
+  /** Unix seconds of the last play, here or on any device RomM knows about. */
+  last_played: number | null;
 };
 
 export type Details = {
@@ -49,6 +51,8 @@ export type SaveEntry = {
 };
 
 export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
+/** How games open on a computer. */
+export type WindowMode = "fullscreen" | "borderless" | "windowed";
 export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number };
 
 export type SaveConflict = {
@@ -76,19 +80,28 @@ export type SaveBackup = {
   size: number;
 };
 
+/** How a port was made: static recompilation, built from a decompilation, or a game-specific runtime. */
+export type PortMethod = "recomp" | "decomp" | "runtime";
+
 export type StoreItem = {
   id: string;
   name: string;
-  kind: "recomp" | "emulator";
+  kind: "port" | "emulator";
+  method?: PortMethod | null;
+  /** Ports: what the player supplies, e.g. "Your own US ROM". */
+  requires?: string | null;
   /** Other names people search for it by. */
   aliases?: string[];
-  /** For ports: recomp, decomp or native. Missing in older catalogs. */
-  method?: string | null;
   description: string | null;
   homepage: string | null;
   systems: string[];
   games: { platform: string; title: string }[];
 };
+
+/** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
+export type PortArt = { path: string; kind: "cover" | "logo" };
+/** How a game is set up to play: its picked port or emulator, and whether that is here yet. */
+export type GameSetup = { option: string; kind: "port" | "emulator"; installed: boolean };
 
 export type SaveTarget = "folder" | "romm";
 export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios";
@@ -97,13 +110,14 @@ export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
-export type Download = { version: string; file: string; url: string; size: number };
+export type Download = { version: string; file: string; url: string; size: number; digest: string | null };
 
 export type Score = { average: number; votes: number };
 export type PlayOption = {
   id: string;
   name: string;
-  kind: "recomp" | "emulator";
+  kind: "port" | "emulator";
+  method?: PortMethod | null;
   score: Score;
   recommended: boolean;
   favourite: boolean;
@@ -123,8 +137,6 @@ export type GameStatus = {
   with: string | null;
   message: string | null;
   minutes: number | null;
-  /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
-  folder?: string | null;
   missing_bios?: MissingBios | null;
 };
 
@@ -174,9 +186,37 @@ export type ReportPreview = { title: string; body: string; log_lines: number; lo
 export type ReportSent = { number: number; url: string };
 export type ReportFallback = { url: string; file: string };
 
-export type ServerInfo = { url: string; version: string | null };
+export type ServerInfo = { url: string; version: string | null; insecure: boolean };
 export type FolderScan = { platforms: number; games: number };
-export type Progress = { id: string; received: number; total: number };
+export type Step = "download" | "verify" | "extract" | "install";
+export type JobStatus = "queued" | "running" | "paused" | "failed" | "done";
+/** One item in the download queue (a game, recomp or emulator). */
+export type DownloadJob = {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: "game" | "emulator" | "recomp";
+  status: JobStatus;
+  steps: Step[];
+  step: Step;
+  received: number;
+  total: number;
+  /** Bytes per second right now. */
+  speed: number;
+  /** Seconds left at the current speed. */
+  eta: number | null;
+  error: string | null;
+  added: number;
+  finished: number | null;
+};
+export type Progress = {
+  id: string;
+  received: number;
+  total: number;
+  speed?: number;
+  eta?: number | null;
+  step?: Step;
+};
 export type Finished = { id: string; error: string | null; cancelled: boolean };
 
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -212,6 +252,8 @@ export const api = {
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
   folderArtwork: () => call<boolean>("folder_artwork"),
   setFolderArtwork: (on: boolean) => call<void>("set_folder_artwork", { on }),
+  windowMode: () => call<WindowMode>("window_mode"),
+  setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
@@ -223,6 +265,12 @@ export const api = {
   setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
+  listDownloads: () => call<DownloadJob[]>("list_downloads"),
+  pauseDownload: (id: string) => call<void>("pause_download", { id }),
+  resumeDownload: (id: string) => call<void>("resume_download", { id }),
+  pauseAllDownloads: () => call<void>("pause_all_downloads"),
+  resumeAllDownloads: () => call<void>("resume_all_downloads"),
+  clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
@@ -246,6 +294,8 @@ export const api = {
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
   prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
+  gameSetups: () => call<Record<string, GameSetup>>("game_setups"),
+  portArt: (platform: string, title: string) => call<PortArt | null>("port_art", { platform, title }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
   runningGame: () => call<string | null>("running_game"),
   raAccount: () => call<RaAccount>("ra_account"),
@@ -298,6 +348,19 @@ export async function pickFolder(title = "Choose your games folder"): Promise<st
 export function onProgress(cb: (p: Progress) => void): () => void {
   if (!inApp) return mock.on("download-progress", cb);
   const un = listen<Progress>("download-progress", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** The RomM game list changed after the app showed the one saved last time. */
+export function onGamesChanged(cb: () => void): () => void {
+  if (!inApp) return () => {};
+  const un = listen("games-changed", () => cb());
+  return () => void un.then((f) => f());
+}
+
+export function onDownloadsChanged(cb: (jobs: DownloadJob[]) => void): () => void {
+  if (!inApp) return mock.on("downloads-changed", cb);
+  const un = listen<DownloadJob[]>("downloads-changed", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }
 

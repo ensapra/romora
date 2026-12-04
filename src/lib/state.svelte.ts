@@ -1,13 +1,31 @@
-// App-wide state shared by the tabs: the game list, downloads in flight and installed apps.
-import { api, onFinished, onGameStatus, onProgress, type Game, type GameStatus, type Installed, type MissingBios } from "./api";
+// App-wide state shared by the tabs: the game list, the download queue and installed apps.
+import {
+  api,
+  onDownloadsChanged,
+  onFinished,
+  onGamesChanged,
+  onGameStatus,
+  onProgress,
+  type DownloadJob,
+  type Game,
+  type GameSetup,
+  type GameStatus,
+  type Installed,
+  type MissingBios,
+} from "./api";
 
 export const lib = $state({
   games: [] as Game[],
   loading: false,
   error: "",
-  /** Progress 0..1 by id (`romm:…` games, `app:…` recomps and emulators) while downloading. */
+  /** Progress 0..1 by id (`romm:…` games, `app:…` recomps and emulators) while queued,
+   *  downloading or paused. Drives the rings on game tiles and the bars in the Store. */
   progress: {} as Record<string, number>,
+  /** The download queue, in order, plus recently finished items. */
+  jobs: [] as DownloadJob[],
   apps: [] as Installed[],
+  /** Recomps and emulators being removed, so their button shows it and can't be pressed twice. */
+  removing: {} as Record<string, boolean>,
   notice: "",
   /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
    * missing BIOS goes in. Any other notice hides it. */
@@ -20,6 +38,8 @@ export const lib = $state({
   biosHelp: null as { gameId: string; game: string; missing: MissingBios } | null,
   /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
   installs: {} as Record<string, Install>,
+  /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
+  setups: {} as Record<string, GameSetup>,
 });
 
 export type Install = {
@@ -55,7 +75,7 @@ export type Stage = {
 export function installStage(id: string): Stage | null {
   const i = lib.installs[id];
   const rom = lib.progress[id];
-  if (!i) return rom === undefined ? null : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
+  if (!i) return rom === undefined ? queuedApp(id) : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
   const red = i.romDone ? 1 : (rom ?? 0);
   if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
   const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
@@ -65,6 +85,27 @@ export function installStage(id: string): Stage | null {
   if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
   if (i.problem) return { step: 2, label: "BIOS needed", red, green, blue: i.setup, pct: null, problem: true };
   return { step: 2, label: "Setting up", red, green, blue: i.setup, pct: null };
+}
+
+/**
+ * A game whose port or emulator is still downloading, unpacking or installing without an install
+ * started on this screen: picked in its info panel and then played, or still in the queue after a
+ * restart. Its card stays filling until the program is ready, never full colour before.
+ */
+function queuedApp(id: string): Stage | null {
+  const s = lib.setups[id];
+  const app = s && !s.installed ? lib.progress[`app:${s.option}`] : undefined;
+  // A game not on this device stays greyed out: getting its ROM is a download of its own.
+  if (app === undefined || !lib.games.find((g) => g.id === id)?.downloaded) return null;
+  return { step: 1, label: `Getting the ${s.kind === "emulator" ? "emulator" : "port"}`, red: 1, green: app, blue: 0, pct: app };
+}
+
+/** The queue entry a game's card pauses and resumes: the game's own, or, while only its port
+ * or emulator is still coming, that program's. */
+export function cardJob(id: string): string {
+  if (lib.installs[id] || lib.progress[id] !== undefined) return id;
+  const s = lib.setups[id];
+  return s && lib.progress[`app:${s.option}`] !== undefined ? `app:${s.option}` : id;
 }
 
 /** Runs the last step once the game and its program are both here: gets BIOS files and writes
@@ -134,22 +175,57 @@ export async function loadGames(refresh = false) {
   }
 }
 
+/** Installed apps, and with them which games are set up to play with what. */
 export async function loadApps() {
-  lib.apps = await api.installedApps().catch(() => []);
+  const [apps] = await Promise.all([api.installedApps().catch(() => []), loadSetups()]);
+  lib.apps = apps;
+}
+
+/** Re-reads each game's way to play, e.g. after one is picked. */
+export async function loadSetups() {
+  lib.setups = await api.gameSetups().catch(() => lib.setups);
 }
 
 function patch(id: string, change: Partial<Game>) {
   lib.games = lib.games.map((g) => (g.id === id ? { ...g, ...change } : g));
 }
 
-export async function downloadGame(g: Game) {
-  lib.progress[g.id] = 0;
-  try {
-    await api.download(g.id);
-  } catch (e) {
-    delete lib.progress[g.id];
-    lib.notice = `Could not download ${g.name}: ${e}`;
-  }
+const unfinished = (j: DownloadJob) => j.status === "queued" || j.status === "running" || j.status === "paused";
+
+/** The queue entry for a game or app, if it has one. */
+export function jobFor(id: string): DownloadJob | undefined {
+  return lib.jobs.find((j) => j.id === id);
+}
+
+/** Items still to finish (including paused ones). Shown as a count on the Downloads tab. */
+export function activeCount(): number {
+  return lib.jobs.filter(unfinished).length;
+}
+
+function setJobs(jobs: DownloadJob[]) {
+  // A port or emulator newly in the queue may be for a game picked elsewhere (its info panel,
+  // or Play choosing one), so learn which game it is for and fill that game's card.
+  const known = new Set(lib.jobs.map((j) => j.id));
+  if (jobs.some((j) => j.id.startsWith("app:") && unfinished(j) && !known.has(j.id))) void loadSetups();
+  lib.jobs = jobs;
+  const progress: Record<string, number> = {};
+  for (const j of jobs) if (unfinished(j)) progress[j.id] = j.total > 0 ? j.received / j.total : 0;
+  lib.progress = progress;
+}
+
+export async function loadDownloads() {
+  setJobs(await api.listDownloads().catch(() => []));
+}
+
+export const pauseDownload = (id: string) => api.pauseDownload(id).catch((e) => (lib.notice = String(e)));
+export const resumeDownload = (id: string) => api.resumeDownload(id).catch((e) => (lib.notice = String(e)));
+export const cancelDownload = (id: string) => api.cancelDownload(id).catch((e) => (lib.notice = String(e)));
+
+/** Tile click while a download is in the queue: pause it, or carry on if it was paused. */
+export function toggleDownload(id: string) {
+  const j = jobFor(id);
+  if (j && (j.status === "paused" || j.status === "failed")) return resumeDownload(id);
+  return pauseDownload(id);
 }
 
 /** Download asks first which recomp or emulator to set up with the game. */
@@ -161,8 +237,8 @@ export function askDownload(g: Game) {
 export async function prepareGame(g: Game, option: string | null, optionName: string | null = null) {
   lib.picking = null;
   const needApp = !!option && !lib.apps.some((a) => a.id === option);
-  if (!g.downloaded) lib.progress[g.id] = 0;
-  if (needApp) lib.progress[`app:${option}`] = 0;
+  if (!g.downloaded) lib.progress[g.id] ??= 0;
+  if (needApp) lib.progress[`app:${option}`] ??= 0;
   lib.installs[g.id] = {
     app: needApp ? option : null,
     appName: optionName,
@@ -176,6 +252,7 @@ export async function prepareGame(g: Game, option: string | null, optionName: st
   if (g.downloaded && !needApp) advance(g.id);
   try {
     await api.prepareGame(g.id, option);
+    void loadSetups();
   } catch (e) {
     delete lib.progress[g.id];
     delete lib.installs[g.id];
@@ -190,6 +267,7 @@ export async function playGame(g: Game) {
     return;
   }
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
+  patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
     await api.playGame(g.id);
   } catch (e) {
@@ -205,15 +283,13 @@ function onStatus(s: GameStatus) {
     lib.biosHelp = { gameId: s.id, game: name, missing: s.missing_bios };
     lib.playing = null;
   } else if (s.stage === "failed") {
-    const platform = lib.games.find((g) => g.id === s.id)?.platform;
     lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
-    lib.noticeAction =
-      s.folder && platform
-        ? { for: lib.notice, label: "Open BIOS folder", run: () => void api.openBiosFolder(platform) }
-        : null;
+    lib.noticeAction = null;
     lib.playing = null;
   } else if (s.stage === "finished") {
     lib.playing = null;
+    // Playing records the way it was played when none was picked yet.
+    void loadSetups();
     if (s.message) lib.notice = s.message;
   } else if (s.stage === "running" && s.message) {
     lib.notice = s.message;
@@ -230,7 +306,7 @@ export async function removeGame(g: Game) {
 }
 
 export async function installApp(id: string, name: string) {
-  lib.progress[`app:${id}`] = 0;
+  lib.progress[`app:${id}`] ??= 0;
   try {
     await api.installApp(id);
   } catch (e) {
@@ -239,9 +315,21 @@ export async function installApp(id: string, name: string) {
   }
 }
 
-export async function uninstallApp(id: string) {
-  await api.uninstallApp(id).catch((e) => (lib.notice = String(e)));
-  await loadApps();
+export async function uninstallApp(id: string, name = "it") {
+  if (lib.removing[id]) return;
+  lib.removing[id] = true;
+  try {
+    await api.uninstallApp(id);
+  } catch (e) {
+    const s = String(e);
+    // Windows refuses to delete files a running program has open (os error 5 or 32).
+    lib.notice = /os error (5|32)/.test(s)
+      ? `Windows wouldn't let Romora delete some of ${name}'s files. Close ${name} if it's running, then try again.`
+      : `Could not remove ${name}: ${s}`;
+  } finally {
+    await loadApps();
+    delete lib.removing[id];
+  }
 }
 
 let listening = false;
@@ -249,10 +337,21 @@ let listening = false;
 export function listen() {
   if (listening) return;
   listening = true;
+  loadDownloads();
+  onDownloadsChanged(setJobs);
   onProgress((p) => {
     lib.progress[p.id] = p.total > 0 ? p.received / p.total : 0;
+    const j = jobFor(p.id);
+    if (j) {
+      j.received = p.received;
+      j.total = p.total;
+      if (p.speed !== undefined) j.speed = p.speed;
+      if (p.eta !== undefined) j.eta = p.eta;
+      if (p.step) j.step = p.step;
+    }
   });
   onGameStatus(onStatus);
+  onGamesChanged(() => void loadGames());
   api.runningGame().then((id) => {
     if (id && !lib.playing) lib.playing = { id, stage: "running", with: null, message: null, minutes: null };
   }).catch(() => {});

@@ -1,0 +1,24 @@
+id = "dragons-crown-pro-pc"
+name = "Dragon's Crown Pro PC Port"
+kind = "port"
+method = "runtime"
+description = "Dragon's Crown Pro native PC port for Windows, with direct PS4 PKG installation, TRG launcher and modern graphics options"
+homepage = "https://github.com/saulob/dragons-crown-pro-pc"
+art = "packaging/icons/app-icon-256.png"
+license = "GPL-2.0"
+requires = "Your own copy of Dragon's Crown Pro (PS4)"
+
+[source]
+github = "saulob/dragons-crown-pro-pc"
+
+[[games]]
+platform = "ps4"
+title = "Dragon's Crown Pro"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

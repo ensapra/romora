@@ -1,6 +1,11 @@
 <script lang="ts">
-  // Romora's own drawn console artwork: a simple device shape on a colour, no trademarked art.
+  // The console's picture (libretro's icons, linked, not shipped) on a colour. Romora's own drawn
+  // device shape shows instead when there's no picture or it can't load (offline).
+  import { consoleIcon } from "./consoles";
   let { id }: { id: string } = $props();
+  const icon = $derived(consoleIcon(id));
+  let failed = $state(false);
+  let loaded = $state(false);
 
   type Shape = "pad" | "portrait" | "landscape" | "dual" | "disc";
   const shapes: Record<string, Shape> = {
@@ -26,6 +31,7 @@
     </linearGradient>
   </defs>
   <rect width="120" height="90" fill="url(#g-{id})" />
+  {#if !icon || failed}
   <g fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
     {#if shape === "pad"}
       <path d="M38 34h44c9 0 14 8 15 18l2 10c1 7-6 11-11 6l-7-7H39l-7 7c-5 5-12 1-11-6l2-10c1-10 6-18 15-18z" />
@@ -56,12 +62,40 @@
       <path d="M44 33a20 20 0 0 1 10-7" />
     {/if}
   </g>
+  {/if}
 </svg>
+{#if icon && !failed}
+  <img
+    class="pic"
+    class:loaded
+    src={icon}
+    alt=""
+    loading="lazy"
+    referrerpolicy="no-referrer"
+    onload={() => (loaded = true)}
+    onerror={() => (failed = true)}
+  />
+{/if}
 
 <style>
   .art {
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .pic {
+    position: absolute;
+    inset: 8% 14%;
+    width: 72%;
+    height: 84%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .pic.loaded {
+    opacity: 1;
+    transform: none;
   }
 </style>

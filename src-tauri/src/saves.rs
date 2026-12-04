@@ -219,7 +219,7 @@ pub trait Remote {
     async fn store(&self, rom_id: i64, file: &str, bytes: Vec<u8>) -> Result<RemoteSave, String>;
 }
 
-struct Romm(crate::config::RommAuth);
+pub(crate) struct Romm(pub crate::config::RommAuth);
 
 impl Remote for Romm {
     async fn list(&self, rom_id: i64) -> Result<Vec<RemoteSave>, String> {
@@ -636,6 +636,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            rom_user: None,
         }
     }
 

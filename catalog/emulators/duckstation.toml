@@ -11,12 +11,14 @@ github = "stenzek/duckstation"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^duckstation-windows-x64-release\.zip$'
-args = ["-batch", "-fullscreen", "--", "{rom}"]
+args = ["-batch", "--", "{rom}"]
+window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^DuckStation-x64\.AppImage$'
-args = ["-batch", "-fullscreen", "--", "{rom}"]
+args = ["-batch", "--", "{rom}"]
+window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
 
 # A PlayStation BIOS is required. DuckStation recognises it by content, so any name works.
 [[bios]]

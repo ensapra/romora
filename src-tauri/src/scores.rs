@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 
 use crate::catalog::Manifest;
+use crate::secrets::SecretStore;
 use crate::options::{self, Mine, Score, Vote};
 
 pub const OWNER: &str = "ensapra";
@@ -122,11 +123,31 @@ pub fn game_key(platform: &str, title: &str) -> String {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct GithubAuth {
     login: String,
+    /// Kept in the secret store, never in `github.json`; read only to migrate old files.
+    #[serde(default, skip_serializing)]
     token: String,
+}
+
+const GITHUB_SECRET: &str = "github";
+
+/// The saved GitHub sign-in: the name from `github.json` and the token from the secret
+/// store. A `github.json` from an older version that still holds the token is migrated.
+fn load_auth(config_dir: &Path, secrets: &dyn SecretStore) -> Option<GithubAuth> {
+    let path = config_dir.join("github.json");
+    let mut auth: GithubAuth = serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()?;
+    if !auth.token.is_empty() {
+        if secrets.set(GITHUB_SECRET, &auth.token).is_ok() {
+            let _ = std::fs::write(&path, serde_json::to_string(&auth).ok()?);
+        }
+        return Some(auth);
+    }
+    auth.token = secrets.get(GITHUB_SECRET).ok()??;
+    Some(auth)
 }
 
 pub struct Scores {
     config_dir: PathBuf,
+    secrets: Arc<dyn SecretStore>,
     cache_dir: PathBuf,
     file: Mutex<Option<(Instant, ScoresFile)>>,
     auth: Mutex<Option<GithubAuth>>,
@@ -141,16 +162,15 @@ pub struct Scores {
 }
 
 impl Scores {
-    pub fn new(app: &AppHandle) -> Self {
+    pub fn new(app: &AppHandle, secrets: Arc<dyn SecretStore>) -> Self {
         let paths = app.path();
         let config_dir = paths.app_config_dir().expect("config dir");
         let cache_dir = paths.app_cache_dir().expect("cache dir");
-        let auth = std::fs::read_to_string(config_dir.join("github.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok());
+        let auth = load_auth(&config_dir, &*secrets);
         let picks = Picks::load(&config_dir);
         Self {
             config_dir,
+            secrets,
             cache_dir,
             file: Mutex::new(None),
             auth: Mutex::new(auth),
@@ -208,12 +228,14 @@ impl Scores {
         let path = self.config_dir.join("github.json");
         match &auth {
             Some(a) => {
+                self.secrets.set(GITHUB_SECRET, &a.token)?;
                 std::fs::create_dir_all(&self.config_dir).map_err(|e| e.to_string())?;
                 let text = serde_json::to_string(a).map_err(|e| e.to_string())?;
                 std::fs::write(&path, text).map_err(|e| e.to_string())?;
             }
             None => {
                 std::fs::remove_file(&path).ok();
+                self.secrets.delete(GITHUB_SECRET)?;
             }
         }
         *self.auth.lock().unwrap() = auth;
@@ -795,6 +817,20 @@ pub async fn vote(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn github_token_moves_out_of_github_json() {
+        let dir = std::env::temp_dir().join(format!("romora-ghauth-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("github.json"), r#"{"login":"pau","token":"gho_secret"}"#).unwrap();
+        let store = crate::secrets::MemoryStore::default();
+        let auth = load_auth(&dir, &store).unwrap();
+        assert_eq!(auth.token, "gho_secret");
+        let file = std::fs::read_to_string(dir.join("github.json")).unwrap();
+        assert!(!file.contains("gho_secret"), "{file}");
+        assert_eq!(load_auth(&dir, &store).unwrap().token, "gho_secret");
+        std::fs::remove_dir_all(dir).ok();
+    }
 
     #[test]
     fn game_keys_ignore_articles_punctuation_and_regions() {

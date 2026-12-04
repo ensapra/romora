@@ -12,7 +12,11 @@ use crate::storage::Place;
 pub struct RommAuth {
     pub url: String,
     pub username: String,
+    /// Tokens live in the secret store (see `secrets.rs`), never in `config.json`. They are
+    /// still read here so a config written by an older version can be migrated.
+    #[serde(default, skip_serializing)]
     pub access_token: String,
+    #[serde(default, skip_serializing)]
     pub refresh_token: String,
     /// Unix seconds when `access_token` stops working.
     pub access_expires_at: i64,
@@ -34,6 +38,16 @@ pub enum SaveTarget {
     Romm,
 }
 
+/// Where BIOS, firmware and key files come from: only the BIOS folder, or also fetched
+/// from RomM's firmware into it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BiosSource {
+    Folder,
+    #[default]
+    Romm,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     pub source: Option<LibrarySource>,
@@ -45,6 +59,8 @@ pub struct AppConfig {
     pub folders: BTreeMap<Place, PathBuf>,
     #[serde(default)]
     pub save_target: SaveTarget,
+    #[serde(default)]
+    pub bios_source: BiosSource,
     /// RomM sign-in used for saves when games come from a folder. With a RomM game source,
     /// that source's sign-in is used instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -90,6 +106,24 @@ mod tests {
         assert!(matches!(back.source, Some(LibrarySource::Local { .. })));
         assert_eq!(back.folders.get(&Place::Saves), Some(&PathBuf::from("/saves")));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn tokens_are_never_written() {
+        let auth = RommAuth {
+            url: "https://romm".into(),
+            username: "pau".into(),
+            access_token: "secret-a".into(),
+            refresh_token: "secret-r".into(),
+            access_expires_at: 1,
+        };
+        let cfg = AppConfig { source: Some(LibrarySource::Romm(auth)), ..Default::default() };
+        let text = serde_json::to_string(&cfg).unwrap();
+        assert!(!text.contains("secret-"), "{text}");
+        // Older configs with tokens still load, so they can be migrated.
+        let old = r#"{"source":{"kind":"romm","url":"u","username":"n","access_token":"a","refresh_token":"r","access_expires_at":1}}"#;
+        let back: AppConfig = serde_json::from_str(old).unwrap();
+        assert!(matches!(back.source, Some(LibrarySource::Romm(ref a)) if a.refresh_token == "r"));
     }
 
     #[test]

@@ -12,7 +12,12 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "build:preview": "vite build --config preview/vite.config.ts",
-    "test": "vitest run"
+    "screenshots": "npm run build:preview && node scripts/screenshots.mjs",
+    "test": "vitest run && npm run test:contract",
+    "test:unit": "vitest run",
+    "test:contract": "node --test tests/contract.test.mjs",
+    "test:ui": "playwright test",
+    "test:romm": "node tests/romm/seed.mjs && cargo test --manifest-path src-tauri/Cargo.toml romm_live -- --ignored --test-threads=1"
   },
   "license": "MIT",
   "dependencies": {
@@ -23,6 +28,7 @@
     "@tauri-apps/plugin-updater": "^2.14.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",

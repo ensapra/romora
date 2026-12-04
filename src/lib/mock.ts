@@ -1,5 +1,6 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { Game, Installed, SetupState, StoreItem } from "./api";
+import type { Game, Installed, SetupState, StoreItem, WindowMode } from "./api";
+import { createQueue } from "./mockQueue";
 
 type Listener = (payload: any) => void;
 const listeners: Record<string, Set<Listener>> = {};
@@ -61,6 +62,10 @@ const titles: [string, string, string][] = [
   ["Cloud Atlas Racer", "n64", "Nintendo 64"],
 ];
 
+const DAY = 86_400;
+/** Days since each sample game was last played; null = never. */
+const playedDaysAgo = [null, 4, 1, null, 9, 3, null, 0.2, 12, null, 6, 2];
+
 const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   id: `romm:${i + 1}`,
   name,
@@ -71,10 +76,12 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   has_cover: true,
   downloaded: i % 4 === 1,
   deletable: true,
+  last_played: playedDaysAgo[i] == null ? null : Math.floor(Date.now() / 1000 - playedDaysAgo[i]! * DAY),
 }));
 
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
+let windowMode: WindowMode = "fullscreen";
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
@@ -103,29 +110,45 @@ function setup(): SetupState {
     romm_url: saved?.url ?? null,
     username: saved?.username ?? null,
     local_path: saved?.path ?? null,
-    download_dir: "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app\\roms",
+    download_dir: "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora\\roms",
     save_target: saveTarget as "folder" | "romm",
     saves_romm_url: savesUrl,
     can_pick_folder: true,
   };
 }
 
-const active = new Map<string, number>();
 const installedApps = new Map<string, Installed>([["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }]]);
 
+const queue = createQueue(emit, (id) => {
+  const g = games.find((x) => x.id === id);
+  if (g) g.downloaded = true;
+  else installedApps.set(id.slice(4), { id: id.slice(4), version: "v1.2.2", file: "", path: "" });
+});
+// As if Romora was closed half way through a download, plus one that finished earlier.
+queue.seed({
+  id: games[3].id, title: games[3].name, subtitle: games[3].platform_name, kind: "game", status: "paused",
+  steps: ["download", "install"], step: "download", received: Math.round(games[3].size * 0.41), total: games[3].size,
+  speed: 0, eta: null, error: null, added: now - 3_000, finished: null,
+});
+queue.seed({
+  id: "app:duckstation", title: "DuckStation", subtitle: "v0.1-9226", kind: "emulator", status: "done",
+  steps: ["download", "verify", "extract", "install"], step: "install", received: 61_000_000, total: 61_000_000,
+  speed: 0, eta: null, error: null, added: now - 7_400, finished: now - 7_200,
+});
+
 const storeItems: StoreItem[] = [
-  { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
-  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", aliases: ["SoH"], description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
-  { id: "starship", name: "Starship", kind: "recomp", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
-  { id: "banjorecomp", name: "Banjo: Recompiled", kind: "recomp", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
-  { id: "unleashedrecomp", name: "Unleashed Recompiled", kind: "recomp", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
-  { id: "duckstation", name: "DuckStation", kind: "emulator", description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [] },
-  { id: "pcsx2", name: "PCSX2", kind: "emulator", description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [] },
-  { id: "mgba", name: "mGBA", kind: "emulator", description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
-  { id: "melonds", name: "melonDS", kind: "emulator", description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [] },
-  { id: "ppsspp", name: "PPSSPP", kind: "emulator", description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [] },
-  { id: "cemu", name: "Cemu", kind: "emulator", description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [] },
-  { id: "ares", name: "ares", kind: "emulator", description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
+  { id: "zelda64recomp", method: "recomp", requires: null, name: "Zelda 64: Recompiled", kind: "port", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
+  { id: "shipwright", method: "decomp", requires: null, aliases: ["SoH"], name: "Ship of Harkinian", kind: "port", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
+  { id: "starship", method: "decomp", requires: null, name: "Starship", kind: "port", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
+  { id: "banjorecomp", method: "recomp", requires: null, name: "Banjo: Recompiled", kind: "port", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
+  { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
+  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [] },
+  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [] },
+  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
+  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [] },
+  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [] },
+  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [] },
+  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
 ];
 
 let picks = 0;
@@ -159,6 +182,7 @@ function playOptions(platform: string, title: string) {
       id: i.id,
       name: i.name,
       kind: i.kind,
+      method: i.method,
       score: sampleScores[i.id] ?? { average: 0, votes: 0 },
       recommended: n === 0,
       favourite: favourites.has(i.id),
@@ -171,7 +195,7 @@ export function pickFolder(): Promise<string | null> {
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
 }
 
-const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
+const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
 const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };
@@ -182,7 +206,7 @@ function folderList() {
     saves: 1_200_000,
     bios: 2_400_000,
     emulators: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "emulator").length * 61_000_000,
-    recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "recomp").length * 61_000_000,
+    recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "port").length * 61_000_000,
   };
   return Object.entries(folders).map(([place, path]) => ({
     place,
@@ -247,7 +271,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";
-      return { url: url.startsWith("http") ? url : `https://${url}`, version: "5.4.1" } as T;
+      const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      return { url: full, version: "5.4.1", insecure: full.toLowerCase().startsWith("http://") } as T;
     }
     case "romm_login":
       if (!args.password) throw "Wrong username or password";
@@ -257,7 +282,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       store({ source: "local", path: args.path });
       return { platforms: 5, games: 12 } as T;
     case "reset_setup":
-      store(null);
+      store({}); // not null, so `?demo` doesn't sign straight back in
       return undefined as T;
     case "list_games":
       return games.map((g) => ({ ...g })) as T;
@@ -301,7 +326,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         rating: [8.7, 9.1, 7.4, 8.2, 6.9, 9.4, 7.8, 8.8, 6.5, 7.1, 8.0, 7.6][i],
         genres: [["Platformer", "Adventure"], ["RPG"], ["Racing"], ["Action", "Puzzle"]][i % 4],
         release_year: 1992 + i,
-        last_played: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
+        last_played: games[i].last_played ? new Date(games[i].last_played! * 1000).toISOString() : null,
         minutes_played: played,
         latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
         latest_save_name: played ? `${games[i].name}.srm` : null,
@@ -331,6 +356,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return folderArtwork as T;
     case "set_folder_artwork":
       folderArtwork = args.on;
+      return undefined as T;
+    case "window_mode":
+      return windowMode as T;
+    case "set_window_mode":
+      windowMode = args.mode;
       return undefined as T;
     case "list_save_backups":
       return backups as T;
@@ -381,52 +411,49 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "store_items":
       return storeItems as T;
     case "resolve_download":
-      return { version: "v1.2.2", file: `${args.id}-windows.zip`, url: "", size: 48_000_000 } as T;
+      return { version: "v1.2.2", file: `${args.id}-windows.zip`, url: "", size: 48_000_000, digest: null } as T;
     case "installed_apps":
       return [...installedApps.values()] as T;
     case "install_app": {
-      const id = `app:${args.id}`;
-      let received = 0;
-      const total = 48_000_000;
-      const timer = window.setInterval(() => {
-        received = Math.min(total, received + total / 25);
-        emit("download-progress", { id, received, total });
-        if (received >= total) {
-          clearInterval(timer);
-          installedApps.set(args.id, { id: args.id, version: "v1.2.2", file: "", path: "" });
-          emit("download-finished", { id, error: null, cancelled: false });
-        }
-      }, 160);
+      const item = storeItems.find((i) => i.id === args.id)!;
+      queue.add(
+        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
+        9_000_000,
+      );
       return undefined as T;
     }
     case "uninstall_app":
+      await sleep(900);
       installedApps.delete(args.id);
       return undefined as T;
     case "download_game": {
       const g = games.find((x) => x.id === args.id)!;
-      let received = 0;
-      const total = g.size;
-      const step = total / (20 + Math.random() * 30);
-      const timer = window.setInterval(() => {
-        received = Math.min(total, received + step);
-        emit("download-progress", { id: g.id, received, total });
-        if (received >= total) {
-          clearInterval(timer);
-          active.delete(g.id);
-          g.downloaded = true;
-          emit("download-finished", { id: g.id, error: null, cancelled: false });
-        }
-      }, 200);
-      active.set(g.id, timer);
+      queue.add(
+        { id: g.id, title: g.name, subtitle: g.platform_name, kind: "game", steps: ["download", "install"], total: g.size },
+        2_000_000 + Math.random() * 8_000_000,
+      );
       return undefined as T;
     }
-    case "cancel_download": {
-      const t = active.get(args.id);
-      if (t) clearInterval(t);
-      active.delete(args.id);
-      emit("download-finished", { id: args.id, error: null, cancelled: true });
+    case "list_downloads":
+      return queue.list() as T;
+    case "pause_download":
+      queue.pause(args.id);
       return undefined as T;
-    }
+    case "resume_download":
+      queue.resume(args.id);
+      return undefined as T;
+    case "pause_all_downloads":
+      queue.pauseAll();
+      return undefined as T;
+    case "resume_all_downloads":
+      queue.resumeAll();
+      return undefined as T;
+    case "cancel_download":
+      queue.cancel(args.id);
+      return undefined as T;
+    case "clear_finished_downloads":
+      queue.clearFinished();
+      return undefined as T;
     case "delete_local":
       games.find((g) => g.id === args.id)!.downloaded = false;
       return undefined as T;
@@ -436,6 +463,22 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (!g.downloaded) void call("download_game", { id: args.id });
       if (args.option && !installedApps.has(args.option)) void call("install_app", { id: args.option });
       return undefined as T;
+    }
+    case "game_setups": {
+      const out: Record<string, { option: string; kind: string; installed: boolean }> = {};
+      for (const [id, option] of choices) {
+        const item = storeItems.find((s) => s.id === option);
+        if (item) out[id] = { option, kind: item.kind, installed: installedApps.has(option) };
+      }
+      return out as T;
+    }
+    case "port_art": {
+      // A stand-in for the port's own icon, so the preview shows how one sits on a tile.
+      const i = storeItems.findIndex((s) => s.games.some((g) => g.title === args.title));
+      if (i < 0 || i % 2) return null as T;
+      const [a, b] = palette[i % palette.length];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="${b}"/><circle cx="64" cy="64" r="34" fill="${a}"/><text x="64" y="78" text-anchor="middle" font-family="Segoe UI,Arial" font-size="40" font-weight="800" fill="#fff">${args.title[0]}</text></svg>`;
+      return { path: "data:image/svg+xml;utf8," + encodeURIComponent(svg), kind: "logo" } as T;
     }
     case "game_choice":
       return (choices.get(args.id) ?? null) as T;
@@ -451,6 +494,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const opts = playOptions(g.platform, g.name);
       const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];
       if (!using) throw `Nothing in the catalog plays ${g.platform} games on this device yet`;
+      // Like the app: playing remembers the way it was played.
+      choices.set(g.id, using.id);
       const status = (stage: string, extra: object = {}) =>
         emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
       // The preview has no PlayStation BIOS, so those games show the setup prompt.
@@ -460,8 +505,15 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           () =>
             status("failed", {
               message:
-                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/emulators/bios/psx or add it to your RomM server's firmware, then press Play again.",
-              folder: "~/Romora/emulators/bios/psx",
+                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/bios/psx or add it to your RomM server's firmware, then press Play again.",
+              missing_bios: {
+                emulator: "DuckStation",
+                system: "psx",
+                missing: [{ name: "a PlayStation BIOS", files: ["*.bin"], hint: "for example scph5501.bin for US games" }],
+                folder: "~/Romora/bios/psx",
+                sign_in: false,
+                message: "DuckStation needs a PlayStation BIOS to play this game. It isn't in your BIOS folder or on your RomM server.",
+              },
             }),
           500,
         );

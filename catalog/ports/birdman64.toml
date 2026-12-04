@@ -1,0 +1,23 @@
+id = "birdman64"
+name = "Birdman64"
+kind = "port"
+method = "decomp"
+description = "Pilotwings 64 as a native PC game for Windows and Linux: widescreen, 144+ FPS, gamepads, multiplayer! Bring your own ROM, no emulator."
+homepage = "https://github.com/NoahVl/Birdman64"
+art = "assets/icon/birdman64.png"
+requires = "Your own copy of Pilotwings 64 (N64)"
+
+[source]
+github = "NoahVl/Birdman64"
+
+[[games]]
+platform = "n64"
+title = "Pilotwings 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

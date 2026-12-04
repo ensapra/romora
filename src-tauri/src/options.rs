@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Kind, Manifest};
+use crate::catalog::{Kind, Manifest, Method};
 use crate::platforms;
 use crate::settings::{PreferredKind, Settings};
 
@@ -71,6 +71,8 @@ pub struct PlayOption {
     pub id: String,
     pub name: String,
     pub kind: Kind,
+    /// Ports: recomp, decomp or runtime.
+    pub method: Option<Method>,
     pub score: Score,
     /// True for the top option, which "Play" uses.
     pub recommended: bool,
@@ -78,7 +80,7 @@ pub struct PlayOption {
     pub my_vote: Vote,
 }
 
-fn same_title(a: &str, b: &str) -> bool {
+pub fn same_title(a: &str, b: &str) -> bool {
     let norm = |s: &str| {
         s.chars()
             .filter(|c| c.is_alphanumeric())
@@ -91,7 +93,7 @@ fn same_title(a: &str, b: &str) -> bool {
 fn plays(manifest: &Manifest, game: &Game) -> bool {
     match manifest.kind {
         Kind::Emulator => manifest.systems.iter().any(|s| platforms::same(s, &game.platform)),
-        Kind::Recomp => manifest.games.iter().any(|g| {
+        Kind::Port => manifest.games.iter().any(|g| {
             platforms::same(&g.platform, &game.platform)
                 && match (&game.sha1, g.sha1.is_empty()) {
                     (Some(hash), false) => g.sha1.iter().any(|h| h.eq_ignore_ascii_case(hash)),
@@ -127,7 +129,7 @@ pub fn for_game(
             .unwrap_or(usize::MAX)
     };
     let kind_rank = |k: Kind| match (settings.preferred_kind, k) {
-        (PreferredKind::Recomps, Kind::Recomp) | (PreferredKind::Emulators, Kind::Emulator) => 0,
+        (PreferredKind::Recomps, Kind::Port) | (PreferredKind::Emulators, Kind::Emulator) => 0,
         (PreferredKind::BestRated, _) => 0,
         _ => 1,
     };
@@ -148,6 +150,7 @@ pub fn for_game(
             id: m.id.clone(),
             name: m.name.clone(),
             kind: m.kind,
+            method: m.method,
             score,
             recommended: i == 0,
             favourite: mine.favourites.contains(&m.id),

@@ -64,18 +64,20 @@
 {#snippet installed()}
   <section class="apps between">
     <div class="apps-head">
-      <h3>Installed ports and emulators <span>{lib.apps.length}</span></h3>
+      <h3 class="section-title">Installed ports and emulators <span class="count">{lib.apps.length}</span></h3>
       <button class="btn ghost small" onclick={onStore}>Store</button>
     </div>
-    {#if lib.apps.length === 0}
-      <p class="muted">None yet. Install them from the Store, or Romora will when a game needs one.</p>
-    {:else}
-      <div class="app-row">
-        {#each lib.apps as a (a.id)}
-          <span class="app"><strong>{storeNames[a.id] ?? a.id}</strong><span class="muted">{a.version}</span></span>
-        {/each}
-      </div>
-    {/if}
+    <div class="apps-card">
+      {#if lib.apps.length === 0}
+        <p class="muted">None yet. Install them from the Store, or Romora will when a game needs one.</p>
+      {:else}
+        <div class="app-row">
+          {#each lib.apps as a (a.id)}
+            <span class="app"><strong>{storeNames[a.id] ?? a.id}</strong><span class="muted">{a.version}</span></span>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </section>
 {/snippet}
 
@@ -153,27 +155,21 @@
     background: var(--faint);
   }
   .apps.between {
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 14px 16px;
     margin-top: 30px;
   }
   .apps-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   h3 {
     margin: 0;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
   }
-  h3 span {
-    margin-left: 6px;
-    color: var(--faint);
+  .apps-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 14px 16px;
   }
   .small {
     padding: 6px 10px;

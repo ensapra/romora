@@ -1,0 +1,24 @@
+id = "rampagere"
+name = "RampageRE"
+kind = "port"
+method = "decomp"
+description = "A native PC / Android / Linux / Switch / Steam Deck port of Rampage: Total Destruction (PS2)"
+homepage = "https://github.com/jjmhalew/RampageRE"
+art = "res/vita/icon0.png"
+license = "GPL-3.0"
+requires = "Your own copy of Rampage: Total Destruction (PS2)"
+
+[source]
+github = "jjmhalew/RampageRE"
+
+[[games]]
+platform = "ps2"
+title = "Rampage: Total Destruction"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^RampageRE-windows-v\d+\.\d+\.\d+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^RampageRE-linux-x\d+_\d+-v\d+\.\d+\.\d+\.tar\.gz$'

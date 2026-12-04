@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, Manager, State};
 
-use crate::config::{AppConfig, LibrarySource, SaveTarget};
+use crate::config::{LibrarySource, SaveTarget};
 use crate::library::Library;
 use crate::scores::{OWNER, REPO, Scores};
 use crate::storage::Place;
@@ -186,7 +186,7 @@ fn scrubber(app: &AppHandle) -> Scrubber {
     let paths = app.path();
     let mut s = Scrubber::default();
     if let Ok(dir) = paths.app_config_dir() {
-        let cfg = AppConfig::load(&dir);
+        let cfg = app.state::<Library>().config();
         let romm = [match &cfg.source {
             Some(LibrarySource::Romm(a)) => Some(a),
             _ => None,
@@ -271,7 +271,7 @@ impl SystemInfo {
 
 fn system_info(app: &AppHandle) -> SystemInfo {
     let info = os_info::get();
-    let cfg = app.path().app_config_dir().map(|d| AppConfig::load(&d)).unwrap_or_default();
+    let cfg = app.state::<Library>().config();
     let library = cfg.source.as_ref().map(|s| match s {
         LibrarySource::Romm(_) => "RomM".to_string(),
         LibrarySource::Local { .. } => "Folder".to_string(),

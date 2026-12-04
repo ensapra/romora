@@ -1,0 +1,24 @@
+id = "dkr-r"
+name = "DKR-R"
+kind = "port"
+method = "recomp"
+description = "Diddy Kong Racing - Recompiled (By ThatGuyMcd)"
+homepage = "https://github.com/ThatGuyMcd/DKR-R"
+art = "assets/ui/Icons/DKR-R-Icon.png"
+license = "MIT"
+requires = "Your own copy of Diddy Kong Racing (N64)"
+
+[source]
+github = "ThatGuyMcd/DKR-R"
+
+[[games]]
+platform = "n64"
+title = "Diddy Kong Racing"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux-x86_64\.AppImage$'

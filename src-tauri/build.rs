@@ -10,7 +10,7 @@ fn bundle_catalog() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog");
     println!("cargo:rerun-if-changed={}", root.display());
     let mut files = Vec::new();
-    for kind in ["recomps", "emulators"] {
+    for kind in ["ports", "emulators"] {
         let dir = root.join(kind);
         println!("cargo:rerun-if-changed={}", dir.display());
         let mut entries: Vec<_> = std::fs::read_dir(&dir)

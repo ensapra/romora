@@ -1,20 +1,18 @@
-//! The player's library: setup, listing games, covers, downloads and local copies.
+//! The player's library: setup, listing games, covers and local copies.
+//! Downloading lives in `downloads`.
 //! Everything the UI calls lives here as Tauri commands.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use futures_util::StreamExt;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::io::AsyncWriteExt;
 
-use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
+use crate::config::{AppConfig, BiosSource, LibrarySource, RommAuth, SaveTarget};
 use crate::romm::{self, Rom};
+use crate::secrets::{self, SecretStore};
 use crate::sources::{RomSource, Source};
 use crate::storage::Place;
 
@@ -23,26 +21,30 @@ pub struct Library {
     data_dir: PathBuf,
     cache_dir: PathBuf,
     config: Mutex<AppConfig>,
+    secrets: Arc<dyn SecretStore>,
     roms: Mutex<Vec<Rom>>,
-    downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Set while a storage location is being moved.
     pub moving: AtomicBool,
 }
 
 impl Library {
-    pub fn new(app: &AppHandle) -> Self {
+    pub fn new(app: &AppHandle, secrets: Arc<dyn SecretStore>) -> Self {
         let paths = app.path();
         let config_dir = paths.app_config_dir().expect("config dir");
         let data_dir = paths.app_data_dir().expect("data dir");
         let cache_dir = paths.app_cache_dir().expect("cache dir");
-        let config = AppConfig::load(&config_dir);
+        let mut config = AppConfig::load(&config_dir);
+        if attach_romm_tokens(&mut config, &*secrets) {
+            // The tokens are in the secret store now; rewrite config.json without them.
+            let _ = config.save(&config_dir);
+        }
         Self {
             config_dir,
             data_dir,
             cache_dir,
             config: Mutex::new(config),
+            secrets,
             roms: Mutex::new(Vec::new()),
-            downloads: Mutex::new(HashMap::new()),
             moving: AtomicBool::new(false),
         }
     }
@@ -75,12 +77,13 @@ impl Library {
         self.data_dir.join("apps")
     }
 
-    pub fn downloading(&self) -> bool {
-        !self.downloads.lock().unwrap().is_empty()
-    }
-
     fn download_dir(&self) -> PathBuf {
         self.folder(Place::Roms)
+    }
+
+    /// The current setup, with RomM tokens attached (bug reports use it to scrub them).
+    pub(crate) fn config(&self) -> AppConfig {
+        self.config.lock().unwrap().clone()
     }
 
     pub(crate) fn settings(&self) -> crate::settings::Settings {
@@ -93,19 +96,60 @@ impl Library {
         cfg.save_target == SaveTarget::Romm && (matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some())
     }
 
-    /// RomM games known so far, fetching the list once if it is not loaded yet.
+    /// RomM games known so far. Starts from the list saved last time, so the library (and every
+    /// installed game) is there at once and without a connection; only the very first run waits
+    /// for the server. `fetch_roms` brings it up to date.
     pub(crate) async fn roms(&self) -> Result<Vec<Rom>, String> {
         if self.roms.lock().unwrap().is_empty() {
-            let auth = self.romm_auth().await?;
-            let roms = romm::list_roms(&auth).await?;
-            *self.roms.lock().unwrap() = roms;
+            match self.saved_roms() {
+                Some(saved) => *self.roms.lock().unwrap() = saved,
+                None => {
+                    self.fetch_roms().await?;
+                }
+            }
         }
         Ok(self.roms.lock().unwrap().clone())
     }
 
+    /// Asks RomM for the whole list again and keeps it, in memory and on disk.
+    pub(crate) async fn fetch_roms(&self) -> Result<Vec<Rom>, String> {
+        let auth = self.romm_auth().await?;
+        let roms = romm::list_roms(&auth).await?;
+        save_json(&self.roms_file(), &roms);
+        *self.roms.lock().unwrap() = roms.clone();
+        Ok(roms)
+    }
+
+    /// Whether a RomM list is loaded in memory.
+    pub(crate) fn has_roms(&self) -> bool {
+        !self.roms.lock().unwrap().is_empty()
+    }
+
+    fn roms_file(&self) -> PathBuf {
+        self.cache_dir.join("romm-games.json")
+    }
+
+    /// The RomM list saved by the last successful fetch.
+    pub(crate) fn saved_roms(&self) -> Option<Vec<Rom>> {
+        let roms: Vec<Rom> = serde_json::from_slice(&std::fs::read(self.roms_file()).ok()?).ok()?;
+        (!roms.is_empty()).then_some(roms)
+    }
+
+    /// Changes the config and saves it. RomM tokens never reach `config.json`: any sign-in
+    /// that `f` adds, refreshes or removes is mirrored into the secret store first.
     pub(crate) fn update_config(&self, f: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
         let mut cfg = self.config.lock().unwrap();
+        let before = romm_tokens(&mut cfg);
         f(&mut cfg);
+        let after = romm_tokens(&mut cfg);
+        for ((key, old), (_, new)) in before.iter().zip(after.iter()) {
+            if old != new {
+                match new {
+                    Some(t) => secrets::set_json(&*self.secrets, key, t)?,
+                    None => self.secrets.delete(key)?,
+                }
+            }
+        }
         cfg.save(&self.config_dir)
     }
 
@@ -119,6 +163,9 @@ impl Library {
                 _ => return Err("RomM is not set up".into()),
             }
         };
+        if auth.refresh_token.is_empty() {
+            return Err("Your RomM sign-in is missing. Sign in again from Settings.".into());
+        }
         if romm::ensure_fresh(&mut auth).await? {
             let saved = auth.clone();
             self.update_config(|c| {
@@ -172,14 +219,65 @@ impl Library {
         self.require_source()?.game_file(self, id).await
     }
 
-    /// Drops the cached RomM game list so the next call asks the server again.
+    /// Drops the RomM game list, in memory and on disk, e.g. when the server changes.
     pub(crate) fn forget_roms(&self) {
         self.roms.lock().unwrap().clear();
+        let _ = std::fs::remove_file(self.roms_file());
     }
 
     pub(crate) fn covers_dir(&self) -> PathBuf {
         self.cache_dir.join("covers")
     }
+}
+
+// ---------- RomM tokens ----------
+
+/// Secret store keys: RomM as the game source, and RomM for saves only (games from a folder).
+const ROMM_SOURCE_SECRET: &str = "romm";
+const ROMM_SAVES_SECRET: &str = "romm-saves";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+struct RommTokens {
+    access_token: String,
+    refresh_token: String,
+}
+
+/// Every RomM sign-in in `cfg`, with its secret store key.
+fn romm_slots(cfg: &mut AppConfig) -> [(&'static str, Option<&mut RommAuth>); 2] {
+    let source = match &mut cfg.source {
+        Some(LibrarySource::Romm(a)) => Some(a),
+        _ => None,
+    };
+    [(ROMM_SOURCE_SECRET, source), (ROMM_SAVES_SECRET, cfg.romm.as_mut())]
+}
+
+/// The tokens of each RomM sign-in in `cfg`, by secret store key.
+fn romm_tokens(cfg: &mut AppConfig) -> [(&'static str, Option<RommTokens>); 2] {
+    romm_slots(cfg).map(|(key, auth)| {
+        let tokens = auth.filter(|a| !a.refresh_token.is_empty()).map(|a| RommTokens {
+            access_token: a.access_token.clone(),
+            refresh_token: a.refresh_token.clone(),
+        });
+        (key, tokens)
+    })
+}
+
+/// Fills in RomM tokens from the secret store. A config.json written by an older version
+/// still holds them; those are moved into the store first. Returns true when config.json
+/// should be rewritten so the old copy is gone.
+fn attach_romm_tokens(cfg: &mut AppConfig, store: &dyn SecretStore) -> bool {
+    let mut migrated = false;
+    for (key, auth) in romm_slots(cfg) {
+        let Some(auth) = auth else { continue };
+        if !auth.refresh_token.is_empty() {
+            let tokens = RommTokens { access_token: auth.access_token.clone(), refresh_token: auth.refresh_token.clone() };
+            migrated |= secrets::set_json(store, key, &tokens).is_ok();
+        } else if let Some(t) = secrets::get_json::<RommTokens>(store, key) {
+            auth.access_token = t.access_token;
+            auth.refresh_token = t.refresh_token;
+        }
+    }
+    migrated
 }
 
 /// Keeps a server-supplied name from escaping its folder.
@@ -245,7 +343,7 @@ pub async fn romm_login(
 ) -> Result<(), String> {
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
-    lib.roms.lock().unwrap().clear();
+    lib.forget_roms();
     lib.update_config(|c| c.source = Some(LibrarySource::Romm(auth)))
 }
 
@@ -263,6 +361,86 @@ pub async fn romm_login_saves(lib: State<'_, Library>, url: String, username: St
 #[tauri::command]
 pub fn set_save_target(lib: State<'_, Library>, target: SaveTarget) -> Result<(), String> {
     lib.update_config(|c| c.save_target = target)
+}
+
+/// Signs in to the same RomM server and account again, e.g. so a sign-in from before
+/// Romora asked to read firmware gets that permission. Both places a sign-in is kept
+/// (games and saves) are refreshed when they are the same account.
+#[tauri::command]
+pub async fn romm_sign_in_again(lib: State<'_, Library>, password: String) -> Result<(), String> {
+    let current = {
+        let cfg = lib.config.lock().unwrap();
+        match (&cfg.source, &cfg.romm) {
+            (Some(LibrarySource::Romm(a)), _) => a.clone(),
+            (_, Some(a)) => a.clone(),
+            _ => return Err("RomM is not set up".into()),
+        }
+    };
+    let auth = romm::login(&current.url, &current.username, &password).await?;
+    let same = |a: &RommAuth| a.url == current.url && a.username == current.username;
+    lib.update_config(|c| {
+        if let Some(LibrarySource::Romm(a)) = &c.source {
+            if same(a) {
+                c.source = Some(LibrarySource::Romm(auth.clone()));
+            }
+        }
+        if c.romm.as_ref().is_some_and(same) {
+            c.romm = Some(auth.clone());
+        }
+    })
+}
+
+/// The RomM server and account Romora is signed in to, for a "sign in again" prompt.
+#[derive(Serialize)]
+pub struct RommAccount {
+    url: String,
+    username: String,
+}
+
+#[tauri::command]
+pub fn romm_account(lib: State<'_, Library>) -> Option<RommAccount> {
+    let cfg = lib.config.lock().unwrap();
+    let a = match (&cfg.source, &cfg.romm) {
+        (Some(LibrarySource::Romm(a)), _) => a,
+        (_, Some(a)) => a,
+        _ => return None,
+    };
+    Some(RommAccount { url: a.url.clone(), username: a.username.clone() })
+}
+
+/// Where BIOS, firmware and keys come from, and the folder they are kept in.
+#[derive(Serialize)]
+pub struct BiosSetup {
+    source: BiosSource,
+    folder: String,
+    /// RomM is signed in, so `romm` can be chosen.
+    romm_available: bool,
+}
+
+#[tauri::command]
+pub fn bios_setup(lib: State<'_, Library>) -> BiosSetup {
+    let cfg = lib.config.lock().unwrap();
+    let romm_available = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
+    let source = cfg.bios_source;
+    drop(cfg);
+    BiosSetup { source, folder: lib.folder(Place::Bios).to_string_lossy().into_owned(), romm_available }
+}
+
+/// `folder`: only the BIOS folder. `romm`: also fetch missing files from RomM's firmware.
+#[tauri::command]
+pub fn set_bios_source(lib: State<'_, Library>, source: BiosSource) -> Result<(), String> {
+    lib.update_config(|c| c.bios_source = source)
+}
+
+impl Library {
+    /// The BIOS folder for one console.
+    pub fn bios_dir(&self, system: &str) -> PathBuf {
+        self.folder(Place::Bios).join(sanitize(system))
+    }
+
+    pub fn bios_source(&self) -> BiosSource {
+        self.config.lock().unwrap().bios_source
+    }
 }
 
 #[derive(Serialize)]
@@ -286,7 +464,7 @@ pub fn set_local_folder(lib: State<'_, Library>, path: String) -> Result<FolderS
 
 #[tauri::command]
 pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
-    lib.roms.lock().unwrap().clear();
+    lib.forget_roms();
     lib.update_config(|c| {
         c.source = None;
         c.romm = None;
@@ -296,12 +474,48 @@ pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
 
 // ---------- Games ----------
 
-/// All games. RomM results are cached in memory; pass `refresh` to ask the server again.
+/// All games. RomM games come from the list saved last time straight away, so installed games
+/// show and play without a connection; the server is then asked in the background and
+/// `games-changed` tells the app when the list changed. Pass `refresh` to wait for the server.
 #[tauri::command]
-pub async fn list_games(lib: State<'_, Library>, refresh: bool) -> Result<Vec<Game>, String> {
-    match lib.source() {
-        None => Ok(Vec::new()),
-        Some(source) => source.games(&lib, refresh).await,
+pub async fn list_games(
+    app: AppHandle,
+    lib: State<'_, Library>,
+    launcher: State<'_, crate::launcher::Launcher>,
+    refresh: bool,
+) -> Result<Vec<Game>, String> {
+    let Some(source) = lib.source() else { return Ok(Vec::new()) };
+    let from_saved = matches!(source, Source::Romm(_)) && !refresh && !lib.has_roms() && lib.saved_roms().is_some();
+    let mut games = source.games(&lib, refresh).await?;
+    // Play on this device counts too: local folders, offline play, or RomM not told yet.
+    for g in &mut games {
+        g.last_played = g.last_played.max(launcher.records.get(&g.id).last_played);
+    }
+    if from_saved {
+        tauri::async_runtime::spawn(async move {
+            let lib = app.state::<Library>();
+            let before = lib.roms.lock().unwrap().iter().map(|r| r.id).collect::<Vec<_>>();
+            if let Ok(now) = lib.fetch_roms().await {
+                if now.iter().map(|r| r.id).collect::<Vec<_>>() != before {
+                    let _ = app.emit("games-changed", ());
+                }
+            }
+        });
+    }
+    Ok(games)
+}
+
+/// Writes JSON next to the file and renames it over, so a crash never leaves half a file.
+/// Best effort: a cache that can't be written only costs a slower start.
+fn save_json<T: Serialize + ?Sized>(path: &Path, value: &T) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(bytes) = serde_json::to_vec(value) {
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(&tmp, path);
+        }
     }
 }
 
@@ -377,7 +591,18 @@ impl Library {
 
 #[cfg(test)]
 mod details_cache_tests {
-    use super::cache_name;
+    use super::{cache_name, save_json};
+
+    #[test]
+    fn saved_lists_read_back_and_leave_no_temp_file() {
+        let dir = std::env::temp_dir().join(format!("romora-save-json-{}", std::process::id()));
+        let file = dir.join("romm-games.json");
+        save_json(&file, &vec![1, 2, 3]);
+        let back: Vec<i32> = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(back, vec![1, 2, 3]);
+        assert!(!file.with_extension("json.tmp").exists());
+        std::fs::remove_dir_all(dir).ok();
+    }
 
     #[test]
     fn ids_become_safe_file_names() {
@@ -395,6 +620,17 @@ pub fn folder_artwork(lib: State<'_, Library>) -> bool {
 #[tauri::command]
 pub fn set_folder_artwork(lib: State<'_, Library>, on: bool) -> Result<(), String> {
     lib.update_config(|c| c.settings.folder_artwork = on)
+}
+
+/// How games open on a computer: fullscreen, borderless or windowed.
+#[tauri::command]
+pub fn window_mode(lib: State<'_, Library>) -> crate::settings::WindowMode {
+    lib.settings().window_mode
+}
+
+#[tauri::command]
+pub fn set_window_mode(lib: State<'_, Library>, mode: crate::settings::WindowMode) -> Result<(), String> {
+    lib.update_config(|c| c.settings.window_mode = mode)
 }
 
 #[derive(Serialize)]
@@ -494,114 +730,6 @@ pub async fn storage_usage(lib: State<'_, Library>) -> Result<Storage, String> {
     .map_err(|e| e.to_string())
 }
 
-// ---------- Downloads ----------
-
-#[derive(Clone, Serialize)]
-struct Progress {
-    id: String,
-    received: u64,
-    total: u64,
-}
-
-#[derive(Clone, Serialize)]
-struct Finished {
-    id: String,
-    /// Null on success.
-    error: Option<String>,
-    cancelled: bool,
-}
-
-/// Starts downloading a game in the background. Progress arrives as `download-progress`
-/// events and the end as one `download-finished` event.
-#[tauri::command]
-pub async fn download_game(app: AppHandle, lib: State<'_, Library>, id: String) -> Result<(), String> {
-    let rom = lib.rom(&id)?;
-    let cancel = Arc::new(AtomicBool::new(false));
-    {
-        let mut active = lib.downloads.lock().unwrap();
-        if active.contains_key(&id) {
-            return Ok(());
-        }
-        active.insert(id.clone(), cancel.clone());
-    }
-    let auth = match lib.romm_auth().await {
-        Ok(a) => a,
-        Err(e) => {
-            lib.downloads.lock().unwrap().remove(&id);
-            return Err(e);
-        }
-    };
-    let target = lib.rom_local_path(&rom);
-    tauri::async_runtime::spawn(async move {
-        let result = fetch_to_file(&app, &auth, &rom, &id, &target, &cancel).await;
-        let lib = app.state::<Library>();
-        lib.downloads.lock().unwrap().remove(&id);
-        let cancelled = cancel.load(Ordering::Relaxed);
-        let error = match result {
-            Err(e) if !cancelled => Some(e),
-            _ => None,
-        };
-        let _ = app.emit("download-finished", Finished { id, error, cancelled });
-    });
-    Ok(())
-}
-
-async fn fetch_to_file(
-    app: &AppHandle,
-    auth: &RommAuth,
-    rom: &Rom,
-    id: &str,
-    target: &Path,
-    cancel: &AtomicBool,
-) -> Result<(), String> {
-    let response = romm::get(auth, &romm::content_path(rom)).await?;
-    let total = response.content_length().unwrap_or(rom.fs_size_bytes);
-    let dir = target.parent().ok_or("bad target path")?;
-    tokio::fs::create_dir_all(dir).await.map_err(|e| e.to_string())?;
-    let part = target.with_extension("part");
-    let mut file = tokio::fs::File::create(&part).await.map_err(|e| e.to_string())?;
-
-    let mut stream = response.bytes_stream();
-    let mut received: u64 = 0;
-    let mut last_emit = Instant::now() - Duration::from_secs(1);
-    let outcome: Result<(), String> = async {
-        while let Some(chunk) = stream.next().await {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("cancelled".into());
-            }
-            let chunk = chunk.map_err(|e| format!("Download interrupted: {e}"))?;
-            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
-            received += chunk.len() as u64;
-            if last_emit.elapsed() >= Duration::from_millis(200) {
-                last_emit = Instant::now();
-                let _ = app.emit("download-progress", Progress { id: id.to_string(), received, total });
-            }
-        }
-        file.flush().await.map_err(|e| e.to_string())?;
-        Ok(())
-    }
-    .await;
-    drop(file);
-    match outcome {
-        Ok(()) => {
-            tokio::fs::rename(&part, target).await.map_err(|e| e.to_string())?;
-            let _ = app.emit("download-progress", Progress { id: id.to_string(), received, total: received });
-            Ok(())
-        }
-        Err(e) => {
-            let _ = tokio::fs::remove_file(&part).await;
-            Err(e)
-        }
-    }
-}
-
-#[tauri::command]
-pub fn cancel_download(lib: State<'_, Library>, id: String) {
-    if let Some(flag) = lib.downloads.lock().unwrap().get(&id) {
-        flag.store(true, Ordering::Relaxed);
-    }
-}
-
 /// Removes the downloaded copy of a RomM game from this device. The game stays on RomM.
 #[tauri::command]
 pub fn delete_local(lib: State<'_, Library>, id: String) -> Result<(), String> {
@@ -616,6 +744,53 @@ pub fn delete_local(lib: State<'_, Library>, id: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn romm_config(access: &str, refresh: &str) -> AppConfig {
+        AppConfig {
+            source: Some(LibrarySource::Romm(RommAuth {
+                url: "https://romm".into(),
+                username: "pau".into(),
+                access_token: access.into(),
+                refresh_token: refresh.into(),
+                access_expires_at: 0,
+            })),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn old_config_tokens_move_to_the_secret_store() {
+        let store = crate::secrets::MemoryStore::default();
+        let mut cfg = romm_config("a", "r");
+        assert!(attach_romm_tokens(&mut cfg, &store), "config.json must be rewritten");
+        let saved: RommTokens = secrets::get_json(&store, ROMM_SOURCE_SECRET).unwrap();
+        assert_eq!((saved.access_token.as_str(), saved.refresh_token.as_str()), ("a", "r"));
+
+        // Next start: config.json has no tokens; they come back from the store.
+        let mut cfg = romm_config("", "");
+        assert!(!attach_romm_tokens(&mut cfg, &store));
+        assert!(matches!(cfg.source, Some(LibrarySource::Romm(ref a)) if a.refresh_token == "r"));
+    }
+
+    #[test]
+    fn saves_only_sign_in_has_its_own_secret() {
+        let store = crate::secrets::MemoryStore::default();
+        let mut cfg = AppConfig {
+            source: Some(LibrarySource::Local { path: "/games".into() }),
+            romm: match romm_config("a2", "r2").source {
+                Some(LibrarySource::Romm(a)) => Some(a),
+                _ => None,
+            },
+            ..Default::default()
+        };
+        assert!(attach_romm_tokens(&mut cfg, &store));
+        assert!(secrets::get_json::<RommTokens>(&store, ROMM_SOURCE_SECRET).is_none());
+        let t = romm_tokens(&mut cfg);
+        assert_eq!(t[0].1, None);
+        assert_eq!(t[1].1.as_ref().map(|t| t.refresh_token.as_str()), Some("r2"));
+        cfg.romm = None;
+        assert_eq!(romm_tokens(&mut cfg)[1].1, None, "signing out clears the saves secret");
+    }
 
     #[test]
     fn sanitize_blocks_traversal() {

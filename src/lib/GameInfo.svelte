@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Details, type Game } from "./api";
-  import { lib } from "./state.svelte";
+  import { lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -19,6 +19,7 @@
     downloading,
     onClose,
     onDownload,
+    onCancelDownload,
     onPlay,
     onDelete,
   }: {
@@ -27,6 +28,7 @@
     downloading: boolean;
     onClose: () => void;
     onDownload: () => void;
+    onCancelDownload: () => void;
     onPlay: () => void;
     onDelete: () => void;
   } = $props();
@@ -128,24 +130,28 @@
     {/if}
 
     <GameAchievements gameId={game.id} />
+  </div>
 
-    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => (choice = id)).catch((e) => (error = String(e)))} />
+  <!-- Under the cover on wide screens, so the main choice sits beside the art. -->
+  <div class="ways">
+    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => ((choice = id), loadSetups())).catch((e) => (error = String(e)))} />
+  </div>
 
-    <div class="actions">
-      {#if downloading}
-        <button class="btn" data-primary disabled>Downloading...</button>
-      {:else if !game.downloaded}
-        <button class="btn primary" data-primary onclick={onDownload}>Download</button>
-      {:else}
-        <button class="btn primary" data-primary disabled={busy} onclick={onPlay}>
-          {thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"}
-        </button>
-        {#if game.deletable}
-          <button class="btn" onclick={onDelete}>Remove from device</button>
-        {/if}
+  <div class="actions">
+    {#if downloading}
+      <button class="btn" data-primary disabled>Downloading…</button>
+      <button class="btn" onclick={onCancelDownload}>Cancel download</button>
+    {:else if !game.downloaded}
+      <button class="btn primary" data-primary onclick={onDownload}>Download</button>
+    {:else}
+      <button class="btn primary" data-primary disabled={busy} onclick={onPlay}>
+        {thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"}
+      </button>
+      {#if game.deletable}
+        <button class="btn" onclick={onDelete}>Remove from device</button>
       {/if}
-      <button class="btn ghost" onclick={onClose}>Close</button>
-    </div>
+    {/if}
+    <button class="btn ghost" onclick={onClose}>Close</button>
   </div>
 </div>
 
@@ -170,22 +176,32 @@
     max-height: calc(100% - 48px);
     overflow-y: auto;
     display: grid;
-    grid-template-columns: 260px 1fr;
-    gap: 28px;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "art body"
+      "ways body"
+      "ways actions";
+    gap: 20px 28px;
     padding: 28px;
     background: var(--surface);
     border-radius: 20px;
     animation: rise 0.2s ease-out;
   }
+  /* Phones: one column. Info first, then ways to play, with Play at the bottom. */
   @media (max-width: 640px) {
     .panel {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-template-areas: "art" "body" "ways" "actions";
+      gap: 16px;
     }
     .art {
       max-width: 180px;
     }
   }
   .art {
+    grid-area: art;
     aspect-ratio: 3 / 4;
     border-radius: var(--radius);
     overflow: hidden;
@@ -201,7 +217,12 @@
     height: 100%;
     object-fit: cover;
   }
+  .ways {
+    grid-area: ways;
+    min-width: 0;
+  }
   .body {
+    grid-area: body;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -276,11 +297,11 @@
     font-weight: 600;
   }
   .actions {
+    grid-area: actions;
+    align-self: end;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: auto;
-    padding-top: 10px;
   }
   .actions .ghost {
     margin-left: auto;

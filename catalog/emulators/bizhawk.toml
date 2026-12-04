@@ -1,0 +1,17 @@
+id = "bizhawk"
+name = "BizHawk"
+kind = "emulator"
+description = "Multi-system emulator with tools for speedrunning and tool-assisted play."
+homepage = "https://github.com/TASEmulators/BizHawk"
+systems = ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "genesis", "sms", "gamegear", "psx", "saturn", "tg16", "atari2600"]
+
+[source]
+github = "TASEmulators/BizHawk"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x64\.tar\.gz$'

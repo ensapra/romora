@@ -125,6 +125,13 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.warning {
+  color: var(--danger);
+  font-size: 0.9rem;
+  border-left: 3px solid var(--danger);
+  padding-left: 10px;
+}
+
 /* Controller in use: make focus obvious from the couch. */
 body.pad :focus {
   outline: 2px solid var(--accent);
@@ -179,4 +186,22 @@ html::-webkit-scrollbar-track {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
   }
+}
+
+/* Section headings everywhere: a small muted label that sits above its content,
+   never inside the card. Counts go in a .count span. */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.section-title .count {
+  color: var(--faint);
 }

@@ -1,0 +1,18 @@
+id = "tip-recomp"
+name = "ReTiP"
+kind = "port"
+method = "recomp"
+description = "A Recompilation of Viva Pinata: Trouble In Paradise"
+homepage = "https://github.com/SolarCookies/TiP-Recomp"
+requires = "Your own copy of Viva Piñata: Trouble in Paradise (Xbox 360)"
+
+[source]
+github = "SolarCookies/TiP-Recomp"
+
+[[games]]
+platform = "xbox360"
+title = "Viva Piñata: Trouble in Paradise"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win-amd64\.zip$'

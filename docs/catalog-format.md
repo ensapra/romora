@@ -1,9 +1,11 @@
 # Catalog format
 
-Romora learns about recomps and emulators from small TOML files in `catalog/`.
-One file describes one recomp or one emulator. Adding a new one is a single pull request.
+Romora learns about ports and emulators from small TOML files in `catalog/`.
+One file describes one port or one emulator. A port is any native version of a console
+game: a static recompilation (N64Recomp, XenonRecomp, …), a port built from a decompilation
+(Ship of Harkinian, sm64coopdx, …) or the game's own code on a runtime written for it. Adding a new one is a single pull request.
 
-- Recomps go in `catalog/recomps/<id>.toml`
+- Ports go in `catalog/ports/<id>.toml`
 - Emulators go in `catalog/emulators/<id>.toml`
 
 The file name (without `.toml`) must match `id`.
@@ -14,10 +16,11 @@ The file name (without `.toml`) must match `id`.
 | --- | --- | --- |
 | `id` | yes | Lowercase, dash-separated, unique. Example: `zelda64recomp` |
 | `name` | yes | Display name |
-| `kind` | yes | `recomp` or `emulator` |
-| `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a recomp and the console names of an emulator are searchable already |
+| `kind` | yes | `port` or `emulator` (older files say `recomp`, read as `port`) |
+| `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a port and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
 | `homepage` | no | Project page |
+| `art` | no | Ports: a picture in the port's own repository (path inside `source.github`, e.g. `icons/512.png`; png, jpg, webp or svg), such as its app icon. Shown on its Store tile when the player's library has no cover for the game. Fetched when shown, never bundled |
 | `license` | no | SPDX id of the project's license |
 
 ## `[source]`: where Romora downloads it from
@@ -41,8 +44,9 @@ pins versions.
 | `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
 | `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters) |
-| `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. Emulators get `["{rom}"]` when left out, recomps get none |
-| `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for recomps that look for it there |
+| `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. On computers they may also use the `[setup]` placeholders below except `{config_dir}`, e.g. `{bios.<id>}` for an emulator told where its BIOS is on the command line (ares). Emulators get `["{rom}"]` when left out, ports get none |
+| `window` | no | Computers: arguments for the player's game window setting, put before `args`. A table with `fullscreen`, `borderless` and `windowed` lists, e.g. `window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }`. `borderless` uses `fullscreen`'s when left out (most emulators' fullscreen is a borderless window already); a mode left out adds nothing. See [Game window](#game-window) |
+| `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for ports that look for it there |
 | `[builds.android]` | android only | How to hand a game to the emulator app, see below |
 
 ### `[builds.android]`: starting an Android emulator app
@@ -61,7 +65,8 @@ Romora's own folders. `{rom}` is the plain path, for apps that can read shared s
 themselves. Romora starts the app with a fresh task each time, so it opens the game rather
 than its last screen.
 
-Run `node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
+Run `node scripts/release-assets.mjs owner/repo` to list a release's files, and
+`node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
 pull request. The same check runs on every pull request that touches `catalog/` and every week.
 
 ## `[[saves]]`: where game saves live (optional)
@@ -78,10 +83,13 @@ are moved; save states are not.
 
 ## `[[bios]]`: BIOS and firmware files (optional)
 
-Files an emulator needs for a console. Romora keeps them in `<emulators>/bios/<console>`.
-Before a game starts it checks that every required entry has a file there; if not, it
-downloads matching files from the player's RomM server (Firmware, checked against RomM's
-SHA-1), and failing that tells the player what is missing with a button that opens the folder.
+BIOS, firmware and key files an emulator needs for a console. Romora keeps them in the BIOS
+folder (`<BIOS folder>/<console>`, chosen in the welcome flow and Settings). When the BIOS
+source is RomM, before a game every firmware file RomM has for the console that is not in the
+folder yet is downloaded there (checked against RomM's SHA-1). Then every required entry must
+have a file, or the game stops on the blue setup step with a dialog saying what is missing.
+A RomM sign-in from before Romora asked for the `firmware.read` scope is detected and the
+dialog asks the player to sign in again.
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -91,6 +99,7 @@ SHA-1), and failing that tells the player what is missing with a button that ope
 | `id` | no | Lets `[setup]` values use the file's path as `{bios.<id>}` |
 | `optional` | no | `true` when games start without it. Default `false` |
 | `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
+| `place` | no | Table of platform id (or `*`) → where the emulator wants the file, for emulators that cannot be pointed at the BIOS folder (keys files). Romora copies it there before each game. A path ending in `/` keeps the file's name. Must start with a folder placeholder |
 
 ## `[setup]`: emulator auto-setup (optional)
 
@@ -100,11 +109,13 @@ without the player opening its menus. Supporting a new emulator is only this tab
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `format` | yes | `ini` or `toml` |
-| `config` | yes | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out are not set up |
-| `portable` | no | Empty files created next to the program (e.g. `portable.txt`) to turn on portable mode, when the config path starts with `{program_dir}` |
+| `format` | with `config` | `ini`, `toml` or `json`. JSON files keep every key Romora does not set, in their order |
+| `only_existing` | no | `true`: only edit the config file once the program has made it, never create it. For programs that would treat a file without their own version keys as an old one (libultraship ports) |
+| `config` | no | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out get no config written |
+| `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
+| `window` | no | Values for the player's game window setting, written before every game like `always`: `[setup.window.fullscreen]`, `[setup.window.borderless]`, `[setup.window.windowed]`. `borderless` uses `fullscreen`'s when left out. See [Game window](#game-window) |
 
 `always` and `defaults` are nested tables: for INI files the table name is the section
 (`[setup.always.BIOS]`, `[setup.defaults."ports.qt"]`), for TOML files the full table path
@@ -117,10 +128,47 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
 | `{rom}`, `{rom_dir}` | The ROM and its folder |
 | `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
+| `{home}`, `{app_data}`, `{local_app_data}` | Config paths only: the player's own folders, home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`, for ports that keep their settings there. The config is skipped when the system lacks the folder, or when a `portable.txt` beside the program means it reads its own folder instead |
 | `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
 
 Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values
 (`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
+
+### Game window
+
+On computers the player picks Fullscreen, Borderless window or Windowed in Settings (it is
+hidden on Android). Romora asks for it with the `window` arguments of each `[[builds]]` entry and
+`[setup.window]` values; an entry with neither starts the way it always does. Prefer a command-line option
+when the program has one, and add a config value only for what it would otherwise remember
+from last time (mGBA's `fullscreen`). Check options against the project's own source.
+
+| Entry | Fullscreen | Borderless | Windowed |
+| --- | --- | --- | --- |
+| ares | `--fullscreen` | `--pseudofullscreen` | nothing added (ares does not remember fullscreen) |
+| Azahar | `--fullscreen` | as fullscreen | `--windowed` |
+| Cemu | `-f` | as fullscreen | `--fullscreen=false` (Cemu remembers fullscreen otherwise) |
+| DuckStation, PCSX2 | `-fullscreen` | as fullscreen | `-nofullscreen` |
+| melonDS, Vita3K | `--fullscreen` | as fullscreen | nothing added (neither remembers fullscreen) |
+| mGBA | `-f` | as fullscreen | config `fullscreen = 0` |
+| PPSSPP | `--fullscreen` | as fullscreen | `--windowed` |
+| RPCS3 | `--fullscreen` | as fullscreen | nothing added (unless "Start games in fullscreen mode" is on in RPCS3) |
+| shadPS4 | `--fullscreen true` | as fullscreen | `--fullscreen false` |
+| xemu | config, exclusive (replaces a choice made inside xemu) | config, not exclusive | config |
+| Xenia Canary | `--fullscreen=true` | as fullscreen | `--fullscreen=false` |
+
+Ports keep the window mode in their own settings file, so `[setup.window]` writes just that
+key and leaves the rest of the file alone:
+
+| Ports | File | Key |
+| --- | --- | --- |
+| N64Recomp ports (Zelda 64, Banjo, Goemon 64, Mario Kart 64, Blast Corps, Conker, DK64, Harvest Moon 64, Rush 2, Snowboard Kids 2, Star Fox 64, Wave Race 64) | `graphics.json` in `%LOCALAPPDATA%\<Program>` or `~/.config/<Program>` | `wm_option` = `Fullscreen` or `Windowed` |
+| libultraship ports (Ship of Harkinian, 2 Ship 2 Harkinian, Starship, SpaghettiKart, PaperBoat), Windows | their `.json` next to the program, once they have made it | `Window.Fullscreen.Enabled`, and `SdlWindowedFullscreen` (borderless) in `CVars` |
+| Unleashed Recompiled | `%APPDATA%\UnleashedRecomp\config.toml` | `[Video] Fullscreen` |
+
+Not supported yet, so they start as they always do: Flycast, Snes9x (it remembers
+fullscreen in its own file, so a flag alone would stick), libultraship ports on Linux, ports
+in portable mode (a `portable.txt` the player added), and every other port until its
+settings file has been checked.
 
 Example (DuckStation, shortened):
 
@@ -146,9 +194,19 @@ StartFullscreen = true
 Find the keys in the emulator's source or in a config file it wrote, never by guessing:
 a wrong key is silently ignored by most emulators.
 
-## Recomp-only fields: `[[games]]`
+## Port-only fields
 
-Each recomp lists the game (or games) it is a port of. Romora uses this to show the recomp
+| Field | Required | Description |
+| --- | --- | --- |
+| `method` | yes | How it was made: `recomp` (static recompilation), `decomp` (built from a decompilation) or `runtime` (the game's own code on a runtime written for it) |
+| `requires` | no | What the player supplies, e.g. `Your own US N64 ROM (.z64)`. Shown before install |
+
+Ports only link to the project's own GitHub releases. Never add a port whose download
+contains game data (assets, music, textures) or a closed-source tool.
+
+### `[[games]]`
+
+Each port lists the game (or games) it is a port of. Romora uses this to show the port
 on that game's page next to the emulators that can run it, and to pick the player's ROM
 to set it up.
 
@@ -166,7 +224,7 @@ to set it up.
 
 ## Example
 
-See [`catalog/recomps/zelda64recomp.toml`](../catalog/recomps/zelda64recomp.toml) and
+See [`catalog/ports/zelda64recomp.toml`](../catalog/ports/zelda64recomp.toml) and
 [`catalog/emulators/rpcs3.toml`](../catalog/emulators/rpcs3.toml) (one repo per platform).
 
 ### `[setup.achievements]`: RetroAchievements sign-in (optional)
@@ -196,3 +254,15 @@ Username = "{ra.user}"
 Token = "{ra.token}"
 LoginTimestamp = "{ra.login_time}"
 ```
+## Finding new ports
+
+Every Monday `.github/workflows/discover-ports.yml` runs `scripts/discover-ports.mjs`. It reads
+the [Recompiled games list](https://github.com/wangxiaoxiang5599/recompiled-games-list)
+(CC BY 4.0; entries marked Working with a GitHub repo) and GitHub topics, drafts an entry for
+every port with a Windows or Linux download that the catalog does not have, and opens one pull
+request (branch `catalog/discovered-ports`) to review. Check each draft's game title, console
+and `requires` before merging. To turn a port down, delete its file from that branch and add
+its `owner/repo` to `catalog/discovery-ignore.txt`; closing the pull request unmerged turns
+down every port in it. If Actions may not open pull requests in the repository, the job opens
+an issue with the same list instead (Settings › Actions › General › "Allow GitHub Actions to
+create and approve pull requests" lets it open the pull request).

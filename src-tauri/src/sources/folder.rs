@@ -234,6 +234,7 @@ impl FolderSource {
             has_cover,
             downloaded: true,
             deletable: false,
+            last_played: None,
         }
     }
 }
@@ -428,6 +429,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            rom_user: None,
         }
     }
 

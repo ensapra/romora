@@ -24,10 +24,7 @@ pub fn now() -> i64 {
 }
 
 pub fn http() -> Client {
-    Client::builder()
-        .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .expect("HTTP client builds")
+    crate::http::client()
 }
 
 /// `https://host/` from whatever the user typed: adds a scheme and drops a trailing `/api`.
@@ -36,7 +33,7 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
     if s.is_empty() {
         return Err("Enter your RomM address".into());
     }
-    if !s.starts_with("http://") && !s.starts_with("https://") {
+    if !has_scheme(&s) {
         s = format!("https://{s}");
     }
     if let Some(stripped) = s.strip_suffix("/api") {
@@ -53,36 +50,59 @@ pub fn normalize_url(input: &str) -> Result<String, String> {
 pub struct ServerInfo {
     pub url: String,
     pub version: Option<String>,
+    /// The connection is plain http: the UI warns before the password is sent.
+    pub insecure: bool,
 }
 
-/// Checks that `url` answers like a RomM server. Tries https first, then http, when no scheme was typed.
+/// Checks that `url` answers like a RomM server.
+///
+/// Without a scheme only https is used, so a password is never sent unencrypted unless the
+/// player typed `http://` themselves. When https fails but plain http answers, the error says
+/// so, and the player can choose to type `http://`.
 pub async fn probe(input: &str) -> Result<ServerInfo, String> {
-    let primary = normalize_url(input)?;
-    let mut candidates = vec![primary.clone()];
-    if !input.trim().starts_with("http") {
-        candidates.push(primary.replacen("https://", "http://", 1));
-    }
+    let url = normalize_url(input)?;
     let client = http();
-    let mut last_err = String::new();
-    for url in candidates {
-        match client.get(format!("{url}/api/heartbeat")).send().await {
-            Ok(r) if r.status().is_success() => {
-                let body: serde_json::Value = r.json().await.unwrap_or_default();
-                let version = body
-                    .pointer("/SYSTEM/VERSION")
-                    .and_then(|v| v.as_str())
-                    .map(str::to_string);
-                if body.get("SYSTEM").is_none() {
-                    last_err = format!("{url} answered, but it does not look like RomM");
-                    continue;
-                }
-                return Ok(ServerInfo { url, version });
+    match heartbeat(&client, &url).await {
+        Ok(info) => Ok(info),
+        Err(e) if !has_scheme(input) => {
+            let plain = url.replacen("https://", "http://", 1);
+            if heartbeat(&client, &plain).await.is_ok() {
+                Err(format!(
+                    "{url} has no secure connection, but {plain} answers. Type the address with http:// \
+                     to connect anyway. Your password will then travel unencrypted, so only do this on \
+                     a network you trust."
+                ))
+            } else {
+                Err(e)
             }
-            Ok(r) => last_err = format!("{url} answered with {}", r.status()),
-            Err(e) => last_err = format!("Could not reach {url}: {}", short_error(&e)),
         }
+        Err(e) => Err(e),
     }
-    Err(last_err)
+}
+
+fn has_scheme(input: &str) -> bool {
+    let t = input.trim().to_ascii_lowercase();
+    t.starts_with("http://") || t.starts_with("https://")
+}
+
+/// True when talking to `url` sends everything, passwords included, unencrypted.
+pub fn is_insecure(url: &str) -> bool {
+    url.trim().to_ascii_lowercase().starts_with("http://")
+}
+
+async fn heartbeat(client: &Client, url: &str) -> Result<ServerInfo, String> {
+    match client.get(format!("{url}/api/heartbeat")).send().await {
+        Ok(r) if r.status().is_success() => {
+            let body: serde_json::Value = r.json().await.unwrap_or_default();
+            if body.get("SYSTEM").is_none() {
+                return Err(format!("{url} answered, but it does not look like RomM"));
+            }
+            let version = body.pointer("/SYSTEM/VERSION").and_then(|v| v.as_str()).map(str::to_string);
+            Ok(ServerInfo { insecure: is_insecure(url), url: url.to_string(), version })
+        }
+        Ok(r) => Err(format!("{url} answered with {}", r.status())),
+        Err(e) => Err(format!("Could not reach {url}: {}", short_error(&e))),
+    }
 }
 
 fn short_error(e: &reqwest::Error) -> String {
@@ -173,6 +193,15 @@ pub struct Rom {
     /// RetroAchievements game id, when RomM matched the game there (RomM 4.0 and later).
     #[serde(default)]
     pub ra_id: Option<i64>,
+    /// The signed-in player's own data for this ROM (last played), when RomM sends it.
+    #[serde(default)]
+    pub rom_user: Option<RomUser>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RomUser {
+    #[serde(default)]
+    pub last_played: Option<String>,
 }
 
 impl Rom {
@@ -239,11 +268,13 @@ fn url_escape(s: &str) -> String {
     out
 }
 
-/// A BIOS or firmware file stored on the server for a platform.
+/// A BIOS, firmware or key file stored on the server for a platform.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Firmware {
     pub id: i64,
     pub file_name: String,
+    #[serde(default)]
+    pub file_size_bytes: u64,
     /// Lowercase hex, when RomM has hashed the file.
     #[serde(default)]
     pub sha1_hash: Option<String>,
@@ -259,20 +290,68 @@ struct Platform {
     fs_slug: Option<String>,
 }
 
+/// Why firmware could not be read from the server.
+#[derive(Debug, PartialEq)]
+pub enum FirmwareError {
+    /// This sign-in may not read firmware (signed in before Romora asked for it). Signing in
+    /// again fixes it.
+    NotAllowed,
+    Failed(String),
+}
+
+/// The permissions (`scopes`) a RomM access token carries, read from its JWT payload.
+/// None when the token is not a readable JWT.
+pub fn token_scopes(access_token: &str) -> Option<Vec<String>> {
+    use base64::Engine;
+    let payload = access_token.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?;
+    let claims: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let scopes = claims.get("scopes")?;
+    Some(match scopes {
+        serde_json::Value::String(s) => s.split_whitespace().map(str::to_string).collect(),
+        serde_json::Value::Array(a) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        _ => return None,
+    })
+}
+
+/// Whether this sign-in may read firmware. Tokens Romora cannot read are given the benefit
+/// of the doubt; the server has the last word.
+pub fn can_read_firmware(auth: &RommAuth) -> bool {
+    token_scopes(&auth.access_token).is_none_or(|s| s.iter().any(|x| x == "firmware.read"))
+}
+
+async fn get_firmware(auth: &RommAuth, path: &str) -> Result<Response, FirmwareError> {
+    let r = http()
+        .get(format!("{}{}", auth.url, path))
+        .bearer_auth(&auth.access_token)
+        .send()
+        .await
+        .map_err(|e| FirmwareError::Failed(short_error(&e)))?;
+    match r.status() {
+        s if s.is_success() => Ok(r),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(FirmwareError::NotAllowed),
+        s => Err(FirmwareError::Failed(format!("RomM answered {s} for {path}"))),
+    }
+}
+
 /// Firmware files the server has for the platform with this slug.
-pub async fn list_firmware(auth: &RommAuth, platform_slug: &str) -> Result<Vec<Firmware>, String> {
-    let platforms: Vec<Platform> = get(auth, "/api/platforms").await?.json().await.map_err(|e| e.to_string())?;
+pub async fn list_firmware(auth: &RommAuth, platform_slug: &str) -> Result<Vec<Firmware>, FirmwareError> {
+    if !can_read_firmware(auth) {
+        return Err(FirmwareError::NotAllowed);
+    }
+    let failed = |e: reqwest::Error| FirmwareError::Failed(e.to_string());
+    let platforms: Vec<Platform> = get_firmware(auth, "/api/platforms").await?.json().await.map_err(failed)?;
     let Some(p) = platforms.iter().find(|p| p.slug == platform_slug || p.fs_slug.as_deref() == Some(platform_slug)) else {
         return Ok(Vec::new());
     };
-    let all: Vec<Firmware> = get(auth, &format!("/api/firmware?platform_id={}", p.id)).await?.json().await.map_err(|e| e.to_string())?;
+    let all: Vec<Firmware> = get_firmware(auth, &format!("/api/firmware?platform_id={}", p.id)).await?.json().await.map_err(failed)?;
     Ok(all.into_iter().filter(|f| !f.missing_from_fs).collect())
 }
 
 /// Downloads one firmware file. Small (a few MB at most), so it is read into memory.
-pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>, String> {
+pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>, FirmwareError> {
     let path = format!("/api/firmware/{}/content/{}", f.id, url_escape(&f.file_name));
-    let bytes = get(auth, &path).await?.bytes().await.map_err(|e| e.to_string())?;
+    let bytes = get_firmware(auth, &path).await?.bytes().await.map_err(|e| FirmwareError::Failed(e.to_string()))?;
     Ok(bytes.to_vec())
 }
 
@@ -491,10 +570,31 @@ mod tests {
     }
 
     #[test]
+    fn only_typed_http_is_insecure() {
+        assert!(has_scheme("HTTP://10.0.0.2"));
+        assert!(!has_scheme("10.0.0.2:8080"));
+        assert!(is_insecure(&normalize_url("http://10.0.0.2").unwrap()));
+        assert!(!is_insecure(&normalize_url("10.0.0.2:8080").unwrap()));
+    }
+
+    #[test]
     fn normalizes_urls() {
         assert_eq!(normalize_url("romm.local:8080/").unwrap(), "https://romm.local:8080");
         assert_eq!(normalize_url("http://10.0.0.2/api").unwrap(), "http://10.0.0.2");
         assert!(normalize_url("  ").is_err());
+    }
+
+    #[test]
+    fn reads_scopes_from_the_token() {
+        use base64::Engine;
+        let enc = |json: &str| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json);
+        let token = format!("{}.{}.sig", enc(r#"{"alg":"HS256"}"#), enc(r#"{"sub":"pau","scopes":"roms.read firmware.read"}"#));
+        assert_eq!(token_scopes(&token).unwrap(), ["roms.read", "firmware.read"]);
+        let old = format!("x.{}.sig", enc(r#"{"scopes":"roms.read assets.read"}"#));
+        let auth = |t: &str| RommAuth { url: "u".into(), username: "p".into(), access_token: t.into(), refresh_token: String::new(), access_expires_at: 0 };
+        assert!(can_read_firmware(&auth(&token)));
+        assert!(!can_read_firmware(&auth(&old)));
+        assert!(can_read_firmware(&auth("not-a-jwt")));
     }
 
     #[test]
@@ -511,6 +611,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            rom_user: None,
         };
         assert_eq!(content_path(&rom), "/api/roms/7/content/Zelda%20%28USA%29%20%5B%21%5D.z64");
     }
@@ -523,5 +624,16 @@ mod tests {
         let page: Page = serde_json::from_str(json).unwrap();
         assert_eq!(page.items[0].name.as_deref(), Some("Doom"));
         assert_eq!(page.total, Some(1));
+        assert!(page.items[0].rom_user.is_none());
+    }
+
+    #[test]
+    fn reads_last_played_from_the_list() {
+        let json = r#"{"items":[{"id":2,"fs_name":"a.sfc","platform_slug":"snes",
+            "rom_user":{"last_played":"2026-11-30T18:04:05","is_main_sibling":true}}]}"#;
+        let page: Page = serde_json::from_str(json).unwrap();
+        let when = page.items[0].rom_user.as_ref().and_then(|u| u.last_played.as_deref());
+        assert_eq!(when, Some("2026-11-30T18:04:05"));
+        assert!(when.and_then(parse_time).is_some());
     }
 }

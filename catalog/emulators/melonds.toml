@@ -11,10 +11,12 @@ github = "melonDS-emu/melonDS"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^melonDS-[\d.]+-windows-x86_64\.zip$'
+window = { fullscreen = ["--fullscreen"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^melonDS-[\d.]+-appimage-x86_64\.zip$'
+window = { fullscreen = ["--fullscreen"] }
 
 # Battery saves are written next to the ROM.
 [[saves]]

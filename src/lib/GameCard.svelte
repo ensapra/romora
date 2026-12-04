@@ -9,17 +9,24 @@
     stage,
     onDownload,
     onOpen,
-    onCancel,
+    paused = false,
+    onToggle,
     onDelete,
     onInfo,
+    tag = null,
   }: {
     game: Game;
+    /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
+    tag?: "Port" | "Emu" | null;
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
     /** Click on a game that is here: plays it when it is set up, else shows its options. */
     onOpen: (cover: string | null) => void;
-    onCancel: () => void;
+    /** Its download is paused (shown on hover as Resume). */
+    paused?: boolean;
+    /** Pauses the download, or resumes a paused one. Cancelling lives in the Downloads tab. */
+    onToggle: () => void;
     onDelete: () => void;
     onInfo: (cover: string | null) => void;
   } = $props();
@@ -29,8 +36,62 @@
   let confirmDelete = $state(false);
 
   const downloading = $derived(stage !== null);
-  /** The cover fills in colour one channel per step, bottom to top: red, green, blue. */
-  const fill = (v: number) => `inset(${(100 - v * 100).toFixed(2)}% 0 0 0)`;
+
+  // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
+  // rising: each level eases towards its target and its surface is a moving wave.
+  let shown = $state({ r: 0, g: 0, b: 0 });
+  let phase = $state(0);
+  $effect(() => {
+    if (!stage) {
+      shown = { r: 0, g: 0, b: 0 };
+      return;
+    }
+    let frame = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const k = 1 - Math.exp(-dt / 220);
+      const s = stage;
+      if (s) {
+        shown = {
+          r: shown.r + (s.red - shown.r) * k,
+          g: shown.g + (s.green - shown.g) * k,
+          b: shown.b + (s.blue - shown.b) * k,
+        };
+      }
+      phase = (phase + dt / 520) % (Math.PI * 2);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  });
+
+  /**
+   * A clip path filled to `v` (0..1) with a wavy top. The waterline travels from one wave height
+   * below the card (empty) to one wave height above it (full), so the whole wave stays visible
+   * as it rises and only leaves the card at 100%, instead of being cut off by the top edge.
+   */
+  function liquid(v: number, offset: number) {
+    if (v <= 0.001) return "inset(100% 0 0 0)";
+    if (v >= 0.999) return "inset(0 0 0 0)";
+    const amp = 5;
+    const top = (1 - v) * 100;
+    const lift = (1 - v) * 2 * amp - amp; // +amp when empty, -amp when full
+    const pts: string[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const x = (i / 16) * 100;
+      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
+    }
+    return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
+  }
+
+  const ringColour = ["#ff5a5a", "#3ddc84", "#4d8dff"];
+  const R = 26;
+  const C = 2 * Math.PI * R;
+  /** How far the ring is round: the current step's progress (setup has no %, so its fill). */
+  const ring = $derived(stage ? (stage.pct ?? stage.blue) : 0);
 
   // Load covers only when the card scrolls into view.
   // The controller's options button (Triangle, Y, X) opens the info panel.
@@ -54,7 +115,7 @@
 
   function primary() {
     if (stage?.problem) onOpen(cover);
-    else if (downloading) onCancel();
+    else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
   }
@@ -71,7 +132,7 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={stage?.problem ? "See which BIOS is missing" : downloading ? "Cancel download" : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
+    title={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
     {#snippet picture(cls = "")}
       {#if cover}
@@ -84,28 +145,30 @@
     {#if stage}
       <span class="channels" class:done={stage.blue >= 1}>
         <span class="ghost">{@render picture()}</span>
-        <span class="ch r" style:clip-path={fill(stage.red)}>{@render picture()}</span>
-        <span class="ch g" style:clip-path={fill(stage.green)}>{@render picture()}</span>
-        <span class="ch b" style:clip-path={fill(stage.blue)}>{@render picture()}</span>
+        <span class="ch r" style:clip-path={liquid(shown.r, 0)}>{@render picture()}</span>
+        <span class="ch g" style:clip-path={liquid(shown.g, 2.1)}>{@render picture()}</span>
+        <span class="ch b" style:clip-path={liquid(shown.b, 4.2)}>{@render picture()}</span>
       </span>
-      <span class="steps" class:problem={stage.problem}>
-        <span class="dots">
-          {#each [0, 1, 2] as i (i)}
-            <span class="dot d{i}" class:on={stage.step >= i}></span>
-          {/each}
+      {#if !stage.problem}
+        <span class="ringwrap">
+          <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
+            <circle cx="32" cy="32" r={R} class="track" />
+            <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - ring)} />
+          </svg>
+          <span class="pct">{stage.pct !== null ? `${Math.floor(stage.pct * 100)}%` : `${stage.step + 1}/3`}</span>
         </span>
-        <span class="label">
-          <span class="of">{stage.step + 1}/3</span>
-          {stage.label}{stage.pct !== null ? ` · ${Math.floor(stage.pct * 100)}%` : ""}
-        </span>
-      </span>
+      {/if}
       {#if stage.problem}
+        <!-- The ring and the fill show progress; only a problem needs words. -->
+        <span class="steps problem"><span class="label">{stage.label}</span></span>
         <span class="fix">What's missing?</span>
       {:else}
-        <span class="cancel">Cancel</span>
+        <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
     {:else}
       {@render picture()}
+      <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
+      {#if tag}<span class="tag" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
     {/if}
 
     {#if downloading}
@@ -230,7 +293,39 @@
   }
   .ch {
     mix-blend-mode: screen;
-    transition: clip-path 0.35s ease-out;
+  }
+  .ringwrap {
+    position: absolute;
+    inset: 0 0 34px 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .ring {
+    grid-area: 1 / 1;
+    width: 64px;
+    height: 64px;
+    transform: rotate(-90deg);
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+  }
+  .ring circle {
+    fill: none;
+    stroke-width: 5;
+  }
+  .track {
+    stroke: rgba(14, 16, 21, 0.55);
+  }
+  .bar {
+    stroke: var(--ring);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.25s linear, stroke 0.4s;
+  }
+  .pct {
+    grid-area: 1 / 1;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: #fff;
+    text-shadow: 0 1px 6px #000;
   }
   .ch.r { filter: url(#romora-only-r); }
   .ch.g { filter: url(#romora-only-g); }
@@ -246,7 +341,6 @@
     bottom: 8px;
     display: flex;
     align-items: center;
-    gap: 8px;
     padding: 6px 10px;
     border-radius: 999px;
     background: rgba(14, 16, 21, 0.72);
@@ -256,27 +350,8 @@
     font-weight: 600;
     min-width: 0;
   }
-  .dots {
-    display: flex;
-    gap: 4px;
-    flex: none;
-  }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgba(236, 238, 242, 0.22);
-    transition: background 0.3s, transform 0.3s;
-  }
-  .dot.on.d0 { background: #ff5a5a; }
-  .dot.on.d1 { background: #3ddc84; }
-  .dot.on.d2 { background: #4d8dff; }
   .steps.problem {
     background: color-mix(in srgb, var(--danger) 82%, #000);
-  }
-  .of {
-    opacity: 0.6;
-    margin-right: 4px;
   }
   .fix {
     position: absolute;
@@ -288,6 +363,25 @@
     color: #eceef2;
     font-size: 0.72rem;
     font-weight: 600;
+  }
+  /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
+  .tag {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    backdrop-filter: blur(8px);
+    color: #eceef2;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .tag.port {
+    color: var(--accent);
   }
   .label {
     white-space: nowrap;
@@ -353,6 +447,9 @@
   .platform {
     font-size: 0.8rem;
     color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mini {
     border: 0;
@@ -371,6 +468,16 @@
   .card:hover .mini.icon,
   .mini.icon:focus-visible {
     opacity: 1;
+  }
+  /* Touch screens never hover, so the hidden icons would only eat the name's room on a
+     narrow card. Keep them out of the layout until a controller focuses one. */
+  @media (hover: none) {
+    .mini.icon:not(:focus-visible) {
+      width: 0;
+      padding: 0;
+      margin-left: -6px;
+      overflow: hidden;
+    }
   }
   .mini.icon svg {
     width: 18px;

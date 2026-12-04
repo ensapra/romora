@@ -1,0 +1,32 @@
+id = "jak-project"
+name = "OpenGOAL"
+kind = "port"
+method = "decomp"
+description = "Reviving the language that brought us the Jak & Daxter Series"
+homepage = "https://github.com/open-goal/jak-project"
+art = "docs/img/logo-text-colored-new.png"
+license = "ISC"
+requires = "Your own disc image (ISO) of Jak and Daxter, Jak II or Jak 3 (PS2)"
+
+[source]
+github = "open-goal/jak-project"
+
+[[games]]
+platform = "ps2"
+title = "Jak and Daxter: The Precursor Legacy"
+
+[[games]]
+platform = "ps2"
+title = "Jak II"
+
+[[games]]
+platform = "ps2"
+title = "Jak 3"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^opengoal-windows-v\d+\.\d+\.\d+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^opengoal-linux-v\d+\.\d+\.\d+\.tar\.gz$'

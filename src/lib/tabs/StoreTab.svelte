@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
   import RecompArt from "../RecompArt.svelte";
-  import { kindLabel, portLabel, portType } from "../ports";
+  import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
   import { api, type StoreItem } from "../api";
@@ -12,11 +12,10 @@
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
-  let kind = $state<"all" | "recomp" | "emulator">("all");
+  let kind = $state<"all" | "port" | "emulator">("all");
   let console_ = $state("all");
   /** Open sheet: a console id, or a ported game key. */
   let sheet = $state<string | null>(null);
-  let confirmRemove = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
 
   const name = consoleName;
@@ -42,11 +41,8 @@
       .map((s) => ({ id: s, list: emulators.filter((e) => e.systems.includes(s)) })),
   );
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
-  /** Ribbon text: the port type when all of a game's ports share one, else "Port". */
-  const ribbon = (list: StoreItem[]) => {
-    const types = new Set(list.map(portType));
-    return types.size === 1 ? portLabel[[...types][0]] : "Port";
-  };
+  /** Every port is just a "Port" on its tile; how it was made is in its description. */
+  const ribbon = (_list: StoreItem[]) => "Port";
 
   /** Each game with every port of it. */
   const byGame = $derived.by(() => {
@@ -108,7 +104,7 @@
 
 <div class="filters">
   <div class="filter" role="radiogroup" aria-label="Show">
-    {#each [["all", "All"], ["recomp", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
+    {#each [["all", "All"], ["port", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
       <button role="radio" aria-checked={kind === id} class:on={kind === id} onclick={() => setKind(id as typeof kind)}>{label}</button>
     {/each}
   </div>
@@ -129,7 +125,7 @@
       <span class="kind">{kindLabel(i)}</span>
     </div>
     <h3>{i.name}</h3>
-    <p class="desc">{i.description ?? ""}</p>
+    <p class="desc">{i.description ?? ""}{#if i.kind !== "emulator"}{" "}<span class="how">{howMade[portType(i)]}</span>{/if}</p>
     <p class="for muted">{forLine(i)}</p>
     <div class="foot">
       {#if p !== undefined}
@@ -137,11 +133,14 @@
         <span class="muted small">{Math.round(p * 100)}%</span>
       {:else if app}
         <span class="ok">Installed · {app.version}</span>
-        {#if confirmRemove === i.id}
-          <button class="btn small danger" onclick={() => ((confirmRemove = null), uninstallApp(i.id))}>Remove</button>
-        {:else}
-          <button class="btn small ghost" onclick={() => (confirmRemove = i.id)}>Remove</button>
-        {/if}
+        <button
+          class="btn small ghost"
+          class:removing={lib.removing[i.id]}
+          disabled={lib.removing[i.id]}
+          onclick={() => uninstallApp(i.id, i.name)}
+        >
+          {#if lib.removing[i.id]}<span class="spin" aria-hidden="true"></span>Removing…{:else}Remove{/if}
+        </button>
       {:else}
         <span class="muted small">{sizes[i.id] ?? ""}</span>
         <button class="btn small primary" onclick={() => installApp(i.id, i.name)}>Install</button>
@@ -151,12 +150,12 @@
 {/snippet}
 
 {#if kind !== "emulator" && byGame.length}
-  {#if kind === "all"}<h2 class="section">Ports <span>{byGame.length} games</span></h2>{/if}
+  {#if kind === "all"}<h2 class="section section-title">Ports <span class="count">{byGame.length} games</span></h2>{/if}
   <div class="consoles" style="--per-row: {prefs.perRow}">
     {#each byGame as g (g.key)}
       {@const count = g.list.filter((r) => installed.has(r.id)).length}
       <button class="console" class:off={count === 0} data-card data-id={g.key} onclick={() => openSheet(g.key)}>
-        <span class="art"><RecompArt title={g.title} console={name(g.platform)} label={ribbon(g.list)} /></span>
+        <span class="art"><RecompArt title={g.title} platform={g.platform} console={name(g.platform)} label={ribbon(g.list)} /></span>
         <span class="cname">{g.title}</span>
         <span class="muted small">
           {count ? `${count} installed` : "None installed"} · {g.list.length} port{g.list.length === 1 ? "" : "s"}
@@ -166,8 +165,8 @@
   </div>
 {/if}
 
-{#if kind !== "recomp" && byConsole.length}
-  {#if kind === "all"}<h2 class="section">Emulators <span>{byConsole.length} consoles</span></h2>{/if}
+{#if kind !== "port" && byConsole.length}
+  {#if kind === "all"}<h2 class="section section-title">Emulators <span class="count">{byConsole.length} consoles</span></h2>{/if}
   <div class="consoles" style="--per-row: {prefs.perRow}">
     {#each byConsole as c (c.id)}
       {@const count = c.list.filter((e) => installed.has(e.id)).length}
@@ -201,7 +200,7 @@
   <div class="scrim" onclick={closeSheet} role="presentation"></div>
   <div class="sheet" role="dialog" aria-label="Ports of {shownGame.title}" data-nav-scope>
     <header>
-      <span class="sheet-art"><RecompArt title={shownGame.title} console={name(shownGame.platform)} label={ribbon(shownGame.list)} /></span>
+      <span class="sheet-art"><RecompArt title={shownGame.title} platform={shownGame.platform} console={name(shownGame.platform)} label={ribbon(shownGame.list)} /></span>
       <div>
         <h2>{shownGame.title}</h2>
         <p class="muted small">
@@ -256,15 +255,6 @@
   }
   .section {
     margin: 8px 0 14px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .section span {
-    margin-left: 6px;
-    color: var(--faint);
   }
   .consoles + .section {
     margin-top: 34px;
@@ -291,6 +281,7 @@
     min-width: 0;
   }
   .console .art {
+    position: relative;
     aspect-ratio: 4 / 3;
     border-radius: var(--radius);
     overflow: hidden;
@@ -351,6 +342,7 @@
     align-items: center;
   }
   .sheet-art {
+    position: relative;
     aspect-ratio: 4 / 3;
     border-radius: 10px;
     overflow: hidden;
@@ -448,10 +440,6 @@
   .btn.small {
     padding: 7px 14px;
   }
-  .btn.danger {
-    background: var(--danger);
-    color: var(--accent-ink);
-  }
   .ok {
     color: var(--accent);
     font-size: 0.85rem;
@@ -469,5 +457,24 @@
     height: 100%;
     background: var(--accent);
     transition: width 0.2s linear;
+  }
+  .how {
+    color: var(--muted);
+  }
+  .removing {
+    gap: 6px;
+  }
+  .spin {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

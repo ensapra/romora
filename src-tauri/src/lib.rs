@@ -4,17 +4,25 @@ mod archive;
 mod autosetup;
 mod catalog;
 mod config;
+mod downloads;
 mod gist;
 mod github;
+mod http;
 mod launcher;
 mod library;
+#[cfg(desktop)]
+mod migrate;
 mod logging;
 mod options;
 mod platforms;
+mod port_art;
 mod report;
 mod romm;
+#[cfg(test)]
+mod romm_live;
 mod saves;
 mod scores;
+mod secrets;
 mod settings;
 mod sources;
 mod storage;
@@ -47,6 +55,11 @@ async fn resolve_download(id: String) -> Result<github::Download, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Folders from an earlier app id move over before anything opens them.
+    #[cfg(desktop)]
+    migrate::old_folders(&context.config().identifier);
+
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -60,8 +73,13 @@ pub fn run() {
                 os_info::get(),
                 std::env::consts::ARCH
             );
-            app.manage(library::Library::new(app.handle()));
-            app.manage(scores::Scores::new(app.handle()));
+            let config_dir = app.path().app_config_dir()?;
+            let secrets = secrets::open(&config_dir);
+            app.manage(library::Library::new(app.handle(), secrets.clone()));
+            app.manage(downloads::Downloads::new(app.handle()));
+            // Anything left unfinished last time carries on where it stopped.
+            app.state::<downloads::Downloads>().pump();
+            app.manage(scores::Scores::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
@@ -98,6 +116,8 @@ pub fn run() {
             library::cached_game_details,
             library::folder_artwork,
             library::set_folder_artwork,
+            library::window_mode,
+            library::set_window_mode,
             library::list_saves,
             saves::sync_game_saves,
             saves::sync_all_saves,
@@ -111,10 +131,16 @@ pub fn run() {
             storage::storage_folders,
             storage::set_storage_folder,
             apps::installed_apps,
-            apps::install_app,
+            downloads::install_app,
             apps::uninstall_app,
-            library::download_game,
-            library::cancel_download,
+            downloads::download_game,
+            downloads::list_downloads,
+            downloads::pause_download,
+            downloads::resume_download,
+            downloads::pause_all_downloads,
+            downloads::resume_all_downloads,
+            downloads::cancel_download,
+            downloads::clear_finished_downloads,
             library::delete_local,
             scores::github_account,
             scores::github_sign_in_start,
@@ -129,8 +155,15 @@ pub fn run() {
             launcher::prepare_game,
             launcher::game_choice,
             launcher::set_game_choice,
+            launcher::game_setups,
+            port_art::port_art,
             launcher::running_game,
             launcher::open_bios_folder,
+            launcher::setup_game,
+            library::bios_setup,
+            library::set_bios_source,
+            library::romm_sign_in_again,
+            library::romm_account,
             gist::settings_sync_pull,
             gist::settings_sync_push,
             achievements::ra_account,
@@ -143,6 +176,6 @@ pub fn run() {
             report::bug_report_fallback,
             report::open_bug_report_folder,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

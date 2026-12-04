@@ -35,13 +35,19 @@ fn to_game(lib: &Library, rom: &Rom) -> Game {
         has_cover: rom.path_cover_small.as_deref().is_some_and(|p| !p.is_empty()),
         downloaded: lib.rom_local_path(rom).is_file(),
         deletable: true,
+        last_played: rom.rom_user.as_ref().and_then(|u| u.last_played.as_deref()).and_then(romm::parse_time),
     }
 }
 
 impl RomSource for RommSource {
     async fn games(&self, lib: &Library, refresh: bool) -> Result<Vec<Game>, String> {
         if refresh {
-            lib.forget_roms();
+            // Offline or the server is down: keep the list already here rather than lose it.
+            if let Err(e) = lib.fetch_roms().await {
+                if !lib.has_roms() && lib.saved_roms().is_none() {
+                    return Err(e);
+                }
+            }
         }
         let roms = lib.roms().await?;
         Ok(roms.iter().map(|r| to_game(lib, r)).collect())

@@ -1,0 +1,38 @@
+id = "cbfd-recompiled"
+name = "Conker's Bad Fur Day: Recompiled"
+kind = "port"
+method = "recomp"
+description = "Conker's Bad Fur Day Recompiled"
+homepage = "https://github.com/sciaschi/CBFD-Recompiled"
+license = "MIT"
+requires = "Your own copy of Conker's Bad Fur Day (N64)"
+
+[source]
+github = "sciaschi/CBFD-Recompiled"
+
+[[games]]
+platform = "n64"
+title = "Conker's Bad Fur Day"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux\.tar\.gz$'
+
+# Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
+# to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
+[setup]
+format = "json"
+
+[setup.config]
+windows-x86_64 = "{local_app_data}/ConkerRecompiled/graphics.json"
+linux-x86_64 = "{home}/.config/ConkerRecompiled/graphics.json"
+
+[setup.window.fullscreen]
+wm_option = "Fullscreen"
+
+[setup.window.windowed]
+wm_option = "Windowed"
