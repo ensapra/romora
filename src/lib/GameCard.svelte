@@ -179,7 +179,7 @@
   </button>
 
   <div class="meta">
-    <div class="text">
+    <div class="text" class:named={prefs.showName}>
       {#if prefs.showName}<span class="name" title={game.name}>{game.name}</span>{/if}
       {#if prefs.showPlatform}<span class="platform">{game.platform_name}</span>{/if}
     </div>
@@ -412,7 +412,7 @@
     flex: 1;
   }
   /* Room for a two-line title always, so every card in a row is the same height. */
-  .text:has(.name) {
+  .text.named {
     min-height: calc(2.5em + 1rem);
   }
   .name {
