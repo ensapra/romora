@@ -103,7 +103,7 @@ function setup(): SetupState {
     romm_url: saved?.url ?? null,
     username: saved?.username ?? null,
     local_path: saved?.path ?? null,
-    download_dir: "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app\\roms",
+    download_dir: "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora\\roms",
     save_target: saveTarget as "folder" | "romm",
     saves_romm_url: savesUrl,
     can_pick_folder: true,
@@ -171,7 +171,7 @@ export function pickFolder(): Promise<string | null> {
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
 }
 
-const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
+const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
 const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };

@@ -8,6 +8,8 @@ mod gist;
 mod github;
 mod launcher;
 mod library;
+#[cfg(desktop)]
+mod migrate;
 mod options;
 mod platforms;
 mod romm;
@@ -45,6 +47,11 @@ async fn resolve_download(id: String) -> Result<github::Download, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Folders from an earlier app id move over before anything opens them.
+    #[cfg(desktop)]
+    migrate::old_folders(&context.config().identifier);
+
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -127,6 +134,6 @@ pub fn run() {
             achievements::ra_sign_out,
             achievements::ra_game_progress,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }
