@@ -19,6 +19,10 @@ title = "Blast Corps"
 platform = "windows-x86_64"
 asset = '-Windows-RelWithDebInfo\.zip$'
 
+[[builds]]
+platform = "macos"
+asset = '-macOS-Release\.zip$'
+
 # Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
 # to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
 [setup]

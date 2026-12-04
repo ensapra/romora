@@ -15,3 +15,11 @@ asset = '^ymir-windows-x86_64-SSE2-v[\d.]+\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^ymir-linux-x86_64-SSE2-v[\d.]+\.tar\.xz$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '^ymir-macos-arm64-v[\d.]+\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '^ymir-macos-x64-v[\d.]+\.zip$'

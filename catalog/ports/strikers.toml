@@ -21,3 +21,7 @@ asset = '-windows-x86_64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '_64\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-macos-arm64\.tar\.gz$'

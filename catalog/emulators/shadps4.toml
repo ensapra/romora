@@ -19,3 +19,9 @@ platform = "linux-x86_64"
 asset = '^shadps4-linux-sdl-[\d.]+\.zip$'
 args = ["-g", "{rom}"]
 window = { fullscreen = ["--fullscreen", "true"], windowed = ["--fullscreen", "false"] }
+
+[[builds]]
+platform = "macos"
+asset = '^shadps4-macos-sdl-[\d.]+\.zip$'
+args = ["-g", "{rom}"]
+window = { fullscreen = ["--fullscreen", "true"], windowed = ["--fullscreen", "false"] }

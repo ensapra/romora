@@ -19,3 +19,7 @@ title = "Burnout 3: Takedown"
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-macos-arm64\.dmg$'

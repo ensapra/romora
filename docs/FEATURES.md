@@ -34,6 +34,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Game info panel (description, rating, hours, last played, latest save) | ✅ | ui, live | Opened with Options / Triangle / Y / X |
 | Choose the way to play before a game downloads (recommended preselected); the game and that recomp or emulator download together | ✅ | ui | Choice is remembered per game and can be changed in the game's info ("Use") |
 | Play: launch the chosen (or best) recomp or emulator with the ROM | 🟡 | unit (args, executable pick, records), ui, device | Desktop: downloads anything missing, starts the program, waits for it to close. Needs a check on real hardware per emulator. Recomps without a ROM argument show where the ROM is the first time |
+| Ports find the ROM by themselves on every platform: never ask the player to pick it | ⬜ | — | Pau 2026-12-04: everything should work with no manual configuration. Today Ship of Harkinian and 2 Ship 2 Harkinian get the ROM copied next to the program on Windows only; on Linux and macOS they, and every port without a ROM argument, ask for it on first start. Per port, find where it looks (its settings or data folder, a command-line argument, or the file it extracts assets from) and have Romora put or point the ROM there before launch, never inside a macOS .app |
 | Play on Android: hand the game to the emulator app with an intent | 🟡 | unit (intent), device | Built (JNI, catalog `[builds.android]`). Azahar and Flycast have launch details; the ROM goes as a `content://` link, so it can stay in Romora's folders (see Emulator auto-setup). Needs a device check |
 | Play time and last played tracked per game on this device | ✅ | unit | Merged with RomM's numbers in the info panel (larger wins). Sessions under 10 s don't count. Not reported back to RomM yet |
 | Emulator save folders bridged to the game's save folder (`[[saves]]`) | 🟡 | unit | mGBA, melonDS (next to the ROM) and Snes9x on Windows so far. Others need their save folder pointed at `{saves}` (emulator auto-setup) |
@@ -128,7 +129,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Emulator settings written before each game, from catalog data (`[setup]`) | ✅ | unit | INI and TOML, edited in place. Folders Romora owns are rewritten every time; other defaults only when missing, so the player's changes stay ([catalog format](catalog-format.md)) |
-| Portable mode on Windows, own config folders on Linux | ✅ | unit | Windows: marker file next to the program. Linux: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `<emulators>/.profiles/<id>` |
+| Portable mode on Windows, own config folders on Linux and macOS | ✅ | unit | Windows: marker file next to the program. Linux: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `<emulators>/.profiles/<id>`. macOS: `HOME` under the same profile (DuckStation, PCSX2) |
 | BIOS check per console, with a clear message and an "Open BIOS folder" button | ✅ | unit, preview | Files go in `<BIOS folder>/<console>` |
 | BIOS, firmware and keys downloaded from RomM's firmware (every file for the console, SHA-1 checked) | ✅ | unit (checksum, token scopes), live | Old sign-ins without `firmware.read` are detected and asked to sign in again. Checked against a real RomM in CI |
 | Keys copied where the emulator wants them (`[[bios]] place`) | ✅ | unit | Cemu keys.txt, Azahar aes_keys.txt, Flycast dc_boot/dc_flash |
@@ -178,12 +179,14 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Automatic GitHub release, batched weekly (Monday 06:00 UTC, only if the app changed) or by hand, with notes; keeps the newest 3 releases | ✅ | ci | Run by hand from Actions > Release |
-| One file per platform (setup .exe, AppImage, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
+| One file per platform (setup .exe, AppImage, universal .dmg, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
 | Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Updates |
-| Desktop auto update (Windows, Linux): opt-in background download, installed on "Restart now" | ✅ | device | Tauri updater; signature checked from latest.json. Needs an end-to-end check across two versions |
+| Desktop auto update (Windows, macOS, Linux): opt-in background download, installed on "Restart now" | ✅ | device | Tauri updater; signature checked from latest.json. Needs an end-to-end check across two versions |
 | Android update: in-app check, "Download" opens the new APK for Android's installer | 🟡 | — | Installing over the current app needs every APK signed with the same release key (see Android release signing). A fully in-app installer (REQUEST_INSTALL_PACKAGES) comes with that |
+| macOS app (universal .dmg, in-app updates via .app.tar.gz) | 🟡 | ci | Ad-hoc signed, not notarized: first start needs Privacy & Security > Open Anyway. Notarization needs Pau's Apple Developer account (see README > Releasing). Needs a check on a real Mac |
+| macOS emulators and ports: `.app` in zip, tar or `.dmg` (also a `.dmg` inside a zip), started through the bundle's program | 🟡 | unit | Every catalog entry whose latest release has a macOS file gets a `macos` build (universal or Intel via Rosetta) or `macos-aarch64`/`macos-x86_64` builds, checked against the live releases: 19 emulators and 42 ports on 2026-12-04. Not on macOS: Xenia Canary, Starship, Unleashed Recomp and others without macOS releases. RPCS3 left out for now (its Mac builds live in separate repos and ship as 7z, which loses the app's links). Auto-setup on macOS: DuckStation and PCSX2 only so far. Needs a check on a real Mac |
 | Android release signing | ⬜ | — | Not started, on Pau's list. Needs a release keystore, 4 repo secrets (keystore, store password, key alias, key password), the release build signed with them in CI, and a safe backup of the keystore. APK is debug-signed for now, so switching later needs one reinstall |
-| CI: Windows, Linux tests and Android build | ✅ | ci |
+| CI: Windows, macOS, Linux tests, macOS app and Android build | ✅ | ci |
 | CI: UI tests (Playwright), UI ↔ Rust command contract, live RomM tests in Docker | ✅ | ci | [TESTING.md](TESTING.md) also has the manual device checklist | |
 | README banner and icon | ✅ | — | |
 | UI preview page | ✅ | — | Mock backend, rebuilt after each UI change |

@@ -17,3 +17,7 @@ title = "Ratchet & Clank"
 [[builds]]
 platform = "linux-x86_64"
 asset = '_amd64\.AppImage$'
+
+[[builds]]
+platform = "macos"
+asset = '_universal\.dmg$'

@@ -21,3 +21,11 @@ asset = '_Windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '_Linux\.zip$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '_macOS_ARM\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '_macOS_Intel\.zip$'

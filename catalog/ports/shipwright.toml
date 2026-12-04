@@ -24,6 +24,10 @@ rom_beside_executable = true
 platform = "linux-x86_64"
 asset = '\.appimage$'
 
+[[builds]]
+platform = "macos"
+asset = '-Mac\.zip$'
+
 # Window mode, in the settings file it keeps next to its program on Windows. Only edited once
 # it has made that file itself. Linux builds keep it elsewhere and are left as they are.
 [setup]

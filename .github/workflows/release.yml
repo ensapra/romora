@@ -7,7 +7,8 @@ name: Release
 # Each run:
 #   1. picks the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
 #   2. creates a draft release whose notes list the commits since the previous release
-#   3. builds Windows, Linux and Android and uploads them (desktop bundles are signed for the updater)
+#   3. builds Windows, Linux, macOS (universal) and Android and uploads them (desktop bundles are
+#      signed for the updater; the macOS app is not yet signed or notarized by Apple)
 #   4. tidies the assets down to one file per platform, then publishes, which makes the in-app updater offer it
 #   5. deletes releases (and their tags) older than the newest KEEP_RELEASES
 #
@@ -121,11 +122,14 @@ jobs:
             echo "| --- | --- |"
             echo "| Windows | \`Romora_${VERSION}_x64-setup.exe\` |"
             echo "| Linux | \`Romora_${VERSION}_amd64.AppImage\` |"
+            echo "| macOS (Apple silicon and Intel) | \`Romora_${VERSION}_universal.dmg\` |"
             echo "| Android | \`Romora_${VERSION}_android_arm64.apk\` |"
             echo
             echo "\`SHA256SUMS.txt\` lists checksums. \`latest.json\` is read by the in-app updater."
             echo
             echo "Already installed on desktop? Romora offers this update on its next start."
+            echo
+            echo "macOS: the app is not notarized yet. The first time, open it once, then choose Open Anyway in System Settings > Privacy & Security."
             if [ -n "$LAST" ]; then
               echo
               echo "**Full changes:** https://github.com/${{ github.repository }}/compare/$LAST...v$VERSION"
@@ -151,7 +155,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04]
+        include:
+          - os: windows-latest
+          - os: ubuntu-22.04
+          # One universal app for Apple silicon and Intel Macs. tauri-action lists it in
+          # latest.json for both darwin-aarch64 and darwin-x86_64.
+          - os: macos-latest
+            args: --target universal-apple-darwin
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -167,6 +178,8 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -181,6 +194,7 @@ jobs:
         with:
           releaseId: ${{ needs.prepare.outputs.release_id }}
           includeUpdaterJson: true
+          args: ${{ matrix.args }}
 
   android:
     needs: prepare
@@ -232,12 +246,13 @@ jobs:
           TAG: v${{ needs.prepare.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
-          # Signatures are embedded in latest.json; the .sig files are redundant.
+          # Signatures are embedded in latest.json; the .sig files are redundant. macOS keeps two
+          # files: the .dmg to install and the .app.tar.gz the in-app updater downloads.
           for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name | select(endswith(".sig"))'); do
             gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
           done
           mkdir dl && cd dl
-          gh release download "$TAG" -R "$REPO" -p '*.exe' -p '*.AppImage' -p '*.apk'
+          gh release download "$TAG" -R "$REPO" -p '*.exe' -p '*.AppImage' -p '*.dmg' -p '*.app.tar.gz' -p '*.apk'
           sha256sum * > ../SHA256SUMS.txt
           cd .. && cat SHA256SUMS.txt
           gh release upload "$TAG" SHA256SUMS.txt --clobber -R "$REPO"

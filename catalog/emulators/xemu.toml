@@ -18,6 +18,11 @@ platform = "linux-x86_64"
 asset = '^xemu-[\d.]+-x86_64\.AppImage$'
 args = ["-dvd_path", "{rom}"]
 
+[[builds]]
+platform = "macos"
+asset = '^xemu-[\d.]+-macos-universal\.zip$'
+args = ["-dvd_path", "{rom}"]
+
 # xemu needs the Xbox boot ROM, a flash (BIOS) image and a hard disk image. The disk holds
 # the game saves, so they are not synced one by one.
 [[bios]]

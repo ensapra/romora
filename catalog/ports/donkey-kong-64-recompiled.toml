@@ -22,6 +22,10 @@ asset = '-Windows-Release-[\d-]+\.zip$'
 platform = "linux-x86_64"
 asset = '-Linux-X64-Release-[\d-]+\.zip$'
 
+[[builds]]
+platform = "macos-aarch64"
+asset = '-macOS-ARM64-Release-[\d-]+\.zip$'
+
 # Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
 # to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
 [setup]

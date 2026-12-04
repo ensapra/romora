@@ -4,10 +4,12 @@
 //! - `spec`: what to run (pure, tested)
 //! - `records`: chosen way to play and play time per game
 //! - `bridge`: saves between the emulator's folder and the game's save folder
+//! - `bundle`: the program inside a macOS `.app`
 //! - `install`: waits for the ROM and app downloads
 //! - `process`: starts the program or the Android intent
 
 mod bridge;
+mod bundle;
 mod install;
 mod process;
 pub mod records;

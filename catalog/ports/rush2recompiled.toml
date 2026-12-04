@@ -17,6 +17,10 @@ title = "Rush 2: Extreme Racing USA"
 platform = "linux-x86_64"
 asset = '\.AppImage$'
 
+[[builds]]
+platform = "macos"
+asset = '-macOS\.dmg$'
+
 # Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
 # to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
 [setup]
