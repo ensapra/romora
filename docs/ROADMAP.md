@@ -8,7 +8,10 @@ Asked for, not started yet.
 
 - [ ] Open the app straight on the Home page
 - [ ] Customisable Home: pick and order its sections, such as Ready to play, Recently played, Favourites, Recently added
-- [ ] Check recomps and emulators with VirusTotal before installing them, and show the result in the Store
+- [x] Check recomps and emulators with VirusTotal before installing them, and show the result in the Store
+- [ ] Clearer download UI while unpacking, so it's obvious a game isn't stuck (progress or activity, file count, elapsed time)
+- [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
+- [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
 - [ ] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
@@ -28,6 +31,7 @@ Decisions and account steps only Pau can do.
 - [ ] Android release signing: release keystore, 4 repo secrets, keystore backup (unblocks Android in-app updates)
 - [ ] macOS notarization with an Apple Developer account
 - [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
+- [ ] VirusTotal: add the repo secret `VIRUSTOTAL_API_KEY` (free key from virustotal.com) so the daily check runs
 - [ ] Updater signing key: repo secrets confirmed set
 - [x] Check that GitHub starring works
 - [x] Add "UI tests" back as a required check in the branch ruleset

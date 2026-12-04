@@ -5,33 +5,9 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "smol-toml";
+import { release } from "./lib/github-releases.mjs";
 
 const dirs = ["catalog/ports", "catalog/emulators"];
-const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-const headers = { "User-Agent": "romora-catalog-check", Accept: "application/vnd.github+json" };
-if (token) headers.Authorization = `Bearer ${token}`;
-
-const cache = new Map();
-async function release(repo, prerelease) {
-  const key = `${repo}|${prerelease}`;
-  if (!cache.has(key)) {
-    const url = prerelease
-      ? `https://api.github.com/repos/${repo}/releases?per_page=10`
-      : `https://api.github.com/repos/${repo}/releases/latest`;
-    cache.set(
-      key,
-      fetch(url, { headers }).then(async (r) => {
-        if (!r.ok) throw new Error(`${repo}: GitHub answered ${r.status}`);
-        const data = await r.json();
-        const rel = Array.isArray(data) ? data.find((x) => !x.draft) : data;
-        if (!rel) throw new Error(`${repo}: no releases`);
-        return rel;
-      }),
-    );
-  }
-  return cache.get(key);
-}
-
 const rows = [];
 let failures = 0;
 for (const dir of dirs) {

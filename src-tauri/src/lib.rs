@@ -14,6 +14,7 @@ mod library;
 mod migrate;
 mod options;
 mod platforms;
+mod published;
 mod port_art;
 mod romm;
 #[cfg(test)]
@@ -25,6 +26,7 @@ mod settings;
 mod sources;
 mod storage;
 mod sync;
+mod virustotal;
 
 use tauri::Manager;
 
@@ -41,14 +43,24 @@ fn store_items() -> Vec<catalog::Manifest> {
     catalog::bundled().into_iter().filter(|m| m.build_for(platform).is_some()).collect()
 }
 
+/// What installing a catalog entry would download, and VirusTotal's result for that file.
+#[derive(serde::Serialize)]
+struct Resolved {
+    #[serde(flatten)]
+    download: github::Download,
+    scan: virustotal::Scan,
+}
+
 /// Where to download a catalog entry for this device, from its latest GitHub release.
 #[tauri::command]
-async fn resolve_download(id: String) -> Result<github::Download, String> {
+async fn resolve_download(app: tauri::AppHandle, id: String) -> Result<Resolved, String> {
     let manifest = catalog::bundled()
         .into_iter()
         .find(|m| m.id == id)
         .ok_or_else(|| format!("{id} is not in the catalog"))?;
-    github::resolve(&manifest, catalog::current_platform()).await
+    let download = github::resolve(&manifest, catalog::current_platform()).await?;
+    let scan = app.state::<virustotal::VirusTotal>().check(&download).await.scan;
+    Ok(Resolved { download, scan })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -65,6 +77,8 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let secrets = secrets::open(&config_dir);
             app.manage(library::Library::new(app.handle(), secrets.clone()));
+            // Before the download queue starts: installs check VirusTotal results.
+            app.manage(virustotal::VirusTotal::new(app.handle()));
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();

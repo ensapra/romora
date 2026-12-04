@@ -18,6 +18,7 @@ use crate::apps::{self, Installed};
 use crate::catalog::{self, Manifest};
 use crate::library::{Library, sanitize};
 use crate::storage::Place;
+use crate::virustotal::VirusTotal;
 
 fn manifest(id: &str) -> Result<Manifest, Error> {
     catalog::bundled()
@@ -68,6 +69,9 @@ fn staging(dir: &Path) -> PathBuf {
 pub async fn source(app: &AppHandle, id: &str) -> Result<Source, Error> {
     let m = manifest(id)?;
     let d = crate::github::resolve(&m, catalog::current_platform()).await?;
+    // Checked before a byte is downloaded; its SHA-256 also checks files GitHub has no digest for.
+    let scan = app.state::<VirusTotal>().check(&d).await;
+    scan.allowed().map_err(Error::Flagged)?;
     let staging = staging(&target_dir(app, &m));
     let file = sanitize(&d.file);
     let part = staging.join(format!("{file}.part"));
@@ -80,7 +84,7 @@ pub async fn source(app: &AppHandle, id: &str) -> Result<Source, Error> {
             }
         }
     }
-    let digest = d.digest.as_deref().and_then(Digest::parse);
+    let digest = d.digest.as_deref().and_then(Digest::parse).or(scan.sha256.map(Digest::Sha256));
     let mut steps = vec![Step::Download];
     if digest.is_some() {
         steps.push(Step::Verify);

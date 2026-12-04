@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 
 use crate::catalog::Manifest;
+use crate::published::Published;
 use crate::secrets::SecretStore;
 use crate::options::{self, Mine, Score, Vote};
 
@@ -148,8 +149,7 @@ fn load_auth(config_dir: &Path, secrets: &dyn SecretStore) -> Option<GithubAuth>
 pub struct Scores {
     config_dir: PathBuf,
     secrets: Arc<dyn SecretStore>,
-    cache_dir: PathBuf,
-    file: Mutex<Option<(Instant, ScoresFile)>>,
+    file: Published<ScoresFile>,
     auth: Mutex<Option<GithubAuth>>,
     /// Discussions this device created since `scores.json` was last downloaded.
     created: Mutex<HashMap<(String, String), String>>,
@@ -165,14 +165,13 @@ impl Scores {
     pub fn new(app: &AppHandle, secrets: Arc<dyn SecretStore>) -> Self {
         let paths = app.path();
         let config_dir = paths.app_config_dir().expect("config dir");
-        let cache_dir = paths.app_cache_dir().expect("cache dir");
+        let cache = paths.app_cache_dir().expect("cache dir").join("scores.json");
         let auth = load_auth(&config_dir, &*secrets);
         let picks = Picks::load(&config_dir);
         Self {
             config_dir,
             secrets,
-            cache_dir,
-            file: Mutex::new(None),
+            file: Published::new(SCORES_URL, cache, FRESH_FOR),
             auth: Mutex::new(auth),
             created: Mutex::new(HashMap::new()),
             picks: Mutex::new(picks),
@@ -180,28 +179,12 @@ impl Scores {
         }
     }
 
-    fn cache_path(&self) -> PathBuf {
-        self.cache_dir.join("scores.json")
-    }
-
-    /// The latest scores: from memory while fresh, else downloaded, else the last copy
-    /// on disk, else empty. Never fails, so ranking always works offline.
+    /// The latest scores (see `crate::published`). Never fails, so ranking always works offline.
     pub async fn current(&self) -> ScoresFile {
-        if let Some((at, file)) = &*self.file.lock().unwrap() {
-            if at.elapsed() < FRESH_FOR {
-                return file.clone();
-            }
+        let (file, fresh) = self.file.get().await;
+        if fresh {
+            self.created.lock().unwrap().clear();
         }
-        let file = match download().await {
-            Ok((file, text)) => {
-                std::fs::create_dir_all(&self.cache_dir).ok();
-                std::fs::write(self.cache_path(), text).ok();
-                self.created.lock().unwrap().clear();
-                file
-            }
-            Err(_) => read_cached(&self.cache_path()).unwrap_or_default(),
-        };
-        *self.file.lock().unwrap() = Some((Instant::now(), file.clone()));
         file
     }
 
@@ -499,25 +482,6 @@ async fn push_vote(scores: &Scores, token: &str, platform: &str, title: &str, id
         .await?;
     }
     Ok(())
-}
-
-fn read_cached(path: &Path) -> Option<ScoresFile> {
-    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
-}
-
-async fn download() -> Result<(ScoresFile, String), String> {
-    let r = crate::romm::http()
-        .get(SCORES_URL)
-        .timeout(Duration::from_secs(10))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !r.status().is_success() {
-        return Err(format!("scores.json: {}", r.status()));
-    }
-    let text = r.text().await.map_err(|e| e.to_string())?;
-    let file = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    Ok((file, text))
 }
 
 pub fn discussion_title(entry: &str, key: &str) -> String {

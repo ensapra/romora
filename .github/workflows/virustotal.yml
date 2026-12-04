@@ -1,0 +1,68 @@
+name: VirusTotal
+
+# Looks up every catalog build's current release file on VirusTotal and publishes the results
+# as virustotal.json on the `virustotal` branch. The app downloads that file to show a result
+# in the Store and to refuse flagged files, so players need no API key of their own.
+# Needs the repo secret VIRUSTOTAL_API_KEY; without it the job does nothing. See docs/virustotal.md.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  push:
+    branches: [main]
+    paths: ["catalog/**", "scripts/virustotal.mjs"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: virustotal
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    # A free key allows 4 requests a minute, so a first run over the whole catalog takes a while.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Fetch the last results
+        run: |
+          if git fetch --depth 1 origin virustotal; then
+            git worktree add out FETCH_HEAD
+            git -C out checkout -B virustotal
+          else
+            git worktree add --detach out
+            git -C out checkout --orphan virustotal
+            git -C out rm -rqf .
+          fi
+
+      - name: Look up release files
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: node scripts/virustotal.mjs --previous out/virustotal.json --out "$RUNNER_TEMP/virustotal.json"
+
+      - name: Publish to the virustotal branch
+        run: |
+          [ -f "$RUNNER_TEMP/virustotal.json" ] || exit 0
+          # The run's timestamp alone changing is not worth a commit. Recheck times are: they
+          # keep the next run from asking VirusTotal about the same files again.
+          if [ -f out/virustotal.json ] && diff -q \
+              <(jq 'del(.updated)' out/virustotal.json) <(jq 'del(.updated)' "$RUNNER_TEMP/virustotal.json") >/dev/null; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp "$RUNNER_TEMP/virustotal.json" out/virustotal.json
+          git -C out add virustotal.json
+          git -C out commit -qm "Update VirusTotal results"
+          git -C out push origin virustotal

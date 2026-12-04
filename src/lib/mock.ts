@@ -452,7 +452,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "store_items":
       return storeItems as T;
     case "resolve_download":
-      return { version: "v1.2.2", file: `${args.id}-windows.zip`, url: "", size: 48_000_000, digest: null } as T;
+      return {
+        version: "v1.2.2",
+        file: `${args.id}-windows.zip`,
+        url: "",
+        size: 48_000_000,
+        digest: null,
+        scan: { status: "clean", flagged: 0, engines: 71, link: "https://www.virustotal.com/gui/file/0" },
+      } as T;
     case "installed_apps":
       return [...installedApps.values()] as T;
     case "install_app": {

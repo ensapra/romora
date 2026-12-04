@@ -9,6 +9,7 @@
   --accent: #3ddc84;
   --accent-ink: #0e1015;
   --danger: #ff6b6b;
+  --caution: #f2b84b;
   --text-2: #c9cdd6;
   --faint: #4b5263;
   --radius: 14px;
@@ -30,6 +31,7 @@
   --accent: #1fa463;
   --accent-ink: #ffffff;
   --danger: #d93f3f;
+  --caution: #b7791f;
   --text-2: #3a404d;
   --faint: #a3a9b6;
   color-scheme: light;

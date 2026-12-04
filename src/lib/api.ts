@@ -110,7 +110,15 @@ export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
-export type Download = { version: string; file: string; url: string; size: number; digest: string | null };
+/** VirusTotal's result for a release file, from the catalog's scheduled check (docs/virustotal.md). */
+export type Scan = {
+  status: "clean" | "caution" | "flagged" | "pending" | "unknown";
+  /** Engines calling it malicious. */
+  flagged: number;
+  engines: number;
+  link: string | null;
+};
+export type Download = { version: string; file: string; url: string; size: number; digest: string | null; scan: Scan };
 
 export type Score = { average: number; votes: number };
 export type PlayOption = {
