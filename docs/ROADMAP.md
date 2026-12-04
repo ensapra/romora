@@ -18,21 +18,20 @@ Asked for, not started yet.
 Open pull requests.
 
 - [ ] macOS support: universal app, `.app` and `.dmg` installs ([#33](https://github.com/ensapra/romora/pull/33))
-- [ ] Faster CI: skip Rust and Android work a PR doesn't need ([#35](https://github.com/ensapra/romora/pull/35))
 - [ ] Report a bug from Settings, with scrubbed logs ([#20](https://github.com/ensapra/romora/pull/20))
-- [ ] Sign-in tokens in the system keychain, no silent http fallback ([#8](https://github.com/ensapra/romora/pull/8))
-- [ ] README screenshots and preview with real games and box art ([#30](https://github.com/ensapra/romora/pull/30))
 
 ## Waiting on Pau
 
 Decisions and account steps only Pau can do.
 
-- [ ] Name: keep "Romora" or rename (Respawn and Playdock suggested)
+- [x] Name: keeping "Romora" for now
 - [ ] Android release signing: release keystore, 4 repo secrets, keystore backup (unblocks Android in-app updates)
 - [ ] macOS notarization with an Apple Developer account
-- [ ] Updater signing key: repo secrets set and `%USERPROFILE%\.tauri` backed up
-- [ ] Check that GitHub starring works
-- [ ] Add "UI tests" back as a required check in the branch ruleset
+- [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
+- [ ] Updater signing key: repo secrets confirmed set
+- [x] Check that GitHub starring works
+- [x] Add "UI tests" back as a required check in the branch ruleset
+- [x] Allow auto-merge in the repository settings
 - [ ] GitHub App: Issues read and write, for in-app bug reports
 - [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable, Discussions on with a Scores category ([scores.md](scores.md))
 - [ ] Review the Library-by-console draft
@@ -96,3 +95,7 @@ Planned, not started.
 - [x] Weekly or manual releases, one file per platform, update checks, desktop auto update
 - [x] CI: Windows, Linux, Android build, UI tests, live RomM tests
 - [x] Logo, README banner, UI preview page
+- [x] Faster CI: skip Rust and Android work a PR doesn't need ([#35](https://github.com/ensapra/romora/pull/35))
+- [x] Sign-in tokens in the system keychain, no silent http fallback ([#8](https://github.com/ensapra/romora/pull/8))
+- [x] README screenshots and preview with real games and box art ([#30](https://github.com/ensapra/romora/pull/30))
+- [x] Release 0.1.26 out with everything above
