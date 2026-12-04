@@ -155,6 +155,14 @@ impl Launch<'_> {
             .set("program_dir", program_dir)
             .set("config_home", &profile.join("config"))
             .set("data_home", &profile.join("data"));
+        // The player's own folders. Left unset where the system has none, so a path using
+        // one fails to fill and that config is skipped.
+        let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+        for (name, var) in [("home", home), ("app_data", "APPDATA"), ("local_app_data", "LOCALAPPDATA")] {
+            if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
+                v.set(name, Path::new(&dir));
+            }
+        }
         // Every BIOS with an id, each in its own console's folder: a multi-system emulator
         // may be told where a console's BIOS is while it runs a game for another one.
         for b in &self.manifest.bios {
@@ -261,26 +269,34 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             profile |= uses_profile(template);
             std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
             std::fs::create_dir_all(l.bios_dir).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
-            let path = PathBuf::from(values.fill(template)?);
-            values.set("config_dir", path.parent().unwrap_or(Path::new("")));
-            let mut extra = match setup.window.get(l.window) {
-                Some(t) => config::entries(t, &values)?,
-                None => Vec::new(),
-            };
-            let signed_in = match (&setup.achievements, l.achievements) {
-                (Some(ra), Some(login)) => {
-                    let portable = template.starts_with("{program_dir}");
-                    achievements::add_values(&mut values, login, portable);
-                    achievements::entries(ra, &values)
+            // A path that cannot be made here (a user folder this system lacks) is skipped, and
+            // with `only_existing` so is a file the program has not made yet.
+            let path = values.fill(template).ok().map(PathBuf::from).filter(|p| !setup.only_existing || p.is_file());
+            if let Some(path) = path {
+                values.set("config_dir", path.parent().unwrap_or(Path::new("")));
+                let mut extra = match setup.window.get(l.window) {
+                    Some(t) => config::entries(t, &values)?,
+                    None => Vec::new(),
+                };
+                let signed_in = match (&setup.achievements, l.achievements) {
+                    (Some(ra), Some(login)) => {
+                        let portable = template.starts_with("{program_dir}");
+                        achievements::add_values(&mut values, login, portable);
+                        achievements::entries(ra, &values)
+                    }
+                    _ => None,
+                };
+                if let Some((entries, _)) = &signed_in {
+                    extra.extend_from_slice(entries);
                 }
-                _ => None,
-            };
-            if let Some((entries, _)) = &signed_in {
-                extra.extend_from_slice(entries);
-            }
-            write_settings(setup, format, &path, &values, &extra)?;
-            if let Some((_, Some(file))) = &signed_in {
-                achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
+                match write_settings(setup, format, &path, &values, &extra) {
+                    // Only the window setting was at stake (ports): the game still starts.
+                    Err(e) if setup.always.is_empty() && setup.defaults.is_empty() => eprintln!("Window setting not applied: {e}"),
+                    other => other?,
+                }
+                if let Some((_, Some(file))) = &signed_in {
+                    achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
+                }
             }
         }
     }
@@ -526,6 +542,48 @@ mod tests {
         };
         assert!(configure(&l).unwrap().is_empty());
         assert!(!root.join("s").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn ports_get_only_their_window_key_and_only_in_files_they_made() {
+        let root = tmp("port-window");
+        let m = catalog::bundled().into_iter().find(|m| m.id == "shipwright").unwrap();
+        let install = root.join("soh");
+        std::fs::create_dir_all(&install).unwrap();
+        let program = install.join("soh.exe");
+        let (rom, saves, bios) = (root.join("oot.z64"), root.join("saves"), root.join("bios"));
+        let launch = |window| Launch {
+            manifest: &m,
+            platform: "windows-x86_64",
+            system: "n64",
+            program: &program,
+            install: &install,
+            rom: &rom,
+            saves: &saves,
+            emulators: &root,
+            bios_dir: &bios,
+            achievements: None,
+            window,
+        };
+        let file = install.join("shipofharkinian.json");
+        configure(&launch(WindowMode::Windowed)).unwrap();
+        assert!(!file.exists(), "a file the port has not made yet is left alone");
+
+        std::fs::write(&file, r#"{"ConfigVersion": 3, "Window": {"Fullscreen": {"Enabled": true, "Width": 2560}}}"#).unwrap();
+        configure(&launch(WindowMode::Windowed)).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["Window"]["Fullscreen"], serde_json::json!({"Enabled": false, "Width": 2560}));
+        assert_eq!(doc["ConfigVersion"], 3);
+        configure(&launch(WindowMode::Borderless)).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["Window"]["Fullscreen"]["Enabled"], true);
+        assert_eq!(doc["CVars"]["gSettings"]["SdlWindowedFullscreen"], 1);
+
+        // A file the port broke does not stop the game; it is not touched either.
+        std::fs::write(&file, "{oops").unwrap();
+        configure(&launch(WindowMode::Fullscreen)).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{oops");
         std::fs::remove_dir_all(root).ok();
     }
 

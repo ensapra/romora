@@ -21,6 +21,11 @@ pub const KNOWN: &[&str] = &[
     "data_home",
     // The folder holding the emulator's config file. Not usable in the config path itself.
     "config_dir",
+    // The player's own folders, for programs that keep their settings there (ports):
+    // home (`$HOME`), and on Windows `%APPDATA%` and `%LOCALAPPDATA%`.
+    "home",
+    "app_data",
+    "local_app_data",
 ];
 
 /// RetroAchievements placeholders, only for `[setup.achievements]` (see `achievements`).
@@ -105,6 +110,6 @@ mod tests {
         assert_eq!(names("{bios}/{bios.flash}x{rom}"), ["bios", "bios.flash", "rom"]);
         assert!(is_known("bios.flash", &["flash"]));
         assert!(!is_known("bios.hdd", &["flash"]));
-        assert!(!is_known("home", &[]));
+        assert!(!is_known("homes", &[]));
     }
 }

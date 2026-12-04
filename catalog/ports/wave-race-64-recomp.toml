@@ -20,3 +20,18 @@ asset = '-windows-x64\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '-linux-x86_64\.tar\.gz$'
+
+# Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
+# to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
+[setup]
+format = "json"
+
+[setup.config]
+windows-x86_64 = "{local_app_data}/WaveRace64Recomp/graphics.json"
+linux-x86_64 = "{home}/.config/WaveRace64Recomp/graphics.json"
+
+[setup.window.fullscreen]
+wm_option = "Fullscreen"
+
+[setup.window.windowed]
+wm_option = "Windowed"

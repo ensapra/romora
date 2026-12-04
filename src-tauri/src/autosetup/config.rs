@@ -102,11 +102,47 @@ fn apply_toml(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String
     Ok(doc.to_string())
 }
 
+/// Edits only the given keys of a JSON object, keeping every other key and its order. The
+/// text comes back unchanged when nothing needed changing.
+fn apply_json(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String, String> {
+    use serde_json::{Map, Value};
+    let mut doc: Value = if text.trim().is_empty() {
+        Value::Object(Map::new())
+    } else {
+        serde_json::from_str(text).map_err(|e| format!("the config file is not valid JSON: {e}"))?
+    };
+    let mut changed = false;
+    for (entries, overwrite) in [(defaults, false), (always, true)] {
+        for e in entries {
+            let (key, parents) = e.path.split_last().expect("entries always have a key");
+            let mut table = doc.as_object_mut().ok_or("the config file is not a JSON object")?;
+            for part in parents {
+                table = table
+                    .entry(part.clone())
+                    .or_insert_with(|| Value::Object(Map::new()))
+                    .as_object_mut()
+                    .ok_or_else(|| format!("`{part}` in {} is not an object", e.path.join(".")))?;
+            }
+            let wanted = serde_json::to_value(&e.value).map_err(|err| err.to_string())?;
+            if table.get(key) == Some(&wanted) || (!overwrite && table.contains_key(key)) {
+                continue;
+            }
+            table.insert(key.clone(), wanted);
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(text.to_string());
+    }
+    serde_json::to_string_pretty(&doc).map(|t| t + "\n").map_err(|e| e.to_string())
+}
+
 /// `text` (the current config file, or empty) with the settings applied.
 pub fn apply(format: ConfigFormat, text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String, String> {
     match format {
         ConfigFormat::Ini => Ok(apply_ini(text, always, defaults)),
         ConfigFormat::Toml => apply_toml(text, always, defaults),
+        ConfigFormat::Json => apply_json(text, always, defaults),
     }
 }
 
@@ -173,5 +209,23 @@ mod tests {
         let always = entries(&table("[general]\nx = 1"), &values()).unwrap();
         assert!(apply(ConfigFormat::Toml, "general = 3\n", &always, &[]).is_err());
         assert!(apply(ConfigFormat::Toml, "not toml = = =", &always, &[]).is_err());
+    }
+
+    #[test]
+    fn json_edits_only_its_keys() {
+        let always = entries(&table("[Window.Fullscreen]\nEnabled = false\n[CVars.gSettings]\nSdlWindowedFullscreen = 1"), &values()).unwrap();
+        let text = "{\n    \"Zoom\": 2,\n    \"Window\": {\"Fullscreen\": {\"Enabled\": true, \"Width\": 1920}}\n}";
+        let out = apply(ConfigFormat::Json, text, &always, &[]).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(doc["Window"]["Fullscreen"], serde_json::json!({"Enabled": false, "Width": 1920}));
+        assert_eq!(doc["CVars"]["gSettings"]["SdlWindowedFullscreen"], 1);
+        assert_eq!(doc["Zoom"], 2);
+        // The player's keys keep their order, and a file already right is left byte for byte.
+        assert!(out.find("Zoom").unwrap() < out.find("Window").unwrap());
+        assert_eq!(apply(ConfigFormat::Json, &out, &always, &[]).unwrap(), out);
+        let wm = entries(&table("wm_option = \"Windowed\""), &values()).unwrap();
+        assert_eq!(apply(ConfigFormat::Json, "", &wm, &[]).unwrap(), "{\n  \"wm_option\": \"Windowed\"\n}\n");
+        assert!(apply(ConfigFormat::Json, "[1]", &wm, &[]).is_err());
+        assert!(apply(ConfigFormat::Json, "{oops", &wm, &[]).is_err());
     }
 }
