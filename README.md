@@ -39,33 +39,18 @@ drops you back where you left off.
 
 ## Features
 
-The full list, with how each one is tested, is in [docs/FEATURES.md](docs/FEATURES.md); what's
-planned is in [docs/ROADMAP.md](docs/ROADMAP.md).
+- **One search** across your games, ports and emulators.
+- **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
+  BIOS, applies sensible settings and launches the game.
+- **Your library, two ways:** a [RomM](https://github.com/rommapp/romm) server, or a local
+  folder in RomM's layout (only ever read).
+- **Save sync** with RomM, both ways, with backups.
+- **~70 PC ports and 30 emulators** installed and updated from GitHub, each checked on
+  [VirusTotal](docs/virustotal.md) before it downloads.
+- **Controller first** on every platform, with achievements and community scores built in.
 
-- **One search** across your games, ports and emulators (Ctrl+K, or the on-screen keyboard with
-  a controller).
-- **Pick and play.** Every way to play a game is listed and ranked. Romora downloads the ROM,
-  installs the port or emulator, fetches the BIOS, writes sensible settings (folders,
-  controller, no first-run wizards) and launches the game.
-- **Your library, two ways.** ROMs come from a [RomM](https://github.com/rommapp/romm) server
-  (downloaded on demand, playable offline afterwards) or from a local folder laid out the way
-  RomM, Batocera or ES-DE lay out a library. Romora only reads that folder.
-- **Save sync.** Game saves sync both ways with RomM before a game starts and after it closes,
-  with backups of anything replaced. Conflicts follow a policy you choose (default: newest).
-- **Ports and emulators from GitHub.** About 70 PC ports (recomps and decomp ports) and 30
-  emulators, installed and updated from their GitHub releases. The Store groups ports by game,
-  with their own pictures, and emulators by console. Anyone can add one with a small TOML file.
-- **Safe downloads.** One resumable download queue for games, ports and emulators. Every port
-  and emulator is checked on [VirusTotal](docs/virustotal.md) by its SHA-256 before it
-  downloads, with the result shown in the Store, and its checksum is verified before install.
-- **Game window setting:** fullscreen, borderless or windowed, for emulators and ports.
-- **RetroAchievements:** progress in each game's info panel and a note when you unlock one.
-- **Community scores.** Vote 👍 or 👎 on how well a port or emulator plays a game, and star your
-  favourites. Optional GitHub sign-in syncs preferences in a secret gist.
-- **Controller first,** on every platform: spatial navigation, Xbox, PlayStation or Switch
-  button glyphs. Keyboard and mouse work too. Dark and light themes.
-- **Report a bug from Settings,** with a scrubbed log attached.
-- **Updates** install themselves on Windows and Linux (signed, weekly releases).
+Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Tech stack
 
