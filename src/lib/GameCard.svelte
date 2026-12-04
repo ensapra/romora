@@ -401,7 +401,7 @@
   }
   .meta {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     min-height: 32px;
   }
@@ -411,8 +411,13 @@
     min-width: 0;
     flex: 1;
   }
+  /* Room for a two-line title always, so every card in a row is the same height. */
+  .text:has(.name) {
+    min-height: calc(2.5em + 1rem);
+  }
   .name {
     font-weight: 600;
+    line-height: 1.25;
     /* Real titles run long ("The Legend of Zelda: ..."): two lines, then an ellipsis. */
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -426,6 +431,7 @@
   }
   .platform {
     font-size: 0.8rem;
+    line-height: 1.25;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
