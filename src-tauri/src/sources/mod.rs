@@ -45,6 +45,8 @@ pub struct GameFile {
     pub downloaded: bool,
     /// The game's own save folder, which save sync keeps in step with RomM.
     pub save_dir: PathBuf,
+    /// RetroAchievements game id, when RomM has matched the game.
+    pub ra_id: Option<u64>,
 }
 
 /// A place games come from.

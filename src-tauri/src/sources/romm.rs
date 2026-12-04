@@ -59,6 +59,7 @@ impl RomSource for RommSource {
             downloaded: path.is_file(),
             save_dir: crate::saves::game_dir(&lib.folder(Place::Saves), &rom),
             path,
+            ra_id: rom.ra_id(),
         })
     }
 

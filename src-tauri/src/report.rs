@@ -198,6 +198,17 @@ fn scrubber(app: &AppHandle) -> Scrubber {
                 .known(&a.access_token, "<token>")
                 .known(&a.refresh_token, "<token>");
         }
+        // RetroAchievements sign-in (see `achievements`), read as plain JSON.
+        if let Some(ra) = std::fs::read_to_string(dir.join("retroachievements.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        {
+            let field = |k: &str| ra[k].as_str().unwrap_or_default().to_string();
+            s = s
+                .known(&field("user"), "<retroachievements user>")
+                .known(&field("api_key"), "<token>")
+                .known(&field("token"), "<token>");
+        }
         if let Some(LibrarySource::Local { path }) = &cfg.source {
             s = s.folder(path, "<games folder>");
         }

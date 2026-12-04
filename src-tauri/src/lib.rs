@@ -1,3 +1,4 @@
+mod achievements;
 mod apps;
 mod archive;
 mod autosetup;
@@ -63,6 +64,7 @@ pub fn run() {
             app.manage(scores::Scores::new(app.handle()));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
+            app.manage(achievements::Achievements::new(app.handle()));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -131,6 +133,10 @@ pub fn run() {
             launcher::open_bios_folder,
             gist::settings_sync_pull,
             gist::settings_sync_push,
+            achievements::ra_account,
+            achievements::ra_sign_in,
+            achievements::ra_sign_out,
+            achievements::ra_game_progress,
             logging::log_from_ui,
             report::bug_report_preview,
             report::bug_report_send,

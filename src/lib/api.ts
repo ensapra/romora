@@ -80,6 +80,8 @@ export type StoreItem = {
   id: string;
   name: string;
   kind: "recomp" | "emulator";
+  /** Other names people search for it by. */
+  aliases?: string[];
   /** For ports: recomp, decomp or native. Missing in older catalogs. */
   method?: string | null;
   description: string | null;
@@ -89,7 +91,7 @@ export type StoreItem = {
 };
 
 export type SaveTarget = "folder" | "romm";
-export type Place = "roms" | "saves" | "emulators" | "recomps";
+export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios";
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
@@ -123,8 +125,50 @@ export type GameStatus = {
   minutes: number | null;
   /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
   folder?: string | null;
+  missing_bios?: MissingBios | null;
 };
 
+export type BiosSource = "romm" | "folder";
+export type BiosSetup = { source: BiosSource; folder: string; romm_available: boolean };
+/** BIOS files an emulator needs that are neither in the BIOS folder nor on RomM. */
+export type MissingBios = {
+  emulator: string;
+  system: string;
+  missing: { name: string; files: string[]; hint: string | null }[];
+  folder: string;
+  /** RomM could have them but the sign-in can't read firmware: sign in again. */
+  sign_in: boolean;
+  message: string;
+};
+
+export type RaAccount = { user: string | null; emulators: boolean };
+export type RaAchievement = {
+  id: number;
+  title: string;
+  description: string;
+  points: number;
+  badge: string;
+  /** ISO 8601 (UTC) when unlocked. */
+  unlocked: string | null;
+  hardcore: boolean;
+};
+export type RaProgress = {
+  game_id: number;
+  title: string;
+  console: string;
+  icon: string | null;
+  url: string;
+  total: number;
+  earned: number;
+  earned_hardcore: number;
+  points: number;
+  points_earned: number;
+  award: string | null;
+  achievements: RaAchievement[];
+};
+export type GameAchievements =
+  | { status: "signed_out" | "unsupported" | "not_found" }
+  | { status: "found"; matched_by: "romm" | "hash" | "title"; progress: RaProgress };
 /** A bug report exactly as it would be sent, after secrets were removed. */
 export type ReportPreview = { title: string; body: string; log_lines: number; login: string | null };
 export type ReportSent = { number: number; url: string };
@@ -204,8 +248,19 @@ export const api = {
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
   runningGame: () => call<string | null>("running_game"),
+  raAccount: () => call<RaAccount>("ra_account"),
+  /** The password, when given, is used once to sign emulators in and is not kept. */
+  raSignIn: (user: string, apiKey: string, password: string | null) =>
+    call<RaAccount>("ra_sign_in", { user, apiKey, password }),
+  raSignOut: () => call<void>("ra_sign_out"),
+  raGameProgress: (id: string, refresh = false) => call<GameAchievements>("ra_game_progress", { id, refresh }),
   /** Opens (creating) the BIOS folder for a console. */
   openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
+  biosSetup: () => call<BiosSetup>("bios_setup"),
+  setBiosSource: (source: BiosSource) => call<void>("set_bios_source", { source }),
+  /** Gets BIOS files and writes the emulator's settings without starting the game. */
+  setupGame: (id: string, option: string | null) => call<MissingBios | null>("setup_game", { id, option }),
+  rommSignInAgain: (password: string) => call<void>("romm_sign_in_again", { password }),
   /** Adds a line to Romora's log file. */
   log: (level: "info" | "warn" | "error", message: string) => call<void>("log_from_ui", { level, message }),
   bugReportPreview: (title: string, description: string, steps: string, includeLogs: boolean) =>

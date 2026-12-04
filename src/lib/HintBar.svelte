@@ -2,7 +2,7 @@
   import Glyph from "./Glyph.svelte";
   import { pad } from "./gamepad.svelte";
 
-  type Hint = { action: "confirm" | "back" | "options" | "menu" | "prev" | "next"; label: string };
+  type Hint = { action: "confirm" | "back" | "options" | "menu" | "prev" | "next" | "search"; label: string };
   let { hints }: { hints: Hint[] } = $props();
 </script>
 

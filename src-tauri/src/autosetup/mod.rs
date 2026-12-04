@@ -9,7 +9,9 @@
 //! - `values`: the `{placeholders}` and what they stand for
 //! - `ini`, `config`: editing config files in place
 //! - `bios`: checking for BIOS files; `firmware`: getting them from RomM
+//! - `achievements`: the player's RetroAchievements sign-in, for emulators that support it
 
+pub mod achievements;
 mod bios;
 mod config;
 pub mod firmware;
@@ -37,16 +39,21 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         }
     }
     let Some(setup) = &m.setup else { return Ok(()) };
-    let check = |text: &str| -> Result<(), String> {
-        match values::names(text).into_iter().find(|n| !values::is_known(n, &ids)) {
+    let check_with = |text: &str, ra: bool| -> Result<(), String> {
+        let known = |n: &str| values::is_known(n, &ids) || (ra && values::RA.contains(&n));
+        match values::names(text).into_iter().find(|n| !known(n)) {
             Some(bad) => Err(format!("unknown placeholder `{{{bad}}}` in `{text}`")),
             None => Ok(()),
         }
     };
+    let check = |text: &str| check_with(text, false);
     for path in setup.config.values() {
         check(path)?;
         if !path.starts_with('{') {
             return Err(format!("config path `{path}` must start with a folder placeholder such as {{program_dir}}"));
+        }
+        if path.contains("{config_dir}") {
+            return Err(format!("config path `{path}` cannot use {{config_dir}}"));
         }
     }
     for p in &setup.portable {
@@ -66,7 +73,19 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     let mut all = Vec::new();
     strings(&setup.always, &mut all);
     strings(&setup.defaults, &mut all);
-    all.into_iter().try_for_each(check)
+    all.into_iter().try_for_each(check)?;
+    if let Some(ra) = &setup.achievements {
+        let mut all = Vec::new();
+        strings(&ra.values, &mut all);
+        all.into_iter().try_for_each(|t| check_with(t, true))?;
+        if let Some(file) = &ra.token_file {
+            check(file)?;
+            if !file.starts_with('{') {
+                return Err(format!("token file `{file}` must start with a folder placeholder such as {{config_dir}}"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Everything about one launch that setup needs.
@@ -84,6 +103,8 @@ pub struct Launch<'a> {
     pub saves: &'a Path,
     /// The player's emulators folder.
     pub emulators: &'a Path,
+    /// The player's RetroAchievements sign-in, when they have one.
+    pub achievements: Option<&'a achievements::Login>,
 }
 
 impl Launch<'_> {
@@ -151,7 +172,7 @@ pub type Env = Vec<(String, String)>;
 pub fn configure(l: &Launch) -> Result<Env, String> {
     let Some(setup) = &l.manifest.setup else { return Ok(Vec::new()) };
     let Some(path_template) = setup.config.get(l.platform) else { return Ok(Vec::new()) };
-    let values = l.values();
+    let mut values = l.values();
     std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
     std::fs::create_dir_all(l.bios_dir()).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
     let path = PathBuf::from(values.fill(path_template)?);
@@ -164,7 +185,19 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             }
         }
     }
-    write_settings(setup, &path, &values)?;
+    values.set("config_dir", path.parent().unwrap_or(Path::new("")));
+    let signed_in = match (&setup.achievements, l.achievements) {
+        (Some(ra), Some(login)) => {
+            let portable = path_template.starts_with("{program_dir}");
+            achievements::add_values(&mut values, login, portable);
+            achievements::entries(ra, &values)
+        }
+        _ => None,
+    };
+    write_settings(setup, &path, &values, signed_in.as_ref().map_or(&[][..], |(e, _)| e))?;
+    if let Some((_, Some(file))) = &signed_in {
+        achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
+    }
 
     let mut env = Vec::new();
     if path_template.contains("{config_home}") || path_template.contains("{data_home}") {
@@ -177,14 +210,16 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
     Ok(env)
 }
 
-/// Applies a setup's values to the config file at `path`, rewriting it only on change.
-fn write_settings(setup: &Setup, path: &Path, values: &Values) -> Result<(), String> {
+/// Applies a setup's values (and `extra` ones written every time) to the config file at
+/// `path`, rewriting it only on change.
+fn write_settings(setup: &Setup, path: &Path, values: &Values, extra: &[config::Entry]) -> Result<(), String> {
     let current = match std::fs::read(path) {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("Could not read {}: {e}", path.display())),
     };
-    let always = config::entries(&setup.always, values)?;
+    let mut always = config::entries(&setup.always, values)?;
+    always.extend_from_slice(extra);
     let defaults = config::entries(&setup.defaults, values)?;
     let next = config::apply(setup.format, &current, &always, &defaults)
         .map_err(|e| format!("Could not update {}: {e}", path.display()))?;
@@ -254,6 +289,7 @@ mod tests {
             rom: &rom,
             saves: &saves,
             emulators: &root.join("emulators"),
+            achievements: None,
         };
         let env = configure(&l).unwrap();
         assert!(env.is_empty());
@@ -291,6 +327,7 @@ mod tests {
             rom: &root.join("roms/psx/Crash.chd"),
             saves: &root.join("saves/psx/Crash"),
             emulators: &root.join("emulators"),
+            achievements: None,
         };
         let env = configure(&l).unwrap();
         let profile = root.join("emulators").join(".profiles").join("duckstation");
@@ -298,6 +335,69 @@ mod tests {
         assert!(profile.join("config/duckstation/settings.ini").is_file());
         assert!(!install.join("portable.txt").exists());
         std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn signed_in_players_are_signed_in_to_emulators() {
+        let root = tmp("ra");
+        let all = catalog::bundled();
+        let login = achievements::Login { user: "player".into(), token: "abcdefghijklmnop".into(), login_time: 1700000000 };
+        let launch = |id: &str, install: &Path| {
+            let m = all.iter().find(|m| m.id == id).unwrap().clone();
+            let program = install.join("emu.exe");
+            std::fs::create_dir_all(install).unwrap();
+            (m, program)
+        };
+
+        // DuckStation, portable: sealed token in [Cheevos].
+        let install = root.join("emulators/duckstation");
+        let (m, program) = launch("duckstation", &install);
+        let l = Launch {
+            manifest: &m,
+            platform: "windows-x86_64",
+            system: "psx",
+            program: &program,
+            install: &install,
+            rom: &root.join("r.chd"),
+            saves: &root.join("s"),
+            emulators: &root.join("emulators"),
+            achievements: Some(&login),
+        };
+        configure(&l).unwrap();
+        let ini = std::fs::read_to_string(install.join("settings.ini")).unwrap();
+        assert_eq!(ini::get(&ini, Some("Cheevos"), "Enabled").as_deref(), Some("true"));
+        assert_eq!(ini::get(&ini, Some("Cheevos"), "Username").as_deref(), Some("player"));
+        assert_eq!(ini::get(&ini, Some("Cheevos"), "Token").as_deref(), Some("SGscJDz7RypZ9aN5ohmzog=="));
+        assert_eq!(ini::get(&ini, Some("Cheevos"), "LoginTimestamp").as_deref(), Some("1700000000"));
+
+        // PPSSPP: user name in the ini, token in its own file beside it.
+        let install = root.join("emulators/ppsspp");
+        let (m, program) = launch("ppsspp", &install);
+        let l = Launch { manifest: &m, system: "psp", program: &program, install: &install, ..l };
+        configure(&l).unwrap();
+        let system = install.join("memstick/PSP/SYSTEM");
+        let ini = std::fs::read_to_string(system.join("ppsspp.ini")).unwrap();
+        assert_eq!(ini::get(&ini, Some("Achievements"), "AchievementsUserName").as_deref(), Some("player"));
+        assert_eq!(std::fs::read_to_string(system.join("ppsspp_retroachievements.dat")).unwrap(), "abcdefghijklmnop");
+
+        // Signed out: nothing about achievements is written.
+        let install = root.join("emulators/pcsx2");
+        let (m, program) = launch("pcsx2", &install);
+        let l = Launch { manifest: &m, system: "ps2", program: &program, install: &install, achievements: None, ..l };
+        configure(&l).unwrap();
+        let ini = std::fs::read_to_string(install.join("inis/PCSX2.ini")).unwrap();
+        assert_eq!(ini::get(&ini, Some("Achievements"), "Username"), None);
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn rejects_achievement_placeholders_outside_their_table() {
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().always.insert("x".into(), toml::Value::String("{ra.token}".into()));
+        assert!(validate(&m).unwrap_err().contains("{ra.token}"));
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().achievements.as_mut().unwrap().token_file = Some("/abs/file".into());
+        assert!(validate(&m).is_err());
     }
 
     #[test]
@@ -313,6 +413,7 @@ mod tests {
             rom: &root.join("r.chd"),
             saves: &root.join("s"),
             emulators: &root,
+            achievements: None,
         };
         assert!(configure(&l).unwrap().is_empty());
         assert!(!root.join("s").exists());

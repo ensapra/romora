@@ -549,7 +549,7 @@ pub fn github_account(scores: State<'_, Scores>) -> Account {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct DeviceCode {
     device_code: String,
     user_code: String,
@@ -571,7 +571,28 @@ pub async fn github_sign_in_start() -> Result<DeviceCode, String> {
         .send()
         .await
         .map_err(|e| format!("Could not reach GitHub: {e}"))?;
-    r.json().await.map_err(|e| format!("GitHub sent an unexpected reply: {e}"))
+    let status = r.status();
+    let text = r.text().await.map_err(|e| format!("Could not read GitHub's reply: {e}"))?;
+    parse_device_code(status.as_u16(), &text)
+}
+
+/// GitHub's reply to a device code request, or a message saying why it refused.
+fn parse_device_code(status: u16, text: &str) -> Result<DeviceCode, String> {
+    let value: Value = serde_json::from_str(text).map_err(|_| {
+        let snippet: String = text.chars().take(120).collect();
+        format!("GitHub sent an unexpected reply ({status}): {snippet}")
+    })?;
+    if let Some(error) = value["error"].as_str() {
+        return Err(match error {
+            "device_flow_disabled" => "Device sign-in is off for the Romora GitHub App. Tick \"Enable Device Flow\" in the app's settings on GitHub.".into(),
+            "incorrect_client_credentials" | "not_found" => "GitHub does not know this app's client id".into(),
+            other => {
+                let detail = value["error_description"].as_str().unwrap_or(other);
+                format!("GitHub refused sign-in: {detail}")
+            }
+        });
+    }
+    serde_json::from_value(value).map_err(|e| format!("GitHub sent an unexpected reply ({status}): {e}"))
 }
 
 #[derive(Serialize)]
@@ -604,6 +625,9 @@ pub async fn github_sign_in_poll(scores: State<'_, Scores>, device_code: String)
         Some("slow_down") => return Ok(SignIn::Pending { interval: r["interval"].as_u64() }),
         Some("expired_token") => return Err("The code expired. Start again.".into()),
         Some("access_denied") => return Err("Sign-in was cancelled on GitHub".into()),
+        Some("device_flow_disabled") => {
+            return Err("Device sign-in is off for the Romora GitHub App. Tick \"Enable Device Flow\" in its settings.".into());
+        }
         Some(other) => return Err(format!("GitHub sign-in failed: {other}")),
         None => {}
     }
@@ -846,6 +870,21 @@ mod tests {
         );
         assert_eq!(picks.votes_for("n64/majoras-mask").get("ares"), Some(&Vote::Up));
         assert!(picks.votes_for("n64/other").is_empty());
+    }
+
+    #[test]
+    fn device_code_errors_are_explained() {
+        let ok = parse_device_code(
+            200,
+            r#"{"device_code":"d","user_code":"AB-CD","verification_uri":"https://github.com/login/device","expires_in":899,"interval":5}"#,
+        )
+        .unwrap();
+        assert_eq!(ok.user_code, "AB-CD");
+        let off = parse_device_code(400, r#"{"error":"device_flow_disabled","error_description":"x"}"#).unwrap_err();
+        assert!(off.contains("Enable Device Flow"));
+        let other = parse_device_code(400, r#"{"error":"weird","error_description":"Something broke"}"#).unwrap_err();
+        assert!(other.contains("Something broke"));
+        assert!(parse_device_code(404, "<html>Not Found</html>").unwrap_err().contains("404"));
     }
 
     #[test]

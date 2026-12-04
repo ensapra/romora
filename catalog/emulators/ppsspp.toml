@@ -29,3 +29,12 @@ CheckForNewVersion = false
 
 [setup.defaults.Graphics]
 FullScreen = true
+
+# RetroAchievements, while the player is signed in from Romora's settings. PPSSPP keeps the
+# login token in its own file next to ppsspp.ini.
+[setup.achievements]
+token_file = "{config_dir}/ppsspp_retroachievements.dat"
+
+[setup.achievements.values.Achievements]
+AchievementsEnable = true
+AchievementsUserName = "{ra.user}"
