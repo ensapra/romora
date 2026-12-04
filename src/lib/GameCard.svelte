@@ -60,17 +60,21 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  /** A clip path filled to `v` (0..1) with a wavy top. */
+  /**
+   * A clip path filled to `v` (0..1) with a wavy top. The waterline travels from one wave height
+   * below the card (empty) to one wave height above it (full), so the whole wave stays visible
+   * as it rises and only leaves the card at 100%, instead of being cut off by the top edge.
+   */
   function liquid(v: number, offset: number) {
     if (v <= 0.001) return "inset(100% 0 0 0)";
     if (v >= 0.999) return "inset(0 0 0 0)";
-    // Full waves all the way up; only the very start eases in.
-    const amp = 5 * Math.min(1, v * 10);
+    const amp = 5;
     const top = (1 - v) * 100;
+    const lift = (1 - v) * 2 * amp - amp; // +amp when empty, -amp when full
     const pts: string[] = [];
     for (let i = 0; i <= 16; i++) {
       const x = (i / 16) * 100;
-      const y = amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
       pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
     }
     return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;

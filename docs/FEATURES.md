@@ -91,9 +91,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | BIOS location (folder or RomM firmware) in the welcome flow and Settings | ✅ | preview | Computers only; phones' emulator apps keep their own |
 | Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
 | Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
-| Store console tiles show real console pictures: libretro Systematic icons (CC BY 4.0), linked from GitHub at a pinned commit, credited in About; drawn shape offline | ✅ | preview | |
+| Store console tiles show real console pictures: libretro Systematic icons (CC BY 4.0), linked from GitHub at a pinned commit, credited in About; drawn shape offline. Covers PlayStation 3 and every console in the catalog, plus common RomM extras (arcade, DOS, C64, Amiga, DSi, PS5, Xbox One and more) | ✅ | preview | |
 | Ports labelled just "Port"; recomp or decomp is said in the description | ✅ | preview | |
-| Install fill rises like liquid (wavy surface) with the circular ring recoloured per step | ✅ | preview | |
+| Install fill rises like liquid (wavy surface, fully visible up to 100%) with the circular ring recoloured per step | ✅ | preview | |
 | Store Remove: one click, "Removing…" state, no double delete; clear message when Windows blocks it | ✅ | preview | |
 | Library opens from the last RomM list: installed games show and play offline; RomM refreshes in the background | ✅ | unit (atomic save), ci | PR #23 |
 | Download picker button says what it fetches ("Download game" or "Download game + ares") | ✅ | preview | |
