@@ -98,8 +98,11 @@ pub fn resolve(installed: &Path, id: &str, name: &str) -> Option<Result<PathBuf,
     }
     // Rank bundles by name as if they were programs (`Foo.app` counts as `Foo`).
     let as_programs: Vec<PathBuf> = bundles.iter().map(|b| b.with_extension("")).collect();
+    // Names with dots (versions) cannot be ranked; then the first that is not an
+    // uninstaller or updater.
     let best = spec::pick_executable(&as_programs, id, name, false)
         .and_then(|p| bundles.iter().find(|b| b.with_extension("") == p))
+        .or_else(|| bundles.iter().find(|b| !spec::not_the_game(b)))
         .unwrap_or(&bundles[0]);
     let bundle = installed.join(best);
     Some(executable(&bundle, id, name).ok_or_else(|| {
@@ -161,6 +164,16 @@ mod tests {
         assert_eq!(exe, root.join("PCSX2.app/Contents/MacOS/PCSX2"));
         // The install path may be the bundle itself.
         assert_eq!(resolve(&root.join("PCSX2.app"), "pcsx2", "PCSX2").unwrap().unwrap(), exe);
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn dotted_names_skip_updaters() {
+        let root = tmp("dots");
+        make_app(&root, "Emu Updater 1.2.app", "updater", None);
+        make_app(&root, "Emu 1.2.app", "Emu", None);
+        let exe = resolve(&root, "x", "X").unwrap().unwrap();
+        assert_eq!(exe, root.join("Emu 1.2.app/Contents/MacOS/Emu"));
         std::fs::remove_dir_all(root).ok();
     }
 

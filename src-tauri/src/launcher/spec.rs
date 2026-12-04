@@ -84,6 +84,12 @@ const NOT_THE_GAME: &[&str] = &[
     "dxsetup", "elevate", "7z", "unzip",
 ];
 
+/// An uninstaller, updater or other helper by its name, never the thing to run.
+pub fn not_the_game(path: &Path) -> bool {
+    let n = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    NOT_THE_GAME.iter().any(|bad| n.starts_with(bad)) || n.contains("uninstall") || n.contains("updater")
+}
+
 fn is_program(path: &Path, windows: bool) -> bool {
     let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
     if windows {
@@ -110,10 +116,7 @@ pub fn pick_executable(files: &[PathBuf], id: &str, name: &str, windows: bool) -
     files
         .iter()
         .filter(|p| is_program(p, windows))
-        .filter(|p| {
-            let n = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-            !NOT_THE_GAME.iter().any(|bad| n.starts_with(bad)) && !n.contains("uninstall")
-        })
+        .filter(|p| !not_the_game(p))
         .max_by_key(|p| {
             let n = p.file_stem().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
             let matches = wanted.iter().filter(|w| n.contains(w.as_str())).count() as i64;

@@ -159,7 +159,8 @@ fn unpack_dmg(image: &Path, out: &Path) -> Result<(), String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    let mount = out.with_file_name(format!(".{}.mount", out.file_name().unwrap_or_default().to_string_lossy()));
+    // Mounted outside the download folder, so nothing ever copies from a volume left behind.
+    let mount = std::env::temp_dir().join(format!("romora-dmg-{}-{}", std::process::id(), out.file_name().unwrap_or_default().to_string_lossy()));
     let _ = std::fs::remove_dir_all(&mount);
     std::fs::create_dir_all(&mount).map_err(|e| format!("Could not create {}: {e}", mount.display()))?;
     let mut attach = Command::new("/usr/bin/hdiutil")
@@ -182,12 +183,7 @@ fn unpack_dmg(image: &Path, out: &Path) -> Result<(), String> {
     }
 
     let copied = (|| {
-        let apps: Vec<PathBuf> = std::fs::read_dir(&mount)
-            .map_err(|e| format!("Could not read the disk image: {e}"))?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("app")) && !p.is_symlink())
-            .collect();
+        let apps = apps_on_image(&mount, 0);
         if apps.is_empty() {
             return Err("The disk image has no app on it".to_string());
         }
@@ -205,9 +201,41 @@ fn unpack_dmg(image: &Path, out: &Path) -> Result<(), String> {
         Ok(())
     })();
 
-    let _ = Command::new("/usr/bin/hdiutil").args(["detach", "-quiet", "-force"]).arg(&mount).status();
-    let _ = std::fs::remove_dir(&mount);
-    copied
+    // A volume Spotlight or Finder is still reading may refuse once; try again before giving up.
+    let detached = (0..3).any(|attempt| {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+        Command::new("/usr/bin/hdiutil").args(["detach", "-quiet", "-force"]).arg(&mount).status().is_ok_and(|s| s.success())
+    });
+    if detached {
+        let _ = std::fs::remove_dir(&mount);
+    }
+    copied?;
+    if !detached {
+        return Err(format!("Could not close the disk image at {}", mount.display()));
+    }
+    Ok(())
+}
+
+/// Apps on a mounted image, at its root or in folders a few levels down. Links (such as the
+/// usual `Applications` shortcut) are not followed.
+#[cfg(target_os = "macos")]
+fn apps_on_image(dir: &Path, depth: usize) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else { return out };
+    for e in entries.flatten() {
+        if !e.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let path = e.path();
+        if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("app")) {
+            out.push(path);
+        } else if depth < 2 {
+            out.extend(apps_on_image(&path, depth + 1));
+        }
+    }
+    out
 }
 
 #[cfg(not(target_os = "macos"))]

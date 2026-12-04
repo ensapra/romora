@@ -118,7 +118,11 @@ fn merge_dir(
                 }
                 std::fs::remove_file(&to).map_err(|e| format!("Could not replace {}: {e}", to.display()))?;
             }
-            std::fs::rename(&from, &to).map_err(|e| format!("Could not move {}: {e}", from.display()))?;
+            if std::fs::rename(&from, &to).is_err() {
+                // Another drive: make the same link there.
+                copy_link(&from, &to)?;
+                std::fs::remove_file(&from).map_err(|e| e.to_string())?;
+            }
             report.moved += 1;
         } else if meta.is_dir() {
             if to.is_dir() {
@@ -155,6 +159,17 @@ fn merge_dir(
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> Result<(), String> {
+    let target = std::fs::read_link(from).map_err(|e| format!("Could not read {}: {e}", from.display()))?;
+    std::os::unix::fs::symlink(target, to).map_err(|e| format!("Could not link {}: {e}", to.display()))
+}
+
+#[cfg(not(unix))]
+fn copy_link(from: &Path, _to: &Path) -> Result<(), String> {
+    Err(format!("Could not move the link {}", from.display()))
 }
 
 fn is_app_bundle(dir: &Path) -> bool {

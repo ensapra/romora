@@ -12,7 +12,8 @@
   let maximized = $state(false);
   // On Windows, use the system's own caption glyphs so the buttons match native ones exactly.
   const windows = typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
-  const mac = typeof navigator !== "undefined" && /macintosh|mac os x/i.test(navigator.userAgent);
+  // Only the app has the native buttons; the web preview on a Mac keeps Romora's own.
+  const mac = inApp && typeof navigator !== "undefined" && /macintosh|mac os x/i.test(navigator.userAgent);
 
   async function act(f: (w: import("@tauri-apps/api/window").Window) => Promise<void>) {
     if (!inApp) return;

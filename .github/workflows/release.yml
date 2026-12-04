@@ -129,7 +129,7 @@ jobs:
             echo
             echo "Already installed on desktop? Romora offers this update on its next start."
             echo
-            echo "macOS: the app is not notarized yet. The first time, right-click Romora in Applications and choose Open (or allow it in System Settings > Privacy & Security)."
+            echo "macOS: the app is not notarized yet. The first time, open it once, then choose Open Anyway in System Settings > Privacy & Security."
             if [ -n "$LAST" ]; then
               echo
               echo "**Full changes:** https://github.com/${{ github.repository }}/compare/$LAST...v$VERSION"

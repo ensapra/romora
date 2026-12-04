@@ -111,8 +111,8 @@ kept; older releases and their tags are deleted.
   major bump there if needed).
 - Installed copies of Romora on desktop see the new version on their next start and offer
   "Update and restart".
-- macOS builds are not signed or notarized by Apple yet, so the first start needs a
-  right-click > Open (or System Settings > Privacy & Security > Open Anyway). Notarizing needs
+- macOS builds are only ad-hoc signed, not notarized by Apple, so the first start needs
+  System Settings > Privacy & Security > Open Anyway. Notarizing needs
   an Apple Developer account: add its certificate and notarization secrets
   (`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,
   `APPLE_PASSWORD`, `APPLE_TEAM_ID`) and pass them to the macOS build in `release.yml`.
