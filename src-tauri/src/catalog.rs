@@ -1,5 +1,7 @@
 //! Recomp and emulator manifests from `catalog/`. See `docs/catalog-format.md`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,7 +19,7 @@ pub struct Source {
     pub prerelease: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Build {
     pub platform: String,
     /// Regular expression matched against the release's file names.
@@ -28,8 +30,99 @@ pub struct Build {
     /// File to run, inside the download. Found automatically when left out.
     #[serde(default)]
     pub executable: Option<String>,
+    /// Launch arguments. `{rom}` is the ROM's path and `{saves}` the game's save folder.
+    /// Emulators get `["{rom}"]` when left out; recomps get none.
     #[serde(default)]
-    pub args: Vec<String>,
+    pub args: Option<Vec<String>>,
+    /// Copy the player's ROM into the install folder before launch (recomps that look for
+    /// it next to their executable).
+    #[serde(default)]
+    pub rom_beside_executable: bool,
+    /// Android: the emulator app to hand the game to.
+    #[serde(default)]
+    pub android: Option<AndroidLaunch>,
+}
+
+/// How to start a game in a separate Android app, as an intent.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AndroidLaunch {
+    /// Application id, e.g. `org.ppsspp.ppsspp`.
+    pub package: String,
+    /// Activity to open. Android picks the app's handler for the data when left out.
+    #[serde(default)]
+    pub activity: Option<String>,
+    /// Intent action. Default `android.intent.action.VIEW`.
+    #[serde(default)]
+    pub action: Option<String>,
+    /// Intent data. Default `{rom}`; empty for none.
+    #[serde(default)]
+    pub data: Option<String>,
+    /// String extras, with the same `{rom}` and `{saves}` placeholders.
+    #[serde(default)]
+    pub extras: BTreeMap<String, String>,
+}
+
+/// The format of an emulator's config file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ConfigFormat {
+    Ini,
+    Toml,
+}
+
+/// How Romora sets an emulator up before a game, so it runs without fiddling: BIOS folder,
+/// save folder, controller, fullscreen. See `docs/catalog-format.md`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Setup {
+    pub format: ConfigFormat,
+    /// Config file per platform id. Platforms left out are not set up.
+    pub config: BTreeMap<String, String>,
+    /// Empty files created next to the program to turn on portable mode, when the config
+    /// file lives there (`{program_dir}/...`).
+    #[serde(default)]
+    pub portable: Vec<String>,
+    /// Written before every game: folders Romora owns.
+    #[serde(default)]
+    pub always: toml::Table,
+    /// Written only when missing, so the player's own changes stay.
+    #[serde(default)]
+    pub defaults: toml::Table,
+    /// RetroAchievements sign-in, written while the player is signed in.
+    #[serde(default)]
+    pub achievements: Option<AchievementsSetup>,
+}
+
+/// How an emulator learns the player's RetroAchievements sign-in. Values may use the
+/// `{ra.*}` placeholders on top of the usual ones.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AchievementsSetup {
+    /// Written before every game while signed in, like `[setup.always]`.
+    #[serde(default)]
+    pub values: toml::Table,
+    /// A file holding only the login token, for emulators that keep it outside their config
+    /// (PPSSPP).
+    #[serde(default)]
+    pub token_file: Option<String>,
+}
+
+/// A BIOS or firmware file an emulator needs for a console.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Bios {
+    /// RomM platform slug of the console.
+    pub system: String,
+    /// What to call it when it is missing, e.g. "a PlayStation BIOS".
+    pub name: String,
+    /// Lets setup values point at the file with `{bios.<id>}`.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// File name patterns (`*` = anything, case ignored). Any one match is enough.
+    pub files: Vec<String>,
+    /// Games start without it.
+    #[serde(default)]
+    pub optional: bool,
+    /// Shown instead of the patterns, e.g. "scph5501.bin for US games".
+    #[serde(default)]
+    pub hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,6 +147,9 @@ pub struct Manifest {
     pub id: String,
     pub name: String,
     pub kind: Kind,
+    /// Other names people search for it by, e.g. an older project name or a common abbreviation.
+    #[serde(default)]
+    pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
@@ -71,6 +167,12 @@ pub struct Manifest {
     /// Emulators: RomM platform slugs this emulator runs.
     #[serde(default)]
     pub systems: Vec<String>,
+    /// Emulators: settings Romora writes before a game starts.
+    #[serde(default)]
+    pub setup: Option<Setup>,
+    /// BIOS and firmware files needed per console.
+    #[serde(default)]
+    pub bios: Vec<Bios>,
 }
 
 impl Manifest {
@@ -86,9 +188,10 @@ impl Manifest {
                 .id
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-        if !id_ok {
+        if !id_ok || self.id == "bios" {
             return Err(format!("invalid id `{}`: use lowercase letters, digits and `-`", self.id));
         }
+        crate::autosetup::validate(self).map_err(|e| format!("{}: {e}", self.id))?;
         if !self.source.github.contains('/') {
             return Err(format!("{}: source.github must be `owner/repo`", self.id));
         }
@@ -147,6 +250,22 @@ mod tests {
         let all = bundled();
         assert!(all.iter().any(|m| m.kind == Kind::Recomp));
         assert!(all.iter().any(|m| m.kind == Kind::Emulator));
+    }
+
+    #[test]
+    fn aliases_are_optional_and_read_when_given() {
+        let all = bundled();
+        let soh = all.iter().find(|m| m.id == "shipwright").expect("shipwright in catalog");
+        assert!(soh.aliases.iter().any(|a| a == "SoH"));
+        let text = r#"
+            id = "x"
+            name = "X"
+            kind = "emulator"
+            systems = ["nes"]
+            [source]
+            github = "a/b"
+        "#;
+        assert!(Manifest::parse(text).unwrap().aliases.is_empty());
     }
 
     #[test]

@@ -11,7 +11,52 @@ github = "xemu-project/xemu"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^xemu-[\d.]+-windows-x86_64\.zip$'
+args = ["-dvd_path", "{rom}"]
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^xemu-[\d.]+-x86_64\.AppImage$'
+args = ["-dvd_path", "{rom}"]
+
+# xemu needs the Xbox boot ROM, a flash (BIOS) image and a hard disk image. The disk holds
+# the game saves, so they are not synced one by one.
+[[bios]]
+system = "xbox"
+id = "mcpx"
+name = "the MCPX boot ROM"
+files = ["mcpx_1.0.bin", "mcpx*.bin"]
+
+[[bios]]
+system = "xbox"
+id = "flash"
+name = "an Xbox flash ROM"
+files = ["complex_4627*.bin", "*4627*.bin", "*flash*.bin"]
+
+[[bios]]
+system = "xbox"
+id = "hdd"
+name = "an Xbox hard disk image"
+files = ["*.qcow2"]
+hint = "xbox_hdd.qcow2, the ready-made image linked from xemu's site works"
+
+[setup]
+format = "toml"
+
+[setup.config]
+windows-x86_64 = "{program_dir}/xemu.toml"
+linux-x86_64 = "{data_home}/xemu/xemu/xemu.toml"
+
+[setup.always.sys.files]
+bootrom_path = "{bios.mcpx}"
+flashrom_path = "{bios.flash}"
+hdd_path = "{bios.hdd}"
+eeprom_path = "{bios}/eeprom.bin"
+
+[setup.defaults.general]
+show_welcome = false
+
+[setup.defaults.general.updates]
+check = false
+
+[setup.defaults.display.window]
+fullscreen_on_startup = true

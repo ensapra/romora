@@ -1,0 +1,119 @@
+//! Where games come from. A RomM server and a folder on this device are two
+//! implementations of [`RomSource`]; the library commands and the launcher only talk to
+//! the trait, so adding another source never touches them.
+
+pub mod artwork;
+pub mod folder;
+pub mod romm;
+
+use std::path::PathBuf;
+
+use serde::Serialize;
+
+use crate::config::LibrarySource;
+use crate::library::Library;
+use crate::romm::Details;
+
+/// One game as the library grid shows it.
+#[derive(Debug, Clone, Serialize)]
+pub struct Game {
+    pub id: String,
+    pub name: String,
+    /// RomM platform slug (`snes`, `psx`), also for folder games.
+    pub platform: String,
+    pub platform_name: String,
+    pub size: u64,
+    /// Cached cover on disk, if already fetched. Otherwise call `game_cover`.
+    pub cover: Option<String>,
+    pub has_cover: bool,
+    pub downloaded: bool,
+    /// Can be removed from this device (RomM downloads only, never the player's own folder).
+    pub deletable: bool,
+}
+
+/// Everything the launcher needs to know about one game on this device.
+#[derive(Debug, Clone)]
+pub struct GameFile {
+    pub id: String,
+    pub title: String,
+    /// RomM platform slug.
+    pub platform: String,
+    pub sha1: Option<String>,
+    /// The file to launch: the ROM, or the main file of a multi-file game (or where the
+    /// ROM will be, once downloaded).
+    pub path: PathBuf,
+    pub downloaded: bool,
+    /// The game's own save folder, which save sync keeps in step with RomM.
+    pub save_dir: PathBuf,
+    /// RetroAchievements game id, when RomM has matched the game.
+    pub ra_id: Option<u64>,
+}
+
+/// A place games come from.
+#[allow(async_fn_in_trait)] // Only used through the `Source` enum, never as `dyn`.
+pub trait RomSource {
+    /// Every game. `refresh` asks the source again instead of using what it already knows.
+    async fn games(&self, lib: &Library, refresh: bool) -> Result<Vec<Game>, String>;
+    /// One game's files on this device.
+    async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String>;
+    /// The game's cover, copied into Romora's cache, if there is one.
+    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String>;
+    /// Description, rating and the like for the info panel. Play time is added by the caller.
+    async fn details(&self, lib: &Library, id: &str) -> Result<Details, String>;
+}
+
+/// The source the player set up. An enum rather than `dyn RomSource` so the async
+/// methods stay `Send` for Tauri commands.
+pub enum Source {
+    Romm(romm::RommSource),
+    Folder(folder::FolderSource),
+}
+
+impl Source {
+    pub fn from_config(source: &LibrarySource) -> Self {
+        match source {
+            LibrarySource::Romm(_) => Source::Romm(romm::RommSource),
+            LibrarySource::Local { path } => Source::Folder(folder::FolderSource::new(path.clone())),
+        }
+    }
+}
+
+impl RomSource for Source {
+    async fn games(&self, lib: &Library, refresh: bool) -> Result<Vec<Game>, String> {
+        match self {
+            Source::Romm(s) => s.games(lib, refresh).await,
+            Source::Folder(s) => s.games(lib, refresh).await,
+        }
+    }
+
+    async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String> {
+        match self {
+            Source::Romm(s) => s.game_file(lib, id).await,
+            Source::Folder(s) => s.game_file(lib, id).await,
+        }
+    }
+
+    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
+        match self {
+            Source::Romm(s) => s.cover(lib, id).await,
+            Source::Folder(s) => s.cover(lib, id).await,
+        }
+    }
+
+    async fn details(&self, lib: &Library, id: &str) -> Result<Details, String> {
+        match self {
+            Source::Romm(s) => s.details(lib, id).await,
+            Source::Folder(s) => s.details(lib, id).await,
+        }
+    }
+}
+
+/// The save folder name for a ROM file name, the same rule for RomM and folder games so a
+/// folder game and its RomM twin share saves: the file name without its extension.
+pub fn save_folder_name(file_name: &str, is_folder: bool) -> String {
+    let name = crate::library::sanitize(file_name);
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 4 && !is_folder => stem.to_string(),
+        _ => name,
+    }
+}

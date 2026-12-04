@@ -1,6 +1,7 @@
 id = "starship"
 name = "Starship"
 kind = "recomp"
+aliases = ["SF64"]
 description = "Native PC port of Star Fox 64."
 homepage = "https://github.com/HarbourMasters/Starship"
 

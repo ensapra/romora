@@ -28,8 +28,8 @@ on:
 permissions:
   contents: write
 
-# Client id of the Romora GitHub App used to sign in for voting (public, not a secret).
-# Set it under Settings > Secrets and variables > Actions > Variables. See docs/scores.md.
+# Optional override of the built-in GitHub App client id (for forks with their own app).
+# Settings > Secrets and variables > Actions > Variables. See docs/scores.md.
 env:
   ROMORA_GITHUB_CLIENT_ID: ${{ vars.ROMORA_GITHUB_CLIENT_ID }}
 
@@ -178,6 +178,7 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
+          node scripts/android-setup.mjs
           npm run tauri android build -- --apk --target aarch64 --debug
       - name: Attach APK to the release
         env:

@@ -1,14 +1,21 @@
+mod achievements;
 mod apps;
+mod archive;
+mod autosetup;
 mod catalog;
 mod config;
+mod gist;
 mod github;
+mod launcher;
 mod library;
 mod options;
+mod platforms;
 mod romm;
 mod saves;
 mod scores;
 mod secrets;
 mod settings;
+mod sources;
 mod storage;
 mod sync;
 
@@ -47,7 +54,15 @@ pub fn run() {
             let secrets = secrets::open(&config_dir);
             app.manage(library::Library::new(app.handle(), secrets.clone()));
             app.manage(scores::Scores::new(app.handle(), secrets));
+            app.manage(launcher::Launcher::new(app.handle()));
+            app.manage(gist::GistSync::new(app.handle()));
+            app.manage(achievements::Achievements::new(app.handle()));
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event {
+                launcher::on_focus(window.app_handle());
+            }
         });
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
@@ -65,11 +80,16 @@ pub fn run() {
             library::setup_state,
             library::romm_probe,
             library::romm_login,
+            library::romm_login_saves,
+            library::set_save_target,
             library::set_local_folder,
             library::reset_setup,
             library::list_games,
             library::game_cover,
             library::game_details,
+            library::cached_game_details,
+            library::folder_artwork,
+            library::set_folder_artwork,
             library::list_saves,
             saves::sync_game_saves,
             saves::sync_all_saves,
@@ -93,7 +113,22 @@ pub fn run() {
             scores::github_sign_in_poll,
             scores::github_sign_out,
             scores::set_favourite,
+            scores::favourite_choices,
+            scores::merge_favourite_choices,
+            scores::upload_votes,
             scores::vote,
+            launcher::play_game,
+            launcher::prepare_game,
+            launcher::game_choice,
+            launcher::set_game_choice,
+            launcher::running_game,
+            launcher::open_bios_folder,
+            gist::settings_sync_pull,
+            gist::settings_sync_push,
+            achievements::ra_account,
+            achievements::ra_sign_in,
+            achievements::ra_sign_out,
+            achievements::ra_game_progress,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -15,6 +15,7 @@ The file name (without `.toml`) must match `id`.
 | `id` | yes | Lowercase, dash-separated, unique. Example: `zelda64recomp` |
 | `name` | yes | Display name |
 | `kind` | yes | `recomp` or `emulator` |
+| `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a recomp and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
 | `homepage` | no | Project page |
 | `license` | no | SPDX id of the project's license |
@@ -39,21 +40,111 @@ pins versions.
 | `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64` or `android` |
 | `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
-| `executable` | no | File to run inside the download. Romora finds it when left out |
-| `args` | no | Launch arguments. `{rom}` is replaced with the ROM path |
+| `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters) |
+| `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. Emulators get `["{rom}"]` when left out, recomps get none |
+| `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for recomps that look for it there |
+| `[builds.android]` | android only | How to hand a game to the emulator app, see below |
+
+### `[builds.android]`: starting an Android emulator app
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp` |
+| `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
+| `action` | no | Intent action. Default `android.intent.action.VIEW` |
+| `data` | no | Intent data. Default `{rom_uri}`; `""` for none |
+| `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/com.retroarch/cores/x_libretro_android.so" }` |
+
+`{rom_uri}` is a `content://` link to the ROM through Romora's FileProvider. The emulator app
+gets read and write access to that one file for as long as it runs, so ROMs can stay in
+Romora's own folders. `{rom}` is the plain path, for apps that can read shared storage
+themselves. Romora starts the app with a fresh task each time, so it opens the game rather
+than its last screen.
 
 Run `node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
 pull request. The same check runs on every pull request that touches `catalog/` and every week.
 
 ## `[[saves]]`: where game saves live (optional)
 
-Used by save sync. Paths may use `{install}` (install folder), `{data}` (the platform's
-user data folder) and `{rom_name}` (ROM file name without extension).
+Where the emulator writes in-game saves, when it can't be told to use `{saves}`. Before a
+game starts Romora copies its synced saves there, and after it closes copies them back and
+syncs them with RomM. Files named `<ROM name>.<save extension>` (`.sav`, `.srm`, `.mcd`, …)
+are moved; save states are not.
 
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
-| `path` | yes | Folder or file glob holding the saves |
+| `path` | yes | Folder holding the saves. May use `{install}` (install folder) and `{rom_dir}` (the ROM's folder). `{data}` is not supported yet |
+
+## `[[bios]]`: BIOS and firmware files (optional)
+
+Files an emulator needs for a console. Romora keeps them in `<emulators>/bios/<console>`.
+Before a game starts it checks that every required entry has a file there; if not, it
+downloads matching files from the player's RomM server (Firmware, checked against RomM's
+SHA-1), and failing that tells the player what is missing with a button that opens the folder.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `system` | yes | RomM platform slug of the console, e.g. `psx` |
+| `name` | yes | What it is, as read in "DuckStation needs *a PlayStation BIOS*" |
+| `files` | yes | File name patterns; `*` matches anything and case is ignored. Any one match is enough |
+| `id` | no | Lets `[setup]` values use the file's path as `{bios.<id>}` |
+| `optional` | no | `true` when games start without it. Default `false` |
+| `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
+
+## `[setup]`: emulator auto-setup (optional)
+
+Settings Romora writes into the emulator's own config file before every game, so it starts
+fullscreen, finds its BIOS, writes saves where sync sees them and works with a controller,
+without the player opening its menus. Supporting a new emulator is only this table.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `format` | yes | `ini` or `toml` |
+| `config` | yes | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out are not set up |
+| `portable` | no | Empty files created next to the program (e.g. `portable.txt`) to turn on portable mode, when the config path starts with `{program_dir}` |
+| `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
+| `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
+
+`always` and `defaults` are nested tables: for INI files the table name is the section
+(`[setup.always.BIOS]`, `[setup.defaults."ports.qt"]`), for TOML files the full table path
+(`[setup.defaults.display.window]`). Strings may use these placeholders:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `{saves}` | The game's own save folder, synced with RomM. Point the emulator's save or memory card folder here |
+| `{bios}` | The BIOS folder for the game's console |
+| `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
+| `{rom}`, `{rom_dir}` | The ROM and its folder |
+| `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
+| `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
+
+Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values
+(`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
+
+Example (DuckStation, shortened):
+
+```toml
+[setup]
+format = "ini"
+portable = ["portable.txt"]
+
+[setup.config]
+windows-x86_64 = "{program_dir}/settings.ini"
+linux-x86_64 = "{config_home}/duckstation/settings.ini"
+
+[setup.always.BIOS]
+SearchDirectory = "{bios}"
+
+[setup.always.MemoryCards]
+Directory = "{saves}"
+
+[setup.defaults.Main]
+StartFullscreen = true
+```
+
+Find the keys in the emulator's source or in a config file it wrote, never by guessing:
+a wrong key is silently ignored by most emulators.
 
 ## Recomp-only fields: `[[games]]`
 
@@ -77,3 +168,31 @@ to set it up.
 
 See [`catalog/recomps/zelda64recomp.toml`](../catalog/recomps/zelda64recomp.toml) and
 [`catalog/emulators/rpcs3.toml`](../catalog/emulators/rpcs3.toml) (one repo per platform).
+
+### `[setup.achievements]`: RetroAchievements sign-in (optional)
+
+When the player signs in to RetroAchievements in Romora (Settings › Achievements, with their
+password once), these values are written before every game, like `always`. When they are not
+signed in, nothing here is written or removed.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `values` | no | Nested table of values, like `always` |
+| `token_file` | no | A file that holds only the login token, for emulators that keep it outside their config, e.g. `{config_dir}/ppsspp_retroachievements.dat` |
+
+Besides the placeholders above (and `{config_dir}`, the config file's folder), these may use:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `{ra.user}` | The RetroAchievements user name |
+| `{ra.token}` | The login token, as emulators keep it after signing in. Never the password |
+| `{ra.token_duckstation}` | The token sealed the way DuckStation stores it |
+| `{ra.login_time}` | Unix seconds of the sign-in |
+
+```toml
+[setup.achievements.values.Achievements]
+Enabled = true
+Username = "{ra.user}"
+Token = "{ra.token}"
+LoginTimestamp = "{ra.login_time}"
+```

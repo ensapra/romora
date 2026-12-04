@@ -29,6 +29,15 @@ pub enum LibrarySource {
     Local { path: PathBuf },
 }
 
+/// Where saves are kept: only in the saves folder, or also synced with RomM.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SaveTarget {
+    Folder,
+    #[default]
+    Romm,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     pub source: Option<LibrarySource>,
@@ -38,6 +47,12 @@ pub struct AppConfig {
     /// Locations the player moved away from their defaults.
     #[serde(default)]
     pub folders: BTreeMap<Place, PathBuf>,
+    #[serde(default)]
+    pub save_target: SaveTarget,
+    /// RomM sign-in used for saves when games come from a folder. With a RomM game source,
+    /// that source's sign-in is used instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub romm: Option<RommAuth>,
     /// Choices that change how Romora picks and syncs things.
     #[serde(default)]
     pub settings: Settings,

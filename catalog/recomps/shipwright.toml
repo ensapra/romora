@@ -1,6 +1,7 @@
 id = "shipwright"
 name = "Ship of Harkinian"
 kind = "recomp"
+aliases = ["SoH"]
 description = "Native PC port of Ocarina of Time, built from the decompilation."
 homepage = "https://github.com/HarbourMasters/Shipwright"
 
@@ -14,6 +15,7 @@ title = "The Legend of Zelda: Ocarina of Time"
 [[builds]]
 platform = "windows-x86_64"
 asset = '-Win64\.zip$'
+rom_beside_executable = true
 
 [[builds]]
 platform = "linux-x86_64"

@@ -11,7 +11,22 @@ github = "mgba-emu/mgba"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^mGBA-[\d.]+-win64\.7z$'
+args = ["-f", "{rom}"]
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^mGBA-[\d.]+-appimage-x64\.appimage$'
+args = ["-f", "{rom}"]
+
+# Battery saves go straight into the game's own save folder, which syncs with RomM.
+[setup]
+format = "ini"
+portable = ["portable.ini"]
+
+[setup.config]
+windows-x86_64 = "{program_dir}/config.ini"
+linux-x86_64 = "{config_home}/mgba/config.ini"
+
+[setup.always."ports.qt"]
+savegamePath = "{saves}"
+# mGBA maps controllers by itself and is started fullscreen with -f.

@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type ConflictPolicy, type SetupState } from "./api";
+  import { fly } from "svelte/transition";
+  import Logo from "./Logo.svelte";
+  import { api, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
+  import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
+  import SyncSettings from "./SyncSettings.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
+  import { ICON_CREDIT } from "./consoles";
   import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
   import { inApp } from "./api";
 
@@ -34,6 +39,27 @@
     { id: "ask", label: "Ask me", hint: "Leave both and ask in the Saves tab." },
   ];
   let policy = $state<ConflictPolicy>("keep_newest");
+  let biosSource = $state<BiosSource>("romm");
+  let biosRomm = $state(false);
+  async function setBiosSource(s: BiosSource) {
+    const before = biosSource;
+    biosSource = s;
+    try {
+      await api.setBiosSource(s);
+    } catch {
+      biosSource = before;
+    }
+  }
+  let folderArtwork = $state(false);
+  async function toggleFolderArtwork() {
+    const on = !folderArtwork;
+    folderArtwork = on;
+    try {
+      await api.setFolderArtwork(on);
+    } catch {
+      folderArtwork = !on;
+    }
+  }
 
   async function setPolicy(id: ConflictPolicy) {
     const before = policy;
@@ -56,6 +82,9 @@
   }
 
   onMount(() => {
+    if (setup.can_pick_folder)
+      api.biosSetup().then((b) => ((biosSource = b.source), (biosRomm = b.romm_available))).catch(() => {});
+    if (setup.source === "local") api.folderArtwork().then((on) => (folderArtwork = on)).catch(() => {});
     if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
@@ -76,21 +105,71 @@
 
   let confirming = $state(false);
 
+  const pages = $derived(
+    [
+      { id: "appearance", label: "Appearance" },
+      { id: "controller", label: "Controller" },
+      { id: "library", label: "Library and saves" },
+      { id: "github", label: "GitHub" },
+      { id: "achievements", label: "Achievements" },
+      { id: "updates", label: "Updates" },
+      { id: "about", label: "About" },
+    ],
+  );
+  let page = $state("appearance");
+  const rommAvailable = $derived(setup.source === "romm" || !!setup.saves_romm_url);
+  let saveTarget = $state<SaveTarget>("romm");
+  $effect.pre(() => {
+    saveTarget = setup.save_target;
+  });
+
+  async function setTarget(t: SaveTarget) {
+    const before = saveTarget;
+    saveTarget = t;
+    try {
+      await api.setSaveTarget(t);
+    } catch {
+      saveTarget = before;
+    }
+  }
+  const version = $derived(updates.current || (inApp ? "…" : "preview"));
+
+  async function openLink(url: string) {
+    if (!inApp) return void window.open(url, "_blank", "noopener");
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+  }
+
   async function changeSource() {
     await api.resetSetup();
     onChangeSource();
   }
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<aside class="sheet" aria-label="Settings" data-nav-scope>
-  <header>
+<div class="settings" aria-label="Settings" data-nav-scope>
+  <nav class="side" aria-label="Settings sections">
     <h2>Settings</h2>
-    <button class="btn ghost" onclick={onClose}>Done</button>
-  </header>
+    <div class="pages">
+      {#each pages as p (p.id)}
+        <button class="page" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => (page = p.id)}>
+          {p.label}
+        </button>
+      {/each}
+    </div>
+    <span class="version muted">Romora {version}</span>
+  </nav>
 
-  <section>
-    <h3>Appearance</h3>
+  <div class="content">
+    <header>
+      <h2>{pages.find((p) => p.id === page)?.label}</h2>
+      <button class="btn ghost" onclick={onClose}>Done</button>
+    </header>
+
+    {#key page}
+    <div class="pane" in:fly={{ y: 8, duration: 180 }}>
+    {#if page === "appearance"}
+    <section>
+      <h3>Theme</h3>
     <div class="segmented two" role="radiogroup" aria-label="Theme">
       {#each themes as t (t.id)}
         <button role="radio" aria-checked={prefs.theme === t.id} class:on={prefs.theme === t.id} onclick={() => set("theme", t.id)}>
@@ -98,32 +177,10 @@
         </button>
       {/each}
     </div>
-  </section>
-
-  <section>
-    <h3>Controller</h3>
-    <div class="row">
-      <span>Connected</span>
-      <span class="muted name">{pad.name || "None detected"}</span>
-    </div>
-    <p class="muted small">Button icons</p>
-    <div class="segmented" role="radiogroup" aria-label="Button icons">
-      {#each layouts as l (l.id)}
-        <button role="radio" aria-checked={prefs.buttonLayout === l.id} class:on={prefs.buttonLayout === l.id} onclick={() => setLayout(l.id)}>
-          {l.label}
-        </button>
-      {/each}
-    </div>
-    <div class="preview-glyphs">
-      <span><Glyph action="confirm" /> Select</span>
-      <span><Glyph action="back" /> Back</span>
-      <span><Glyph action="options" /> Info</span>
-      <span><Glyph action="menu" /> Settings</span>
-    </div>
-  </section>
-
-  <section>
-    <h3>Game grid</h3>
+  
+    </section>
+    <section>
+      <h3>Game grid</h3>
     <p class="muted small">Artwork shape</p>
     <div class="segmented three" role="radiogroup" aria-label="Artwork shape">
       {#each shapes as s (s.id)}
@@ -149,38 +206,145 @@
     <button class="toggle" role="switch" aria-checked={prefs.showPlatform} onclick={() => set("showPlatform", !prefs.showPlatform)}>
       <span>Show console</span><span class="knob" class:on={prefs.showPlatform}></span>
     </button>
-  </section>
-
-  {#if setup.source === "romm"}
-    <section>
-      <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} />
+  
     </section>
+    {:else if page === "controller"}
+    <section>
+      <h3>Controller</h3>
+    <div class="row">
+      <span>Connected</span>
+      <span class="muted name">{pad.name || "None detected"}</span>
+    </div>
+    <p class="muted small">Button icons</p>
+    <div class="segmented" role="radiogroup" aria-label="Button icons">
+      {#each layouts as l (l.id)}
+        <button role="radio" aria-checked={prefs.buttonLayout === l.id} class:on={prefs.buttonLayout === l.id} onclick={() => setLayout(l.id)}>
+          {l.label}
+        </button>
+      {/each}
+    </div>
+    <div class="preview-glyphs">
+      <span><Glyph action="confirm" /> Select</span>
+      <span><Glyph action="back" /> Back</span>
+      <span><Glyph action="options" /> Info</span>
+      <span><Glyph action="menu" /> Settings</span>
+    </div>
+  
+    </section>
+    {:else if page === "library"}
+    <section>
+      <h3>Source</h3>
+    {#if setup.source === "romm"}
+      <div class="row">
+        <span>RomM server</span>
+        <span class="muted">{setup.romm_url}</span>
+      </div>
+      <div class="row">
+        <span>Signed in as</span>
+        <span class="muted">{setup.username}</span>
+      </div>
+    {:else if setup.source === "local"}
+      <div class="row">
+        <span>Games folder</span>
+        <span class="muted path">{setup.local_path}</span>
+      </div>
+      <button class="toggle" role="switch" aria-checked={folderArtwork} onclick={toggleFolderArtwork}>
+        <span>Find artwork online</span><span class="knob" class:on={folderArtwork}></span>
+      </button>
+      <p class="muted small">
+        Box art from libretro-thumbnails, matched by console and file name. Pictures you keep next to your games are always
+        used. Romora only reads your games folder; artwork is kept in its own cache.
+      </p>
+    {/if}
 
+    {#if confirming}
+      <p class="muted small">
+        {setup.source === "romm" ? "You'll be signed out. Downloaded games stay on this device." : "Your games folder is left as it is."}
+      </p>
+      <div class="actions">
+        <button class="btn ghost" onclick={() => (confirming = false)}>Cancel</button>
+        <button class="btn primary" onclick={changeSource}>Change library</button>
+      </div>
+    {:else}
+      <button class="btn" onclick={() => (confirming = true)}>
+        {setup.source === "romm" ? "Sign out or switch library" : "Switch library"}
+      </button>
+    {/if}
+  
+    </section>
     <section>
       <h3>Saves</h3>
-      <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
-      <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
-        {#each policies as p (p.id)}
-          <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
-            {p.label}
+      {#if rommAvailable}
+        <div class="segmented two" role="radiogroup" aria-label="Where saves go">
+          <button role="radio" aria-checked={saveTarget === "romm"} class:on={saveTarget === "romm"} onclick={() => setTarget("romm")}>
+            Sync with RomM
           </button>
-        {/each}
-      </div>
-      <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
+          <button role="radio" aria-checked={saveTarget === "folder"} class:on={saveTarget === "folder"} onclick={() => setTarget("folder")}>
+            Only this device
+          </button>
+        </div>
+      {:else}
+        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server with Switch library above.</p>
+      {/if}
+      {#if rommAvailable && saveTarget === "romm"}
+        <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
+        <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
+          {#each policies as p (p.id)}
+            <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
+              {p.label}
+            </button>
+          {/each}
+        </div>
+        <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
+      {/if}
     </section>
-  {/if}
-
-  <section>
-    <h3>Community scores</h3>
+    <section>
+      <h3>BIOS</h3>
+      {#if setup.can_pick_folder}
+        <div class="segmented two" role="radiogroup" aria-label="Where BIOS files come from">
+          <button role="radio" aria-checked={biosSource === "romm"} class:on={biosSource === "romm"} onclick={() => setBiosSource("romm")}>
+            From RomM
+          </button>
+          <button role="radio" aria-checked={biosSource === "folder"} class:on={biosSource === "folder"} onclick={() => setBiosSource("folder")}>
+            Only my folder
+          </button>
+        </div>
+        <p class="muted small">
+          {biosSource === "romm"
+            ? biosRomm
+              ? "When a game needs a BIOS that isn't in the BIOS folder, Romora gets it from your RomM server's firmware."
+              : "Sign in to a RomM server (Saves above, or Switch library) so Romora can fetch BIOS files from it."
+            : "Romora only uses the BIOS folder, one folder per console. It tells you when one is missing."}
+        </p>
+      {:else}
+        <p class="muted small">On phones, each emulator app keeps its own BIOS files.</p>
+      {/if}
+    </section>
+    <section>
+      <h3>Storage</h3>
+      <FolderList
+        canPick={setup.can_pick_folder}
+        places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
+      />
+    </section>
+    {:else if page === "github"}
+    <section>
+      <h3>GitHub</h3>
     <GithubAccount />
-  </section>
-
-  <section>
-    <h3>Updates</h3>
+    <SyncSettings />
+  
+    </section>
+    {:else if page === "achievements"}
+    <section>
+      <h3>RetroAchievements</h3>
+      <RetroAchievementsAccount />
+    </section>
+    {:else if page === "updates"}
+    <section>
+      <h3>Updates</h3>
     <div class="row">
-      <span>Version</span>
-      <span class="muted">{updates.current || (inApp ? "…" : "Preview")}</span>
+      <span>Installed version</span>
+      <span class="muted">{version}</span>
     </div>
     <div class="row">
       <span class="muted small">
@@ -209,67 +373,140 @@
         <span class="knob" class:on={prefs.autoInstall}></span>
       </button>
     {/if}
-  </section>
-
-  <section>
-    <h3>Library</h3>
-    {#if setup.source === "romm"}
-      <div class="row">
-        <span>RomM server</span>
-        <span class="muted">{setup.romm_url}</span>
+  
+    </section>
+    {:else if page === "about"}
+    <section>
+      <div class="about">
+        <Logo full class="about-logo" />
+        <p class="muted">A lightweight, controller-first launcher for your games, PC ports and emulators.</p>
       </div>
+      <div class="row"><span>Version</span><span class="muted">{version}</span></div>
+      <div class="row"><span>License</span><span class="muted">MIT</span></div>
       <div class="row">
-        <span>Signed in as</span>
-        <span class="muted">{setup.username}</span>
+        <span>Console pictures</span>
+        <button class="linkish muted" onclick={() => openLink(ICON_CREDIT.url)}>{ICON_CREDIT.name} · {ICON_CREDIT.license}</button>
       </div>
-    {:else if setup.source === "local"}
-      <div class="row">
-        <span>Games folder</span>
-        <span class="muted path">{setup.local_path}</span>
+      <div class="links">
+        <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
+        <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
       </div>
+    </section>
     {/if}
+    </div>
+    {/key}
+  </div>
+</div>
 
-    {#if confirming}
-      <p class="muted small">
-        {setup.source === "romm" ? "You'll be signed out. Downloaded games stay on this device." : "Your games folder is left as it is."}
-      </p>
-      <div class="actions">
-        <button class="btn ghost" onclick={() => (confirming = false)}>Cancel</button>
-        <button class="btn primary" onclick={changeSource}>Change library</button>
-      </div>
-    {:else}
-      <button class="btn" onclick={() => (confirming = true)}>
-        {setup.source === "romm" ? "Sign out or switch library" : "Switch library"}
-      </button>
-    {/if}
-  </section>
-</aside>
 
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    animation: fade 0.15s;
-    z-index: 10;
-  }
-  .sheet {
+  .settings {
     z-index: 11;
     position: fixed;
-    top: var(--titlebar, 0px);
-    right: 0;
-    bottom: 0;
-    width: min(420px, 100%);
+    inset: var(--titlebar, 0px) 0 0 0;
     background: var(--bg);
-    border-left: 1px solid var(--line);
-    padding: 22px 24px;
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    animation: fade 0.15s ease-out;
+  }
+  .side {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    animation: slide 0.2s ease-out;
+    gap: 18px;
+    padding: 22px 14px;
+    border-right: 1px solid var(--line);
     overflow-y: auto;
+  }
+  .side h2 {
+    padding: 0 12px;
+  }
+  .pages {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .page {
+    border: 0;
+    background: transparent;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: background 0.15s, color 0.15s;
+  }
+  .page:hover {
+    color: var(--text);
+  }
+  .page.on {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .version {
+    margin-top: auto;
+    padding: 0 12px;
+    font-size: 0.8rem;
+  }
+  .content {
+    overflow-y: auto;
+    padding: 22px 32px 60px;
+  }
+  .content header {
+    max-width: 640px;
+    margin-bottom: 18px;
+  }
+  .pane {
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .about :global(.about-logo) {
+    height: 30px;
+    align-self: flex-start;
+  }
+  .about p {
+    margin: 0;
+  }
+  .links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 700px) {
+    .settings {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .side {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 12px 14px 10px;
+      gap: 10px;
+    }
+    .side h2,
+    .version {
+      display: none;
+    }
+    .pages {
+      flex-direction: row;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .page {
+      white-space: nowrap;
+    }
+    .content {
+      padding: 16px 16px 60px;
+    }
   }
   header {
     display: flex;
@@ -453,5 +690,12 @@
     from {
       opacity: 0;
     }
+  }
+  .linkish {
+    border: 0;
+    background: none;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>

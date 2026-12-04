@@ -85,9 +85,7 @@ mod tests {
         let build = Build {
             platform: "windows-x86_64".into(),
             asset: r"^app-[\d.]+-windows\.zip$".into(),
-            github: None,
-            executable: None,
-            args: vec![],
+            ..Default::default()
         };
         let d = pick(release, &build).unwrap();
         assert_eq!(d.url, "https://x/2");

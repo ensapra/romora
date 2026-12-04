@@ -1,9 +1,17 @@
+<script lang="ts" module>
+  import type { Details as Known } from "./api";
+  /** Details already fetched this session, so reopening a panel is instant. */
+  const detailsSeen = new Map<string, Known>();
+</script>
+
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Details, type Game } from "./api";
+  import { lib } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import GameAchievements from "./GameAchievements.svelte";
 
   let {
     game,
@@ -11,6 +19,7 @@
     downloading,
     onClose,
     onDownload,
+    onPlay,
     onDelete,
   }: {
     game: Game;
@@ -18,15 +27,33 @@
     downloading: boolean;
     onClose: () => void;
     onDownload: () => void;
+    onPlay: () => void;
     onDelete: () => void;
   } = $props();
+
+  const busy = $derived(lib.playing !== null);
+  const thisOne = $derived(lib.playing?.id === game.id);
+  let choice = $state<string | null>(null);
 
   let details = $state<Details | null>(null);
   let error = $state("");
   let expanded = $state(false);
 
   onMount(() => {
-    api.gameDetails(game.id).then((d) => (details = d)).catch((e) => (error = String(e)));
+    // Show what was fetched before at once, then refresh it.
+    const known = detailsSeen.get(game.id);
+    if (known) details = known;
+    else api.cachedGameDetails(game.id).then((d) => d && !details && (details = d)).catch(() => {});
+    api
+      .gameDetails(game.id)
+      .then((d) => {
+        details = d;
+        detailsSeen.set(game.id, d);
+      })
+      .catch((e) => {
+        if (!details) error = String(e);
+      });
+    api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
     const off = onAction((a) => {
@@ -100,7 +127,9 @@
       </dl>
     {/if}
 
-    <WaysToPlay {game} />
+    <GameAchievements gameId={game.id} />
+
+    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => (choice = id)).catch((e) => (error = String(e)))} />
 
     <div class="actions">
       {#if downloading}
@@ -108,7 +137,9 @@
       {:else if !game.downloaded}
         <button class="btn primary" data-primary onclick={onDownload}>Download</button>
       {:else}
-        <button class="btn primary" data-primary disabled title="Launching comes next">Play</button>
+        <button class="btn primary" data-primary disabled={busy} onclick={onPlay}>
+          {thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"}
+        </button>
         {#if game.deletable}
           <button class="btn" onclick={onDelete}>Remove from device</button>
         {/if}

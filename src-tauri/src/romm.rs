@@ -12,8 +12,9 @@ use crate::config::RommAuth;
 /// Browse, download, and read and write the player's own saves (`assets.write`).
 const SCOPES: &str = "me.read roms.read platforms.read assets.read assets.write";
 /// Adds play history. Not every account has these, so sign-in falls back to `SCOPES`.
+/// Also reads firmware, so emulators that need a BIOS can get it from the server.
 const SCOPES_WITH_HISTORY: &str =
-    "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read";
+    "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read firmware.read";
 
 pub fn now() -> i64 {
     SystemTime::now()
@@ -189,6 +190,19 @@ pub struct Rom {
     pub path_cover_large: Option<String>,
     #[serde(default)]
     pub has_multiple_files: bool,
+    /// SHA-1 of the ROM file, lowercase hex, when RomM has hashed it.
+    #[serde(default)]
+    pub sha1_hash: Option<String>,
+    /// RetroAchievements game id, when RomM matched the game there (RomM 4.0 and later).
+    #[serde(default)]
+    pub ra_id: Option<i64>,
+}
+
+impl Rom {
+    /// The RetroAchievements game id RomM matched, if any.
+    pub fn ra_id(&self) -> Option<u64> {
+        self.ra_id.filter(|&id| id > 0).map(|id| id as u64)
+    }
 }
 
 #[derive(Deserialize)]
@@ -248,7 +262,44 @@ fn url_escape(s: &str) -> String {
     out
 }
 
-#[derive(Debug, Default, Serialize)]
+/// A BIOS or firmware file stored on the server for a platform.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Firmware {
+    pub id: i64,
+    pub file_name: String,
+    /// Lowercase hex, when RomM has hashed the file.
+    #[serde(default)]
+    pub sha1_hash: Option<String>,
+    #[serde(default)]
+    pub missing_from_fs: bool,
+}
+
+#[derive(Deserialize)]
+struct Platform {
+    id: i64,
+    slug: String,
+    #[serde(default)]
+    fs_slug: Option<String>,
+}
+
+/// Firmware files the server has for the platform with this slug.
+pub async fn list_firmware(auth: &RommAuth, platform_slug: &str) -> Result<Vec<Firmware>, String> {
+    let platforms: Vec<Platform> = get(auth, "/api/platforms").await?.json().await.map_err(|e| e.to_string())?;
+    let Some(p) = platforms.iter().find(|p| p.slug == platform_slug || p.fs_slug.as_deref() == Some(platform_slug)) else {
+        return Ok(Vec::new());
+    };
+    let all: Vec<Firmware> = get(auth, &format!("/api/firmware?platform_id={}", p.id)).await?.json().await.map_err(|e| e.to_string())?;
+    Ok(all.into_iter().filter(|f| !f.missing_from_fs).collect())
+}
+
+/// Downloads one firmware file. Small (a few MB at most), so it is read into memory.
+pub async fn download_firmware(auth: &RommAuth, f: &Firmware) -> Result<Vec<u8>, String> {
+    let path = format!("/api/firmware/{}/content/{}", f.id, url_escape(&f.file_name));
+    let bytes = get(auth, &path).await?.bytes().await.map_err(|e| e.to_string())?;
+    Ok(bytes.to_vec())
+}
+
+#[derive(Debug, Default, Clone, Serialize, serde::Deserialize)]
 pub struct Details {
     pub summary: Option<String>,
     /// 0 to 10.
@@ -489,6 +540,8 @@ mod tests {
             path_cover_small: None,
             path_cover_large: None,
             has_multiple_files: false,
+            sha1_hash: None,
+            ra_id: None,
         };
         assert_eq!(content_path(&rom), "/api/roms/7/content/Zelda%20%28USA%29%20%5B%21%5D.z64");
     }

@@ -4,9 +4,21 @@
   import { github, loadGithub } from "./github.svelte";
   import GithubAccount from "./GithubAccount.svelte";
 
-  let { game }: { game: Game } = $props();
+  let {
+    game,
+    choice = null,
+    onChoose,
+  }: {
+    game: Game;
+    /** The way to play the player picked for this game; Play uses it. */
+    choice?: string | null;
+    onChoose?: (id: string) => void;
+  } = $props();
+
 
   let options = $state<PlayOption[] | null>(null);
+  // Play uses the player's pick when it is still offered, else the top option.
+  const inUse = $derived(options?.find((o) => o.id === choice)?.id ?? options?.[0]?.id ?? null);
   let votes = $state<Record<string, Vote>>({});
   let busy = $state("");
   let error = $state("");
@@ -46,6 +58,7 @@
     favourites[o.id] = next;
     try {
       await api.setFavourite(o.id, next);
+      window.dispatchEvent(new Event("romora-prefs")); // settings sync picks it up
     } catch (e) {
       favourites[o.id] = !next;
       error = String(e);
@@ -58,18 +71,21 @@
     return `${pct}% liked · ${o.score.votes} ${o.score.votes === 1 ? "vote" : "votes"}`;
   }
 
+  let note = $state("");
+
   async function cast(o: PlayOption, v: "up" | "down") {
-    if (!github.login) {
-      askSignIn = true;
-      return;
-    }
     const next: Vote = votes[o.id] === v ? "none" : v;
     const before = votes[o.id] ?? "none";
     busy = o.id;
     error = "";
     votes[o.id] = next;
     try {
-      await api.vote(game.platform, game.name, o.id, next);
+      const shared = await api.vote(game.platform, game.name, o.id, next);
+      note = shared
+        ? "Your vote counts for everyone within the hour."
+        : github.login
+          ? "Saved. It goes to GitHub as soon as it can."
+          : "Saved on this device. Sign in with GitHub to share your votes.";
     } catch (e) {
       votes[o.id] = before;
       error = String(e);
@@ -92,16 +108,22 @@
             </span>
             <span class="muted score">{score(o)}</span>
           </div>
+          {#if onChoose}
+            {#if inUse === o.id}
+              <span class="using">Plays with this</span>
+            {:else}
+              <button class="btn ghost use" onclick={() => onChoose(o.id)}>Use</button>
+            {/if}
+          {/if}
           <div class="thumbs">
             <button
               class="thumb star"
               aria-label="Favourite"
               aria-pressed={!!favourites[o.id]}
               class:on={favourites[o.id]}
-              title={github.login ? "Favourite (stars it on GitHub)" : "Favourite"}
+              title="Favourite: always ranked first for you"
               onclick={() => toggleFavourite(o)}>{favourites[o.id] ? "★" : "☆"}</button
             >
-            {#if github.available}
               <button
                 class="thumb"
                 aria-label="Plays well"
@@ -118,7 +140,6 @@
                 disabled={busy === o.id}
                 onclick={() => cast(o, "down")}>👎</button
               >
-            {/if}
           </div>
         </li>
       {/each}
@@ -127,8 +148,8 @@
       <GithubAccount />
     {/if}
     {#if error}<p class="error small">{error}</p>{/if}
-    {#if github.login}
-      <p class="muted small">Your vote counts within the hour.</p>
+    {#if note}
+      <p class="muted small">{note}</p>
     {/if}
   </section>
 {:else if error}
@@ -179,6 +200,16 @@
     font-style: normal;
     color: var(--accent);
     font-weight: 600;
+  }
+  .using {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .use {
+    padding: 6px 12px;
+    font-size: 0.85rem;
   }
   .thumbs {
     display: flex;

@@ -3,18 +3,21 @@
 Every feature asked for so far, where it stands, and how it is tested. Update this file in the same commit as the change.
 
 **Status:** ✅ done · 🟡 partial · ⬜ todo
-**Tests:** `unit` = Rust `cargo test` · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
+**Tests:** `unit` = Rust `cargo test` or `npm test` (UI logic, Vitest) · `ci` = checked by a workflow · `preview` = checked by hand in the UI preview · `—` = none yet
 
 ## Setup
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Welcome screen: choose RomM or local folder | ✅ | preview | Step by step, controller friendly |
+| Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | preview | Saves can sync with RomM even when games come from a folder (separate RomM sign-in); folder games are matched to their RomM entry by console and file name, then title |
 | RomM address check (server probe) | ✅ | unit (URL normalising) | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | — | Falls back if extra scopes are refused |
-| Local folder: scan `<root>/<console>/<file>` | ✅ | unit | Desktop only; Android picker ⬜ |
+| Games folder in RomM's layout: `roms/<console>/`, `<console>/roms/`, or a folder per console | ✅ | unit | Console folders use RomM slugs or Batocera / RetroBat / ES-DE names (`megadrive`, `gc`, `Nintendo 64`), mapped with RomM's own tables (`scripts/sync-platforms.mjs`). `bios/` is skipped. Desktop only; Android picker ⬜ |
+| Multi-file games (a folder per game, as in RomM) | ✅ | unit | Launches the `.m3u`, else `.cue`/`.gdi`/`.chd`..., else the first file. Sub-folders such as `dlc`, `patch`, `manual` are left alone |
+| Games folder is only read | ✅ | unit | Scanning, covers and play never rename, move, delete or add files in it. Emulators that keep saves next to the ROM (mGBA, melonDS) are the one exception, and only write their own save files |
+| Folder game names without tags ("Super Mario World (USA) [!]" shows as "Super Mario World") and console display names | ✅ | unit | |
 | Storage locations for games, saves, emulators, recomps (emulators and recomps desktop only) | ✅ | unit (config round trip), preview | Defaults under app data; chosen in the RomM welcome step, changeable in Settings › Storage. Android shows the defaults; picking folders there is ⬜ |
-| Moving a storage location without losing files | ✅ | unit (move, copy check, clashes, nesting) | Same drive: rename. Other drive: copy and size-check everything, switch, then delete the old copy. Refuses non-empty clashes and moves while downloading |
+| Changing a folder never deletes or replaces anything already there | ✅ | unit (merge, clash kept, checked copy, overlay, nesting) | Settings asks "Move files" or "Just switch". Moving merges into the new folder; a file that already exists there stays as it is and the old one stays put (listed). Across drives each file is copied and size-checked before the original goes. Setup uses chosen folders as they are |
 | Change library / sign out from Settings | ✅ | preview | |
 
 ## Library and games
@@ -22,14 +25,20 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Load games from RomM (paged) | ✅ | — | |
-| Artwork from RomM only, cached | ✅ | — | |
+| Artwork from RomM, cached | ✅ | — | |
+| Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
+| Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: Settings › Library › "Find artwork online". Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
 | Async downloads with circular progress on the card | ✅ | preview | Cancel supported |
 | Not-downloaded games greyed out | ✅ | preview | |
 | Remove local copy | ✅ | unit (path sanitising) | |
 | Game info panel (description, rating, hours, last played, latest save) | ✅ | preview | Opened with Options / Triangle / Y / X |
-| Launch a game with the best recomp or emulator | ⬜ | — | |
+| Choose the way to play before a game downloads (recommended preselected); the game and that recomp or emulator download together | ✅ | preview | Choice is remembered per game and can be changed in the game's info ("Use") |
+| Play: launch the chosen (or best) recomp or emulator with the ROM | 🟡 | unit (args, executable pick, records), preview | Desktop: downloads anything missing, starts the program, waits for it to close. Needs a check on real hardware per emulator. Recomps without a ROM argument show where the ROM is the first time |
+| Play on Android: hand the game to the emulator app with an intent | 🟡 | unit (intent) | Built (JNI, catalog `[builds.android]`). Azahar and Flycast have launch details; the ROM goes as a `content://` link, so it can stay in Romora's folders (see Emulator auto-setup). Needs a device check |
+| Play time and last played tracked per game on this device | ✅ | unit | Merged with RomM's numbers in the info panel (larger wins). Sessions under 10 s don't count. Not reported back to RomM yet |
+| Emulator save folders bridged to the game's save folder (`[[saves]]`) | 🟡 | unit | mGBA, melonDS (next to the ROM) and Snes9x on Windows so far. Others need their save folder pointed at `{saves}` (emulator auto-setup) |
 | Resume where you left off | ⬜ | — | |
-| Unpack 7z / tar downloads | ⬜ | — | Zip is done |
+| Unpack 7z / tar downloads | ✅ | unit | Zip, 7z, tar, .tar.gz and .tar.xz, pure Rust; entries outside the folder are refused |
 
 ## Layout
 
@@ -41,10 +50,14 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | preview | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | preview | Unzips .zip; AppImages made executable |
-| Store: filter by console; emulators grouped per console in expandable rows (an emulator for several consoles is listed under each) | ✅ | preview | |
+| Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (overlay) | |
+| Store: console filter; emulators shown as console tiles (Romora-drawn art), greyed out until an emulator for that console is installed; opening one lists its emulators | ✅ | preview | An emulator for several consoles is listed under each |
 | Tab switch animation | ✅ | preview | |
+| Global search from any tab: games, ports (recomps, decomps) and emulators in one grouped list | ✅ | unit (`npm test`), preview | Header field, Ctrl+K / ⌘K or `/`, controller View / Create / − button. Forgiving matching: words in any order, one typo, initials ("oot", "sm64"), letters in order, accents ignored. Console names and aliases ("ps1", "mega drive") and catalog `aliases` ("soh", "citra") count. A game opens its info; a port or emulator opens its Store entry; "Show all" filters the Library or Store, shown in the header with a clear button |
+| On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | preview | Settings › Appearance |
+| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About) | ✅ | preview | App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | preview | |
 | Android portrait and landscape | 🟡 | — | Uses Tauri's default (rotates); needs a device check |
 
@@ -61,7 +74,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Input ignored while another window (a running game) is in front | ✅ | preview | |
 | Android: back gesture and controller B stay in Romora; d-pad and A key copies ignored | 🟡 | — | Needs a device check |
 
-## Recomps, emulators and ranking
+## Ports, emulators and ranking
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
@@ -69,18 +82,57 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |
 | RecompLauncher `recomplauncher.json` support | ⬜ | — | |
 | Every option shown per game, ranked | ✅ | unit | |
+| Store: ports (recomps, decomp ports, other PC ports) grouped by game, with port art distinct from ROM art | ✅ | preview | Ribbon says Recomp / Decomp port / Port |
+| Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | preview | |
+| Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
+| Thin themed scrollbars, no arrows, starting under the title bar | ✅ | preview | Chromium/WebKit pseudo-elements; thin fallback elsewhere |
+| Install shown on the cover: red fills while the game downloads, green for the port or emulator, blue while setting up (BIOS, settings), with step and % | ✅ | preview | Stops on blue with a BIOS dialog when one is missing |
+| Missing BIOS dialog: which files, where they go, open folder, check again, sign in to RomM again if the old sign-in can't read firmware | ✅ | preview | Backend by the emulator-setup work (`setup_game`, `missing_bios`) |
+| BIOS location (folder or RomM firmware) in the welcome flow and Settings | ✅ | preview | Computers only; phones' emulator apps keep their own |
+| Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
+| Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
+| Download picker button says what it fetches ("Download game" or "Download game + ares") | ✅ | preview | |
+| Settings: Library and saves on one page (source, saves sync, BIOS, all folders) | ✅ | preview | |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
 | User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
 | Ways to play in the game info panel, with scores and voting | ✅ | preview | |
-| Favourites (★ per option), synced as GitHub stars when signed in | ✅ | unit, preview | Own picks and 👍 rank first, 👎 last |
+| Favourites and votes without an account; own picks rank first | ✅ | unit, preview | Favourites and 👍 first, 👎 last. Signed in: votes uploaded, ★ synced via gist, starred repos count |
+| Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
 | GitHub sign-in to vote (device flow) | 🟡 | preview | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Community scores |
+
+## Emulator auto-setup
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Emulator settings written before each game, from catalog data (`[setup]`) | ✅ | unit | INI and TOML, edited in place. Folders Romora owns are rewritten every time; other defaults only when missing, so the player's changes stay ([catalog format](catalog-format.md)) |
+| Portable mode on Windows, own config folders on Linux | ✅ | unit | Windows: marker file next to the program. Linux: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `<emulators>/.profiles/<id>` |
+| BIOS check per console, with a clear message and an "Open BIOS folder" button | ✅ | unit, preview | Files go in `<emulators>/bios/<console>` |
+| Missing BIOS downloaded from RomM's firmware | 🟡 | unit (matching, checksum) | Needs the `firmware.read` scope: accounts signed in before this need to sign in again. Needs a check against a real RomM server |
+| Saves straight into the game's synced save folder | ✅ | unit | DuckStation and PCSX2 memory cards, mGBA battery saves |
+| Controller mapped and a menu combo (Back + Start) to quit | ✅ | — | DuckStation, PCSX2 (first controller as a DualShock). mGBA maps controllers itself |
+| Fullscreen and no first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
+| Set up so far | 🟡 | — | DuckStation, PCSX2, mGBA, PPSSPP (Windows, no save sync: its saves are folders), xemu (BIOS, flash and disk image; saves live on the disk image). Others start with their own defaults. Needs a check on real hardware |
+| Android: ROM handed to emulator apps as a `content://` link | 🟡 | unit (intent) | Romora's FileProvider shares only the one ROM, with read and write access, so ROMs can stay in Romora's folders. Azahar and Flycast have launch details. Needs a device check |
+
+## RetroAchievements
+
+| Feature | Status | Tests | Notes |
+| --- | --- | --- | --- |
+| Optional RetroAchievements sign-in in Settings › Achievements (user name + web API key, checked against the profile) | ✅ | preview | Kept in its own file in the app's config folder (owner-only on Linux and Android), never in the synced settings or the gist. Sign out forgets it |
+| Emulators signed in for the player before each game (catalog `[setup.achievements]`) | 🟡 | unit | Needs the password once: it is swapped for RetroAchievements' login token and not kept. DuckStation (token sealed the way it stores it), PCSX2 and PPSSPP (Windows). Others in the catalog have no RetroAchievements support or no auto-setup yet. Needs a check on real hardware |
+| Game matched to its achievement set | ✅ | unit (hashes, titles, console list) | RomM's own match (`ra_id`) first, then the ROM's RetroAchievements hash (cartridge consoles: headers dropped, N64 byte order fixed, zips read), then the title. Disc consoles match by title for now. Console lists are cached for a week |
+| Progress and recent unlocks in the game info panel, full list on demand, link to the game's page | ✅ | unit (parsing), preview | Points, hardcore unlocks, Mastered/Beaten award |
+| After playing: "Achievement unlocked" note for what was earned in the session | ✅ | unit | Shown when the game closes, from the Web API |
+| Hardcore mode setting, leaderboards | ⬜ | — | Emulators keep their own defaults (PPSSPP starts in hardcore) |
 
 ## Saves
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Two-way sync with RomM (game saves only, matched by file name) | ✅ | unit (fake RomM) | Needs a check against a real RomM server. Saves live in `<saves>/<console>/<game>/`; files directly in that folder sync |
-| Sync runs automatically when a game closes | 🟡 | — | `saves::sync_game` is ready; launching games ⬜ has to call it on exit. Manual "Sync now" works |
+| Saves for folder games: kept in `<saves>/<console>/<game>/` on this device, or synced with RomM when the game is also on RomM | ✅ | unit (matching, folder names) | Same folder shape as RomM games, so a folder game and its RomM copy share saves |
+| Emulators and recomps matched to games across console names (`psx` = `ps`, `genesis` = `genesis-slash-megadrive`) | ✅ | unit | Older RomM servers use the old slugs |
+| Sync runs automatically before a game starts and when it closes | ✅ | — | The launcher calls `saves::sync_game` both times. Manual "Sync now" works |
 | Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
 | Backup before any save is replaced (last 5 per file) | ✅ | unit | Kept in `<saves>/.romora/backups/`, moves with the saves folder |
 | Sign-in asks for save write access (`assets.write`) | ✅ | — | Accounts signed in before this need to sign in again once |

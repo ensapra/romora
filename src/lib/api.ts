@@ -10,6 +10,8 @@ export type SetupState = {
   username: string | null;
   local_path: string | null;
   download_dir: string;
+  save_target: SaveTarget;
+  saves_romm_url: string | null;
   can_pick_folder: boolean;
 };
 
@@ -78,14 +80,20 @@ export type StoreItem = {
   id: string;
   name: string;
   kind: "recomp" | "emulator";
+  /** Other names people search for it by. */
+  aliases?: string[];
+  /** For ports: recomp, decomp or native. Missing in older catalogs. */
+  method?: string | null;
   description: string | null;
   homepage: string | null;
   systems: string[];
   games: { platform: string; title: string }[];
 };
 
-export type Place = "roms" | "saves" | "emulators" | "recomps";
+export type SaveTarget = "folder" | "romm";
+export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios";
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
+export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type Installed = { id: string; version: string; file: string; path: string };
@@ -102,9 +110,65 @@ export type PlayOption = {
   my_vote: Vote;
 };
 export type Vote = "up" | "down" | "none";
+/** A ★ choice and when it was made (ms since 1970); the newest wins when syncing. */
+export type Choice = { on: boolean; at: number };
 export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
+
+export type GameStage = "preparing" | "syncing" | "running" | "finished" | "failed";
+export type GameStatus = {
+  id: string;
+  stage: GameStage;
+  with: string | null;
+  message: string | null;
+  minutes: number | null;
+  /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
+  folder?: string | null;
+  missing_bios?: MissingBios | null;
+};
+
+export type BiosSource = "romm" | "folder";
+export type BiosSetup = { source: BiosSource; folder: string; romm_available: boolean };
+/** BIOS files an emulator needs that are neither in the BIOS folder nor on RomM. */
+export type MissingBios = {
+  emulator: string;
+  system: string;
+  missing: { name: string; files: string[]; hint: string | null }[];
+  folder: string;
+  /** RomM could have them but the sign-in can't read firmware: sign in again. */
+  sign_in: boolean;
+  message: string;
+};
+
+export type RaAccount = { user: string | null; emulators: boolean };
+export type RaAchievement = {
+  id: number;
+  title: string;
+  description: string;
+  points: number;
+  badge: string;
+  /** ISO 8601 (UTC) when unlocked. */
+  unlocked: string | null;
+  hardcore: boolean;
+};
+export type RaProgress = {
+  game_id: number;
+  title: string;
+  console: string;
+  icon: string | null;
+  url: string;
+  total: number;
+  earned: number;
+  earned_hardcore: number;
+  points: number;
+  points_earned: number;
+  award: string | null;
+  achievements: RaAchievement[];
+};
+export type GameAchievements =
+  | { status: "signed_out" | "unsupported" | "not_found" }
+  | { status: "found"; matched_by: "romm" | "hash" | "title"; progress: RaProgress };
 
 export type ServerInfo = { url: string; version: string | null; insecure: boolean };
 export type FolderScan = { platforms: number; games: number };
@@ -126,6 +190,7 @@ export const api = {
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
+  cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   syncAllSaves: () => call<SyncReport>("sync_all_saves"),
@@ -135,11 +200,17 @@ export const api = {
   restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
+  folderArtwork: () => call<boolean>("folder_artwork"),
+  setFolderArtwork: (on: boolean) => call<void>("set_folder_artwork", { on }),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
-  setStorageFolder: (place: Place, path: string | null) => call<Folder[]>("set_storage_folder", { place, path }),
+  setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
+    call<FolderChange>("set_storage_folder", { place, path, moveFiles }),
+  rommLoginSaves: (url: string, username: string, password: string) =>
+    call<void>("romm_login_saves", { url, username, password }),
+  setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
   installApp: (id: string) => call<void>("install_app", { id }),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
@@ -151,8 +222,35 @@ export const api = {
   githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),
   githubSignInPoll: (deviceCode: string) => call<SignIn>("github_sign_in_poll", { deviceCode }),
   githubSignOut: () => call<void>("github_sign_out"),
+  settingsSyncPull: () => call<string | null>("settings_sync_pull"),
+  settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
-  vote: (platform: string, title: string, id: string, vote: Vote) => call<void>("vote", { platform, title, id, vote }),
+  /** Resolves to true when GitHub has the vote now, false when it is kept on this device for later. */
+  vote: (platform: string, title: string, id: string, vote: Vote) => call<boolean>("vote", { platform, title, id, vote }),
+  favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
+  mergeFavouriteChoices: (choices: Record<string, Choice>) =>
+    call<Record<string, Choice>>("merge_favourite_choices", { choices }),
+  uploadVotes: () => call<number>("upload_votes"),
+  /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
+  playGame: (id: string, option: string | null = null) => call<void>("play_game", { id, option }),
+  /** Remembers the way to play, then downloads the ROM and installs it in the background. */
+  prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
+  gameChoice: (id: string) => call<string | null>("game_choice", { id }),
+  setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
+  runningGame: () => call<string | null>("running_game"),
+  raAccount: () => call<RaAccount>("ra_account"),
+  /** The password, when given, is used once to sign emulators in and is not kept. */
+  raSignIn: (user: string, apiKey: string, password: string | null) =>
+    call<RaAccount>("ra_sign_in", { user, apiKey, password }),
+  raSignOut: () => call<void>("ra_sign_out"),
+  raGameProgress: (id: string, refresh = false) => call<GameAchievements>("ra_game_progress", { id, refresh }),
+  /** Opens (creating) the BIOS folder for a console. */
+  openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
+  biosSetup: () => call<BiosSetup>("bios_setup"),
+  setBiosSource: (source: BiosSource) => call<void>("set_bios_source", { source }),
+  /** Gets BIOS files and writes the emulator's settings without starting the game. */
+  setupGame: (id: string, option: string | null) => call<MissingBios | null>("setup_game", { id, option }),
+  rommSignInAgain: (password: string) => call<void>("romm_sign_in_again", { password }),
 };
 
 /** Turns a cached file path from Rust into something an <img> can load. */
@@ -200,5 +298,12 @@ export function onFinished(cb: (f: Finished) => void): () => void {
 export function onSavesSynced(cb: (r: SyncReport) => void): () => void {
   if (!inApp) return mock.on("saves-synced", cb);
   const un = listen<SyncReport>("saves-synced", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** Where a game is on its way to being played, and when it closes. */
+export function onGameStatus(cb: (s: GameStatus) => void): () => void {
+  if (!inApp) return mock.on("game-status", cb);
+  const un = listen<GameStatus>("game-status", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }

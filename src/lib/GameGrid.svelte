@@ -1,9 +1,10 @@
 <script lang="ts">
+  import ScrollRow from "./ScrollRow.svelte";
   import type { Snippet } from "svelte";
-  import type { Game } from "./api";
+  import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { cancel } from "./cancel";
-  import { downloadGame, lib, removeGame } from "./state.svelte";
+  import { askDownload, installStage, lib, playGame, removeGame } from "./state.svelte";
   import { artRatio, prefs } from "./prefs.svelte";
 
   let {
@@ -25,6 +26,18 @@
   } = $props();
 
   let platform = $state("all");
+
+  /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
+  async function open(g: Game, cover: string | null) {
+    const stopped = lib.installs[g.id]?.problem;
+    if (stopped) {
+      lib.biosHelp = { gameId: g.id, game: g.name, missing: stopped };
+      return;
+    }
+    const choice = await api.gameChoice(g.id).catch(() => null);
+    if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
+    else onInfo(g, cover);
+  }
   const style = $derived(
     `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
   );
@@ -42,12 +55,12 @@
 </script>
 
 {#if chips && platforms.length > 1}
-  <nav class="chips" aria-label="Consoles">
+  <div class="chips"><ScrollRow label="Consoles">
     <button class="chip" class:on={platform === "all"} onclick={() => (platform = "all")}>All</button>
     {#each platforms as [slug, name] (slug)}
       <button class="chip" class:on={platform === slug} onclick={() => (platform = slug)}>{name}</button>
     {/each}
-  </nav>
+  </ScrollRow></div>
 {/if}
 
 {#if shown.length === 0 && query}
@@ -59,8 +72,9 @@
     {#each list as g (g.id)}
       <GameCard
         game={g}
-        progress={lib.progress[g.id]}
-        onDownload={() => downloadGame(g)}
+        stage={installStage(g.id)}
+        onDownload={() => askDownload(g)}
+        onOpen={(cover) => open(g, cover)}
         onCancel={() => cancel(g.id)}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
@@ -87,12 +101,8 @@
 
 <style>
   .chips {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 2px 2px 6px;
+    min-width: 0;
     margin-bottom: 18px;
-    scrollbar-width: none;
   }
   .chip {
     border: 0;

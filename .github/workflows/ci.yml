@@ -37,6 +37,7 @@ jobs:
 
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - run: npm run build
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
@@ -66,6 +67,7 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
+          node scripts/android-setup.mjs
           npm run tauri android build -- --apk --target aarch64 --debug
       - uses: actions/upload-artifact@v4
         with:

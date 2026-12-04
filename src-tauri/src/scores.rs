@@ -6,7 +6,7 @@
 //! with GitHub's device flow and adds a reaction to the Discussion, creating it on the
 //! first vote. See `docs/scores.md`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -29,12 +29,12 @@ const FRESH_FOR: Duration = Duration::from_secs(30 * 60);
 /// Marks a Discussion as a Romora score, followed by its key as JSON.
 pub const MARKER: &str = "romora-score";
 
-/// Client id of the Romora GitHub App, which has device flow enabled. It is public by
-/// design (device flow has no secret). Builds can override it with
-/// `ROMORA_GITHUB_CLIENT_ID`; empty means voting is not set up yet.
+/// Client id of the "Romora Launcher" GitHub App, which has device flow enabled. It is
+/// public by design (device flow has no secret). Builds can override it with
+/// `ROMORA_GITHUB_CLIENT_ID` (forks with their own app); unset or empty uses this one.
 const CLIENT_ID: &str = match option_env!("ROMORA_GITHUB_CLIENT_ID") {
-    Some(id) => id,
-    None => "",
+    Some(id) if !id.is_empty() => id,
+    _ => "Iv23liavZP7Z3Ot2Ug4n",
 };
 
 // ---------------------------------------------------------------------------
@@ -154,7 +154,9 @@ pub struct Scores {
     /// Discussions this device created since `scores.json` was last downloaded.
     created: Mutex<HashMap<(String, String), String>>,
     /// Favourites kept on this device, by catalog id.
-    favourites: Mutex<HashSet<String>>,
+    /// The player's own ★ choices and votes, kept on this device. They work without a
+    /// GitHub account; signing in uploads the votes and syncs the choices.
+    picks: Mutex<Picks>,
     /// Catalog ids whose GitHub repo the signed-in player has starred, and when checked.
     starred: Mutex<Option<(Instant, HashSet<String>)>>,
 }
@@ -165,7 +167,7 @@ impl Scores {
         let config_dir = paths.app_config_dir().expect("config dir");
         let cache_dir = paths.app_cache_dir().expect("cache dir");
         let auth = load_auth(&config_dir, &*secrets);
-        let favourites = read_favourites(&config_dir);
+        let picks = Picks::load(&config_dir);
         Self {
             config_dir,
             secrets,
@@ -173,7 +175,7 @@ impl Scores {
             file: Mutex::new(None),
             auth: Mutex::new(auth),
             created: Mutex::new(HashMap::new()),
-            favourites: Mutex::new(favourites),
+            picks: Mutex::new(picks),
             starred: Mutex::new(None),
         }
     }
@@ -201,6 +203,16 @@ impl Scores {
         };
         *self.file.lock().unwrap() = Some((Instant::now(), file.clone()));
         file
+    }
+
+    /// The signed-in GitHub login and token.
+    pub fn account(&self) -> Result<(String, String), String> {
+        self.auth
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|a| (a.login.clone(), a.token.clone()))
+            .ok_or_else(|| "Sign in with GitHub first".to_string())
     }
 
     fn token(&self) -> Result<String, String> {
@@ -231,12 +243,12 @@ impl Scores {
         Ok(())
     }
 
-    fn save_favourites(&self, set: &HashSet<String>) -> Result<(), String> {
-        let mut list: Vec<&String> = set.iter().collect();
-        list.sort();
+    fn save_picks(&self, picks: &Picks) -> Result<(), String> {
         std::fs::create_dir_all(&self.config_dir).map_err(|e| e.to_string())?;
-        let text = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
-        std::fs::write(self.config_dir.join("favourites.json"), text).map_err(|e| e.to_string())
+        let text = serde_json::to_string_pretty(picks).map_err(|e| e.to_string())?;
+        let tmp = self.config_dir.join("picks.json.tmp");
+        std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, self.config_dir.join("picks.json")).map_err(|e| e.to_string())
     }
 
     /// Catalog entries whose repo the player starred on GitHub. Empty when signed out or
@@ -263,9 +275,8 @@ impl Scores {
 
     /// Favourites on this device plus starred repos.
     async fn favourites(&self, catalog: &[Manifest]) -> HashSet<String> {
-        let mut set = self.starred(catalog).await;
-        set.extend(self.favourites.lock().unwrap().iter().cloned());
-        set
+        let starred = self.starred(catalog).await;
+        effective_favourites(&starred, &self.picks.lock().unwrap().favourites)
     }
 
     /// The signed-in player's votes on a game's options, by catalog id. Options without
@@ -374,12 +385,120 @@ impl Scores {
     }
 }
 
-fn read_favourites(dir: &Path) -> HashSet<String> {
-    std::fs::read_to_string(dir.join("favourites.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
-        .map(|v| v.into_iter().collect())
-        .unwrap_or_default()
+/// Milliseconds since 1970, used to tell which side changed a pick last.
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// One ★ choice: `on: false` means "not a favourite, even though I starred its repo".
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Choice {
+    pub on: bool,
+    /// When it was made, in milliseconds since 1970; the newest wins when syncing.
+    #[serde(default)]
+    pub at: u64,
+}
+
+/// A vote made in the app, kept until it is on GitHub.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalVote {
+    pub platform: String,
+    pub title: String,
+    pub id: String,
+    pub vote: Vote,
+    pub at: u64,
+    /// True once GitHub has it.
+    #[serde(default)]
+    pub uploaded: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Picks {
+    #[serde(default)]
+    pub favourites: BTreeMap<String, Choice>,
+    /// Keyed by `<game key>|<catalog id>`.
+    #[serde(default)]
+    pub votes: BTreeMap<String, LocalVote>,
+}
+
+impl Picks {
+    fn load(dir: &Path) -> Self {
+        if let Some(p) = std::fs::read_to_string(dir.join("picks.json")).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+            return p;
+        }
+        // Earlier versions kept a list of favourites in favourites.json.
+        let favourites = std::fs::read_to_string(dir.join("favourites.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| (id, Choice { on: true, at: 0 }))
+            .collect();
+        Self { favourites, votes: BTreeMap::new() }
+    }
+
+    /// This player's votes for one game, by catalog id.
+    fn votes_for(&self, key: &str) -> HashMap<String, Vote> {
+        self.votes.values().filter(|v| game_key(&v.platform, &v.title) == key).map(|v| (v.id.clone(), v.vote)).collect()
+    }
+}
+
+/// Merges ★ choices from two devices: for each entry, the newer choice wins.
+pub fn merge_choices(a: &BTreeMap<String, Choice>, b: &BTreeMap<String, Choice>) -> BTreeMap<String, Choice> {
+    let mut out = a.clone();
+    for (id, c) in b {
+        match out.get(id) {
+            Some(mine) if mine.at >= c.at => {}
+            _ => {
+                out.insert(id.clone(), *c);
+            }
+        }
+    }
+    out
+}
+
+/// Starred repos plus ★ choices, minus the ones un-★ed in the app.
+fn effective_favourites(starred: &HashSet<String>, choices: &BTreeMap<String, Choice>) -> HashSet<String> {
+    let mut set = starred.clone();
+    for (id, c) in choices {
+        if c.on {
+            set.insert(id.clone());
+        } else {
+            set.remove(id);
+        }
+    }
+    set
+}
+
+/// Puts one vote on GitHub, creating the Discussion if needed.
+async fn push_vote(scores: &Scores, token: &str, platform: &str, title: &str, id: &str, vote: Vote) -> Result<(), String> {
+    let key = game_key(platform, title);
+    let discussion = scores.discussion(token, &key, id, title).await?;
+    let (add, remove): (Option<&str>, &[&str]) = match vote {
+        Vote::Up => (Some("THUMBS_UP"), &["THUMBS_DOWN"]),
+        Vote::Down => (Some("THUMBS_DOWN"), &["THUMBS_UP"]),
+        Vote::None => (None, &["THUMBS_UP", "THUMBS_DOWN"]),
+    };
+    for content in remove {
+        graphql(
+            token,
+            "mutation($s: ID!, $c: ReactionContent!) { removeReaction(input: { subjectId: $s, content: $c }) { clientMutationId } }",
+            json!({ "s": discussion, "c": content }),
+        )
+        .await?;
+    }
+    if let Some(content) = add {
+        graphql(
+            token,
+            "mutation($s: ID!, $c: ReactionContent!) { addReaction(input: { subjectId: $s, content: $c }) { clientMutationId } }",
+            json!({ "s": discussion, "c": content }),
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 fn read_cached(path: &Path) -> Option<ScoresFile> {
@@ -452,7 +571,7 @@ pub fn github_account(scores: State<'_, Scores>) -> Account {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct DeviceCode {
     device_code: String,
     user_code: String,
@@ -474,7 +593,28 @@ pub async fn github_sign_in_start() -> Result<DeviceCode, String> {
         .send()
         .await
         .map_err(|e| format!("Could not reach GitHub: {e}"))?;
-    r.json().await.map_err(|e| format!("GitHub sent an unexpected reply: {e}"))
+    let status = r.status();
+    let text = r.text().await.map_err(|e| format!("Could not read GitHub's reply: {e}"))?;
+    parse_device_code(status.as_u16(), &text)
+}
+
+/// GitHub's reply to a device code request, or a message saying why it refused.
+fn parse_device_code(status: u16, text: &str) -> Result<DeviceCode, String> {
+    let value: Value = serde_json::from_str(text).map_err(|_| {
+        let snippet: String = text.chars().take(120).collect();
+        format!("GitHub sent an unexpected reply ({status}): {snippet}")
+    })?;
+    if let Some(error) = value["error"].as_str() {
+        return Err(match error {
+            "device_flow_disabled" => "Device sign-in is off for the Romora GitHub App. Tick \"Enable Device Flow\" in the app's settings on GitHub.".into(),
+            "incorrect_client_credentials" | "not_found" => "GitHub does not know this app's client id".into(),
+            other => {
+                let detail = value["error_description"].as_str().unwrap_or(other);
+                format!("GitHub refused sign-in: {detail}")
+            }
+        });
+    }
+    serde_json::from_value(value).map_err(|e| format!("GitHub sent an unexpected reply ({status}): {e}"))
 }
 
 #[derive(Serialize)]
@@ -507,6 +647,9 @@ pub async fn github_sign_in_poll(scores: State<'_, Scores>, device_code: String)
         Some("slow_down") => return Ok(SignIn::Pending { interval: r["interval"].as_u64() }),
         Some("expired_token") => return Err("The code expired. Start again.".into()),
         Some("access_denied") => return Err("Sign-in was cancelled on GitHub".into()),
+        Some("device_flow_disabled") => {
+            return Err("Device sign-in is off for the Romora GitHub App. Tick \"Enable Device Flow\" in its settings.".into());
+        }
         Some(other) => return Err(format!("GitHub sign-in failed: {other}")),
         None => {}
     }
@@ -540,60 +683,101 @@ pub async fn play_options(
     title: String,
     sha1: Option<String>,
 ) -> Result<Vec<options::PlayOption>, String> {
-    let key = game_key(&platform, &title);
+    Ok(ranked(&scores, options::Game { platform, title, sha1 }).await)
+}
+
+/// Every way to play `game` on this device, best first. Used by the info panel, the
+/// download picker and the launcher, so all three agree on what "recommended" means.
+pub async fn ranked(scores: &Scores, game: options::Game) -> Vec<options::PlayOption> {
+    let key = game_key(&game.platform, &game.title);
     let catalog = crate::catalog::bundled();
     let community = scores.current().await.for_game(&key);
-    let game = options::Game { platform, title, sha1 };
     // Settings are not stored yet; defaults until they are.
     let settings = crate::settings::Settings::default();
     let platform = crate::catalog::current_platform();
     let candidates = options::for_game(&game, &catalog, &community, &Mine::default(), &settings, platform);
     let ids: Vec<String> = candidates.into_iter().map(|o| o.id).collect();
     let (favourites, votes) = futures_util::join!(scores.favourites(&catalog), scores.votes(&key, &ids));
+    let mut votes = votes;
+    // Votes made on this device are the latest word, uploaded or not.
+    votes.extend(scores.picks.lock().unwrap().votes_for(&key));
     let mine = Mine { favourites, votes };
-    Ok(options::for_game(&game, &catalog, &community, &mine, &settings, platform))
+    options::for_game(&game, &catalog, &community, &mine, &settings, platform)
 }
 
-/// Marks a recomp or emulator as a favourite, or not. Signed in, this also stars (or
-/// unstars) its GitHub repo, so favourites follow the player to other devices.
+/// Marks a recomp or emulator as a favourite, or not. Works without a GitHub account;
+/// signed in, the choices sync through the settings gist. GitHub stars are only read.
 #[tauri::command]
-pub async fn set_favourite(scores: State<'_, Scores>, id: String, favourite: bool) -> Result<(), String> {
-    let manifest = crate::catalog::bundled()
-        .into_iter()
-        .find(|m| m.id == id)
-        .ok_or_else(|| format!("{id} is not in the catalog"))?;
-    {
-        let mut set = scores.favourites.lock().unwrap();
-        if favourite {
-            set.insert(id.clone());
-        } else {
-            set.remove(&id);
-        }
-        scores.save_favourites(&set)?;
+pub fn set_favourite(scores: State<'_, Scores>, id: String, favourite: bool) -> Result<(), String> {
+    if !crate::catalog::bundled().iter().any(|m| m.id == id) {
+        return Err(format!("{id} is not in the catalog"));
     }
-    let Ok(token) = scores.token() else { return Ok(()) };
-    let url = format!("https://api.github.com/user/starred/{}", manifest.source.github);
-    let req = if favourite { crate::romm::http().put(url) } else { crate::romm::http().delete(url) };
-    let starred = req
-        .bearer_auth(token)
-        .header("Content-Length", "0")
-        .send()
-        .await
-        .is_ok_and(|r| r.status().is_success());
-    if starred {
-        if let Some((_, set)) = &mut *scores.starred.lock().unwrap() {
-            if favourite {
-                set.insert(id);
-            } else {
-                set.remove(&id);
+    let mut picks = scores.picks.lock().unwrap();
+    picks.favourites.insert(id, Choice { on: favourite, at: now_ms() });
+    scores.save_picks(&picks)
+}
+
+/// The player's ★ choices, for settings sync.
+#[tauri::command]
+pub fn favourite_choices(scores: State<'_, Scores>) -> BTreeMap<String, Choice> {
+    scores.picks.lock().unwrap().favourites.clone()
+}
+
+/// Merges ★ choices synced from other devices into this one (newest choice per entry wins)
+/// and returns the result.
+#[tauri::command]
+pub fn merge_favourite_choices(
+    scores: State<'_, Scores>,
+    choices: BTreeMap<String, Choice>,
+) -> Result<BTreeMap<String, Choice>, String> {
+    let mut picks = scores.picks.lock().unwrap();
+    picks.favourites = merge_choices(&picks.favourites, &choices);
+    scores.save_picks(&picks)?;
+    Ok(picks.favourites.clone())
+}
+
+/// Uploads votes made on this device that GitHub does not have yet, for example ones made
+/// before signing in. Returns how many were uploaded.
+#[tauri::command]
+pub async fn upload_votes(scores: State<'_, Scores>) -> Result<u32, String> {
+    let token = scores.token()?;
+    let pending: Vec<(String, LocalVote)> = scores
+        .picks
+        .lock()
+        .unwrap()
+        .votes
+        .iter()
+        .filter(|(_, v)| !v.uploaded)
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let mut done = 0;
+    let mut first_error = None;
+    for (k, v) in pending {
+        match push_vote(&scores, &token, &v.platform, &v.title, &v.id, v.vote).await {
+            Ok(()) => {
+                let mut picks = scores.picks.lock().unwrap();
+                // Only mark it if it was not changed again meanwhile.
+                if let Some(cur) = picks.votes.get_mut(&k).filter(|c| c.at == v.at) {
+                    cur.uploaded = true;
+                }
+                scores.save_picks(&picks)?;
+                done += 1;
+            }
+            Err(e) => {
+                first_error.get_or_insert(e);
             }
         }
     }
-    Ok(())
+    match (done, first_error) {
+        (0, Some(e)) => Err(e),
+        _ => Ok(done),
+    }
 }
 
 /// Votes for (or against) playing a game with a catalog entry. `none` takes a vote back.
-/// Counts update the next time the scores Action runs.
+/// The vote counts for this player's ranking at once, with or without a GitHub account.
+/// Signed in, it is also put on GitHub (counted by the next scores run); if that fails or
+/// the player is signed out, it is uploaded later. Returns whether GitHub has it now.
 #[tauri::command]
 pub async fn vote(
     scores: State<'_, Scores>,
@@ -601,39 +785,33 @@ pub async fn vote(
     title: String,
     id: String,
     vote: Vote,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     // Only catalog entries can be voted on, so a bad call can't open Discussions for anything.
     if !crate::catalog::bundled().iter().any(|m| m.id == id) {
         return Err(format!("{id} is not in the catalog"));
     }
-    let token = scores.token()?;
     let key = game_key(&platform, &title);
     if key.ends_with('/') {
         return Err("This game has no title to vote on".into());
     }
-    let discussion = scores.discussion(&token, &key, &id, &title).await?;
-    let (add, remove): (Option<&str>, &[&str]) = match vote {
-        Vote::Up => (Some("THUMBS_UP"), &["THUMBS_DOWN"]),
-        Vote::Down => (Some("THUMBS_DOWN"), &["THUMBS_UP"]),
-        Vote::None => (None, &["THUMBS_UP", "THUMBS_DOWN"]),
-    };
-    for content in remove {
-        graphql(
-            &token,
-            "mutation($s: ID!, $c: ReactionContent!) { removeReaction(input: { subjectId: $s, content: $c }) { clientMutationId } }",
-            json!({ "s": discussion, "c": content }),
-        )
-        .await?;
+    let at = now_ms();
+    let slot = format!("{key}|{id}");
+    {
+        let mut picks = scores.picks.lock().unwrap();
+        let entry = LocalVote { platform: platform.clone(), title: title.clone(), id: id.clone(), vote, at, uploaded: false };
+        picks.votes.insert(slot.clone(), entry);
+        scores.save_picks(&picks)?;
     }
-    if let Some(content) = add {
-        graphql(
-            &token,
-            "mutation($s: ID!, $c: ReactionContent!) { addReaction(input: { subjectId: $s, content: $c }) { clientMutationId } }",
-            json!({ "s": discussion, "c": content }),
-        )
-        .await?;
+    let Ok(token) = scores.token() else { return Ok(false) };
+    if push_vote(&scores, &token, &platform, &title, &id, vote).await.is_err() {
+        return Ok(false);
     }
-    Ok(())
+    let mut picks = scores.picks.lock().unwrap();
+    if let Some(cur) = picks.votes.get_mut(&slot).filter(|c| c.at == at) {
+        cur.uploaded = true;
+    }
+    scores.save_picks(&picks)?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -687,6 +865,62 @@ mod tests {
         assert_eq!(s["mm-recomp"].votes, 5, "no votes for this game falls back to the entry");
         assert_eq!(file.for_game("psx/other")["ares"].votes, 10);
         assert_eq!(file.discussion("n64/majoras-mask", "ares").as_deref(), Some("D_1"));
+    }
+
+    #[test]
+    fn choices_override_stars() {
+        let starred = HashSet::from(["ares".to_string(), "mgba".to_string()]);
+        let choices = BTreeMap::from([
+            ("mgba".to_string(), Choice { on: false, at: 1 }),
+            ("duckstation".to_string(), Choice { on: true, at: 1 }),
+        ]);
+        let mut got: Vec<String> = effective_favourites(&starred, &choices).into_iter().collect();
+        got.sort();
+        assert_eq!(got, ["ares", "duckstation"]);
+    }
+
+    #[test]
+    fn merging_keeps_the_newest_choice_per_entry() {
+        let device = BTreeMap::from([
+            ("ares".to_string(), Choice { on: true, at: 10 }),
+            ("mgba".to_string(), Choice { on: true, at: 5 }),
+        ]);
+        let gist = BTreeMap::from([
+            ("mgba".to_string(), Choice { on: false, at: 9 }),
+            ("melonds".to_string(), Choice { on: true, at: 1 }),
+        ]);
+        let merged = merge_choices(&device, &gist);
+        assert_eq!(merged.len(), 3, "nothing from either side is lost");
+        assert!(merged["ares"].on);
+        assert!(!merged["mgba"].on, "the newer un-favourite wins");
+        assert!(merged["melonds"].on);
+        assert_eq!(merge_choices(&gist, &device), merged);
+    }
+
+    #[test]
+    fn local_votes_are_found_by_game() {
+        let mut picks = Picks::default();
+        picks.votes.insert(
+            "x".into(),
+            LocalVote { platform: "n64".into(), title: "The Majora's Mask (USA)".into(), id: "ares".into(), vote: Vote::Up, at: 1, uploaded: false },
+        );
+        assert_eq!(picks.votes_for("n64/majoras-mask").get("ares"), Some(&Vote::Up));
+        assert!(picks.votes_for("n64/other").is_empty());
+    }
+
+    #[test]
+    fn device_code_errors_are_explained() {
+        let ok = parse_device_code(
+            200,
+            r#"{"device_code":"d","user_code":"AB-CD","verification_uri":"https://github.com/login/device","expires_in":899,"interval":5}"#,
+        )
+        .unwrap();
+        assert_eq!(ok.user_code, "AB-CD");
+        let off = parse_device_code(400, r#"{"error":"device_flow_disabled","error_description":"x"}"#).unwrap_err();
+        assert!(off.contains("Enable Device Flow"));
+        let other = parse_device_code(400, r#"{"error":"weird","error_description":"Something broke"}"#).unwrap_err();
+        assert!(other.contains("Something broke"));
+        assert!(parse_device_code(404, "<html>Not Found</html>").unwrap_err().contains("404"));
     }
 
     #[test]
