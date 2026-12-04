@@ -271,7 +271,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";
-      return { url: url.startsWith("http") ? url : `https://${url}`, version: "5.4.1" } as T;
+      const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      return { url: full, version: "5.4.1", insecure: full.toLowerCase().startsWith("http://") } as T;
     }
     case "romm_login":
       if (!args.password) throw "Wrong username or password";

@@ -182,7 +182,7 @@ export type GameAchievements =
   | { status: "signed_out" | "unsupported" | "not_found" }
   | { status: "found"; matched_by: "romm" | "hash" | "title"; progress: RaProgress };
 
-export type ServerInfo = { url: string; version: string | null };
+export type ServerInfo = { url: string; version: string | null; insecure: boolean };
 export type FolderScan = { platforms: number; games: number };
 export type Step = "download" | "verify" | "extract" | "install";
 export type JobStatus = "queued" | "running" | "paused" | "failed" | "done";

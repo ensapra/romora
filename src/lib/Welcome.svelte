@@ -209,6 +209,12 @@
       <form onsubmit={(e) => (e.preventDefault(), signIn())}>
         <input class="field" placeholder="Username" bind:value={username} autocomplete="username" />
         <input class="field" type="password" placeholder="Password" bind:value={password} autocomplete="current-password" />
+        {#if server?.insecure}
+          <p class="warning">
+            This connection is not encrypted. Anyone on your network could read your password. Only continue on a
+            network you trust, or set up https for your RomM server.
+          </p>
+        {/if}
         {#if error}<p class="error">{error}</p>{/if}
         <div class="actions">
           <button type="button" class="btn ghost" onclick={back}>Back</button>
