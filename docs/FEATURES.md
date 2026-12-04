@@ -126,8 +126,10 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | --- | --- | --- | --- |
 | Emulator settings written before each game, from catalog data (`[setup]`) | ✅ | unit | INI and TOML, edited in place. Folders Romora owns are rewritten every time; other defaults only when missing, so the player's changes stay ([catalog format](catalog-format.md)) |
 | Portable mode on Windows, own config folders on Linux | ✅ | unit | Windows: marker file next to the program. Linux: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `<emulators>/.profiles/<id>` |
-| BIOS check per console, with a clear message and an "Open BIOS folder" button | ✅ | unit, preview | Files go in `<emulators>/bios/<console>` |
-| Missing BIOS downloaded from RomM's firmware | ✅ | unit (matching, checksum), live | Needs the `firmware.read` scope: accounts signed in before this need to sign in again. Checked against a real RomM in CI |
+| BIOS check per console, with a clear message and an "Open BIOS folder" button | ✅ | unit, preview | Files go in `<BIOS folder>/<console>` |
+| BIOS, firmware and keys downloaded from RomM's firmware (every file for the console, SHA-1 checked) | ✅ | unit (checksum, token scopes), live | Old sign-ins without `firmware.read` are detected and asked to sign in again. Checked against a real RomM in CI |
+| Keys copied where the emulator wants them (`[[bios]] place`) | ✅ | unit | Cemu keys.txt, Azahar aes_keys.txt, Flycast dc_boot/dc_flash |
+| ares: Game Boy Advance BIOS passed on the command line, fullscreen | 🟡 | unit | Needs a check on real hardware |
 | Saves straight into the game's synced save folder | ✅ | unit | DuckStation and PCSX2 memory cards, mGBA battery saves |
 | Controller mapped and a menu combo (Back + Start) to quit | ✅ | — | DuckStation, PCSX2 (first controller as a DualShock). mGBA maps controllers itself |
 | Fullscreen and no first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
