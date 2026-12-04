@@ -51,11 +51,11 @@ pub struct Intent {
 }
 
 /// A build's launch arguments before filling: its own, or `{rom}` for emulators and
-/// nothing for recomps.
+/// nothing for ports.
 pub fn arg_templates(build: &Build, kind: Kind) -> Vec<String> {
     build.args.clone().unwrap_or_else(|| match kind {
         Kind::Emulator => vec!["{rom}".to_string()],
-        Kind::Recomp => Vec::new(),
+        Kind::Port => Vec::new(),
     })
 }
 
@@ -196,7 +196,7 @@ mod tests {
     fn emulators_get_the_rom_by_default_recomps_get_nothing() {
         let build = Build::default();
         assert_eq!(args(&build, Kind::Emulator, &values()), ["/g/n64/Zelda.z64"]);
-        assert!(args(&build, Kind::Recomp, &values()).is_empty());
+        assert!(args(&build, Kind::Port, &values()).is_empty());
     }
 
     #[test]

@@ -1,0 +1,19 @@
+id = "ctr-nitrofueled-pc"
+name = "CTR Nitro-Fueled PC"
+kind = "port"
+method = "runtime"
+description = "Crash Team Racing: Nitro-Fueled (PS4) running natively on Windows 10/11. Windows fork of SacredFire, built on bbport and shadPS4. No game files included."
+homepage = "https://github.com/GetLostIn/CTR-NitroFueled-PC"
+license = "GPL-2.0"
+requires = "Your own copy of Crash Team Racing Nitro-Fueled (PS4)"
+
+[source]
+github = "GetLostIn/CTR-NitroFueled-PC"
+
+[[games]]
+platform = "ps4"
+title = "Crash Team Racing Nitro-Fueled"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows\.zip$'

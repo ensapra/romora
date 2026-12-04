@@ -148,8 +148,9 @@ export function search(query: string, games: Game[], items: StoreItem[], install
       ...(i.aliases ?? []).map((text) => ({ text, weight: 0.95 })),
     ];
     let detail: string;
-    if (i.kind === "recomp") {
-      // A recomp is found by the game it ports, nearly as well as by its own name.
+    const port = i.kind !== "emulator";
+    if (port) {
+      // A port is found by the game it ports, nearly as well as by its own name.
       for (const g of i.games) fields.push({ text: g.title, weight: 0.9 }, ...consoleFields(g.platform, undefined, 0.45));
       detail = i.games.map((g) => g.title).join(", ");
     } else {
@@ -158,8 +159,8 @@ export function search(query: string, games: Game[], items: StoreItem[], install
     }
     const score = entryScore(query, fields);
     if (score < MIN_SCORE) continue;
-    const r: Result = { kind: i.kind, id: i.id, title: i.name, detail, ready: installed.has(i.id), score };
-    (i.kind === "recomp" ? out.recomps : out.emulators).push(r);
+    const r: Result = { kind: port ? "recomp" : "emulator", id: i.id, title: i.name, detail, ready: installed.has(i.id), score };
+    (port ? out.recomps : out.emulators).push(r);
   }
 
   out.games.sort(byScore);

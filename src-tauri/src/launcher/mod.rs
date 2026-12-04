@@ -228,7 +228,7 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
 
     let values = spec::Placeholders { rom: game.path.clone(), saves: game.save_dir.clone(), install: install_dir.clone(), rom_uri: None };
     let args = spec::args(&build, m.kind, &values);
-    if m.kind == Kind::Recomp && !args.iter().any(|a| a.contains(&*game.path.to_string_lossy())) && !build.rom_beside_executable {
+    if m.kind == Kind::Port && !args.iter().any(|a| a.contains(&*game.path.to_string_lossy())) && !build.rom_beside_executable {
         notes.push(format!("The first time, {} asks for your ROM. It is at {}", m.name, game.path.display()));
     }
     let started_unix = crate::romm::now();

@@ -1,0 +1,18 @@
+id = "rmg"
+name = "Rosalie's Mupen GUI"
+kind = "emulator"
+description = "Nintendo 64 emulator built on mupen64plus, with a simple interface."
+homepage = "https://github.com/Rosalie241/RMG"
+systems = ["n64"]
+aliases = ["RMG"]
+
+[source]
+github = "Rosalie241/RMG"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^RMG-Portable-Windows64-v[\d.]+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^RMG-Portable-Linux64-v[\d.]+\.AppImage$'

@@ -1,0 +1,23 @@
+id = "snap64recomp"
+name = "Snap64 Recomp"
+kind = "port"
+method = "recomp"
+description = "Native Windows, Linux, macOS and Android (beta) port of Pokémon Snap (N64) by static recompilation. Plays like the cartridge by default; every enhancement is opt-in. Bring your own dump; no game data "
+homepage = "https://github.com/JackandBeans/Snap64Recomp"
+license = "GPL-3.0"
+requires = "Your own copy of Pokémon Snap (N64)"
+
+[source]
+github = "JackandBeans/Snap64Recomp"
+
+[[games]]
+platform = "n64"
+title = "Pokémon Snap"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

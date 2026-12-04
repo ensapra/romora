@@ -1,0 +1,19 @@
+id = "def-jam-vendetta-recomp"
+name = "Def Jam Vendetta Recompiled"
+kind = "port"
+method = "recomp"
+description = "Def Jam Vendetta (PS2) recompiled for PC with PS2Recomp — source only, build from your own disc"
+homepage = "https://github.com/jcsix694/def-jam-vendetta-recomp"
+license = "GPL-3.0"
+requires = "Your own copy of Def Jam: Vendetta (PS2)"
+
+[source]
+github = "jcsix694/def-jam-vendetta-recomp"
+
+[[games]]
+platform = "ps2"
+title = "Def Jam: Vendetta"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.zip$'

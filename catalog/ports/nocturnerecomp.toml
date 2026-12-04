@@ -1,0 +1,23 @@
+id = "nocturnerecomp"
+name = "NocturneRecomp"
+kind = "port"
+method = "recomp"
+description = "Static recompilation of Castlevania: Symphony of the Night (XBLA) for Windows and Linux, built on the ReXGlue SDK."
+homepage = "https://github.com/birabittoh/NocturneRecomp"
+license = "MIT"
+requires = "Your own copy of Castlevania: Symphony of the Night (Xbox Live Arcade) (Xbox 360)"
+
+[source]
+github = "birabittoh/NocturneRecomp"
+
+[[games]]
+platform = "xbox360"
+title = "Castlevania: Symphony of the Night"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win-amd64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-amd64\.tar\.gz$'

@@ -1,0 +1,23 @@
+id = "spartanport"
+name = "SpartanPort"
+kind = "port"
+method = "runtime"
+description = "SpartanPort: unofficial PC port of God of War III Remastered (PS4) for Windows and Linux (AppImage). Original x86-64 code runs directly on the CPU with a custom runtime; graphics use shadPS4's Vulkan "
+homepage = "https://github.com/FelipePrado0/SpartanPort"
+license = "GPL-2.0"
+requires = "Your own copy of God of War III Remastered (PS4)"
+
+[source]
+github = "FelipePrado0/SpartanPort"
+
+[[games]]
+platform = "ps4"
+title = "God of War III Remastered"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'
