@@ -240,9 +240,9 @@
       <h1>Choose your games folder</h1>
       <p class="muted">Romora reads it the way RomM lays out a library, one folder per console:</p>
       <pre class="tree">Games/
-  snes/   Chrono Quest.sfc
-  psx/    Iron Lanterns.chd
-  n64/    Neon Rally 64.z64</pre>
+  snes/   Chrono Trigger.sfc
+  psx/    Spyro the Dragon.chd
+  n64/    Banjo-Kazooie.z64</pre>
       <p class="muted small">Nothing in the folder is moved, renamed or deleted.</p>
       {#if scan}
         <p class="found">Found <strong>{scan.games}</strong> games on <strong>{scan.platforms}</strong> consoles in {folder}.</p>
