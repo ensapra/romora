@@ -35,6 +35,9 @@ jobs:
               - 'catalog/**'
               - 'tests/romm/**'
               - '.github/workflows/ci.yml'
+            cargo:
+              - 'src-tauri/Cargo.lock'
+              - 'src-tauri/Cargo.toml'
       - name: Decide what runs
         id: run
         shell: bash
@@ -63,7 +66,8 @@ jobs:
         if: steps.run.outputs.rust == 'true'
         with:
           workspaces: src-tauri
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Saved from main, and from PRs that change Rust dependencies (main's cache would miss).
+          save-if: ${{ github.ref == 'refs/heads/main' || steps.filter.outputs.cargo == 'true' }}
 
       - run: npm ci
       - run: npm run check
@@ -139,6 +143,9 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
+            cargo:
+              - 'src-tauri/Cargo.lock'
+              - 'src-tauri/Cargo.toml'
       - name: Decide what runs
         id: run
         run: |
@@ -164,7 +171,8 @@ jobs:
         if: steps.run.outputs.build == 'true'
         with:
           workspaces: src-tauri
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Saved from main, and from PRs that change Rust dependencies (main's cache would miss).
+          save-if: ${{ github.ref == 'refs/heads/main' || steps.filter.outputs.cargo == 'true' }}
 
       - run: npm ci
         if: steps.run.outputs.build == 'true'
