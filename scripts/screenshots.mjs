@@ -1,6 +1,5 @@
 // Takes the README screenshots from the web preview (sample library with real box art, dark theme)
-// and saves them
-// as WebP in docs/screenshots/. Box art loads from GitHub, so run it online.
+// and saves them as WebP in docs/screenshots/. Box art loads from GitHub, so run it online.
 //
 //   npm run build:preview
 //   node scripts/screenshots.mjs
