@@ -12,10 +12,12 @@ github = "azahar-emu/azahar"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^azahar-windows-msvc-[\d.]+\.zip$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^azahar\.AppImage$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 [[builds]]
 platform = "android"

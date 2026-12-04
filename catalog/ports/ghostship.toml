@@ -1,0 +1,23 @@
+id = "ghostship"
+name = "Ghostship"
+kind = "port"
+method = "decomp"
+homepage = "https://github.com/HarbourMasters/Ghostship"
+art = "ios/Icon.png"
+license = "MIT"
+requires = "Your own copy of Super Mario 64 (N64)"
+
+[source]
+github = "HarbourMasters/Ghostship"
+
+[[games]]
+platform = "n64"
+title = "Super Mario 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux\.zip$'

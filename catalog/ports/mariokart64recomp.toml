@@ -1,0 +1,39 @@
+id = "mariokart64recomp"
+name = "Mario Kart 64: Recompiled"
+kind = "port"
+method = "recomp"
+requires = "Your own US N64 ROM (.z64)"
+aliases = ["MK64 Recomp"]
+description = "Mario Kart 64 as a native PC game, built by static recompilation."
+homepage = "https://github.com/sonicdcer/MarioKart64Recomp"
+art = "icons/512.png"
+
+[source]
+github = "sonicdcer/MarioKart64Recomp"
+
+[[games]]
+platform = "n64"
+title = "Mario Kart 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows-RelWithDebInfo\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-Linux-X64-Release\.zip$'
+
+# Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
+# to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
+[setup]
+format = "json"
+
+[setup.config]
+windows-x86_64 = "{local_app_data}/MarioKart64Recompiled/graphics.json"
+linux-x86_64 = "{home}/.config/MarioKart64Recompiled/graphics.json"
+
+[setup.window.fullscreen]
+wm_option = "Fullscreen"
+
+[setup.window.windowed]
+wm_option = "Windowed"

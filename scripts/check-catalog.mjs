@@ -1,4 +1,4 @@
-// Checks every catalog entry against GitHub: the repo exists, it has a release, and each
+// Checks every catalog entry (ports and emulators) against GitHub: the repo exists, it has a release, and each
 // build's `asset` pattern matches exactly one file of that release.
 // Usage: node scripts/check-catalog.mjs [--markdown report.md]
 // Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "smol-toml";
 
-const dirs = ["catalog/recomps", "catalog/emulators"];
+const dirs = ["catalog/ports", "catalog/emulators"];
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 const headers = { "User-Agent": "romora-catalog-check", Accept: "application/vnd.github+json" };
 if (token) headers.Authorization = `Bearer ${token}`;
@@ -68,7 +68,9 @@ for (const dir of dirs) {
           rows.push({ id: m.id, platform: b.platform, status: "ok", detail: `${rel.tag_name}: ${hits[0].name}` });
         } else {
           failures++;
-          const what = hits.length ? `matches ${hits.length} files: ${hits.map((h) => h.name).join(", ")}` : "matches no file";
+          const what = hits.length
+            ? `matches ${hits.length} files: ${hits.map((h) => h.name).join(", ")}`
+            : `matches no file (files: ${rel.assets.map((a) => a.name).join(", ") || "none"})`;
           rows.push({ id: m.id, platform: b.platform, status: "FAIL", detail: `${rel.tag_name}: \`${b.asset}\` ${what}` });
         }
       } catch (e) {

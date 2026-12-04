@@ -1,0 +1,28 @@
+id = "sonic3air"
+name = "Sonic 3 A.I.R."
+kind = "port"
+method = "decomp"
+description = "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data."
+homepage = "https://github.com/Eukaryot/sonic3air"
+art = "Oxygen/sonic3air/___internal/icon/app-no-border.png"
+requires = "Your own Sonic 3 & Knuckles ROM (Genesis) or the Steam version"
+aliases = ["Sonic 3 AIR"]
+
+[source]
+github = "Eukaryot/sonic3air"
+
+[[games]]
+platform = "genesis"
+title = "Sonic & Knuckles + Sonic the Hedgehog 3"
+
+[[games]]
+platform = "genesis"
+title = "Sonic 3 & Knuckles"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^sonic3air_game_64bit\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^sonic3air_game\.tar\.gz$'

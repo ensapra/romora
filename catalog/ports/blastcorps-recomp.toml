@@ -1,0 +1,34 @@
+id = "blastcorps-recomp"
+name = "Blast Corps: Recompiled"
+kind = "port"
+method = "recomp"
+description = "BlastCorps for PC (Windows/Linux/MacOS)"
+homepage = "https://github.com/SlaveOfIDO/blastcorps-recomp"
+art = "icons/512.png"
+license = "GPL-3.0"
+requires = "Your own copy of Blast Corps (N64)"
+
+[source]
+github = "SlaveOfIDO/blastcorps-recomp"
+
+[[games]]
+platform = "n64"
+title = "Blast Corps"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows-RelWithDebInfo\.zip$'
+
+# Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
+# to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
+[setup]
+format = "json"
+
+[setup.config]
+windows-x86_64 = "{local_app_data}/BlastCorpsRecompiled/graphics.json"
+
+[setup.window.fullscreen]
+wm_option = "Fullscreen"
+
+[setup.window.windowed]
+wm_option = "Windowed"

@@ -26,6 +26,49 @@ pub enum PreferredKind {
     Emulators,
 }
 
+/// How emulators and ports open their game window on desktop. Each catalog entry says how to
+/// ask for it (launch arguments, config values); entries that cannot are left as they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowMode {
+    #[default]
+    Fullscreen,
+    /// A window without borders covering the screen. Most emulators' fullscreen already is
+    /// one, so entries without their own borderless settings use their fullscreen ones.
+    Borderless,
+    Windowed,
+}
+
+/// Something per window mode, as written in a catalog entry. Every mode is optional.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PerWindowMode<T> {
+    pub fullscreen: Option<T>,
+    pub borderless: Option<T>,
+    pub windowed: Option<T>,
+}
+
+impl<T> Default for PerWindowMode<T> {
+    fn default() -> Self {
+        Self { fullscreen: None, borderless: None, windowed: None }
+    }
+}
+
+impl<T> PerWindowMode<T> {
+    /// What to use for `mode`: borderless falls back to fullscreen.
+    pub fn get(&self, mode: WindowMode) -> Option<&T> {
+        match mode {
+            WindowMode::Fullscreen => self.fullscreen.as_ref(),
+            WindowMode::Borderless => self.borderless.as_ref().or(self.fullscreen.as_ref()),
+            WindowMode::Windowed => self.windowed.as_ref(),
+        }
+    }
+
+    pub fn all(&self) -> impl Iterator<Item = &T> {
+        [&self.fullscreen, &self.borderless, &self.windowed].into_iter().flatten()
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -39,4 +82,27 @@ pub struct Settings {
     /// it on; pictures kept next to the games are always used.
     #[serde(default)]
     pub folder_artwork: bool,
+    /// Desktop: fullscreen, borderless or windowed games.
+    #[serde(default)]
+    pub window_mode: WindowMode,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn borderless_falls_back_to_fullscreen() {
+        let both = PerWindowMode { fullscreen: Some(1), borderless: Some(2), windowed: None };
+        assert_eq!(both.get(WindowMode::Borderless), Some(&2));
+        let one = PerWindowMode { fullscreen: Some(1), ..Default::default() };
+        assert_eq!(one.get(WindowMode::Borderless), Some(&1));
+        assert_eq!(one.get(WindowMode::Windowed), None);
+    }
+
+    #[test]
+    fn older_settings_files_open_fullscreen() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.window_mode, WindowMode::Fullscreen);
+    }
 }

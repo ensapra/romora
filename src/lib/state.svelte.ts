@@ -259,6 +259,7 @@ export async function playGame(g: Game) {
     return;
   }
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
+  patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
     await api.playGame(g.id);
   } catch (e) {

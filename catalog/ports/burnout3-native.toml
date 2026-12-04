@@ -1,0 +1,24 @@
+id = "burnout3-native"
+name = "Burnout 3 Native"
+kind = "port"
+method = "decomp"
+description = "Burnout 3: Takedown, native on every platform"
+homepage = "https://github.com/u0rhs/burnout3-native"
+art = "assets/icon/hicolor/256x256/apps/burnout3-native.png"
+license = "MIT"
+requires = "Your own copy of Burnout 3: Takedown (PS2)"
+
+[source]
+github = "u0rhs/burnout3-native"
+
+[[games]]
+platform = "ps2"
+title = "Burnout 3: Takedown"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

@@ -1,0 +1,23 @@
+id = "strikers"
+name = "Strikers"
+kind = "port"
+method = "decomp"
+description = "Super Mario Strikers for PC, Mac, Linux & Nintendo Switch. Ported from decompiled code. Not a recompilation."
+homepage = "https://github.com/new-coke/strikers"
+art = "smstrikers-port/assets/icon/strikers.png"
+requires = "Your own copy of Super Mario Strikers (GameCube)"
+
+[source]
+github = "new-coke/strikers"
+
+[[games]]
+platform = "ngc"
+title = "Super Mario Strikers"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x86_64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_64\.AppImage$'

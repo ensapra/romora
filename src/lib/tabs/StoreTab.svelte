@@ -12,7 +12,7 @@
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
-  let kind = $state<"all" | "recomp" | "emulator">("all");
+  let kind = $state<"all" | "port" | "emulator">("all");
   let console_ = $state("all");
   /** Open sheet: a console id, or a ported game key. */
   let sheet = $state<string | null>(null);
@@ -104,7 +104,7 @@
 
 <div class="filters">
   <div class="filter" role="radiogroup" aria-label="Show">
-    {#each [["all", "All"], ["recomp", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
+    {#each [["all", "All"], ["port", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
       <button role="radio" aria-checked={kind === id} class:on={kind === id} onclick={() => setKind(id as typeof kind)}>{label}</button>
     {/each}
   </div>
@@ -150,7 +150,7 @@
 {/snippet}
 
 {#if kind !== "emulator" && byGame.length}
-  {#if kind === "all"}<h2 class="section">Ports <span>{byGame.length} games</span></h2>{/if}
+  {#if kind === "all"}<h2 class="section section-title">Ports <span class="count">{byGame.length} games</span></h2>{/if}
   <div class="consoles" style="--per-row: {prefs.perRow}">
     {#each byGame as g (g.key)}
       {@const count = g.list.filter((r) => installed.has(r.id)).length}
@@ -165,8 +165,8 @@
   </div>
 {/if}
 
-{#if kind !== "recomp" && byConsole.length}
-  {#if kind === "all"}<h2 class="section">Emulators <span>{byConsole.length} consoles</span></h2>{/if}
+{#if kind !== "port" && byConsole.length}
+  {#if kind === "all"}<h2 class="section section-title">Emulators <span class="count">{byConsole.length} consoles</span></h2>{/if}
   <div class="consoles" style="--per-row: {prefs.perRow}">
     {#each byConsole as c (c.id)}
       {@const count = c.list.filter((e) => installed.has(e.id)).length}
@@ -255,15 +255,6 @@
   }
   .section {
     margin: 8px 0 14px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .section span {
-    margin-left: 6px;
-    color: var(--faint);
   }
   .consoles + .section {
     margin-top: 34px;

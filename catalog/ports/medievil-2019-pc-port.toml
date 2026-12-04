@@ -1,0 +1,20 @@
+id = "medievil-2019-pc-port"
+name = "MediEvil PC Port"
+kind = "port"
+method = "runtime"
+description = "MediEvil (PS4, CUSA11227) native PC port on the gow3_pc runtime: PKG install, up to 4K, launcher. No game files included."
+homepage = "https://github.com/bc160201983/medievil_2019_pc_port"
+art = "launcher/medievil.png"
+license = "GPL-2.0"
+requires = "Your own copy of MediEvil (2019 remake) (PS4)"
+
+[source]
+github = "bc160201983/medievil_2019_pc_port"
+
+[[games]]
+platform = "ps4"
+title = "MediEvil"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows\.zip$'

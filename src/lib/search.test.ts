@@ -12,6 +12,7 @@ const game = (id: string, name: string, platform: string, platform_name: string,
   has_cover: false,
   downloaded,
   deletable: downloaded,
+  last_played: null,
 });
 
 const games: Game[] = [
@@ -24,8 +25,8 @@ const games: Game[] = [
 ];
 
 const items: StoreItem[] = [
-  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", aliases: ["SoH"], description: null, homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
-  { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: null, homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
+  { id: "shipwright", name: "Ship of Harkinian", kind: "port", aliases: ["SoH"], description: null, homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
+  { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "port", description: null, homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
   { id: "duckstation", name: "DuckStation", kind: "emulator", description: null, homepage: null, systems: ["psx"], games: [] },
   { id: "mgba", name: "mGBA", kind: "emulator", description: null, homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
   { id: "azahar", name: "Azahar", kind: "emulator", aliases: ["Citra"], description: null, homepage: null, systems: ["3ds"], games: [] },
