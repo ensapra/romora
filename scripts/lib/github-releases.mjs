@@ -1,0 +1,29 @@
+// The latest GitHub release of a repo, as the app picks it: `releases/latest`, or the newest
+// non-draft release when the catalog entry allows prereleases. Cached per run.
+// Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
+
+const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+const headers = { "User-Agent": "romora-catalog-tools", Accept: "application/vnd.github+json" };
+if (token) headers.Authorization = `Bearer ${token}`;
+
+const cache = new Map();
+
+export function release(repo, prerelease) {
+  const key = `${repo}|${prerelease}`;
+  if (!cache.has(key)) {
+    const url = prerelease
+      ? `https://api.github.com/repos/${repo}/releases?per_page=10`
+      : `https://api.github.com/repos/${repo}/releases/latest`;
+    cache.set(
+      key,
+      fetch(url, { headers }).then(async (r) => {
+        if (!r.ok) throw new Error(`${repo}: GitHub answered ${r.status}`);
+        const data = await r.json();
+        const rel = Array.isArray(data) ? data.find((x) => !x.draft) : data;
+        if (!rel) throw new Error(`${repo}: no releases`);
+        return rel;
+      }),
+    );
+  }
+  return cache.get(key);
+}

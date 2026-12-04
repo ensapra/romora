@@ -6,10 +6,10 @@ name: Catalog check
 
 on:
   pull_request:
-    paths: ["catalog/**", "scripts/check-catalog.mjs"]
+    paths: ["catalog/**", "scripts/check-catalog.mjs", "scripts/lib/**"]
   push:
     branches: [main]
-    paths: ["catalog/**", "scripts/check-catalog.mjs"]
+    paths: ["catalog/**", "scripts/check-catalog.mjs", "scripts/lib/**"]
   schedule:
     - cron: "0 7 * * 1"
   workflow_dispatch:

@@ -21,6 +21,7 @@ mod verify;
 
 pub use job::View;
 pub use manager::Downloads;
+pub use verify::Digest;
 
 use tauri::{AppHandle, Manager, State};
 

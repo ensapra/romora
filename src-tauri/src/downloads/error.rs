@@ -15,6 +15,9 @@ pub enum Error {
     Incomplete { received: u64, total: u64 },
     #[error("The file does not match its published checksum, so it was deleted. Try again.")]
     Checksum,
+    /// VirusTotal flags the file; it is never downloaded.
+    #[error("{0}")]
+    Flagged(String),
     #[error("Could not unpack: {0}")]
     Extract(String),
     /// Finding what to download failed (no release, not signed in, not in the catalog).

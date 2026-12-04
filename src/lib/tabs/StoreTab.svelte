@@ -6,7 +6,7 @@
   import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
-  import { api, type StoreItem } from "../api";
+  import { api, openUrl, type Scan, type StoreItem } from "../api";
   import { consoleName, consoleRank } from "../consoles";
   import { installApp, lib, uninstallApp } from "../state.svelte";
 
@@ -17,6 +17,7 @@
   /** Open sheet: a console id, or a ported game key. */
   let sheet = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
+  let scans = $state<Record<string, Scan>>({});
 
   const name = consoleName;
   const rank = consoleRank;
@@ -90,12 +91,30 @@
     return i.systems.map(name).join(" · ");
   }
 
+  /** One line on VirusTotal's result for the file Install would download. */
+  function scanLine(s: Scan): string {
+    const of = `${s.flagged} of ${s.engines} engines`;
+    switch (s.status) {
+      case "clean":
+        return `VirusTotal: clean (${s.engines} engines)`;
+      case "caution":
+        return `VirusTotal: ${of} flag it, often a false positive`;
+      case "flagged":
+        return `VirusTotal: ${of} flag it, so it won't install`;
+      case "pending":
+        return "VirusTotal: scan in progress";
+      default:
+        return "VirusTotal: not checked yet";
+    }
+  }
+
   async function peek(id: string) {
     if (sizes[id]) return;
     sizes[id] = "…";
     try {
       const d = await api.resolveDownload(id);
       sizes[id] = `${d.version} · ${Math.max(1, Math.round(d.size / 1024 / 1024))} MB`;
+      scans[id] = d.scan;
     } catch {
       sizes[id] = "";
     }
@@ -127,6 +146,14 @@
     <h3>{i.name}</h3>
     <p class="desc">{i.description ?? ""}{#if i.kind !== "emulator"}{" "}<span class="how">{howMade[portType(i)]}</span>{/if}</p>
     <p class="for muted">{forLine(i)}</p>
+    {#if scans[i.id] && !app}
+      {@const s = scans[i.id]}
+      {#if s.link}
+        <button class="vt {s.status}" title="Open the VirusTotal report" onclick={() => openUrl(s.link!)}>{scanLine(s)}</button>
+      {:else}
+        <span class="vt {s.status}">{scanLine(s)}</span>
+      {/if}
+    {/if}
     <div class="foot">
       {#if p !== undefined}
         <div class="bar"><span style="width: {Math.round(p * 100)}%"></span></div>
@@ -143,7 +170,11 @@
         </button>
       {:else}
         <span class="muted small">{sizes[i.id] ?? ""}</span>
-        <button class="btn small primary" onclick={() => installApp(i.id, i.name)}>Install</button>
+        <button
+          class="btn small primary"
+          disabled={scans[i.id]?.status === "flagged"}
+          onclick={() => installApp(i.id, i.name)}>Install</button
+        >
       {/if}
     </div>
   </article>
@@ -439,6 +470,31 @@
   }
   .btn.small {
     padding: 7px 14px;
+  }
+  .vt {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    color: var(--muted);
+  }
+  button.vt {
+    cursor: pointer;
+  }
+  button.vt:hover {
+    text-decoration: underline;
+  }
+  .vt.clean {
+    color: var(--accent);
+  }
+  .vt.caution {
+    color: var(--caution);
+  }
+  .vt.flagged {
+    color: var(--danger);
   }
   .ok {
     color: var(--accent);
