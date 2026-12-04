@@ -201,22 +201,51 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            macos:
+              - 'src-tauri/**'
+              - 'catalog/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+            cargo:
+              - 'src-tauri/Cargo.lock'
+              - 'src-tauri/Cargo.toml'
+      - name: Decide what runs
+        id: run
+        run: |
+          build=${{ github.event_name != 'pull_request' || steps.filter.outputs.macos == 'true' }}
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          [ "$build" = true ] || echo "No macOS-related changes: skipping the app build." >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@v5
+        if: steps.run.outputs.build == 'true'
         with:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.run.outputs.build == 'true'
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: swatinem/rust-cache@v2
+        if: steps.run.outputs.build == 'true'
         with:
           workspaces: src-tauri
+          # Saved from main, and from PRs that change Rust dependencies (main's cache would miss).
+          save-if: ${{ github.ref == 'refs/heads/main' || steps.filter.outputs.cargo == 'true' }}
 
       - run: npm ci
+        if: steps.run.outputs.build == 'true'
       # The same universal app the release builds, unsigned for the updater (no key on PRs).
       - name: Build the app
+        if: steps.run.outputs.build == 'true'
         run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - uses: actions/upload-artifact@v4
+        if: steps.run.outputs.build == 'true'
         with:
           name: romora-macos
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
