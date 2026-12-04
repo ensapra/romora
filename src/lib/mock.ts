@@ -75,6 +75,7 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
 
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
+let biosSource: "folder" | "romm" = "romm";
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
@@ -174,7 +175,7 @@ export function pickFolder(): Promise<string | null> {
 const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
-const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null };
+const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };
 function folderList() {
   const sizes: Record<string, number> = {
     roms: games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0),
@@ -422,6 +423,17 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return running as T;
     case "open_bios_folder":
       return undefined as T;
+    case "setup_game":
+      return null as T;
+    case "bios_setup":
+      return { source: biosSource, folder: "~/Romora/bios", romm_available: true } as T;
+    case "set_bios_source":
+      biosSource = args.source;
+      return undefined as T;
+    case "romm_account":
+      return { url: "https://romm.example", username: "player" } as T;
+    case "romm_sign_in_again":
+      return undefined as T;
     case "play_game": {
       const g = games.find((x) => x.id === args.id)!;
       const opts = playOptions(g.platform, g.name);
@@ -436,8 +448,15 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           () =>
             status("failed", {
               message:
-                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/emulators/bios/psx or add it to your RomM server's firmware, then press Play again.",
-              folder: "~/Romora/emulators/bios/psx",
+                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/bios/psx or add it to your RomM server's firmware, then press Play again.",
+              missing_bios: {
+                emulator: "DuckStation",
+                system: "psx",
+                missing: [{ name: "a PlayStation BIOS", files: ["*.bin"], hint: "for example scph5501.bin for US games" }],
+                folder: "~/Romora/bios/psx",
+                sign_in: false,
+                message: "",
+              },
             }),
           500,
         );

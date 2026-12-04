@@ -17,6 +17,8 @@
   import StoreTab from "./tabs/StoreTab.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
+  /** Typed into a notice that asks for the RomM password. */
+  let noticePassword = $state("");
 
   const tabs = [
     { id: "play", label: "Play" },
@@ -145,7 +147,14 @@
     <div class="notice">
       <span>{lib.notice}</span>
       {#if lib.noticeAction?.for === lib.notice}
-        <button class="btn ghost" onclick={() => lib.noticeAction?.run()}>{lib.noticeAction?.label}</button>
+        {#if lib.noticeAction.password}
+          <form class="notice-form" onsubmit={(e) => (e.preventDefault(), lib.noticeAction?.run(noticePassword), (noticePassword = ""))}>
+            <input type="password" placeholder="RomM password" aria-label="RomM password" bind:value={noticePassword} />
+            <button class="btn ghost" type="submit" disabled={!noticePassword}>{lib.noticeAction.label}</button>
+          </form>
+        {:else}
+          <button class="btn ghost" onclick={() => lib.noticeAction?.run()}>{lib.noticeAction?.label}</button>
+        {/if}
       {/if}
       <button class="btn ghost" onclick={() => ((lib.notice = ""), (lib.noticeAction = null))}>Dismiss</button>
     </div>
@@ -328,6 +337,14 @@
     to {
       transform: rotate(360deg);
     }
+  }
+  .notice-form {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .notice-form input {
+    width: 160px;
   }
   .notice {
     display: flex;

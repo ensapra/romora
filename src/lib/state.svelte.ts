@@ -11,7 +11,7 @@ export const lib = $state({
   notice: "",
   /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
    * missing BIOS goes in. Any other notice hides it. */
-  noticeAction: null as { for: string; label: string; run: () => void } | null,
+  noticeAction: null as NoticeAction | null,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -19,6 +19,10 @@ export const lib = $state({
   /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
   installs: {} as Record<string, Install>,
 });
+
+/** A button shown with one notice. With `password`, the notice asks for a password first
+ * and `run` gets it. */
+export type NoticeAction = { for: string; label: string; password?: boolean; run: (password?: string) => void | Promise<void> };
 
 export type Install = {
   /** The recomp or emulator downloaded with the game, if it was missing. */
@@ -148,16 +152,43 @@ export async function playGame(g: Game) {
   }
 }
 
+/** What the player can do about missing BIOS files: sign in to RomM again when the sign-in
+ * is too old to read firmware, else open the folder the files go in. */
+function biosAction(s: GameStatus, notice: string, platform: string | undefined): NoticeAction | null {
+  const missing = s.missing_bios;
+  if (!missing) return null;
+  if (missing.sign_in) {
+    return {
+      for: notice,
+      label: "Sign in to RomM again",
+      password: true,
+      run: async (password) => {
+        if (!password) return;
+        try {
+          await api.rommSignInAgain(password);
+        } catch (e) {
+          lib.notice = `Could not sign in to RomM: ${e}`;
+          lib.noticeAction = null;
+          return;
+        }
+        lib.notice = "";
+        lib.noticeAction = null;
+        const g = lib.games.find((x) => x.id === s.id);
+        if (g) await playGame(g);
+      },
+    };
+  }
+  const system = platform ?? missing.system;
+  return { for: notice, label: "Open BIOS folder", run: () => void api.openBiosFolder(system) };
+}
+
 function onStatus(s: GameStatus) {
   const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
   lib.playing = s;
   if (s.stage === "failed") {
     const platform = lib.games.find((g) => g.id === s.id)?.platform;
     lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
-    lib.noticeAction =
-      s.folder && platform
-        ? { for: lib.notice, label: "Open BIOS folder", run: () => void api.openBiosFolder(platform) }
-        : null;
+    lib.noticeAction = biosAction(s, lib.notice, platform);
     lib.playing = null;
   } else if (s.stage === "finished") {
     lib.playing = null;

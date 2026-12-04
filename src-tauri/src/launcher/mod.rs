@@ -258,7 +258,7 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
                 std::fs::copy(&game.path, &beside).map_err(|e| format!("Could not put the ROM next to {}: {e}", m.name))?;
             }
         }
-        let env = set_up(app, &m, &game, &program, &install_dir).await?;
+        let (env, args) = set_up(app, &m, &game, &program, &install_dir, &spec::arg_templates(&build, m.kind)).await?;
         let cwd = program.parent().unwrap_or(&install_dir).to_path_buf();
         let cmd = spec::Command { program, args, cwd, env };
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
@@ -298,16 +298,17 @@ async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), 
 }
 
 /// Emulator auto-setup before a desktop launch: BIOS files, then the emulator's own
-/// settings. Returns the emulator's environment.
+/// settings. Returns the emulator's environment and its filled launch arguments.
 #[cfg(not(target_os = "android"))]
-async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, Failure> {
+async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path, args: &[String]) -> Result<(autosetup::Env, Vec<String>), Failure> {
     ensure_bios(app, m, &game.platform).await?;
-    Ok(configure_emulator(app, m, game, program, install)?)
+    Ok(configure_emulator(app, m, game, program, install, args)?)
 }
 
-/// The emulator's own settings for this game, once its BIOS files are in place.
+/// The emulator's own settings for this game, once its BIOS files are in place, and the
+/// launch arguments (`args`, unfilled) with every setup placeholder filled.
 #[cfg(not(target_os = "android"))]
-fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, String> {
+fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path, args: &[String]) -> Result<(autosetup::Env, Vec<String>), String> {
     let lib = app.state::<Library>();
     let emulators = lib.folder(crate::storage::Place::Emulators);
     let bios_dir = lib.bios_dir(&game.platform);
@@ -324,7 +325,7 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
         bios_dir: &bios_dir,
         achievements: ra_login.as_ref(),
     };
-    autosetup::configure(&l)
+    Ok((autosetup::configure(&l)?, autosetup::fill_args(&l, args)?))
 }
 
 /// Gets a game's way to play ready without starting it: BIOS, firmware and keys (from
@@ -344,7 +345,7 @@ pub async fn setup_game(app: AppHandle, id: String, option: Option<String>) -> R
             let install_path = PathBuf::from(installed.path);
             let install_dir = if install_path.is_file() { install_path.parent().unwrap_or(Path::new("")).to_path_buf() } else { install_path.clone() };
             let program = spec::resolve_program(&install_path, build, &m.id, &m.name)?;
-            configure_emulator(&app, &m, &game, &program, &install_dir)?;
+            configure_emulator(&app, &m, &game, &program, &install_dir, &[])?;
         }
     }
     Ok(None)

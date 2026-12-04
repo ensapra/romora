@@ -59,6 +59,15 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
             check_path("[[bios]] place", path)?;
         }
     }
+    for build in &m.builds {
+        for arg in build.args.iter().flatten() {
+            // `{rom_uri}` is Android's, and Android builds have no arguments to fill.
+            let bad = values::names(arg).into_iter().find(|n| !(values::is_known(n, &ids) && *n != "config_dir"));
+            if let Some(bad) = bad {
+                return Err(format!("unknown placeholder `{{{bad}}}` in launch argument `{arg}`"));
+            }
+        }
+    }
     let Some(setup) = &m.setup else { return Ok(()) };
     if !setup.config.is_empty() && setup.format.is_none() {
         return Err("[setup] lists config files but no format".into());
@@ -137,14 +146,32 @@ impl Launch<'_> {
             .set("program_dir", program_dir)
             .set("config_home", &profile.join("config"))
             .set("data_home", &profile.join("data"));
-        for b in bios::for_system(&self.manifest.bios, self.system) {
+        // Every BIOS with an id, each in its own console's folder: a multi-system emulator
+        // may be told where a console's BIOS is while it runs a game for another one.
+        for b in &self.manifest.bios {
             if let Some(id) = &b.id {
-                let file = bios::find(b, self.bios_dir).unwrap_or_else(|| self.bios_dir.join(&b.files[0]));
+                let dir = self.bios_dir_for(&b.system);
+                let file = bios::find(b, &dir).unwrap_or_else(|| dir.join(&b.files[0]));
                 v.set(&format!("bios.{id}"), &file);
             }
         }
         v
     }
+
+    /// The BIOS folder of `system`, beside the game's console's own.
+    fn bios_dir_for(&self, system: &str) -> PathBuf {
+        if system == self.system {
+            return self.bios_dir.to_path_buf();
+        }
+        self.bios_dir.parent().unwrap_or(self.bios_dir).join(crate::library::sanitize(system))
+    }
+}
+
+/// Launch arguments with their placeholders filled: everything setup values may use except
+/// `{config_dir}`, such as `{bios.<id>}` for emulators told their BIOS on the command line.
+pub fn fill_args(l: &Launch, templates: &[String]) -> Result<Vec<String>, String> {
+    let values = l.values();
+    templates.iter().map(|t| values.fill(t)).collect()
 }
 
 /// A required BIOS, firmware or key file that is not there.
@@ -476,6 +503,43 @@ mod tests {
         };
         assert!(configure(&l).unwrap().is_empty());
         assert!(!root.join("s").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn launch_arguments_can_point_at_a_bios() {
+        let root = tmp("args");
+        let m = catalog::bundled().into_iter().find(|m| m.id == "ares").unwrap();
+        let templates = m.build_for("windows-x86_64").unwrap().args.clone().unwrap();
+        let program = root.join("ares/ares.exe");
+        let launch = |system: &'static str, bios: PathBuf| {
+            let (m, program, root) = (&m, &program, &root);
+            move |f: &dyn Fn(&Launch) -> Vec<String>| {
+                f(&Launch {
+                    manifest: m,
+                    platform: "windows-x86_64",
+                    system,
+                    program,
+                    install: root,
+                    rom: &root.join("Wario Land 4 {beta}.gba"),
+                    saves: root,
+                    emulators: root,
+                    bios_dir: &bios,
+                    achievements: None,
+                })
+            }
+        };
+        let gba = root.join("bios").join("gba");
+        let args = launch("gba", gba.clone())(&|l| fill_args(l, &templates).unwrap());
+        assert_eq!(args[2], format!("GameBoyAdvance/Firmware/BIOS.World={}", gba.join("gba_bios.bin").display()));
+        assert_eq!(args[3], root.join("Wario Land 4 {beta}.gba").to_string_lossy());
+        // Another console's game still gets the GBA BIOS's own folder.
+        let args = launch("n64", root.join("bios").join("n64"))(&|l| fill_args(l, &templates).unwrap());
+        assert_eq!(args[2], format!("GameBoyAdvance/Firmware/BIOS.World={}", gba.join("gba_bios.bin").display()));
+
+        let mut bad = m.clone();
+        bad.builds[0].args = Some(vec!["{bois}".into()]);
+        assert!(validate(&bad).unwrap_err().contains("{bois}"));
         std::fs::remove_dir_all(root).ok();
     }
 

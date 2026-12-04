@@ -50,13 +50,18 @@ pub struct Intent {
     pub extras: Vec<(String, String)>,
 }
 
-/// Arguments for a build: its own, or `{rom}` for emulators and nothing for recomps.
-pub fn args(build: &Build, kind: Kind, values: &Placeholders) -> Vec<String> {
-    let default = match kind {
+/// A build's launch arguments before filling: its own, or `{rom}` for emulators and
+/// nothing for recomps.
+pub fn arg_templates(build: &Build, kind: Kind) -> Vec<String> {
+    build.args.clone().unwrap_or_else(|| match kind {
         Kind::Emulator => vec!["{rom}".to_string()],
         Kind::Recomp => Vec::new(),
-    };
-    build.args.as_ref().unwrap_or(&default).iter().map(|a| values.fill(a)).collect()
+    })
+}
+
+/// Arguments for a build, filled with the basic placeholders.
+pub fn args(build: &Build, kind: Kind, values: &Placeholders) -> Vec<String> {
+    arg_templates(build, kind).iter().map(|a| values.fill(a)).collect()
 }
 
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
