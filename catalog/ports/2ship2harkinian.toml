@@ -22,3 +22,27 @@ rom_beside_executable = true
 [[builds]]
 platform = "linux-x86_64"
 asset = '-Linux\.zip$'
+
+# Window mode, in the settings file it keeps next to its program on Windows. Only edited once
+# it has made that file itself. Linux builds keep it elsewhere and are left as they are.
+[setup]
+format = "json"
+only_existing = true
+
+[setup.config]
+windows-x86_64 = "{program_dir}/2ship2harkinian.json"
+
+[setup.window.fullscreen.Window.Fullscreen]
+Enabled = true
+
+[setup.window.fullscreen.CVars.gSettings]
+SdlWindowedFullscreen = 0
+
+[setup.window.borderless.Window.Fullscreen]
+Enabled = true
+
+[setup.window.borderless.CVars.gSettings]
+SdlWindowedFullscreen = 1
+
+[setup.window.windowed.Window.Fullscreen]
+Enabled = false
