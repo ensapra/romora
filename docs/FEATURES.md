@@ -102,6 +102,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Store: ports (recomps, decomp ports, other PC ports) grouped by game, with port art distinct from ROM art | ✅ | ui | Ribbon says Recomp / Decomp port / Port |
 | Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | ui | |
 | Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
+| Library by console: games not on this device grouped per console under a sticky console bar; a chip glides the page to its console, the chip of the section in view lights up and slides to the middle, back-to-top button once stuck | ✅ | ui | Replaces the Library console filter. Was the "Library by console" draft |
 | Thin themed scrollbars, no arrows, starting under the title bar | ✅ | preview | Chromium/WebKit pseudo-elements; thin fallback elsewhere |
 | Install shown on the cover: red fills while the game downloads, green for the port or emulator, blue while setting up (BIOS, settings), with step and % | ✅ | preview | Stops on blue with a BIOS dialog when one is missing |
 | Missing BIOS dialog: which files, where they go, open folder, check again, sign in to RomM again if the old sign-in can't read firmware | ✅ | preview | Backend by the emulator-setup work (`setup_game`, `missing_bios`) |
