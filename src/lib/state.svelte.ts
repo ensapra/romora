@@ -8,6 +8,8 @@ export const lib = $state({
   /** Progress 0..1 by id (`romm:…` games, `app:…` recomps and emulators) while downloading. */
   progress: {} as Record<string, number>,
   apps: [] as Installed[],
+  /** Recomps and emulators being removed, so their button shows it and can't be pressed twice. */
+  removing: {} as Record<string, boolean>,
   notice: "",
   /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
    * missing BIOS goes in. Any other notice hides it. */
@@ -239,9 +241,21 @@ export async function installApp(id: string, name: string) {
   }
 }
 
-export async function uninstallApp(id: string) {
-  await api.uninstallApp(id).catch((e) => (lib.notice = String(e)));
-  await loadApps();
+export async function uninstallApp(id: string, name = "it") {
+  if (lib.removing[id]) return;
+  lib.removing[id] = true;
+  try {
+    await api.uninstallApp(id);
+  } catch (e) {
+    const s = String(e);
+    // Windows refuses to delete files a running program has open (os error 5 or 32).
+    lib.notice = /os error (5|32)/.test(s)
+      ? `Windows wouldn't let Romora delete some of ${name}'s files. Close ${name} if it's running, then try again.`
+      : `Could not remove ${name}: ${s}`;
+  } finally {
+    await loadApps();
+    delete lib.removing[id];
+  }
 }
 
 let listening = false;

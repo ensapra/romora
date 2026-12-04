@@ -14,9 +14,15 @@ export function portType(item: { id: string; method?: string | null }): PortType
   return /recomp/i.test(item.id) ? "recomp" : "port";
 }
 
-export const portLabel: Record<PortType, string> = { recomp: "Recomp", decomp: "Decomp port", port: "Port" };
 
-/** Label for a catalog entry of either kind. */
-export function kindLabel(item: { id: string; kind: string; method?: string | null }): string {
-  return item.kind === "emulator" ? "Emulator" : portLabel[portType(item)];
+/** How a port was made, said in its description rather than on its tile. */
+export const howMade: Record<PortType, string> = {
+  recomp: "Made by static recompilation of the original game.",
+  decomp: "Built from a decompilation of the original game's code.",
+  port: "A native PC port.",
+};
+
+/** Label for a catalog entry of either kind: ports are all just "Port". */
+export function kindLabel(item: { kind: string }): string {
+  return item.kind === "emulator" ? "Emulator" : "Port";
 }
