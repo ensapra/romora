@@ -39,9 +39,9 @@ export const test = base.extend<{ library: Page; noErrors: void }>({
   noErrors: [
     async ({ page }, use) => {
       // Stay offline: pictures from the internet (console art) get a blank image instead.
-      const blank = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+      const blank = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
       await page.route(/^https?:\/\/(?!localhost[:/])/, (route) =>
-        route.fulfill({ status: 200, contentType: "image/png", body: blank }),
+        route.fulfill({ status: 200, contentType: "image/svg+xml", body: blank }),
       );
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(`uncaught: ${e.message}`));
