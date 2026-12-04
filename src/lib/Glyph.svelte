@@ -1,7 +1,7 @@
 <script lang="ts">
   import { family } from "./gamepad.svelte";
 
-  type Kind = "confirm" | "back" | "options" | "menu" | "prev" | "next";
+  type Kind = "confirm" | "back" | "options" | "menu" | "prev" | "next" | "search";
   let { action }: { action: Kind } = $props();
 
   // Face buttons drawn as a coloured symbol on a neutral disc, like the controllers print them.
@@ -24,14 +24,14 @@
   } as const;
 
   const pills = {
-    xbox: { menu: "☰", prev: "LB", next: "RB" },
-    switch: { menu: "+", prev: "L", next: "R" },
-    playstation: { menu: "OPTIONS", prev: "L1", next: "R1" },
+    xbox: { menu: "☰", prev: "LB", next: "RB", search: "VIEW" },
+    switch: { menu: "+", prev: "L", next: "R", search: "−" },
+    playstation: { menu: "OPTIONS", prev: "L1", next: "R1", search: "CREATE" },
   } as const;
 
   const fam = $derived(family());
   const face = $derived(action === "confirm" || action === "back" || action === "options" ? faces[fam][action] : null);
-  const pill = $derived(action === "menu" || action === "prev" || action === "next" ? pills[fam][action] : "");
+  const pill = $derived(action === "menu" || action === "prev" || action === "next" || action === "search" ? pills[fam][action] : "");
 </script>
 
 {#if face}

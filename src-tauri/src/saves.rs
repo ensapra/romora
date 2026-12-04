@@ -82,12 +82,7 @@ fn mtime(meta: &std::fs::Metadata) -> i64 {
 
 /// Where a RomM game's saves live on this device.
 pub fn game_dir(saves_root: &Path, rom: &Rom) -> PathBuf {
-    let name = sanitize(&rom.fs_name);
-    let stem = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 4 && !rom.has_multiple_files => stem.to_string(),
-        _ => name,
-    };
-    saves_root.join(sanitize(&rom.platform_slug)).join(stem)
+    saves_root.join(sanitize(&rom.platform_slug)).join(crate::sources::save_folder_name(&rom.fs_name, rom.has_multiple_files))
 }
 
 /// Save files directly inside a game's folder. Hidden and temporary files are skipped.
@@ -366,14 +361,29 @@ async fn rom_for(lib: &Library, game_id: &str) -> Result<Rom, String> {
     lib.rom(game_id)
 }
 
+/// The RomM game whose saves a game shares: itself, or a folder game's twin on RomM.
+async fn synced_rom(lib: &Library, game_id: &str) -> Result<Option<Rom>, String> {
+    if game_id.starts_with(crate::sources::romm::ID_PREFIX) {
+        return rom_for(lib, game_id).await.map(Some);
+    }
+    match lib.source() {
+        Some(crate::sources::Source::Folder(folder)) => {
+            let entry = folder.entry(game_id)?;
+            Ok(crate::sources::folder::romm_twin(lib, &entry).await)
+        }
+        _ => Ok(None),
+    }
+}
+
 /// Call when a game closes (and before it starts): syncs its saves and tells the UI
-/// with a `saves-synced` event. Local libraries have nothing to sync.
+/// with a `saves-synced` event. Nothing to do when saves stay in a folder, or for a folder
+/// game RomM doesn't have.
 pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String> {
     let lib = app.state::<Library>();
-    if !lib.saves_on_romm() || !game_id.starts_with("romm:") {
+    if !lib.saves_on_romm() {
         return Ok(Report::default());
     }
-    let rom = rom_for(&lib, game_id).await?;
+    let Some(rom) = synced_rom(&lib, game_id).await? else { return Ok(Report::default()) };
     let report = sync_games(&lib, vec![rom], HashMap::new()).await?;
     let _ = app.emit("saves-synced", &report);
     Ok(report)
@@ -381,8 +391,7 @@ pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String>
 
 /// The folder a game's emulator or recomp should write its saves to.
 pub async fn save_dir(lib: &Library, game_id: &str) -> Result<PathBuf, String> {
-    let rom = rom_for(lib, game_id).await?;
-    Ok(game_dir(&lib.folder(Place::Saves), &rom))
+    Ok(lib.game_file(game_id).await?.save_dir)
 }
 
 // ---------- Commands ----------
@@ -399,7 +408,14 @@ pub async fn sync_all_saves(app: AppHandle, lib: State<'_, Library>) -> Result<R
     if !lib.saves_on_romm() {
         return Ok(Report::default());
     }
-    let roms = lib.roms().await?;
+    let mut roms = lib.roms().await?;
+    // Games from a folder: only the RomM games that are in that folder.
+    if let Some(crate::sources::Source::Folder(folder)) = lib.source() {
+        let entries = tauri::async_runtime::spawn_blocking(move || folder.scan()).await.map_err(|e| e.to_string())?;
+        let wanted: BTreeSet<i64> =
+            entries.iter().filter_map(|e| crate::sources::folder::find_twin(e, &roms)).map(|r| r.id).collect();
+        roms.retain(|r| wanted.contains(&r.id));
+    }
     let auth = lib.romm_auth().await?;
     let with_remote: BTreeSet<i64> = romm::list_saves(&auth, None).await?.iter().map(|s| s.rom_id).collect();
     let root = lib.folder(Place::Saves);
@@ -619,6 +635,7 @@ mod tests {
             path_cover_large: None,
             has_multiple_files: false,
             sha1_hash: None,
+            ra_id: None,
         }
     }
 

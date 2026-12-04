@@ -1,0 +1,209 @@
+//! Unpacking downloaded archives: zip, 7z and tar (plain, .gz or .xz). Every format refuses
+//! entries that would land outside the output folder.
+
+use std::fs::File;
+use std::io::{BufReader, Read};
+use std::path::{Component, Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Zip,
+    SevenZip,
+    Tar,
+    TarGz,
+    TarXz,
+}
+
+/// The archive format of a download, from its name. None: not an archive (an AppImage,
+/// exe or apk), kept as it is.
+pub fn format(file_name: &str) -> Option<Format> {
+    let n = file_name.to_lowercase();
+    // Some projects publish `.tar_.xz`-style names (`xenia_canary_linux.tar_.xz`).
+    let n = n.replace(".tar_.", ".tar.").replace("_.xz", ".xz");
+    if n.ends_with(".zip") {
+        Some(Format::Zip)
+    } else if n.ends_with(".7z") {
+        Some(Format::SevenZip)
+    } else if n.ends_with(".tar") {
+        Some(Format::Tar)
+    } else if n.ends_with(".tar.gz") || n.ends_with(".tgz") {
+        Some(Format::TarGz)
+    } else if n.ends_with(".tar.xz") || n.ends_with(".txz") {
+        Some(Format::TarXz)
+    } else {
+        None
+    }
+}
+
+pub fn is_archive(file_name: &str) -> bool {
+    format(file_name).is_some()
+}
+
+/// `name` as a path inside `out`, or None when it would escape (absolute, `..`, drive).
+fn inside(out: &Path, name: &str) -> Option<PathBuf> {
+    let rel = Path::new(name.trim_start_matches(['/', '\\']));
+    let mut path = out.to_path_buf();
+    for c in rel.components() {
+        match c {
+            Component::Normal(part) => path.push(part),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    (path != out).then_some(path)
+}
+
+fn unpack_7z(archive: &Path, out: &Path) -> Result<(), String> {
+    let mut reader = sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty())
+        .map_err(|e| format!("Could not open the 7z file: {e}"))?;
+    let mut problem = None;
+    reader
+        .for_each_entries(|entry, data| {
+            // Windows-style separators inside 7z files.
+            let name = entry.name().replace('\\', "/");
+            let Some(path) = inside(out, &name) else {
+                problem = Some(format!("The 7z file has an unsafe entry: {name}"));
+                return Ok(false);
+            };
+            if entry.is_directory() {
+                std::fs::create_dir_all(&path)?;
+                return Ok(true);
+            }
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let mut file = File::create(&path)?;
+            std::io::copy(data, &mut file)?;
+            Ok(true)
+        })
+        .map_err(|e| format!("Could not unpack the 7z file: {e}"))?;
+    problem.map_or(Ok(()), Err)
+}
+
+fn unpack_tar(reader: impl Read, out: &Path) -> Result<(), String> {
+    let mut archive = tar::Archive::new(reader);
+    archive.set_overwrite(true);
+    for entry in archive.entries().map_err(|e| format!("Could not read the tar file: {e}"))? {
+        let mut entry = entry.map_err(|e| format!("Could not read the tar file: {e}"))?;
+        // `unpack_in` refuses entries (and links) that would land outside `out`.
+        let unpacked = entry.unpack_in(out).map_err(|e| format!("Could not unpack the tar file: {e}"))?;
+        if !unpacked {
+            let name = entry.path().map(|p| p.display().to_string()).unwrap_or_default();
+            return Err(format!("The tar file has an unsafe entry: {name}"));
+        }
+    }
+    Ok(())
+}
+
+/// Unpacks `archive` into `out`, which is created. Blocking; run it off the async runtime.
+pub fn unpack(archive: &Path, out: &Path) -> Result<(), String> {
+    let format = format(&archive.file_name().unwrap_or_default().to_string_lossy())
+        .ok_or_else(|| format!("{} is not an archive Romora can unpack", archive.display()))?;
+    std::fs::create_dir_all(out).map_err(|e| format!("Could not create {}: {e}", out.display()))?;
+    let open = || File::open(archive).map(BufReader::new).map_err(|e| format!("Could not open {}: {e}", archive.display()));
+    match format {
+        Format::Zip => {
+            let mut zip = zip::ZipArchive::new(open()?).map_err(|e| format!("Could not open the zip: {e}"))?;
+            // `extract` refuses entries that would land outside `out`.
+            zip.extract(out).map_err(|e| format!("Could not unpack: {e}"))
+        }
+        Format::SevenZip => unpack_7z(archive, out),
+        Format::Tar => unpack_tar(open()?, out),
+        Format::TarGz => unpack_tar(flate2::read::GzDecoder::new(open()?), out),
+        Format::TarXz => unpack_tar(lzma_rust2::XzReader::new(open()?, true), out),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("romora-archive-{name}-{}", std::process::id()));
+        std::fs::remove_dir_all(&d).ok();
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn knows_formats_by_name() {
+        assert_eq!(format("mGBA-0.10.5-win64.7z"), Some(Format::SevenZip));
+        assert_eq!(format("X.ZIP"), Some(Format::Zip));
+        assert_eq!(format("xenia_canary_linux.tar_.xz"), Some(Format::TarXz));
+        assert_eq!(format("app.tar.gz"), Some(Format::TarGz));
+        assert_eq!(format("a.tar"), Some(Format::Tar));
+        assert_eq!(format("DuckStation-x64.AppImage"), None);
+        assert_eq!(format("azahar.apk"), None);
+    }
+
+    #[test]
+    fn keeps_entries_inside_the_folder() {
+        let out = Path::new("/out");
+        assert_eq!(inside(out, "bin/run"), Some(PathBuf::from("/out/bin/run")));
+        assert_eq!(inside(out, "/abs/run"), Some(PathBuf::from("/out/abs/run")));
+        assert_eq!(inside(out, "../evil"), None);
+        assert_eq!(inside(out, "a/../../evil"), None);
+        assert_eq!(inside(out, "./"), None);
+    }
+
+    fn tar_bytes() -> Vec<u8> {
+        let mut b = tar::Builder::new(Vec::new());
+        let mut h = tar::Header::new_gnu();
+        h.set_size(2);
+        h.set_mode(0o755);
+        h.set_cksum();
+        b.append_data(&mut h, "xenia/xenia_canary", &b"hi"[..]).unwrap();
+        b.into_inner().unwrap()
+    }
+
+    #[test]
+    fn unpacks_tar_gz_and_xz() {
+        let dir = tmp("tar");
+        let gz = dir.join("a.tar.gz");
+        let mut enc = flate2::write::GzEncoder::new(File::create(&gz).unwrap(), flate2::Compression::fast());
+        enc.write_all(&tar_bytes()).unwrap();
+        enc.finish().unwrap();
+        unpack(&gz, &dir.join("gz")).unwrap();
+        assert_eq!(std::fs::read(dir.join("gz/xenia/xenia_canary")).unwrap(), b"hi");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.join("gz/xenia/xenia_canary")).unwrap().permissions().mode();
+            assert!(mode & 0o111 != 0, "execute bit kept");
+        }
+
+        let xz = dir.join("b.tar_.xz");
+        let mut w = lzma_rust2::XzWriter::new(File::create(&xz).unwrap(), lzma_rust2::XzOptions::default()).unwrap();
+        w.write_all(&tar_bytes()).unwrap();
+        w.finish().unwrap();
+        unpack(&xz, &dir.join("xz")).unwrap();
+        assert_eq!(std::fs::read(dir.join("xz/xenia/xenia_canary")).unwrap(), b"hi");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn unpacks_zip() {
+        let dir = tmp("zip");
+        let archive = dir.join("app.zip");
+        let mut w = zip::ZipWriter::new(File::create(&archive).unwrap());
+        w.start_file("bin/run.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(b"hi").unwrap();
+        w.finish().unwrap();
+        unpack(&archive, &dir.join("out")).unwrap();
+        assert_eq!(std::fs::read(dir.join("out/bin/run.txt")).unwrap(), b"hi");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn unpacks_7z() {
+        let dir = tmp("7z");
+        std::fs::create_dir_all(dir.join("src/mGBA")).unwrap();
+        std::fs::write(dir.join("src/mGBA/mGBA.exe"), b"hi").unwrap();
+        let archive = dir.join("mGBA-win64.7z");
+        sevenz_rust2::compress_to_path(dir.join("src"), &archive).unwrap();
+        unpack(&archive, &dir.join("out")).unwrap();
+        assert_eq!(std::fs::read(dir.join("out/mGBA/mGBA.exe")).unwrap(), b"hi");
+        std::fs::remove_dir_all(dir).ok();
+    }
+}

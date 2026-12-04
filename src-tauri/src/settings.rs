@@ -35,4 +35,8 @@ pub struct Settings {
     /// Catalog ids the player always wants first when they apply, in order.
     #[serde(default)]
     pub preferred_ids: Vec<String>,
+    /// Look up box art for folder games on libretro-thumbnails. Off unless the player turns
+    /// it on; pictures kept next to the games are always used.
+    #[serde(default)]
+    pub folder_artwork: bool,
 }

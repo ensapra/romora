@@ -28,7 +28,7 @@
   </div>
   <button class="btn" onclick={signOut}>Sign out of GitHub</button>
 {:else}
-  <p class="muted small">Sign in with GitHub to vote on how well each recomp and emulator plays a game.</p>
+  <p class="muted small">Sign in with GitHub to vote on how well each port and emulator plays a game.</p>
   <button class="btn" onclick={signIn}>Sign in with GitHub</button>
 {/if}
 {#if github.error}<p class="error small">{github.error}</p>{/if}

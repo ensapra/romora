@@ -9,6 +9,7 @@ import {
   type Game,
   type GameStatus,
   type Installed,
+  type MissingBios,
 } from "./api";
 
 export const lib = $state({
@@ -21,12 +22,121 @@ export const lib = $state({
   /** The download queue, in order, plus recently finished items. */
   jobs: [] as DownloadJob[],
   apps: [] as Installed[],
+  /** Recomps and emulators being removed, so their button shows it and can't be pressed twice. */
+  removing: {} as Record<string, boolean>,
   notice: "",
+  /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
+   * missing BIOS goes in. Any other notice hides it. */
+  noticeAction: null as { for: string; label: string; run: () => void } | null,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
   playing: null as GameStatus | null,
+  /** BIOS files a game needs before it can be played, shown in a dialog. */
+  biosHelp: null as { gameId: string; game: string; missing: MissingBios } | null,
+  /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
+  installs: {} as Record<string, Install>,
 });
+
+export type Install = {
+  /** The recomp or emulator downloaded with the game, if it was missing. */
+  app: string | null;
+  appName: string | null;
+  romDone: boolean;
+  appDone: boolean;
+  /** 0..1 for the green step when it was not seen filling (the program was already installed,
+   * or finished downloading while the game still was), so every install shows all three steps. */
+  have: number;
+  /** 0..1 through the last step, setting the program up. */
+  setup: number;
+  /** The way to play chosen for this game. */
+  choice: string | null;
+  started?: boolean;
+  /** Set when setup stopped for a missing BIOS. */
+  problem?: MissingBios | null;
+};
+
+/** Where a game's install stands, for the colour fill on its cover. */
+export type Stage = {
+  step: 0 | 1 | 2;
+  label: string;
+  red: number;
+  green: number;
+  blue: number;
+  pct: number | null;
+  /** Stopped: something the player has to add, such as a BIOS. */
+  problem?: boolean;
+};
+
+export function installStage(id: string): Stage | null {
+  const i = lib.installs[id];
+  const rom = lib.progress[id];
+  if (!i) return rom === undefined ? null : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
+  const red = i.romDone ? 1 : (rom ?? 0);
+  if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
+  const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
+  if (i.appDone && i.have < 1)
+    return { step: 1, label: i.appName ? `${i.app ? "Got" : "Using"} ${i.appName}` : "Emulator ready", red, green: i.have, blue: 0, pct: null };
+  const green = i.appDone ? 1 : (app ?? 0);
+  if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
+  if (i.problem) return { step: 2, label: "BIOS needed", red, green, blue: i.setup, pct: null, problem: true };
+  return { step: 2, label: "Setting up", red, green, blue: i.setup, pct: null };
+}
+
+/** Runs the last step once the game and its program are both here: gets BIOS files and writes
+ * the emulator's settings. A missing BIOS stops it there and says what is needed. */
+function advance(id: string) {
+  const i = lib.installs[id];
+  if (!i || !i.romDone || !i.appDone || i.started) return;
+  i.started = true;
+  const start = performance.now();
+  const greenFor = i.have >= 1 ? 0 : 800;
+  let result: "pending" | "ok" | "stopped" = "pending";
+  let doneAt = 0;
+  const finish = () => {
+    delete lib.installs[id];
+    patch(id, { downloaded: true });
+  };
+  const tick = (now: number) => {
+    const cur = lib.installs[id];
+    if (!cur || cur.problem) return;
+    const t = now - start;
+    cur.have = greenFor ? Math.min(1, t / greenFor) : 1;
+    if (t < greenFor) return void requestAnimationFrame(tick);
+    if (result === "pending") {
+      // Eases towards 90% while Romora works, so the fill keeps moving without overshooting.
+      cur.setup = 0.9 * (1 - Math.exp(-(t - greenFor) / 900));
+    } else {
+      doneAt ||= now;
+      cur.setup = Math.min(1, cur.setup + (now - doneAt) / 6000 + 0.02);
+      if (cur.setup >= 1) return void setTimeout(finish, 450);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  const g = lib.games.find((x) => x.id === id);
+  api
+    .setupGame(id, i.choice)
+    .then((missing) => {
+      if (!missing) return void (result = "ok");
+      result = "stopped";
+      const cur = lib.installs[id];
+      if (cur) cur.problem = missing;
+      // The game itself is here; the BIOS is all that is left.
+      patch(id, { downloaded: true });
+      lib.biosHelp = { gameId: id, game: g?.name ?? "This game", missing };
+    })
+    .catch((e) => {
+      // Setup runs again before every launch, so a failure here is not fatal.
+      result = "ok";
+      lib.notice = `${g?.name ?? "The game"} is downloaded, but setting it up failed: ${e}`;
+    });
+}
+
+/** Clears a stopped install, e.g. once its BIOS help is closed. */
+export function dismissInstall(id: string) {
+  delete lib.installs[id];
+}
 
 export async function loadGames(refresh = false) {
   lib.loading = true;
@@ -88,14 +198,27 @@ export function askDownload(g: Game) {
 }
 
 /** Downloads the game and installs the chosen way to play it, in the background. */
-export async function prepareGame(g: Game, option: string | null) {
+export async function prepareGame(g: Game, option: string | null, optionName: string | null = null) {
   lib.picking = null;
+  const needApp = !!option && !lib.apps.some((a) => a.id === option);
   if (!g.downloaded) lib.progress[g.id] ??= 0;
-  if (option && !lib.apps.some((a) => a.id === option)) lib.progress[`app:${option}`] ??= 0;
+  if (needApp) lib.progress[`app:${option}`] ??= 0;
+  lib.installs[g.id] = {
+    app: needApp ? option : null,
+    appName: optionName,
+    romDone: g.downloaded,
+    appDone: !needApp,
+    have: 0,
+    setup: 0,
+    choice: option,
+  };
+  // The green step still plays when the program is already installed, so every install shows all three.
+  if (g.downloaded && !needApp) advance(g.id);
   try {
     await api.prepareGame(g.id, option);
   } catch (e) {
     delete lib.progress[g.id];
+    delete lib.installs[g.id];
     if (option) delete lib.progress[`app:${option}`];
     lib.notice = `Could not download ${g.name}: ${e}`;
   }
@@ -118,8 +241,16 @@ export async function playGame(g: Game) {
 function onStatus(s: GameStatus) {
   const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
   lib.playing = s;
-  if (s.stage === "failed") {
+  if (s.stage === "failed" && s.missing_bios) {
+    lib.biosHelp = { gameId: s.id, game: name, missing: s.missing_bios };
+    lib.playing = null;
+  } else if (s.stage === "failed") {
+    const platform = lib.games.find((g) => g.id === s.id)?.platform;
     lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
+    lib.noticeAction =
+      s.folder && platform
+        ? { for: lib.notice, label: "Open BIOS folder", run: () => void api.openBiosFolder(platform) }
+        : null;
     lib.playing = null;
   } else if (s.stage === "finished") {
     lib.playing = null;
@@ -148,9 +279,21 @@ export async function installApp(id: string, name: string) {
   }
 }
 
-export async function uninstallApp(id: string) {
-  await api.uninstallApp(id).catch((e) => (lib.notice = String(e)));
-  await loadApps();
+export async function uninstallApp(id: string, name = "it") {
+  if (lib.removing[id]) return;
+  lib.removing[id] = true;
+  try {
+    await api.uninstallApp(id);
+  } catch (e) {
+    const s = String(e);
+    // Windows refuses to delete files a running program has open (os error 5 or 32).
+    lib.notice = /os error (5|32)/.test(s)
+      ? `Windows wouldn't let Romora delete some of ${name}'s files. Close ${name} if it's running, then try again.`
+      : `Could not remove ${name}: ${s}`;
+  } finally {
+    await loadApps();
+    delete lib.removing[id];
+  }
 }
 
 let listening = false;
@@ -179,9 +322,27 @@ export function listen() {
     delete lib.progress[f.id];
     if (f.error) {
       lib.notice = `Download failed: ${f.error}`;
-    } else if (!f.cancelled) {
-      if (f.id.startsWith("app:")) loadApps();
-      else patch(f.id, { downloaded: true });
+    }
+    if (f.error || f.cancelled) {
+      // A failed or cancelled part stops the whole install it belonged to.
+      for (const [id, i] of Object.entries(lib.installs))
+        if (id === f.id || (i.app && `app:${i.app}` === f.id)) delete lib.installs[id];
+      return;
+    }
+    if (f.id.startsWith("app:")) {
+      loadApps();
+      for (const [id, i] of Object.entries(lib.installs))
+        if (i.app && `app:${i.app}` === f.id) {
+          i.appDone = true;
+          // Seen filling only if the game was already done.
+          i.have = i.romDone ? 1 : 0;
+          advance(id);
+        }
+    } else if (lib.installs[f.id]) {
+      lib.installs[f.id].romDone = true;
+      advance(f.id);
+    } else {
+      patch(f.id, { downloaded: true });
     }
   });
 }

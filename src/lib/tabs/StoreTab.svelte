@@ -1,30 +1,27 @@
 <script lang="ts">
-  import { slide } from "svelte/transition";
+  import ScrollRow from "../ScrollRow.svelte";
+  import { onMount } from "svelte";
+  import ConsoleArt from "../ConsoleArt.svelte";
+  import RecompArt from "../RecompArt.svelte";
+  import { howMade, kindLabel, portType } from "../ports";
+  import { focusFirst, onAction } from "../gamepad.svelte";
+  import { prefs } from "../prefs.svelte";
   import { api, type StoreItem } from "../api";
+  import { consoleName, consoleRank } from "../consoles";
   import { installApp, lib, uninstallApp } from "../state.svelte";
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
   let kind = $state<"all" | "recomp" | "emulator">("all");
   let console_ = $state("all");
-  let open = $state<Record<string, boolean>>({});
-  let confirmRemove = $state<string | null>(null);
+  /** Open sheet: a console id, or a ported game key. */
+  let sheet = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
 
-  // Display names, in shelf order: Nintendo, Sony, Microsoft, Sega, others.
-  const systemNames: Record<string, string> = {
-    nes: "NES", snes: "SNES", n64: "Nintendo 64", gb: "Game Boy", gbc: "Game Boy Color", gba: "Game Boy Advance",
-    nds: "Nintendo DS", "3ds": "Nintendo 3DS", wiiu: "Wii U",
-    psx: "PlayStation", ps2: "PlayStation 2", ps3: "PlayStation 3", ps4: "PlayStation 4", psp: "PSP", psvita: "PS Vita",
-    xbox: "Xbox", xbox360: "Xbox 360",
-    sms: "Master System", genesis: "Genesis / Mega Drive", dc: "Dreamcast",
-    pce: "PC Engine", ngp: "Neo Geo Pocket", ws: "WonderSwan",
-  };
-  const order = Object.keys(systemNames);
-  const name = (s: string) => systemNames[s] ?? s;
-  const rank = (s: string) => (order.includes(s) ? order.indexOf(s) : order.length);
+  const name = consoleName;
+  const rank = consoleRank;
 
-  const consolesOf = (i: StoreItem) => (i.kind === "recomp" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
+  const consolesOf = (i: StoreItem) => (i.kind !== "emulator" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
   const matches = (i: StoreItem) =>
     (i.name + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" ")).toLowerCase().includes(q);
@@ -34,7 +31,7 @@
   );
   const inConsole = (i: StoreItem) => console_ === "all" || consolesOf(i).includes(console_);
 
-  const recomps = $derived(items.filter((i) => i.kind === "recomp" && inConsole(i) && matches(i)));
+  const recomps = $derived(items.filter((i) => i.kind !== "emulator" && inConsole(i) && matches(i)));
   const emulators = $derived(items.filter((i) => i.kind === "emulator" && inConsole(i) && matches(i)));
   /** Each console with every emulator that plays it; an emulator for several consoles appears under each. */
   const byConsole = $derived(
@@ -44,8 +41,44 @@
       .map((s) => ({ id: s, list: emulators.filter((e) => e.systems.includes(s)) })),
   );
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
-  // Open everything while searching or when one console is picked.
-  const expanded = (id: string) => open[id] ?? (q !== "" || console_ !== "all");
+  /** Every port is just a "Port" on its tile; how it was made is in its description. */
+  const ribbon = (_list: StoreItem[]) => "Port";
+
+  /** Each game with every port of it. */
+  const byGame = $derived.by(() => {
+    const groups = new Map<string, { key: string; title: string; platform: string; list: StoreItem[] }>();
+    for (const r of recomps) {
+      for (const g of r.games) {
+        if (console_ !== "all" && g.platform !== console_) continue;
+        const key = `${g.platform}|${g.title}`;
+        if (!groups.has(key)) groups.set(key, { key, title: g.title, platform: g.platform, list: [] });
+        groups.get(key)!.list.push(r);
+      }
+    }
+    return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
+  });
+  const shownConsole = $derived(sheet ? byConsole.find((c) => c.id === sheet) : undefined);
+  const shownGame = $derived(sheet ? byGame.find((g) => g.key === sheet) : undefined);
+
+  function openSheet(id: string) {
+    sheet = id;
+    queueMicrotask(() => focusFirst());
+  }
+
+  function closeSheet() {
+    const id = sheet;
+    sheet = null;
+    queueMicrotask(() => document.querySelector<HTMLElement>(`.console[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
+  }
+
+  onMount(() =>
+    onAction((a) => {
+      if (a === "back" && sheet) {
+        closeSheet();
+        return true;
+      }
+    }),
+  );
 
   function setKind(k: typeof kind) {
     kind = k;
@@ -53,7 +86,7 @@
   }
 
   function forLine(i: StoreItem) {
-    if (i.kind === "recomp") return i.games.map((g) => `${g.title} (${name(g.platform)})`).join(", ");
+    if (i.kind !== "emulator") return i.games.map((g) => `${g.title} (${name(g.platform)})`).join(", ");
     return i.systems.map(name).join(" · ");
   }
 
@@ -71,16 +104,16 @@
 
 <div class="filters">
   <div class="filter" role="radiogroup" aria-label="Show">
-    {#each [["all", "All"], ["recomp", "Recomps"], ["emulator", "Emulators"]] as [id, label] (id)}
+    {#each [["all", "All"], ["recomp", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
       <button role="radio" aria-checked={kind === id} class:on={kind === id} onclick={() => setKind(id as typeof kind)}>{label}</button>
     {/each}
   </div>
-  <nav class="chips" aria-label="Consoles">
+  <div class="chips"><ScrollRow label="Consoles">
     <button class="chip" class:on={console_ === "all"} onclick={() => (console_ = "all")}>All consoles</button>
     {#each consoles as c (c)}
       <button class="chip" class:on={console_ === c} onclick={() => (console_ = c)}>{name(c)}</button>
     {/each}
-  </nav>
+  </ScrollRow></div>
 </div>
 
 {#snippet card(i: StoreItem)}
@@ -88,11 +121,11 @@
   {@const p = lib.progress[`app:${i.id}`]}
   <article class="item" onmouseenter={() => peek(i.id)} onfocusin={() => peek(i.id)}>
     <div class="top">
-      <span class="badge" class:recomp={i.kind === "recomp"}>{i.name.slice(0, 1)}</span>
-      <span class="kind">{i.kind === "recomp" ? "Recomp" : "Emulator"}</span>
+      <span class="badge" class:recomp={i.kind !== "emulator"}>{i.name.slice(0, 1)}</span>
+      <span class="kind">{kindLabel(i)}</span>
     </div>
     <h3>{i.name}</h3>
-    <p class="desc">{i.description ?? ""}</p>
+    <p class="desc">{i.description ?? ""}{#if i.kind !== "emulator"}{" "}<span class="how">{howMade[portType(i)]}</span>{/if}</p>
     <p class="for muted">{forLine(i)}</p>
     <div class="foot">
       {#if p !== undefined}
@@ -100,11 +133,14 @@
         <span class="muted small">{Math.round(p * 100)}%</span>
       {:else if app}
         <span class="ok">Installed · {app.version}</span>
-        {#if confirmRemove === i.id}
-          <button class="btn small danger" onclick={() => ((confirmRemove = null), uninstallApp(i.id))}>Remove</button>
-        {:else}
-          <button class="btn small ghost" onclick={() => (confirmRemove = i.id)}>Remove</button>
-        {/if}
+        <button
+          class="btn small ghost"
+          class:removing={lib.removing[i.id]}
+          disabled={lib.removing[i.id]}
+          onclick={() => uninstallApp(i.id, i.name)}
+        >
+          {#if lib.removing[i.id]}<span class="spin" aria-hidden="true"></span>Removing…{:else}Remove{/if}
+        </button>
       {:else}
         <span class="muted small">{sizes[i.id] ?? ""}</span>
         <button class="btn small primary" onclick={() => installApp(i.id, i.name)}>Install</button>
@@ -113,37 +149,74 @@
   </article>
 {/snippet}
 
-{#if kind !== "emulator" && recomps.length}
-  {#if kind === "all"}<h2 class="section">Recomps <span>{recomps.length}</span></h2>{/if}
-  <div class="grid">
-    {#each recomps as i (i.id)}{@render card(i)}{/each}
-  </div>
-{/if}
-
-{#if kind !== "recomp" && byConsole.length}
-  {#if kind === "all"}<h2 class="section">Emulators by console <span>{byConsole.length}</span></h2>{/if}
-  <div class="consoles">
-    {#each byConsole as c (c.id)}
-      {@const count = c.list.filter((e) => installed.has(e.id)).length}
-      <section class="console" class:open={expanded(c.id)}>
-        <button class="console-head" aria-expanded={expanded(c.id)} onclick={() => (open[c.id] = !expanded(c.id))}>
-          <span class="cname">{name(c.id)}</span>
-          <span class="muted small">
-            {c.list.length} emulator{c.list.length === 1 ? "" : "s"}{count ? ` · ${count} installed` : ""}
-          </span>
-          <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
-        </button>
-        {#if expanded(c.id)}
-          <div class="grid inner" transition:slide={{ duration: 200 }}>
-            {#each c.list as i (i.id)}{@render card(i)}{/each}
-          </div>
-        {/if}
-      </section>
+{#if kind !== "emulator" && byGame.length}
+  {#if kind === "all"}<h2 class="section">Ports <span>{byGame.length} games</span></h2>{/if}
+  <div class="consoles" style="--per-row: {prefs.perRow}">
+    {#each byGame as g (g.key)}
+      {@const count = g.list.filter((r) => installed.has(r.id)).length}
+      <button class="console" class:off={count === 0} data-card data-id={g.key} onclick={() => openSheet(g.key)}>
+        <span class="art"><RecompArt title={g.title} console={name(g.platform)} label={ribbon(g.list)} /></span>
+        <span class="cname">{g.title}</span>
+        <span class="muted small">
+          {count ? `${count} installed` : "None installed"} · {g.list.length} port{g.list.length === 1 ? "" : "s"}
+        </span>
+      </button>
     {/each}
   </div>
 {/if}
 
-{#if !recomps.length && !byConsole.length}
+{#if kind !== "recomp" && byConsole.length}
+  {#if kind === "all"}<h2 class="section">Emulators <span>{byConsole.length} consoles</span></h2>{/if}
+  <div class="consoles" style="--per-row: {prefs.perRow}">
+    {#each byConsole as c (c.id)}
+      {@const count = c.list.filter((e) => installed.has(e.id)).length}
+      <button class="console" class:off={count === 0} data-card data-id={c.id} onclick={() => openSheet(c.id)}>
+        <span class="art"><ConsoleArt id={c.id} /></span>
+        <span class="cname">{name(c.id)}</span>
+        <span class="muted small">
+          {count ? `${count} installed` : "None installed"} · {c.list.length} available
+        </span>
+      </button>
+    {/each}
+  </div>
+{/if}
+
+{#if shownConsole}
+  <div class="scrim" onclick={closeSheet} role="presentation"></div>
+  <div class="sheet" role="dialog" aria-label="{name(shownConsole.id)} emulators" data-nav-scope>
+    <header>
+      <span class="sheet-art"><ConsoleArt id={shownConsole.id} /></span>
+      <div>
+        <h2>{name(shownConsole.id)}</h2>
+        <p class="muted small">Emulators that play {name(shownConsole.id)} games</p>
+      </div>
+      <button class="btn ghost" onclick={closeSheet}>Close</button>
+    </header>
+    <div class="grid">
+      {#each shownConsole.list as i (i.id)}{@render card(i)}{/each}
+    </div>
+  </div>
+{:else if shownGame}
+  <div class="scrim" onclick={closeSheet} role="presentation"></div>
+  <div class="sheet" role="dialog" aria-label="Ports of {shownGame.title}" data-nav-scope>
+    <header>
+      <span class="sheet-art"><RecompArt title={shownGame.title} console={name(shownGame.platform)} label={ribbon(shownGame.list)} /></span>
+      <div>
+        <h2>{shownGame.title}</h2>
+        <p class="muted small">
+          Native PC versions of the {name(shownGame.platform)} game: recompilations, decompilation ports and other
+          ports. Most need your own copy of the game to build from.
+        </p>
+      </div>
+      <button class="btn ghost" onclick={closeSheet}>Close</button>
+    </header>
+    <div class="grid">
+      {#each shownGame.list as i (i.id)}{@render card(i)}{/each}
+    </div>
+  </div>
+{/if}
+
+{#if !byGame.length && !byConsole.length}
   <p class="muted none">Nothing matches{q ? ` “${query.trim()}”` : ""}{console_ !== "all" ? ` for ${name(console_)}` : ""}.</p>
 {/if}
 
@@ -164,11 +237,7 @@
     border-radius: 12px;
   }
   .chips {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 2px 2px 4px;
-    scrollbar-width: none;
+    min-width: 0;
   }
   .chip {
     border: 0;
@@ -196,51 +265,103 @@
     margin-left: 6px;
     color: var(--faint);
   }
-  .grid + .section {
+  .consoles + .section {
     margin-top: 34px;
   }
   .consoles {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
+    gap: 22px 18px;
+  }
+  @media (max-width: 600px) {
+    .consoles {
+      grid-template-columns: repeat(min(var(--per-row, 3), 3), minmax(0, 1fr));
+      gap: 16px 12px;
+    }
   }
   .console {
-    background: var(--surface);
-    border-radius: var(--radius);
-  }
-  .console-head {
-    width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 14px;
     border: 0;
     background: transparent;
-    padding: 14px 18px;
+    padding: 0;
     text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .console .art {
+    position: relative;
+    aspect-ratio: 4 / 3;
     border-radius: var(--radius);
+    overflow: hidden;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s, filter 0.2s;
+  }
+  .console:hover .art,
+  .console:focus-visible .art {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+  .console:focus-visible {
+    outline: none;
+  }
+  /* Same as a game that isn't downloaded: grey until an emulator for it is installed. */
+  .console.off .art {
+    filter: grayscale(1) brightness(0.6);
   }
   .cname {
     font-weight: 600;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .chev {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 0.2s;
+  .console .small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .console.open .chev {
-    transform: rotate(180deg);
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 7, 10, 0.72);
+    z-index: 20;
   }
-  .grid.inner {
-    padding: 0 12px 12px;
+  .sheet {
+    position: fixed;
+    z-index: 21;
+    left: 50%;
+    top: calc(var(--titlebar, 0px) + 40px);
+    transform: translateX(-50%);
+    width: min(900px, calc(100% - 32px));
+    max-height: calc(100vh - var(--titlebar, 0px) - 80px);
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
   }
-  .grid.inner .item {
-    background: var(--surface-2);
+  .sheet header {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+  }
+  .sheet-art {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .sheet h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .sheet p {
+    margin: 2px 0 0;
   }
   .none {
     padding: 40px 0;
@@ -328,10 +449,6 @@
   .btn.small {
     padding: 7px 14px;
   }
-  .btn.danger {
-    background: var(--danger);
-    color: var(--accent-ink);
-  }
   .ok {
     color: var(--accent);
     font-size: 0.85rem;
@@ -349,5 +466,24 @@
     height: 100%;
     background: var(--accent);
     transition: width 0.2s linear;
+  }
+  .how {
+    color: var(--muted);
+  }
+  .removing {
+    gap: 6px;
+  }
+  .spin {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

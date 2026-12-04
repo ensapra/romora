@@ -1,23 +1,27 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, imageSrc, type Game, type JobStatus } from "./api";
+  import { api, imageSrc, type Game } from "./api";
   import { prefs } from "./prefs.svelte";
+  import type { Stage } from "./state.svelte";
 
   let {
     game,
-    progress,
-    status,
+    stage,
     onDownload,
+    onOpen,
+    paused = false,
     onToggle,
     onDelete,
     onInfo,
   }: {
     game: Game;
-    /** 0..1 while downloading, undefined otherwise. */
-    progress: number | undefined;
-    /** Where its download stands in the queue, if it has one. */
-    status?: JobStatus;
+    /** Where its install stands while downloading or setting up, null otherwise. */
+    stage: Stage | null;
     onDownload: () => void;
+    /** Click on a game that is here: plays it when it is set up, else shows its options. */
+    onOpen: (cover: string | null) => void;
+    /** Its download is paused (shown on hover as Resume). */
+    paused?: boolean;
     /** Pauses the download, or resumes a paused one. Cancelling lives in the Downloads tab. */
     onToggle: () => void;
     onDelete: () => void;
@@ -28,11 +32,58 @@
   let cover = $state<string | null>(null);
   let confirmDelete = $state(false);
 
-  const downloading = $derived(progress !== undefined);
-  const paused = $derived(status === "paused");
-  const waitLabel = $derived(paused ? "Paused" : status === "queued" ? "Queued" : "");
+  const downloading = $derived(stage !== null);
+
+  // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
+  // rising: each level eases towards its target and its surface is a moving wave.
+  let shown = $state({ r: 0, g: 0, b: 0 });
+  let phase = $state(0);
+  $effect(() => {
+    if (!stage) {
+      shown = { r: 0, g: 0, b: 0 };
+      return;
+    }
+    let frame = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const k = 1 - Math.exp(-dt / 220);
+      const s = stage;
+      if (s) {
+        shown = {
+          r: shown.r + (s.red - shown.r) * k,
+          g: shown.g + (s.green - shown.g) * k,
+          b: shown.b + (s.blue - shown.b) * k,
+        };
+      }
+      phase = (phase + dt / 520) % (Math.PI * 2);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  });
+
+  /** A clip path filled to `v` (0..1) with a wavy top; the wave flattens when empty or full. */
+  function liquid(v: number, offset: number) {
+    if (v <= 0.001) return "inset(100% 0 0 0)";
+    if (v >= 0.999) return "inset(0 0 0 0)";
+    const amp = 5 * Math.sin(Math.PI * Math.min(1, v * 1.4)) * Math.min(1, (1 - v) * 8);
+    const top = (1 - v) * 100;
+    const pts: string[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const x = (i / 16) * 100;
+      const y = amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
+    }
+    return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
+  }
+
+  const ringColour = ["#ff5a5a", "#3ddc84", "#4d8dff"];
   const R = 26;
   const C = 2 * Math.PI * R;
+  /** How far the ring is round: the current step's progress (setup has no %, so its fill). */
+  const ring = $derived(stage ? (stage.pct ?? stage.blue) : 0);
 
   // Load covers only when the card scrolls into view.
   // The controller's options button (Triangle, Y, X) opens the info panel.
@@ -55,9 +106,10 @@
   });
 
   function primary() {
-    if (downloading) onToggle();
+    if (stage?.problem) onOpen(cover);
+    else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
-    else onInfo(cover);
+    else onOpen(cover);
   }
 
   function sizeLabel(bytes: number) {
@@ -72,24 +124,54 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? game.name : `Download ${game.name}`}
+    title={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
-    {#if cover}
-      <img src={cover} alt="" loading="lazy" />
+    {#snippet picture(cls = "")}
+      {#if cover}
+        <img class={cls} src={cover} alt="" loading="lazy" />
+      {:else}
+        <span class="placeholder {cls}">{game.name.slice(0, 1)}</span>
+      {/if}
+    {/snippet}
+
+    {#if stage}
+      <span class="channels" class:done={stage.blue >= 1}>
+        <span class="ghost">{@render picture()}</span>
+        <span class="ch r" style:clip-path={liquid(shown.r, 0)}>{@render picture()}</span>
+        <span class="ch g" style:clip-path={liquid(shown.g, 2.1)}>{@render picture()}</span>
+        <span class="ch b" style:clip-path={liquid(shown.b, 4.2)}>{@render picture()}</span>
+      </span>
+      {#if !stage.problem}
+        <span class="ringwrap">
+          <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
+            <circle cx="32" cy="32" r={R} class="track" />
+            <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - ring)} />
+          </svg>
+          <span class="pct">{stage.pct !== null ? `${Math.floor(stage.pct * 100)}%` : `${stage.step + 1}/3`}</span>
+        </span>
+      {/if}
+      <span class="steps" class:problem={stage.problem}>
+        <span class="dots">
+          {#each [0, 1, 2] as i (i)}
+            <span class="dot d{i}" class:on={stage.step >= i}></span>
+          {/each}
+        </span>
+        <span class="label">
+          <span class="of">{stage.step + 1}/3</span>
+          {stage.label}{stage.pct !== null ? ` · ${Math.floor(stage.pct * 100)}%` : ""}
+        </span>
+      </span>
+      {#if stage.problem}
+        <span class="fix">What's missing?</span>
+      {:else}
+        <span class="cancel">{paused ? "Resume" : "Pause"}</span>
+      {/if}
     {:else}
-      <span class="placeholder">{game.name.slice(0, 1)}</span>
+      {@render picture()}
     {/if}
 
     {#if downloading}
-      <span class="overlay" class:paused>
-        <svg class="ring" viewBox="0 0 64 64">
-          <circle cx="32" cy="32" r={R} class="track" />
-          <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - (progress ?? 0))} />
-        </svg>
-        <span class="pct">{Math.floor((progress ?? 0) * 100)}%</span>
-        {#if waitLabel}<span class="state">{waitLabel}</span>{/if}
-        <span class="cancel">{paused ? "Resume" : "Pause"}</span>
-      </span>
+      <!-- The fill above shows the progress. -->
     {:else if !game.downloaded}
       <span class="overlay hover">
         <span class="dl">
@@ -183,45 +265,135 @@
   .art:focus-visible .overlay.hover {
     opacity: 1;
   }
+  /* Install fill: three copies of the cover, each keeping one colour channel, added together
+     (screen on black) so the finished picture is the original. */
+  .channels {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    isolation: isolate;
+  }
+  .channels > span {
+    position: absolute;
+    inset: 0;
+  }
+  .channels :global(img),
+  .channels :global(.placeholder) {
+    filter: none;
+    opacity: 1;
+  }
+  .ghost {
+    filter: grayscale(1) brightness(0.55);
+    opacity: 0.35;
+    transition: opacity 0.5s;
+  }
+  .done .ghost {
+    opacity: 0;
+  }
+  .ch {
+    mix-blend-mode: screen;
+  }
+  .ringwrap {
+    position: absolute;
+    inset: 0 0 34px 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
   .ring {
+    grid-area: 1 / 1;
     width: 64px;
     height: 64px;
     transform: rotate(-90deg);
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
   }
   .ring circle {
     fill: none;
     stroke-width: 5;
   }
   .track {
-    stroke: rgba(236, 238, 242, 0.18);
+    stroke: rgba(14, 16, 21, 0.55);
   }
   .bar {
-    stroke: var(--accent);
+    stroke: var(--ring);
     stroke-linecap: round;
-    transition: stroke-dashoffset 0.2s linear;
+    transition: stroke-dashoffset 0.25s linear, stroke 0.4s;
   }
   .pct {
-    position: absolute;
+    grid-area: 1 / 1;
     font-weight: 700;
     font-size: 0.85rem;
-    top: calc(50% - 0.6em);
+    color: #fff;
+    text-shadow: 0 1px 6px #000;
   }
-  .paused .bar {
-    stroke: var(--muted);
+  .ch.r { filter: url(#romora-only-r); }
+  .ch.g { filter: url(#romora-only-g); }
+  .ch.b { filter: url(#romora-only-b); }
+  .channels .placeholder {
+    background: linear-gradient(150deg, #8a5cf6, #22c3a6);
+    color: #fff;
   }
-  .state {
+  .steps {
     position: absolute;
-    top: calc(50% + 40px);
-    font-size: 0.75rem;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    backdrop-filter: blur(8px);
+    color: #eceef2;
+    font-size: 0.74rem;
     font-weight: 600;
-    color: var(--muted);
+    min-width: 0;
   }
-  .art:hover .state {
-    opacity: 0;
+  .dots {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(236, 238, 242, 0.22);
+    transition: background 0.3s, transform 0.3s;
+  }
+  .dot.on.d0 { background: #ff5a5a; }
+  .dot.on.d1 { background: #3ddc84; }
+  .dot.on.d2 { background: #4d8dff; }
+  .steps.problem {
+    background: color-mix(in srgb, var(--danger) 82%, #000);
+  }
+  .of {
+    opacity: 0.6;
+    margin-right: 4px;
+  }
+  .fix {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    color: #eceef2;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
   }
   .cancel {
     position: absolute;
-    bottom: 14px;
+    top: 8px;
+    right: 10px;
+    text-shadow: 0 1px 4px #000;
     font-size: 0.8rem;
     color: var(--muted);
     opacity: 0;

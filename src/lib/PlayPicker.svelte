@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { kindLabel } from "./ports";
   // Asked before a game downloads: which recomp or emulator to set up with it.
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
@@ -7,7 +8,7 @@
   import HintBar from "./HintBar.svelte";
   import { lib } from "./state.svelte";
 
-  let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null) => void; onClose: () => void } =
+  let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null, name: string | null) => void; onClose: () => void } =
     $props();
 
   let options = $state<PlayOption[] | null>(null);
@@ -15,6 +16,17 @@
   let error = $state("");
 
   const installed = (id: string) => lib.apps.some((a) => a.id === id);
+  const chosenName = $derived(options?.find((o) => o.id === chosen)?.name ?? null);
+  /** Says exactly what pressing the button fetches: the game, and the program only when it is missing. */
+  const needsApp = $derived(!!chosen && !installed(chosen));
+  const action = $derived(needsApp && chosenName ? `Download game + ${chosenName}` : "Download game");
+  const summary = $derived(
+    !chosenName
+      ? "Romora downloads the game. You can choose how to play it later in the game's info."
+      : needsApp
+        ? `Romora downloads the game and installs ${chosenName}, then sets it up. You can change it later in the game's info.`
+        : `${chosenName} is already installed, so only the game downloads. You can change it later in the game's info.`,
+  );
 
   onMount(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -48,7 +60,7 @@
 
   function pick(id: string) {
     // Selecting the option that is already selected confirms it (one press on a controller).
-    if (chosen === id) onConfirm(id);
+    if (chosen === id) onConfirm(id, options?.find((o) => o.id === id)?.name ?? null);
     else chosen = id;
   }
 </script>
@@ -57,7 +69,7 @@
 <div class="panel" data-nav-scope role="dialog" aria-label="How to play {game.name}">
   <p class="platform">{game.platform_name}</p>
   <h2>How do you want to play {game.name}?</h2>
-  <p class="muted lead">Romora downloads the game and sets this up with it. You can change it later in the game's info.</p>
+  <p class="muted lead">{summary}</p>
 
   {#if options === null}
     <div class="loading"><span></span><span></span><span></span></div>
@@ -78,7 +90,7 @@
             <span class="name">
               <strong>{o.name}</strong>
               <span class="muted">
-                {o.kind === "recomp" ? "Recomp" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
+                {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
               </span>
             </span>
             <span class="muted score">{score(o)}</span>
@@ -89,8 +101,8 @@
   {/if}
 
   <div class="actions">
-    <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen)}>
-      {chosen && !installed(chosen) ? "Download both" : "Download"}
+    <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen, options?.find((o) => o.id === chosen)?.name ?? null)}>
+      {action}
     </button>
     <button class="btn ghost" onclick={onClose}>Cancel</button>
   </div>

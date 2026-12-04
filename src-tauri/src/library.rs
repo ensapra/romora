@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
 use crate::romm::{self, Rom};
+use crate::sources::{RomSource, Source};
 use crate::storage::Place;
 
 pub struct Library {
@@ -74,10 +75,6 @@ impl Library {
 
     pub(crate) fn settings(&self) -> crate::settings::Settings {
         self.config.lock().unwrap().settings.clone()
-    }
-
-    pub(crate) fn is_romm(&self) -> bool {
-        matches!(self.config.lock().unwrap().source, Some(LibrarySource::Romm(_)))
     }
 
     /// Whether saves should sync with RomM: chosen in setup, and a RomM sign-in exists.
@@ -148,59 +145,30 @@ impl Library {
     }
 }
 
-/// Everything the launcher needs to know about one game on this device.
-#[derive(Debug, Clone)]
-pub struct GameFile {
-    pub id: String,
-    pub title: String,
-    /// RomM platform slug or the local folder's platform name.
-    pub platform: String,
-    pub sha1: Option<String>,
-    /// Where the ROM is (or will be, once downloaded).
-    pub path: PathBuf,
-    pub downloaded: bool,
-    /// The game's own save folder, which save sync keeps in step with RomM.
-    pub save_dir: PathBuf,
-}
+pub use crate::sources::{Game, GameFile};
 
 impl Library {
+    /// The source games come from now, if one is set up.
+    pub fn source(&self) -> Option<Source> {
+        self.config.lock().unwrap().source.as_ref().map(Source::from_config)
+    }
+
+    fn require_source(&self) -> Result<Source, String> {
+        self.source().ok_or_else(|| "No games are set up yet".to_string())
+    }
+
     /// Looks a game up by id, from RomM or the local folder.
     pub async fn game_file(&self, id: &str) -> Result<GameFile, String> {
-        let saves_root = self.folder(Place::Saves);
-        if let Some(rest) = id.strip_prefix("local:") {
-            let root = match &self.config.lock().unwrap().source {
-                Some(LibrarySource::Local { path }) => path.clone(),
-                _ => return Err("No local folder is set up".into()),
-            };
-            let (platform, file) = rest.split_once('/').ok_or_else(|| format!("unknown game {id}"))?;
-            // Ids come from our own scan, but never let one point outside the folder.
-            if sanitize(platform) != platform || sanitize(file) != file {
-                return Err(format!("unknown game {id}"));
-            }
-            let path = root.join(platform).join(file);
-            let title = Path::new(file).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            return Ok(GameFile {
-                id: id.to_string(),
-                save_dir: saves_root.join(platform).join(sanitize(&title)),
-                title,
-                platform: platform.to_string(),
-                sha1: None,
-                downloaded: path.exists(),
-                path,
-            });
-        }
-        self.roms().await?;
-        let rom = self.rom(id)?;
-        let path = self.rom_local_path(&rom);
-        Ok(GameFile {
-            id: id.to_string(),
-            title: rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| rom.fs_name.clone()),
-            platform: rom.platform_slug.clone(),
-            sha1: rom.sha1_hash.clone().map(|h| h.to_lowercase()),
-            downloaded: path.is_file(),
-            save_dir: crate::saves::game_dir(&saves_root, &rom),
-            path,
-        })
+        self.require_source()?.game_file(self, id).await
+    }
+
+    /// Drops the cached RomM game list so the next call asks the server again.
+    pub(crate) fn forget_roms(&self) {
+        self.roms.lock().unwrap().clear();
+    }
+
+    pub(crate) fn covers_dir(&self) -> PathBuf {
+        self.cache_dir.join("covers")
     }
 }
 
@@ -299,7 +267,7 @@ pub fn set_local_folder(lib: State<'_, Library>, path: String) -> Result<FolderS
     if !root.is_dir() {
         return Err(format!("{path} is not a folder"));
     }
-    let games = scan_local(&root);
+    let games = crate::sources::folder::scan(&root);
     let platforms = games.iter().map(|g| &g.platform).collect::<std::collections::HashSet<_>>().len();
     let scan = FolderScan { platforms, games: games.len() };
     lib.update_config(|c| c.source = Some(LibrarySource::Local { path: root }))?;
@@ -318,112 +286,21 @@ pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
 
 // ---------- Games ----------
 
-#[derive(Debug, Clone, Serialize)]
-pub struct Game {
-    id: String,
-    name: String,
-    platform: String,
-    platform_name: String,
-    size: u64,
-    /// Cached cover on disk, if already fetched. Otherwise call `game_cover`.
-    cover: Option<String>,
-    has_cover: bool,
-    downloaded: bool,
-    /// Can be removed from this device (RomM downloads only, never the player's own folder).
-    deletable: bool,
-}
-
-const ROM_EXTENSIONS_SKIP: &[&str] = &["txt", "nfo", "jpg", "jpeg", "png", "xml", "dat", "db", "ini", "srm", "sav", "state"];
-
-/// A local library is `<root>/<platform>/<game file or folder>`.
-fn scan_local(root: &Path) -> Vec<Game> {
-    let mut games = Vec::new();
-    let Ok(platforms) = std::fs::read_dir(root) else { return games };
-    for p in platforms.flatten().filter(|e| e.path().is_dir()) {
-        let platform = p.file_name().to_string_lossy().into_owned();
-        let Ok(entries) = std::fs::read_dir(p.path()) else { continue };
-        for e in entries.flatten() {
-            let path = e.path();
-            let ext = path.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
-            if path.is_file() && ROM_EXTENSIONS_SKIP.contains(&ext.as_str()) {
-                continue;
-            }
-            let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            if name.starts_with('.') {
-                continue;
-            }
-            let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-            games.push(Game {
-                id: format!("local:{platform}/{}", e.file_name().to_string_lossy()),
-                name,
-                platform: platform.clone(),
-                platform_name: platform.clone(),
-                size,
-                cover: None,
-                has_cover: false,
-                downloaded: true,
-                deletable: false,
-            });
-        }
-    }
-    games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    games
-}
-
-fn cover_file(lib: &Library, rom_id: i64) -> PathBuf {
-    lib.cache_dir.join("covers").join(format!("{rom_id}.img"))
-}
-
-fn rom_to_game(lib: &Library, rom: &Rom) -> Game {
-    let cover = cover_file(lib, rom.id);
-    Game {
-        id: format!("romm:{}", rom.id),
-        name: rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| rom.fs_name.clone()),
-        platform: rom.platform_slug.clone(),
-        platform_name: rom.platform_display_name.clone().unwrap_or_else(|| rom.platform_slug.clone()),
-        size: rom.fs_size_bytes,
-        cover: cover.is_file().then(|| cover.to_string_lossy().into_owned()),
-        has_cover: rom.path_cover_small.as_deref().is_some_and(|p| !p.is_empty()),
-        downloaded: lib.rom_local_path(rom).is_file(),
-        deletable: true,
-    }
-}
-
 /// All games. RomM results are cached in memory; pass `refresh` to ask the server again.
 #[tauri::command]
 pub async fn list_games(lib: State<'_, Library>, refresh: bool) -> Result<Vec<Game>, String> {
-    let source = lib.config.lock().unwrap().source.clone();
-    match source {
+    match lib.source() {
         None => Ok(Vec::new()),
-        Some(LibrarySource::Local { path }) => Ok(scan_local(&path)),
-        Some(LibrarySource::Romm(_)) => {
-            if refresh || lib.roms.lock().unwrap().is_empty() {
-                let auth = lib.romm_auth().await?;
-                let roms = romm::list_roms(&auth).await?;
-                *lib.roms.lock().unwrap() = roms;
-            }
-            let roms = lib.roms.lock().unwrap().clone();
-            Ok(roms.iter().map(|r| rom_to_game(&lib, r)).collect())
-        }
+        Some(source) => source.games(&lib, refresh).await,
     }
 }
 
-/// Fetches a game's cover from RomM into the cache and returns its file path.
+/// Copies a game's cover into the cache (from RomM, or for folder games from the folder or
+/// libretro-thumbnails when that is on) and returns its file path.
 #[tauri::command]
 pub async fn game_cover(lib: State<'_, Library>, id: String) -> Result<Option<String>, String> {
-    let rom = lib.rom(&id)?;
-    let file = cover_file(&lib, rom.id);
-    if file.is_file() {
-        return Ok(Some(file.to_string_lossy().into_owned()));
-    }
-    let Some(path) = rom.path_cover_large.or(rom.path_cover_small).filter(|p| !p.is_empty()) else {
-        return Ok(None);
-    };
-    let auth = lib.romm_auth().await?;
-    let bytes = romm::get(&auth, &path).await?.bytes().await.map_err(|e| e.to_string())?;
-    tokio::fs::create_dir_all(file.parent().unwrap()).await.map_err(|e| e.to_string())?;
-    tokio::fs::write(&file, &bytes).await.map_err(|e| e.to_string())?;
-    Ok(Some(file.to_string_lossy().into_owned()))
+    let file = lib.require_source()?.cover(&lib, &id).await?;
+    Ok(file.map(|f| f.to_string_lossy().into_owned()))
 }
 
 /// Description, rating, play time and latest save for a game's info panel.
@@ -433,16 +310,81 @@ pub async fn game_details(
     launcher: State<'_, crate::launcher::Launcher>,
     id: String,
 ) -> Result<romm::Details, String> {
-    let mut details = if id.starts_with("local:") {
-        romm::Details::default()
-    } else {
-        let rom = lib.rom(&id)?;
-        let auth = lib.romm_auth().await?;
-        romm::details(&auth, rom.id).await?
+    let mut details = match lib.require_source()?.details(&lib, &id).await {
+        Ok(d) => {
+            lib.save_details(&id, &d);
+            d
+        }
+        // Offline or the server is down: what was fetched last time is better than nothing.
+        Err(e) => lib.cached_details(&id).ok_or(e)?,
     };
     // Play time on this device, which also covers local folders and offline play.
     launcher.records.get(&id).merge_into(&mut details);
     Ok(details)
+}
+
+/// What the info panel showed last time, read from disk so it opens at once; `game_details`
+/// then refreshes it.
+#[tauri::command]
+pub fn cached_game_details(
+    lib: State<'_, Library>,
+    launcher: State<'_, crate::launcher::Launcher>,
+    id: String,
+) -> Option<romm::Details> {
+    let mut details = lib.cached_details(&id)?;
+    launcher.records.get(&id).merge_into(&mut details);
+    Some(details)
+}
+
+/// A file name for a game id such as `romm:123`.
+fn cache_name(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
+}
+
+impl Library {
+    fn details_path(&self, id: &str) -> PathBuf {
+        self.cache_dir.join("details").join(format!("{}.json", cache_name(id)))
+    }
+
+    pub(crate) fn cached_details(&self, id: &str) -> Option<romm::Details> {
+        serde_json::from_slice(&std::fs::read(self.details_path(id)).ok()?).ok()
+    }
+
+    /// Best effort: a cache that can't be written only costs a slower panel next time.
+    pub(crate) fn save_details(&self, id: &str, details: &romm::Details) {
+        let path = self.details_path(id);
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Ok(bytes) = serde_json::to_vec(details) {
+            let tmp = path.with_extension("json.tmp");
+            if std::fs::write(&tmp, bytes).is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod details_cache_tests {
+    use super::cache_name;
+
+    #[test]
+    fn ids_become_safe_file_names() {
+        assert_eq!(cache_name("romm:123"), "romm_123");
+        assert_eq!(cache_name("folder:snes/Chrono Quest.sfc"), "folder_snes_Chrono_Quest_sfc");
+    }
+}
+
+/// Whether folder games look up box art online.
+#[tauri::command]
+pub fn folder_artwork(lib: State<'_, Library>) -> bool {
+    lib.settings().folder_artwork
+}
+
+#[tauri::command]
+pub fn set_folder_artwork(lib: State<'_, Library>, on: bool) -> Result<(), String> {
+    lib.update_config(|c| c.settings.folder_artwork = on)
 }
 
 #[derive(Serialize)]
@@ -562,18 +504,5 @@ mod tests {
         assert_eq!(sanitize("../../etc/passwd"), "_.._etc_passwd");
         assert_eq!(sanitize(".."), "_");
         assert_eq!(sanitize("Mario (USA).z64"), "Mario (USA).z64");
-    }
-
-    #[test]
-    fn scans_platform_folders() {
-        let root = std::env::temp_dir().join(format!("romora-scan-{}", std::process::id()));
-        std::fs::create_dir_all(root.join("snes")).unwrap();
-        std::fs::write(root.join("snes/Chrono Trigger.sfc"), b"x").unwrap();
-        std::fs::write(root.join("snes/readme.txt"), b"x").unwrap();
-        let games = scan_local(&root);
-        assert_eq!(games.len(), 1);
-        assert_eq!(games[0].name, "Chrono Trigger");
-        assert_eq!(games[0].platform, "snes");
-        std::fs::remove_dir_all(root).ok();
     }
 }

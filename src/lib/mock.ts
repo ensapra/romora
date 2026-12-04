@@ -75,6 +75,7 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
 }));
 
 let conflictPolicy = "keep_newest";
+let folderArtwork = false;
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
@@ -131,7 +132,7 @@ queue.seed({
 
 const storeItems: StoreItem[] = [
   { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
-  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
+  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", aliases: ["SoH"], description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
   { id: "starship", name: "Starship", kind: "recomp", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
   { id: "banjorecomp", name: "Banjo: Recompiled", kind: "recomp", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
   { id: "unleashedrecomp", name: "Unleashed Recompiled", kind: "recomp", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
@@ -190,11 +191,13 @@ export function pickFolder(): Promise<string | null> {
 const base = "C:\\Users\\you\\AppData\\Roaming\\dev.romora.app";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
-const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null };
+const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };
+let biosSource = "romm";
 function folderList() {
   const sizes: Record<string, number> = {
     roms: games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0),
     saves: 1_200_000,
+    bios: 2_400_000,
     emulators: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "emulator").length * 61_000_000,
     recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "recomp").length * 61_000_000,
   };
@@ -209,6 +212,49 @@ function folderList() {
 
 const choices = new Map<string, string>();
 let running: string | null = null;
+
+// RetroAchievements in the preview: signed in, with made-up sets for a few games.
+let raUser: string | null = "preview-player";
+let raEmulators = true;
+function badge(i: number, locked: boolean): string {
+  const [a, b] = locked ? ["#3a3f4b", "#23262e"] : palette[i % palette.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="64" height="64" rx="10" fill="url(#g)"/><path d="M32 14l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#fff" fill-opacity="${locked ? 0.25 : 0.85}"/></svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+const raNames = [
+  ["First Steps", "Finish the opening stage"],
+  ["Collector", "Find 50 gems in one run"],
+  ["No Hits", "Beat a boss without taking damage"],
+  ["Speed Demon", "Finish world 2 in under 6 minutes"],
+  ["Secret Path", "Find the hidden exit in the harbour"],
+  ["Completionist", "Open every chest"],
+  ["Night Owl", "Play past midnight in game time"],
+  ["Finale", "See the credits"],
+];
+function raProgress(g: Game) {
+  const i = games.indexOf(g);
+  const earnedCount = [3, 6, 0, 8, 2, 5][i % 6];
+  const achievements = raNames.map(([title, description], n) => {
+    const unlocked = n < earnedCount ? new Date(Date.now() - (earnedCount - n) * 86_400_000 * 3).toISOString() : null;
+    return { id: 100 + n, title, description, points: [5, 10, 25, 10, 5, 50, 3, 25][n], badge: badge(n, !unlocked), unlocked, hardcore: !!unlocked && n % 2 === 0 };
+  });
+  achievements.sort((a, b) => (a.unlocked && b.unlocked ? b.unlocked.localeCompare(a.unlocked) : a.unlocked ? -1 : b.unlocked ? 1 : a.id - b.id));
+  const earned = achievements.filter((a) => a.unlocked);
+  return {
+    game_id: 1000 + i,
+    title: g.name,
+    console: g.platform_name,
+    icon: null,
+    url: `https://retroachievements.org/game/${1000 + i}`,
+    total: achievements.length,
+    earned: earned.length,
+    earned_hardcore: earned.filter((a) => a.hardcore).length,
+    points: achievements.reduce((n, a) => n + a.points, 0),
+    points_earned: earned.reduce((n, a) => n + a.points, 0),
+    award: earned.length === achievements.length ? "mastered" : null,
+    achievements,
+  };
+}
 
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   await sleep(cmd === "list_games" ? 500 : 250);
@@ -236,6 +282,30 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const i = games.findIndex((g) => g.id === args.id);
       return coverArt(games[i].name, i) as T;
     }
+    case "bios_setup":
+      return { source: biosSource, folder: folderList().find((f) => f.place === "bios")!.path, romm_available: true } as T;
+    case "set_bios_source":
+      biosSource = args.source;
+      return undefined as T;
+    case "romm_sign_in_again":
+      await sleep(400);
+      return undefined as T;
+    case "setup_game": {
+      await sleep(1400);
+      // The preview has no PlayStation BIOS, so setting up a PlayStation game stops there.
+      const g = games.find((x) => x.id === args.id)!;
+      if (g.platform !== "psx") return null as T;
+      return {
+        emulator: "DuckStation",
+        system: "psx",
+        missing: [{ name: "PlayStation BIOS", files: ["scph5501.bin", "scph1001.bin", "scph7001.bin"], hint: "Any one of these, for US games" }],
+        folder: `${base}\\bios\\psx`,
+        sign_in: false,
+        message: "DuckStation needs a PlayStation BIOS to play this game. It isn't in your BIOS folder or on your RomM server.",
+      } as T;
+    }
+    case "cached_game_details":
+      return null as T;
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
       const played = [0, 754, 95, 0, 1312, 48, 0, 2210, 12, 0, 380, 64][i];
@@ -273,6 +343,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { conflict_policy: conflictPolicy, backups_per_file: 5 } as T;
     case "set_conflict_policy":
       conflictPolicy = args.policy;
+      return undefined as T;
+    case "folder_artwork":
+      return folderArtwork as T;
+    case "set_folder_artwork":
+      folderArtwork = args.on;
       return undefined as T;
     case "list_save_backups":
       return backups as T;
@@ -335,6 +410,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     }
     case "uninstall_app":
+      await sleep(900);
       installedApps.delete(args.id);
       return undefined as T;
     case "download_game": {
@@ -382,19 +458,36 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "running_game":
       return running as T;
+    case "open_bios_folder":
+      return undefined as T;
     case "play_game": {
       const g = games.find((x) => x.id === args.id)!;
       const opts = playOptions(g.platform, g.name);
       const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];
       if (!using) throw `Nothing in the catalog plays ${g.platform} games on this device yet`;
-      running = g.id;
       const status = (stage: string, extra: object = {}) =>
         emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
+      // The preview has no PlayStation BIOS, so those games show the setup prompt.
+      if (using.id === "duckstation") {
+        status("preparing");
+        setTimeout(
+          () =>
+            status("failed", {
+              message:
+                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/emulators/bios/psx or add it to your RomM server's firmware, then press Play again.",
+              folder: "~/Romora/emulators/bios/psx",
+            }),
+          500,
+        );
+        return undefined as T;
+      }
+      running = g.id;
       status("preparing");
       setTimeout(() => status("syncing"), 600);
       setTimeout(() => status("running"), 1200);
       setTimeout(() => status("syncing"), 7000);
-      setTimeout(() => ((running = null), status("finished", { minutes: 0 })), 7800);
+      const unlock = raUser ? `Achievement unlocked: ${raNames[0][0]}` : null;
+      setTimeout(() => ((running = null), status("finished", { minutes: 0, message: unlock })), 7800);
       return undefined as T;
     }
     case "play_options":
@@ -429,6 +522,24 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
     case "upload_votes":
       return 0 as T;
+    case "ra_account":
+      return { user: raUser, emulators: raEmulators } as T;
+    case "ra_sign_in":
+      if (!args.user?.trim() || !args.apiKey?.trim()) throw "Enter your user name and web API key";
+      if (args.apiKey.trim().length < 8) throw "RetroAchievements did not accept the web API key";
+      raUser = args.user.trim();
+      raEmulators = !!args.password;
+      return { user: raUser, emulators: raEmulators } as T;
+    case "ra_sign_out":
+      raUser = null;
+      raEmulators = false;
+      return undefined as T;
+    case "ra_game_progress": {
+      if (!raUser) return { status: "signed_out" } as T;
+      const g = games.find((x) => x.id === args.id)!;
+      if (g.platform === "n64" && g.name.startsWith("Cloud")) return { status: "not_found" } as T;
+      return { status: "found", matched_by: g.downloaded ? "hash" : "title", progress: raProgress(g) } as T;
+    }
     default:
       throw `Preview has no mock for ${cmd}`;
   }

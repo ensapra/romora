@@ -13,7 +13,7 @@ mod process;
 pub mod records;
 mod spec;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::catalog::{self, Kind, Manifest};
 use crate::library::{GameFile, Library};
-use crate::{options, saves, scores};
+use crate::{autosetup, options, saves, scores};
 
 pub use records::Records;
 
@@ -72,10 +72,45 @@ pub struct Status {
     pub message: Option<String>,
     /// Minutes counted for this session, when finished.
     pub minutes: Option<u64>,
+    /// A folder the player can open to fix a failure, e.g. where a missing BIOS goes.
+    pub folder: Option<String>,
 }
 
 fn emit(app: &AppHandle, id: &str, stage: Stage, with: Option<&str>, message: Option<String>, minutes: Option<u64>) {
-    let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes };
+    let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes, folder: None };
+    let _ = app.emit("game-status", status);
+}
+
+/// Why a game did not start, with the folder to open when the player can fix it there.
+#[derive(Debug)]
+struct Failure {
+    message: String,
+    folder: Option<PathBuf>,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { message, folder: None }
+    }
+}
+
+impl From<autosetup::Problem> for Failure {
+    fn from(p: autosetup::Problem) -> Self {
+        match p {
+            autosetup::Problem::MissingBios { message, folder } => Self { message, folder: Some(folder) },
+        }
+    }
+}
+
+fn emit_failure(app: &AppHandle, id: &str, f: Failure) {
+    let status = Status {
+        id: id.into(),
+        stage: Stage::Failed,
+        with: None,
+        message: Some(f.message),
+        minutes: None,
+        folder: f.folder.map(|p| p.to_string_lossy().into_owned()),
+    };
     let _ = app.emit("game-status", status);
 }
 
@@ -159,13 +194,13 @@ pub async fn play_game(app: AppHandle, id: String, option: Option<String>) -> Re
     tauri::async_runtime::spawn(async move {
         if let Err(e) = play(&app, &id, option).await {
             app.state::<Launcher>().running().take();
-            emit(&app, &id, Stage::Failed, None, Some(e), None);
+            emit_failure(&app, &id, e);
         }
     });
     Ok(())
 }
 
-async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), String> {
+async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), Failure> {
     let lib = app.state::<Library>();
     let mut game = lib.game_file(id).await?;
     let m = choose(app, &game, option).await?;
@@ -191,7 +226,7 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), S
         bridge::put_in_place(&game.save_dir, dir, &game.path)?;
     }
 
-    let values = spec::Placeholders { rom: game.path.clone(), saves: game.save_dir.clone(), install: install_dir.clone() };
+    let values = spec::Placeholders { rom: game.path.clone(), saves: game.save_dir.clone(), install: install_dir.clone(), rom_uri: None };
     let args = spec::args(&build, m.kind, &values);
     if m.kind == Kind::Recomp && !args.iter().any(|a| a.contains(&*game.path.to_string_lossy())) && !build.rom_beside_executable {
         notes.push(format!("The first time, {} asks for your ROM. It is at {}", m.name, game.path.display()));
@@ -205,6 +240,8 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), S
     #[cfg(target_os = "android")]
     {
         let android = build.android.as_ref().ok_or_else(|| format!("Romora does not know how to start {} on Android yet", m.name))?;
+        let mut values = values;
+        values.rom_uri = Some(process::content_uri(&game.path)?);
         process::start_intent(&spec::intent(android, &values))?;
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         // `on_focus` finishes the session when the player comes back to Romora.
@@ -221,8 +258,9 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), S
                 std::fs::copy(&game.path, &beside).map_err(|e| format!("Could not put the ROM next to {}: {e}", m.name))?;
             }
         }
+        let env = set_up(app, &m, &game, &program, &install_dir).await?;
         let cwd = program.parent().unwrap_or(&install_dir).to_path_buf();
-        let cmd = spec::Command { program, args, cwd };
+        let cmd = spec::Command { program, args, cwd, env };
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         let status = tauri::async_runtime::spawn_blocking(move || process::run_and_wait(&cmd))
             .await
@@ -230,11 +268,52 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), S
         let seconds = started.elapsed().as_secs();
         if !status.success() && seconds < records::Record::MIN_SESSION_SECS {
             app.state::<Launcher>().running().take();
-            return Err(format!("{} closed straight away ({status}). Try another way to play from the game's info.", m.name));
+            return Err(format!("{} closed straight away ({status}). Try another way to play from the game's info.", m.name).into());
         }
         finish(app, &game, &m, emulator_saves.as_deref(), seconds, started_unix + seconds as i64).await;
         Ok(())
     }
+}
+
+/// Emulator auto-setup before a desktop launch: BIOS files (from RomM when they are
+/// missing here) and the emulator's own settings. Returns the emulator's environment.
+#[cfg(not(target_os = "android"))]
+async fn set_up(app: &AppHandle, m: &Manifest, game: &GameFile, program: &Path, install: &Path) -> Result<autosetup::Env, Failure> {
+    let lib = app.state::<Library>();
+    let emulators = lib.folder(crate::storage::Place::Emulators);
+    let ra_login = app.state::<crate::achievements::Achievements>().emulator_login();
+    let l = autosetup::Launch {
+        manifest: m,
+        platform: catalog::current_platform(),
+        system: &game.platform,
+        program,
+        install,
+        rom: &game.path,
+        saves: &game.save_dir,
+        emulators: &emulators,
+        achievements: ra_login.as_ref(),
+    };
+    let missing = autosetup::missing_bios(&l);
+    if !missing.is_empty() {
+        // The player's RomM server may keep the files as firmware for this console.
+        if let Ok(auth) = lib.romm_auth().await {
+            let _ = autosetup::firmware::fetch(&auth, &game.platform, &missing, &l.bios_dir()).await;
+        }
+        let still = autosetup::missing_bios(&l);
+        if !still.is_empty() {
+            return Err(autosetup::bios_problem(&l, &still).into());
+        }
+    }
+    Ok(autosetup::configure(&l)?)
+}
+
+/// Opens a console's BIOS folder (creating it) in the file manager.
+#[tauri::command]
+pub fn open_bios_folder(app: AppHandle, system: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = autosetup::bios_dir(&app.state::<Library>().folder(crate::storage::Place::Emulators), &system);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
 /// After a game: counts the time, brings its saves back and syncs them, frees the slot.
@@ -252,6 +331,9 @@ async fn finish(app: &AppHandle, game: &GameFile, m: &Manifest, emulator_saves: 
     }
     if let Err(e) = saves::sync_game(app, &game.id).await {
         notes.push(format!("Saves were not synced: {e}"));
+    }
+    if let Some(note) = crate::achievements::session_note(app, &game.id, ended - seconds as i64).await {
+        notes.push(note);
     }
     launcher.running().take();
     emit(app, &game.id, Stage::Finished, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));

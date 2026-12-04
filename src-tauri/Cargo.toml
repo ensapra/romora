@@ -31,12 +31,27 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 futures-util = "0.3"
 tokio = { version = "1", features = ["fs", "io-util", "sync", "macros", "time"] }
 sha1_smol = "1"
+# Emulator setup: editing emulators' TOML config files without losing their layout.
+toml_edit = "0.25"
+# Unpacking .7z and .tar(.gz/.xz) downloads; pure Rust so every platform builds the same.
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["util"] }
+tar = "0.4"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
+# RetroAchievements: ROM hashes (MD5, as RetroAchievements identifies games) and sealing the
+# login token the way DuckStation stores it.
+md-5 = "0.10"
+# Also checks downloads against GitHub's published SHA-256.
 sha2 = "0.10"
+aes = "0.8"
+base64 = "0.22"
 thiserror = "2"
 
-[dev-dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
 
+[dev-dependencies]
+# Tests make their own 7z and .tar.xz files to unpack.
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["util", "compress"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz", "encoder"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

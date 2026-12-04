@@ -1,0 +1,146 @@
+<script lang="ts">
+  // A row that scrolls sideways: mouse wheel, drag, touch, arrow buttons at the edges, and the
+  // focused item (keyboard or controller) always scrolled into view.
+  import type { Snippet } from "svelte";
+
+  let { children, label, class: className = "" }: { children: Snippet; label: string; class?: string } = $props();
+
+  let el = $state<HTMLElement>();
+  let atStart = $state(true);
+  let atEnd = $state(true);
+
+  function update() {
+    if (!el) return;
+    atStart = el.scrollLeft <= 1;
+    atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+  }
+
+  $effect(() => {
+    if (!el) return;
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    return () => ro.disconnect();
+  });
+
+  function wheel(e: WheelEvent) {
+    if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    el.scrollLeft += e.deltaY;
+  }
+
+  // Drag with the mouse; a drag doesn't count as a click on the chip under it.
+  let drag: { x: number; left: number; moved: boolean } | null = null;
+  function down(e: PointerEvent) {
+    if (e.pointerType !== "mouse" || !el) return;
+    drag = { x: e.clientX, left: el.scrollLeft, moved: false };
+  }
+  function move(e: PointerEvent) {
+    if (!drag || !el) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 4) drag.moved = true;
+    if (drag.moved) el.scrollLeft = drag.left - dx;
+  }
+  function up() {
+    setTimeout(() => (drag = null));
+  }
+  function click(e: MouseEvent) {
+    if (drag?.moved) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }
+
+  function page(dir: 1 | -1) {
+    el?.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  }
+
+  function focusin(e: FocusEvent) {
+    (e.target as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }
+</script>
+
+<div class="wrap {className}" class:fade-start={!atStart} class:fade-end={!atEnd}>
+  {#if !atStart}
+    <button class="arrow start" tabindex="-1" aria-label="Scroll left" onclick={() => page(-1)}>
+      <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+    </button>
+  {/if}
+  <nav
+    class="row"
+    aria-label={label}
+    bind:this={el}
+    onscroll={update}
+    onwheel={wheel}
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointerleave={up}
+    onclickcapture={click}
+    onfocusin={focusin}
+  >
+    {@render children()}
+  </nav>
+  {#if !atEnd}
+    <button class="arrow end" tabindex="-1" aria-label="Scroll right" onclick={() => page(1)}>
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+    </button>
+  {/if}
+</div>
+
+<style>
+  .wrap {
+    position: relative;
+    min-width: 0;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+  }
+  .row::-webkit-scrollbar {
+    display: none;
+  }
+  .fade-start .row {
+    mask-image: linear-gradient(to right, transparent 0, #000 56px);
+  }
+  .fade-end .row {
+    mask-image: linear-gradient(to left, transparent 0, #000 56px);
+  }
+  .fade-start.fade-end .row {
+    mask-image: linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%);
+  }
+  .arrow {
+    position: absolute;
+    top: 1px;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .arrow.start {
+    left: 0;
+  }
+  .arrow.end {
+    right: 0;
+  }
+  .arrow svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

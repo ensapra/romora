@@ -1,11 +1,11 @@
-//! Unpacking downloaded archives. Zip is supported; other files are left as they are.
+//! The unpack step: zip, 7z and tar via `crate::archive`; other files are left as they are.
 
 use std::path::{Path, PathBuf};
 
 use super::error::Error;
 
 pub fn is_archive(file_name: &str) -> bool {
-    file_name.to_lowercase().ends_with(".zip")
+    crate::archive::is_archive(file_name)
 }
 
 /// Unpacks `archive` into `out` (emptied first) and deletes the archive. Blocking.
@@ -13,10 +13,7 @@ pub fn unpack(archive: &Path, out: &Path) -> Result<PathBuf, Error> {
     if out.exists() {
         std::fs::remove_dir_all(out)?;
     }
-    let file = std::fs::File::open(archive)?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| Error::Extract(e.to_string()))?;
-    // `extract` refuses entries that would land outside `out`.
-    zip.extract(out).map_err(|e| Error::Extract(e.to_string()))?;
+    crate::archive::unpack(archive, out).map_err(Error::Extract)?;
     std::fs::remove_file(archive).ok();
     Ok(out.to_path_buf())
 }

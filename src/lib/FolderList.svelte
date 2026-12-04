@@ -18,7 +18,8 @@
     roms: { name: "Games", hint: "Downloaded games" },
     saves: { name: "Saves", hint: "Save files and their backups" },
     emulators: { name: "Emulators", hint: "Installed emulators" },
-    recomps: { name: "Recomps", hint: "Installed recomps" },
+    recomps: { name: "Ports", hint: "Installed recomps, decomp ports and other ports" },
+    bios: { name: "BIOS", hint: "BIOS and firmware, one folder per console" },
   };
 
   let folders = $state<Folder[]>([]);

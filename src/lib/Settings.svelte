@@ -2,14 +2,16 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
+  import { api, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
+  import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
   import SyncSettings from "./SyncSettings.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
+  import { ICON_CREDIT } from "./consoles";
   import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
   import { inApp } from "./api";
 
@@ -37,6 +39,27 @@
     { id: "ask", label: "Ask me", hint: "Leave both and ask in the Saves tab." },
   ];
   let policy = $state<ConflictPolicy>("keep_newest");
+  let biosSource = $state<BiosSource>("romm");
+  let biosRomm = $state(false);
+  async function setBiosSource(s: BiosSource) {
+    const before = biosSource;
+    biosSource = s;
+    try {
+      await api.setBiosSource(s);
+    } catch {
+      biosSource = before;
+    }
+  }
+  let folderArtwork = $state(false);
+  async function toggleFolderArtwork() {
+    const on = !folderArtwork;
+    folderArtwork = on;
+    try {
+      await api.setFolderArtwork(on);
+    } catch {
+      folderArtwork = !on;
+    }
+  }
 
   async function setPolicy(id: ConflictPolicy) {
     const before = policy;
@@ -59,6 +82,9 @@
   }
 
   onMount(() => {
+    if (setup.can_pick_folder)
+      api.biosSetup().then((b) => ((biosSource = b.source), (biosRomm = b.romm_available))).catch(() => {});
+    if (setup.source === "local") api.folderArtwork().then((on) => (folderArtwork = on)).catch(() => {});
     if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
@@ -83,9 +109,9 @@
     [
       { id: "appearance", label: "Appearance" },
       { id: "controller", label: "Controller" },
-      { id: "library", label: "Library" },
-      { id: "saves", label: "Saves" },
+      { id: "library", label: "Library and saves" },
       { id: "github", label: "GitHub" },
+      { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
       { id: "about", label: "About" },
     ],
@@ -222,6 +248,13 @@
         <span>Games folder</span>
         <span class="muted path">{setup.local_path}</span>
       </div>
+      <button class="toggle" role="switch" aria-checked={folderArtwork} onclick={toggleFolderArtwork}>
+        <span>Find artwork online</span><span class="knob" class:on={folderArtwork}></span>
+      </button>
+      <p class="muted small">
+        Box art from libretro-thumbnails, matched by console and file name. Pictures you keep next to your games are always
+        used. Romora only reads your games folder; artwork is kept in its own cache.
+      </p>
     {/if}
 
     {#if confirming}
@@ -239,14 +272,6 @@
     {/if}
   
     </section>
-      {#if setup.source === "romm"}
-    <section>
-      <h3>Storage</h3>
-      <FolderList canPick={setup.can_pick_folder} places={["roms", "emulators", "recomps"]} />
-    
-    </section>
-      {/if}
-    {:else if page === "saves"}
     <section>
       <h3>Saves</h3>
       {#if rommAvailable}
@@ -259,7 +284,7 @@
           </button>
         </div>
       {:else}
-        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server from Library › Switch library.</p>
+        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server with Switch library above.</p>
       {/if}
       {#if rommAvailable && saveTarget === "romm"}
         <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
@@ -274,8 +299,33 @@
       {/if}
     </section>
     <section>
-      <h3>Saves folder</h3>
-      <FolderList canPick={setup.can_pick_folder} places={["saves"]} />
+      <h3>BIOS</h3>
+      {#if setup.can_pick_folder}
+        <div class="segmented two" role="radiogroup" aria-label="Where BIOS files come from">
+          <button role="radio" aria-checked={biosSource === "romm"} class:on={biosSource === "romm"} onclick={() => setBiosSource("romm")}>
+            From RomM
+          </button>
+          <button role="radio" aria-checked={biosSource === "folder"} class:on={biosSource === "folder"} onclick={() => setBiosSource("folder")}>
+            Only my folder
+          </button>
+        </div>
+        <p class="muted small">
+          {biosSource === "romm"
+            ? biosRomm
+              ? "When a game needs a BIOS that isn't in the BIOS folder, Romora gets it from your RomM server's firmware."
+              : "Sign in to a RomM server (Saves above, or Switch library) so Romora can fetch BIOS files from it."
+            : "Romora only uses the BIOS folder, one folder per console. It tells you when one is missing."}
+        </p>
+      {:else}
+        <p class="muted small">On phones, each emulator app keeps its own BIOS files.</p>
+      {/if}
+    </section>
+    <section>
+      <h3>Storage</h3>
+      <FolderList
+        canPick={setup.can_pick_folder}
+        places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
+      />
     </section>
     {:else if page === "github"}
     <section>
@@ -283,6 +333,11 @@
     <GithubAccount />
     <SyncSettings />
   
+    </section>
+    {:else if page === "achievements"}
+    <section>
+      <h3>RetroAchievements</h3>
+      <RetroAchievementsAccount />
     </section>
     {:else if page === "updates"}
     <section>
@@ -324,10 +379,14 @@
     <section>
       <div class="about">
         <Logo full class="about-logo" />
-        <p class="muted">A lightweight, controller-first launcher for your games, recomps and emulators.</p>
+        <p class="muted">A lightweight, controller-first launcher for your games, PC ports and emulators.</p>
       </div>
       <div class="row"><span>Version</span><span class="muted">{version}</span></div>
       <div class="row"><span>License</span><span class="muted">MIT</span></div>
+      <div class="row">
+        <span>Console pictures</span>
+        <button class="linkish muted" onclick={() => openLink(ICON_CREDIT.url)}>{ICON_CREDIT.name} · {ICON_CREDIT.license}</button>
+      </div>
       <div class="links">
         <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
         <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
@@ -631,5 +690,12 @@
     from {
       opacity: 0;
     }
+  }
+  .linkish {
+    border: 0;
+    background: none;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>
