@@ -443,6 +443,9 @@
   .platform {
     font-size: 0.8rem;
     color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mini {
     border: 0;
@@ -461,6 +464,16 @@
   .card:hover .mini.icon,
   .mini.icon:focus-visible {
     opacity: 1;
+  }
+  /* Touch screens never hover, so the hidden icons would only eat the name's room on a
+     narrow card. Keep them out of the layout until a controller focuses one. */
+  @media (hover: none) {
+    .mini.icon:not(:focus-visible) {
+      width: 0;
+      padding: 0;
+      margin-left: -6px;
+      overflow: hidden;
+    }
   }
   .mini.icon svg {
     width: 18px;
