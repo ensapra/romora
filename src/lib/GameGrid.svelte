@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ScrollRow from "./ScrollRow.svelte";
+  import ConsoleBar from "./ConsoleBar.svelte";
   import type { Snippet } from "svelte";
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
@@ -10,22 +10,18 @@
   let {
     games,
     query,
-    chips = true,
     sections = false,
     between,
     onInfo,
   }: {
     games: Game[];
     query: string;
-    chips?: boolean;
-    /** Split into "Ready to play" and "Not on this device". */
+    /** Split into "Ready to play" and "Not on this device", the latter by console. */
     sections?: boolean;
     /** Shown between the two sections. */
     between?: Snippet;
     onInfo: (g: Game, cover: string | null) => void;
   } = $props();
-
-  let platform = $state("all");
 
   /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
   async function open(g: Game, cover: string | null) {
@@ -48,28 +44,21 @@
     `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
   );
 
-  const platforms = $derived(
-    [...new Map(games.map((g) => [g.platform, g.platform_name])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
-  );
   const shown = $derived(
-    byRecentPlay(
-      games.filter(
-        (g) =>
-          (platform === "all" || g.platform === platform) &&
-          g.name.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    ),
+    byRecentPlay(games.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))),
   );
+  const ready = $derived(shown.filter((g) => g.downloaded));
+  const rest = $derived(shown.filter((g) => !g.downloaded));
+  /** Games not on this device, one group per console, consoles in name order. */
+  const byConsole = $derived.by(() => {
+    const groups = new Map<string, Game[]>();
+    for (const g of rest) groups.set(g.platform, [...(groups.get(g.platform) ?? []), g]);
+    return [...groups]
+      .map(([slug, list]) => ({ slug, name: list[0].platform_name, count: list.length, list }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+  const sectionId = (slug: string) => `console-${slug}`;
 </script>
-
-{#if chips && platforms.length > 1}
-  <div class="chips"><ScrollRow label="Consoles">
-    <button class="chip" class:on={platform === "all"} onclick={() => (platform = "all")}>All</button>
-    {#each platforms as [slug, name] (slug)}
-      <button class="chip" class:on={platform === slug} onclick={() => (platform = slug)}>{name}</button>
-    {/each}
-  </ScrollRow></div>
-{/if}
 
 {#if shown.length === 0 && query}
   <p class="muted none">Nothing matches “{query}”.</p>
@@ -94,8 +83,6 @@
 {/snippet}
 
 {#if sections}
-  {@const ready = shown.filter((g) => g.downloaded)}
-  {@const rest = shown.filter((g) => !g.downloaded)}
   {#if ready.length}
     <h3 class="section section-title">Ready to play <span class="count">{ready.length}</span></h3>
     {@render grid(ready)}
@@ -103,31 +90,23 @@
   {@render between?.()}
   {#if rest.length}
     <h3 class="section section-title">Not on this device <span class="count">{rest.length}</span></h3>
-    {@render grid(rest)}
+    {#if byConsole.length > 1}
+      <ConsoleBar consoles={byConsole} {sectionId} />
+      {#each byConsole as c (c.slug)}
+        <section class="group" id={sectionId(c.slug)} aria-label={c.name}>
+          <h4 class="console-head">{c.name}<span class="count">{c.count}</span></h4>
+          {@render grid(c.list)}
+        </section>
+      {/each}
+    {:else}
+      {@render grid(rest)}
+    {/if}
   {/if}
 {:else}
   {@render grid(shown)}
 {/if}
 
 <style>
-  .chips {
-    min-width: 0;
-    margin-bottom: 18px;
-  }
-  .chip {
-    border: 0;
-    border-radius: 999px;
-    padding: 7px 14px;
-    background: var(--surface);
-    color: var(--muted);
-    white-space: nowrap;
-    font-size: 0.88rem;
-    font-weight: 500;
-  }
-  .chip.on {
-    background: var(--text);
-    color: var(--bg);
-  }
   .grid {
     display: grid;
     grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
@@ -144,6 +123,29 @@
   .grid + .section,
   :global(.between) + .section {
     margin-top: 34px;
+  }
+  /* Jumps and controller moves stop below the sticky console bar, not under it. */
+  .group {
+    scroll-margin-top: calc(var(--titlebar, 0px) + 64px);
+  }
+  .group .grid :global(button) {
+    scroll-margin-top: calc(var(--titlebar, 0px) + 72px);
+  }
+  .group + .group {
+    margin-top: 30px;
+  }
+  .console-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .console-head .count {
+    color: var(--faint);
+    font-size: 0.85rem;
+    font-weight: 500;
   }
   .none {
     padding: 40px 0;

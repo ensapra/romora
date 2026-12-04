@@ -186,3 +186,56 @@ test("a favourite ranks first, votes are kept, and Use picks the way to play", a
   await rows.filter({ hasText: "mGBA" }).getByRole("button", { name: "Use" }).click();
   await expect(rows.filter({ hasText: "mGBA" })).toContainText("Plays with this");
 });
+
+test("console chips glide the Library to each console and follow the scroll", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  const bar = page.getByRole("navigation", { name: "Consoles" });
+  const chip = (name: string) => bar.getByRole("button", { name: new RegExp(`^${name}`) });
+  const section = (name: string) => page.getByRole("region", { name });
+
+  await chip("Sega Genesis").click();
+  await expect(chip("Sega Genesis")).toHaveClass(/\bon\b/);
+  // The section lands just below the sticky bar, not under it.
+  await expect
+    .poll(async () => {
+      const s = await section("Sega Genesis").boundingBox();
+      const b = await bar.boundingBox();
+      return s && b ? Math.round(s.y - (b.y + b.height)) : null;
+    })
+    .toBeGreaterThanOrEqual(0);
+  await expect(bar).toBeInViewport();
+
+  await chip("Nintendo 64").click();
+  await expect(chip("Nintendo 64")).toHaveClass(/\bon\b/);
+  await expect(section("Nintendo 64")).toBeInViewport();
+
+  await page.getByRole("button", { name: "Back to top" }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("the controller brings a console chip past the faded edge into view", async ({ library: page }) => {
+  await tab(page, "Store").click();
+  const row = page.getByRole("navigation", { name: "Consoles" });
+  // More consoles than fit: the row scrolls.
+  await expect(row.getByRole("button", { name: "Scroll right" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Scroll right" })).toBeVisible();
+  await row.getByRole("button").first().focus();
+  const last = row.getByRole("button").last();
+  for (let i = 0; i < 30 && !(await last.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("ArrowRight");
+    // The focused chip always ends up fully inside the row, clear of the arrow buttons.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const el = document.activeElement as HTMLElement;
+          const row = el.parentElement!;
+          const r = el.getBoundingClientRect();
+          const box = row.getBoundingClientRect();
+          const arrow = row.parentElement!.querySelector(".arrow.end")?.getBoundingClientRect();
+          return row.getAttribute("aria-label") === "Consoles" && r.left >= box.left && r.right <= (arrow?.left ?? box.right);
+        }),
+      )
+      .toBe(true);
+  }
+  await expect(last).toBeFocused();
+});

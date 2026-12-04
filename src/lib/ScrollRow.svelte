@@ -17,11 +17,22 @@
 
   $effect(() => {
     if (!el) return;
-    update();
+    const row = el;
     const ro = new ResizeObserver(update);
-    ro.observe(el);
-    for (const c of el.children) ro.observe(c);
-    return () => ro.disconnect();
+    // Items often arrive after the row (the Store's list loads later): watch those too.
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(row);
+      for (const c of row.children) ro.observe(c);
+      update();
+    };
+    const mo = new MutationObserver(watch);
+    mo.observe(row, { childList: true });
+    watch();
+    return () => {
+      mo.disconnect();
+      ro.disconnect();
+    };
   });
 
   function wheel(e: WheelEvent) {
@@ -101,6 +112,8 @@
     padding: 2px 2px 6px;
     scrollbar-width: none;
     scroll-behavior: smooth;
+    /* A chip reached by controller or keyboard stops clear of the faded edge and its arrow. */
+    scroll-padding-inline: 56px;
   }
   .row::-webkit-scrollbar {
     display: none;

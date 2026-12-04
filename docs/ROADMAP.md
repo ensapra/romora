@@ -35,7 +35,7 @@ Decisions and account steps only Pau can do.
 - [ ] Add "UI tests" back as a required check in the branch ruleset
 - [ ] GitHub App: Issues read and write, for in-app bug reports
 - [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable, Discussions on with a Scores category ([scores.md](scores.md))
-- [ ] Review the Library-by-console draft
+- [x] Library by console: sticky console bar, a chip glides to its section, the bar follows the scroll
 
 ## Partly done
 
