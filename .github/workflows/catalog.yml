@@ -1,7 +1,7 @@
 name: Catalog check
 
 # Makes sure every recomp and emulator in catalog/ still matches a file in its latest
-# GitHub release. Runs on changes to the catalog and every Monday; a scheduled failure
+# GitHub release. Runs on changes to the catalog and every day; a scheduled failure
 # opens (or updates) an issue listing what broke.
 
 on:
@@ -11,7 +11,7 @@ on:
     branches: [main]
     paths: ["catalog/**", "scripts/check-catalog.mjs", "scripts/lib/**"]
   schedule:
-    - cron: "0 7 * * 1"
+    - cron: "0 7 * * *"
   workflow_dispatch:
 
 permissions:

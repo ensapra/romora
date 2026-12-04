@@ -3,6 +3,7 @@ name = "ReTiP"
 kind = "port"
 method = "recomp"
 description = "A Recompilation of Viva Pinata: Trouble In Paradise"
+tier = "A"
 homepage = "https://github.com/SolarCookies/TiP-Recomp"
 requires = "Your own copy of Viva Piñata: Trouble in Paradise (Xbox 360)"
 

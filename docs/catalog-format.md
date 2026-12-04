@@ -19,6 +19,7 @@ The file name (without `.toml`) must match `id`.
 | `kind` | yes | `port` or `emulator` (older files say `recomp`, read as `port`) |
 | `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a port and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
+| `tier` | no | Ports: [RecompHaven](https://recomphaven.com)'s quality tier, `S` (Definitive), `A` (Complete), `B` (Playable), `C` (Rough) or `D` (Experimental). Kept up to date by port discovery. Ranks ways to play nobody has voted on yet; votes always count first |
 | `homepage` | no | Project page |
 | `art` | no | Ports: a picture in the port's own repository (path inside `source.github`, e.g. `icons/512.png`; png, jpg, webp or svg), such as its app icon. Shown on its Store tile when the player's library has no cover for the game. Fetched when shown, never bundled |
 | `license` | no | SPDX id of the project's license |

@@ -1,14 +1,19 @@
 name: Port discovery
 
-# Every Monday, looks for ports (recomps, decomp ports, game-specific runtimes) that the catalog
-# does not have yet and opens one pull request with a draft entry for each, for a person to
-# check and merge. Closing that pull request without merging turns its ports down for good.
-# On pull requests that change the script it only prints what it would propose.
+# Looks for ports (recomps, decomp ports, game-specific runtimes) that the catalog does not have
+# yet, and for updates to the ones it has, and opens one pull request with the drafts for a
+# person to check and merge. Closing that pull request without merging turns its new ports down
+# for good. On pull requests that change the script it only prints what it would propose.
+#
+# When: RecompHaven's RSS feeds (new releases, newly added projects) are read every three hours,
+# and the search runs only when they changed since the last run, so a quiet day costs a few tiny
+# requests. Mondays it runs regardless, for the sources that have no feed.
 
 on:
   pull_request:
-    paths: ["scripts/discover-ports.mjs", ".github/workflows/discover-ports.yml"]
+    paths: ["scripts/discover-ports.mjs", "scripts/recomphaven-feeds.mjs", "scripts/lib/recomphaven.mjs", ".github/workflows/discover-ports.yml"]
   schedule:
+    - cron: "41 */3 * * *"
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
@@ -35,6 +40,30 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # The feeds' item ids, hashed. A cache entry under that hash means a run already saw them.
+      - name: Read RecompHaven's feeds
+        id: feeds
+        if: github.event_name != 'pull_request'
+        run: echo "hash=$(node scripts/recomphaven-feeds.mjs || date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Seen these feeds before?
+        id: seen
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: .recomphaven-feeds
+          key: recomphaven-feeds-${{ steps.feeds.outputs.hash }}
+          lookup-only: true
+      - name: Decide
+        id: go
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ "${{ steps.seen.outputs.cache-hit }}" = "true" ] && [ "${{ github.event.schedule }}" = "41 */3 * * *" ]; then
+            echo "Nothing new on RecompHaven since the last run."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Dry run
         if: github.event_name == 'pull_request'
         env:
@@ -43,7 +72,7 @@ jobs:
 
 
       - name: Ports turned down in closed pull requests
-        if: github.event_name != 'pull_request'
+        if: steps.go.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -53,19 +82,19 @@ jobs:
           wc -l turned-down.txt
 
       - name: Draft new ports
-        if: github.event_name != 'pull_request'
+        if: steps.go.outputs.run == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/discover-ports.mjs --write --ignore-file turned-down.txt --markdown report.md
 
       - name: Check drafts against their releases
-        if: github.event_name != 'pull_request'
+        if: steps.go.outputs.run == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/check-catalog.mjs
 
       - name: Open or update the pull request
-        if: github.event_name != 'pull_request'
+        if: steps.go.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -77,9 +106,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
           git add catalog/ports
-          git commit -m "Catalog: new ports found by weekly discovery"
+          git commit -m "Catalog: new and updated ports from port discovery"
           git push --force origin "$BRANCH"
-          title="New ports for the catalog"
+          title="New and updated ports for the catalog"
           number=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:$BRANCH" --jq '.[0].number')
           if [ -n "$number" ]; then
             gh api -X PATCH "repos/${{ github.repository }}/pulls/$number" -F body=@report.md > /dev/null
@@ -88,3 +117,13 @@ jobs:
             echo "Could not open a pull request; opening an issue."
             gh api "repos/${{ github.repository }}/issues" -f title="$title (branch $BRANCH)" -F body=@report.md > /dev/null
           fi
+
+      # Remember these feeds only once the run went through, so a failed run is retried.
+      - name: Remember the feeds
+        if: steps.go.outputs.run == 'true' && steps.seen.outputs.cache-hit != 'true'
+        run: echo "${{ steps.feeds.outputs.hash }}" > .recomphaven-feeds
+      - if: steps.go.outputs.run == 'true' && steps.seen.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .recomphaven-feeds
+          key: recomphaven-feeds-${{ steps.feeds.outputs.hash }}

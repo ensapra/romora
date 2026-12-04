@@ -50,7 +50,9 @@ drops you back where you left off.
   box art from libretro-thumbnails can be turned on.
 - **Controller support** out of the box, on every platform.
 - **Recomps and emulators from GitHub.** Downloaded, installed and updated from their GitHub
-  releases. Anyone can add a new one with a small manifest file (see below).
+  releases. New ports are found automatically (with [RecompHaven](https://recomphaven.com)'s
+  help, whose quality tiers also rank ways to play nobody has rated yet), and anyone can add one
+  with a small manifest file (see below).
 
 ## Tech stack
 

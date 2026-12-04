@@ -28,6 +28,22 @@ pub enum Method {
     Runtime,
 }
 
+/// RecompHaven's quality tier for a port (https://recomphaven.com), refreshed by port
+/// discovery. Ranks ports nobody has voted on yet; votes always count first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Tier {
+    /// Definitive.
+    S,
+    /// Complete.
+    A,
+    /// Playable.
+    B,
+    /// Rough.
+    C,
+    /// Experimental.
+    D,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Source {
     /// `owner/repo` on GitHub.
@@ -212,6 +228,9 @@ pub struct Manifest {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// Ports: RecompHaven's quality tier, when it lists the port.
+    #[serde(default)]
+    pub tier: Option<Tier>,
     #[serde(default)]
     pub homepage: Option<String>,
     /// Ports: a picture inside the port's own repository (`source.github`), such as its app
