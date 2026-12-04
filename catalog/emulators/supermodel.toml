@@ -1,0 +1,17 @@
+id = "supermodel"
+name = "Supermodel"
+kind = "emulator"
+description = "Sega Model 3 arcade emulator."
+homepage = "https://github.com/trzy/Supermodel"
+systems = ["arcade"]
+
+[source]
+github = "trzy/Supermodel"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux\.tar\.gz$'

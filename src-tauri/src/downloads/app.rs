@@ -31,7 +31,7 @@ pub fn job(id: &str, now: i64) -> Result<Job, Error> {
     let m = manifest(id)?;
     let kind = match m.kind {
         catalog::Kind::Emulator => Kind::Emulator,
-        catalog::Kind::Recomp => Kind::Recomp,
+        catalog::Kind::Port => Kind::Recomp,
     };
     Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string() }, now) })
 }
@@ -39,7 +39,7 @@ pub fn job(id: &str, now: i64) -> Result<Job, Error> {
 fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
     let place = match m.kind {
         catalog::Kind::Emulator => Place::Emulators,
-        catalog::Kind::Recomp => Place::Recomps,
+        catalog::Kind::Port => Place::Recomps,
     };
     let lib = app.state::<Library>();
     install_dir(&apps::app_dirs(&lib), &lib.folder(place), &m.id)

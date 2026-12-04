@@ -1,0 +1,23 @@
+id = "mhgurecomp"
+name = "MHGURecomp"
+kind = "port"
+method = "recomp"
+description = "A native PC port of Monster Hunter Generations Ultimate. Requires the game's files to play or build."
+homepage = "https://github.com/morerokk/MHGURecomp"
+license = "MIT"
+requires = "Your own copy of Monster Hunter Generations Ultimate (Switch)"
+
+[source]
+github = "morerokk/MHGURecomp"
+
+[[games]]
+platform = "switch"
+title = "Monster Hunter Generations Ultimate"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^Windows-MHGURecomp\.\d+\.\d+\.\d+\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^Linux-MHGURecomp\.\d+\.\d+\.\d+\.tar\.gz$'

@@ -35,6 +35,7 @@ fn to_game(lib: &Library, rom: &Rom) -> Game {
         has_cover: rom.path_cover_small.as_deref().is_some_and(|p| !p.is_empty()),
         downloaded: lib.rom_local_path(rom).is_file(),
         deletable: true,
+        last_played: rom.rom_user.as_ref().and_then(|u| u.last_played.as_deref()).and_then(romm::parse_time),
     }
 }
 

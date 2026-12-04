@@ -1,0 +1,32 @@
+id = "rush2recompiled"
+name = "Rush 2 Recompiled"
+kind = "port"
+method = "recomp"
+description = "A recompilation of the N64 Classic: Rush 2"
+homepage = "https://github.com/bryantmh/rush2recompiled"
+requires = "Your own copy of Rush 2: Extreme Racing USA (N64)"
+
+[source]
+github = "bryantmh/rush2recompiled"
+
+[[games]]
+platform = "n64"
+title = "Rush 2: Extreme Racing USA"
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'
+
+# Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
+# to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
+[setup]
+format = "json"
+
+[setup.config]
+linux-x86_64 = "{home}/.config/Rush2Recompiled/graphics.json"
+
+[setup.window.fullscreen]
+wm_option = "Fullscreen"
+
+[setup.window.windowed]
+wm_option = "Windowed"

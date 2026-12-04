@@ -1,0 +1,20 @@
+id = "takedawn"
+name = "Takedawn"
+kind = "port"
+method = "recomp"
+description = "Unofficial native PC/handheld port of Burnout 3: Takedown (static recompilation). Bring your own disc."
+homepage = "https://github.com/xenophobentx/takedawn"
+license = "MIT"
+requires = "Your own copy of Burnout 3: Takedown (Xbox)"
+
+[source]
+github = "xenophobentx/takedawn"
+
+[[games]]
+platform = "xbox"
+title = "Burnout 3: Takedown"
+
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

@@ -155,7 +155,7 @@
       {:else}
         {#each groups as g (g.kind)}
           <section>
-            <h3>
+            <h3 class="section-title">
               <span>{g.label} <span class="count">{g.list.length}</span></span>
               {#if g.list.length > LIMIT[g.kind]}
                 <button type="button" class="all" onclick={() => onShowAll(g.kind, typed)}>Show all</button>
@@ -292,18 +292,10 @@
     margin-top: 6px;
   }
   h3 {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
     margin: 6px 10px 4px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
   }
   .count {
-    color: var(--faint);
     margin-left: 4px;
   }
   .all {

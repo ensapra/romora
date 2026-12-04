@@ -1,0 +1,23 @@
+id = "xerenge"
+name = "Xerenge"
+kind = "port"
+method = "recomp"
+description = "Burnout Revenge recompilation based on RexGlue + standalone Plume render"
+homepage = "https://github.com/shipa-2/Xerenge"
+license = "GPL-3.0"
+requires = "Your own copy of Burnout Revenge (Xbox 360)"
+
+[source]
+github = "shipa-2/Xerenge"
+
+[[games]]
+platform = "xbox360"
+title = "Burnout Revenge"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win-amd64\.exe$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

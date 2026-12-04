@@ -1,0 +1,22 @@
+id = "sm64coopdx"
+name = "sm64coopdx"
+kind = "port"
+method = "decomp"
+description = "An official continuation of https://github.com/djoslin0/sm64ex-coop on sm64coopdx for the enhancements and progress it already has."
+homepage = "https://github.com/coop-deluxe/sm64coopdx"
+requires = "Your own copy of Super Mario 64 (N64)"
+
+[source]
+github = "coop-deluxe/sm64coopdx"
+
+[[games]]
+platform = "n64"
+title = "Super Mario 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '_Windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_Linux\.zip$'

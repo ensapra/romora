@@ -27,84 +27,76 @@
   }
 </script>
 
-{#if error}
-  <section class="ra">
-    <h3>Achievements</h3>
-    <p class="muted small">Could not load achievements: {error}</p>
-  </section>
-{:else if ra?.status === "not_found"}
-  <section class="ra">
-    <h3>Achievements</h3>
-    <p class="muted small">No RetroAchievements set matches this game.</p>
-  </section>
-{:else if progress}
-  <section class="ra">
-    <header>
-      <h3>Achievements</h3>
-      {#if progress.award}<span class="award">{awards[progress.award] ?? progress.award}</span>{/if}
-    </header>
-    {#if progress.total === 0}
-      <p class="muted small">This game has no achievements yet.</p>
-    {:else}
-      <div class="summary">
-        <strong>{progress.earned} / {progress.total}</strong>
-        <span class="muted">{progress.points_earned} / {progress.points} points</span>
-      </div>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={progress.total} aria-valuenow={progress.earned}>
-        <span style="width: {(progress.earned / progress.total) * 100}%"></span>
-      </div>
+{#if error || ra?.status === "not_found" || progress}
+  <section class="ra" aria-label="Achievements">
+    <h3 class="section-title">
+      Achievements
+      {#if progress?.award}<span class="award">{awards[progress.award] ?? progress.award}</span>{/if}
+    </h3>
+    <div class="card">
+      {#if error}
+        <p class="muted small">Could not load achievements: {error}</p>
+      {:else if !progress}
+        <p class="muted small">No RetroAchievements set matches this game.</p>
+      {:else}
+        {#if progress.total === 0}
+          <p class="muted small">This game has no achievements yet.</p>
+        {:else}
+          <div class="summary">
+            <strong>{progress.earned} / {progress.total}</strong>
+            <span class="muted">{progress.points_earned} / {progress.points} points</span>
+          </div>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={progress.total} aria-valuenow={progress.earned}>
+            <span style="width: {(progress.earned / progress.total) * 100}%"></span>
+          </div>
 
-      {#if !all && recent.length}
-        <ul class="list">
-          {#each recent as a (a.id)}
-            <li>
-              <img src={a.badge} alt="" loading="lazy" />
-              <div><strong>{a.title}</strong><span class="muted">{day(a.unlocked)}{a.hardcore ? " · Hardcore" : ""}</span></div>
-            </li>
-          {/each}
-        </ul>
-      {:else if all}
-        <ul class="list">
-          {#each progress.achievements as a (a.id)}
-            <li class:locked={!a.unlocked}>
-              <img src={a.badge} alt="" loading="lazy" />
-              <div>
-                <strong>{a.title}</strong>
-                <span class="muted">{a.description}</span>
-              </div>
-              <span class="points muted">{a.points}</span>
-            </li>
-          {/each}
-        </ul>
+          {#if !all && recent.length}
+            <ul class="list">
+              {#each recent as a (a.id)}
+                <li>
+                  <img src={a.badge} alt="" loading="lazy" />
+                  <div><strong>{a.title}</strong><span class="muted">{day(a.unlocked)}{a.hardcore ? " · Hardcore" : ""}</span></div>
+                </li>
+              {/each}
+            </ul>
+          {:else if all}
+            <ul class="list">
+              {#each progress.achievements as a (a.id)}
+                <li class:locked={!a.unlocked}>
+                  <img src={a.badge} alt="" loading="lazy" />
+                  <div>
+                    <strong>{a.title}</strong>
+                    <span class="muted">{a.description}</span>
+                  </div>
+                  <span class="points muted">{a.points}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/if}
+        <div class="links">
+          {#if progress.total > 0}
+            <button class="more" onclick={() => (all = !all)}>{all ? "Show recent" : `Show all ${progress.total}`}</button>
+          {/if}
+          <button class="more" onclick={() => openUrl(progress.url)}>Open on RetroAchievements</button>
+          {#if ra?.status === "found" && ra.matched_by === "title"}<span class="muted small">Matched by title</span>{/if}
+        </div>
       {/if}
-    {/if}
-    <div class="links">
-      {#if progress.total > 0}
-        <button class="more" onclick={() => (all = !all)}>{all ? "Show recent" : `Show all ${progress.total}`}</button>
-      {/if}
-      <button class="more" onclick={() => openUrl(progress.url)}>Open on RetroAchievements</button>
-      {#if ra?.status === "found" && ra.matched_by === "title"}<span class="muted small">Matched by title</span>{/if}
     </div>
   </section>
 {/if}
 
 <style>
-  .ra {
+  h3 {
+    margin: 0 0 8px;
+  }
+  .card {
     display: flex;
     flex-direction: column;
     gap: 10px;
     background: var(--surface-2);
     border-radius: 12px;
     padding: 14px;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  h3 {
-    margin: 0;
-    font-size: 0.95rem;
   }
   .award {
     padding: 2px 8px;
@@ -113,6 +105,8 @@
     color: var(--accent-ink);
     font-size: 0.72rem;
     font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
   }
   .summary {
     display: flex;

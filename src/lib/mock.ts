@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { Game, Installed, SetupState, StoreItem } from "./api";
+import type { Game, Installed, SetupState, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 
 type Listener = (payload: any) => void;
@@ -85,6 +85,10 @@ function cover(i: number): Promise<string> {
   return covers.get(i)!;
 }
 
+const DAY = 86_400;
+/** Days since each sample game was last played; null = never. */
+const playedDaysAgo = [5, 4, 20, null, 9, 3, 1, 30, 40, 12, 25, 45];
+
 const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   id: `romm:${i + 1}`,
   name,
@@ -95,10 +99,12 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   has_cover: true,
   downloaded: [0, 1, 4, 5, 6, 9].includes(i),
   deletable: true,
+  last_played: playedDaysAgo[i] == null ? null : Math.floor(Date.now() / 1000 - playedDaysAgo[i]! * DAY),
 }));
 
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
+let windowMode: WindowMode = "fullscreen";
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 7_200, size: 32_768 },
@@ -154,18 +160,18 @@ queue.seed({
 });
 
 const storeItems: StoreItem[] = [
-  { id: "zelda64recomp", name: "Zelda 64: Recompiled", kind: "recomp", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
-  { id: "shipwright", name: "Ship of Harkinian", kind: "recomp", aliases: ["SoH"], description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
-  { id: "starship", name: "Starship", kind: "recomp", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
-  { id: "banjorecomp", name: "Banjo: Recompiled", kind: "recomp", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
-  { id: "unleashedrecomp", name: "Unleashed Recompiled", kind: "recomp", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
-  { id: "duckstation", name: "DuckStation", kind: "emulator", description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [] },
-  { id: "pcsx2", name: "PCSX2", kind: "emulator", description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [] },
-  { id: "mgba", name: "mGBA", kind: "emulator", description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
-  { id: "melonds", name: "melonDS", kind: "emulator", description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [] },
-  { id: "ppsspp", name: "PPSSPP", kind: "emulator", description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [] },
-  { id: "cemu", name: "Cemu", kind: "emulator", description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [] },
-  { id: "ares", name: "ares", kind: "emulator", description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
+  { id: "zelda64recomp", method: "recomp", requires: null, name: "Zelda 64: Recompiled", kind: "port", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
+  { id: "shipwright", method: "decomp", requires: null, aliases: ["SoH"], name: "Ship of Harkinian", kind: "port", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
+  { id: "starship", method: "decomp", requires: null, name: "Starship", kind: "port", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
+  { id: "banjorecomp", method: "recomp", requires: null, name: "Banjo: Recompiled", kind: "port", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
+  { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
+  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [] },
+  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [] },
+  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
+  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [] },
+  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [] },
+  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [] },
+  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
 ];
 
 let picks = 0;
@@ -199,6 +205,7 @@ function playOptions(platform: string, title: string) {
       id: i.id,
       name: i.name,
       kind: i.kind,
+      method: i.method,
       score: sampleScores[i.id] ?? { average: 0, votes: 0 },
       recommended: n === 0,
       favourite: favourites.has(i.id),
@@ -222,7 +229,7 @@ function folderList() {
     saves: 1_200_000,
     bios: 2_400_000,
     emulators: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "emulator").length * 61_000_000,
-    recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "recomp").length * 61_000_000,
+    recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "port").length * 61_000_000,
   };
   return Object.entries(folders).map(([place, path]) => ({
     place,
@@ -352,14 +359,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return null as T;
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
-      const played = [0, 754, 95, 0, 1312, 48, 0, 2210, 12, 0, 380, 64][i];
+      const played = [520, 754, 95, 0, 1312, 48, 610, 2210, 12, 35, 380, 64][i];
       const day = 86_400_000;
       return {
         summary: summaries[i],
         rating: [9.4, 8.9, 8.5, 8.1, 9.5, 8.7, 9.2, 8.3, 8.6, 8.8, 9.3, 9.0][i],
         genres: details[i][0],
         release_year: details[i][1],
-        last_played: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
+        last_played: games[i].last_played ? new Date(games[i].last_played! * 1000).toISOString() : null,
         minutes_played: played,
         latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
         latest_save_name: played ? `${games[i].name}.${games[i].platform === "gba" ? "sav" : "srm"}` : null,
@@ -389,6 +396,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return folderArtwork as T;
     case "set_folder_artwork":
       folderArtwork = args.on;
+      return undefined as T;
+    case "window_mode":
+      return windowMode as T;
+    case "set_window_mode":
+      windowMode = args.mode;
       return undefined as T;
     case "list_save_backups":
       return backups as T;
@@ -445,7 +457,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "install_app": {
       const item = storeItems.find((i) => i.id === args.id)!;
       queue.add(
-        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind, steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
+        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
         9_000_000,
       );
       return undefined as T;

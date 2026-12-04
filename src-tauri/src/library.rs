@@ -400,10 +400,19 @@ pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
 /// show and play without a connection; the server is then asked in the background and
 /// `games-changed` tells the app when the list changed. Pass `refresh` to wait for the server.
 #[tauri::command]
-pub async fn list_games(app: AppHandle, lib: State<'_, Library>, refresh: bool) -> Result<Vec<Game>, String> {
+pub async fn list_games(
+    app: AppHandle,
+    lib: State<'_, Library>,
+    launcher: State<'_, crate::launcher::Launcher>,
+    refresh: bool,
+) -> Result<Vec<Game>, String> {
     let Some(source) = lib.source() else { return Ok(Vec::new()) };
     let from_saved = matches!(source, Source::Romm(_)) && !refresh && !lib.has_roms() && lib.saved_roms().is_some();
-    let games = source.games(&lib, refresh).await?;
+    let mut games = source.games(&lib, refresh).await?;
+    // Play on this device counts too: local folders, offline play, or RomM not told yet.
+    for g in &mut games {
+        g.last_played = g.last_played.max(launcher.records.get(&g.id).last_played);
+    }
     if from_saved {
         tauri::async_runtime::spawn(async move {
             let lib = app.state::<Library>();
@@ -533,6 +542,17 @@ pub fn folder_artwork(lib: State<'_, Library>) -> bool {
 #[tauri::command]
 pub fn set_folder_artwork(lib: State<'_, Library>, on: bool) -> Result<(), String> {
     lib.update_config(|c| c.settings.folder_artwork = on)
+}
+
+/// How games open on a computer: fullscreen, borderless or windowed.
+#[tauri::command]
+pub fn window_mode(lib: State<'_, Library>) -> crate::settings::WindowMode {
+    lib.settings().window_mode
+}
+
+#[tauri::command]
+pub fn set_window_mode(lib: State<'_, Library>, mode: crate::settings::WindowMode) -> Result<(), String> {
+    lib.update_config(|c| c.settings.window_mode = mode)
 }
 
 #[derive(Serialize)]
