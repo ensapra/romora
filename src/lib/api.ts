@@ -282,6 +282,13 @@ export function onProgress(cb: (p: Progress) => void): () => void {
   return () => void un.then((f) => f());
 }
 
+/** The RomM game list changed after the app showed the one saved last time. */
+export function onGamesChanged(cb: () => void): () => void {
+  if (!inApp) return () => {};
+  const un = listen("games-changed", () => cb());
+  return () => void un.then((f) => f());
+}
+
 export function onMoveProgress(cb: (p: MoveProgress) => void): () => void {
   if (!inApp) return mock.on("move-progress", cb);
   const un = listen<MoveProgress>("move-progress", (e) => cb(e.payload));

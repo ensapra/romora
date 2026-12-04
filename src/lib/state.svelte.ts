@@ -1,5 +1,5 @@
 // App-wide state shared by the tabs: the game list, downloads in flight and installed apps.
-import { api, onFinished, onGameStatus, onProgress, type Game, type GameStatus, type Installed, type MissingBios } from "./api";
+import { api, onFinished, onGameStatus, onGamesChanged, onProgress, type Game, type GameStatus, type Installed, type MissingBios } from "./api";
 
 export const lib = $state({
   games: [] as Game[],
@@ -267,6 +267,7 @@ export function listen() {
     lib.progress[p.id] = p.total > 0 ? p.received / p.total : 0;
   });
   onGameStatus(onStatus);
+  onGamesChanged(() => void loadGames());
   api.runningGame().then((id) => {
     if (id && !lib.playing) lib.playing = { id, stage: "running", with: null, message: null, minutes: null };
   }).catch(() => {});
