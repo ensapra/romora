@@ -14,6 +14,7 @@ Asked for, not started yet.
 - [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
 - [ ] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
+- [ ] Android handhelds: the on-screen keyboard covers the text field being typed in (seen on the Welcome screen). Scroll the focused field above the keyboard, or resize the page for it
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
 
 ## In progress
@@ -73,6 +74,7 @@ Planned, not started.
 
 ## Done
 
+- [x] Android launcher icon uses the Romora logo (adaptive, with themed-icon monochrome layer)
 - [x] Welcome in steps: games (RomM or folder), saves, BIOS, emulators and ports folders
 - [x] RomM sign-in, address check, token refresh
 - [x] Local games folder in RomM's layout, multi-file games, tag-free names; folder only ever read
