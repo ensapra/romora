@@ -90,6 +90,12 @@ impl Records {
         self.games.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned().unwrap_or_default()
     }
 
+    /// Every game with a way to play picked, and that pick.
+    pub fn choices(&self) -> Vec<(String, String)> {
+        let games = self.games.lock().unwrap_or_else(|e| e.into_inner());
+        games.iter().filter_map(|(id, r)| Some((id.clone(), r.choice.clone()?))).collect()
+    }
+
     /// Changes one game's record and saves the file.
     pub fn update<T>(&self, id: &str, f: impl FnOnce(&mut Record) -> T) -> Result<T, String> {
         let mut games = self.games.lock().unwrap_or_else(|e| e.into_inner());

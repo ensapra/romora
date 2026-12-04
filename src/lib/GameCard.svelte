@@ -13,8 +13,11 @@
     onToggle,
     onDelete,
     onInfo,
+    tag = null,
   }: {
     game: Game;
+    /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
+    tag?: "Port" | "Emu" | null;
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
@@ -164,6 +167,8 @@
       {/if}
     {:else}
       {@render picture()}
+      <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
+      {#if tag}<span class="tag" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
     {/if}
 
     {#if downloading}
@@ -358,6 +363,25 @@
     color: #eceef2;
     font-size: 0.72rem;
     font-weight: 600;
+  }
+  /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
+  .tag {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(14, 16, 21, 0.72);
+    backdrop-filter: blur(8px);
+    color: #eceef2;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .tag.port {
+    color: var(--accent);
   }
   .label {
     white-space: nowrap;

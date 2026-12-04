@@ -14,6 +14,7 @@ mod library;
 mod migrate;
 mod options;
 mod platforms;
+mod port_art;
 mod romm;
 #[cfg(test)]
 mod romm_live;
@@ -140,6 +141,8 @@ pub fn run() {
             launcher::prepare_game,
             launcher::game_choice,
             launcher::set_game_choice,
+            launcher::game_setups,
+            port_art::port_art,
             launcher::running_game,
             launcher::open_bios_folder,
             launcher::setup_game,

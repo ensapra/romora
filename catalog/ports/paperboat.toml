@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Paper Mario 64 port based on the Paper Mario DX decompilation"
 homepage = "https://github.com/HarbourMasters/PaperBoat"
+art = "ios/Icon.png"
 license = "CC0-1.0"
 requires = "Your own copy of Paper Mario (N64)"
 

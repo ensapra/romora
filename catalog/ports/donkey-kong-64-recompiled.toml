@@ -3,6 +3,7 @@ name = "Donkey Kong 64: Recompiled"
 kind = "port"
 method = "recomp"
 homepage = "https://github.com/Rainchus/Donkey-Kong-64-Recompiled"
+art = "icons/app.png"
 license = "GPL-3.0"
 requires = "Your own copy of Donkey Kong 64 (N64)"
 

@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Starfox 64 for PC (Windows/Linux/MacOS)"
 homepage = "https://github.com/sonicdcer/Starfox64Recomp"
+art = "icons/512.png"
 license = "GPL-3.0"
 requires = "Your own copy of Star Fox 64 (N64)"
 

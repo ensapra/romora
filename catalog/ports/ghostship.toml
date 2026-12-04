@@ -3,6 +3,7 @@ name = "Ghostship"
 kind = "port"
 method = "decomp"
 homepage = "https://github.com/HarbourMasters/Ghostship"
+art = "ios/Icon.png"
 license = "MIT"
 requires = "Your own copy of Super Mario 64 (N64)"
 

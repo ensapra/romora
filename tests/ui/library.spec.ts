@@ -48,6 +48,9 @@ test("a game set up with its way to play starts with one click", async ({ librar
   await expect(picker.getByRole("radio", { name: /ares/ })).toHaveAttribute("aria-checked", "true");
   await picker.getByRole("button", { name: "Download game + ares" }).click();
   await expect(art(page, "Neon Rally 64")).toBeVisible({ timeout: 25_000 });
+  // Its cover says how it plays once both are here.
+  const card = page.locator("main .card").filter({ hasText: "Neon Rally 64" });
+  await expect(card.getByText("Emu", { exact: true })).toBeVisible();
   await art(page, "Neon Rally 64").click();
   await expect(page.getByRole("status")).toContainText("Neon Rally 64");
   await expect(page.getByRole("status")).toContainText("with ares", { timeout: 5_000 });

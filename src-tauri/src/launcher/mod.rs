@@ -13,6 +13,7 @@ mod process;
 pub mod records;
 mod spec;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
@@ -165,6 +166,33 @@ pub async fn prepare_game(app: AppHandle, id: String, option: Option<String>) ->
 #[tauri::command]
 pub fn game_choice(launcher: State<'_, Launcher>, id: String) -> Option<String> {
     launcher.records.get(&id).choice
+}
+
+/// How a game is set up to play: the picked port or emulator, its kind, and whether it is
+/// on this device yet.
+#[derive(Debug, Serialize)]
+pub struct GameSetup {
+    pub option: String,
+    pub kind: Kind,
+    pub installed: bool,
+}
+
+/// Every game's way to play, for the "Port" or "Emu" tag on its card.
+#[tauri::command]
+pub async fn game_setups(app: AppHandle) -> BTreeMap<String, GameSetup> {
+    let catalog = catalog::bundled();
+    let installed: Vec<String> = crate::apps::installed_apps(app.clone()).unwrap_or_default().into_iter().map(|i| i.id).collect();
+    app.state::<Launcher>()
+        .records
+        .choices()
+        .into_iter()
+        .filter_map(|(game, option)| {
+            let m = catalog.iter().find(|m| m.id == option)?;
+            // Android emulators are separate apps the player installs, so there is nothing to wait for.
+            let installed = cfg!(target_os = "android") || installed.contains(&option);
+            Some((game, GameSetup { kind: m.kind, installed, option }))
+        })
+        .collect()
 }
 
 /// Sets the way to play a game without downloading anything.

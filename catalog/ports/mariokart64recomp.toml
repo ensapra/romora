@@ -6,6 +6,7 @@ requires = "Your own US N64 ROM (.z64)"
 aliases = ["MK64 Recomp"]
 description = "Mario Kart 64 as a native PC game, built by static recompilation."
 homepage = "https://github.com/sonicdcer/MarioKart64Recomp"
+art = "icons/512.png"
 
 [source]
 github = "sonicdcer/MarioKart64Recomp"

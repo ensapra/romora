@@ -8,6 +8,7 @@ import {
   onProgress,
   type DownloadJob,
   type Game,
+  type GameSetup,
   type GameStatus,
   type Installed,
   type MissingBios,
@@ -37,6 +38,8 @@ export const lib = $state({
   biosHelp: null as { gameId: string; game: string; missing: MissingBios } | null,
   /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
   installs: {} as Record<string, Install>,
+  /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
+  setups: {} as Record<string, GameSetup>,
 });
 
 export type Install = {
@@ -72,7 +75,7 @@ export type Stage = {
 export function installStage(id: string): Stage | null {
   const i = lib.installs[id];
   const rom = lib.progress[id];
-  if (!i) return rom === undefined ? null : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
+  if (!i) return rom === undefined ? queuedApp(id) : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
   const red = i.romDone ? 1 : (rom ?? 0);
   if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
   const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
@@ -82,6 +85,27 @@ export function installStage(id: string): Stage | null {
   if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
   if (i.problem) return { step: 2, label: "BIOS needed", red, green, blue: i.setup, pct: null, problem: true };
   return { step: 2, label: "Setting up", red, green, blue: i.setup, pct: null };
+}
+
+/**
+ * A game whose port or emulator is still downloading, unpacking or installing without an install
+ * started on this screen: picked in its info panel and then played, or still in the queue after a
+ * restart. Its card stays filling until the program is ready, never full colour before.
+ */
+function queuedApp(id: string): Stage | null {
+  const s = lib.setups[id];
+  const app = s && !s.installed ? lib.progress[`app:${s.option}`] : undefined;
+  // A game not on this device stays greyed out: getting its ROM is a download of its own.
+  if (app === undefined || !lib.games.find((g) => g.id === id)?.downloaded) return null;
+  return { step: 1, label: `Getting the ${s.kind === "emulator" ? "emulator" : "port"}`, red: 1, green: app, blue: 0, pct: app };
+}
+
+/** The queue entry a game's card pauses and resumes: the game's own, or, while only its port
+ * or emulator is still coming, that program's. */
+export function cardJob(id: string): string {
+  if (lib.installs[id] || lib.progress[id] !== undefined) return id;
+  const s = lib.setups[id];
+  return s && lib.progress[`app:${s.option}`] !== undefined ? `app:${s.option}` : id;
 }
 
 /** Runs the last step once the game and its program are both here: gets BIOS files and writes
@@ -151,8 +175,15 @@ export async function loadGames(refresh = false) {
   }
 }
 
+/** Installed apps, and with them which games are set up to play with what. */
 export async function loadApps() {
-  lib.apps = await api.installedApps().catch(() => []);
+  const [apps] = await Promise.all([api.installedApps().catch(() => []), loadSetups()]);
+  lib.apps = apps;
+}
+
+/** Re-reads each game's way to play, e.g. after one is picked. */
+export async function loadSetups() {
+  lib.setups = await api.gameSetups().catch(() => lib.setups);
 }
 
 function patch(id: string, change: Partial<Game>) {
@@ -172,6 +203,10 @@ export function activeCount(): number {
 }
 
 function setJobs(jobs: DownloadJob[]) {
+  // A port or emulator newly in the queue may be for a game picked elsewhere (its info panel,
+  // or Play choosing one), so learn which game it is for and fill that game's card.
+  const known = new Set(lib.jobs.map((j) => j.id));
+  if (jobs.some((j) => j.id.startsWith("app:") && unfinished(j) && !known.has(j.id))) void loadSetups();
   lib.jobs = jobs;
   const progress: Record<string, number> = {};
   for (const j of jobs) if (unfinished(j)) progress[j.id] = j.total > 0 ? j.received / j.total : 0;
@@ -217,6 +252,7 @@ export async function prepareGame(g: Game, option: string | null, optionName: st
   if (g.downloaded && !needApp) advance(g.id);
   try {
     await api.prepareGame(g.id, option);
+    void loadSetups();
   } catch (e) {
     delete lib.progress[g.id];
     delete lib.installs[g.id];
@@ -252,6 +288,8 @@ function onStatus(s: GameStatus) {
     lib.playing = null;
   } else if (s.stage === "finished") {
     lib.playing = null;
+    // Playing records the way it was played when none was picked yet.
+    void loadSetups();
     if (s.message) lib.notice = s.message;
   } else if (s.stage === "running" && s.message) {
     lib.notice = s.message;

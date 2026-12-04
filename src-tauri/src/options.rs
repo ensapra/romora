@@ -80,7 +80,7 @@ pub struct PlayOption {
     pub my_vote: Vote,
 }
 
-fn same_title(a: &str, b: &str) -> bool {
+pub fn same_title(a: &str, b: &str) -> bool {
     let norm = |s: &str| {
         s.chars()
             .filter(|c| c.is_alphanumeric())
