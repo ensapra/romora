@@ -122,18 +122,35 @@ struct TokenResponse {
     expires: i64,
 }
 
-async fn token_request(url: &str, form: &[(&str, &str)]) -> Result<TokenResponse, String> {
+/// Why RomM gave no token. Callers decide on the kind, never on the wording.
+#[derive(Debug, PartialEq)]
+enum TokenError {
+    WrongPassword,
+    /// Anything else: unreachable, forbidden, a scope the server doesn't know.
+    Other(String),
+}
+
+impl From<TokenError> for String {
+    fn from(e: TokenError) -> Self {
+        match e {
+            TokenError::WrongPassword => "Wrong username or password".into(),
+            TokenError::Other(msg) => msg,
+        }
+    }
+}
+
+async fn token_request(url: &str, form: &[(&str, &str)]) -> Result<TokenResponse, TokenError> {
     let r = http()
         .post(format!("{url}/api/token"))
         .form(form)
         .send()
         .await
-        .map_err(|e| short_error(&e))?;
+        .map_err(|e| TokenError::Other(short_error(&e)))?;
     match r.status() {
-        s if s.is_success() => r.json().await.map_err(|e| e.to_string()),
-        StatusCode::UNAUTHORIZED => Err("Wrong username or password".into()),
-        StatusCode::FORBIDDEN => Err("This account is disabled or lacks permission to browse games".into()),
-        s => Err(format!("RomM refused the sign-in ({s})")),
+        s if s.is_success() => r.json().await.map_err(|e| TokenError::Other(e.to_string())),
+        StatusCode::UNAUTHORIZED => Err(TokenError::WrongPassword),
+        StatusCode::FORBIDDEN => Err(TokenError::Other("This account is disabled or lacks permission to browse games".into())),
+        s => Err(TokenError::Other(format!("RomM refused the sign-in ({s})"))),
     }
 }
 
@@ -141,7 +158,9 @@ pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth
     let form = |scope: &'static str| [("grant_type", "password"), ("username", username), ("password", password), ("scope", scope)];
     let t = match token_request(url, &form(SCOPES_WITH_HISTORY)).await {
         Ok(t) => t,
-        Err(e) if e.starts_with("Wrong username") => return Err(e),
+        // A wrong password stays wrong; anything else may be an older RomM without the
+        // play history scope, so try again without it.
+        Err(TokenError::WrongPassword) => return Err(TokenError::WrongPassword.into()),
         Err(_) => token_request(url, &form(SCOPES)).await?,
     };
     Ok(RommAuth {
