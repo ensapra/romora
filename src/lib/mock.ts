@@ -405,7 +405,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "install_app": {
       const item = storeItems.find((i) => i.id === args.id)!;
       queue.add(
-        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind, steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
+        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
         9_000_000,
       );
       return undefined as T;
