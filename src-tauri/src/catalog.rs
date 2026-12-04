@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::settings::PerWindowMode;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -49,6 +51,11 @@ pub struct Build {
     /// Emulators get `["{rom}"]` when left out; recomps get none.
     #[serde(default)]
     pub args: Option<Vec<String>>,
+    /// Desktop: arguments put before `args` for the player's window mode (`[builds.window]`
+    /// with `fullscreen`, `borderless`, `windowed`). Borderless uses fullscreen's when left
+    /// out; modes left out add nothing.
+    #[serde(default)]
+    pub window: PerWindowMode<Vec<String>>,
     /// Copy the player's ROM into the install folder before launch (recomps that look for
     /// it next to their executable).
     #[serde(default)]
@@ -106,6 +113,10 @@ pub struct Setup {
     /// Written only when missing, so the player's own changes stay.
     #[serde(default)]
     pub defaults: toml::Table,
+    /// Written before every game for the player's window mode (`[setup.window.fullscreen]`,
+    /// `borderless`, `windowed`), like `always`. Borderless uses fullscreen's when left out.
+    #[serde(default)]
+    pub window: PerWindowMode<toml::Table>,
     /// RetroAchievements sign-in, written while the player is signed in.
     #[serde(default)]
     pub achievements: Option<AchievementsSetup>,

@@ -33,6 +33,20 @@ test("button icons setting", async ({ library: page }) => {
   await expect(layouts.getByRole("radio", { name: "PlayStation" })).toHaveAttribute("aria-checked", "true");
 });
 
+test("game window setting, on computers only @phone", async ({ library: page }, info) => {
+  await openSettings(page, "Library and saves");
+  const modes = page.getByRole("radiogroup", { name: "Game window" });
+  if (info.project.name === "phone") {
+    // Android hands games to other apps, which decide for themselves.
+    await expect(modes).toHaveCount(0);
+    return;
+  }
+  await expect(modes.getByRole("radio", { name: "Fullscreen" })).toHaveAttribute("aria-checked", "true");
+  await modes.getByRole("radio", { name: "Windowed" }).click();
+  await expect(modes.getByRole("radio", { name: "Windowed" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Games open in a normal window.")).toBeVisible();
+});
+
 test("moving the games folder asks first, shows progress and lists files kept back", async ({ library: page }) => {
   await openSettings(page, "Library and saves");
   const games = page.locator(".folder").filter({ hasText: "Games" }).first();

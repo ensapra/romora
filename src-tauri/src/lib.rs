@@ -101,6 +101,8 @@ pub fn run() {
             library::cached_game_details,
             library::folder_artwork,
             library::set_folder_artwork,
+            library::window_mode,
+            library::set_window_mode,
             library::list_saves,
             saves::sync_game_saves,
             saves::sync_all_saves,

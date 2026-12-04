@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { Game, Installed, SetupState, StoreItem } from "./api";
+import type { Game, Installed, SetupState, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 
 type Listener = (payload: any) => void;
@@ -81,6 +81,7 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
 
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
+let windowMode: WindowMode = "fullscreen";
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pixel Harbor", file_name: "Pixel Harbor.srm", origin: "device", created: now - 7_200, size: 32_768 },
@@ -354,6 +355,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return folderArtwork as T;
     case "set_folder_artwork":
       folderArtwork = args.on;
+      return undefined as T;
+    case "window_mode":
+      return windowMode as T;
+    case "set_window_mode":
+      windowMode = args.mode;
       return undefined as T;
     case "list_save_backups":
       return backups as T;

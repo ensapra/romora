@@ -12,7 +12,9 @@ github = "xenia-canary/xenia-canary-releases"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^xenia_canary_windows_?\.zip$'
+window = { fullscreen = ["--fullscreen=true"], windowed = ["--fullscreen=false"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^xenia_canary_linux\.tar_?\.xz$'
+window = { fullscreen = ["--fullscreen=true"], windowed = ["--fullscreen=false"] }

@@ -26,6 +26,8 @@ use crate::library::{GameFile, Library};
 use crate::{autosetup, options, romm, saves, scores};
 
 pub use records::Records;
+#[cfg(test)]
+pub use spec::arg_templates;
 
 /// A game being played right now. One at a time.
 struct Running {
@@ -227,7 +229,8 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
     }
 
     let values = spec::Placeholders { rom: game.path.clone(), saves: game.save_dir.clone(), install: install_dir.clone(), rom_uri: None };
-    let args = spec::args(&build, m.kind, &values);
+    let window = lib.settings().window_mode;
+    let args = spec::args(&build, m.kind, window, &values);
     if m.kind == Kind::Port && !args.iter().any(|a| a.contains(&*game.path.to_string_lossy())) && !build.rom_beside_executable {
         notes.push(format!("The first time, {} asks for your ROM. It is at {}", m.name, game.path.display()));
     }
@@ -258,7 +261,7 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
                 std::fs::copy(&game.path, &beside).map_err(|e| format!("Could not put the ROM next to {}: {e}", m.name))?;
             }
         }
-        let (env, args) = set_up(app, &m, &game, &program, &install_dir, &spec::arg_templates(&build, m.kind)).await?;
+        let (env, args) = set_up(app, &m, &game, &program, &install_dir, &spec::arg_templates(&build, m.kind, window)).await?;
         let cwd = program.parent().unwrap_or(&install_dir).to_path_buf();
         let cmd = spec::Command { program, args, cwd, env };
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
@@ -324,6 +327,7 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
         emulators: &emulators,
         bios_dir: &bios_dir,
         achievements: ra_login.as_ref(),
+        window: lib.settings().window_mode,
     };
     Ok((autosetup::configure(&l)?, autosetup::fill_args(&l, args)?))
 }

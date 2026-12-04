@@ -11,12 +11,12 @@ github = "mgba-emu/mgba"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^mGBA-[\d.]+-win64\.7z$'
-args = ["-f", "{rom}"]
+window = { fullscreen = ["-f"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^mGBA-[\d.]+-appimage-x64\.appimage$'
-args = ["-f", "{rom}"]
+window = { fullscreen = ["-f"] }
 
 # Battery saves go straight into the game's own save folder, which syncs with RomM.
 [setup]
@@ -29,4 +29,8 @@ linux-x86_64 = "{config_home}/mgba/config.ini"
 
 [setup.always."ports.qt"]
 savegamePath = "{saves}"
-# mGBA maps controllers by itself and is started fullscreen with -f.
+# mGBA maps controllers by itself.
+
+# mGBA remembers being fullscreen when it closes, so windowed games turn that off.
+[setup.window.windowed."ports.qt"]
+fullscreen = 0

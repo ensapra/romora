@@ -58,5 +58,15 @@ show_welcome = false
 [setup.defaults.general.updates]
 check = false
 
-[setup.defaults.display.window]
+# xemu has no window command-line option; its settings tell it, and it can also take the
+# screen exclusively for fullscreen.
+[setup.window.fullscreen.display.window]
 fullscreen_on_startup = true
+fullscreen_exclusive = true
+
+[setup.window.borderless.display.window]
+fullscreen_on_startup = true
+fullscreen_exclusive = false
+
+[setup.window.windowed.display.window]
+fullscreen_on_startup = false
