@@ -133,7 +133,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | ares: Game Boy Advance BIOS passed on the command line, fullscreen | 🟡 | unit | Needs a check on real hardware |
 | Saves straight into the game's synced save folder | ✅ | unit | DuckStation and PCSX2 memory cards, mGBA battery saves |
 | Controller mapped and a menu combo (Back + Start) to quit | ✅ | — | DuckStation, PCSX2 (first controller as a DualShock). mGBA maps controllers itself |
-| Fullscreen and no first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
+| No first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
+| Game window setting: fullscreen, borderless or windowed (computers only) | 🟡 | unit, UI | Settings > Library and saves. 13 emulators via launch options or config ([list](catalog-format.md#game-window)); Flycast, Snes9x and ports start as before. Needs a check on real hardware |
 | Set up so far | 🟡 | device | DuckStation, PCSX2, mGBA, PPSSPP (Windows, no save sync: its saves are folders), xemu (BIOS, flash and disk image; saves live on the disk image). Others start with their own defaults. Needs a check on real hardware |
 | Android: ROM handed to emulator apps as a `content://` link | 🟡 | unit (intent) | Romora's FileProvider shares only the one ROM, with read and write access, so ROMs can stay in Romora's folders. Azahar and Flycast have launch details. Needs a device check |
 

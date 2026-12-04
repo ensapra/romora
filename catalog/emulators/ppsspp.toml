@@ -11,14 +11,17 @@ github = "hrydgard/ppsspp"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^PPSSPP-v[\d.]+-Windows-x64\.zip$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^PPSSPP-v[\d.]+-anylinux-x86_64\.AppImage$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 [[builds]]
 platform = "macos"
 asset = '^PPSSPPSDL-macOS-v[\d.]+\.zip$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 # PPSSPP keeps saves as folders inside its memory stick, so they are not synced yet.
 [setup]

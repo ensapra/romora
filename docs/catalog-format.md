@@ -44,6 +44,7 @@ pins versions.
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
 | `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters). On macOS it finds the best matching `.app` and starts the program its `Info.plist` names; `executable` may name the `.app`. Disk images (`.dmg`), also inside a zip, are opened and their apps copied out |
 | `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. On computers they may also use the `[setup]` placeholders below except `{config_dir}`, e.g. `{bios.<id>}` for an emulator told where its BIOS is on the command line (ares). Emulators get `["{rom}"]` when left out, ports get none |
+| `window` | no | Computers: arguments for the player's game window setting, put before `args`. A table with `fullscreen`, `borderless` and `windowed` lists, e.g. `window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }`. `borderless` uses `fullscreen`'s when left out (most emulators' fullscreen is a borderless window already); a mode left out adds nothing. See [Game window](#game-window) |
 | `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for ports that look for it there |
 | `[builds.android]` | android only | How to hand a game to the emulator app, see below |
 
@@ -112,6 +113,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
+| `window` | no | Values for the player's game window setting, written before every game like `always`: `[setup.window.fullscreen]`, `[setup.window.borderless]`, `[setup.window.windowed]`. `borderless` uses `fullscreen`'s when left out. See [Game window](#game-window) |
 
 `always` and `defaults` are nested tables: for INI files the table name is the section
 (`[setup.always.BIOS]`, `[setup.defaults."ports.qt"]`), for TOML files the full table path
@@ -129,6 +131,33 @@ without the player opening its menus. Supporting a new emulator is only this tab
 
 Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values
 (`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
+
+### Game window
+
+On computers the player picks Fullscreen, Borderless window or Windowed in Settings (it is
+hidden on Android). Romora asks for it with the `window` arguments of each `[[builds]]` entry and
+`[setup.window]` values; an entry with neither starts the way it always does. Prefer a command-line option
+when the program has one, and add a config value only for what it would otherwise remember
+from last time (mGBA's `fullscreen`). Check options against the project's own source.
+
+| Entry | Fullscreen | Borderless | Windowed |
+| --- | --- | --- | --- |
+| ares | `--fullscreen` | `--pseudofullscreen` | nothing added (ares does not remember fullscreen) |
+| Azahar | `--fullscreen` | as fullscreen | `--windowed` |
+| Cemu | `-f` | as fullscreen | `--fullscreen=false` (Cemu remembers fullscreen otherwise) |
+| DuckStation, PCSX2 | `-fullscreen` | as fullscreen | `-nofullscreen` |
+| melonDS, Vita3K | `--fullscreen` | as fullscreen | nothing added (neither remembers fullscreen) |
+| mGBA | `-f` | as fullscreen | config `fullscreen = 0` |
+| PPSSPP | `--fullscreen` | as fullscreen | `--windowed` |
+| RPCS3 | `--fullscreen` | as fullscreen | nothing added (unless "Start games in fullscreen mode" is on in RPCS3) |
+| shadPS4 | `--fullscreen true` | as fullscreen | `--fullscreen false` |
+| xemu | config, exclusive (replaces a choice made inside xemu) | config, not exclusive | config |
+| Xenia Canary | `--fullscreen=true` | as fullscreen | `--fullscreen=false` |
+
+Not supported yet, so they start as they always do: Flycast, Snes9x (it remembers
+fullscreen in its own file, so a flag alone would stick), and the
+ports (recomps and decomp ports keep their window setting in their own JSON or TOML files
+in the player's app data folder, which Romora does not write yet).
 
 Example (DuckStation, shortened):
 

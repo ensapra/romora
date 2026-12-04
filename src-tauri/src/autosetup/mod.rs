@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::catalog::{ConfigFormat, Manifest, Setup};
+use crate::settings::WindowMode;
 
 pub use values::Values;
 
@@ -60,7 +61,10 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         }
     }
     for build in &m.builds {
-        for arg in build.args.iter().flatten() {
+        if build.platform == "android" && build.window.all().next().is_some() {
+            return Err("android builds cannot have window arguments: the emulator app decides".into());
+        }
+        for arg in build.args.iter().flatten().chain(build.window.all().flatten()) {
             // `{rom_uri}` is Android's, and Android builds have no arguments to fill.
             let bad = values::names(arg).into_iter().find(|n| !(values::is_known(n, &ids) && *n != "config_dir"));
             if let Some(bad) = bad {
@@ -93,6 +97,9 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     let mut all = Vec::new();
     strings(&setup.always, &mut all);
     strings(&setup.defaults, &mut all);
+    for t in setup.window.all() {
+        strings(t, &mut all);
+    }
     all.into_iter().try_for_each(check)?;
     if let Some(ra) = &setup.achievements {
         let mut all = Vec::new();
@@ -127,6 +134,8 @@ pub struct Launch<'a> {
     pub bios_dir: &'a Path,
     /// The player's RetroAchievements sign-in, when they have one.
     pub achievements: Option<&'a achievements::Login>,
+    /// How the player wants the game window.
+    pub window: WindowMode,
 }
 
 impl Launch<'_> {
@@ -255,6 +264,10 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             std::fs::create_dir_all(l.bios_dir).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
             let path = PathBuf::from(values.fill(template)?);
             values.set("config_dir", path.parent().unwrap_or(Path::new("")));
+            let mut extra = match setup.window.get(l.window) {
+                Some(t) => config::entries(t, &values)?,
+                None => Vec::new(),
+            };
             let signed_in = match (&setup.achievements, l.achievements) {
                 (Some(ra), Some(login)) => {
                     let portable = template.starts_with("{program_dir}");
@@ -263,7 +276,10 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
                 }
                 _ => None,
             };
-            write_settings(setup, format, &path, &values, signed_in.as_ref().map_or(&[][..], |(e, _)| e))?;
+            if let Some((entries, _)) = &signed_in {
+                extra.extend_from_slice(entries);
+            }
+            write_settings(setup, format, &path, &values, &extra)?;
             if let Some((_, Some(file))) = &signed_in {
                 achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
             }
@@ -355,6 +371,9 @@ mod tests {
         let mut m = duckstation();
         m.setup.as_mut().unwrap().portable = vec!["../x".into()];
         assert!(validate(&m).is_err());
+        let mut m = duckstation();
+        m.builds[0].platform = "android".into();
+        assert!(validate(&m).unwrap_err().contains("window"));
     }
 
     #[test]
@@ -378,6 +397,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &bios,
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
         assert!(env.is_empty());
@@ -419,6 +439,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &root.join("bios/psx"),
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
         let profile = root.join("emulators").join(".profiles").join("duckstation");
@@ -445,6 +466,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &root.join("bios/psx"),
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
         let home = root.join("emulators").join(".profiles").join("duckstation").join("home");
@@ -481,6 +503,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &root.join("bios"),
             achievements: Some(&login),
+            window: WindowMode::Fullscreen,
         };
         configure(&l).unwrap();
         let ini = std::fs::read_to_string(install.join("settings.ini")).unwrap();
@@ -534,6 +557,7 @@ mod tests {
             emulators: &root,
             bios_dir: &root.join("b"),
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         assert!(configure(&l).unwrap().is_empty());
         assert!(!root.join("s").exists());
@@ -544,7 +568,9 @@ mod tests {
     fn launch_arguments_can_point_at_a_bios() {
         let root = tmp("args");
         let m = catalog::bundled().into_iter().find(|m| m.id == "ares").unwrap();
-        let templates = m.build_for("windows-x86_64").unwrap().args.clone().unwrap();
+        let build = m.build_for("windows-x86_64").unwrap();
+        let templates = crate::launcher::arg_templates(build, m.kind, WindowMode::Fullscreen);
+        assert_eq!(templates[0], "--fullscreen");
         let program = root.join("ares/ares.exe");
         let launch = |system: &'static str, bios: PathBuf| {
             let (m, program, root) = (&m, &program, &root);
@@ -560,6 +586,7 @@ mod tests {
                     emulators: root,
                     bios_dir: &bios,
                     achievements: None,
+                    window: WindowMode::Fullscreen,
                 })
             }
         };
@@ -598,6 +625,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &bios,
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         assert!(configure(&l).unwrap().is_empty());
         // The portable folder turns on Cemu's portable mode; keys.txt goes inside it.

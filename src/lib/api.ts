@@ -51,6 +51,8 @@ export type SaveEntry = {
 };
 
 export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
+/** How games open on a computer. */
+export type WindowMode = "fullscreen" | "borderless" | "windowed";
 export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number };
 
 export type SaveConflict = {
@@ -235,6 +237,8 @@ export const api = {
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
   folderArtwork: () => call<boolean>("folder_artwork"),
   setFolderArtwork: (on: boolean) => call<void>("set_folder_artwork", { on }),
+  windowMode: () => call<WindowMode>("window_mode"),
+  setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),

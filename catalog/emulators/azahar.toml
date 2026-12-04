@@ -12,10 +12,12 @@ github = "azahar-emu/azahar"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^azahar-windows-msvc-[\d.]+\.zip$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^azahar\.AppImage$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 [[builds]]
 platform = "android"
@@ -24,6 +26,7 @@ asset = '^azahar-android-vanilla-[\d.]+\.apk$'
 [[builds]]
 platform = "macos"
 asset = '^azahar-macos-universal-[\d.]+\.zip$'
+window = { fullscreen = ["--fullscreen"], windowed = ["--windowed"] }
 
 # The app gets the ROM as a content:// link (the default data), like ES-DE hands it over.
 [builds.android]

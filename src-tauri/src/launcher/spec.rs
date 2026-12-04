@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::catalog::{AndroidLaunch, Build, Kind};
+use crate::settings::WindowMode;
 
 /// Values the `{…}` placeholders in a manifest stand for.
 #[derive(Debug, Clone)]
@@ -50,18 +51,19 @@ pub struct Intent {
     pub extras: Vec<(String, String)>,
 }
 
-/// A build's launch arguments before filling: its own, or `{rom}` for emulators and
-/// nothing for ports.
-pub fn arg_templates(build: &Build, kind: Kind) -> Vec<String> {
-    build.args.clone().unwrap_or_else(|| match kind {
+/// A build's launch arguments before filling: the ones for the window mode, then its own,
+/// or `{rom}` for emulators and nothing for ports.
+pub fn arg_templates(build: &Build, kind: Kind, window: WindowMode) -> Vec<String> {
+    let own = build.args.clone().unwrap_or_else(|| match kind {
         Kind::Emulator => vec!["{rom}".to_string()],
         Kind::Port => Vec::new(),
-    })
+    });
+    build.window.get(window).into_iter().flatten().cloned().chain(own).collect()
 }
 
 /// Arguments for a build, filled with the basic placeholders.
-pub fn args(build: &Build, kind: Kind, values: &Placeholders) -> Vec<String> {
-    arg_templates(build, kind).iter().map(|a| values.fill(a)).collect()
+pub fn args(build: &Build, kind: Kind, window: WindowMode, values: &Placeholders) -> Vec<String> {
+    arg_templates(build, kind, window).iter().map(|a| values.fill(a)).collect()
 }
 
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -205,14 +207,30 @@ mod tests {
     #[test]
     fn emulators_get_the_rom_by_default_recomps_get_nothing() {
         let build = Build::default();
-        assert_eq!(args(&build, Kind::Emulator, &values()), ["/g/n64/Zelda.z64"]);
-        assert!(args(&build, Kind::Port, &values()).is_empty());
+        assert_eq!(args(&build, Kind::Emulator, WindowMode::Fullscreen, &values()), ["/g/n64/Zelda.z64"]);
+        assert!(args(&build, Kind::Port, WindowMode::Fullscreen, &values()).is_empty());
     }
 
     #[test]
     fn fills_placeholders_in_custom_args() {
         let build = Build { args: Some(vec!["-batch".into(), "--".into(), "{rom}".into(), "--saves={saves}".into()]), ..Default::default() };
-        assert_eq!(args(&build, Kind::Emulator, &values()), ["-batch", "--", "/g/n64/Zelda.z64", "--saves=/s/n64/Zelda"]);
+        assert_eq!(args(&build, Kind::Emulator, WindowMode::Fullscreen, &values()), ["-batch", "--", "/g/n64/Zelda.z64", "--saves=/s/n64/Zelda"]);
+    }
+
+    #[test]
+    fn window_mode_arguments_come_first() {
+        let window = crate::settings::PerWindowMode {
+            fullscreen: Some(vec!["-fullscreen".to_string()]),
+            windowed: Some(vec!["-nofullscreen".to_string()]),
+            ..Default::default()
+        };
+        let build = Build { args: Some(vec!["-batch".into(), "{rom}".into()]), window, ..Default::default() };
+        let run = |mode| args(&build, Kind::Emulator, mode, &values());
+        assert_eq!(run(WindowMode::Fullscreen), ["-fullscreen", "-batch", "/g/n64/Zelda.z64"]);
+        assert_eq!(run(WindowMode::Borderless), ["-fullscreen", "-batch", "/g/n64/Zelda.z64"]);
+        assert_eq!(run(WindowMode::Windowed), ["-nofullscreen", "-batch", "/g/n64/Zelda.z64"]);
+        // Entries that cannot be asked for a window mode start as they always did.
+        assert_eq!(args(&Build::default(), Kind::Emulator, WindowMode::Windowed, &values()), ["/g/n64/Zelda.z64"]);
     }
 
     #[test]

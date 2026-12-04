@@ -11,17 +11,20 @@ github = "PCSX2/pcsx2"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^pcsx2-v[\d.]+-windows-x64-Qt\.7z$'
-args = ["-batch", "-fullscreen", "--", "{rom}"]
+args = ["-batch", "--", "{rom}"]
+window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^pcsx2-v[\d.]+-linux-appimage-x64-Qt\.AppImage$'
-args = ["-batch", "-fullscreen", "--", "{rom}"]
+args = ["-batch", "--", "{rom}"]
+window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
 
 [[builds]]
 platform = "macos"
 asset = '^pcsx2-v[\d.]+-macos-Qt\.tar\.xz$'
-args = ["-batch", "-fullscreen", "--", "{rom}"]
+args = ["-batch", "--", "{rom}"]
+window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }
 
 # A PlayStation 2 BIOS is required. PCSX2 recognises it by content, so any name works.
 [[bios]]
