@@ -1,0 +1,97 @@
+//! Downloads: one resumable, queued pipeline for games, recomps and emulators.
+//!
+//! - `fetch`: resumable HTTP into a `.part` file
+//! - `verify`, `extract`: the steps after downloading
+//! - `job`, `queue`: the saved list of jobs and which run next
+//! - `recipe`, `game`, `app`: what each kind of job fetches and how it is installed
+//! - `manager`: runs it all and talks to the UI
+
+mod app;
+mod error;
+mod extract;
+mod fetch;
+mod game;
+mod job;
+mod manager;
+mod queue;
+mod recipe;
+mod speed;
+mod stop;
+mod verify;
+
+pub use job::View;
+pub use manager::Downloads;
+
+use tauri::{AppHandle, Manager, State};
+
+use crate::library::Library;
+
+/// Queues RomM game `id` (`romm:<n>`) and returns its job id. Rust callers then `wait` on it.
+pub fn queue_game(app: &AppHandle, id: &str) -> Result<String, String> {
+    let rom = app.state::<Library>().rom(id)?;
+    let job = game::job(rom, crate::romm::now());
+    let job_id = job.id.clone();
+    app.state::<Downloads>().enqueue(job);
+    Ok(job_id)
+}
+
+/// Queues the latest release of catalog entry `id` and returns its job id (`app:<id>`).
+pub fn queue_app(app: &AppHandle, id: &str) -> Result<String, String> {
+    let job = app::job(id, crate::romm::now()).map_err(|e| e.to_string())?;
+    let job_id = job.id.clone();
+    app.state::<Downloads>().enqueue(job);
+    Ok(job_id)
+}
+
+/// Queues a RomM game for download. Progress arrives as `download-progress` events and the
+/// end as one `download-finished` event, both with id `romm:<id>`.
+#[tauri::command]
+pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
+    queue_game(&app, &id).map(drop)
+}
+
+/// Queues the latest release of a recomp or emulator. Same events as games, id `app:<id>`.
+#[tauri::command]
+pub fn install_app(app: AppHandle, id: String) -> Result<(), String> {
+    queue_app(&app, &id).map(drop)
+}
+
+#[tauri::command]
+pub fn list_downloads(dl: State<'_, Downloads>) -> Vec<View> {
+    dl.list()
+}
+
+#[tauri::command]
+pub fn pause_download(dl: State<'_, Downloads>, id: String) {
+    dl.pause(&id);
+}
+
+#[tauri::command]
+pub fn resume_download(dl: State<'_, Downloads>, id: String) {
+    dl.resume(&id);
+}
+
+#[tauri::command]
+pub fn pause_all_downloads(dl: State<'_, Downloads>) {
+    dl.pause_all();
+}
+
+#[tauri::command]
+pub fn resume_all_downloads(dl: State<'_, Downloads>) {
+    dl.resume_all();
+}
+
+#[tauri::command]
+pub fn cancel_download(dl: State<'_, Downloads>, id: String) {
+    dl.cancel(&id);
+}
+
+#[tauri::command]
+pub fn clear_finished_downloads(dl: State<'_, Downloads>) {
+    dl.clear_finished();
+}
+
+/// Waits until job `id` is downloaded and installed: call `queue_game` / `queue_app` first.
+pub async fn wait(app: &AppHandle, id: &str) -> Result<(), String> {
+    app.state::<Downloads>().wait(id).await
+}

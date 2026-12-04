@@ -3,8 +3,7 @@
   import type { Snippet } from "svelte";
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
-  import { cancel } from "./cancel";
-  import { askDownload, installStage, lib, playGame, removeGame } from "./state.svelte";
+  import { askDownload, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
   import { artRatio, prefs } from "./prefs.svelte";
 
   let {
@@ -75,7 +74,8 @@
         stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
         onOpen={(cover) => open(g, cover)}
-        onCancel={() => cancel(g.id)}
+        paused={jobFor(g.id)?.status === "paused"}
+        onToggle={() => toggleDownload(g.id)}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
       />
