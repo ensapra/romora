@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Diddy Kong Racing - Recompiled (By ThatGuyMcd)"
 homepage = "https://github.com/ThatGuyMcd/DKR-R"
+art = "assets/ui/Icons/DKR-R-Icon.png"
 license = "MIT"
 requires = "Your own copy of Diddy Kong Racing (N64)"
 

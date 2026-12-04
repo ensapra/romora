@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Details, type Game } from "./api";
-  import { lib } from "./state.svelte";
+  import { lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -134,7 +134,7 @@
 
   <!-- Under the cover on wide screens, so the main choice sits beside the art. -->
   <div class="ways">
-    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => (choice = id)).catch((e) => (error = String(e)))} />
+    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => ((choice = id), loadSetups())).catch((e) => (error = String(e)))} />
   </div>
 
   <div class="actions">

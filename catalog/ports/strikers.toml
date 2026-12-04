@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Super Mario Strikers for PC, Mac, Linux & Nintendo Switch. Ported from decompiled code. Not a recompilation."
 homepage = "https://github.com/new-coke/strikers"
+art = "smstrikers-port/assets/icon/strikers.png"
 requires = "Your own copy of Super Mario Strikers (GameCube)"
 
 [source]

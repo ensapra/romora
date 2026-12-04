@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Unofficial native port of Mortal Kombat: Shaolin Monks (Xbox) through static recompilation."
 homepage = "https://github.com/OAleex/OpenShao"
+art = "docs/images/openshao.png"
 license = "GPL-2.0"
 requires = "Your own copy of Mortal Kombat: Shaolin Monks (Xbox)"
 

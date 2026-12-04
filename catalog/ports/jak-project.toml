@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Reviving the language that brought us the Jak & Daxter Series"
 homepage = "https://github.com/open-goal/jak-project"
+art = "docs/img/logo-text-colored-new.png"
 license = "ISC"
 requires = "Your own disc image (ISO) of Jak and Daxter, Jak II or Jak 3 (PS2)"
 

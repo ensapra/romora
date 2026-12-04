@@ -6,6 +6,7 @@ requires = "Your own US N64 ROM (.z64)"
 aliases = ["SF64"]
 description = "Native PC port of Star Fox 64."
 homepage = "https://github.com/HarbourMasters/Starship"
+art = "logo.png"
 
 [source]
 github = "HarbourMasters/Starship"

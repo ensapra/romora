@@ -94,6 +94,26 @@ pub async fn store(file: &Path, bytes: &[u8]) -> Result<(), String> {
     tokio::fs::rename(&tmp, file).await.map_err(|e| e.to_string())
 }
 
+/// Downloads one picture: `None` when the server has none (404), or sends something that is
+/// not a picture or is far too big for one.
+pub async fn fetch_image(client: &reqwest::Client, url: reqwest::Url) -> Result<Option<Vec<u8>>, String> {
+    let res = client.get(url).send().await.map_err(|e| e.to_string())?;
+    if res.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let res = res.error_for_status().map_err(|e| e.to_string())?;
+    let is_image = res
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|t| t.starts_with("image/"));
+    if !is_image || res.content_length().is_some_and(|n| n as usize > MAX_BYTES) {
+        return Ok(None);
+    }
+    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    Ok((!bytes.is_empty() && bytes.len() <= MAX_BYTES).then(|| bytes.to_vec()))
+}
+
 async fn fetch_thumbnail(system: &str, names: &[String]) -> Result<Option<Vec<u8>>, String> {
     let client = reqwest::Client::builder()
         .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
@@ -102,19 +122,8 @@ async fn fetch_thumbnail(system: &str, names: &[String]) -> Result<Option<Vec<u8
         .map_err(|e| e.to_string())?;
     for name in names {
         let Some(url) = thumbnail_url(system, name) else { continue };
-        let res = client.get(url).send().await.map_err(|e| e.to_string())?;
-        if res.status() == reqwest::StatusCode::NOT_FOUND {
-            continue;
-        }
-        let res = res.error_for_status().map_err(|e| e.to_string())?;
-        let is_image = res
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|t| t.starts_with("image/"));
-        let bytes = res.bytes().await.map_err(|e| e.to_string())?;
-        if is_image && !bytes.is_empty() && bytes.len() <= MAX_BYTES {
-            return Ok(Some(bytes.to_vec()));
+        if let Some(bytes) = fetch_image(&client, url).await? {
+            return Ok(Some(bytes));
         }
     }
     Ok(None)

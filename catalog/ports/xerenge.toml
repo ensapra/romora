@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Burnout Revenge recompilation based on RexGlue + standalone Plume render"
 homepage = "https://github.com/shipa-2/Xerenge"
+art = "rexglue/installer/icons/xerenge-rounded.png"
 license = "GPL-3.0"
 requires = "Your own copy of Burnout Revenge (Xbox 360)"
 

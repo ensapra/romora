@@ -66,6 +66,8 @@ strip = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
+# Sign-in tokens go to the system credential store on desktop. See src/secrets.rs.
+keyring = { version = "3.6", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 tauri-plugin-process = "2"
 # Finding the folders of an earlier app id (see migrate.rs).
 dirs = "6"

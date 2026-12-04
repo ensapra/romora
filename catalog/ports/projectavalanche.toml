@@ -4,6 +4,7 @@ kind = "port"
 method = "runtime"
 description = "A native PC port of SSX (2012), decoded from the Xbox 360 disc and rebuilt in Rust on Bevy."
 homepage = "https://github.com/MnkyArts/ProjectAvalanche"
+art = "Engine/assets/branding/project-avalanche-logo-1024.png"
 license = "MIT"
 requires = "Your own copy of SSX (Xbox 360)"
 

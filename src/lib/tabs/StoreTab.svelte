@@ -155,7 +155,7 @@
     {#each byGame as g (g.key)}
       {@const count = g.list.filter((r) => installed.has(r.id)).length}
       <button class="console" class:off={count === 0} data-card data-id={g.key} onclick={() => openSheet(g.key)}>
-        <span class="art"><RecompArt title={g.title} console={name(g.platform)} label={ribbon(g.list)} /></span>
+        <span class="art"><RecompArt title={g.title} platform={g.platform} console={name(g.platform)} label={ribbon(g.list)} /></span>
         <span class="cname">{g.title}</span>
         <span class="muted small">
           {count ? `${count} installed` : "None installed"} · {g.list.length} port{g.list.length === 1 ? "" : "s"}
@@ -200,7 +200,7 @@
   <div class="scrim" onclick={closeSheet} role="presentation"></div>
   <div class="sheet" role="dialog" aria-label="Ports of {shownGame.title}" data-nav-scope>
     <header>
-      <span class="sheet-art"><RecompArt title={shownGame.title} console={name(shownGame.platform)} label={ribbon(shownGame.list)} /></span>
+      <span class="sheet-art"><RecompArt title={shownGame.title} platform={shownGame.platform} console={name(shownGame.platform)} label={ribbon(shownGame.list)} /></span>
       <div>
         <h2>{shownGame.title}</h2>
         <p class="muted small">

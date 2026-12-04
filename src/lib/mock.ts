@@ -271,7 +271,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";
-      return { url: url.startsWith("http") ? url : `https://${url}`, version: "5.4.1" } as T;
+      const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      return { url: full, version: "5.4.1", insecure: full.toLowerCase().startsWith("http://") } as T;
     }
     case "romm_login":
       if (!args.password) throw "Wrong username or password";
@@ -463,6 +464,22 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (args.option && !installedApps.has(args.option)) void call("install_app", { id: args.option });
       return undefined as T;
     }
+    case "game_setups": {
+      const out: Record<string, { option: string; kind: string; installed: boolean }> = {};
+      for (const [id, option] of choices) {
+        const item = storeItems.find((s) => s.id === option);
+        if (item) out[id] = { option, kind: item.kind, installed: installedApps.has(option) };
+      }
+      return out as T;
+    }
+    case "port_art": {
+      // A stand-in for the port's own icon, so the preview shows how one sits on a tile.
+      const i = storeItems.findIndex((s) => s.games.some((g) => g.title === args.title));
+      if (i < 0 || i % 2) return null as T;
+      const [a, b] = palette[i % palette.length];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="${b}"/><circle cx="64" cy="64" r="34" fill="${a}"/><text x="64" y="78" text-anchor="middle" font-family="Segoe UI,Arial" font-size="40" font-weight="800" fill="#fff">${args.title[0]}</text></svg>`;
+      return { path: "data:image/svg+xml;utf8," + encodeURIComponent(svg), kind: "logo" } as T;
+    }
     case "game_choice":
       return (choices.get(args.id) ?? null) as T;
     case "set_game_choice":
@@ -477,6 +494,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const opts = playOptions(g.platform, g.name);
       const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];
       if (!using) throw `Nothing in the catalog plays ${g.platform} games on this device yet`;
+      // Like the app: playing remembers the way it was played.
+      choices.set(g.id, using.id);
       const status = (stage: string, extra: object = {}) =>
         emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
       // The preview has no PlayStation BIOS, so those games show the setup prompt.

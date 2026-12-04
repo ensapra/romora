@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "BlastCorps for PC (Windows/Linux/MacOS)"
 homepage = "https://github.com/SlaveOfIDO/blastcorps-recomp"
+art = "icons/512.png"
 license = "GPL-3.0"
 requires = "Your own copy of Blast Corps (N64)"
 
