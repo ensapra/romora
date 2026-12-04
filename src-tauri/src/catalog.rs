@@ -207,6 +207,11 @@ pub struct Manifest {
     pub description: Option<String>,
     #[serde(default)]
     pub homepage: Option<String>,
+    /// Ports: a picture inside the port's own repository (`source.github`), such as its app
+    /// icon, shown on its Store tile. A path in the repo, never a URL, so it can only come
+    /// from the project itself; fetched when shown, never bundled.
+    #[serde(default)]
+    pub art: Option<String>,
     #[serde(default)]
     pub license: Option<String>,
     pub source: Source,
@@ -248,6 +253,9 @@ impl Manifest {
         if !self.source.github.contains('/') {
             return Err(format!("{}: source.github must be `owner/repo`", self.id));
         }
+        if let Some(art) = &self.art {
+            art_path_ok(art).map_err(|e| format!("{}: art {e}", self.id))?;
+        }
         for b in &self.builds {
             regex_lite::Regex::new(&b.asset)
                 .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
@@ -266,10 +274,43 @@ impl Manifest {
         }
     }
 
+    /// Where to fetch `art` from: the file in the port's repository, on its default branch.
+    pub fn art_url(&self) -> Option<reqwest::Url> {
+        let art = self.art.as_deref().filter(|a| art_path_ok(a).is_ok())?;
+        let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/").ok()?;
+        {
+            let mut path = url.path_segments_mut().ok()?;
+            path.pop_if_empty();
+            path.extend(self.source.github.split('/'));
+            path.push("HEAD");
+            path.extend(art.split('/'));
+        }
+        Some(url)
+    }
+
     /// The build for a platform id such as `windows-x86_64` or `android`.
     pub fn build_for(&self, platform: &str) -> Option<&Build> {
         self.builds.iter().find(|b| b.platform == platform)
     }
+}
+
+/// Picture types an `art` path may name.
+pub const ART_TYPES: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
+
+/// An `art` path: relative, inside the repository, and a picture.
+fn art_path_ok(art: &str) -> Result<(), String> {
+    let ext = art.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    let inside = !art.is_empty()
+        && !art.starts_with('/')
+        && art.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+        && art.chars().all(|c| c.is_ascii_alphanumeric() || "._-/@ ".contains(c));
+    if !inside {
+        return Err(format!("`{art}` must be a plain path inside the repository"));
+    }
+    if !ART_TYPES.contains(&ext.as_str()) {
+        return Err(format!("`{art}` must be one of {}", ART_TYPES.join(", ")));
+    }
+    Ok(())
 }
 
 /// Manifests shipped inside the app. A remote, updatable catalog comes later.
@@ -342,6 +383,20 @@ mod tests {
             github = "a/b"
         "#;
         assert!(Manifest::parse(text).unwrap().aliases.is_empty());
+    }
+
+    #[test]
+    fn art_is_a_picture_inside_the_port_repo() {
+        let with = |art: &str| {
+            Manifest::parse(&format!(
+                "id = \"x\"\nname = \"X\"\nkind = \"emulator\"\nsystems = [\"nes\"]\nart = \"{art}\"\n[source]\ngithub = \"a/b\"\n"
+            ))
+        };
+        let ok = with("icons/512 px.png").unwrap();
+        assert_eq!(ok.art_url().unwrap().as_str(), "https://raw.githubusercontent.com/a/b/HEAD/icons/512%20px.png");
+        for bad in ["../secret.png", "/abs.png", "https://evil.example/x.png", "icons/app.exe", "a//b.png", "icons/x?.png"] {
+            assert!(with(bad).is_err(), "{bad} should be refused");
+        }
     }
 
     #[test]

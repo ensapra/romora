@@ -4,6 +4,7 @@ kind = "port"
 method = "runtime"
 description = "An unofficial, full-native PC port for Gravity Rush 2 on Windows, Linux, and macOS"
 homepage = "https://github.com/junminlee2004/GR2port"
+art = "src/resources/launcher/logo.png"
 license = "GPL-2.0"
 requires = "Your own copy of Gravity Rush 2 (PS4)"
 

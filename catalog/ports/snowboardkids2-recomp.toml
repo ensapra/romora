@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Snowboard Kids 2 for PC (Windows/Linux/MacOS)"
 homepage = "https://github.com/cdlewis/snowboardkids2-recomp"
+art = "icons/512.png"
 license = "GPL-3.0"
 requires = "Your own copy of Snowboard Kids 2 (N64)"
 

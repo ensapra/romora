@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Dusklight brings a classic adventure to PC and mobile platforms with a variety of fixes and improvements."
 homepage = "https://github.com/TwilitRealm/dusklight"
+art = "res/icon.png"
 license = "CC0-1.0"
 requires = "Your own copy of The Legend of Zelda: Twilight Princess (GameCube)"
 

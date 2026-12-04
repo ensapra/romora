@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
-  import { askDownload, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
+  import { askDownload, cardJob, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
   import { artRatio, prefs } from "./prefs.svelte";
   import { byRecentPlay } from "./order";
 
@@ -37,6 +37,12 @@
     const choice = await api.gameChoice(g.id).catch(() => null);
     if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
     else onInfo(g, cover);
+  }
+  /** "Port" or "Emu" once the game and the way it plays are both on this device. */
+  function tagFor(g: Game): "Port" | "Emu" | null {
+    const s = lib.setups[g.id];
+    if (!g.downloaded || !s?.installed) return null;
+    return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
     `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
@@ -77,10 +83,11 @@
         stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
         onOpen={(cover) => open(g, cover)}
-        paused={jobFor(g.id)?.status === "paused"}
-        onToggle={() => toggleDownload(g.id)}
+        paused={jobFor(cardJob(g.id))?.status === "paused"}
+        onToggle={() => toggleDownload(cardJob(g.id))}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
+        tag={tagFor(g)}
       />
     {/each}
   </div>

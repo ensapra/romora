@@ -4,6 +4,7 @@ kind = "port"
 method = "recomp"
 description = "Unofficial Road Rash 64 PC recompilation with 60 FPS presentation, MAX LOD, widescreen, custom music and experimental multiplayer. Requires your own ROM."
 homepage = "https://github.com/linkssy2/RoadRash64Recompiled"
+art = "native/assets/RoadRashIcon.png"
 license = "GPL-3.0"
 requires = "Your own copy of Road Rash 64 (N64)"
 

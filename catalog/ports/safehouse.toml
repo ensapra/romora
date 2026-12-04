@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "SafeHouse is a launcher and PC port project for all the Sly Cooper games."
 homepage = "https://github.com/FridiNaTor1/SafeHouse"
+art = "android/app/src/main/res/drawable/safehouse_icon.png"
 requires = "Your own copy of Sly 2: Band of Thieves (PS2)"
 
 [source]

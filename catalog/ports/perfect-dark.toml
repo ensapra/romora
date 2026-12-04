@@ -4,6 +4,7 @@ kind = "port"
 method = "decomp"
 description = "Native PC port of Perfect Dark, built from the decompilation."
 homepage = "https://github.com/fgsfdsfgs/perfect_dark"
+art = "dist/linux/io.github.perfect_dark_pc_port.perfect_dark.png"
 requires = "Your own Perfect Dark ROM (N64, US v1.1 by default)"
 
 [source]

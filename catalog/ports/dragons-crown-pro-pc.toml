@@ -4,6 +4,7 @@ kind = "port"
 method = "runtime"
 description = "Dragon's Crown Pro native PC port for Windows, with direct PS4 PKG installation, TRG launcher and modern graphics options"
 homepage = "https://github.com/saulob/dragons-crown-pro-pc"
+art = "packaging/icons/app-icon-256.png"
 license = "GPL-2.0"
 requires = "Your own copy of Dragon's Crown Pro (PS4)"
 
