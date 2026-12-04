@@ -60,11 +60,12 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  /** A clip path filled to `v` (0..1) with a wavy top; the wave flattens when empty or full. */
+  /** A clip path filled to `v` (0..1) with a wavy top. */
   function liquid(v: number, offset: number) {
     if (v <= 0.001) return "inset(100% 0 0 0)";
     if (v >= 0.999) return "inset(0 0 0 0)";
-    const amp = 5 * Math.sin(Math.PI * Math.min(1, v * 1.4)) * Math.min(1, (1 - v) * 8);
+    // Full waves all the way up; only the very start eases in.
+    const amp = 5 * Math.min(1, v * 10);
     const top = (1 - v) * 100;
     const pts: string[] = [];
     for (let i = 0; i <= 16; i++) {
