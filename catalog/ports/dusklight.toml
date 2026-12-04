@@ -21,3 +21,7 @@ asset = '_64\.AppImage$'
 [[builds]]
 platform = "windows-x86_64"
 asset = '-win32-x86_64\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

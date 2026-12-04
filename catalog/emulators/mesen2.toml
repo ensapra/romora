@@ -15,3 +15,7 @@ asset = '^Mesen_[\d.]+_Windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^Mesen_[\d.]+_Linux_x64\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

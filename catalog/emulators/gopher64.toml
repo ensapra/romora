@@ -11,3 +11,7 @@ github = "gopher64/gopher64"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^gopher64-windows-x86_64\.exe$'
+
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

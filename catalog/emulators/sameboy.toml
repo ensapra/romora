@@ -11,3 +11,7 @@ github = "LIJI32/SameBoy"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^sameboy_winsdl_v[\d.]+\.zip$'
+
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'

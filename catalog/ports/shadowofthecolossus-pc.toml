@@ -17,3 +17,7 @@ title = "Shadow of the Colossus"
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.AppImage$'
+
+[[builds]]
+platform = "macos"
+asset = '[Mm][Aa][Cc]|[Oo][Ss][Xx]|[Dd]arwin|[Aa]pple|\.dmg$'
