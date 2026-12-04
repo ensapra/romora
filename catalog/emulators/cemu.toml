@@ -17,3 +17,18 @@ args = ["-f", "-g", "{rom}"]
 platform = "linux-x86_64"
 asset = '^Cemu-[\d.]+-x86_64\.AppImage$'
 args = ["-f", "-g", "{rom}"]
+
+# Keys for encrypted Wii U games. Cemu reads keys.txt from its data folder.
+[[bios]]
+system = "wiiu"
+name = "the Wii U keys (keys.txt)"
+files = ["keys.txt"]
+optional = true
+
+[bios.place]
+windows-x86_64 = "{program_dir}/portable/keys.txt"
+linux-x86_64 = "{data_home}/Cemu/keys.txt"
+
+# A `portable` folder next to Cemu.exe keeps its settings and data in Romora's install.
+[setup]
+portable = ["portable/"]

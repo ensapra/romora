@@ -474,8 +474,15 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           () =>
             status("failed", {
               message:
-                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/emulators/bios/psx or add it to your RomM server's firmware, then press Play again.",
-              folder: "~/Romora/emulators/bios/psx",
+                "DuckStation needs a PlayStation BIOS (for example scph5501.bin for US games) to play this game. Put it in ~/Romora/bios/psx or add it to your RomM server's firmware, then press Play again.",
+              missing_bios: {
+                emulator: "DuckStation",
+                system: "psx",
+                missing: [{ name: "a PlayStation BIOS", files: ["*.bin"], hint: "for example scph5501.bin for US games" }],
+                folder: "~/Romora/bios/psx",
+                sign_in: false,
+                message: "DuckStation needs a PlayStation BIOS to play this game. It isn't in your BIOS folder or on your RomM server.",
+              },
             }),
           500,
         );

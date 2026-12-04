@@ -20,12 +20,12 @@ mod values;
 
 use std::path::{Path, PathBuf};
 
-use crate::catalog::{Manifest, Setup};
+use serde::Serialize;
+
+use crate::catalog::{ConfigFormat, Manifest, Setup};
 
 pub use values::Values;
 
-/// Folder under the emulators folder holding one BIOS folder per console.
-pub const BIOS_DIR: &str = "bios";
 /// Folder under the emulators folder holding Linux emulators' own config and data, kept
 /// apart from the install so updates do not wipe the player's settings.
 const PROFILES_DIR: &str = ".profiles";
@@ -33,12 +33,6 @@ const PROFILES_DIR: &str = ".profiles";
 /// Checks the `[setup]` and `[[bios]]` parts of a manifest when the catalog is read.
 pub fn validate(m: &Manifest) -> Result<(), String> {
     let ids: Vec<&str> = m.bios.iter().filter_map(|b| b.id.as_deref()).collect();
-    for b in &m.bios {
-        if b.files.is_empty() {
-            return Err(format!("[[bios]] {} lists no files", b.name));
-        }
-    }
-    let Some(setup) = &m.setup else { return Ok(()) };
     let check_with = |text: &str, ra: bool| -> Result<(), String> {
         let known = |n: &str| values::is_known(n, &ids) || (ra && values::RA.contains(&n));
         match values::names(text).into_iter().find(|n| !known(n)) {
@@ -47,18 +41,44 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         }
     };
     let check = |text: &str| check_with(text, false);
-    for path in setup.config.values() {
+    let check_path = |what: &str, path: &str| -> Result<(), String> {
         check(path)?;
-        if !path.starts_with('{') {
-            return Err(format!("config path `{path}` must start with a folder placeholder such as {{program_dir}}"));
+        if !path.starts_with('{') || path.contains("..") {
+            return Err(format!("{what} `{path}` must start with a folder placeholder such as {{program_dir}}"));
         }
         if path.contains("{config_dir}") {
-            return Err(format!("config path `{path}` cannot use {{config_dir}}"));
+            return Err(format!("{what} `{path}` cannot use {{config_dir}}"));
+        }
+        Ok(())
+    };
+    for b in &m.bios {
+        if b.files.is_empty() {
+            return Err(format!("[[bios]] {} lists no files", b.name));
+        }
+        for path in b.place.values() {
+            check_path("[[bios]] place", path)?;
         }
     }
+    for build in &m.builds {
+        for arg in build.args.iter().flatten() {
+            // `{rom_uri}` is Android's, and Android builds have no arguments to fill.
+            let bad = values::names(arg).into_iter().find(|n| !(values::is_known(n, &ids) && *n != "config_dir"));
+            if let Some(bad) = bad {
+                return Err(format!("unknown placeholder `{{{bad}}}` in launch argument `{arg}`"));
+            }
+        }
+    }
+    let Some(setup) = &m.setup else { return Ok(()) };
+    if !setup.config.is_empty() && setup.format.is_none() {
+        return Err("[setup] lists config files but no format".into());
+    }
+    for path in setup.config.values() {
+        check_path("config path", path)?;
+    }
     for p in &setup.portable {
-        if p.is_empty() || p.contains(['/', '\\']) || p.contains("..") {
-            return Err(format!("portable file `{p}` must be a plain file name"));
+        let name = p.strip_suffix('/').unwrap_or(p);
+        if name.is_empty() || name.contains(['/', '\\']) || name.contains("..") {
+            return Err(format!("portable entry `{p}` must be a plain file or folder name"));
         }
     }
     fn strings<'a>(t: &'a toml::Table, out: &mut Vec<&'a str>) {
@@ -101,18 +121,15 @@ pub struct Launch<'a> {
     pub rom: &'a Path,
     /// The game's own save folder.
     pub saves: &'a Path,
-    /// The player's emulators folder.
+    /// The player's emulators folder (Linux profiles live there).
     pub emulators: &'a Path,
+    /// The BIOS folder for the game's console.
+    pub bios_dir: &'a Path,
     /// The player's RetroAchievements sign-in, when they have one.
     pub achievements: Option<&'a achievements::Login>,
 }
 
 impl Launch<'_> {
-    /// BIOS folder for the game's console.
-    pub fn bios_dir(&self) -> PathBuf {
-        bios_dir(self.emulators, self.system)
-    }
-
     fn profile(&self) -> PathBuf {
         self.emulators.join(PROFILES_DIR).join(&self.manifest.id)
     }
@@ -122,85 +139,147 @@ impl Launch<'_> {
         let program_dir = self.program.parent().unwrap_or(self.install);
         let profile = self.profile();
         v.set("saves", self.saves)
-            .set("bios", &self.bios_dir())
+            .set("bios", self.bios_dir)
             .set("rom", self.rom)
             .set("rom_dir", self.rom.parent().unwrap_or(Path::new("")))
             .set("install", self.install)
             .set("program_dir", program_dir)
             .set("config_home", &profile.join("config"))
             .set("data_home", &profile.join("data"));
-        for b in bios::for_system(&self.manifest.bios, self.system) {
+        // Every BIOS with an id, each in its own console's folder: a multi-system emulator
+        // may be told where a console's BIOS is while it runs a game for another one.
+        for b in &self.manifest.bios {
             if let Some(id) = &b.id {
-                let dir = self.bios_dir();
+                let dir = self.bios_dir_for(&b.system);
                 let file = bios::find(b, &dir).unwrap_or_else(|| dir.join(&b.files[0]));
                 v.set(&format!("bios.{id}"), &file);
             }
         }
         v
     }
+
+    /// The BIOS folder of `system`, beside the game's console's own.
+    fn bios_dir_for(&self, system: &str) -> PathBuf {
+        if system == self.system {
+            return self.bios_dir.to_path_buf();
+        }
+        self.bios_dir.parent().unwrap_or(self.bios_dir).join(crate::library::sanitize(system))
+    }
 }
 
-/// BIOS folder for a console under an emulators folder.
-pub fn bios_dir(emulators: &Path, system: &str) -> PathBuf {
-    emulators.join(BIOS_DIR).join(crate::library::sanitize(system))
+/// Launch arguments with their placeholders filled: everything setup values may use except
+/// `{config_dir}`, such as `{bios.<id>}` for emulators told their BIOS on the command line.
+pub fn fill_args(l: &Launch, templates: &[String]) -> Result<Vec<String>, String> {
+    let values = l.values();
+    templates.iter().map(|t| values.fill(t)).collect()
 }
 
-/// Why a game cannot start yet.
-#[derive(Debug)]
-pub enum Problem {
-    /// Required BIOS files are missing; the player puts them in `folder`.
-    MissingBios { message: String, folder: PathBuf },
+/// A required BIOS, firmware or key file that is not there.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct MissingFile {
+    /// What it is, e.g. "a PlayStation BIOS".
+    pub name: String,
+    /// Accepted file names (`*` matches anything).
+    pub files: Vec<String>,
+    pub hint: Option<String>,
 }
 
-/// Required BIOS entries for this launch that have no file yet.
-pub fn missing_bios<'a>(l: &'a Launch) -> Vec<&'a crate::catalog::Bios> {
-    bios::missing(&l.manifest.bios, l.system, &l.bios_dir())
+/// Why a game cannot start yet: required files are missing. The player puts them in
+/// `folder`, or signs in to RomM again (`sign_in`) so Romora can fetch them.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct MissingBios {
+    pub emulator: String,
+    /// Console (RomM platform slug).
+    pub system: String,
+    pub missing: Vec<MissingFile>,
+    pub folder: String,
+    pub sign_in: bool,
+    /// The whole story in one sentence, for a notice.
+    pub message: String,
 }
 
-/// The problem to report for files still missing after trying RomM.
-pub fn bios_problem(l: &Launch, missing: &[&crate::catalog::Bios]) -> Problem {
-    let folder = l.bios_dir();
-    let _ = std::fs::create_dir_all(&folder);
-    Problem::MissingBios { message: bios::message(&l.manifest.name, missing, &folder), folder }
+/// Whether this emulator uses any BIOS, firmware or key files for a console.
+pub fn uses_bios(m: &Manifest, system: &str) -> bool {
+    bios::for_system(&m.bios, system).next().is_some()
+}
+
+/// Checks the BIOS folder for a console. `sign_in`: RomM may have what is missing, but
+/// this sign-in is not allowed to read firmware.
+pub fn check_bios(m: &Manifest, system: &str, dir: &Path, sign_in: bool) -> Result<(), MissingBios> {
+    let missing = bios::missing(&m.bios, system, dir);
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let _ = std::fs::create_dir_all(dir);
+    let message = if sign_in { bios::sign_in_message(&m.name, &missing) } else { bios::message(&m.name, &missing, dir) };
+    Err(MissingBios {
+        emulator: m.name.clone(),
+        system: system.to_string(),
+        missing: missing.iter().map(|b| MissingFile { name: b.name.clone(), files: b.files.clone(), hint: b.hint.clone() }).collect(),
+        folder: dir.to_string_lossy().into_owned(),
+        sign_in,
+        message,
+    })
 }
 
 /// Environment for the emulator process.
 pub type Env = Vec<(String, String)>;
 
-/// Writes the emulator's settings for this game. Returns the environment the emulator must
-/// start with (Linux: its own config and data folders).
+fn uses_profile(template: &str) -> bool {
+    template.contains("{config_home}") || template.contains("{data_home}")
+}
+
+/// Gets the emulator ready for this game: portable mode, its config file, and BIOS files
+/// copied where it wants them. Returns the environment the emulator must start with
+/// (Linux: its own config and data folders).
 pub fn configure(l: &Launch) -> Result<Env, String> {
-    let Some(setup) = &l.manifest.setup else { return Ok(Vec::new()) };
-    let Some(path_template) = setup.config.get(l.platform) else { return Ok(Vec::new()) };
     let mut values = l.values();
-    std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
-    std::fs::create_dir_all(l.bios_dir()).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
-    let path = PathBuf::from(values.fill(path_template)?);
-    if path_template.starts_with("{program_dir}") {
-        let dir = l.program.parent().unwrap_or(l.install);
-        for marker in &setup.portable {
-            let file = dir.join(marker);
-            if !file.exists() {
-                std::fs::write(&file, b"").map_err(|e| format!("Could not turn on portable mode: {e}"))?;
+    let mut profile = false;
+
+    if let Some(setup) = &l.manifest.setup {
+        if l.platform.starts_with("windows") {
+            let dir = l.program.parent().unwrap_or(l.install);
+            for marker in &setup.portable {
+                let result = match marker.strip_suffix('/') {
+                    Some(folder) => std::fs::create_dir_all(dir.join(folder)),
+                    None if dir.join(marker).exists() => Ok(()),
+                    None => std::fs::write(dir.join(marker), b""),
+                };
+                result.map_err(|e| format!("Could not turn on portable mode: {e}"))?;
+            }
+        }
+        if let (Some(template), Some(format)) = (setup.config.get(l.platform), setup.format) {
+            profile |= uses_profile(template);
+            std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
+            std::fs::create_dir_all(l.bios_dir).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
+            let path = PathBuf::from(values.fill(template)?);
+            values.set("config_dir", path.parent().unwrap_or(Path::new("")));
+            let signed_in = match (&setup.achievements, l.achievements) {
+                (Some(ra), Some(login)) => {
+                    let portable = template.starts_with("{program_dir}");
+                    achievements::add_values(&mut values, login, portable);
+                    achievements::entries(ra, &values)
+                }
+                _ => None,
+            };
+            write_settings(setup, format, &path, &values, signed_in.as_ref().map_or(&[][..], |(e, _)| e))?;
+            if let Some((_, Some(file))) = &signed_in {
+                achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
             }
         }
     }
-    values.set("config_dir", path.parent().unwrap_or(Path::new("")));
-    let signed_in = match (&setup.achievements, l.achievements) {
-        (Some(ra), Some(login)) => {
-            let portable = path_template.starts_with("{program_dir}");
-            achievements::add_values(&mut values, login, portable);
-            achievements::entries(ra, &values)
-        }
-        _ => None,
-    };
-    write_settings(setup, &path, &values, signed_in.as_ref().map_or(&[][..], |(e, _)| e))?;
-    if let Some((_, Some(file))) = &signed_in {
-        achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
+
+    for b in bios::for_system(&l.manifest.bios, l.system) {
+        let Some(template) = b.place_for(l.platform) else { continue };
+        profile |= uses_profile(template);
+        let Some(file) = bios::find(b, l.bios_dir) else { continue };
+        let filled = PathBuf::from(values.fill(template)?);
+        let dest = if template.ends_with('/') { filled.join(file.file_name().unwrap_or_default()) } else { filled };
+        bios::place(&file, &dest)?;
     }
 
     let mut env = Vec::new();
-    if path_template.contains("{config_home}") || path_template.contains("{data_home}") {
+    if profile {
         for (var, name) in [("XDG_CONFIG_HOME", "config_home"), ("XDG_DATA_HOME", "data_home")] {
             let dir = values.fill(&format!("{{{name}}}"))?;
             std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {dir}: {e}"))?;
@@ -212,7 +291,7 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
 
 /// Applies a setup's values (and `extra` ones written every time) to the config file at
 /// `path`, rewriting it only on change.
-fn write_settings(setup: &Setup, path: &Path, values: &Values, extra: &[config::Entry]) -> Result<(), String> {
+fn write_settings(setup: &Setup, format: ConfigFormat, path: &Path, values: &Values, extra: &[config::Entry]) -> Result<(), String> {
     let current = match std::fs::read(path) {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -221,7 +300,7 @@ fn write_settings(setup: &Setup, path: &Path, values: &Values, extra: &[config::
     let mut always = config::entries(&setup.always, values)?;
     always.extend_from_slice(extra);
     let defaults = config::entries(&setup.defaults, values)?;
-    let next = config::apply(setup.format, &current, &always, &defaults)
+    let next = config::apply(format, &current, &always, &defaults)
         .map_err(|e| format!("Could not update {}: {e}", path.display()))?;
     if next == current {
         return Ok(());
@@ -280,6 +359,7 @@ mod tests {
         let program = install.join("duckstation-qt-x64-ReleaseLTCG.exe");
         let saves = root.join("saves/psx/Crash");
         let rom = root.join("roms/psx/Crash.chd");
+        let bios = root.join("bios").join("psx");
         let l = Launch {
             manifest: &m,
             platform: "windows-x86_64",
@@ -289,13 +369,13 @@ mod tests {
             rom: &rom,
             saves: &saves,
             emulators: &root.join("emulators"),
+            bios_dir: &bios,
             achievements: None,
         };
         let env = configure(&l).unwrap();
         assert!(env.is_empty());
         assert!(install.join("portable.txt").is_file());
         let ini = std::fs::read_to_string(install.join("settings.ini")).unwrap();
-        let bios = root.join("emulators").join("bios").join("psx");
         assert_eq!(ini::get(&ini, Some("BIOS"), "SearchDirectory").as_deref(), Some(&*bios.to_string_lossy()));
         assert_eq!(ini::get(&ini, Some("MemoryCards"), "Directory").as_deref(), Some(&*saves.to_string_lossy()));
         assert_eq!(ini::get(&ini, Some("Main"), "SetupWizardIncomplete").as_deref(), Some("false"));
@@ -303,12 +383,15 @@ mod tests {
         assert!(bios.is_dir() && saves.is_dir());
 
         // A missing BIOS is reported with the folder to put it in; a file there fixes it.
-        assert_eq!(missing_bios(&l).len(), 1);
-        let Problem::MissingBios { folder, message } = bios_problem(&l, &missing_bios(&l));
-        assert_eq!(folder, bios);
-        assert!(message.starts_with("DuckStation needs"), "{message}");
+        let err = check_bios(&m, "psx", &bios, false).unwrap_err();
+        assert!(!err.sign_in);
+        assert_eq!(err.folder, bios.to_string_lossy());
+        assert_eq!(err.missing[0].name, "a PlayStation BIOS");
+        assert!(err.message.starts_with("DuckStation needs"), "{}", err.message);
+        assert!(check_bios(&m, "psx", &bios, true).unwrap_err().message.contains("Sign in to RomM again"));
         std::fs::write(bios.join("SCPH5501.BIN"), b"x").unwrap();
-        assert!(missing_bios(&l).is_empty());
+        assert!(check_bios(&m, "psx", &bios, false).is_ok());
+        assert!(uses_bios(&m, "psx") && !uses_bios(&m, "ps2"));
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -327,6 +410,7 @@ mod tests {
             rom: &root.join("roms/psx/Crash.chd"),
             saves: &root.join("saves/psx/Crash"),
             emulators: &root.join("emulators"),
+            bios_dir: &root.join("bios/psx"),
             achievements: None,
         };
         let env = configure(&l).unwrap();
@@ -361,6 +445,7 @@ mod tests {
             rom: &root.join("r.chd"),
             saves: &root.join("s"),
             emulators: &root.join("emulators"),
+            bios_dir: &root.join("bios"),
             achievements: Some(&login),
         };
         configure(&l).unwrap();
@@ -413,10 +498,82 @@ mod tests {
             rom: &root.join("r.chd"),
             saves: &root.join("s"),
             emulators: &root,
+            bios_dir: &root.join("b"),
             achievements: None,
         };
         assert!(configure(&l).unwrap().is_empty());
         assert!(!root.join("s").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn launch_arguments_can_point_at_a_bios() {
+        let root = tmp("args");
+        let m = catalog::bundled().into_iter().find(|m| m.id == "ares").unwrap();
+        let templates = m.build_for("windows-x86_64").unwrap().args.clone().unwrap();
+        let program = root.join("ares/ares.exe");
+        let launch = |system: &'static str, bios: PathBuf| {
+            let (m, program, root) = (&m, &program, &root);
+            move |f: &dyn Fn(&Launch) -> Vec<String>| {
+                f(&Launch {
+                    manifest: m,
+                    platform: "windows-x86_64",
+                    system,
+                    program,
+                    install: root,
+                    rom: &root.join("Wario Land 4 {beta}.gba"),
+                    saves: root,
+                    emulators: root,
+                    bios_dir: &bios,
+                    achievements: None,
+                })
+            }
+        };
+        let gba = root.join("bios").join("gba");
+        let args = launch("gba", gba.clone())(&|l| fill_args(l, &templates).unwrap());
+        assert_eq!(args[2], format!("GameBoyAdvance/Firmware/BIOS.World={}", gba.join("gba_bios.bin").display()));
+        assert_eq!(args[3], root.join("Wario Land 4 {beta}.gba").to_string_lossy());
+        // Another console's game still gets the GBA BIOS's own folder.
+        let args = launch("n64", root.join("bios").join("n64"))(&|l| fill_args(l, &templates).unwrap());
+        assert_eq!(args[2], format!("GameBoyAdvance/Firmware/BIOS.World={}", gba.join("gba_bios.bin").display()));
+
+        let mut bad = m.clone();
+        bad.builds[0].args = Some(vec!["{bois}".into()]);
+        assert!(validate(&bad).unwrap_err().contains("{bois}"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn copies_keys_where_the_emulator_wants_them() {
+        let root = tmp("place");
+        let m = catalog::bundled().into_iter().find(|m| m.id == "cemu").unwrap();
+        let install = root.join("emulators/cemu/app");
+        std::fs::create_dir_all(&install).unwrap();
+        let bios = root.join("bios/wiiu");
+        std::fs::create_dir_all(&bios).unwrap();
+        std::fs::write(bios.join("keys.txt"), b"abc").unwrap();
+        let program = install.join("Cemu.exe");
+        let l = Launch {
+            manifest: &m,
+            platform: "windows-x86_64",
+            system: "wiiu",
+            program: &program,
+            install: &install,
+            rom: &root.join("roms/wiiu/Game.wua"),
+            saves: &root.join("saves/wiiu/Game"),
+            emulators: &root.join("emulators"),
+            bios_dir: &bios,
+            achievements: None,
+        };
+        assert!(configure(&l).unwrap().is_empty());
+        // The portable folder turns on Cemu's portable mode; keys.txt goes inside it.
+        assert_eq!(std::fs::read(install.join("portable/keys.txt")).unwrap(), b"abc");
+
+        let linux = Launch { platform: "linux-x86_64", ..l };
+        let env = configure(&linux).unwrap();
+        let data = root.join("emulators").join(".profiles").join("cemu").join("data");
+        assert_eq!(env[1], ("XDG_DATA_HOME".to_string(), data.to_string_lossy().into_owned()));
+        assert_eq!(std::fs::read(data.join("Cemu/keys.txt")).unwrap(), b"abc");
         std::fs::remove_dir_all(root).ok();
     }
 }

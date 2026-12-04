@@ -34,6 +34,16 @@ pub enum SaveTarget {
     Romm,
 }
 
+/// Where BIOS, firmware and key files come from: only the BIOS folder, or also fetched
+/// from RomM's firmware into it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BiosSource {
+    Folder,
+    #[default]
+    Romm,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     pub source: Option<LibrarySource>,
@@ -45,6 +55,8 @@ pub struct AppConfig {
     pub folders: BTreeMap<Place, PathBuf>,
     #[serde(default)]
     pub save_target: SaveTarget,
+    #[serde(default)]
+    pub bios_source: BiosSource,
     /// RomM sign-in used for saves when games come from a folder. With a RomM game source,
     /// that source's sign-in is used instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]

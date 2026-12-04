@@ -16,13 +16,15 @@ pub enum Place {
     Saves,
     Emulators,
     Recomps,
+    /// BIOS, firmware and key files, one folder per console.
+    Bios,
 }
 
 impl Place {
     /// The locations a player can choose on this platform. Phones get games and saves only.
     pub fn available() -> &'static [Place] {
         if cfg!(desktop) {
-            &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps]
+            &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios]
         } else {
             &[Place::Roms, Place::Saves]
         }
@@ -34,6 +36,7 @@ impl Place {
             Place::Saves => "saves",
             Place::Emulators => "emulators",
             Place::Recomps => "recomps",
+            Place::Bios => "bios",
         }
     }
 }
