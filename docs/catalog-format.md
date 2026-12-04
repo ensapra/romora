@@ -108,7 +108,8 @@ without the player opening its menus. Supporting a new emulator is only this tab
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `format` | with `config` | `ini` or `toml` |
+| `format` | with `config` | `ini`, `toml` or `json`. JSON files keep every key Romora does not set, in their order |
+| `only_existing` | no | `true`: only edit the config file once the program has made it, never create it. For programs that would treat a file without their own version keys as an old one (libultraship ports) |
 | `config` | no | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out get no config written |
 | `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
@@ -126,8 +127,9 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
 | `{rom}`, `{rom_dir}` | The ROM and its folder |
 | `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
+| `{home}`, `{app_data}`, `{local_app_data}` | Config paths only: the player's own folders, home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`, for ports that keep their settings there. The config is skipped when the system lacks the folder, or when a `portable.txt` beside the program means it reads its own folder instead |
 | `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
-| `{home}` | macOS: the emulator's own home folder, `<emulators>/.profiles/<id>/home`. When the config path uses it, Romora starts the emulator with `HOME` set to it, for emulators that keep their settings under `$HOME/Library/Application Support` (DuckStation, PCSX2). App bundles are never written into, since that would break their signature |
+| `{profile_home}` | macOS: the emulator's own home folder, `<emulators>/.profiles/<id>/home`. When the config path uses it, Romora starts the emulator with `HOME` set to it, for emulators that keep their settings under `$HOME/Library/Application Support` (DuckStation, PCSX2). App bundles are never written into, since that would break their signature |
 
 Unknown placeholders fail the catalog check. Write booleans and numbers as TOML values
 (`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
@@ -154,10 +156,19 @@ from last time (mGBA's `fullscreen`). Check options against the project's own so
 | xemu | config, exclusive (replaces a choice made inside xemu) | config, not exclusive | config |
 | Xenia Canary | `--fullscreen=true` | as fullscreen | `--fullscreen=false` |
 
+Ports keep the window mode in their own settings file, so `[setup.window]` writes just that
+key and leaves the rest of the file alone:
+
+| Ports | File | Key |
+| --- | --- | --- |
+| N64Recomp ports (Zelda 64, Banjo, Goemon 64, Mario Kart 64, Blast Corps, Conker, DK64, Harvest Moon 64, Rush 2, Snowboard Kids 2, Star Fox 64, Wave Race 64) | `graphics.json` in `%LOCALAPPDATA%\<Program>` or `~/.config/<Program>` | `wm_option` = `Fullscreen` or `Windowed` |
+| libultraship ports (Ship of Harkinian, 2 Ship 2 Harkinian, Starship, SpaghettiKart, PaperBoat), Windows | their `.json` next to the program, once they have made it | `Window.Fullscreen.Enabled`, and `SdlWindowedFullscreen` (borderless) in `CVars` |
+| Unleashed Recompiled | `%APPDATA%\UnleashedRecomp\config.toml` | `[Video] Fullscreen` |
+
 Not supported yet, so they start as they always do: Flycast, Snes9x (it remembers
-fullscreen in its own file, so a flag alone would stick), and the
-ports (recomps and decomp ports keep their window setting in their own JSON or TOML files
-in the player's app data folder, which Romora does not write yet).
+fullscreen in its own file, so a flag alone would stick), libultraship ports on Linux, ports
+in portable mode (a `portable.txt` the player added), and every other port until its
+settings file has been checked.
 
 Example (DuckStation, shortened):
 
@@ -169,7 +180,7 @@ portable = ["portable.txt"]
 [setup.config]
 windows-x86_64 = "{program_dir}/settings.ini"
 linux-x86_64 = "{config_home}/duckstation/settings.ini"
-macos = "{home}/Library/Application Support/DuckStation/settings.ini"
+macos = "{profile_home}/Library/Application Support/DuckStation/settings.ini"
 
 [setup.always.BIOS]
 SearchDirectory = "{bios}"

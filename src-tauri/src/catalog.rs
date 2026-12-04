@@ -90,6 +90,7 @@ pub struct AndroidLaunch {
 pub enum ConfigFormat {
     Ini,
     Toml,
+    Json,
 }
 
 /// How Romora sets an emulator up before a game, so it runs without fiddling: BIOS folder,
@@ -113,6 +114,10 @@ pub struct Setup {
     /// Written only when missing, so the player's own changes stay.
     #[serde(default)]
     pub defaults: toml::Table,
+    /// Only edit the config file once the program has made it, never create it: for
+    /// programs that treat a file without their own version keys as an old one to migrate.
+    #[serde(default)]
+    pub only_existing: bool,
     /// Written before every game for the player's window mode (`[setup.window.fullscreen]`,
     /// `borderless`, `windowed`), like `always`. Borderless uses fullscreen's when left out.
     #[serde(default)]

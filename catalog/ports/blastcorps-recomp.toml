@@ -21,3 +21,17 @@ asset = '-Windows-RelWithDebInfo\.zip$'
 [[builds]]
 platform = "macos"
 asset = '-macOS-Release\.zip$'
+
+# Window mode, from the graphics settings it keeps in its own folder (missing keys fall back
+# to its defaults, so only this one is written). Fullscreen is its only full-screen mode.
+[setup]
+format = "json"
+
+[setup.config]
+windows-x86_64 = "{local_app_data}/BlastCorpsRecompiled/graphics.json"
+
+[setup.window.fullscreen]
+wm_option = "Fullscreen"
+
+[setup.window.windowed]
+wm_option = "Windowed"

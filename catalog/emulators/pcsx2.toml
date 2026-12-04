@@ -40,7 +40,7 @@ portable = ["portable.txt"]
 [setup.config]
 windows-x86_64 = "{program_dir}/inis/PCSX2.ini"
 linux-x86_64 = "{config_home}/PCSX2/inis/PCSX2.ini"
-macos = "{home}/Library/Application Support/PCSX2/inis/PCSX2.ini"
+macos = "{profile_home}/Library/Application Support/PCSX2/inis/PCSX2.ini"
 
 # Romora's folders: BIOS per console, and memory cards in the game's own save folder so
 # each game gets its own card and it syncs with RomM.
