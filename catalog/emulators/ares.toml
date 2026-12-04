@@ -12,10 +12,11 @@ github = "ares-emulator/ares"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^ares-windows-x64\.zip$'
-# Started fullscreen. ares reads its BIOS paths from its own settings file, so the Game Boy
+# ares reads its BIOS paths from its own settings file, so the Game Boy
 # Advance one is passed for each launch with --setting (ares puts its saved value back when
 # it closes); other consoles need none.
-args = ["--fullscreen", "--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
+args = ["--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
+window = { fullscreen = ["--fullscreen"] }
 
 [[bios]]
 system = "gba"

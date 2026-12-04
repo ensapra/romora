@@ -535,6 +535,17 @@ pub fn set_folder_artwork(lib: State<'_, Library>, on: bool) -> Result<(), Strin
     lib.update_config(|c| c.settings.folder_artwork = on)
 }
 
+/// How games open on a computer: fullscreen, borderless or windowed.
+#[tauri::command]
+pub fn window_mode(lib: State<'_, Library>) -> crate::settings::WindowMode {
+    lib.settings().window_mode
+}
+
+#[tauri::command]
+pub fn set_window_mode(lib: State<'_, Library>, mode: crate::settings::WindowMode) -> Result<(), String> {
+    lib.update_config(|c| c.settings.window_mode = mode)
+}
+
 #[derive(Serialize)]
 pub struct SaveEntry {
     game_id: String,

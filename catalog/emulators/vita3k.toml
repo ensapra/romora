@@ -11,10 +11,12 @@ github = "Vita3K/Vita3K"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^windows-latest\.zip$'
+window = { fullscreen = ["--fullscreen"] }
 
 [[builds]]
 platform = "linux-x86_64"
 asset = '^Vita3K-x86_64\.AppImage$'
+window = { fullscreen = ["--fullscreen"] }
 
 [[builds]]
 platform = "android"

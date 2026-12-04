@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState } from "./api";
+  import { api, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
@@ -50,6 +50,21 @@
       biosSource = before;
     }
   }
+  const windowModes: { id: WindowMode; label: string; hint: string }[] = [
+    { id: "fullscreen", label: "Fullscreen", hint: "Games take over the whole screen." },
+    { id: "borderless", label: "Borderless", hint: "Games fill the screen in a window without borders, so switching apps is quick." },
+    { id: "windowed", label: "Windowed", hint: "Games open in a normal window." },
+  ];
+  let windowMode = $state<WindowMode>("fullscreen");
+  async function setWindowMode(m: WindowMode) {
+    const before = windowMode;
+    windowMode = m;
+    try {
+      await api.setWindowMode(m);
+    } catch {
+      windowMode = before;
+    }
+  }
   let folderArtwork = $state(false);
   async function toggleFolderArtwork() {
     const on = !folderArtwork;
@@ -84,6 +99,7 @@
   onMount(() => {
     if (setup.can_pick_folder)
       api.biosSetup().then((b) => ((biosSource = b.source), (biosRomm = b.romm_available))).catch(() => {});
+    if (!isAndroid) api.windowMode().then((m) => (windowMode = m)).catch(() => {});
     if (setup.source === "local") api.folderArtwork().then((on) => (folderArtwork = on)).catch(() => {});
     if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
@@ -298,6 +314,22 @@
         <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
       {/if}
     </section>
+    {#if !isAndroid}
+      <section>
+        <h3>Game window</h3>
+        <div class="segmented three" role="radiogroup" aria-label="Game window">
+          {#each windowModes as w (w.id)}
+            <button role="radio" aria-checked={windowMode === w.id} class:on={windowMode === w.id} onclick={() => setWindowMode(w.id)}>
+              {w.label}
+            </button>
+          {/each}
+        </div>
+        <p class="muted small">
+          {windowModes.find((w) => w.id === windowMode)?.hint} Applies to emulators and ports that can be told; the rest open as they
+          always do.
+        </p>
+      </section>
+    {/if}
     <section>
       <h3>BIOS</h3>
       {#if setup.can_pick_folder}

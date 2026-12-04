@@ -11,6 +11,7 @@ github = "snes9xgit/snes9x"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^snes9x-[\d.]+-win32-x64\.zip$'
+window = { fullscreen = ["-fullscreen"] }
 
 [[builds]]
 platform = "linux-x86_64"
