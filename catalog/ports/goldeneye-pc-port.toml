@@ -1,0 +1,23 @@
+id = "goldeneye-pc-port"
+name = "GoldenEye 007 PC Port"
+kind = "port"
+method = "decomp"
+description = "GoldenEye 007 (N64, 1997) as a native PC game for Windows, Linux, Steam Deck and macOS. Built from the open decompilation, with widescreen, mouse and keyboard or controller, and split-screen. Not an e"
+homepage = "https://github.com/jkdansereau/goldeneye-pc-port"
+license = "MIT"
+requires = "Your own copy of GoldenEye 007 (N64)"
+
+[source]
+github = "jkdansereau/goldeneye-pc-port"
+
+[[games]]
+platform = "n64"
+title = "GoldenEye 007"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

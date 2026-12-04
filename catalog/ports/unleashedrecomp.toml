@@ -1,0 +1,32 @@
+id = "unleashedrecomp"
+name = "Unleashed Recompiled"
+kind = "port"
+method = "recomp"
+requires = "Your own Xbox 360 game files and title update"
+description = "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version."
+homepage = "https://github.com/hedge-dev/UnleashedRecomp"
+
+[source]
+github = "hedge-dev/UnleashedRecomp"
+
+[[games]]
+platform = "xbox360"
+title = "Sonic Unleashed"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.zip$'
+
+# Window mode, from config.toml in its folder under %APPDATA% (missing keys fall back to its
+# defaults, so only this one is written).
+[setup]
+format = "toml"
+
+[setup.config]
+windows-x86_64 = "{app_data}/UnleashedRecomp/config.toml"
+
+[setup.window.fullscreen.Video]
+Fullscreen = true
+
+[setup.window.windowed.Video]
+Fullscreen = false

@@ -4,11 +4,28 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::settings::PerWindowMode;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    Recomp,
+    /// A game made native for the player's device: a recompilation, a port built from a
+    /// decompilation, or a game-specific runtime. Older files say `recomp`.
+    #[serde(alias = "recomp")]
+    Port,
     Emulator,
+}
+
+/// How a port was made. Only shown to the player; every method installs and launches alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Method {
+    /// Static recompilation of the original machine code (N64Recomp, XenonRecomp, …).
+    Recomp,
+    /// Rebuilt from a decompilation of the game's source.
+    Decomp,
+    /// The game's own code running on a runtime written for it.
+    Runtime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,6 +51,11 @@ pub struct Build {
     /// Emulators get `["{rom}"]` when left out; recomps get none.
     #[serde(default)]
     pub args: Option<Vec<String>>,
+    /// Desktop: arguments put before `args` for the player's window mode (`[builds.window]`
+    /// with `fullscreen`, `borderless`, `windowed`). Borderless uses fullscreen's when left
+    /// out; modes left out add nothing.
+    #[serde(default)]
+    pub window: PerWindowMode<Vec<String>>,
     /// Copy the player's ROM into the install folder before launch (recomps that look for
     /// it next to their executable).
     #[serde(default)]
@@ -68,6 +90,7 @@ pub struct AndroidLaunch {
 pub enum ConfigFormat {
     Ini,
     Toml,
+    Json,
 }
 
 /// How Romora sets an emulator up before a game, so it runs without fiddling: BIOS folder,
@@ -91,6 +114,14 @@ pub struct Setup {
     /// Written only when missing, so the player's own changes stay.
     #[serde(default)]
     pub defaults: toml::Table,
+    /// Only edit the config file once the program has made it, never create it: for
+    /// programs that treat a file without their own version keys as an old one to migrate.
+    #[serde(default)]
+    pub only_existing: bool,
+    /// Written before every game for the player's window mode (`[setup.window.fullscreen]`,
+    /// `borderless`, `windowed`), like `always`. Borderless uses fullscreen's when left out.
+    #[serde(default)]
+    pub window: PerWindowMode<toml::Table>,
     /// RetroAchievements sign-in, written while the player is signed in.
     #[serde(default)]
     pub achievements: Option<AchievementsSetup>,
@@ -163,6 +194,12 @@ pub struct Manifest {
     pub id: String,
     pub name: String,
     pub kind: Kind,
+    /// Ports: how the port was made.
+    #[serde(default)]
+    pub method: Option<Method>,
+    /// Ports: what the player supplies, e.g. "Your own US ROM (.z64)". Shown before install.
+    #[serde(default)]
+    pub requires: Option<String>,
     /// Other names people search for it by, e.g. an older project name or a common abbreviation.
     #[serde(default)]
     pub aliases: Vec<String>,
@@ -177,7 +214,7 @@ pub struct Manifest {
     pub builds: Vec<Build>,
     #[serde(default)]
     pub saves: Vec<SaveLocation>,
-    /// Recomps: the games this recomp is a port of.
+    /// Ports: the games this is a port of.
     #[serde(default)]
     pub games: Vec<GameRef>,
     /// Emulators: RomM platform slugs this emulator runs.
@@ -216,11 +253,14 @@ impl Manifest {
                 .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
         }
         match self.kind {
-            Kind::Recomp if self.games.is_empty() => {
-                Err(format!("{}: a recomp must list at least one [[games]] entry", self.id))
+            Kind::Port if self.games.is_empty() => {
+                Err(format!("{}: a port must list at least one [[games]] entry", self.id))
             }
             Kind::Emulator if self.systems.is_empty() => {
                 Err(format!("{}: an emulator must list its systems", self.id))
+            }
+            Kind::Emulator if self.method.is_some() => {
+                Err(format!("{}: `method` is only for ports", self.id))
             }
             _ => Ok(()),
         }
@@ -264,8 +304,28 @@ mod tests {
     #[test]
     fn bundled_catalog_parses() {
         let all = bundled();
-        assert!(all.iter().any(|m| m.kind == Kind::Recomp));
+        assert!(all.iter().any(|m| m.kind == Kind::Port));
+        assert!(all.iter().filter(|m| m.kind == Kind::Port).all(|m| m.method.is_some()), "every port says its method");
         assert!(all.iter().any(|m| m.kind == Kind::Emulator));
+    }
+
+    #[test]
+    fn old_recomp_kind_reads_as_port() {
+        let text = r#"
+            id = "x"
+            name = "X"
+            kind = "recomp"
+            method = "decomp"
+            requires = "Your own US ROM"
+            [source]
+            github = "a/b"
+            [[games]]
+            platform = "n64"
+            title = "X"
+        "#;
+        let m = Manifest::parse(text).unwrap();
+        assert_eq!(m.kind, Kind::Port);
+        assert_eq!(m.method, Some(Method::Decomp));
     }
 
     #[test]
@@ -285,7 +345,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_recomp_without_games() {
+    fn rejects_port_without_games() {
         let text = r#"
             id = "x"
             name = "X"

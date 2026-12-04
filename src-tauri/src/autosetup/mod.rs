@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::catalog::{ConfigFormat, Manifest, Setup};
+use crate::settings::WindowMode;
 
 pub use values::Values;
 
@@ -33,16 +34,18 @@ const PROFILES_DIR: &str = ".profiles";
 /// Checks the `[setup]` and `[[bios]]` parts of a manifest when the catalog is read.
 pub fn validate(m: &Manifest) -> Result<(), String> {
     let ids: Vec<&str> = m.bios.iter().filter_map(|b| b.id.as_deref()).collect();
-    let check_with = |text: &str, ra: bool| -> Result<(), String> {
-        let known = |n: &str| values::is_known(n, &ids) || (ra && values::RA.contains(&n));
+    let check_with = |text: &str, ra: bool, user_dirs: bool| -> Result<(), String> {
+        let known = |n: &str| {
+            (values::is_known(n, &ids) && (user_dirs || !values::USER_DIRS.contains(&n))) || (ra && values::RA.contains(&n))
+        };
         match values::names(text).into_iter().find(|n| !known(n)) {
             Some(bad) => Err(format!("unknown placeholder `{{{bad}}}` in `{text}`")),
             None => Ok(()),
         }
     };
-    let check = |text: &str| check_with(text, false);
+    let check = |text: &str| check_with(text, false, false);
     let check_path = |what: &str, path: &str| -> Result<(), String> {
-        check(path)?;
+        check_with(path, false, what == "config path")?;
         if !path.starts_with('{') || path.contains("..") {
             return Err(format!("{what} `{path}` must start with a folder placeholder such as {{program_dir}}"));
         }
@@ -60,9 +63,14 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         }
     }
     for build in &m.builds {
-        for arg in build.args.iter().flatten() {
+        if build.platform == "android" && build.window.all().next().is_some() {
+            return Err("android builds cannot have window arguments: the emulator app decides".into());
+        }
+        for arg in build.args.iter().flatten().chain(build.window.all().flatten()) {
             // `{rom_uri}` is Android's, and Android builds have no arguments to fill.
-            let bad = values::names(arg).into_iter().find(|n| !(values::is_known(n, &ids) && *n != "config_dir"));
+            let bad = values::names(arg)
+                .into_iter()
+                .find(|n| !(values::is_known(n, &ids) && *n != "config_dir" && !values::USER_DIRS.contains(n)));
             if let Some(bad) = bad {
                 return Err(format!("unknown placeholder `{{{bad}}}` in launch argument `{arg}`"));
             }
@@ -93,11 +101,14 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     let mut all = Vec::new();
     strings(&setup.always, &mut all);
     strings(&setup.defaults, &mut all);
+    for t in setup.window.all() {
+        strings(t, &mut all);
+    }
     all.into_iter().try_for_each(check)?;
     if let Some(ra) = &setup.achievements {
         let mut all = Vec::new();
         strings(&ra.values, &mut all);
-        all.into_iter().try_for_each(|t| check_with(t, true))?;
+        all.into_iter().try_for_each(|t| check_with(t, true, false))?;
         if let Some(file) = &ra.token_file {
             check(file)?;
             if !file.starts_with('{') {
@@ -127,6 +138,8 @@ pub struct Launch<'a> {
     pub bios_dir: &'a Path,
     /// The player's RetroAchievements sign-in, when they have one.
     pub achievements: Option<&'a achievements::Login>,
+    /// How the player wants the game window.
+    pub window: WindowMode,
 }
 
 impl Launch<'_> {
@@ -146,6 +159,14 @@ impl Launch<'_> {
             .set("program_dir", program_dir)
             .set("config_home", &profile.join("config"))
             .set("data_home", &profile.join("data"));
+        // The player's own folders. Left unset where the system has none, so a path using
+        // one fails to fill and that config is skipped.
+        let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+        for (name, var) in [("home", home), ("app_data", "APPDATA"), ("local_app_data", "LOCALAPPDATA")] {
+            if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
+                v.set(name, Path::new(&dir));
+            }
+        }
         // Every BIOS with an id, each in its own console's folder: a multi-system emulator
         // may be told where a console's BIOS is while it runs a game for another one.
         for b in &self.manifest.bios {
@@ -252,19 +273,47 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             profile |= uses_profile(template);
             std::fs::create_dir_all(l.saves).map_err(|e| format!("Could not create the save folder: {e}"))?;
             std::fs::create_dir_all(l.bios_dir).map_err(|e| format!("Could not create the BIOS folder: {e}"))?;
-            let path = PathBuf::from(values.fill(template)?);
-            values.set("config_dir", path.parent().unwrap_or(Path::new("")));
-            let signed_in = match (&setup.achievements, l.achievements) {
-                (Some(ra), Some(login)) => {
-                    let portable = template.starts_with("{program_dir}");
-                    achievements::add_values(&mut values, login, portable);
-                    achievements::entries(ra, &values)
+            // Skipped: a path in one of the player's own folders when this system has none, or
+            // when the program runs in portable mode (`portable.txt` beside it) and so reads its
+            // own folder instead; and with `only_existing`, a file the program has not made yet.
+            let in_user_dir = values::names(template).iter().any(|n| values::USER_DIRS.contains(n));
+            let portable = l.program.parent().unwrap_or(l.install).join("portable.txt").is_file();
+            let path = if in_user_dir && portable {
+                None
+            } else {
+                match values.fill(template) {
+                    Err(_) if in_user_dir => None,
+                    filled => Some(PathBuf::from(filled?)),
                 }
-                _ => None,
-            };
-            write_settings(setup, format, &path, &values, signed_in.as_ref().map_or(&[][..], |(e, _)| e))?;
-            if let Some((_, Some(file))) = &signed_in {
-                achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
+            }
+            .filter(|p| !setup.only_existing || p.is_file());
+            if let Some(path) = path {
+                values.set("config_dir", path.parent().unwrap_or(Path::new("")));
+                let mut extra = match setup.window.get(l.window) {
+                    Some(t) => config::entries(t, &values)?,
+                    None => Vec::new(),
+                };
+                let signed_in = match (&setup.achievements, l.achievements) {
+                    (Some(ra), Some(login)) => {
+                        let portable = template.starts_with("{program_dir}");
+                        achievements::add_values(&mut values, login, portable);
+                        achievements::entries(ra, &values)
+                    }
+                    _ => None,
+                };
+                if let Some((entries, _)) = &signed_in {
+                    extra.extend_from_slice(entries);
+                }
+                match write_settings(setup, format, &path, &values, &extra) {
+                    // Only the window setting was at stake (ports): the game still starts.
+                    Err(e) if setup.always.is_empty() && setup.defaults.is_empty() && setup.achievements.is_none() => {
+                        eprintln!("Window setting not applied: {e}")
+                    }
+                    other => other?,
+                }
+                if let Some((_, Some(file))) = &signed_in {
+                    achievements::write_token_file(file, l.achievements.map(|a| a.token.as_str()).unwrap_or_default())?;
+                }
             }
         }
     }
@@ -348,6 +397,12 @@ mod tests {
         let mut m = duckstation();
         m.setup.as_mut().unwrap().portable = vec!["../x".into()];
         assert!(validate(&m).is_err());
+        let mut m = duckstation();
+        m.builds[0].args = Some(vec!["{home}/x".into()]);
+        assert!(validate(&m).unwrap_err().contains("{home}"), "the player's folders are for config paths only");
+        let mut m = duckstation();
+        m.builds[0].platform = "android".into();
+        assert!(validate(&m).unwrap_err().contains("window"));
     }
 
     #[test]
@@ -371,6 +426,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &bios,
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
         assert!(env.is_empty());
@@ -412,6 +468,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &root.join("bios/psx"),
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
         let profile = root.join("emulators").join(".profiles").join("duckstation");
@@ -447,6 +504,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &root.join("bios"),
             achievements: Some(&login),
+            window: WindowMode::Fullscreen,
         };
         configure(&l).unwrap();
         let ini = std::fs::read_to_string(install.join("settings.ini")).unwrap();
@@ -500,6 +558,7 @@ mod tests {
             emulators: &root,
             bios_dir: &root.join("b"),
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         assert!(configure(&l).unwrap().is_empty());
         assert!(!root.join("s").exists());
@@ -507,10 +566,54 @@ mod tests {
     }
 
     #[test]
+    fn ports_get_only_their_window_key_and_only_in_files_they_made() {
+        let root = tmp("port-window");
+        let m = catalog::bundled().into_iter().find(|m| m.id == "shipwright").unwrap();
+        let install = root.join("soh");
+        std::fs::create_dir_all(&install).unwrap();
+        let program = install.join("soh.exe");
+        let (rom, saves, bios) = (root.join("oot.z64"), root.join("saves"), root.join("bios"));
+        let launch = |window| Launch {
+            manifest: &m,
+            platform: "windows-x86_64",
+            system: "n64",
+            program: &program,
+            install: &install,
+            rom: &rom,
+            saves: &saves,
+            emulators: &root,
+            bios_dir: &bios,
+            achievements: None,
+            window,
+        };
+        let file = install.join("shipofharkinian.json");
+        configure(&launch(WindowMode::Windowed)).unwrap();
+        assert!(!file.exists(), "a file the port has not made yet is left alone");
+
+        std::fs::write(&file, r#"{"ConfigVersion": 3, "Window": {"Fullscreen": {"Enabled": true, "Width": 2560}}}"#).unwrap();
+        configure(&launch(WindowMode::Windowed)).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["Window"]["Fullscreen"], serde_json::json!({"Enabled": false, "Width": 2560}));
+        assert_eq!(doc["ConfigVersion"], 3);
+        configure(&launch(WindowMode::Borderless)).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["Window"]["Fullscreen"]["Enabled"], true);
+        assert_eq!(doc["CVars"]["gSettings"]["SdlWindowedFullscreen"], 1);
+
+        // A file the port broke does not stop the game; it is not touched either.
+        std::fs::write(&file, "{oops").unwrap();
+        configure(&launch(WindowMode::Fullscreen)).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{oops");
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
     fn launch_arguments_can_point_at_a_bios() {
         let root = tmp("args");
         let m = catalog::bundled().into_iter().find(|m| m.id == "ares").unwrap();
-        let templates = m.build_for("windows-x86_64").unwrap().args.clone().unwrap();
+        let build = m.build_for("windows-x86_64").unwrap();
+        let templates = crate::launcher::arg_templates(build, m.kind, WindowMode::Fullscreen);
+        assert_eq!(templates[0], "--fullscreen");
         let program = root.join("ares/ares.exe");
         let launch = |system: &'static str, bios: PathBuf| {
             let (m, program, root) = (&m, &program, &root);
@@ -526,6 +629,7 @@ mod tests {
                     emulators: root,
                     bios_dir: &bios,
                     achievements: None,
+                    window: WindowMode::Fullscreen,
                 })
             }
         };
@@ -564,6 +668,7 @@ mod tests {
             emulators: &root.join("emulators"),
             bios_dir: &bios,
             achievements: None,
+            window: WindowMode::Fullscreen,
         };
         assert!(configure(&l).unwrap().is_empty());
         // The portable folder turns on Cemu's portable mode; keys.txt goes inside it.

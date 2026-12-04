@@ -1,0 +1,13 @@
+id = "gopher64"
+name = "Gopher64"
+kind = "emulator"
+description = "Nintendo 64 emulator focused on accuracy, with netplay."
+homepage = "https://github.com/gopher64/gopher64"
+systems = ["n64"]
+
+[source]
+github = "gopher64/gopher64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^gopher64-windows-x86_64\.exe$'

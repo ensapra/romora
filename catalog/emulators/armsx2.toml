@@ -1,0 +1,17 @@
+id = "armsx2"
+name = "ARMSX2"
+kind = "emulator"
+description = "PlayStation 2 emulator for Android, based on PCSX2."
+homepage = "https://github.com/ARMSX2/ARMSX2"
+systems = ["ps2"]
+
+[source]
+github = "ARMSX2/ARMSX2"
+
+[[builds]]
+platform = "android"
+asset = '-a11-armv8\.2-sdk30\.apk$'
+
+[builds.android]
+package = "come.nanodata.armsx2"
+activity = "com.armsx2.MainActivity"

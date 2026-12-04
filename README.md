@@ -8,7 +8,7 @@
 # Romora
 
 Romora is a lightweight, controller-first game launcher for **Windows, Linux and Android**.
-Search your games, PC recomps and emulators, pick one, and Romora sets everything up and
+Search your games, PC ports (recomps and decomp ports) and emulators, pick one, and Romora sets everything up and
 drops you back where you left off.
 
 > Status: early development. Expect rough edges and breaking changes between releases.
@@ -38,8 +38,8 @@ drops you back where you left off.
 
 ## What it will do
 
-- **One search** across your games, recomps and emulators.
-- **Pick and play.** Romora downloads the ROM, installs the right emulator or recomp,
+- **One search** across your games, ports and emulators.
+- **Pick and play.** Romora downloads the ROM, installs the right emulator or port,
   applies sensible defaults for your device and launches the game.
 - **Your library, two ways.** ROMs come from a [RomM](https://github.com/rommapp/romm) server
   (downloaded automatically) or from a local folder laid out the way RomM lays out its library
@@ -65,7 +65,7 @@ drops you back where you left off.
 
 ```
 .github/workflows/  CI, releases, catalog checks and score tallies
-catalog/            Recomp, port and emulator manifests (one TOML file each)
+catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
 docs/               Catalog format, design notes, feature checklist (FEATURES.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
@@ -78,9 +78,9 @@ src-tauri/          Rust core and Tauri app shell
 static/             Files served as-is (favicon)
 ```
 
-## Adding a recomp or emulator
+## Adding a port or emulator
 
-Add one TOML file to `catalog/recomps/` or `catalog/emulators/` and open a pull request.
+Add one TOML file to `catalog/ports/` or `catalog/emulators/` and open a pull request.
 See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
 the file yourself, [open an issue](https://github.com/ensapra/romora/issues/new) with a link to
 the project's releases.
@@ -101,12 +101,14 @@ npm run tauri build          # release build for the current OS
 
 ## Releasing
 
-Releases are automatic. Every push to `main` that changes the app builds Windows and Linux
-installers and an Android APK, and publishes them as a GitHub release whose notes list the
-commits since the previous one. The version is the previous release's patch number plus one.
+Releases are batched, not one per commit. Every Monday at 06:00 UTC, if the app changed since
+the last release, the Release workflow builds Windows and Linux installers and an Android APK,
+and publishes them as a GitHub release whose notes list the commits since the previous one.
+The version is the previous release's patch number plus one. Only the newest 3 releases are
+kept; older releases and their tags are deleted.
 
-- Put `[skip release]` in a commit message to push without releasing.
-- For a minor or major bump, run the Release workflow by hand from the Actions tab and pick it.
+- To release right away, run the Release workflow by hand from the Actions tab (pick a minor or
+  major bump there if needed).
 - Installed copies of Romora on desktop see the new version on their next start and offer
   "Update and restart".
 

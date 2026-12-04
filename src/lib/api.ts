@@ -25,6 +25,8 @@ export type Game = {
   has_cover: boolean;
   downloaded: boolean;
   deletable: boolean;
+  /** Unix seconds of the last play, here or on any device RomM knows about. */
+  last_played: number | null;
 };
 
 export type Details = {
@@ -49,6 +51,8 @@ export type SaveEntry = {
 };
 
 export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
+/** How games open on a computer. */
+export type WindowMode = "fullscreen" | "borderless" | "windowed";
 export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number };
 
 export type SaveConflict = {
@@ -76,14 +80,18 @@ export type SaveBackup = {
   size: number;
 };
 
+/** How a port was made: static recompilation, built from a decompilation, or a game-specific runtime. */
+export type PortMethod = "recomp" | "decomp" | "runtime";
+
 export type StoreItem = {
   id: string;
   name: string;
-  kind: "recomp" | "emulator";
+  kind: "port" | "emulator";
+  method?: PortMethod | null;
+  /** Ports: what the player supplies, e.g. "Your own US ROM". */
+  requires?: string | null;
   /** Other names people search for it by. */
   aliases?: string[];
-  /** For ports: recomp, decomp or native. Missing in older catalogs. */
-  method?: string | null;
   description: string | null;
   homepage: string | null;
   systems: string[];
@@ -103,7 +111,8 @@ export type Score = { average: number; votes: number };
 export type PlayOption = {
   id: string;
   name: string;
-  kind: "recomp" | "emulator";
+  kind: "port" | "emulator";
+  method?: PortMethod | null;
   score: Score;
   recommended: boolean;
   favourite: boolean;
@@ -228,6 +237,8 @@ export const api = {
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
   folderArtwork: () => call<boolean>("folder_artwork"),
   setFolderArtwork: (on: boolean) => call<void>("set_folder_artwork", { on }),
+  windowMode: () => call<WindowMode>("window_mode"),
+  setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),

@@ -1,0 +1,22 @@
+id = "defjamffny-recomp"
+name = "Def Jam: Fight for NY Recomp"
+kind = "port"
+method = "recomp"
+description = "Def Jam: Fight for NY PC port — static recompilation of the original Xbox game for native Windows and macOS (Direct3D 11 / Vulkan). Bring your own game dump."
+homepage = "https://github.com/vyanhursky/DefJamFFNY-recomp"
+requires = "Your own copy of Def Jam: Fight for NY (Xbox)"
+
+[source]
+github = "vyanhursky/DefJamFFNY-recomp"
+
+[[games]]
+platform = "xbox"
+title = "Def Jam: Fight for NY"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x64\.exe$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

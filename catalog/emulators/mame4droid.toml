@@ -1,0 +1,17 @@
+id = "mame4droid"
+name = "MAME4droid"
+kind = "emulator"
+description = "Arcade emulator for Android, based on current MAME."
+homepage = "https://github.com/seleuco/MAME4droid-current"
+systems = ["arcade"]
+
+[source]
+github = "seleuco/MAME4droid-current"
+
+[[builds]]
+platform = "android"
+asset = '^MAME4droid\..*-release\.apk$'
+
+[builds.android]
+package = "com.seleuco.mame4d2024"
+activity = "com.seleuco.mame4droid.MAME4droid"
