@@ -29,6 +29,9 @@ pub struct Game {
     pub downloaded: bool,
     /// Can be removed from this device (RomM downloads only, never the player's own folder).
     pub deletable: bool,
+    /// Unix seconds of the last time it was played, here or (for RomM) on any device.
+    /// The grids put the most recently played first.
+    pub last_played: Option<i64>,
 }
 
 /// Everything the launcher needs to know about one game on this device.

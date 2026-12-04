@@ -180,3 +180,21 @@ html::-webkit-scrollbar-track {
     scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
   }
 }
+
+/* Section headings everywhere: a small muted label that sits above its content,
+   never inside the card. Counts go in a .count span. */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.section-title .count {
+  color: var(--faint);
+}

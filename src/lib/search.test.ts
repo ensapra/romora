@@ -12,6 +12,7 @@ const game = (id: string, name: string, platform: string, platform_name: string,
   has_cover: false,
   downloaded,
   deletable: downloaded,
+  last_played: null,
 });
 
 const games: Game[] = [

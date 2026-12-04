@@ -5,6 +5,7 @@
   import GameCard from "./GameCard.svelte";
   import { askDownload, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
   import { artRatio, prefs } from "./prefs.svelte";
+  import { byRecentPlay } from "./order";
 
   let {
     games,
@@ -45,10 +46,12 @@
     [...new Map(games.map((g) => [g.platform, g.platform_name])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
   );
   const shown = $derived(
-    games.filter(
-      (g) =>
-        (platform === "all" || g.platform === platform) &&
-        g.name.toLowerCase().includes(query.trim().toLowerCase()),
+    byRecentPlay(
+      games.filter(
+        (g) =>
+          (platform === "all" || g.platform === platform) &&
+          g.name.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
     ),
   );
 </script>
@@ -87,12 +90,12 @@
   {@const ready = shown.filter((g) => g.downloaded)}
   {@const rest = shown.filter((g) => !g.downloaded)}
   {#if ready.length}
-    <h3 class="section">Ready to play <span>{ready.length}</span></h3>
+    <h3 class="section section-title">Ready to play <span class="count">{ready.length}</span></h3>
     {@render grid(ready)}
   {/if}
   {@render between?.()}
   {#if rest.length}
-    <h3 class="section">Not on this device <span>{rest.length}</span></h3>
+    <h3 class="section section-title">Not on this device <span class="count">{rest.length}</span></h3>
     {@render grid(rest)}
   {/if}
 {:else}
@@ -130,15 +133,6 @@
   }
   .section {
     margin: 8px 0 14px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .section span {
-    margin-left: 6px;
-    color: var(--faint);
   }
   .grid + .section,
   :global(.between) + .section {
