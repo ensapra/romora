@@ -1,0 +1,1263 @@
+{
+ "updated": "2026-12-04T16:05:42.486Z",
+ "files": {
+  "a46664a01623ad5d7cc82d29a9889699f6a98c9501c7a959a089f34380c1f078": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-02T13:56:41.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "6cdd4fe06f3f9b095e99c86fef70b9265cc921fb6faa7ba1e18e94e90ed0b345": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-24T00:48:50.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fc34aad48e06681878bedd13b88d5332a2f21f6a98cafc931c94d54892a4dd92": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-27T21:23:22.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "a34a4d361221171ea638e0165301fff817c53b9cd46167c5affd37867cfc7ad0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-11T13:53:57.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b03ca52fccb59d108854f2b955d0e3b0206a6bce9dbcf82edc2a5f2562232d5c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-10-21T12:57:22.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "33e12591a616478fdf991fbbe94fadbbd3e9b653b016631ee3a504d135ecb18d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-10-21T12:57:28.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "811d2831c566b68be61e3fca67972262d9e72598de3f76f576855462c92c07eb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-31T00:13:20.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "8e50a674abd935cf0e6cc7960b2533ec5928fbc9281305110a146b3204cbbe35": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T03:22:21.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b4cffe526a617162cbd29960ab18a6518898cc277fa241ddab777bec31ad73bc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-16T10:42:59.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "da12d19f8ea71cdb9d08ea7dba7438ca0806ef713d19a114556b3496f00c695c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-25T01:01:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "394ecf1b1402fc6f969364874acb92537b96c6c34b28d71442ca725542754e59": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-25T01:00:13.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "87fff328c48ab0bd89bc64a7fcbbdfaf49f64dda1b53bffa3c1570afdee5d979": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-20T02:31:26.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b091a9571f19d825fcdd310711f0d7b9dc89cd737b47c152ec3437f31f5f68b6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-20T02:30:52.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "a59871184c075ac443d18fb8e277501dcd6a73a0da499b79aa104cfcb3a948c0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T01:52:12.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "32397085187bda07dc0c01c837454a665c2dfb62c5c108ce6e10929090c51474": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T01:51:13.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "3f20aa19094cb11d4d86c798a21f117ae9013e9c5d061c422c08b5bbe5560fe5": {
+   "malicious": 3,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-11-18T03:51:32.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "c383f31b015d06d0a7331a65990b9c998792900499ad35ba11c2db2d6aeb3f58": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-11-30T07:27:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "be45510874c596d5f14908d176e088c196d9676181e511ef5ed91d6a9b0d1c60": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-10-17T00:24:09.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bed6dcaff1a81eda9f12696f9ffbc9b53909cd7a161b21a66d26876c6f037aa7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-10-17T00:23:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f821dd717c08baa83b06ae11ece1963835bbe07816b43a52792f3040cfd99a28": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-10-17T00:25:09.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "6ec1d521258201b22ff373b384caec35bb85d100540e7150cb3f11c73230aacf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-10-17T00:24:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "8f92a2cc795f2513805289ad82549fbdb33be067577b7b49c4542a4ee20eebb6": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-21T00:36:21.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b9daf86a44c2cb8b3f38e188b68ccf21691f1d7136af914c4fe1467571df4096": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-12-01T01:16:19.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "c50e77c99e10d4df3a4aa4acf0708e590f0d18a8a59b34a4dc9b5ab7fc886a5f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-01T01:21:52.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "220847ad9258472f977e16bd9835bf8decf12d44e640c4cf6f94a54b44561d9b": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T05:24:06.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "381aeab6162bf245aed825d1be9688f7af904f190736dedf5020be6e15eb898f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-28T09:49:47.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bfde3985365247f083ee47568b496eaf8a4a0845155a95802bc8f4a4871c60d5": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-28T14:37:53.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "352380418f2376640825fe65b0ba085e12e7b792205cfa435a6caa0202e54b5c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-10-06T17:54:42.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "63bc04cf7c4aa22d2b0268d3ccc3125ada4269de2d3a7bc6c44c2f274b9d97f2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-03T18:15:03.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "49253034f0a435e300c758b1ea691dcedc5d7cf85de07c1093127639e7b7990d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-03T18:15:02.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "87ec251963c984ad2b3ac075281431d2221db2297dc19f2ab5daad92e969fc06": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-29T16:48:12.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "ac63514eeb13cd4e9bd22be02dabee4952d1331a78f0496326bba2b577b12caf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-29T17:39:45.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bed8dd834db8a44e46647e5cc988947ecac16ff3ab48daed619f8279045585fa": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-19T17:53:01.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "1853bf1373cae1e14fcff2ae82159cfe96bf5a8a3c644f49a24e0f193ffa8e34": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 51,
+   "scanned": "2026-11-14T01:29:11.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "855031d3d240c36cbe5272a19a550fe742bb7b5f2d0bbdb7987b7e496a232d3a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-18T02:41:23.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "45d4ffe837f3706ca1927389eb1a433f61e19eceeafe2c1357e66815d8d74c1c": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "49a0ab6c6624ccb20d29bb433f391d017f638f2b7db0601eae7808574a62aa18": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-25T05:51:59.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f295cb24bfd78660a9caa834e267cc009b4ccdb4ebe68005ab677dc5e4417e83": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-28T01:29:12.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f74041842f059e65be3cc2ba3d51a82c543a3b16406189afe45951cb40ac5896": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-02-13T20:30:33.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "8d9d056ecea6b3d5805d12cc273238e6e8c9b0b9a62d919125dfaaa0737fdd9d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-08-09T12:32:16.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "ba615e717e487bf5b6d606d15a2921eb9a93c4eaa93f52be51feaae795668784": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-30T21:43:02.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "08f9b2739e0177b3885c28e5f02a433aa6f2cf25808fd92f6b14b901c0332436": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-29T01:19:15.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "8406306d53c37a98c4476e2241acdf70b339895a53b50895bc2abe12448085ce": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-04T02:19:36.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "010996be416a3f5ef6b5b3a285c423f60f5d61fc0cd21d8e20f8141542b0187d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-04T02:16:15.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bbea76c78256eb40da61ed951dbd2efdee9dfdcaffc501c24bab1ad39ac2c896": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-09-25T22:51:13.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "ae0865eaa1092a88a9321e776ca71dcab86c69c4f74d1004dc4f2d6f2224685c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-06T00:25:14.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "d2000d4d934313541ac38cb1a801838dac1447b623b4fae58638fd319864a162": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-01T18:10:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "acacd03896e09902503fee2ac98e8cb72228cfd221d8ff96b3e88a98ada04ee1": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "7ace9781fdf7b20f356a3e5a923a5dfc26adf1378d05c3b16abb7ee5aacd830e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T01:54:35.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "2ea064a8e98c21c70ad8745aaf9a2096411fa03acfbc656af813f71ce2af70d4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-02T01:53:52.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "4b41226ad7d4c6012878194fa88fe1a83c1fa8f425dfbaa2a7ea87eb01c1c2b4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-09T20:51:35.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "46d4c34f755111daa460c64d34c1e97a932a3406995936ae1f059453a4fba819": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-09-03T12:49:21.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "0396da7b995b0f6d64ad1c6a7541d141e139048d09c136196a18ca186e196ff2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 48,
+   "scanned": "2026-11-30T03:01:32.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bbd0b78561bb0f38855b5d7b66ccc272fceb1027298c1d4624be51ae3d64d818": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-04T14:50:56.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "c795a1387cb5e5ae242a47b40fcbe96a44ebf2a9fd586ccc3b34a4e3de9d4d83": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "3ed17b6c2b7369c29827880f5e72bf7e7d98f1f0e6a07c81193420b73d8976ad": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-04T03:04:13.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "204b8253fb617aa705058c9e1b3b0ad34ae43397d8b05bb220d5de6abb177981": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T03:03:21.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "16c119399d13ed86517e5fbafaf5f69d5c9b47cb9958cbd15dcd70ced1299094": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-06T01:27:14.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "610d0fe6720fdc87b03e3ac33796d27aaf862467bae8d8e902e97e239d0dcb29": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-06T01:25:20.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "6fb809fe885d31cd5412c006dbb5035613258c3ca9952e47414eba3285342f26": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T04:57:09.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "70d9e2105f0b0738bcbb9d8b103d57a4f742bef557c10373c290f8313eecd38b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 53,
+   "scanned": "2026-12-04T04:55:40.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "2cf7f2f04f4f486944187d399003923f4b83433bc3c76b9ae05cb82fd88fc755": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-19T03:50:18.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "e905338b8c7f78016eb5c94bbb1405f6ff02fbef684b0f52e5c51418468dd397": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-21T08:22:26.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f43dc2429693f04fe5dc763351a76c2f7e70632e5920b0a7547a60f29a1a4672": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-21T08:21:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "ad7a825befbbad2d925f511fc97cfa26027f825935b413040b9d294d953983f3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-29T17:57:07.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f6c72564e8c1485df6022aed24e33c5122815c9c6c90589411f3fbd23e56ffa2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-14T00:24:15.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "56e6a2f8bad36bd90f0d396c1d525b953adcc1a20157f594b90a7530d58258d3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-11T02:05:35.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "0f28fd59b488e0a919aae4350083059faebd462fce52df7bfdc9a4aec26f92ae": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-20T00:47:08.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "6ca7b48febc8eb83b5b629a8b6e934580514bca904f422ba1f4ad82e9dc8c09f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-22T03:53:55.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "cb8dcb860b3b32b691dec080771c3d335b7c2b6494a132be6c79c97a3c7b97dc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-22T03:52:34.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f32882e92d2f734f74d0b413b2475202246b4db06e26f1af1d17c21d32a475f3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-25T15:56:37.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "2d6b6a06a4d4948cb5be507f59d3c75b7238e62a5d50c45d02cf9b7963744a83": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-25T12:42:46.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "64cb4fa12a8d071d81544eb48a9b52e2e982fc4d3ed0d351f8b5891a755e6ab1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-12T01:18:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "20893f5f51d673a7aef48b4fadf2e03c4ac164044af2fbd7837b1f2d99a5d277": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-12T01:17:19.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "a94fc9eddd6747116010c17797a31b3426328cdedb028bdd972d6f3fc1f4b3d6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-31T06:15:57.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b9de52f3c2c6c46ecd7db4644eaf3cca2e7cf4a8c395c03fdd7b15f6ba1e7740": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-29T01:36:50.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "aafe8b4c9d580639a5d8c2513480c853efd28f17d1d71a58d08b2e9126b11ef0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 44,
+   "scanned": "2026-11-15T10:37:52.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "14c2ddbf7749ee8890231993d21780634f68d217a627bda9c867f3fca3eabe8d": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-04T06:34:02.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "cc3046e3f6a583dbdee5659134cdecea1f00d9435651c75cf251ee548c19e99a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-03T01:34:13.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "1cd9ba64cafe2118428dc14e217cce2bb08f512553abe2b20dd8768d914f26d9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 56,
+   "scanned": "2026-12-03T01:34:38.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "000fa287c37d4498e295d4d2170eb6a646ea35b84b3f85863b6d99e5f2c7f1c0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-29T18:40:50.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "03f77160dd5177c15be4252ae01f071530429ee87b251f0226bf0b4af9127af7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-28T21:53:38.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fb24adc74da41df7f781baa03a8882ece55418c7ae97a127207c2ad19f689a88": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-02T00:22:16.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "23783276a75c5591429ce0afcabc63dd48e73099f7c812dc95ad625c3bafdc9b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-02T00:21:16.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "164716cba1899cadf834506636de8da56721d695457c3b53c93c533999ef9bb4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 44,
+   "scanned": "2026-10-26T12:17:46.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "c01a6401935f7a2120cbef47b1fc9a92724ff72068c7ce4366a00cd88bdb46ac": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 49,
+   "scanned": "2026-10-19T02:02:44.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "9a3e7197c930fb87da4cca2e4e10fe8025dd912a66038dce4495532124835e93": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "e8cf3cd210e8ba44e10980b0a3587644db715b782ce72dc7c773c07ba81767a3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-26T21:32:29.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "0f7d08392b8be32b7040ec77c3335cf73be4f43caa5c8fa04e2707c1c5a31322": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-23T05:07:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "429292a0bfbdfcda283b33c1538ecdc49163b9ed53e8702cac80b2489d9fe26c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 52,
+   "scanned": "2026-11-25T00:10:11.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "e4bb775c9a0c3629ebac57e4b6ccba6d0b621d71ab201e9105aceef9141ad1f4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-22T13:21:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "18df3359fb14bec9f7ecef74f45516bf7ca46ef2ad8098479e6a5ca812d08790": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-03T14:10:18.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "d711e3aaf616d33a9e83ac00c41d75f092929670982b1cf631ec779c6c8262dd": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T03:35:47.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "2a98c40acb2a46d30cde89f3072c039b641dbdf977985f9e82a040615f1b2381": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-01T17:10:47.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "4229f82fc4395e78faf192c910ffcfcc1d70f59a558cadf0f63ae548901fa5f5": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-15T13:02:15.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "2deee11e6d935c113e2fb67d9b11306b1e7612b103b3aefe7510a5cffa084b70": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-04T05:28:45.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "46d7edd19065b47a375d5fa51a40a5ddfa6b7fc91c87506e0c2ed7fc1db377b1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-01T01:32:21.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "51b0c78e758d334eeab2f6aab0eec94daf75d30f7a430375d8bea5f5c26e2414": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-10-17T22:03:52.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "be89a751c26e33f1d467d014bb784848402596ef4d219f262f7b9518f5b3690e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-17T22:03:42.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "857f8608cf9ad930280dcd0ffd3ebd02a937180a37c78901c9adad882eaefbf7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-05-26T03:39:12.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b8e268e09eb0bd8241f9e1b75be5b1ee42b8e7f1dbcea1181e54068fe5a8d7b0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-01T08:42:30.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bf7bd7cdb5f412c7b370af92949b9431ce7503968631f8cacd607933fb32aff3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-15T03:17:22.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "54e249bd4aa71e55c63239c9c1c0eb522b07497d85f2ede193907059e4de250c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-06T18:55:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "9ecab74c862eb4218e4fe084646d388305cfd7e8ef4c9f0584d548c800a62942": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 33,
+   "scanned": "2026-12-02T19:03:15.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "2a6c53815c2c548eee4a9e63050a50f02e0304c425f37c1f5ec3e843bd94dd54": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-26T22:02:36.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "768c18b0aeb325a0102f722338f09a270a76eeebea29154764147a93d0bde530": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-08-21T03:43:59.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "e74932bd0edb6186a015dabaa87b6b24af3d3b5511ff3b0293a2c3331840cdf0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-05-16T00:49:58.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "42444eeccda0406cb40826ebce0b6f7a46338a9dc25c8e9d9a536807d504ae6a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-20T00:27:56.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "85dd03d3ad8abd881aa3aa2b49ded336627b44b8ac8333e3c41b5bf7c4336289": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-02T11:45:31.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "14888779c899d592358e6d54a392c7ce863d3ec476416f8af7c72602bc7a26c7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-11-13T05:21:05.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "5989b97246ea3999545dc6505e3255a71bfbb303a35fd9525df867124c57f6e7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-09T17:10:51.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "605ad3047c011bdd25d234b8b033959afff57162bc30f32d0ae8c4f86a271729": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-30T12:04:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "ea59bf5d7d82f74eaa18a4b2008e7e7cd3dba70377648740583dddab8db4c318": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 35,
+   "scanned": "2026-12-02T01:08:29.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "96a1a0dffb8a6d4572b4d072a83ddea307cb2357a0201bade671bcc7c5777aa6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-24T07:54:26.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fc9f2ac6595800232139d9a404d8820c612eff74d68f31ed2664b50d612a7cc1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-14T00:33:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "3f6f8163dc19a3cbc7c7465bf32f3e74fc04728e3c7d9a0614d7bfc048fdf404": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-03T02:48:35.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "926d6577d52655dfa51148d9d94d9ebc06f23085c9711af2a539e6a78c0c076a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-10-23T04:10:45.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "65793fbf3bfa392703275d3a1759bea20bc3d62f3bb39b066b85e5e7fb2d5d32": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-24T06:30:46.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "8603e582e7a549f1f3a02c108d1453ad61e7f5df03b2f3232f9939323b044583": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-09-15T01:01:13.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "5ea07206731b1afde10f52909443a50b64b6ebd113634d383a5538f86437e60f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-09-28T12:05:47.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f8f3fffb2b2fc8816d42ac68e71c6df9a9b234913ee29e1983833094d8792c0e": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-12-02T02:27:39.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "dc99a493478f165ceb35612f2e91ddaba4f340ad7d50482524d5e7ac33e06def": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-24T01:16:48.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "d02b95f1cf5e4d44d6587fa6136c6db521f61aa41ba8700c05f91bea8b0a26d0": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-30T19:51:57.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "de8b19cdb4e3ad0c10fd6d8127f7a6cc2a9eba106d89c753439178b718887c42": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-10T01:58:23.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "c5a58fb056ae333b8bd6ed69e6bfacdd1e5bf7e0ac2134456a0622bd94a3e466": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-05T09:21:55.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fa97958e1d359e3fe254353f87b6508f2762a959d7eb264c69965ad002037298": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-29T20:44:51.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f09e306da0d97054568a4092a2568aac489e6e7e19213a566cd714026c5f7960": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T17:50:00.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "9f66b733526d965a2a7fbc66b399075ab26d1f74d4bdc0c0d5fe08557769bcf2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-30T06:46:54.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "da8c528b4af8a992a32e9dc1f388ba9a796b2d7fc481c53bd39533e049e099d1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-30T06:55:50.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "237e005c31f547b85d2483aa35ad63b789a222c0fc211ec8c93f2cb1c9eda600": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-30T06:49:11.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "dd7cbd5e205b09c5bce6afabc4f8aa525acc0bbeb9753b198a8db3fe6a5e5717": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-30T23:29:33.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "38c9c12287e337a0a6923fd527767c853457d61d71e7d8ad1a772d64ce8bc93f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-30T23:28:04.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "a6bcc2bc42a362d10213819948f3152fae7d47f70067f25939b51d3ddcfb0896": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-29T20:34:02.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "0c20c4aeb800bb13d9bab9474ef45a6f8fcde6402cad9b32ac2a1bbd03186313": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-29T01:54:03.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "00ae1fca3e5831cb383ad64a31cc0e9d4213f89296803ec1b733b5feeb82bba4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-29T16:08:31.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "010d1e85bee9f82f05ae57ca483e7ae61fecba06c1637bf6b5a74ca09b03bf43": {
+   "malicious": 3,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-09-23T04:16:07.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b8cdcdd1dda67dd16e1d040b42a99a48e23b67aff46e791be7805b3bdcb0fb07": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-04T03:57:47.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "c1366ee5933d80a9df7ec337bf023da6ebaf92518b65df8a76c0dcc177b17a82": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-03T21:40:55.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "7edf489ba6b3053703a18ce8233767eb71a2d89e4bda0421b312c2167a739161": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-20T05:08:17.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-16T03:17:32.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "1ac54d77b8283f6d58d077396d0916ec12c15b7e4ada9d957836a64590756c00": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-05T14:22:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fb73db8e3f532b68c6fce0a0171f3683cb1899659664c683e50e59729d9ecb8f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-30T06:53:32.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b2e05497f4c7b8b0d5ac84a4755569050f60a4c9c69c7e219f6783bd9c5bb2ad": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 45,
+   "scanned": "2026-10-17T01:42:42.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "646eb4564c71b0817ace6474e92c169da16630d58826c43e0fe648896311ec94": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-03T18:43:46.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "9f3f8a244103be20b5b657af5b0ed1b2a66bb20a7181476a6d294c9a53d4f8c8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T16:18:55.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bf377420a2e95f2cd2cdda17d5372b51c2534f858b038db9ec6d129554875124": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-25T01:25:33.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "23ccc2bc060b663c68dad3a8c5d6da7d23a50f872d04f135bafa2b04ff7d5cbe": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-26T13:26:05.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "7a9947575cc198209f743fef83fb2b702b786ea705506bdf3f2aea01ab7c1ce9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-08-08T23:54:38.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b497a57c7d9093834dadc64f33a90f7c411439c21fdb8a0143255a45ea37563a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T15:30:48.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fdf0a5c1588e1606c38315735cf48a9f9dca3573f32a3947ebc956f8297e85cd": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-25T10:00:30.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "7dfc829ca1994cc1045ac49f05e39b6cf968b72e6a374c40e05c2a2b4ac200b4": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-12-03T05:16:45.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "0c46bb6a88aa2782b10853a7b07cf3387ba99cbef2b966372cd2315b8571abea": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-15T12:33:06.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fbc9cd2f5131b159a92424e5c458c35ce43ba603cdded64dfc98e4bd4f17ff93": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-02T06:35:18.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "661c098e6b7f7610171a57b7c533ce8bba6f2312b71e76d61e850461973eba21": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-11-25T12:23:28.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "5c81292e5c17ed40381cbe1aea1b6fd61d7ef6be4307857f6135cbd3bacd297d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-03T01:06:10.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "48e7730857239a0003c8694caf7c115d3a15bf53d60a327b271871ec907cfc13": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-29T12:57:36.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b031f1927140b97e68246826fee4ce93fe9ad26afbe75cf620989143fd680b34": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-04T16:24:08.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "e4ddc7438694ac3575bd1e1ab9eede4ea7ea64b6c337450c7f12e15a11cb76f2": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "5aa92fb376b53b57361b15c29a6ff5a4494f7ae6f4ba7cbdfa6ef8375765b655": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-30T04:45:43.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "95295b8f109663f70c2dac685e6232aa97be1353f6ed0a5d5e0c5dd24a797d88": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T00:50:36.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "7c41c58254461d742b5edf564e23795697b63e9e46de11d0e1ed67bd2cbaae68": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-30T14:33:53.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "730f9a6aa5a0ef005b00997dce061fa43d331a1a71484bda4138745aa62b168d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 71,
+   "scanned": "2026-10-16T17:59:17.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "f3904c4be148a5115ddb427356857d6b7c3cefb1843d488cbe9147a92905547f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-03-12T07:34:21.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "7cbfaf3e3e22d3c6e0b866c31248415c400533112b4ccacb3204f9be646981f4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-15T04:00:09.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "e2bd103819051eae57d163cdbbf6b3b92db73fdd4a6a0ee6a939e507eaa95db8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-25T20:09:09.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "21a3d120dac7525a9effac3dbec82bd809dd91684bd46451c010480614427c39": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-26T10:10:27.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "44102ccf8af74b021cf143db346e561c5d6ed2a2e91d79ee6d3c99d7c42f4653": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-16T04:50:18.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "8d77eabc3e3e059b6da72a232cdfc875a8d3a8cc9c82f93d5eac08b4072e9a12": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T05:56:37.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bb802270a7fa7cc877f84ef58131693c38a4701471d8906c982e70902d4d5831": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "4dbf29b33032a25c1ed39ccac7d21e09854157793fa8451fd707d2c5e6aff04a": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "b25b6d4507aa1f77b7a36e39a836ae48af3eafce9923cbe275d7473745131254": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "a09f1ea70b87e5806097d5904fe769437e94aff7586be97b94b3ceb9af07c89a": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "fbb14dd7ea08120ca9ec99c955758786645af16a5058250553b3b7d7592e8701": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-29T16:24:16.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "220282aacf09b30b35c55ba900a774fb6940c70deca1408bc70a4c9cc67c322f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-28T11:21:14.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "1adbb2c1c69cbd5fabadb43d03b4c407db3b245de922e11aba699867c68d0796": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-08-09T11:33:03.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "5ac3bcd35430dc406cc79cb403dc326341514a5e3c19e118a37386dc46f4e6c1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-04-05T22:21:40.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "bc6eceeb8aab17225c3bc911a28cef8261d6e7a988f415e5d7e6b46d1059e3d4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-13T01:29:29.000Z",
+   "checked": "2026-12-04T16:05:42.486Z"
+  },
+  "d7eebf7ac28e7273a924bde7ac6e4d28107d252733029679c2d0e1c590336b06": {
+   "pending": true,
+   "checked": "2026-12-04T16:05:42.486Z"
+  }
+ },
+ "assets": {
+  "https://github.com/OpenDriver2/REDRIVER2/releases/download/7.4-rc2/REDRIVER2_Linux_Release.tar.gz": {
+   "sha256": "a94fc9eddd6747116010c17797a31b3426328cdedb028bdd972d6f3fc1f4b3d6",
+   "size": 6191695
+  },
+  "https://github.com/HarbourMasters/Starship/releases/download/v2.0.0/Starship-Barnard-Alfa-Windows.zip": {
+   "sha256": "42444eeccda0406cb40826ebce0b6f7a46338a9dc25c8e9d9a536807d504ae6a",
+   "size": 4218590
+  },
+  "https://github.com/HarbourMasters/Starship/releases/download/v2.0.0/Starship-Barnard-Alfa-Linux.zip": {
+   "sha256": "85dd03d3ad8abd881aa3aa2b49ded336627b44b8ac8333e3c41b5bf7c4336289",
+   "size": 79980135
+  },
+  "https://github.com/hedge-dev/UnleashedRecomp/releases/download/v1.0.3/UnleashedRecomp-Windows.zip": {
+   "sha256": "65793fbf3bfa392703275d3a1759bea20bc3d62f3bb39b066b85e5e7fb2d5d32",
+   "size": 53386467
+  },
+  "https://github.com/cemu-project/Cemu/releases/download/v2.6/cemu-2.6-windows-x64.zip": {
+   "sha256": "a6bcc2bc42a362d10213819948f3152fae7d47f70067f25939b51d3ddcfb0896",
+   "size": 26374093
+  },
+  "https://github.com/mgba-emu/mgba/releases/download/0.10.5/mGBA-0.10.5-win64.7z": {
+   "sha256": "b497a57c7d9093834dadc64f33a90f7c411439c21fdb8a0143255a45ea37563a",
+   "size": 14156919
+  },
+  "https://github.com/mgba-emu/mgba/releases/download/0.10.5/mGBA-0.10.5-appimage-x64.appimage": {
+   "sha256": "fdf0a5c1588e1606c38315735cf48a9f9dca3573f32a3947ebc956f8297e85cd",
+   "size": 25208000
+  },
+  "https://github.com/snes9xgit/snes9x/releases/download/1.63/snes9x-1.63-win32-x64.zip": {
+   "sha256": "e2bd103819051eae57d163cdbbf6b3b92db73fdd4a6a0ee6a939e507eaa95db8",
+   "size": 5328695
+  },
+  "https://github.com/snes9xgit/snes9x/releases/download/1.63/Snes9x-1.63-x86_64.AppImage": {
+   "sha256": "21a3d120dac7525a9effac3dbec82bd809dd91684bd46451c010480614427c39",
+   "size": 16721088
+  },
+  "https://github.com/stella-emu/stella/releases/download/7.0/Stella-7.0c-windows.zip": {
+   "sha256": "44102ccf8af74b021cf143db346e561c5d6ed2a2e91d79ee6d3c99d7c42f4653",
+   "size": 4255411
+  }
+ }
+}
