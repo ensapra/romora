@@ -7,8 +7,10 @@ mod gist;
 mod github;
 mod launcher;
 mod library;
+mod logging;
 mod options;
 mod platforms;
+mod report;
 mod romm;
 mod saves;
 mod scores;
@@ -48,6 +50,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_log_dir() {
+                logging::init(dir);
+            }
+            log::info!(
+                "Romora {} started on {} ({})",
+                app.package_info().version,
+                os_info::get(),
+                std::env::consts::ARCH
+            );
             app.manage(library::Library::new(app.handle()));
             app.manage(scores::Scores::new(app.handle()));
             app.manage(launcher::Launcher::new(app.handle()));
@@ -120,6 +131,11 @@ pub fn run() {
             launcher::open_bios_folder,
             gist::settings_sync_pull,
             gist::settings_sync_push,
+            logging::log_from_ui,
+            report::bug_report_preview,
+            report::bug_report_send,
+            report::bug_report_fallback,
+            report::open_bug_report_folder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -440,6 +440,40 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
     case "upload_votes":
       return 0 as T;
+    case "log_from_ui":
+      return undefined as T;
+    case "bug_report_preview": {
+      if (!String(args.title).trim()) throw "Add a short title";
+      if (!String(args.description).trim()) throw "Say what went wrong";
+      const steps = String(args.steps).trim() ? `### Steps to reproduce\n\n${String(args.steps).trim()}\n\n` : "";
+      const log = args.includeLogs
+        ? "\n<details><summary>Log (last 3 lines)</summary>\n\n```text\n" +
+          "2026-12-03T21:58:44.120Z INFO  romora_lib: Romora 0.3.0 started on Windows 11 (x86_64)\n" +
+          "2026-12-03T21:59:02.004Z INFO  launcher: game 42: Running with duckstation\n" +
+          "2026-12-03T22:01:10.551Z WARN  ui: sync_game_saves failed: Could not reach <romm server>\n```\n\n</details>\n"
+        : "";
+      return {
+        title: String(args.title).trim(),
+        body:
+          `<!-- romora-in-app-report -->\n### What happened\n\n${String(args.description).trim()}\n\n${steps}` +
+          "### System\n\n| | |\n| --- | --- |\n| Romora | preview |\n| System | Windows 11 (x86_64) |\n| Library | RomM |\n" +
+          "| Saves | Synced with RomM, conflicts: KeepNewest |\n| Installed | duckstation v0.1-9226 |\n" +
+          log +
+          "\n_Sent from Romora's bug report. Passwords, tokens, server addresses, user names and home folders were removed before sending._\n",
+        log_lines: args.includeLogs ? 3 : 0,
+        login: githubLogin,
+      } as T;
+    }
+    case "bug_report_send":
+      if (!githubLogin) throw "Sign in with GitHub first";
+      return { number: 123, url: "https://github.com/ensapra/romora/issues" } as T;
+    case "bug_report_fallback":
+      return {
+        url: "https://github.com/ensapra/romora/issues/new?template=in-app-report.md&title=" + encodeURIComponent(args.title),
+        file: "~/Downloads/romora-bug-report-2026-12-03-22-01-10.txt",
+      } as T;
+    case "open_bug_report_folder":
+      return undefined as T;
     default:
       throw `Preview has no mock for ${cmd}`;
   }
