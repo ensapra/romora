@@ -42,6 +42,38 @@ jobs:
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
+      # The RomM client and save sync against a real RomM server in Docker (tests/romm/).
+      - name: Start a test RomM server
+        if: runner.os == 'Linux'
+        run: node tests/romm/seed.mjs
+      - name: Rust tests against RomM
+        if: runner.os == 'Linux'
+        run: cargo test --manifest-path src-tauri/Cargo.toml romm_live -- --ignored --test-threads=1
+      - name: RomM logs
+        if: failure() && runner.os == 'Linux'
+        run: docker compose -f tests/romm/docker-compose.yml logs --tail 200 romm
+
+  ui:
+    name: UI tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   android:
     name: Android build
     runs-on: ubuntu-22.04

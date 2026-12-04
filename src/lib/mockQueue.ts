@@ -7,6 +7,14 @@ type Item = DownloadJob & { rate: number };
 
 const MAX_ACTIVE = 2;
 const TICK = 250;
+/** UI tests can make pretend downloads faster (`romora-preview-speed` in localStorage). */
+const SPEED = (() => {
+  try {
+    return Number(localStorage.getItem("romora-preview-speed")) || 1;
+  } catch {
+    return 1;
+  }
+})();
 
 export function createQueue(emit: Emit, onDone: (id: string) => void) {
   const now = () => Math.floor(Date.now() / 1000);
@@ -35,7 +43,7 @@ export function createQueue(emit: Emit, onDone: (id: string) => void) {
     for (const j of jobs.filter((x) => x.status === "running")) {
       if (j.step === "download") {
         // Speeds wobble a little, like a real connection.
-        j.speed = Math.round(j.rate * (0.8 + Math.random() * 0.4));
+        j.speed = Math.round(j.rate * SPEED * (0.8 + Math.random() * 0.4));
         j.received = Math.min(j.total, j.received + (j.speed * TICK) / 1000);
         j.eta = j.speed ? Math.ceil((j.total - j.received) / j.speed) : null;
         emit("download-progress", { id: j.id, received: j.received, total: j.total, speed: j.speed, eta: j.eta, step: j.step });

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Tile art for a game's recomps. Deliberately unlike a ROM's box art: a plain colour field with
-  // the game's name, a "PC port" ribbon and a code-bracket mark, so it never reads as the ROM.
+  // the game's name, a "Port" tag and a code-bracket mark, so it never reads as the ROM.
   let { title, console: consoleName, label = "PC port" }: { title: string; console: string; label?: string } = $props();
   const hue = $derived([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 11));
 </script>
@@ -15,6 +15,8 @@
 <style>
   .recomp-art {
     position: relative;
+    /* Text sizes follow the tile, so small phone tiles never stack the label on the title. */
+    container-type: size;
     width: 100%;
     height: 100%;
     display: flex;
@@ -33,15 +35,15 @@
   .ribbon {
     position: absolute;
     top: 12px;
-    right: -30px;
-    transform: rotate(35deg);
+    right: 12px;
+    border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 0.68rem;
+    font-size: clamp(0.56rem, 6cqi, 0.68rem);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 3px 34px;
+    padding: 2px 8px;
   }
   .mark {
     position: absolute;
@@ -57,16 +59,37 @@
   }
   .title {
     font-weight: 700;
-    font-size: 0.95rem;
+    font-size: clamp(0.72rem, 9cqi, 0.95rem);
     line-height: 1.2;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .from {
-    font-size: 0.7rem;
+    font-size: clamp(0.6rem, 6.5cqi, 0.7rem);
     opacity: 0.75;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @container (max-height: 110px) {
+    .recomp-art {
+      padding: 8px;
+    }
+    .ribbon {
+      top: 8px;
+      right: 8px;
+    }
+    .mark {
+      top: 8px;
+      left: 8px;
+      width: 18px;
+      height: 18px;
+    }
+    .from {
+      display: none;
+    }
   }
 </style>

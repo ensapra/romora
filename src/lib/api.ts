@@ -128,8 +128,6 @@ export type GameStatus = {
   with: string | null;
   message: string | null;
   minutes: number | null;
-  /** A folder that fixes a failure, e.g. where a missing BIOS goes. */
-  folder?: string | null;
   missing_bios?: MissingBios | null;
 };
 
@@ -318,6 +316,13 @@ export async function pickFolder(title = "Choose your games folder"): Promise<st
 export function onProgress(cb: (p: Progress) => void): () => void {
   if (!inApp) return mock.on("download-progress", cb);
   const un = listen<Progress>("download-progress", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** The RomM game list changed after the app showed the one saved last time. */
+export function onGamesChanged(cb: () => void): () => void {
+  if (!inApp) return () => {};
+  const un = listen("games-changed", () => cb());
   return () => void un.then((f) => f());
 }
 
