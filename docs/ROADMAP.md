@@ -1,0 +1,98 @@
+# Romora roadmap
+
+A to-do list of everything planned for Romora. Tick a box (on GitHub: edit the file, change `[ ]` to `[x]`) when an item is done. How each finished feature works and is tested lives in [FEATURES.md](FEATURES.md).
+
+## Next up
+
+Asked for, not started yet.
+
+- [ ] Open the app straight on the Home page
+- [ ] Customisable Home: pick and order its sections, such as Ready to play, Recently played, Favourites, Recently added
+- [ ] Check recomps and emulators with VirusTotal before installing them, and show the result in the Store
+- [ ] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source
+- [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
+- [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
+
+## In progress
+
+Open pull requests.
+
+- [ ] macOS support: universal app, `.app` and `.dmg` installs ([#33](https://github.com/ensapra/romora/pull/33))
+- [ ] Faster CI: skip Rust and Android work a PR doesn't need ([#35](https://github.com/ensapra/romora/pull/35))
+- [ ] Report a bug from Settings, with scrubbed logs ([#20](https://github.com/ensapra/romora/pull/20))
+- [ ] Sign-in tokens in the system keychain, no silent http fallback ([#8](https://github.com/ensapra/romora/pull/8))
+- [ ] README screenshots and preview with real games and box art ([#30](https://github.com/ensapra/romora/pull/30))
+
+## Waiting on Pau
+
+Decisions and account steps only Pau can do.
+
+- [ ] Name: keep "Romora" or rename (Respawn and Playdock suggested)
+- [ ] Android release signing: release keystore, 4 repo secrets, keystore backup (unblocks Android in-app updates)
+- [ ] macOS notarization with an Apple Developer account
+- [ ] Updater signing key: repo secrets set and `%USERPROFILE%\.tauri` backed up
+- [ ] Check that GitHub starring works
+- [ ] Add "UI tests" back as a required check in the branch ruleset
+- [ ] GitHub App: Issues read and write, for in-app bug reports
+- [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable, Discussions on with a Scores category ([scores.md](scores.md))
+- [ ] Review the Library-by-console draft
+
+## Partly done
+
+Built, but needs finishing or a check on real hardware ([TESTING.md](TESTING.md)).
+
+- [ ] Play: check each emulator and port on real hardware
+- [ ] Play on Android: intents to emulator apps, checked on a device
+- [ ] Emulator save folders bridged for more emulators than mGBA, melonDS and Snes9x
+- [ ] Emulator auto-setup for more emulators than DuckStation, PCSX2, mGBA, PPSSPP and xemu
+- [ ] ares Game Boy Advance BIOS, checked on real hardware
+- [ ] Game window setting (fullscreen, borderless, windowed) for the remaining emulators and ports
+- [ ] RetroAchievements sign-in for more emulators than DuckStation, PCSX2 and PPSSPP
+- [ ] Preferred recomps vs emulators: toggle in Settings (ranking is done)
+- [ ] Community scores live (needs the GitHub setup above)
+- [ ] Android update installs over the current app (needs release signing)
+- [ ] Android portrait and landscape, back gesture and controller, checked on a device
+- [ ] Desktop auto update checked end to end across two versions
+
+## Later
+
+Planned, not started.
+
+- [ ] Resume where you left off
+- [ ] Setting for how many downloads run at once
+- [ ] Download speed limit
+- [ ] RecompLauncher `recomplauncher.json` support
+- [ ] Android: pick the games and saves folders
+- [ ] RetroAchievements hardcore mode setting and leaderboards
+- [ ] Disc games matched to RetroAchievements by hash, not only title
+- [ ] Report play time back to RomM
+- [ ] iOS
+
+## Done
+
+- [x] Welcome in steps: games (RomM or folder), saves, BIOS, emulators and ports folders
+- [x] RomM sign-in, address check, token refresh
+- [x] Local games folder in RomM's layout, multi-file games, tag-free names; folder only ever read
+- [x] Changing a folder never deletes or replaces anything already there
+- [x] Library from RomM, offline from the last list, artwork from RomM, next to the game or libretro-thumbnails
+- [x] Choose the way to play before downloading; game and port or emulator download together
+- [x] Play on desktop: launch the chosen port or emulator, play time and last played
+- [x] Unpack zip, 7z and tar downloads
+- [x] Layout: Play tab, Library, Saves, Store, Downloads, Settings as its own screen
+- [x] Dark and light theme, own title bar, grid options, tab animation
+- [x] Global search from any tab, with a controller keyboard
+- [x] Download queue: resumable, multi-step, pause, cancel, retry, SHA-256 checked
+- [x] Controller-first navigation, button layouts and glyphs, several controllers
+- [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases
+- [x] Weekly port discovery pull request
+- [x] Store: ports by game with port art, consoles as tiles, install and remove
+- [x] Install shown on the cover: red game, green port or emulator, blue setup, liquid fill
+- [x] BIOS, firmware and keys from a folder or RomM, missing-BIOS dialog
+- [x] Every way to play shown per game, ranked; favourites and votes without an account
+- [x] Settings sync in a secret gist, optional passphrase
+- [x] Emulator settings, portable mode and saves written before each game
+- [x] RetroAchievements: sign-in, game matching, progress and unlocks
+- [x] Two-way save sync with RomM, conflict policy, backups
+- [x] Weekly or manual releases, one file per platform, update checks, desktop auto update
+- [x] CI: Windows, Linux, Android build, UI tests, live RomM tests
+- [x] Logo, README banner, UI preview page

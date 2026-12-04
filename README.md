@@ -66,7 +66,7 @@ drops you back where you left off.
 ```
 .github/workflows/  CI, releases, catalog checks and score tallies
 catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
-docs/               Catalog format, design notes, feature checklist (FEATURES.md)
+docs/               Catalog format, design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
 preview/            Web preview of the UI with sample data (`npm run build:preview`)
