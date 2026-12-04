@@ -5,9 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a PR cancels its older run; runs on main always finish.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Speed: on PRs, Rust and Android steps run only when files they build from change
+# (see the `filter` steps). Every job still runs and reports, so required checks never
+# hang. Pushes to main always run everything.
 
 jobs:
   test:
@@ -20,8 +25,30 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            rust:
+              - 'src-tauri/**'
+              - 'catalog/**'
+              - 'tests/romm/**'
+              - '.github/workflows/ci.yml'
+      - name: Decide what runs
+        id: run
+        shell: bash
+        run: echo "rust=${{ github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true' }}" >> "$GITHUB_OUTPUT"
+
+      # The live RomM tests need a RomM server in Docker; starting it takes about a minute,
+      # so it boots in the background while the Rust code compiles and is awaited below.
+      - name: Start a test RomM server in the background
+        if: runner.os == 'Linux' && steps.run.outputs.rust == 'true'
+        run: |
+          (GITHUB_ENV= node tests/romm/seed.mjs > "$RUNNER_TEMP/romm-seed.log" 2>&1; echo $? > "$RUNNER_TEMP/romm-seed.exit") < /dev/null > /dev/null 2>&1 &
+
       - name: Linux system packages
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.run.outputs.rust == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
@@ -31,26 +58,36 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.run.outputs.rust == 'true'
       - uses: swatinem/rust-cache@v2
+        if: steps.run.outputs.rust == 'true'
         with:
           workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
       - run: npm run check
       - run: npm test
       - run: npm run build
       - name: Rust tests
+        if: steps.run.outputs.rust == 'true'
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      # The RomM client and save sync against a real RomM server in Docker (tests/romm/).
-      - name: Start a test RomM server
-        if: runner.os == 'Linux'
-        run: node tests/romm/seed.mjs
+      - name: Wait for the test RomM server
+        if: runner.os == 'Linux' && steps.run.outputs.rust == 'true'
+        run: |
+          for _ in $(seq 300); do [ -f "$RUNNER_TEMP/romm-seed.exit" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/romm-seed.log"
+          [ "$(cat "$RUNNER_TEMP/romm-seed.exit" 2>/dev/null)" = 0 ]
       - name: Rust tests against RomM
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.run.outputs.rust == 'true'
+        env:
+          ROMM_TEST_URL: http://localhost:8099
+          ROMM_TEST_USER: romora-test
+          ROMM_TEST_PASSWORD: romora-test-pass
         run: cargo test --manifest-path src-tauri/Cargo.toml romm_live -- --ignored --test-threads=1
       - name: RomM logs
-        if: failure() && runner.os == 'Linux'
+        if: failure() && runner.os == 'Linux' && steps.run.outputs.rust == 'true'
         run: docker compose -f tests/romm/docker-compose.yml logs --tail 200 romm
 
   ui:
@@ -63,7 +100,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright system packages
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run test:ui
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -79,29 +127,63 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            android:
+              - 'src-tauri/**'
+              - 'catalog/**'
+              - 'scripts/android-setup.mjs'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+      - name: Decide what runs
+        id: run
+        run: |
+          build=${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          [ "$build" = true ] || echo "No Android-related changes: skipping the APK build." >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@v5
+        if: steps.run.outputs.build == 'true'
         with:
           node-version: 22
           cache: npm
       - uses: actions/setup-java@v5
+        if: steps.run.outputs.build == 'true'
         with:
           distribution: temurin
           java-version: 17
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.run.outputs.build == 'true'
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: swatinem/rust-cache@v2
+        if: steps.run.outputs.build == 'true'
         with:
           workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
-      - name: Build APK
+        if: steps.run.outputs.build == 'true'
+      - name: Generate the Android project
+        if: steps.run.outputs.build == 'true'
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
+      # Caches Gradle's downloads and wrapper; written only from main.
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.run.outputs.build == 'true'
+      - name: Build APK
+        if: steps.run.outputs.build == 'true'
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android build -- --apk --target aarch64 --debug
       - uses: actions/upload-artifact@v4
+        if: steps.run.outputs.build == 'true'
         with:
           name: romora-android-debug
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
