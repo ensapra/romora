@@ -11,6 +11,7 @@
   import SyncSettings from "./SyncSettings.svelte";
   import HintBar from "./HintBar.svelte";
   import FolderList from "./FolderList.svelte";
+  import { ICON_CREDIT } from "./consoles";
   import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
   import { inApp } from "./api";
 
@@ -382,6 +383,10 @@
       </div>
       <div class="row"><span>Version</span><span class="muted">{version}</span></div>
       <div class="row"><span>License</span><span class="muted">MIT</span></div>
+      <div class="row">
+        <span>Console pictures</span>
+        <button class="linkish muted" onclick={() => openLink(ICON_CREDIT.url)}>{ICON_CREDIT.name} · {ICON_CREDIT.license}</button>
+      </div>
       <div class="links">
         <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
         <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
@@ -685,5 +690,12 @@
     from {
       opacity: 0;
     }
+  }
+  .linkish {
+    border: 0;
+    background: none;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>
