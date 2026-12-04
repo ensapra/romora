@@ -179,7 +179,7 @@ pub struct GameSetup {
 
 /// Every game's way to play, for the "Port" or "Emu" tag on its card.
 #[tauri::command]
-pub fn game_setups(app: AppHandle) -> BTreeMap<String, GameSetup> {
+pub async fn game_setups(app: AppHandle) -> BTreeMap<String, GameSetup> {
     let catalog = catalog::bundled();
     let installed: Vec<String> = crate::apps::installed_apps(app.clone()).unwrap_or_default().into_iter().map(|i| i.id).collect();
     app.state::<Launcher>()

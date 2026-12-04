@@ -5,7 +5,12 @@
   const found = new Map<string, Promise<PortArt | null>>();
   function artFor(platform: string, title: string): Promise<PortArt | null> {
     const key = `${platform}|${title}`;
-    if (!found.has(key)) found.set(key, api.portArt(platform, title).catch(() => null));
+    if (!found.has(key)) {
+      const ask = api.portArt(platform, title).catch(() => null);
+      // Only a picture is kept: nothing yet (offline, library still loading) is asked again later.
+      ask.then((a) => a || found.delete(key));
+      found.set(key, ask);
+    }
     return found.get(key)!;
   }
 </script>

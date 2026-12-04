@@ -95,9 +95,17 @@ export function installStage(id: string): Stage | null {
 function queuedApp(id: string): Stage | null {
   const s = lib.setups[id];
   const app = s && !s.installed ? lib.progress[`app:${s.option}`] : undefined;
-  if (app === undefined) return null;
-  const red = lib.games.find((g) => g.id === id)?.downloaded ? 1 : 0;
-  return { step: 1, label: `Getting the ${s.kind === "emulator" ? "emulator" : "port"}`, red, green: app, blue: 0, pct: app };
+  // A game not on this device stays greyed out: getting its ROM is a download of its own.
+  if (app === undefined || !lib.games.find((g) => g.id === id)?.downloaded) return null;
+  return { step: 1, label: `Getting the ${s.kind === "emulator" ? "emulator" : "port"}`, red: 1, green: app, blue: 0, pct: app };
+}
+
+/** The queue entry a game's card pauses and resumes: the game's own, or, while only its port
+ * or emulator is still coming, that program's. */
+export function cardJob(id: string): string {
+  if (lib.installs[id] || lib.progress[id] !== undefined) return id;
+  const s = lib.setups[id];
+  return s && lib.progress[`app:${s.option}`] !== undefined ? `app:${s.option}` : id;
 }
 
 /** Runs the last step once the game and its program are both here: gets BIOS files and writes
