@@ -14,6 +14,10 @@ port's first `[[games]]` entry, the same folder names RomM uses for ROMs (`n64`,
 goes in its first game's folder. The app, the catalog check and port discovery all read the
 subfolders, and `npm run test:contract` fails when a port is in the wrong folder.
 
+Installs follow the same layout: a port goes in `<recomps>/<console>/<id>/`, an emulator in
+`<emulators>/<id>/`. Ports installed before this (flat `<recomps>/<id>/`) are still found,
+updated and removed where they are; they are not moved.
+
 ```text
 catalog/ports/
   n64/
