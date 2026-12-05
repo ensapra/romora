@@ -3,7 +3,7 @@
 // Usage: node scripts/check-catalog.mjs [--markdown report.md]
 // Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
 import { readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { parse } from "smol-toml";
 import { release } from "./lib/github-releases.mjs";
 import { EMULATORS, PORTS, consoleOf, manifests, portPath } from "./lib/catalog.mjs";
@@ -28,7 +28,7 @@ for (const dir of dirs) {
     }
     if (dir === PORTS ? path !== portPath(m.id, consoleOf(m)) : dirname(path) !== dir) {
       // Ports go in their first game's console folder (RomM platform slug); emulators stay flat.
-      const want = dir === PORTS ? portPath(m.id, consoleOf(m)) : `${dir}/${m.id}.toml`;
+      const want = dir === PORTS ? portPath(m.id, consoleOf(m)) : join(dir, `${m.id}.toml`);
       rows.push({ id: m.id, platform: "-", status: "FAIL", detail: `move to ${want}` });
       failures++;
     }

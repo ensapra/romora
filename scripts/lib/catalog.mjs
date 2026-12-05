@@ -4,8 +4,9 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-export const PORTS = "catalog/ports";
-export const EMULATORS = "catalog/emulators";
+// Built with join so they compare equal to the paths `manifests` returns on Windows too.
+export const PORTS = join("catalog", "ports");
+export const EMULATORS = join("catalog", "emulators");
 
 /** Every `.toml` under `dir`, subfolders included, in a stable order. */
 export function manifests(dir) {
