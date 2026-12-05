@@ -190,18 +190,21 @@
       {@const installing = downloading || !!stage}
       {@const lv = fillOf(game.id)}
       {@const steps = [
-        { key: "game", label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a" },
-        { key: "way", label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84" },
-        { key: "save", label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff" },
+        { key: "game", label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a", attention: false },
+        { key: "way", label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84", attention: !!stage?.problem },
+        { key: "save", label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff", attention: !installing && !!saveIssue },
       ]}
       <!-- The same three steps, and the same fill, as the cover: game, way to play, save. A step
            fills in its colour and stays filled when done, so nothing jumps at the end. -->
-      <div class="status-row" class:bad={!installing && (missingWay || !!saveIssue) || !!stage?.problem} role="group" aria-label="Ready to play">
+      <!-- Grey means not there yet, its own colour means done or filling, "!" means it needs you.
+           Red stays the game's colour only. -->
+      <div class="status-row" role="group" aria-label="Ready to play">
         {#each steps as st (st.key)}
           <span
             class="chip"
             class:ok={st.ok}
-            class:no={!st.ok && !installing}
+            class:todo={!st.ok && (installing ? st.level <= 0.001 : true)}
+            class:attention={st.attention}
             style:--level={`${Math.round((installing ? st.level : st.ok ? 1 : 0) * 100)}%`}
             style:--c={st.colour}
             title={st.key === "save" && saveIssue && !installing ? saveIssue : st.label}
@@ -215,7 +218,7 @@
             {/if}
             <span class="label">{st.label}</span>
             <svg class="state" viewBox="0 0 24 24" aria-hidden="true">
-              {#if st.ok}<path d="m5 12 5 5 9-10" />{:else if !installing}<path d="M7 7l10 10M17 7 7 17" />{/if}
+              {#if st.attention}<path d="M12 5v9M12 19v.01" />{:else if st.ok}<path d="m5 12 5 5 9-10" />{/if}
             </svg>
           </span>
         {/each}
@@ -396,8 +399,7 @@
   .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
   .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
   .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); transition: background 0.3s; }
-  .status-row.bad { background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
+  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
   .status-row .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
     font-size: 0.82rem; font-weight: 600; color: var(--text); white-space: nowrap; min-width: 0;
@@ -405,11 +407,15 @@
     background: linear-gradient(to right, color-mix(in srgb, var(--c) 30%, transparent) var(--level), rgba(0,0,0,.25) var(--level));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
   }
-  .status-row .chip.no { color: #ff9aa2; box-shadow: inset 0 0 0 1px rgba(255, 123, 134, 0.45); }
+  /* Not there yet: an empty grey slot, dashed, waiting to fill. */
+  .status-row .chip.todo { color: var(--muted); background: transparent; box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); outline-offset: -1px; }
+  .status-row .chip.todo .kind { color: var(--muted); }
+  /* Needs you (missing BIOS, save conflict): the step's own colour, with a "!" that pulses once. */
+  .status-row .chip.attention .state { color: var(--c); animation: nudge 0.6s ease-out 2; }
+  @keyframes nudge { 50% { transform: scale(1.4); } }
   .status-row .chip .label { overflow: hidden; text-overflow: ellipsis; }
   .status-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .status-row .kind { color: var(--c); }
-  .status-row .chip.no .kind { color: inherit; }
   .status-row .state { width: 13px; height: 13px; stroke-width: 2.6; transition: opacity 0.3s; }
   .status-row .state:empty { display: none; }
   .status-row .fixes { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; }
