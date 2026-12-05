@@ -4,8 +4,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import type { PlatformInfo } from "./platform.svelte";
-import { pickImage, pickLibraryFolder as platformPickLibraryFolder, pickRoms, pickStorageFolder } from "./platform/pickers";
-import { onAndroidCopyProgress } from "./platform/lifecycle";
+import { pickImage, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "./platform/pickers";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -228,20 +227,6 @@ export type SourceFieldInfo = { id: string; label: string; kind: "text" | "passw
 export type SourceTypeInfo = { id: string; label: string; fields: SourceFieldInfo[] };
 export type AndroidTreeSelection = { kind: "saf-tree"; uri: string; label: string };
 export type AndroidFileSelection = { kind: "saf-file"; uri: string; name: string; mimeType?: string | null; size?: number | null };
-export type RomSelection = string | AndroidTreeSelection | AndroidFileSelection;
-export type ImportSelection = { kind: "desktop-path"; path: string } | AndroidTreeSelection | AndroidFileSelection;
-export type ImportCollisionPolicy = "skip" | "rename";
-export type ImportProgress = {
-  jobId: string;
-  phase: "scanning" | "copying" | "finished" | "failed" | "cancelled";
-  current: number;
-  total: number;
-  imported: number;
-  skipped: number;
-  error: string | null;
-  bytesCopied?: number;
-  bytesTotal?: number;
-};
 export type ArtworkSource = "local" | "romm" | "libretro";
 export type ArtSize = "small" | "large";
 export type ArtworkSettings = { order: ArtworkSource[]; online: boolean };
@@ -291,12 +276,6 @@ const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
     : mock.call<T>(cmd, args);
 
 export const api = {
-  /** Copies ROM files or folders into Romora's imported games; progress comes as `rom-import-progress`. */
-  importRoms: (items: RomSelection[], platform: string | null, collisionPolicy: ImportCollisionPolicy, jobId: string) => {
-    const selections: ImportSelection[] = items.map((item) => (typeof item === "string" ? { kind: "desktop-path", path: item } : item));
-    return call<void>("import_roms", { items: selections, platform, collisionPolicy, jobId });
-  },
-  cancelImport: (jobId: string) => call<void>("cancel_import", { jobId }),
   setupState: () => call<SetupState>("setup_state"),
   listSources: () => call<SourceInfo[]>("list_sources"),
   listSourceTypes: () => call<SourceTypeInfo[]>("list_source_types"),
@@ -435,22 +414,8 @@ export async function pickLibraryFolder(title = "Choose your games folder"): Pro
 }
 
 
-export async function pickRomFiles(): Promise<RomSelection[]> {
-  return pickRoms(call, () => mock.pickRomFiles());
-}
-
 export async function pickImageFile(): Promise<string | null> {
   return pickImage(call, () => mock.pickImageFile());
-}
-
-export function onRomImportProgress(cb: (progress: ImportProgress) => void): () => void {
-  if (!inApp) return mock.on("rom-import-progress", cb);
-  const un = listen<ImportProgress>("rom-import-progress", (e) => cb(e.payload));
-  const nativeUn = onAndroidCopyProgress((p) => cb({ jobId: p.jobId, phase: "copying", current: 0, total: 0, imported: 0, skipped: 0, error: null, bytesCopied: p.received, bytesTotal: p.total }));
-  return () => {
-    void un.then((f) => f());
-    nativeUn?.();
-  };
 }
 
 export function onProgress(cb: (p: Progress) => void): () => void {

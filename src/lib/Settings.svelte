@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StorageUsage from "./StorageUsage.svelte";
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
@@ -359,6 +360,11 @@
       <h3 class="section-title">Sources</h3>
       <p class="muted small">Connected RomM servers and local game folders. A folder source shows its full path.</p>
       <SourceManager allowFolder={setup.can_pick_folder} onChange={sourceListChanged} />
+    </section>
+
+    <section>
+      <h3 class="section-title">Storage</h3>
+      <StorageUsage />
     </section>
 
     {#if platform.info.os !== "android" && platform.info.os !== "ios"}

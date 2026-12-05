@@ -572,6 +572,12 @@
     .tab .label {
       display: block;
     }
+    /* Home in the thumb's middle: Saves, Library, Home, Store, Downloads. */
+    .tab[data-tab="saves"] { order: 1; }
+    .tab[data-tab="library"] { order: 2; }
+    .tab[data-tab="play"] { order: 3; }
+    .tab[data-tab="store"] { order: 4; }
+    .tab[data-tab="downloads"] { order: 5; }
     .tab .count {
       position: absolute;
       top: 2px;
