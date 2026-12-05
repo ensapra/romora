@@ -183,11 +183,12 @@
     align-items: stretch;
     gap: 10px;
     width: min(380px, calc(100vw - 32px));
-    max-height: calc(100dvh - var(--titlebar, 0px) - 32px);
-    overflow-y: auto;
+    /* Never scrolls: the slide-in would otherwise flash a scrollbar. At most three show. */
+    overflow: visible;
     pointer-events: none;
   }
   .notification-stack > :global(*) { pointer-events: auto; }
+  .notification-stack > :global(:nth-last-child(n + 4)) { display: none; }
   .toast {
     --tone: var(--accent);
     position: relative;
