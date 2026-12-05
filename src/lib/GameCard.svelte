@@ -19,7 +19,7 @@
   }: {
     game: Game;
     /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
-    tag?: "Port" | "Emu" | null;
+    tag?: "Port" | "Emu" | "Missing" | null;
     /** Uses the shared Home customization preferences rather than Library card controls. */
     home?: boolean;
     /** Where its install stands while downloading or setting up, null otherwise. */
@@ -195,7 +195,7 @@
     {:else}
       {@render picture()}
       <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
-      {#if tag}<span class="tag {home ? revealClass(prefs.homeTagMode) : ''}" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
+      {#if tag}<span class="tag {home ? revealClass(prefs.homeTagMode) : ''}" class:port={tag === "Port"} class:missing={tag === "Missing"} aria-hidden="true">{tag === "Missing" ? "No setup" : tag}</span>{/if}
     {/if}
 
     {#if downloading}
@@ -408,7 +408,13 @@
     pointer-events: none;
   }
   .tag.port {
-    color: var(--accent);
+    color: #facc15;
+  }
+  .tag:not(.port):not(.missing) {
+    color: #60a5fa;
+  }
+  .tag.missing {
+    color: #f87171;
   }
   .label {
     white-space: nowrap;

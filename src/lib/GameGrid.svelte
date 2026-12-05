@@ -39,9 +39,10 @@
     else onInfo(g, cover);
   }
   /** "Port" or "Emu" once the game and the way it plays are both on this device. */
-  function tagFor(g: Game): "Port" | "Emu" | null {
+  function tagFor(g: Game): "Port" | "Emu" | "Missing" | null {
     const s = lib.setups[g.id];
-    if (!g.downloaded || !s?.installed) return null;
+    if (!g.downloaded) return null;
+    if (!s?.installed) return "Missing";
     return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
