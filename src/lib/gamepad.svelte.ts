@@ -1,7 +1,8 @@
 // Controller-first input. Reads gamepads (and the keyboard, which behaves the same way),
 // moves focus spatially and turns buttons into app actions.
-import { onBackButtonPress } from "@tauri-apps/api/app";
 import { prefs } from "./prefs.svelte";
+import { platformReady } from "./platform.svelte";
+import { onAndroidBack } from "./platform/lifecycle";
 
 export type Family = "xbox" | "playstation" | "switch";
 export type Action = "up" | "down" | "left" | "right" | "confirm" | "back" | "options" | "menu" | "prev" | "next" | "search";
@@ -181,6 +182,8 @@ function scroller(): Element {
   return document.scrollingElement ?? document.documentElement;
 }
 
+let pollFrame = 0;
+
 function poll(now: number) {
   const gp = activePad();
   if (gp) {
@@ -220,7 +223,7 @@ function poll(now: number) {
     pad.active = false;
     document.body.classList.remove("pad");
   }
-  requestAnimationFrame(poll);
+  pollFrame = requestAnimationFrame(poll);
 }
 
 // ---------- Keyboard ----------
@@ -274,32 +277,56 @@ function onKey(e: KeyboardEvent) {
 }
 
 let started = false;
-/** Kept so the Android back handler stays registered once and could be removed. */
-let backListener: { unregister: () => Promise<void> } | null = null;
+let stopActiveInput: (() => void) | undefined;
+let activeOwner: symbol | undefined;
 
-export function startInput() {
-  if (started) return;
-  started = true;
-  window.addEventListener("keydown", onKey);
-  // Mouse use hides controller hints again.
-  window.addEventListener("mousemove", () => {
-    if (pad.active && !pad.name) pad.active = false;
-    document.body.classList.remove("pad");
-  });
-  window.addEventListener("gamepadconnected", (e) => {
-    pad.name = e.gamepad.id;
-    pad.detected = detect(e.gamepad.id);
-    pad.active = true;
-  });
-  requestAnimationFrame(poll);
-  // Android: the system back gesture, and controller B which Android also turns into back,
-  // go through Romora instead of closing the app.
-  if (/android/i.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window) {
-    onBackButtonPress(() => {
+/** Registers one controller/keyboard input loop and returns a synchronous teardown. */
+export function startInput(): () => void {
+  const owner = Symbol("gamepad-input");
+  let disposed = false;
+  void platformReady().then(async () => {
+    if (disposed || started) return;
+    started = true;
+    activeOwner = owner;
+
+    const onMouseMove = () => {
+      if (pad.active && !pad.name) pad.active = false;
+      document.body.classList.remove("pad");
+    };
+    const onGamepadConnected = (e: GamepadEvent) => {
+      pad.name = e.gamepad.id;
+      pad.detected = detect(e.gamepad.id);
+      pad.active = true;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("gamepadconnected", onGamepadConnected);
+    pollFrame = requestAnimationFrame(poll);
+
+    const stopBack = onAndroidBack(() => {
       const t = padPressedAt.get("back");
       if (!t || performance.now() - t > 300) dispatch("back");
-    })
-      .then((l) => (backListener = l))
-      .catch(() => {});
-  }
+    });
+    const stop = () => {
+      if (!started || activeOwner !== owner) return;
+      started = false;
+      activeOwner = undefined;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("gamepadconnected", onGamepadConnected);
+      cancelAnimationFrame(pollFrame);
+      document.body.classList.remove("pad");
+      if (stopActiveInput === stop) stopActiveInput = undefined;
+      stopBack();
+    };
+    stopActiveInput = stop;
+
+  }).catch(() => {
+    // The layout surfaces platform detection errors and provides a retry action.
+  });
+
+  return () => {
+    disposed = true;
+    if (activeOwner === owner) stopActiveInput?.();
+  };
 }

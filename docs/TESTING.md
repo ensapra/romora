@@ -1,5 +1,10 @@
 # Testing Romora
 
+The platform capability contract and its evidence level are maintained in
+[PLATFORM-ACCEPTANCE.md](PLATFORM-ACCEPTANCE.md). Native compilation and automated tests prove
+the shared workflows and platform boundaries; they do not replace the Android, macOS or release
+device checks below.
+
 ## Automated
 
 | Suite | What it covers | Run it | In CI |
@@ -51,8 +56,11 @@ These can't be checked in CI. Tick them off on each release candidate, newest fi
 - [ ] Controller (Bluetooth or built-in): d-pad and A move and select exactly once; B and the back gesture go back inside Romora and never close it from a sub-screen; bumpers switch tabs; Start opens Settings.
 - [ ] Touch works everywhere a controller does.
 - [ ] RomM sign-in, downloads and save sync as above.
-- [ ] Play hands the game to the emulator app (Azahar, Flycast…) and the emulator opens the right file. Coming back to Romora syncs saves.
+- [ ] Play hands the game to the emulator app (Azahar, Flycast…) and the emulator opens the right file. Returning clears the playing indicator. After closing the emulator, sync saves from Saves.
 - [ ] "Download" on an update opens Android's installer.
+
+Verify both a quick return and a regular session. The return signal leaves the external process
+state unconfirmed. Close the external game and use Saves to sync files Romora can access.
 
 ### RetroAchievements
 

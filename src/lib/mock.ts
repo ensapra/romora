@@ -369,6 +369,11 @@ const details: [string[], number][] = [
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   await sleep(cmd === "list_games" ? 500 : 250);
   switch (cmd) {
+    case "platform_info": {
+      const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+      const os = /android/i.test(ua) ? "android" : /iphone|ipad|ipod/i.test(ua) ? "ios" : /windows/i.test(ua) ? "windows" : /mac/i.test(ua) ? "macos" : /linux/i.test(ua) ? "linux" : "unknown";
+      return { os, arch: "wasm32", catalog_id: "preview", capabilities: { window_controls: false, app_updates: "unavailable", storage_folder_selection: false, library_folder_selection: true, managed_app_installation: false, session_completion: "unavailable" } } as T;
+    }
     case "setup_state":
       return setup() as T;
     case "list_source_types":

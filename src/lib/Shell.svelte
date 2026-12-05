@@ -14,6 +14,7 @@
   import { animateLayout, captureLayout } from "./focusMotion";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
+  import { platform } from "./platform.svelte";
   import "./settingsSync.svelte";
   import BiosHelp from "./BiosHelp.svelte";
   import {
@@ -137,6 +138,10 @@
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
   }
 
+  $effect(() => {
+    if (lib.savesGameToSync) go("saves");
+  });
+
   onMount(() => {
     listen();
     loadGames().then(() => {
@@ -179,7 +184,7 @@
     });
   });
 
-  const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+  const mac = $derived(platform.info.os === "macos");
 </script>
 
   <div class="shell" class:home-focused={tab === "play" && !!infoGame} style:--home-card-width={`${homeCardWidth}px`} data-nav-scope={tab === "play" && !!infoGame ? "" : undefined}>
@@ -260,7 +265,7 @@
     {:else if tab === "library"}
       <LibraryTab {query} {source} {storeNames} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "saves"}
-      <SavesTab {query} {source} />
+      <SavesTab {query} {source} targetGameId={lib.savesGameToSync} />
     {:else if tab === "store"}
       <StoreTab {query} items={storeItems} />
     {:else}

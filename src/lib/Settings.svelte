@@ -14,7 +14,8 @@
   import FolderList from "./FolderList.svelte";
   import BugReport from "./BugReport.svelte";
   import { ICON_CREDIT } from "./consoles";
-  import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
+  import { checkNow, download, restart, updates } from "./updater.svelte";
+  import { platform } from "./platform.svelte";
   import { inApp } from "./api";
   import SourceManager from "./SourceManager.svelte";
   import { moveItem } from "./sources";
@@ -149,7 +150,7 @@
   onMount(() => {
     if (setup.can_pick_folder)
       api.biosSetup().then((b) => ((biosSource = b.source), (biosRomm = b.romm_available))).catch(() => {});
-    if (!isAndroid) api.windowMode().then((m) => (windowMode = m)).catch(() => {});
+    if (platform.info.os !== "android" && platform.info.os !== "ios") api.windowMode().then((m) => (windowMode = m)).catch(() => {});
     if (setup.saves_sync_supported) api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     api.listSources().then((sources) => (hasRommSource = sources.some((source) => source.kind === "romm"))).catch(() => {});
     api.artworkSettings().then((settings) => (artwork = settings)).catch((error) => (artworkError = String(error))).finally(() => (artworkLoaded = true));
@@ -195,6 +196,7 @@
   );
   let page = $state("appearance");
   const rommAvailable = $derived(setup.saves_sync_supported);
+  const isAndroid = $derived(platform.info.os === "android");
   let saveTarget = $state<SaveTarget>("romm");
   $effect.pre(() => {
     saveTarget = setup.saves_sync_supported ? setup.save_target : "folder";
@@ -381,7 +383,7 @@
       <SourceManager allowFolder={setup.can_pick_folder} onChange={sourceListChanged} />
     </section>
 
-    {#if !isAndroid}
+    {#if platform.info.os !== "android" && platform.info.os !== "ios"}
       <section>
         <h3 class="section-title">Game window</h3>
         <div class="segmented three" role="radiogroup" aria-label="Game window">
@@ -458,7 +460,7 @@
       {#if updates.status === "ready"}
         <button class="btn primary small-btn" onclick={restart}>Restart now</button>
       {:else if updates.available && updates.status !== "downloading"}
-        <button class="btn primary small-btn" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
+        <button class="btn primary small-btn" onclick={download}>{platform.info.capabilities.app_updates === "external" ? "Download" : "Update"}</button>
       {:else}
         <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
       {/if}
@@ -466,11 +468,13 @@
     <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
       <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
     </button>
-    {#if !isAndroid}
+      {#if platform.info.capabilities.app_updates === "in_app"}
       <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
         <span>Download updates automatically<span class="muted sub">Installed the next time you restart Romora</span></span>
         <span class="knob" class:on={prefs.autoInstall}></span>
       </button>
+      {:else if platform.info.capabilities.app_updates === "unavailable"}
+        <p class="muted small">App updates are unavailable on this device.</p>
     {/if}
 
     </section>

@@ -134,22 +134,8 @@ pub fn choose_artwork(app: AppHandle, lib: State<'_, Library>, id: String, sourc
 pub async fn set_custom_artwork(app: AppHandle, lib: State<'_, Library>, id: String, source_path: String) -> Result<(), String> {
     lib.source_for_game(&id)?;
     let target = artwork::custom_cache_file(&lib, &id);
-    #[cfg(target_os = "android")]
-    if source_path.starts_with("content://") {
-        let staged = target.with_extension("pick");
-        crate::android_storage::copy_document_limited(&app, &source_path, &staged, 8 * 1024 * 1024).await?;
-        let bytes = tokio::fs::read(&staged).await.map_err(|e| e.to_string())?;
-        let _ = tokio::fs::remove_file(&staged).await;
-        artwork::store(&target, &bytes).await?;
-        artwork_updated(&app, &id);
-        return Ok(());
-    }
-    let selected = PathBuf::from(source_path);
-    let size = tokio::fs::metadata(&selected).await.map_err(|_| "That image is not available".to_string())?.len();
-    if size > 8 * 1024 * 1024 {
-        return Err("Artwork must be smaller than 8 MB.".into());
-    }
-    let bytes = tokio::fs::read(selected).await.map_err(|e| e.to_string())?;
+    let staging_dir = target.parent().ok_or("Artwork cache folder is unavailable")?;
+    let bytes = crate::platform::storage::read_selected_file(&app, &source_path, staging_dir, 8 * 1024 * 1024).await?;
     if !artwork::valid_image(&bytes) {
         return Err("Artwork must be a PNG, JPEG or WebP image.".into());
     }

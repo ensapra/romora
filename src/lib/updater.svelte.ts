@@ -9,11 +9,10 @@
 import type { Update } from "@tauri-apps/plugin-updater";
 import { inApp } from "./api";
 import { prefs } from "./prefs.svelte";
+import { isAndroid, platform, platformReady } from "./platform.svelte";
+import { externalUpdate } from "./platform/updaterProvider";
 
-const REPO = "ensapra/romora";
 const EVERY = 6 * 60 * 60 * 1000;
-
-export const isAndroid = typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
 
 type State = {
   current: string;
@@ -38,30 +37,25 @@ export const updates = $state<State>({
 });
 
 let desktopUpdate: Update | null = null;
-let apkUrl = "";
-
-function newer(a: string, b: string) {
-  const pa = a.replace(/^v/, "").split(/[.-]/).map(Number);
-  const pb = b.replace(/^v/, "").split(/[.-]/).map(Number);
-  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
-  return false;
-}
+let externalUpdateUrl = "";
 
 export async function checkNow(): Promise<void> {
-  if (!inApp || updates.status === "checking" || updates.status === "downloading") return;
-  updates.status = "checking";
-  updates.error = "";
   try {
+    await platformReady();
+    if (!inApp || updates.status === "checking" || updates.status === "downloading") return;
+    if (platform.info.capabilities.app_updates === "unavailable") return;
+    updates.status = "checking";
+    updates.error = "";
+    updates.available = null;
+    updates.notes = "";
+    externalUpdateUrl = "";
     if (!updates.current) updates.current = await (await import("@tauri-apps/api/app")).getVersion();
-    if (isAndroid) {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
-      if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
-      const rel = await r.json();
-      const apk = (rel.assets as { name: string; browser_download_url: string }[]).find((a) => a.name.endsWith(".apk"));
-      if (apk && newer(rel.tag_name, updates.current)) {
-        updates.available = rel.tag_name.replace(/^v/, "");
-        updates.notes = rel.body ?? "";
-        apkUrl = apk.browser_download_url;
+    if (platform.info.capabilities.app_updates === "external") {
+      const release = await externalUpdate(updates.current, isAndroid());
+      if (release) {
+        updates.available = release.version;
+        updates.notes = release.notes;
+        externalUpdateUrl = release.url;
       }
     } else {
       const { check } = await import("@tauri-apps/plugin-updater");
@@ -73,7 +67,7 @@ export async function checkNow(): Promise<void> {
     }
     updates.status = "idle";
     updates.lastChecked = Date.now();
-    if (updates.available && prefs.autoInstall && !isAndroid) await download();
+    if (updates.available && prefs.autoInstall && platform.info.capabilities.app_updates === "in_app") await download();
   } catch (e) {
     updates.status = "error";
     updates.error = String(e);
@@ -82,17 +76,19 @@ export async function checkNow(): Promise<void> {
 
 /** Desktop: download in the background, installed by restart(). Android: fetch the APK. */
 export async function download(): Promise<void> {
-  if (isAndroid) {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(apkUrl);
-    return;
-  }
-  if (!desktopUpdate || updates.status === "downloading" || updates.status === "ready") return;
-  updates.status = "downloading";
-  updates.progress = 0;
-  let total = 0;
-  let got = 0;
   try {
+    await platformReady();
+    if (platform.info.capabilities.app_updates === "external") {
+      if (!externalUpdateUrl) return;
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(externalUpdateUrl);
+      return;
+    }
+    if (!desktopUpdate || updates.status === "downloading" || updates.status === "ready") return;
+    updates.status = "downloading";
+    updates.progress = 0;
+    let total = 0;
+    let got = 0;
     // Download only: on Windows installing closes the app, so that waits for "Restart now".
     await desktopUpdate.download((e) => {
       if (e.event === "Started") total = e.data.contentLength ?? 0;
@@ -109,7 +105,9 @@ export async function download(): Promise<void> {
 }
 
 export async function restart(): Promise<void> {
+  await platformReady();
   if (desktopUpdate && updates.status === "ready") await desktopUpdate.install();
+  if (platform.info.capabilities.session_completion !== "process_exit") return;
   const { relaunch } = await import("@tauri-apps/plugin-process");
   await relaunch();
 }
@@ -118,7 +116,7 @@ export async function restart(): Promise<void> {
 export function startUpdateChecks(): () => void {
   if (!inApp) return () => {};
   import("@tauri-apps/api/app").then(async (m) => (updates.current ||= await m.getVersion())).catch(() => {});
-  if (prefs.autoCheck) checkNow();
-  const timer = setInterval(() => prefs.autoCheck && checkNow(), EVERY);
+  if (prefs.autoCheck) void checkNow().catch(() => {});
+  const timer = setInterval(() => { if (prefs.autoCheck) void checkNow().catch(() => {}); }, EVERY);
   return () => clearInterval(timer);
 }

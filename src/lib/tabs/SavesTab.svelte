@@ -9,8 +9,9 @@
     type SaveEntry,
     type SyncReport,
   } from "../api";
+  import { lib } from "../state.svelte";
 
-  let { query, source }: { query: string; source: "romm" | "local" } = $props();
+  let { query, source, targetGameId = null }: { query: string; source: "romm" | "local"; targetGameId?: string | null } = $props();
 
   let saves = $state<SaveEntry[]>([]);
   let backups = $state<SaveBackup[]>([]);
@@ -57,7 +58,9 @@
   }
 
   onMount(() => {
-    if (source === "romm") load();
+    // A returned game can have a RomM twin even while the library is showing a folder source.
+    // Load the same save and conflict context for that game-scoped review.
+    if (source === "romm" || targetGameId) load();
     else loading = false;
     return onSavesSynced((r) => {
       absorb(r);
@@ -69,11 +72,13 @@
     syncing = true;
     notice = "";
     try {
-      await api.syncAllSaves();
+      if (targetGameId) await api.syncGameSaves(targetGameId);
+      else await api.syncAllSaves();
     } catch (e) {
       notice = String(e);
     } finally {
       syncing = false;
+      if (targetGameId && lib.savesGameToSync === targetGameId) lib.savesGameToSync = null;
     }
   }
 
@@ -142,14 +147,14 @@
   </div>
 </div>
 
-{#if source !== "romm"}
+{#if source !== "romm" && !targetGameId}
   <p class="muted note">Save sync needs a RomM server. Connect one in Settings to back up and sync your saves.</p>
 {:else if error}
   <p class="error note">{error}</p>
 {:else}
   <div class="bar">
     <span class="muted">{notice}</span>
-    <button class="btn" onclick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : "Sync now"}</button>
+    <button class="btn" onclick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : targetGameId ? "Sync this game" : "Sync now"}</button>
   </div>
 
   {#if conflicts.length}
