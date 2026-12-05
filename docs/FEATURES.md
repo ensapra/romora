@@ -25,7 +25,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Load games from RomM (paged) | ✅ | live | |
+| Multiple game sources (RomM servers and local folders) | ✅ | unit (legacy migration, ID routing, removal, redaction) | Stable source IDs namespace games, caches, downloads and local saves; one unavailable source does not hide the others. Source removal keeps all source files. Experimental RomM save sync stays limited to migrated single-source setups |
 | Artwork from RomM, cached | ✅ | — | |
+| Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Provider caches are isolated; online artwork is opt-in. Custom images are copied into Romora's cache |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
 | Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: Settings › Library › "Find artwork online". Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
 | Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |

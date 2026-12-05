@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type Details, type Game } from "./api";
+  import { api, imageSrc, pickImageFile, type Details, type Game } from "./api";
   import { lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
@@ -35,13 +35,36 @@
 
   const busy = $derived(lib.playing !== null);
   const thisOne = $derived(lib.playing?.id === game.id);
+  let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
 
   let details = $state<Details | null>(null);
   let error = $state("");
   let expanded = $state(false);
+  let artworkOptions = $state<{ source: string; label: string; path: string | null; selected?: boolean }[]>([]);
+  let artworkBusy = $state(false);
+  let artworkError = $state("");
+
+  async function loadArtworkOptions() {
+    artworkOptions = await api.artworkOptions(game.id).catch(() => []);
+  }
+
+  async function updateArtwork(run: () => Promise<unknown>) {
+    artworkBusy = true;
+    artworkError = "";
+    try {
+      await run();
+      await loadArtworkOptions();
+      window.dispatchEvent(new Event("romora-artwork-updated"));
+    } catch (e) {
+      artworkError = String(e);
+    } finally {
+      artworkBusy = false;
+    }
+  }
 
   onMount(() => {
+    shownCover = cover;
     // Show what was fetched before at once, then refresh it.
     const known = detailsSeen.get(game.id);
     if (known) details = known;
@@ -56,6 +79,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
+    loadArtworkOptions();
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
     const off = onAction((a) => {
@@ -76,6 +100,36 @@
     return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   }
 
+  async function chooseArtwork(source: string) {
+    await updateArtwork(async () => {
+      await api.chooseArtwork(game.id, source);
+      const next = await api.gameCover(game.id);
+      shownCover = imageSrc(next);
+    });
+  }
+
+  async function addCustomArtwork() {
+    const path = await pickImageFile();
+    if (path) await updateArtwork(async () => {
+      await api.setCustomArtwork(game.id, path);
+      shownCover = imageSrc(await api.gameCover(game.id));
+    });
+  }
+
+
+  async function clearCustomArtwork() {
+    await updateArtwork(() => api.clearCustomArtwork(game.id));
+    const next = await api.gameCover(game.id).catch(() => null);
+    shownCover = imageSrc(next);
+  }
+
+  async function refreshArtwork() {
+    await updateArtwork(async () => {
+      await api.refreshArtwork(game.id);
+      shownCover = imageSrc(await api.gameCover(game.id));
+    });
+  }
+
   function when(iso: string | null | undefined) {
     if (!iso) return "—";
     const d = new Date(iso);
@@ -90,12 +144,35 @@
 <div class="scrim" onclick={onClose} role="presentation"></div>
 <div class="panel" data-nav-scope role="dialog" aria-label={game.name}>
   <div class="art">
-    {#if cover}<img src={cover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
+    {#if shownCover}<img src={shownCover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
   </div>
 
   <div class="body">
     <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
     <h2>{game.name}</h2>
+
+    <section class="artwork-tools" aria-label="Artwork">
+      <div class="artwork-heading">
+        <strong>Artwork</strong>
+        <button class="more" disabled={artworkBusy} onclick={refreshArtwork}>Refresh</button>
+      </div>
+      <div class="artwork-options">
+        {#each artworkOptions as option (option.source)}
+          <button class="artwork-option" class:selected={option.selected} disabled={artworkBusy || option.source === "custom"} onclick={() => chooseArtwork(option.source)}>
+            {#if option.path}<img src={imageSrc(option.path) ?? undefined} alt="" />{/if}
+            <span>{option.label}</span>
+            {#if option.selected}<span class="selected-mark">Selected</span>{/if}
+          </button>
+        {/each}
+      </div>
+      <div class="artwork-actions">
+        <button class="more" disabled={artworkBusy} onclick={addCustomArtwork}>Choose custom cover</button>
+        {#if artworkOptions.some((option) => option.source === "custom")}
+          <button class="more" disabled={artworkBusy} onclick={clearCustomArtwork}>Clear custom cover</button>
+        {/if}
+      </div>
+      {#if artworkError}<p class="error">{artworkError}</p>{/if}
+    </section>
 
     {#if details?.rating != null || details?.genres?.length}
       <div class="tags">
@@ -228,6 +305,49 @@
     gap: 12px;
     min-width: 0;
   }
+  .artwork-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .artwork-heading,
+  .artwork-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .artwork-heading { justify-content: space-between; }
+  .artwork-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .artwork-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 9px 5px 5px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: var(--surface);
+    text-align: left;
+  }
+  .artwork-option.selected { border-color: var(--accent); }
+  .artwork-option img {
+    width: 28px;
+    height: 36px;
+    flex: none;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+  .selected-mark { color: var(--accent); font-size: 0.72rem; }
+  .artwork-actions { flex-wrap: wrap; }
+  .artwork-tools .error { margin: 0; }
   .platform {
     margin: 0;
     color: var(--muted);

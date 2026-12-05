@@ -3,37 +3,65 @@
 use std::path::PathBuf;
 
 use super::{Game, GameFile, RomSource};
+use crate::config::RommAuth;
 use crate::library::Library;
 use crate::romm::{self, Details, Rom};
 use crate::storage::Place;
 
 pub const ID_PREFIX: &str = "romm:";
 
-pub struct RommSource;
+pub struct RommSource {
+    pub id: String,
+    pub legacy_ids: bool,
+    auth: RommAuth,
+}
+
+impl RommSource {
+    pub fn new(id: String, legacy_ids: bool, auth: RommAuth) -> Self { Self { id, legacy_ids, auth } }
+
+    fn game_id(&self, rom: &Rom) -> String {
+        if self.legacy_ids { format!("{ID_PREFIX}{}", rom.id) }
+        else { format!("source:{}:{ID_PREFIX}{}", self.id, rom.id) }
+    }
+
+    fn rom<'a>(&self, lib: &'a Library, id: &str) -> Result<Rom, String> {
+        lib.rom_for_source(&self.id, id)
+    }
+
+    async fn fresh_auth(&self, lib: &Library) -> Result<RommAuth, String> { lib.romm_auth_for_source(&self.id).await }
+}
 
 pub fn game_id(rom: &Rom) -> String {
     format!("{ID_PREFIX}{}", rom.id)
-}
-
-fn cover_file(lib: &Library, rom_id: i64) -> PathBuf {
-    lib.covers_dir().join(format!("{rom_id}.img"))
 }
 
 pub fn title(rom: &Rom) -> String {
     rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| rom.fs_name.clone())
 }
 
-fn to_game(lib: &Library, rom: &Rom) -> Game {
-    let cover = cover_file(lib, rom.id);
+fn artwork_names(rom: &Rom) -> Vec<String> {
+    let stem = std::path::Path::new(&rom.fs_name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| rom.fs_name.clone());
+    let mut names = vec![stem, title(rom)];
+    names.dedup();
+    names
+}
+
+fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
+    let id = source.game_id(rom);
+    let cover = lib.cached_artwork(&id);
+    let has_cover = cover.is_some()
+        || rom.path_cover_large.as_deref().is_some_and(|p| !p.is_empty())
+        || rom.path_cover_small.as_deref().is_some_and(|p| !p.is_empty())
+        || (lib.settings().artwork().online && crate::platforms::libretro_system(&rom.platform_slug).is_some());
     Game {
-        id: game_id(rom),
+        id: id.clone(),
         name: title(rom),
         platform: rom.platform_slug.clone(),
         platform_name: rom.platform_display_name.clone().unwrap_or_else(|| rom.platform_slug.clone()),
         size: rom.fs_size_bytes,
-        cover: cover.is_file().then(|| cover.to_string_lossy().into_owned()),
-        has_cover: rom.path_cover_small.as_deref().is_some_and(|p| !p.is_empty()),
-        downloaded: lib.rom_local_path(rom).is_file(),
+        cover: cover.map(|p| p.to_string_lossy().into_owned()),
+        has_cover,
+        downloaded: lib.source_rom_local_path(&source.id, rom).is_file(),
         deletable: true,
         last_played: rom.rom_user.as_ref().and_then(|u| u.last_played.as_deref()).and_then(romm::parse_time),
     }
@@ -41,52 +69,95 @@ fn to_game(lib: &Library, rom: &Rom) -> Game {
 
 impl RomSource for RommSource {
     async fn games(&self, lib: &Library, refresh: bool) -> Result<Vec<Game>, String> {
-        if refresh {
-            // Offline or the server is down: keep the list already here rather than lose it.
-            if let Err(e) = lib.fetch_roms().await {
-                if !lib.has_roms() && lib.saved_roms().is_none() {
-                    return Err(e);
-                }
-            }
-        }
-        let roms = lib.roms().await?;
-        Ok(roms.iter().map(|r| to_game(lib, r)).collect())
+        let roms = lib.roms_for_source(&self.id, refresh).await?;
+        Ok(roms.iter().map(|r| to_game(self, lib, r)).collect())
     }
 
     async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String> {
-        lib.roms().await?;
-        let rom = lib.rom(id)?;
-        let path = lib.rom_local_path(&rom);
+        let roms = lib.roms_for_source(&self.id, false).await?;
+        let _ = roms;
+        let rom = self.rom(lib, id)?;
+        let path = lib.source_rom_local_path(&self.id, &rom);
+        let save_dir = if self.legacy_ids { crate::saves::game_dir(&lib.folder(Place::Saves), &rom) }
+            else { lib.folder(Place::Saves).join("sources").join(crate::library::sanitize(&self.id)).join(crate::library::sanitize(&rom.platform_slug)).join(crate::sources::save_folder_name(&rom.fs_name, rom.has_multiple_files)) };
         Ok(GameFile {
             id: id.to_string(),
             title: title(&rom),
             platform: rom.platform_slug.clone(),
             sha1: rom.sha1_hash.clone().map(|h| h.to_lowercase()),
             downloaded: path.is_file(),
-            save_dir: crate::saves::game_dir(&lib.folder(Place::Saves), &rom),
+            save_dir,
             path,
             ra_id: rom.ra_id(),
         })
     }
 
     async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
-        let rom = lib.rom(id)?;
-        let file = cover_file(lib, rom.id);
-        if file.is_file() {
-            return Ok(Some(file));
+        let rom = self.rom(lib, id)?;
+        let order = lib.artwork_order(id);
+        for provider in order {
+            let found = match provider {
+                crate::settings::ArtworkSource::Local => {
+                    let path = lib.source_rom_local_path(&self.id, &rom);
+                    let entry = super::folder::Entry { id: id.to_string(), file_name: rom.fs_name.clone(), path, is_folder: false, platform: rom.platform_slug.clone() };
+                    super::artwork::local_cover(lib, &entry).await.ok().flatten()
+                }
+                crate::settings::ArtworkSource::Romm => {
+                    let file = super::artwork::cache_file(lib, id, provider);
+                    if file.is_file() { Some(file) }
+                    else if !lib.settings().artwork().online || super::artwork::provider_missed_recently(lib, id, provider) { None }
+                    else {
+                        let Some(path) = rom.path_cover_large.as_deref().or(rom.path_cover_small.as_deref()).filter(|p| !p.is_empty()) else {
+                            let _ = super::artwork::record_miss(lib, id, provider).await;
+                            continue;
+                        };
+                        let Ok(auth) = self.fresh_auth(lib).await else { continue };
+                        let Ok(response) = romm::get_bounded(&auth, path).await else { continue };
+                        let Ok(bytes) = super::artwork::read_image_response(response).await else { continue };
+                        if super::artwork::store(&file, &bytes).await.is_ok() { Some(file) } else { None }
+                    }
+                }
+                crate::settings::ArtworkSource::Libretro => {
+                    let names = artwork_names(&rom);
+                    super::artwork::libretro_cover_named(lib, id, &rom.platform_slug, &names).await.ok().flatten()
+                }
+            };
+            if found.is_some() { return Ok(found); }
         }
-        let Some(path) = rom.path_cover_large.or(rom.path_cover_small).filter(|p| !p.is_empty()) else {
-            return Ok(None);
-        };
-        let auth = lib.romm_auth().await?;
-        let bytes = romm::get(&auth, &path).await?.bytes().await.map_err(|e| e.to_string())?;
-        super::artwork::store(&file, &bytes).await?;
-        Ok(Some(file))
+        Ok(None)
     }
 
     async fn details(&self, lib: &Library, id: &str) -> Result<Details, String> {
-        let rom = lib.rom(id)?;
-        let auth = lib.romm_auth().await?;
+        let rom = self.rom(lib, id)?;
+        let auth = self.fresh_auth(lib).await?;
         romm::details(&auth, rom.id).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rom() -> Rom {
+        Rom { id: 7, name: None, fs_name: "game.sfc".into(), platform_slug: "snes".into(), platform_display_name: None, fs_size_bytes: 1,
+            path_cover_small: None, path_cover_large: None, has_multiple_files: false, sha1_hash: None, ra_id: None, rom_user: None }
+    }
+
+    #[test]
+    fn server_games_have_distinct_ids_while_legacy_ids_stay_stable() {
+        let a = RommSource::new("server-a".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 });
+        let b = RommSource::new("server-b".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 });
+        let legacy = RommSource::new("legacy".into(), true, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 });
+        assert_eq!(a.game_id(&rom()), "source:server-a:romm:7");
+        assert_ne!(a.game_id(&rom()), b.game_id(&rom()));
+        assert_eq!(legacy.game_id(&rom()), "romm:7");
+    }
+
+    #[test]
+    fn libretro_lookup_uses_extensionless_name_first() {
+        let mut game = rom();
+        game.fs_name = "Chrono Trigger (USA).sfc".into();
+        game.name = Some("Chrono Trigger".into());
+        assert_eq!(artwork_names(&game), ["Chrono Trigger (USA)", "Chrono Trigger"]);
     }
 }

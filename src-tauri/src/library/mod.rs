@@ -17,8 +17,9 @@ pub use disk::*;
 pub use games::*;
 pub use romm_saves::*;
 pub use setup::*;
-use tokens::{attach_romm_tokens, romm_tokens};
+use tokens::{attach_romm_tokens, changed_tokens, romm_tokens};
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -27,19 +28,23 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
+use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget, SourceConfig};
 use crate::romm::{self, Rom};
 use crate::secrets::{self, SecretStore};
 use crate::sources::{RomSource, Source};
 use crate::storage::Place;
 
 pub struct Library {
+    #[allow(dead_code)]
+    pub(crate) app_handle: AppHandle,
     config_dir: PathBuf,
     data_dir: PathBuf,
     cache_dir: PathBuf,
     config: Mutex<AppConfig>,
     secrets: Arc<dyn SecretStore>,
     roms: Mutex<Vec<Rom>>,
+    /// Game lists of added RomM sources, by source id.
+    source_roms: Mutex<HashMap<String, Vec<Rom>>>,
     /// Set while a storage location is being moved.
     pub moving: AtomicBool,
 }
@@ -56,12 +61,14 @@ impl Library {
             let _ = config.save(&config_dir);
         }
         Self {
+            app_handle: app.clone(),
             config_dir,
             data_dir,
             cache_dir,
             config: Mutex::new(config),
             secrets,
             roms: Mutex::new(Vec::new()),
+            source_roms: Mutex::new(HashMap::new()),
             moving: AtomicBool::new(false),
         }
     }
@@ -159,12 +166,10 @@ impl Library {
         let before = romm_tokens(&mut cfg);
         f(&mut cfg);
         let after = romm_tokens(&mut cfg);
-        for ((key, old), (_, new)) in before.iter().zip(after.iter()) {
-            if old != new {
-                match new {
-                    Some(t) => secrets::set_json(&*self.secrets, key, t)?,
-                    None => self.secrets.delete(key)?,
-                }
+        for (key, new) in changed_tokens(before, after) {
+            match new {
+                Some(t) => secrets::set_json(&*self.secrets, &key, &t)?,
+                None => self.secrets.delete(&key)?,
             }
         }
         cfg.save(&self.config_dir)
@@ -210,6 +215,115 @@ impl Library {
             .ok_or_else(|| format!("unknown game {id}"))
     }
 
+    /// The game list of one source: the first source's list, or an added RomM server's
+    /// (cached on disk, so it is there offline).
+    pub(crate) async fn roms_for_source(&self, source_id: &str, refresh: bool) -> Result<Vec<Rom>, String> {
+        if source_id == AppConfig::PRIMARY {
+            if refresh {
+                // Offline or the server is down: keep the list already here rather than lose it.
+                if let Err(e) = self.fetch_roms().await {
+                    if !self.has_roms() && self.saved_roms().is_none() {
+                        return Err(e);
+                    }
+                }
+            }
+            return self.roms().await;
+        }
+        if !refresh {
+            if let Some(roms) = self.source_roms.lock().unwrap().get(source_id).cloned() {
+                return Ok(roms);
+            }
+        }
+        let cache_file = self.cache_dir.join("source-catalogs").join(format!("{}.json", sanitize(source_id)));
+        let cached = || std::fs::read(&cache_file).ok().and_then(|b| serde_json::from_slice::<Vec<Rom>>(&b).ok());
+        if !refresh {
+            if let Some(roms) = cached() {
+                self.source_roms.lock().unwrap().insert(source_id.to_string(), roms.clone());
+                return Ok(roms);
+            }
+        }
+        let fetched = match self.romm_auth_for_source(source_id).await {
+            Ok(auth) => romm::list_roms(&auth).await,
+            Err(e) => Err(e),
+        };
+        let roms = match fetched {
+            Ok(roms) => {
+                save_json(&cache_file, &roms);
+                roms
+            }
+            Err(e) => cached().ok_or(e)?,
+        };
+        self.source_roms.lock().unwrap().insert(source_id.to_string(), roms.clone());
+        Ok(roms)
+    }
+
+    pub(crate) fn forget_source_roms(&self, source_id: &str) {
+        if source_id == AppConfig::PRIMARY {
+            self.forget_roms();
+        } else {
+            self.source_roms.lock().unwrap().remove(source_id);
+            let _ = std::fs::remove_file(self.cache_dir.join("source-catalogs").join(format!("{}.json", sanitize(source_id))));
+        }
+    }
+
+    pub(crate) fn source_config(&self, source_id: &str) -> Option<SourceConfig> {
+        self.config.lock().unwrap().all_sources().into_iter().find(|s| s.id == source_id)
+    }
+
+    /// One game of a source, from its loaded list.
+    pub(crate) fn rom_for_source(&self, source_id: &str, id: &str) -> Result<Rom, String> {
+        if source_id == AppConfig::PRIMARY {
+            return self.rom(id);
+        }
+        let remote_id = id
+            .strip_prefix(&format!("source:{source_id}:romm:"))
+            .and_then(|n| n.parse::<i64>().ok())
+            .ok_or_else(|| format!("unknown game {id}"))?;
+        self.source_roms
+            .lock()
+            .unwrap()
+            .get(source_id)
+            .and_then(|v| v.iter().find(|r| r.id == remote_id).cloned())
+            .ok_or_else(|| format!("unknown game {id}"))
+    }
+
+    /// A fresh sign-in for one source; the first source uses [`Library::romm_auth`].
+    pub(crate) async fn romm_auth_for_source(&self, source_id: &str) -> Result<RommAuth, String> {
+        if source_id == AppConfig::PRIMARY {
+            return self.romm_auth().await;
+        }
+        let mut auth = match self.source_config(source_id).map(|s| s.source) {
+            Some(LibrarySource::Romm(auth)) => auth,
+            Some(LibrarySource::Local { .. } | LibrarySource::SafFolder { .. }) => return Err("This source is not a RomM server".into()),
+            None => return Err("This RomM source was removed".into()),
+        };
+        if auth.refresh_token.is_empty() {
+            return Err("Your RomM sign-in is missing. Add the server again from Settings.".into());
+        }
+        if romm::ensure_fresh(&mut auth).await? {
+            let saved = auth.clone();
+            self.update_config(|c| {
+                if let Some(source) = c.sources.iter_mut().find(|s| s.id == source_id) {
+                    source.source = LibrarySource::Romm(saved);
+                }
+            })?;
+        }
+        Ok(auth)
+    }
+
+    /// Where a RomM game of a source is downloaded to. Added sources get their own folder,
+    /// so two servers with the same file never collide.
+    pub(crate) fn source_rom_local_path(&self, source_id: &str, rom: &Rom) -> PathBuf {
+        if source_id == AppConfig::PRIMARY {
+            return self.rom_local_path(rom);
+        }
+        let mut name = sanitize(&rom.fs_name);
+        if rom.has_multiple_files && !name.to_lowercase().ends_with(".zip") {
+            name.push_str(".zip");
+        }
+        self.download_dir().join("sources").join(sanitize(source_id)).join(sanitize(&rom.platform_slug)).join(name)
+    }
+
     pub(crate) fn rom_local_path(&self, rom: &Rom) -> PathBuf {
         let mut name = sanitize(&rom.fs_name);
         if rom.has_multiple_files && !name.to_lowercase().ends_with(".zip") {
@@ -224,16 +338,48 @@ pub use crate::sources::{Game, GameFile};
 impl Library {
     /// The source games come from now, if one is set up.
     pub fn source(&self) -> Option<Source> {
-        self.config.lock().unwrap().source.as_ref().map(Source::from_config)
+        self.source_config(AppConfig::PRIMARY).as_ref().map(Source::from_config)
     }
 
-    fn require_source(&self) -> Result<Source, String> {
-        self.source().ok_or_else(|| "No games are set up yet".to_string())
+    /// Every source, the first one first.
+    pub fn sources(&self) -> Vec<Source> {
+        self.config.lock().unwrap().all_sources().iter().map(Source::from_config).collect()
+    }
+
+    /// The source a game id belongs to: `source:<id>:...` for added sources, plain ids for
+    /// the first one.
+    pub fn source_for_game(&self, id: &str) -> Result<Source, String> {
+        let source_id = source_id_of(id);
+        self.source_config(source_id).as_ref().map(Source::from_config).ok_or_else(|| format!("unknown game {id}"))
     }
 
     /// Looks a game up by id, from RomM or the local folder.
     pub async fn game_file(&self, id: &str) -> Result<GameFile, String> {
-        self.require_source()?.game_file(self, id).await
+        self.source_for_game(id)?.game_file(self, id).await
+    }
+
+    /// Artwork providers to try for a game: its pinned one, or the order from Settings.
+    pub(crate) fn artwork_order(&self, id: &str) -> Vec<crate::settings::ArtworkSource> {
+        let cfg = self.config.lock().unwrap();
+        if let Some(source) = cfg.artwork_choices.get(id).copied() {
+            return vec![source];
+        }
+        cfg.settings.artwork().order
+    }
+
+    /// The cover already cached for a game: a custom one, the pinned provider's, or the
+    /// first in the configured order.
+    pub(crate) fn cached_artwork(&self, id: &str) -> Option<PathBuf> {
+        let custom = crate::sources::artwork::custom_cache_file(self, id);
+        if custom.is_file() {
+            return Some(custom);
+        }
+        let pinned = self.config.lock().unwrap().artwork_choices.get(id).copied();
+        if let Some(source) = pinned {
+            let file = crate::sources::artwork::cache_file(self, id, source);
+            return file.is_file().then_some(file);
+        }
+        crate::sources::artwork::cached(self, id)
     }
 
     /// Drops the RomM game list, in memory and on disk, e.g. when the server changes.
@@ -245,6 +391,16 @@ impl Library {
     pub(crate) fn covers_dir(&self) -> PathBuf {
         self.cache_dir.join("covers")
     }
+}
+
+/// The source id inside a game id: `source:<id>:romm:7` → `<id>`; plain ids belong to the
+/// first source.
+pub(crate) fn source_id_of(game_id: &str) -> &str {
+    game_id
+        .strip_prefix("source:")
+        .and_then(|rest| rest.split_once(':'))
+        .map(|(id, _)| id)
+        .unwrap_or(AppConfig::PRIMARY)
 }
 
 /// Keeps a server-supplied name from escaping its folder.
@@ -284,6 +440,14 @@ mod tests {
         assert_eq!(back, vec![1, 2, 3]);
         assert!(!file.with_extension("json.tmp").exists());
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn game_ids_route_to_their_source() {
+        assert_eq!(source_id_of("romm:7"), "legacy");
+        assert_eq!(source_id_of("local:snes/Mario.sfc"), "legacy");
+        assert_eq!(source_id_of("source:src-a:romm:7"), "src-a");
+        assert_eq!(source_id_of("source:src-b:local:snes/x.sfc"), "src-b");
     }
 
     #[test]

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
+  import { api, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
@@ -15,6 +15,8 @@
   import { ICON_CREDIT } from "./consoles";
   import { checkNow, download, isAndroid, restart, updates } from "./updater.svelte";
   import { inApp } from "./api";
+  import SourceManager from "./SourceManager.svelte";
+  import { moveItem } from "./sources";
 
   const layouts: { id: ButtonLayout; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -67,15 +69,34 @@
       if (windowMode === m) windowMode = before;
     }
   }
-  let folderArtwork = $state(false);
-  async function toggleFolderArtwork() {
-    const on = !folderArtwork;
-    folderArtwork = on;
+  let artwork = $state<ArtworkSettings>({ order: ["local", "romm", "libretro"], online: true });
+  let artworkError = $state("");
+  let artworkSaving = $state(false);
+  let artworkLoaded = $state(false);
+  let hasRommSource = $state(false);
+  const artworkLabels = { local: "Beside the game file", romm: "RomM", libretro: "Libretro thumbnails" };
+  async function saveArtwork(next: ArtworkSettings) {
+    if (artworkSaving || !artworkLoaded) return;
+    const before = artwork;
+    artwork = next;
+    artworkSaving = true;
+    artworkError = "";
     try {
-      await api.setFolderArtwork(on);
-    } catch {
-      folderArtwork = !on;
+      await api.setArtworkSettings(next);
+      window.dispatchEvent(new CustomEvent("romora-artwork-settings", { detail: next }));
+    } catch (error) {
+      artwork = before;
+      artworkError = String(error);
+    } finally {
+      artworkSaving = false;
     }
+  }
+  function reorderArtwork(index: number, direction: -1 | 1) {
+    const order = moveItem(artwork.order, index, direction);
+    if (order !== artwork.order) void saveArtwork({ ...artwork, order });
+  }
+  function toggleOnlineArtwork() {
+    void saveArtwork({ ...artwork, online: !artwork.online });
   }
 
   async function setPolicy(id: ConflictPolicy) {
@@ -102,8 +123,9 @@
     if (setup.can_pick_folder)
       api.biosSetup().then((b) => ((biosSource = b.source), (biosRomm = b.romm_available))).catch(() => {});
     if (!isAndroid) api.windowMode().then((m) => (windowMode = m)).catch(() => {});
-    if (setup.source === "local") api.folderArtwork().then((on) => (folderArtwork = on)).catch(() => {});
-    if (setup.source === "romm") api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
+    if (setup.saves_sync_supported) api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
+    api.listSources().then((sources) => (hasRommSource = sources.some((source) => source.kind === "romm"))).catch(() => {});
+    api.artworkSettings().then((settings) => (artwork = settings)).catch((error) => (artworkError = String(error))).finally(() => (artworkLoaded = true));
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
     const off = onAction((a) => {
@@ -118,31 +140,41 @@
     };
   });
 
-  let { setup, onClose, onChangeSource }: { setup: SetupState; onClose: () => void; onChangeSource: () => void } =
-    $props();
+  let {
+    setup,
+    onClose,
+    onSourcesChanged = () => {},
+  }: { setup: SetupState; onClose: () => void; onSourcesChanged?: (count: number) => void | Promise<void> } = $props();
 
-  let confirming = $state(false);
+  async function sourceListChanged(sources: import("./api").SourceInfo[]) {
+    hasRommSource = sources.some((source) => source.kind === "romm");
+    if (!hasRommSource) saveTarget = "folder";
+    await onSourcesChanged(sources.length);
+  }
 
   const pages = $derived(
     [
-      { id: "appearance", label: "Appearance" },
-      { id: "controller", label: "Controller" },
-      { id: "library", label: "Library and saves" },
+      { id: "appearance", label: "Appearance", group: "Working" },
+      { id: "controller", label: "Controller", group: "Working" },
+      { id: "artwork", label: "Artwork", group: "Working" },
+      { id: "saves", label: "Saves", group: "Experimental" },
+      { id: "library", label: "Library", group: "Experimental" },
       { id: "github", label: "GitHub" },
       { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
       { id: "about", label: "About" },
       { id: "report", label: "Report a bug" },
-    ],
+    ].map((p) => ({ group: p.group ?? "Experimental", ...p })),
   );
   let page = $state("appearance");
-  const rommAvailable = $derived(setup.source === "romm" || !!setup.saves_romm_url);
+  const rommAvailable = $derived(setup.saves_sync_supported);
   let saveTarget = $state<SaveTarget>("romm");
   $effect.pre(() => {
-    saveTarget = setup.save_target;
+    saveTarget = setup.saves_sync_supported ? setup.save_target : "folder";
   });
 
   async function setTarget(t: SaveTarget) {
+    if (t === "romm" && !setup.saves_sync_supported) return;
     const before = saveTarget;
     saveTarget = t;
     try {
@@ -159,20 +191,19 @@
     await openUrl(url);
   }
 
-  async function changeSource() {
-    await api.resetSetup();
-    onChangeSource();
-  }
 </script>
 
 <div class="settings" aria-label="Settings" data-nav-scope>
   <nav class="side" aria-label="Settings sections">
     <h2>Settings</h2>
     <div class="pages">
-      {#each pages as p (p.id)}
+      {#each ["Working", "Experimental"] as group}
+        <h3 class="group-label">{group}</h3>
+        {#each pages.filter((p) => p.group === group) as p (p.id)}
         <button class="page" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => (page = p.id)}>
           {p.label}
         </button>
+        {/each}
       {/each}
     </div>
     <span class="version muted">Romora {version}</span>
@@ -196,7 +227,7 @@
         </button>
       {/each}
     </div>
-  
+
     </section>
     <section>
       <h3 class="section-title">Game grid</h3>
@@ -225,7 +256,7 @@
     <button class="toggle" role="switch" aria-checked={prefs.showPlatform} onclick={() => set("showPlatform", !prefs.showPlatform)}>
       <span>Show console</span><span class="knob" class:on={prefs.showPlatform}></span>
     </button>
-  
+
     </section>
     {:else if page === "controller"}
     <section>
@@ -248,75 +279,62 @@
       <span><Glyph action="options" /> Info</span>
       <span><Glyph action="menu" /> Settings</span>
     </div>
-  
-    </section>
-    {:else if page === "library"}
-    <section>
-      <h3 class="section-title">Source</h3>
-    {#if setup.source === "romm"}
-      <div class="row">
-        <span>RomM server</span>
-        <span class="muted">{setup.romm_url}</span>
-      </div>
-      <div class="row">
-        <span>Signed in as</span>
-        <span class="muted">{setup.username}</span>
-      </div>
-    {:else if setup.source === "local"}
-      <div class="row">
-        <span>Games folder</span>
-        <span class="muted path">{setup.local_path}</span>
-      </div>
-      <button class="toggle" role="switch" aria-checked={folderArtwork} onclick={toggleFolderArtwork}>
-        <span>Find artwork online</span><span class="knob" class:on={folderArtwork}></span>
-      </button>
-      <p class="muted small">
-        Box art from libretro-thumbnails, matched by console and file name. Pictures you keep next to your games are always
-        used. Romora only reads your games folder; artwork is kept in its own cache.
-      </p>
-    {/if}
 
-    {#if confirming}
-      <p class="muted small">
-        {setup.source === "romm" ? "You'll be signed out. Downloaded games stay on this device." : "Your games folder is left as it is."}
-      </p>
-      <div class="actions">
-        <button class="btn ghost" onclick={() => (confirming = false)}>Cancel</button>
-        <button class="btn primary" onclick={changeSource}>Change library</button>
-      </div>
-    {:else}
-      <button class="btn" onclick={() => (confirming = true)}>
-        {setup.source === "romm" ? "Sign out or switch library" : "Switch library"}
-      </button>
-    {/if}
-  
     </section>
+    {:else if page === "artwork"}
+    <section>
+      <h3 class="section-title">Artwork sources</h3>
+      <p class="muted small">Choose which available cover to use first. Romora falls through this list when a source has no image.</p>
+      <ol class="art-order" aria-label="Artwork preference order">
+        {#each artwork.order as source, index (source)}
+          <li>
+            <span class="position">{index + 1}</span>
+            <span>{artworkLabels[source]}</span>
+            <div class="reorder">
+              <button class="btn ghost" onclick={() => reorderArtwork(index, -1)} disabled={!artworkLoaded || artworkSaving || index === 0} aria-label="Move {artworkLabels[source]} up" title="Move up">↑</button>
+              <button class="btn ghost" onclick={() => reorderArtwork(index, 1)} disabled={!artworkLoaded || artworkSaving || index === artwork.order.length - 1} aria-label="Move {artworkLabels[source]} down" title="Move down">↓</button>
+            </div>
+          </li>
+        {/each}
+      </ol>
+      <button class="toggle" role="switch" aria-checked={artwork.online} disabled={!artworkLoaded || artworkSaving} onclick={toggleOnlineArtwork}>
+        <span>Fetch artwork online<span class="muted sub">Look online when a local image is not available.</span></span>
+        <span class="knob" class:on={artwork.online}></span>
+      </button>
+      {#if artworkError}<p class="error">Couldn't save artwork settings: {artworkError}</p>{/if}
+    </section>
+    {:else if page === "saves"}
     <section>
       <h3 class="section-title">Saves</h3>
       {#if rommAvailable}
         <div class="segmented two" role="radiogroup" aria-label="Where saves go">
-          <button role="radio" aria-checked={saveTarget === "romm"} class:on={saveTarget === "romm"} onclick={() => setTarget("romm")}>
-            Sync with RomM
-          </button>
-          <button role="radio" aria-checked={saveTarget === "folder"} class:on={saveTarget === "folder"} onclick={() => setTarget("folder")}>
-            Only this device
-          </button>
+          <button role="radio" aria-checked={saveTarget === "romm"} class:on={saveTarget === "romm"} onclick={() => setTarget("romm")}>Sync with RomM</button>
+          <button role="radio" aria-checked={saveTarget === "folder"} class:on={saveTarget === "folder"} onclick={() => setTarget("folder")}>Only this device</button>
         </div>
       {:else}
-        <p class="muted small">Saves stay on this device. To sync them, connect a RomM server with Switch library above.</p>
+        <div class="segmented two" role="radiogroup" aria-label="Where saves go">
+          <button role="radio" aria-checked={true} class="on" disabled>Only this device</button>
+          <button role="radio" aria-checked={false} disabled title={setup.saves_sync_disabled_reason ?? "Save sync is unavailable for this source combination."}>Sync with RomM · unavailable</button>
+        </div>
+        <p class="muted small">{setup.saves_sync_disabled_reason || "Saves stay on this device for this source combination."}</p>
       {/if}
       {#if rommAvailable && saveTarget === "romm"}
         <p class="muted small">Saves sync with RomM when a game closes. When a save changed on both sides:</p>
         <div class="segmented" role="radiogroup" aria-label="When a save changed on both sides">
           {#each policies as p (p.id)}
-            <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>
-              {p.label}
-            </button>
+            <button role="radio" aria-checked={policy === p.id} class:on={policy === p.id} onclick={() => setPolicy(p.id)}>{p.label}</button>
           {/each}
         </div>
         <p class="muted small">{policies.find((p) => p.id === policy)?.hint} A backup is kept before any save is replaced.</p>
       {/if}
     </section>
+    {:else if page === "library"}
+    <section>
+      <h3 class="section-title">Sources</h3>
+      <p class="muted small">Connected RomM servers and local game folders. A folder source shows its full path.</p>
+      <SourceManager allowFolder={setup.can_pick_folder} onChange={sourceListChanged} />
+    </section>
+
     {#if !isAndroid}
       <section>
         <h3 class="section-title">Game window</h3>
@@ -367,7 +385,7 @@
       <h3 class="section-title">GitHub</h3>
     <GithubAccount />
     <SyncSettings />
-  
+
     </section>
     {:else if page === "achievements"}
     <section>
@@ -408,7 +426,7 @@
         <span class="knob" class:on={prefs.autoInstall}></span>
       </button>
     {/if}
-  
+
     </section>
     {:else if page === "about"}
     <section>
@@ -465,6 +483,13 @@
     flex-direction: column;
     gap: 2px;
   }
+  .group-label {
+    margin: 14px 12px 4px;
+    font-size: .68rem;
+    letter-spacing: .08em;
+    color: var(--muted);
+  }
+  .group-label:first-child { margin-top: 0; }
   .page {
     border: 0;
     background: transparent;
@@ -612,6 +637,11 @@
   .segmented.two {
     grid-template-columns: repeat(2, 1fr);
   }
+  .art-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .art-order li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 10px; }
+  .art-order .position { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: .8rem; }
+  .reorder { display: flex; gap: 4px; margin-left: auto; }
+  .reorder .btn { min-width: 36px; padding: 5px; }
   .slider-label {
     display: flex;
     justify-content: space-between;
