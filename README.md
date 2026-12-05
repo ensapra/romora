@@ -85,7 +85,8 @@ static/             Files served as-is (favicon)
 
 ## Adding a port or emulator
 
-Add one TOML file to `catalog/ports/` or `catalog/emulators/` and open a pull request.
+Add one TOML file to `catalog/ports/<console>/` (the RomM platform slug, e.g. `n64`) or
+`catalog/emulators/` and open a pull request.
 See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
 the file yourself, [open an issue](https://github.com/ensapra/romora/issues/new) with a link to
 the project's releases.
