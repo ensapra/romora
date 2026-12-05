@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { centerSelected } from "../focusMotion";
   import { tick } from "svelte";
   import type { Game } from "../api";
   import GameGrid from "../GameGrid.svelte";
@@ -13,7 +14,7 @@
 
   $effect(() => {
     if (!focusId) return;
-    void tick().then(() => document.querySelector<HTMLElement>("[data-home-card].selected")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    void tick().then(centerSelected);
   });
 </script>
 

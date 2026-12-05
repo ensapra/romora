@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { centerSelected } from "../focusMotion";
   import type { Game } from "../api";
   import GameGrid from "../GameGrid.svelte";
   import { lib, loadGames } from "../state.svelte";
@@ -24,7 +25,7 @@
 
   $effect(() => {
     if (!focusId) return;
-    void tick().then(() => document.querySelector<HTMLElement>("[data-home-card].selected")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    void tick().then(centerSelected);
   });
 
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
