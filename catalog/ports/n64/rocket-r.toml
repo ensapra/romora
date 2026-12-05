@@ -1,0 +1,35 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "rocket-r"
+name = "Rocket-R"
+kind = "port"
+method = "recomp"
+description = "Rocket-R: a static recompilation of Sucker Punch’s first game, on N64Recomp with N64ModernRuntime and RT64."
+tier = "A"
+homepage = "https://github.com/ThatGuyMcd/Rocket-R"
+license = "GPL-3.0"
+requires = "Your own unmodified US Rocket: Robot on Wheels ROM."
+
+[source]
+github = "ThatGuyMcd/Rocket-R"
+
+[[games]]
+platform = "n64"
+title = "Rocket: Robot on Wheels"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_64\.AppImage$'
+
+[[builds]]
+platform = "android"
+asset = '-arm64-v8a\.apk$'
+
+# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,
+# or delete the android build. Without this table Romora can install it but not start it.
+# [builds.android]
+# package = "com.example.app"

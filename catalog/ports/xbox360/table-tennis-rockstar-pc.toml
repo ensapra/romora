@@ -1,0 +1,22 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "table-tennis-rockstar-pc"
+name = "Table-Tennis-Rockstar-PC"
+kind = "port"
+method = "recomp"
+description = "10, with an installer that checks your disc image, fetches the build tools and builds the game on your PC."
+tier = "A"
+homepage = "https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC"
+license = "MIT"
+requires = "Your own unmodified USA/Europe Xbox 360 disc image (title 545407DF), kept on hand while you play, Windows 10 or 11 x64, a processor with AVX2 and a DirectX 12 graphics card."
+
+[source]
+github = "davidptrssvea/Table-Tennis-Rockstar-PC"
+
+[[games]]
+platform = "xbox360"
+title = "Rockstar Games presents Table Tennis"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^Table-Tennis-Engine-Windows-v\d+\.\d+\.\d+\.zip$'

@@ -1,0 +1,30 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "rekhcom"
+name = "ReKHCoM"
+kind = "port"
+method = "decomp"
+description = "A native Windows port built on Pheenoh's matching decompilation of the GBA game: the decompiled code runs as a real Windows program with its own renderer, audio and launcher, at the cartridge's…"
+tier = "A"
+homepage = "https://github.com/MatyMeatBoy/ReKHCoM"
+requires = "Your own European, US or Japanese cartridge dump."
+
+[source]
+github = "MatyMeatBoy/ReKHCoM"
+
+[[games]]
+platform = "gba"
+title = "Kingdom Hearts: Chain of Memories"
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-x64-desktop-steamdeck\.tar\.gz$'
+
+[[builds]]
+platform = "android"
+asset = '^ReKHCoM-v\d+\.\d+-android-beta\.apk$'
+
+# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,
+# or delete the android build. Without this table Romora can install it but not start it.
+# [builds.android]
+# package = "com.example.app"

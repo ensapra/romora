@@ -1,0 +1,21 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "legendofzeldanesrecomp"
+name = "LegendOfZeldaNESRecomp"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the NES game with nesrecomp for Windows, a byproduct of developing the recompiler, with startup and crash diagnostics built in. Part of the R.A.I.D. community."
+tier = "A"
+homepage = "https://github.com/mstan/LegendOfZeldaNESRecomp"
+requires = "Your own NES ROM."
+
+[source]
+github = "mstan/LegendOfZeldaNESRecomp"
+
+[[games]]
+platform = "nes"
+title = "The Legend of Zelda"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'

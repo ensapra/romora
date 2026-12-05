@@ -1,0 +1,25 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "openjam"
+name = "OpenJam"
+kind = "port"
+method = "recomp"
+description = "OpenJam: a native PC port of the Xbox Live Arcade game by static recompilation on ReXGlue, for Windows. It boots to gameplay and runs as the full version rather than the trial."
+tier = "A"
+homepage = "https://github.com/GTTeancum/OpenJam"
+requires = "Your own copy of the Xbox Live Arcade game."
+
+[source]
+github = "GTTeancum/OpenJam"
+
+[[games]]
+platform = "xbox360"
+title = "NBA Jam: On Fire Edition"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

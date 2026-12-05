@@ -1,0 +1,26 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "blocksphere"
+name = "Blocksphere"
+kind = "port"
+method = "recomp"
+description = "Blocksphere: a community port of Tetrisphere for Linux and Windows through static recompilation with N64Recomp. Made with AI assistance."
+tier = "A"
+homepage = "https://github.com/djultra64/Blocksphere"
+license = "GPL-3.0"
+requires = "Your own Tetrisphere ROM."
+
+[source]
+github = "djultra64/Blocksphere"
+
+[[games]]
+platform = "n64"
+title = "Tetrisphere"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x86_64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

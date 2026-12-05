@@ -1,0 +1,30 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "snowboardkids-recomp"
+name = "Snowboard Kids: Recompiled"
+kind = "port"
+method = "recomp"
+description = "Snowboard Kids: Recompiled, for Windows, Linux and macOS: static recompilation with N64Recomp built alongside a decompilation, with gameplay, graphics, input and audio settings in an in-game menu…"
+tier = "A"
+homepage = "https://github.com/cdlewis/snowboardkids-recomp"
+license = "GPL-3.0"
+requires = "Your own ROM."
+
+[source]
+github = "cdlewis/snowboardkids-recomp"
+
+[[games]]
+platform = "n64"
+title = "Snowboard Kids"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-X64\.AppImage$'
+
+[[builds]]
+platform = "macos"
+asset = '-macOS\.zip$'
