@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T18:32:15.985Z",
+ "updated": "2026-12-05T18:37:53.299Z",
  "files": {
   "a46664a01623ad5d7cc82d29a9889699f6a98c9501c7a959a089f34380c1f078": {
    "malicious": 1,
@@ -2072,6 +2072,97 @@
    "engines": 61,
    "scanned": "2026-12-05T18:31:39.000Z",
    "checked": "2026-12-05T18:32:15.985Z"
+  },
+  "6c1b53ce325170a026cc0f87098380027dc6170d94ba95f913aab7596fd097cb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T05:04:03.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "7a28bf988b0648831989722bdbaa90ab31371b403808199813e0ea7c8b25ba6d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-03T20:00:15.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "b64f926cbf74fd870a39b144971084323d895d51919b91e906328e7f81bea087": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-11-18T12:27:06.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "40575fc79a61550fbb9e332cbae94ccd20f5de20ff61b4b60fe1d42f2525c0b5": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-03T01:17:18.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "befbf70b1a05715811fe092ef9cf71e6f1c1672008a6c5caa31d633e99615668": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-05T18:05:56.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "972c9d3a1c75bfff6a7b974dcd02b97b451d66ccee7505499b5ac7a7b065c5aa": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-04T00:36:17.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "ddeed949fcf9ec2d74c69ab824afe35e9098c958dc30296eefe1176d4692337c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-04T00:34:13.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "288e4dfc4f02350a77aff3549db61a0091546289b028d92543b8a69dd7df781f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-05T03:32:23.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "6dfdd8e8395faa7f47687b38f2939b8f16652a7b5ea214b84cb0ed7906bc5062": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T05:50:53.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "5a9d23f41884b750a801597face3bdfb3f5593ef151d0694b0e91d3b167a6388": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 52,
+   "scanned": "2026-12-05T13:14:42.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "71a7095fec0220c38b90a7f5b8c13e6e164670721b78cac9a8ead9fb309ec00c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-02T15:10:28.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "700f94d514901abf88247e80c15b0dc204e23ceeffc8a6e83b3ec5d8fa0ce8bc": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-05T03:33:33.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
+  },
+  "dcaabbd9eaa1a0045db0acb317a107bcabeee2746d8a2338f1a324fe5af5c52c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T05:37:29.000Z",
+   "checked": "2026-12-05T18:37:53.299Z"
   }
  },
  "assets": {
@@ -2142,6 +2233,26 @@
   "https://github.com/BodbDearg/PsyDoom/releases/download/releases/1.1.1/PsyDoom_1.1.1_MacOS_x86_64_Arm64.zip": {
    "sha256": "ee2b4a878b8fb24923c1814d0e9b536d44a4ceb7fa44d0f9a199a670bfde03d3",
    "size": 8962145
+  },
+  "https://stable.eden-emu.dev/v0.2.1/Eden-Windows-v0.2.1-amd64-clang-pgo.zip": {
+   "sha256": "6c1b53ce325170a026cc0f87098380027dc6170d94ba95f913aab7596fd097cb",
+   "size": 0
+  },
+  "https://stable.eden-emu.dev/v0.2.1/Eden-Linux-v0.2.1-amd64-clang-pgo.AppImage": {
+   "sha256": "7a28bf988b0648831989722bdbaa90ab31371b403808199813e0ea7c8b25ba6d",
+   "size": 0
+  },
+  "https://stable.eden-emu.dev/v0.2.1/Eden-Linux-v0.2.1-aarch64-clang-pgo.AppImage": {
+   "sha256": "b64f926cbf74fd870a39b144971084323d895d51919b91e906328e7f81bea087",
+   "size": 0
+  },
+  "https://stable.eden-emu.dev/v0.2.1/Eden-macOS-v0.2.1.dmg": {
+   "sha256": "40575fc79a61550fbb9e332cbae94ccd20f5de20ff61b4b60fe1d42f2525c0b5",
+   "size": 0
+  },
+  "https://stable.eden-emu.dev/v0.2.1/Eden-Android-v0.2.1-standard.apk": {
+   "sha256": "befbf70b1a05715811fe092ef9cf71e6f1c1672008a6c5caa31d633e99615668",
+   "size": 0
   }
  }
 }
