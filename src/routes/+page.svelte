@@ -79,13 +79,13 @@
   {/if}
 {/if}
 
-{#snippet timer(onDone: () => void, hold = false)}
-  <span class="timer" class:hold aria-hidden="true" onanimationend={onDone}></span>
+{#snippet timer(onDone: () => void, hold = false, phase = "")}
+  <!-- Restarts whenever what the pop-up says changes. -->
+  {#key phase}<span class="timer" class:hold aria-hidden="true" onanimationend={onDone}></span>{/key}
 {/snippet}
 
 <div class="notification-stack" role="region" aria-label="Notifications">
   {#if showUpdate && updates.available && dismissed !== updates.available}
-    {#key updatePhase}
       <div class="toast update" in:fly={{ x: 40, duration: 260 }} out:fly={{ x: 40, duration: 220 }}>
         <span class="badge" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
@@ -112,14 +112,12 @@
           {/if}
         </div>
         <button class="close" aria-label="Close" onclick={() => (showUpdate = false)}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-        {@render timer(() => (showUpdate = false), updates.status === "downloading")}
+        {@render timer(() => (showUpdate = false), updates.status === "downloading", updatePhase)}
       </div>
-    {/key}
   {/if}
 
   {#if showPlaying && lib.playing}
     {@const g = lib.games.find((game) => game.id === lib.playing?.id)}
-    {#key playingPhase}
       <div class="toast playing" role="status" aria-live="polite" in:fly={{ x: 40, duration: 260 }} out:fly={{ x: 40, duration: 220 }}>
         <span class="badge" aria-hidden="true">
           {#if lib.playing.stage !== "preparing" && lib.playing.stage !== "syncing"}
@@ -137,13 +135,11 @@
           </span>
         </div>
         <button class="close" aria-label="Close" onclick={() => (showPlaying = false)}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-        {@render timer(() => (showPlaying = false), lib.playing.stage === "preparing" || lib.playing.stage === "syncing")}
+        {@render timer(() => (showPlaying = false), lib.playing.stage === "preparing" || lib.playing.stage === "syncing", playingPhase)}
       </div>
-    {/key}
   {/if}
 
   {#if showNotice && lib.notice}
-    {#key noticePhase}
       <div class="toast notice" class:error={noticeIsError} role="status" aria-live="polite" in:fly={{ x: 40, duration: 260 }} out:fly={{ x: 40, duration: 220 }}>
         <span class="badge" aria-hidden="true">
           {#if noticeIsError}
@@ -161,9 +157,8 @@
           {/if}
         </div>
         <button class="close" aria-label="Dismiss" onclick={() => ((lib.notice = ""), (lib.noticeAction = null))}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-        {@render timer(() => (showNotice = false), noticeIsError)}
+        {@render timer(() => (showNotice = false), noticeIsError, noticePhase)}
       </div>
-    {/key}
   {/if}
 </div>
 

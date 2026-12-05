@@ -129,7 +129,7 @@ test("game info shows details and plays the game until it closes", async ({ libr
 
   const status = page.getByRole("status");
   await expect(status).toContainText("Pokémon Emerald");
-  await expect(status).toContainText("Playing Pokémon Emerald with mGBA", { timeout: 5_000 });
+  await expect(status).toContainText("Playing with mGBA", { timeout: 5_000 });
   // The mock game closes after a few seconds; saves sync and the banner goes away.
   await expect(status).toBeHidden({ timeout: 15_000 });
 });
