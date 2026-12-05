@@ -18,7 +18,7 @@ test("every screen fits the width @phone", async ({ library: page }) => {
   await page.locator("main [data-card]").first().click({ button: "right" });
   await expect(page.getByRole("dialog")).toBeVisible();
   await noSideScroll(page, "Game info");
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back to games" }).click();
 
   await page.getByRole("button", { name: "Settings" }).click();
   for (const section of ["Appearance", "Controller", "Artwork", "Saves", "Library", "GitHub", "Achievements", "Updates", "About"]) {

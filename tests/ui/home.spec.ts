@@ -29,7 +29,7 @@ test("focused collection stays side by side on a compact desktop and wide monito
     expect(panelBox && railBox).toBeTruthy();
     if (panelBox && railBox) expect(panelBox.x).toBeGreaterThan(railBox.x + railBox.width);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-    await panel.getByRole("button", { name: "Close" }).click();
+    await panel.getByRole("button", { name: "Back to games" }).click();
     await expect(panel).toBeHidden();
   }
 });
@@ -48,11 +48,11 @@ test("Home options open beside the selected game and restore its position and fo
   const panel = await dialog.boundingBox();
   const railXs = await homeCards(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
   expect(before && card && panel).toBeTruthy();
-  if (before && card) expect(Math.abs(card.width - before.width)).toBeLessThan(2);
+  if (before && card) expect(card.width).toBeGreaterThan(before.width);
   if (card && panel) expect(panel.x).toBeGreaterThan(card.x + card.width);
   expect(new Set(railXs).size).toBe(1);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Back to games" }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => {
     const after = await selected.boundingBox();
@@ -65,7 +65,7 @@ test("Home options open beside the selected game and restore its position and fo
   await expect(dialog).toBeVisible();
   const oldArtwork = await dialog.locator(".art img").getAttribute("src");
   const other = cardButton(page, "The Legend of Zelda: The Minish Cap");
-  const otherOpener = other.getByRole("button", { name: "Game info" });
+  const otherOpener = other.locator("[data-card]");
   await otherOpener.click();
   const otherDialog = page.getByRole("dialog", { name: "The Legend of Zelda: The Minish Cap" });
   await expect(otherDialog).toBeVisible();

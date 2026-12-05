@@ -122,7 +122,7 @@ test("game info shows details and plays the game until it closes", async ({ libr
 
   const info = page.getByRole("dialog", { name: "Pokémon Emerald" });
   await expect(info).toBeVisible();
-  await expect(info.getByText("Played", { exact: true })).toBeVisible();
+  await expect(info.getByText("Play time", { exact: true })).toBeVisible();
   await expect(info.getByRole("region", { name: "Ways to play" }).getByText("mGBA")).toBeVisible();
   await info.getByRole("button", { name: "Play", exact: true }).click();
   await expect(info).toBeHidden();
@@ -180,7 +180,7 @@ test("a favourite ranks first, votes are kept, and Use picks the way to play", a
   await expect(ares.getByRole("button", { name: "Favourite" })).toHaveAttribute("aria-pressed", "true");
   await ares.getByRole("button", { name: "Plays well" }).click();
   await expect(page.getByText("Saved on this device. Sign in with GitHub to share your votes.")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back to games" }).click();
 
   rows = await openInfo();
   await expect(rows.first()).toContainText("ares");

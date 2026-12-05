@@ -135,15 +135,22 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
         </button>
         <h2>{game.name}</h2>
+        {#if game.downloaded && !downloading}
+          <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
+          </button>
+        {/if}
       </div>
       <div class="game-metadata">
         <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
+        <div class="metadata-badges">
         <div class="tags">
           {#each details?.genres?.slice(0, 3) ?? [] as genre}
             <span class="tag">{genre}</span>
           {/each}
         </div>
         {#if details?.rating != null}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}
+        </div>
       </div>
     </header>
 
@@ -161,17 +168,11 @@
         <p class="muted">No description on RomM.</p>
       {/if}
 
-      <dl class="stats">
-        <div><dt>Played</dt><dd>{played(details.minutes_played)}</dd></div>
-        <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
-        <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
-      </dl>
     {/if}
-
-    <GameAchievements gameId={game.id} />
   </div>
 
-  <!-- Under the cover on wide screens, so the main choice sits beside the art. -->
+  <div class="options-layout">
+    <div class="options-primary">
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
@@ -183,18 +184,28 @@
     {:else if !game.downloaded}
       <button class="btn primary" data-primary onclick={onDownload}>Download</button>
     {:else}
-      <button class="btn primary" data-primary disabled={busy} onclick={onPlay}>
-        {thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"}
-      </button>
-      {#if game.deletable}
-        <button class="btn" onclick={onDelete}>Remove from device</button>
-      {/if}
       {#if setupAvailable}
         <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
       {/if}
     {/if}
-    <button class="btn ghost" onclick={onClose}>Close</button>
   </div>
+    </div>
+    <aside class="game-activity" aria-label="Play history and achievements">
+      {#if details}
+        <dl class="stats">
+          <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
+          <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
+          <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
+        </dl>
+      {/if}
+      <GameAchievements gameId={game.id} compact />
+    </aside>
+  </div>
+  {#if game.downloaded && game.deletable && !downloading}
+    <footer class="panel-footer">
+      <button class="btn remove-device" onclick={onDelete}>Remove from device</button>
+    </footer>
+  {/if}
 </div>
 
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
@@ -288,8 +299,25 @@
     }
     .panel.home-focus .art { max-width: 180px; }
   }
+  .panel, .panel.home-focus { display: flex; flex-direction: column; container-type: inline-size; overflow-x: hidden; }
+  .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .options-primary, .game-activity { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .options-primary .actions { align-self: stretch; }
+  .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
+  .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
+  .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }
+  .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .remove-device:hover { filter: brightness(1.12); }
+  .game-activity .stats { grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .game-activity .stats div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+  .game-activity dd { margin: 0; }
+  @container (min-width: 560px) {
+    .options-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  }
   .art {
     grid-area: art;
+    width: min(180px, 100%);
+    flex-shrink: 0;
     aspect-ratio: 3 / 4;
     border-radius: var(--radius);
     overflow: hidden;
@@ -321,8 +349,9 @@
   .title-row h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .game-metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .game-metadata .platform { flex-shrink: 0; }
-  .game-metadata .tags { margin-left: auto; min-width: 0; }
-  .game-metadata .rating { margin-left: auto; flex-shrink: 0; }
+  .metadata-badges { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .game-metadata .tags { min-width: 0; }
+  .game-metadata .rating { flex-shrink: 0; }
   .platform {
     margin: 0;
     color: var(--muted);
@@ -397,9 +426,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .actions .ghost {
-    margin-left: auto;
   }
   .loading {
     display: flex;

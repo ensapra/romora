@@ -164,6 +164,7 @@
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
     title={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
+    aria-label={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
     {#snippet picture(cls = "")}
       {#if cover}
