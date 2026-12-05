@@ -1,0 +1,22 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "wwe-allstars-recomp"
+name = "WWE All Stars Recomp"
+kind = "port"
+method = "recomp"
+description = "An unofficial Windows version of the Xbox 360 game, recompiled with ReXGlue: Exhibition matches with entrances and finishers, Path of Champions, Fantasy Warfare, Create a Superstar, four local…"
+tier = "A"
+homepage = "https://github.com/shaneomac1337/WWE-AllStars-Recomp"
+license = "BSD-3-Clause"
+requires = "Your own disc image."
+
+[source]
+github = "shaneomac1337/WWE-AllStars-Recomp"
+
+[[games]]
+platform = "xbox360"
+title = "WWE All Stars"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'

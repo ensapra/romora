@@ -1,0 +1,35 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "hybridheaven-recomp"
+name = "HybridHeaven-Recomp"
+kind = "port"
+method = "recomp"
+description = "A native port of the N64 game for Windows, Linux and Android by static recompilation with N64: Recompiled on N64ModernRuntime, with opt-in enhancements in an in-game settings menu."
+tier = "A"
+homepage = "https://github.com/ogdanimal/HybridHeaven-Recomp"
+license = "GPL-3.0"
+requires = "Your own Hybrid Heaven ROM."
+
+[source]
+github = "ogdanimal/HybridHeaven-Recomp"
+
+[[games]]
+platform = "n64"
+title = "Hybrid Heaven"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'
+
+[[builds]]
+platform = "android"
+asset = '-arm64-v8a\.apk$'
+
+# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,
+# or delete the android build. Without this table Romora can install it but not start it.
+# [builds.android]
+# package = "com.example.app"

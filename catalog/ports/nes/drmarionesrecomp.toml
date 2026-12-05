@@ -1,0 +1,21 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "drmarionesrecomp"
+name = "DrMarioNesRecomp"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the NES game with nesrecomp for Windows, Linux and macOS, a byproduct of developing the recompiler. The title screen, options and gameplay work. D. community."
+tier = "A"
+homepage = "https://github.com/mstan/DrMarioNesRecomp"
+requires = "Your own NES ROM."
+
+[source]
+github = "mstan/DrMarioNesRecomp"
+
+[[games]]
+platform = "nes"
+title = "Dr. Mario"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'

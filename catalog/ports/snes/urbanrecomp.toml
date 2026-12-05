@@ -1,0 +1,38 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "urbanrecomp"
+name = "UrbanRecomp Enhanced"
+kind = "port"
+method = "recomp"
+description = "Urban Recomp Enhanced: a fork of the static recompilation of the SNES SimCity with faster zone development, 64-bit population, much larger maps and full-widescreen mouse building, for Windows,…"
+tier = "A"
+homepage = "https://github.com/kandowontu2/UrbanRecomp"
+requires = "Your own SNES ROM."
+
+[source]
+github = "kandowontu2/UrbanRecomp"
+
+[[games]]
+platform = "snes"
+title = "SimCity"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64-single\.exe$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-x64\.tar\.gz$'
+
+[[builds]]
+platform = "macos"
+asset = '-universal\.zip$'
+
+[[builds]]
+platform = "android"
+asset = '-universal\.apk$'
+
+# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,
+# or delete the android build. Without this table Romora can install it but not start it.
+# [builds.android]
+# package = "com.example.app"

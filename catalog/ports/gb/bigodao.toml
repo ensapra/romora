@@ -1,0 +1,35 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "bigodao"
+name = "Bigodão"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the Game Boy game with the gb-recompiled tool: the ROM's code is translated into C and built into a native program for Linux, Windows and Android."
+tier = "A"
+homepage = "https://github.com/GABRIELNNK/Bigodao"
+license = "MIT"
+requires = "Your own Wario Land: Super Mario Land 3 ROM."
+
+[source]
+github = "GABRIELNNK/Bigodao"
+
+[[games]]
+platform = "gb"
+title = "Wario Land: Super Mario Land 3"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '_win\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_linux_x86\.zip$'
+
+[[builds]]
+platform = "android"
+asset = '^Bigodao-\d+\.\d+-release\.apk$'
+
+# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,
+# or delete the android build. Without this table Romora can install it but not start it.
+# [builds.android]
+# package = "com.example.app"
