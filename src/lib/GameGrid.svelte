@@ -13,6 +13,8 @@
     sections = false,
     between,
     onInfo,
+    home = false,
+    focusId,
   }: {
     games: Game[];
     query: string;
@@ -21,6 +23,8 @@
     /** Shown between the two sections. */
     between?: Snippet;
     onInfo: (g: Game, cover: string | null) => void;
+    home?: boolean;
+    focusId?: string;
   } = $props();
 
   /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
@@ -35,9 +39,10 @@
     else onInfo(g, cover);
   }
   /** "Port" or "Emu" once the game and the way it plays are both on this device. */
-  function tagFor(g: Game): "Port" | "Emu" | null {
+  function tagFor(g: Game): "Port" | "Emu" | "Missing" | null {
     const s = lib.setups[g.id];
-    if (!g.downloaded || !s?.installed) return null;
+    if (!g.downloaded) return null;
+    if (!s?.installed) return "Missing";
     return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
@@ -65,19 +70,22 @@
 {/if}
 
 {#snippet grid(list: Game[])}
-  <div class="grid" {style}>
+    <div class="grid" class:home-grid={home} {style}>
     {#each list as g (g.id)}
+      <div class="home-card" data-home-card data-game-id={g.id} class:selected={focusId === g.id}>
       <GameCard
         game={g}
+        {home}
         stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
-        onOpen={(cover) => open(g, cover)}
+        onOpen={(cover) => focusId ? onInfo(g, cover) : open(g, cover)}
         paused={jobFor(cardJob(g.id))?.status === "paused"}
         onToggle={() => toggleDownload(cardJob(g.id))}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
         tag={tagFor(g)}
       />
+      </div>
     {/each}
   </div>
 {/snippet}
@@ -111,6 +119,18 @@
     display: grid;
     grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
     gap: 22px 18px;
+  }
+  .home-card { min-width: 0; }
+  :global(.home-focused .home-grid) {
+    grid-template-columns: var(--home-card-width);
+    gap: 14px;
+    width: var(--home-card-width);
+    align-content: start;
+  }
+  :global(.home-focused .home-collection) { max-height: calc(100vh - var(--titlebar, 0px) - 150px); overflow: auto; scrollbar-width: thin; }
+  :global(.home-focused .home-card) { transition: opacity 220ms ease; }
+  @media (max-width: 640px) {
+    :global(.home-focused .home-grid) { grid-template-columns: var(--home-card-width); width: var(--home-card-width); }
   }
   @media (max-width: 600px) {
     .grid {

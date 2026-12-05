@@ -23,6 +23,7 @@
     onCancelDownload,
     onPlay,
     onDelete,
+    homeFocus = false,
   }: {
     game: Game;
     cover: string | null;
@@ -32,6 +33,7 @@
     onCancelDownload: () => void;
     onPlay: () => void;
     onDelete: () => void;
+    homeFocus?: boolean;
   } = $props();
 
   const busy = $derived(lib.playing !== null);
@@ -112,7 +114,9 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      // Home manages focus as the selected game's card moves into and out of the rail.
+      // Restoring the original trigger here can steal focus from a newly selected card.
+      if (!homeFocus) previous?.focus({ preventScroll: true });
     };
   });
 
@@ -160,9 +164,9 @@
   }
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<div class="panel" data-nav-scope role="dialog" aria-label={game.name}>
-  <div class="art">
+<div class="scrim" class:home-focus={homeFocus} onclick={onClose} role="presentation"></div>
+<div class="panel" class:home-focus={homeFocus} data-game-id={game.id} data-nav-scope={homeFocus ? undefined : ""} role="dialog" aria-label={game.name}>
+  <div class="art" class:focus-hidden={homeFocus}>
     {#if shownCover}<img src={shownCover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
   </div>
 
@@ -287,6 +291,27 @@
     border-radius: 20px;
     animation: rise 0.2s ease-out;
   }
+  .scrim.home-focus {
+    background: rgba(6, 7, 10, 0.38);
+    backdrop-filter: blur(8px);
+    animation: fade 0.28s ease;
+  }
+  .panel.home-focus {
+    inset: 94px 28px 28px max(calc(64px + var(--home-card-width)), calc((100vw - 1320px) / 2 + 64px + var(--home-card-width)));
+    margin: 0;
+    width: auto;
+    height: auto;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    animation: focus-in 0.38s cubic-bezier(.22,.75,.2,1);
+    border: 1px solid var(--line);
+    box-shadow: 0 24px 80px rgba(0,0,0,.34);
+  }
+  .art.focus-hidden { display: none; }
+  @keyframes focus-in {
+    from { opacity: 0; transform: translateX(20px) scale(.985); }
+  }
   /* Phones: one column. Info first, then ways to play, with Play at the bottom. */
   @media (max-width: 640px) {
     .panel {
@@ -298,6 +323,27 @@
     .art {
       max-width: 180px;
     }
+    .panel.home-focus {
+      inset: 12px 10px 12px calc(26px + var(--home-card-width));
+      width: auto;
+      max-height: calc(100% - 24px);
+      height: auto;
+      padding: 14px;
+      gap: 12px;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "art" "body" "ways" "actions";
+    }
+  }
+  @media (min-width: 641px) and (max-width: 800px) {
+    .panel.home-focus {
+      inset: 72px 10px 14px calc(40px + var(--home-card-width));
+      padding: 16px;
+      gap: 12px;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-template-areas: "art" "body" "ways" "actions";
+    }
+    .panel.home-focus .art { max-width: 180px; }
   }
   .art {
     grid-area: art;

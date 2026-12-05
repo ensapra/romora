@@ -185,7 +185,10 @@ function setup(): SetupState {
   };
 }
 
-const installedApps = new Map<string, Installed>([["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }]]);
+const installedApps = new Map<string, Installed>([
+  ["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }],
+  ["mgba", { id: "mgba", version: "latest", file: "", path: "" }],
+]);
 
 const queue = createQueue(emit, (id) => {
   const g = games.find((x) => x.id === id);
@@ -293,6 +296,10 @@ function folderList() {
 }
 
 const choices = new Map<string, string>();
+// Keep the preview's Home collection representative: these two downloaded games have an installed
+// emulator selected, while the rest of the sample library still needs setup or a download.
+choices.set("romm:2", "mgba");
+choices.set("romm:6", "mgba");
 let running: string | null = null;
 
 // RetroAchievements in the preview: signed in, with made-up sets for a few games.
