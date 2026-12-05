@@ -158,11 +158,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
         </button>
         <h2>{game.name}</h2>
-        {#if missingWay && toInstall}
-          <button class="btn primary play-icon" data-primary onclick={() => installWay(toInstall)} aria-label={`Install ${toInstall.name}`} title={`Install ${toInstall.name} to play`}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
-          </button>
-        {:else if game.downloaded && !downloading && !stage}
+        <!-- One big button for the game itself: Play or Download. Installing a missing way to play
+             lives in the status row below, next to the step it fixes. -->
+        {#if game.downloaded && !downloading && !stage && !missingWay}
           <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
           </button>
@@ -231,7 +229,7 @@
             {#if downloading}<button class="btn" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
           {:else}
             {#if missingWay && toInstall}
-              <button class="btn primary" onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long"> {toInstall.name}</span></button>
+              <button class="btn primary" data-primary onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long"> {toInstall.name}</span></button>
             {/if}
             {#if saveIssue}
               <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long"> save</span></button>
