@@ -6,8 +6,8 @@
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { api, pickImageFile, type Details, type Game } from "./api";
-  import { art, artworkChanged, coverSrc } from "./artwork.svelte";
+  import { api, type Details, type Game } from "./api";
+  import { art, coverSrc } from "./artwork.svelte";
   import { lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
@@ -46,28 +46,6 @@
   let details = $state<Details | null>(null);
   let error = $state("");
   let expanded = $state(false);
-  let artworkOptions = $state<{ source: string; label: string; path: string | null; selected?: boolean }[]>([]);
-  let artworkBusy = $state(false);
-  let artworkError = $state("");
-
-  async function loadArtworkOptions() {
-    artworkOptions = await api.artworkOptions(game.id).catch(() => []);
-  }
-
-  async function updateArtwork(run: () => Promise<unknown>) {
-    artworkBusy = true;
-    artworkError = "";
-    try {
-      await run();
-      await loadArtworkOptions();
-      await artworkChanged();
-    } catch (e) {
-      artworkError = String(e);
-    } finally {
-      artworkBusy = false;
-    }
-  }
-
   /** The panel shows the cover large, so it asks for the large one (RomM has a bigger file). */
   async function loadLargeCover(keepShown = false) {
     const path = await api.gameCover(game.id, "large").catch(() => null);
@@ -81,7 +59,6 @@
     coverVersion = art.version;
     untrack(() => {
       void loadLargeCover();
-      void loadArtworkOptions();
     });
   });
 
@@ -103,7 +80,6 @@
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
-    loadArtworkOptions();
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
     const off = onAction((a) => {
@@ -135,24 +111,6 @@
     finally { setupBusy = false; }
   }
 
-  // Each change bumps the artwork version, which reloads the cover here and in every view.
-  async function chooseArtwork(source: string) {
-    await updateArtwork(() => api.chooseArtwork(game.id, source));
-  }
-
-  async function addCustomArtwork() {
-    const path = await pickImageFile();
-    if (path) await updateArtwork(() => api.setCustomArtwork(game.id, path));
-  }
-
-  async function clearCustomArtwork() {
-    await updateArtwork(() => api.clearCustomArtwork(game.id));
-  }
-
-  async function refreshArtwork() {
-    await updateArtwork(() => api.refreshArtwork(game.id));
-  }
-
   function when(iso: string | null | undefined) {
     if (!iso) return "—";
     const d = new Date(iso);
@@ -171,42 +129,23 @@
   </div>
 
   <div class="body">
-    <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
-    <h2>{game.name}</h2>
-
-    <section class="artwork-tools" aria-label="Artwork">
-      <div class="artwork-heading">
-        <strong>Artwork</strong>
-        <button class="more" disabled={artworkBusy} onclick={refreshArtwork}>Refresh</button>
+    <header class="game-heading">
+      <div class="title-row">
+        <button class="back-arrow" onclick={onClose} aria-label="Back to games" title="Back to games">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+        </button>
+        <h2>{game.name}</h2>
       </div>
-      <div class="artwork-options">
-        {#each artworkOptions as option (option.source)}
-          <button class="artwork-option" class:selected={option.selected} disabled={artworkBusy || option.source === "custom"} onclick={() => chooseArtwork(option.source)}>
-            {#if option.path}<img src={coverSrc(option.path) ?? undefined} alt="" />{/if}
-            <span>{option.label}</span>
-            {#if option.selected}<span class="selected-mark">Selected</span>{/if}
-          </button>
-        {/each}
+      <div class="game-metadata">
+        <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
+        <div class="tags">
+          {#each details?.genres?.slice(0, 3) ?? [] as genre}
+            <span class="tag">{genre}</span>
+          {/each}
+        </div>
+        {#if details?.rating != null}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}
       </div>
-      <div class="artwork-actions">
-        <button class="more" disabled={artworkBusy} onclick={addCustomArtwork}>Choose custom cover</button>
-        {#if artworkOptions.some((option) => option.source === "custom")}
-          <button class="more" disabled={artworkBusy} onclick={clearCustomArtwork}>Clear custom cover</button>
-        {/if}
-      </div>
-      {#if artworkError}<p class="error">{artworkError}</p>{/if}
-    </section>
-
-    {#if details?.rating != null || details?.genres?.length}
-      <div class="tags">
-        {#if details?.rating != null}
-          <span class="rating">★ {details.rating.toFixed(1)}</span>
-        {/if}
-        {#each details?.genres?.slice(0, 3) ?? [] as g}
-          <span class="tag">{g}</span>
-        {/each}
-      </div>
-    {/if}
+    </header>
 
     {#if error}
       <p class="error">{error}</p>
@@ -297,7 +236,7 @@
     animation: fade 0.28s ease;
   }
   .panel.home-focus {
-    inset: 94px 28px 28px max(calc(64px + var(--home-card-width)), calc((100vw - 1320px) / 2 + 64px + var(--home-card-width)));
+    inset: var(--titlebar, 0px) 0 0 max(calc(64px + var(--home-card-width)), calc((100vw - 1320px) / 2 + 64px + var(--home-card-width)));
     margin: 0;
     width: auto;
     height: auto;
@@ -306,8 +245,12 @@
     flex-direction: column;
     animation: focus-in 0.38s cubic-bezier(.22,.75,.2,1);
     border: 1px solid var(--line);
+    border-radius: 0;
     box-shadow: 0 24px 80px rgba(0,0,0,.34);
   }
+  .back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
+  .back-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .back-arrow:hover { color: var(--accent); }
   .art.focus-hidden { display: none; }
   @keyframes focus-in {
     from { opacity: 0; transform: translateX(20px) scale(.985); }
@@ -324,9 +267,9 @@
       max-width: 180px;
     }
     .panel.home-focus {
-      inset: 12px 10px 12px calc(26px + var(--home-card-width));
+      inset: var(--titlebar, 0px) 0 0 calc(26px + var(--home-card-width));
       width: auto;
-      max-height: calc(100% - 24px);
+      max-height: none;
       height: auto;
       padding: 14px;
       gap: 12px;
@@ -336,7 +279,7 @@
   }
   @media (min-width: 641px) and (max-width: 800px) {
     .panel.home-focus {
-      inset: 72px 10px 14px calc(40px + var(--home-card-width));
+      inset: var(--titlebar, 0px) 0 0 calc(40px + var(--home-card-width));
       padding: 16px;
       gap: 12px;
       grid-template-columns: minmax(0, 1fr);
@@ -373,49 +316,13 @@
     gap: 12px;
     min-width: 0;
   }
-  .artwork-tools {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--surface-2);
-  }
-  .artwork-heading,
-  .artwork-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .artwork-heading { justify-content: space-between; }
-  .artwork-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .artwork-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    max-width: 100%;
-    padding: 5px 9px 5px 5px;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    background: var(--surface);
-    text-align: left;
-  }
-  .artwork-option.selected { border-color: var(--accent); }
-  .artwork-option img {
-    width: 28px;
-    height: 36px;
-    flex: none;
-    border-radius: 4px;
-    object-fit: cover;
-  }
-  .selected-mark { color: var(--accent); font-size: 0.72rem; }
-  .artwork-actions { flex-wrap: wrap; }
-  .artwork-tools .error { margin: 0; }
+  .game-heading { display: flex; flex-direction: column; gap: 12px; }
+  .title-row { display: flex; align-items: center; gap: 12px; }
+  .title-row h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .game-metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .game-metadata .platform { flex-shrink: 0; }
+  .game-metadata .tags { margin-left: auto; min-width: 0; }
+  .game-metadata .rating { margin-left: auto; flex-shrink: 0; }
   .platform {
     margin: 0;
     color: var(--muted);
