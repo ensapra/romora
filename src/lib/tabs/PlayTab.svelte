@@ -11,7 +11,7 @@
     $props();
 
   // Home is a playable collection: a ROM must be present and have an installed way to play it.
-  const ready = $derived(lib.games.filter((g) => g.downloaded && lib.setups[g.id]?.installed && !installStage(g.id)));
+  const ready = $derived(lib.games.filter((g) => g.downloaded && lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined)));
 
   $effect(() => {
     if (!focusId) return;

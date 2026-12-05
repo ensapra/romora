@@ -52,7 +52,7 @@
     byRecentPlay(games.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))),
   );
   /** Playable now: the ROM and an installed way to play, with nothing still installing. */
-  const playable = (g: Game) => g.downloaded && !!lib.setups[g.id]?.installed && !installStage(g.id);
+  const playable = (g: Game) => g.downloaded && !!lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined);
   const ready = $derived(shown.filter(playable));
   /** The ROM is here but it can't be played yet (no emulator or port, or still setting up). */
   const needsSetup = $derived(shown.filter((g) => g.downloaded && !playable(g)));

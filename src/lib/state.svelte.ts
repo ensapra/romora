@@ -42,6 +42,8 @@ export const lib = $state({
   saveIssues: {} as Record<string, string>,
   /** Games that just finished installing, for a moment: their cards pop into "ready". */
   justReady: {} as Record<string, boolean>,
+  /** Play on a game whose latest save is not here: blue fills while it comes down, then it starts. */
+  pullingSave: {} as Record<string, number>,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -86,6 +88,8 @@ export type Stage = {
 };
 
 export function installStage(id: string): Stage | null {
+  const save = lib.pullingSave[id];
+  if (save !== undefined) return { step: 2, label: "Getting your save", red: 1, green: 1, blue: save, pct: save };
   const i = lib.installs[id];
   const rom = lib.progress[id];
   if (!i) return rom === undefined ? queuedApp(id) : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
@@ -98,7 +102,7 @@ export function installStage(id: string): Stage | null {
     return { step: 1, label: i.appName ? `Setting up ${i.appName}` : "Setting up", red, green: i.have, blue: 0, pct: null };
   const green = i.appDone ? 1 : (app ?? 0);
   if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
-  return { step: 2, label: "Getting your save", red, green, blue: i.setup, pct: null };
+  return { step: 2, label: "Getting your save", red, green, blue: i.setup, pct: i.setup };
 }
 
 /**
@@ -290,11 +294,39 @@ export async function prepareGame(g: Game, option: string | null, optionName: st
   }
 }
 
+/** Fills the cover's blue while the latest save comes down; resolves once it is full. A failed
+ * sync still lets the game start (the launcher syncs again and reports problems itself). */
+function pullSaveThenPlay(id: string): Promise<void> {
+  lib.pullingSave[id] = 0;
+  let done = false;
+  let last = performance.now();
+  void syncSave(id).finally(() => (done = true));
+  return new Promise((resolve) => {
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const v = lib.pullingSave[id] ?? 0;
+      const next = done ? Math.min(1, v + dt / 350 + 0.01) : v + (0.9 - v) * (1 - Math.exp(-dt / 700));
+      lib.pullingSave[id] = next;
+      if (next >= 1) {
+        setTimeout(() => {
+          delete lib.pullingSave[id];
+          resolve();
+        }, 300);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 export async function playGame(g: Game) {
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";
     return;
   }
+  if (lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined) await pullSaveThenPlay(g.id);
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
   patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {

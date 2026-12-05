@@ -144,6 +144,7 @@
   function primary() {
     // With options open, a card only picks which game the panel shows.
     if (hideActions || stage?.problem) onOpen(cover);
+    else if (lib.pullingSave[game.id] !== undefined) return; // its save is coming, then it starts
     else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
@@ -195,7 +196,7 @@
         <!-- The ring and the fill show progress; only a problem needs words. -->
         <span class="steps problem"><span class="label">{stage.label}</span></span>
         <span class="fix">What's missing?</span>
-      {:else if !stageDone}
+      {:else if !stageDone && lib.pullingSave[game.id] === undefined}
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
       {/if}
