@@ -8,6 +8,7 @@
   import Settings from "$lib/Settings.svelte";
   import { startInput } from "$lib/gamepad.svelte";
   import { applyTheme } from "$lib/prefs.svelte";
+  import { loadGames } from "$lib/state.svelte";
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);
@@ -15,6 +16,12 @@
 
   async function refreshSetup() {
     setup = await api.setupState();
+  }
+
+  async function onSourcesChanged(sourceCount: number) {
+    await refreshSetup();
+    await loadGames(true);
+    if (sourceCount === 0) settingsOpen = false;
   }
 
   onMount(() => {
@@ -61,7 +68,7 @@
     <Settings
       {setup}
       onClose={() => (settingsOpen = false)}
-      onChangeSource={() => ((settingsOpen = false), refreshSetup())}
+      onSourcesChanged={onSourcesChanged}
     />
   {/if}
 {/if}

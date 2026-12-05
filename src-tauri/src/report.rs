@@ -275,6 +275,7 @@ fn system_info(app: &AppHandle) -> SystemInfo {
     let library = cfg.source.as_ref().map(|s| match s {
         LibrarySource::Romm(_) => "RomM".to_string(),
         LibrarySource::Local { .. } => "Folder".to_string(),
+        LibrarySource::SafFolder { .. } => "Android folder".to_string(),
     });
     let romm = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
     let saves = match (cfg.save_target, romm) {

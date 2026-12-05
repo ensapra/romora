@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::Settings;
+use crate::settings::ArtworkSource;
 use crate::storage::Place;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +28,21 @@ pub struct RommAuth {
 pub enum LibrarySource {
     Romm(RommAuth),
     Local { path: PathBuf },
+    /// Android Storage Access Framework tree; `uri` is opaque and never treated as a path.
+    SafFolder { uri: String, label: String },
+}
+
+/// One configured library provider. `id` never changes after it is written to config and
+/// is used to namespace games, covers, downloads and save folders.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SourceConfig {
+    pub id: String,
+    pub name: String,
+    #[serde(flatten)]
+    pub source: LibrarySource,
+    /// The migrated source keeps its pre-multi-source game IDs for compatibility.
+    #[serde(default)]
+    pub legacy_ids: bool,
 }
 
 /// Where saves are kept: only in the saves folder, or also synced with RomM.
@@ -50,7 +66,13 @@ pub enum BiosSource {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
+    /// The first game source, chosen in Welcome. Its games keep their plain ids
+    /// (`romm:<n>`, `local:<path>`) and it is the one RomM save sync uses.
     pub source: Option<LibrarySource>,
+    /// Sources added after the first one. Their game ids carry the source id
+    /// (`source:<id>:romm:<n>`). An unavailable source is kept, never dropped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceConfig>,
     /// Older setting for where downloaded ROMs go; `folders` wins when both are set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub download_dir: Option<PathBuf>,
@@ -68,6 +90,9 @@ pub struct AppConfig {
     /// Choices that change how Romora picks and syncs things.
     #[serde(default)]
     pub settings: Settings,
+    /// Per-game artwork provider pins, keyed by stable game id.
+    #[serde(default)]
+    pub artwork_choices: BTreeMap<String, ArtworkSource>,
 }
 
 impl AppConfig {
@@ -76,6 +101,34 @@ impl AppConfig {
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default()
+    }
+
+    /// The id the first source goes by in [`AppConfig::all_sources`].
+    pub const PRIMARY: &'static str = "legacy";
+
+    /// Every game source: the first one (as id `legacy`, plain game ids), then the added ones.
+    pub fn all_sources(&self) -> Vec<SourceConfig> {
+        let primary = self.source.clone().map(|source| SourceConfig {
+            id: Self::PRIMARY.into(),
+            name: match &source {
+                LibrarySource::Local { path } => path.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| "Games folder".into()),
+                LibrarySource::Romm(auth) => auth.url.clone(),
+                LibrarySource::SafFolder { label, .. } => label.clone(),
+            },
+            source,
+            legacy_ids: true,
+        });
+        primary.into_iter().chain(self.sources.iter().cloned()).collect()
+    }
+
+    /// Forgets a source. Its files, downloads and saves stay where they are.
+    pub fn remove_source(&mut self, id: &str) -> bool {
+        if id == Self::PRIMARY {
+            return self.source.take().is_some();
+        }
+        let before = self.sources.len();
+        self.sources.retain(|source| source.id != id);
+        before != self.sources.len()
     }
 
     pub fn save(&self, dir: &Path) -> Result<(), String> {
@@ -104,6 +157,10 @@ mod tests {
         cfg.save(&dir).unwrap();
         let back = AppConfig::load(&dir);
         assert!(matches!(back.source, Some(LibrarySource::Local { .. })));
+        let all = back.all_sources();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].id, AppConfig::PRIMARY);
+        assert!(all[0].legacy_ids);
         assert_eq!(back.folders.get(&Place::Saves), Some(&PathBuf::from("/saves")));
         std::fs::remove_dir_all(dir).ok();
     }
@@ -130,5 +187,50 @@ mod tests {
     fn missing_file_is_default() {
         let cfg = AppConfig::load(Path::new("/definitely/not/here"));
         assert!(cfg.source.is_none());
+    }
+
+    #[test]
+    fn first_source_comes_first_and_can_be_removed() {
+        let mut cfg = AppConfig { source: Some(LibrarySource::Local { path: "/games".into() }), ..Default::default() };
+        cfg.sources.push(SourceConfig { id: "src-b".into(), name: "B".into(), source: LibrarySource::Local { path: "/more".into() }, legacy_ids: false });
+        let ids: Vec<_> = cfg.all_sources().into_iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["legacy", "src-b"]);
+        assert!(cfg.remove_source("legacy"));
+        assert!(cfg.source.is_none());
+        assert_eq!(cfg.all_sources().len(), 1);
+    }
+
+    #[test]
+    fn removing_a_source_only_removes_its_registry_entry() {
+        let dir = std::env::temp_dir().join(format!("romora-source-remove-{}", std::process::id()));
+        let game = dir.join("roms/snes/game.sfc");
+        std::fs::create_dir_all(game.parent().unwrap()).unwrap();
+        std::fs::write(&game, b"owned by the player").unwrap();
+        let mut cfg = AppConfig::default();
+        cfg.sources.push(SourceConfig { id: "folder-a".into(), name: "A".into(), source: LibrarySource::Local { path: dir.clone() }, legacy_ids: false });
+        assert!(cfg.remove_source("folder-a"));
+        assert!(cfg.sources.is_empty());
+        assert_eq!(std::fs::read(&game).unwrap(), b"owned by the player");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn added_sources_round_trip_without_tokens() {
+        let dir = std::env::temp_dir().join(format!("romora-source-config-{}", std::process::id()));
+        let cfg = AppConfig {
+            sources: vec![SourceConfig {
+                id: "src-fixed".into(), name: "Home server".into(), legacy_ids: false,
+                source: LibrarySource::Romm(RommAuth { url: "https://romm.example".into(), username: "u".into(), access_token: "a".into(), refresh_token: "r".into(), access_expires_at: 5 }),
+            }],
+            ..Default::default()
+        };
+        cfg.save(&dir).unwrap();
+        let text = std::fs::read_to_string(dir.join("config.json")).unwrap();
+        assert!(!text.contains("\"r\""), "tokens stay out of config.json: {text}");
+        let loaded = AppConfig::load(&dir);
+        assert_eq!(loaded.sources[0].id, "src-fixed");
+        assert_eq!(loaded.sources[0].name, "Home server");
+        assert!(matches!(&loaded.sources[0].source, LibrarySource::Romm(auth) if auth.url == "https://romm.example"));
+        std::fs::remove_dir_all(dir).ok();
     }
 }

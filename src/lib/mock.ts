@@ -1,6 +1,9 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { Game, Installed, SetupState, StoreItem, WindowMode } from "./api";
+import type { ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode, ImportProgress } from "./api";
 import { createQueue } from "./mockQueue";
+import { consoleName } from "./consoles";
+
+const importCancelled = new Set<string>();
 
 type Listener = (payload: any) => void;
 const listeners: Record<string, Set<Listener>> = {};
@@ -12,6 +15,8 @@ export function on(event: string, cb: Listener): () => void {
 }
 
 const KEY = "romora-preview-setup";
+const SOURCES_KEY = "romora-preview-sources";
+const ARTWORK_KEY = "romora-preview-artwork-settings";
 let memory: any = null;
 function store(value: any) {
   memory = value;
@@ -21,6 +26,38 @@ function store(value: any) {
   } catch {}
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const sourceTypes: SourceTypeInfo[] = [
+  { id: "romm", label: "RomM server", fields: [
+    { id: "name", label: "Name (optional)", kind: "text", required: false },
+    { id: "url", label: "Server address", kind: "text", required: true },
+    { id: "username", label: "Username", kind: "text", required: true },
+    { id: "password", label: "Password", kind: "password", required: true },
+  ] },
+  { id: "folder", label: "Local folder", fields: [
+    { id: "name", label: "Name (optional)", kind: "text", required: false },
+    { id: "path", label: "Folder", kind: "directory", required: true },
+  ] },
+];
+function persistedSources(): SourceInfo[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? "null");
+    if (Array.isArray(stored)) return stored;
+  } catch {}
+  const current = setup();
+  if (!current.source) return [];
+  return [{
+    id: "preview-primary", name: current.source === "romm" ? current.romm_url ?? "RomM server" : "Games folder",
+    kind: current.source === "romm" ? "romm" : "folder", connected: true, error: null,
+    path: current.local_path, url: current.romm_url,
+  }];
+}
+function saveSources(sources: SourceInfo[]) {
+  try { localStorage.setItem(SOURCES_KEY, JSON.stringify(sources)); } catch {}
+}
+let artworkSettings: ArtworkSettings = { order: ["local", "romm", "libretro"], online: true };
+const artworkChoices = new Map<string, string>();
+const customArtwork = new Map<string, string>();
 
 const palette = [
   ["#3ddc84", "#0e8a43"],
@@ -121,13 +158,16 @@ const mockConflict = {
 
 function setup(): SetupState {
   let saved: any = null;
+  let sourceState: any[] | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const parsed = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? "null");
+    if (Array.isArray(parsed)) sourceState = parsed;
   } catch {
     saved = memory;
   }
   // `?demo` skips the welcome screen, for screenshots.
-  if (!saved && location.search.includes("demo")) saved = { source: "romm", url: "https://romm.example.com", username: "player" };
+  if (!saved && location.search.includes("demo") && sourceState?.length !== 0) saved = { source: "romm", url: "https://romm.example.com", username: "player" };
   return {
     source: saved?.source ?? null,
     romm_url: saved?.url ?? null,
@@ -136,6 +176,11 @@ function setup(): SetupState {
     download_dir: "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora\\roms",
     save_target: saveTarget as "folder" | "romm",
     saves_romm_url: savesUrl,
+    saves_sync_supported:
+      sourceState === null ? saved?.source === "romm" || !!savesUrl : sourceState.length === 0 && !!savesUrl || sourceState.length === 1 && sourceState[0].id === "preview-primary" && !!savesUrl,
+    saves_sync_disabled_reason: sourceState && (sourceState.length > 1 || (sourceState.length === 1 && sourceState[0].id !== "preview-primary"))
+      ? "Save sync is disabled for new or multiple sources in this preview."
+      : null,
     can_pick_folder: true,
   };
 }
@@ -216,6 +261,13 @@ function playOptions(platform: string, title: string) {
 export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
+}
+export function pickRomFiles(): Promise<string[]> {
+  return Promise.resolve(["D:\Games\ROMs\snes\Star Voyage.sfc", "D:\Games\ROMs\gba\Little Moon.gba"]);
+}
+
+export function pickImageFile(): Promise<string | null> {
+  return Promise.resolve("C:\\Users\\you\\Pictures\\cover.webp");
 }
 
 const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
@@ -312,6 +364,129 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   switch (cmd) {
     case "setup_state":
       return setup() as T;
+    case "list_source_types":
+      return sourceTypes as T;
+    case "list_sources": {
+      const stored = persistedSources();
+      saveSources(stored);
+      return stored as T;
+    }
+    case "add_source": {
+      const values = args.values ?? {};
+      if (args.typeId === "folder") return await call("add_folder_source", { path: values.path, name: values.name }) as T;
+      if (args.typeId === "romm") return await call("add_romm_source", { ...values }) as T;
+      throw `Preview does not support source type ${args.typeId}`;
+    }
+    case "add_folder_source": {
+      const sources = persistedSources();
+      const path = String(args.path);
+      const name = String(args.name ?? "").trim() || path.split(/[\\/]/).filter(Boolean).at(-1) || "Games folder";
+      const source = { id: `folder-${Date.now()}`, name, kind: "folder", connected: true, error: null, path, url: null } as SourceInfo;
+      const next = [...sources, source];
+      saveSources(next);
+      if (!sources.length) store({ source: "local", path });
+      return source as T;
+    }
+    case "add_romm_source": {
+      if (!String(args.password ?? "")) throw "Wrong username or password";
+      const sources = persistedSources();
+      const url = String(args.url).trim().replace(/\/$/, "");
+      const host = url.replace(/^https?:\/\//, "");
+      const name = String(args.name ?? "").trim() || host;
+      const source = { id: `romm-${Date.now()}`, name, kind: "romm", connected: true, error: null, path: null, url: url.startsWith("http") ? url : `https://${url}` } as SourceInfo;
+      saveSources([...sources, source]);
+      if (!sources.length) store({ source: "romm", url: source.url, username: args.username });
+      return source as T;
+    }
+    case "remove_source": {
+      const next = persistedSources().filter((s) => s.id !== args.id);
+      saveSources(next);
+      if (!next.length) store(null);
+      return undefined as T;
+    }
+    case "import_roms": {
+      const items = (args.items ?? []) as any[];
+      const jobId = String(args.jobId);
+      importCancelled.delete(jobId);
+      let imported = 0;
+      let skipped = 0;
+      const total = items.length;
+      const report = (phase: ImportProgress["phase"], current: number, error: string | null = null) =>
+        emit("rom-import-progress", { jobId, phase, current, total, imported, skipped, error });
+      report("scanning", 0);
+      await sleep(300);
+      for (let i = 0; i < items.length; i++) {
+        if (importCancelled.has(jobId)) {
+          report("cancelled", i);
+          importCancelled.delete(jobId);
+          return undefined as T;
+        }
+        const item = items[i];
+        const path = typeof item === "string" ? item : item.path ?? item.name ?? item.label ?? item.uri ?? "Imported game";
+        const text = String(path);
+        const inferred = text.match(/(?:^|[\\/])(nes|snes|n64|gb|gbc|gba|nds|3ds|psx|ps2|ps3|ps4|psp|xbox|xbox360|genesis|sms|dc|pce)(?:[\\/]|$)/i)?.[1]?.toLowerCase();
+        const detected = args.platform || inferred || (item.kind === "saf-tree" ? "snes" : null);
+        if (!detected) {
+          report("failed", i, "Choose a console because the selected file's console could not be identified.");
+          return undefined as T;
+        }
+        const name = String(item.name ?? text.split(/[\\/]/).filter(Boolean).at(-1) ?? `Imported game ${i + 1}`).replace(/\.[^.]+$/, "");
+        if (games.some((game) => game.name.toLowerCase() === name.toLowerCase() && game.platform === detected) && args.collisionPolicy !== "rename") {
+          skipped++;
+          report("copying", i + 1);
+          continue;
+        }
+        const finalName = games.some((game) => game.name.toLowerCase() === name.toLowerCase() && game.platform === detected) ? `${name} (imported)` : name;
+        const id = `local:import-${Date.now()}-${i}`;
+        games.push({ id, name: finalName, platform: detected, platform_name: consoleName(detected), size: 16 * 1024 * 1024, cover: null, has_cover: false, downloaded: true, deletable: true, last_played: null });
+        imported++;
+        report("copying", i + 1);
+        await sleep(220);
+      }
+      report("finished", total);
+      return undefined as T;
+    }
+    case "cancel_import":
+      importCancelled.add(String(args.jobId));
+      return undefined as T;
+    // The preview runs in a browser, never on Android: the system pickers return nothing.
+    case "android_pick_tree":
+    case "android_pick_image":
+      return null as T;
+    case "android_pick_files":
+      return [] as T;
+    case "artwork_settings": {
+      try { artworkSettings = JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? "null") ?? artworkSettings; } catch {}
+      return artworkSettings as T;
+    }
+    case "set_artwork_settings": {
+      artworkSettings = args.settings;
+      try { localStorage.setItem(ARTWORK_KEY, JSON.stringify(artworkSettings)); } catch {}
+      return undefined as T;
+    }
+    case "artwork_options": {
+      const chosen = artworkChoices.get(String(args.id)) ?? "local";
+      const opts: ArtworkOption[] = [
+        { source: "local", label: "Beside the game file", path: null, selected: false },
+        { source: "romm", label: "RomM artwork", path: null, selected: false },
+        { source: "libretro", label: "Libretro thumbnails", path: null, selected: false },
+      ];
+      if (customArtwork.has(String(args.id))) opts.unshift({ source: "custom", label: "Custom image", path: customArtwork.get(String(args.id))!, selected: false });
+      return opts.map((o) => ({ ...o, selected: o.source === chosen })) as T;
+    }
+    case "choose_artwork":
+      artworkChoices.set(String(args.id), String(args.source));
+      return undefined as T;
+    case "set_custom_artwork":
+      customArtwork.set(String(args.id), String(args.sourcePath));
+      artworkChoices.set(String(args.id), "custom");
+      return undefined as T;
+    case "clear_custom_artwork":
+      customArtwork.delete(String(args.id));
+      if (artworkChoices.get(String(args.id)) === "custom") artworkChoices.set(String(args.id), "local");
+      return undefined as T;
+    case "refresh_artwork":
+      return undefined as T;
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";
@@ -544,6 +719,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_game_choice":
       choices.set(args.id, args.option);
       return undefined as T;
+    case "native_setup_available":
+      return false as T;
     case "running_game":
       return running as T;
     case "open_bios_folder":

@@ -1,6 +1,6 @@
 // Thin layer over the Rust commands. Outside the app (a plain browser, the web preview)
 // it falls back to a mock with sample data so the UI can be viewed anywhere.
-import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc, addPluginListener } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 
@@ -12,6 +12,8 @@ export type SetupState = {
   download_dir: string;
   save_target: SaveTarget;
   saves_romm_url: string | null;
+  saves_sync_supported: boolean;
+  saves_sync_disabled_reason: string | null;
   can_pick_folder: boolean;
 };
 
@@ -208,6 +210,36 @@ export type ReportSent = { number: number; url: string };
 export type ReportFallback = { url: string; file: string };
 
 export type ServerInfo = { url: string; version: string | null; insecure: boolean };
+export type SourceInfo = {
+  id: string;
+  name: string;
+  kind: "folder" | "romm";
+  connected: boolean;
+  error: string | null;
+  path: string | null;
+  url: string | null;
+};
+export type SourceFieldInfo = { id: string; label: string; kind: "text" | "password" | "directory"; required: boolean };
+export type SourceTypeInfo = { id: string; label: string; fields: SourceFieldInfo[] };
+export type AndroidTreeSelection = { kind: "saf-tree"; uri: string; label: string };
+export type AndroidFileSelection = { kind: "saf-file"; uri: string; name: string; mimeType?: string | null; size?: number | null };
+export type RomSelection = string | AndroidTreeSelection | AndroidFileSelection;
+export type ImportSelection = { kind: "desktop-path"; path: string } | AndroidTreeSelection | AndroidFileSelection;
+export type ImportCollisionPolicy = "skip" | "rename";
+export type ImportProgress = {
+  jobId: string;
+  phase: "scanning" | "copying" | "finished" | "failed" | "cancelled";
+  current: number;
+  total: number;
+  imported: number;
+  skipped: number;
+  error: string | null;
+  bytesCopied?: number;
+  bytesTotal?: number;
+};
+export type ArtworkSource = "local" | "romm" | "libretro";
+export type ArtworkSettings = { order: ArtworkSource[]; online: boolean };
+export type ArtworkOption = { source: ArtworkSource | "custom"; label: string; path: string | null; selected: boolean };
 export type FolderScan = { platforms: number; games: number };
 export type Step = "download" | "verify" | "extract" | "install";
 export type JobStatus = "queued" | "running" | "paused" | "failed" | "done";
@@ -252,11 +284,31 @@ const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
     : mock.call<T>(cmd, args);
 
 export const api = {
+  /** Copies ROM files or folders into Romora's imported games; progress comes as `rom-import-progress`. */
+  importRoms: (items: RomSelection[], platform: string | null, collisionPolicy: ImportCollisionPolicy, jobId: string) => {
+    const selections: ImportSelection[] = items.map((item) => (typeof item === "string" ? { kind: "desktop-path", path: item } : item));
+    return call<void>("import_roms", { items: selections, platform, collisionPolicy, jobId });
+  },
+  cancelImport: (jobId: string) => call<void>("cancel_import", { jobId }),
   setupState: () => call<SetupState>("setup_state"),
+  listSources: () => call<SourceInfo[]>("list_sources"),
+  listSourceTypes: () => call<SourceTypeInfo[]>("list_source_types"),
+  addSource: (typeId: string, values: Record<string, unknown>) => call<SourceInfo>("add_source", { typeId, values }),
+  addFolderSource: (path: string, name: string | null = null) => call<SourceInfo>("add_folder_source", { path, name }),
+  addRommSource: (name: string | null, url: string, username: string, password: string) =>
+    call<SourceInfo>("add_romm_source", { name, url, username, password }),
+  removeSource: (id: string) => call<void>("remove_source", { id }),
+  artworkSettings: () => call<ArtworkSettings>("artwork_settings"),
+  setArtworkSettings: (settings: ArtworkSettings) => call<void>("set_artwork_settings", { settings }),
+  artworkOptions: (id: string) => call<ArtworkOption[]>("artwork_options", { id }),
+  chooseArtwork: (id: string, source: string) => call<void>("choose_artwork", { id, source }),
+  setCustomArtwork: (id: string, sourcePath: string) => call<void>("set_custom_artwork", { id, sourcePath }),
+  clearCustomArtwork: (id: string) => call<void>("clear_custom_artwork", { id }),
+  refreshArtwork: (id: string) => call<void>("refresh_artwork", { id }),
   rommProbe: (url: string) => call<ServerInfo>("romm_probe", { url }),
   rommLogin: (url: string, username: string, password: string) =>
     call<void>("romm_login", { url, username, password }),
-  setLocalFolder: (path: string) => call<FolderScan>("set_local_folder", { path }),
+  setLocalFolder: (path: string | AndroidTreeSelection) => call<FolderScan>("set_local_folder", { path }),
   resetSetup: () => call<void>("reset_setup"),
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
   gameCover: (id: string) => call<string | null>("game_cover", { id }),
@@ -360,11 +412,67 @@ export async function openUrl(url: string): Promise<void> {
   await openUrl(url);
 }
 
-export async function pickFolder(title = "Choose your games folder"): Promise<string | null> {
+/** Picks a storage path that can be moved by filesystem commands. Android SAF URIs are not paths. */
+export async function pickFolder(title = "Choose a folder"): Promise<string | null> {
   if (!inApp) return mock.pickFolder();
+  if (isAndroidApp()) throw new Error("Changing app storage folders is unavailable on Android.");
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
+}
+
+/** Picks a game library folder; Android returns a SAF selection that is handled by its storage bridge. */
+export async function pickLibraryFolder(title = "Choose your games folder"): Promise<string | AndroidTreeSelection | null> {
+  if (!inApp) return mock.pickFolder();
+  if (isAndroidApp()) return call<AndroidTreeSelection | null>("android_pick_tree");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: true, multiple: false, title });
+  return typeof picked === "string" ? picked : null;
+}
+
+function isAndroidApp(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
+
+export async function pickRomFiles(): Promise<RomSelection[]> {
+  if (!inApp) return mock.pickRomFiles();
+  if (isAndroidApp()) return call<AndroidFileSelection[]>("android_pick_files");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: false, multiple: true, title: "Choose ROM files" });
+  return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+}
+
+export async function pickImageFile(): Promise<string | null> {
+  if (!inApp) return mock.pickImageFile();
+  if (isAndroidApp()) {
+    const selected = await call<AndroidFileSelection | null>("android_pick_image");
+    if (!selected) return null;
+    const supported = new Set(["image/png", "image/jpeg", "image/webp"]);
+    const extension = selected.name.split(".").at(-1)?.toLowerCase();
+    if (selected.mimeType ? !supported.has(selected.mimeType.toLowerCase()) : !["png", "jpg", "jpeg", "webp"].includes(extension ?? "")) {
+      throw new Error("Choose a PNG, JPEG or WebP image.");
+    }
+    if (selected.size != null && selected.size > 8 * 1024 * 1024) throw new Error("Artwork must be smaller than 8 MB.");
+    return selected.uri;
+  }
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: false, multiple: false, title: "Choose artwork", filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] });
+  return typeof picked === "string" ? picked : null;
+}
+
+export function onRomImportProgress(cb: (progress: ImportProgress) => void): () => void {
+  if (!inApp) return mock.on("rom-import-progress", cb);
+  const un = listen<ImportProgress>("rom-import-progress", (e) => cb(e.payload));
+  const nativeUn = isAndroidApp()
+    ? addPluginListener<{ jobId: string; received: number; total: number }>("android-storage", "copy-progress", (p) =>
+        cb({ jobId: p.jobId, phase: "copying", current: 0, total: 0, imported: 0, skipped: 0, error: null, bytesCopied: p.received, bytesTotal: p.total }),
+      )
+    : null;
+  return () => {
+    void un.then((f) => f());
+    if (nativeUn) void nativeUn.then((l) => l.unregister());
+  };
 }
 
 export function onProgress(cb: (p: Progress) => void): () => void {

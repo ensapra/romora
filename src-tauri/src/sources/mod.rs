@@ -5,12 +5,14 @@
 pub mod artwork;
 pub mod folder;
 pub mod romm;
+pub mod registry;
+pub mod saf;
 
 use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::config::LibrarySource;
+use crate::config::{LibrarySource, SourceConfig};
 use crate::library::Library;
 use crate::romm::Details;
 
@@ -70,14 +72,24 @@ pub trait RomSource {
 pub enum Source {
     Romm(romm::RommSource),
     Folder(folder::FolderSource),
+    SafFolder(saf::SafFolderSource),
 }
 
 impl Source {
-    pub fn from_config(source: &LibrarySource) -> Self {
-        match source {
-            LibrarySource::Romm(_) => Source::Romm(romm::RommSource),
-            LibrarySource::Local { path } => Source::Folder(folder::FolderSource::new(path.clone())),
+    pub fn from_config(source: &SourceConfig) -> Self {
+        match &source.source {
+            LibrarySource::Romm(auth) => Source::Romm(romm::RommSource::new(source.id.clone(), source.legacy_ids, auth.clone())),
+            LibrarySource::Local { path } => Source::Folder(folder::FolderSource::new(path.clone(), source.id.clone(), source.legacy_ids)),
+            LibrarySource::SafFolder { uri, label } => Source::SafFolder(saf::SafFolderSource { id: source.id.clone(), uri: uri.clone(), label: label.clone(), legacy_ids: source.legacy_ids }),
         }
+    }
+
+    pub fn id(&self) -> &str {
+        match self { Source::Romm(s) => &s.id, Source::Folder(s) => &s.id, Source::SafFolder(s) => &s.id }
+    }
+
+    pub fn is_legacy(&self) -> bool {
+        match self { Source::Romm(s) => s.legacy_ids, Source::Folder(s) => s.legacy_ids, Source::SafFolder(s) => s.legacy_ids }
     }
 }
 
@@ -86,6 +98,7 @@ impl RomSource for Source {
         match self {
             Source::Romm(s) => s.games(lib, refresh).await,
             Source::Folder(s) => s.games(lib, refresh).await,
+            Source::SafFolder(s) => s.games(lib, refresh).await,
         }
     }
 
@@ -93,6 +106,7 @@ impl RomSource for Source {
         match self {
             Source::Romm(s) => s.game_file(lib, id).await,
             Source::Folder(s) => s.game_file(lib, id).await,
+            Source::SafFolder(s) => s.game_file(lib, id).await,
         }
     }
 
@@ -100,6 +114,7 @@ impl RomSource for Source {
         match self {
             Source::Romm(s) => s.cover(lib, id).await,
             Source::Folder(s) => s.cover(lib, id).await,
+            Source::SafFolder(s) => s.cover(lib, id).await,
         }
     }
 
@@ -107,6 +122,7 @@ impl RomSource for Source {
         match self {
             Source::Romm(s) => s.details(lib, id).await,
             Source::Folder(s) => s.details(lib, id).await,
+            Source::SafFolder(s) => s.details(lib, id).await,
         }
     }
 }

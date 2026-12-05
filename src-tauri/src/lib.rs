@@ -2,6 +2,7 @@ mod achievements;
 mod apps;
 mod archive;
 mod autosetup;
+mod android_storage;
 mod catalog;
 mod config;
 mod downloads;
@@ -10,6 +11,7 @@ mod github;
 mod http;
 mod launcher;
 mod library;
+mod imports;
 #[cfg(desktop)]
 mod migrate;
 mod logging;
@@ -107,6 +109,9 @@ pub fn run() {
             }
         });
 
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android_storage::plugin());
+
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]
     let builder = builder
@@ -119,7 +124,16 @@ pub fn run() {
             scores::play_options,
             resolve_download,
             store_items,
+            android_storage::android_pick_tree,
+            android_storage::android_pick_files,
+            android_storage::android_pick_image,
             library::setup_state,
+            library::list_source_types,
+            library::list_sources,
+            library::add_source,
+            library::add_folder_source,
+            library::add_romm_source,
+            library::remove_source,
             library::romm_probe,
             library::romm_login,
             library::romm_login_saves,
@@ -128,12 +142,19 @@ pub fn run() {
             library::reset_setup,
             library::list_games,
             library::game_cover,
+            library::artwork_options,
+            library::choose_artwork,
+            library::set_custom_artwork,
+            library::clear_custom_artwork,
+            library::refresh_artwork,
             library::game_details,
             library::cached_game_details,
             library::folder_artwork,
             library::set_folder_artwork,
             library::window_mode,
             library::set_window_mode,
+            library::artwork_settings,
+            library::set_artwork_settings,
             library::list_saves,
             saves::sync_game_saves,
             saves::sync_all_saves,
@@ -157,6 +178,8 @@ pub fn run() {
             downloads::resume_all_downloads,
             downloads::cancel_download,
             downloads::clear_finished_downloads,
+            imports::import_roms,
+            imports::cancel_import,
             library::delete_local,
             scores::github_account,
             scores::github_sign_in_start,
