@@ -12,19 +12,19 @@
 //   since they say nothing about which game a repo ports.
 //
 // Usage: node scripts/discover-ports.mjs [--write] [--markdown report.md] [--ignore-file f]
-//   --write        writes the drafts to catalog/ports/ (otherwise prints them)
+//   --write        writes the drafts to catalog/ports/<console>/ (otherwise prints them)
 //   --markdown     writes a pull request body
 //   --ignore-file  extra `owner/repo` lines to skip (e.g. from closed, unmerged pull requests)
 // Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { parse } from "smol-toml";
 import { release } from "./lib/github-releases.mjs";
 import * as haven from "./lib/recomphaven.mjs";
+import { EMULATORS, PORTS, manifests, portPath } from "./lib/catalog.mjs";
 
 const LIST_URL = "https://raw.githubusercontent.com/wangxiaoxiang5599/recompiled-games-list/main/data/recompiled-games.json";
 const TOPICS = ["n64recomp", "xenonrecomp", "rexglue", "static-recompilation", "recompilation", "decompilation"];
-const PORTS = "catalog/ports";
 const IGNORE = "catalog/discovery-ignore.txt";
 /** Drafts per pull request, so each one stays reviewable; the rest follow once it's merged. */
 const MAX_DRAFTS = Number(process.env.MAX_DRAFTS || 20);
@@ -89,9 +89,8 @@ function lines(file) {
 /** Every catalog file, parsed. */
 function catalog() {
   const out = [];
-  for (const dir of [PORTS, "catalog/emulators"]) {
-    for (const f of readdirSync(dir).filter((f) => f.endsWith(".toml"))) {
-      const path = join(dir, f);
+  for (const dir of [PORTS, EMULATORS]) {
+    for (const path of manifests(dir)) {
       const text = readFileSync(path, "utf8");
       out.push({ path, text, port: dir === PORTS, m: parse(text) });
     }
@@ -340,7 +339,7 @@ async function main() {
 
   const drafted = [];
   const noBuild = [];
-  const ids = new Set(readdirSync(PORTS).map((f) => f.replace(/\.toml$/, "")));
+  const ids = new Set(manifests(PORTS).map((p) => basename(p, ".toml")));
   let tried = 0;
   for (const c of candidates) {
     if (drafted.length >= MAX_DRAFTS) break;
@@ -385,10 +384,14 @@ async function main() {
   }
 
   if (process.argv.includes("--write")) {
-    for (const d of drafted) writeFileSync(join(PORTS, `${d.id}.toml`), d.text);
+    for (const d of drafted) {
+      const path = portPath(d.id, d.platform);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, d.text);
+    }
     for (const u of changed) writeFileSync(u.path, u.text);
   } else {
-    for (const d of drafted) console.log(`----- ${PORTS}/${d.id}.toml (${d.repo} ${d.tag}, from ${d.source})\n${d.text}`);
+    for (const d of drafted) console.log(`----- ${portPath(d.id, d.platform)} (${d.repo} ${d.tag}, from ${d.source})\n${d.text}`);
     for (const u of changed) console.log(`----- ${u.path} (updated: ${u.what.join("; ")})\n${u.text}`);
   }
   console.log(

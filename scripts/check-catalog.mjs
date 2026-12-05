@@ -2,17 +2,18 @@
 // build's `asset` pattern matches exactly one file of that release.
 // Usage: node scripts/check-catalog.mjs [--markdown report.md]
 // Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { parse } from "smol-toml";
 import { release } from "./lib/github-releases.mjs";
+import { EMULATORS, PORTS, consoleOf, manifests, portPath } from "./lib/catalog.mjs";
 
-const dirs = ["catalog/ports", "catalog/emulators"];
+const dirs = [PORTS, EMULATORS];
 const rows = [];
 let failures = 0;
 for (const dir of dirs) {
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".toml")).sort()) {
-    const path = join(dir, file);
+  for (const path of manifests(dir)) {
+    const file = basename(path);
     let m;
     try {
       m = parse(readFileSync(path, "utf8"));
@@ -23,6 +24,12 @@ for (const dir of dirs) {
     }
     if (`${m.id}.toml` !== file) {
       rows.push({ id: m.id, platform: "-", status: "FAIL", detail: `file name must be ${m.id}.toml` });
+      failures++;
+    }
+    if (dir === PORTS ? path !== portPath(m.id, consoleOf(m)) : dirname(path) !== dir) {
+      // Ports go in their first game's console folder (RomM platform slug); emulators stay flat.
+      const want = dir === PORTS ? portPath(m.id, consoleOf(m)) : join(dir, `${m.id}.toml`);
+      rows.push({ id: m.id, platform: "-", status: "FAIL", detail: `move to ${want}` });
       failures++;
     }
     if (m.art) {
