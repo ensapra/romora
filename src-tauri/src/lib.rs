@@ -11,6 +11,7 @@ mod github;
 mod http;
 mod launcher;
 mod library;
+mod imports;
 #[cfg(desktop)]
 mod migrate;
 mod logging;
@@ -177,6 +178,8 @@ pub fn run() {
             downloads::resume_all_downloads,
             downloads::cancel_download,
             downloads::clear_finished_downloads,
+            imports::import_roms,
+            imports::cancel_import,
             library::delete_local,
             scores::github_account,
             scores::github_sign_in_start,

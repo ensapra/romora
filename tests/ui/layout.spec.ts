@@ -21,7 +21,7 @@ test("every screen fits the width @phone", async ({ library: page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Settings" }).click();
-  for (const section of ["Appearance", "Controller", "Library and saves", "GitHub", "Achievements", "Updates", "About"]) {
+  for (const section of ["Appearance", "Controller", "Artwork", "Saves", "Library", "GitHub", "Achievements", "Updates", "About"]) {
     await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section, exact: true }).click();
     await noSideScroll(page, `Settings › ${section}`);
   }

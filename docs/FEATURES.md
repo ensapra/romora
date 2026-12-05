@@ -12,7 +12,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | ui | Saves can sync with RomM even when games come from a folder (separate RomM sign-in); folder games are matched to their RomM entry by console and file name, then title |
 | RomM address check (server probe) | ✅ | unit (URL normalising), live | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | live (sign-in, wrong password, refresh) | Falls back if extra scopes are refused |
-| Games folder in RomM's layout: `roms/<console>/`, `<console>/roms/`, or a folder per console | ✅ | unit | Console folders use RomM slugs or Batocera / RetroBat / ES-DE names (`megadrive`, `gc`, `Nintendo 64`), mapped with RomM's own tables (`scripts/sync-platforms.mjs`). `bios/` is skipped. Desktop only; Android picker ⬜ |
+| Games folder in RomM's layout: `roms/<console>/`, `<console>/roms/`, or a folder per console | ✅ | unit | Console folders use RomM slugs or Batocera / RetroBat / ES-DE names (`megadrive`, `gc`, `Nintendo 64`), mapped with RomM's own tables (`scripts/sync-platforms.mjs`). `bios/` is skipped. On Android the folder comes from the system picker (SAF), is scanned by metadata and each game is copied in before it starts; needs a device check |
 | Multi-file games (a folder per game, as in RomM) | ✅ | unit | Launches the `.m3u`, else `.cue`/`.gdi`/`.chd`..., else the first file. Sub-folders such as `dlc`, `patch`, `manual` are left alone |
 | Games folder is only read | ✅ | unit | Scanning, covers and play never rename, move, delete or add files in it. Emulators that keep saves next to the ROM (mGBA, melonDS) are the one exception, and only write their own save files |
 | Folder game names without tags ("Super Mario World (USA) [!]" shows as "Super Mario World") and console display names | ✅ | unit | |
@@ -25,9 +25,10 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Load games from RomM (paged) | ✅ | live | |
-| Multiple game sources (RomM servers and local folders) | ✅ | unit (legacy migration, ID routing, removal, redaction) | Stable source IDs namespace games, caches, downloads and local saves; one unavailable source does not hide the others. Source removal keeps all source files. Experimental RomM save sync stays limited to migrated single-source setups |
+| Multiple game sources (RomM servers and local folders) | ✅ | unit (ID routing, removal, token keys, redaction) | The first source keeps its game ids and is the one RomM save sync uses; added sources get their own ids, keychain entry, download folder and saves folder. One unavailable source does not hide the others. Removing a source keeps all its files |
+| Add ROMs: copy files or folders into Romora's own library | 🟡 | unit (companion files, duplicates, cancel, retry) | Library › Add ROMs. Originals are never changed; console detected or chosen; duplicates skipped or kept with a new name; `.cue`/`.m3u` tracks stay together. The copies become an "Imported games" source. Android picker needs a device check; see [imports](downloads-and-imports.md) |
 | Artwork from RomM, cached | ✅ | — | |
-| Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Provider caches are isolated; online artwork is opt-in. Custom images are copied into Romora's cache |
+| Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Settings › Artwork. Provider caches are isolated; online artwork is opt-in. Custom PNG, JPEG or WebP images (up to 8 MB) are copied into Romora's cache |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
 | Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: Settings › Library › "Find artwork online". Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
 | Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |
@@ -60,7 +61,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | ui | Settings › Appearance |
-| Settings as its own screen: side list of sections (Appearance, Controller, Library, Saves, GitHub, Achievements, Updates, About, Report a bug) | ✅ | ui (incl. phone width) | App version in the side list, Updates and About; becomes a top row of tabs on phones |
+| Settings as its own screen: side list of sections (Appearance, Controller, Artwork, Saves, Library, GitHub, Achievements, Updates, About, Report a bug) | ✅ | ui (incl. phone width) | Working and Experimental groups, Saves under Experimental. App version in the side list, Updates and About; becomes a top row of tabs on phones |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | |
 | Android portrait and landscape | 🟡 | ui (phone width), device | Uses Tauri's default (rotates); needs a device check |
 

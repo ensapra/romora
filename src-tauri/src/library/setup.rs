@@ -349,6 +349,22 @@ fn add_source_config(lib: &Library, source: LibrarySource, name: String) -> Resu
     Ok(info)
 }
 
+/// The folder Add ROMs copies into, added as a source the first time it is used.
+pub(crate) fn register_imported_folder_source(lib: &Library, root: PathBuf, name: Option<String>) -> Result<SourceInfo, String> {
+    std::fs::create_dir_all(&root).map_err(|e| format!("Could not create the imported games folder: {e}"))?;
+    let existing = lib
+        .config
+        .lock()
+        .unwrap()
+        .all_sources()
+        .into_iter()
+        .find(|entry| matches!(&entry.source, LibrarySource::Local { path } if path == &root));
+    if let Some(existing) = existing {
+        return Ok(source_info(&existing, true, None));
+    }
+    add_source_config(lib, LibrarySource::Local { path: root }, source_name(name, "Imported games".into()))
+}
+
 #[tauri::command]
 pub fn add_folder_source(lib: State<'_, Library>, path: String, name: Option<String>) -> Result<SourceInfo, String> {
     let root = PathBuf::from(&path);

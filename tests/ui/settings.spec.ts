@@ -34,7 +34,7 @@ test("button icons setting", async ({ library: page }) => {
 });
 
 test("game window setting, on computers only @phone", async ({ library: page }, info) => {
-  await openSettings(page, "Library and saves");
+  await openSettings(page, "Library");
   const modes = page.getByRole("radiogroup", { name: "Game window" });
   if (info.project.name === "phone") {
     // Android hands games to other apps, which decide for themselves.
@@ -48,7 +48,7 @@ test("game window setting, on computers only @phone", async ({ library: page }, 
 });
 
 test("moving the games folder asks first, shows progress and lists files kept back", async ({ library: page }) => {
-  await openSettings(page, "Library and saves");
+  await openSettings(page, "Library");
   const games = page.locator(".folder").filter({ hasText: "Games" }).first();
   await games.getByRole("button", { name: "Change" }).click();
   await expect(games.getByText("Nothing already in the new folder is replaced or deleted.", { exact: false })).toBeVisible();
@@ -75,12 +75,17 @@ test("About shows the version and Updates can't check in the preview", async ({ 
   await expect(page.getByRole("button", { name: "Check for updates" })).toBeDisabled();
 });
 
-test("switching library signs out and returns to the welcome screen", async ({ library: page }) => {
-  await openSettings(page, "Library and saves");
-  await expect(page.getByText("romm.example.com")).toBeVisible();
-  await page.getByRole("button", { name: "Sign out or switch library" }).click();
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Sign out or switch library" }).click();
-  await page.getByRole("button", { name: "Change library" }).click();
+test("removing the last source returns to the welcome screen", async ({ library: page }) => {
+  await openSettings(page, "Library");
+  await expect(page.getByText("romm.example.com").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Remove / }).first().click();
   await expect(page.getByRole("heading", { name: "Where are your games?" })).toBeVisible();
+});
+
+test("artwork sources can be reordered @phone", async ({ library: page }) => {
+  await openSettings(page, "Artwork");
+  const order = page.getByRole("list", { name: "Artwork preference order" });
+  await expect(order.getByRole("listitem").first()).toContainText("Beside the game file");
+  await page.getByRole("button", { name: "Move RomM up" }).click();
+  await expect(order.getByRole("listitem").first()).toContainText("RomM");
 });

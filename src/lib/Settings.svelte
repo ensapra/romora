@@ -158,7 +158,7 @@
       { id: "controller", label: "Controller", group: "Working" },
       { id: "artwork", label: "Artwork", group: "Working" },
       { id: "saves", label: "Saves", group: "Experimental" },
-      { id: "library", label: "Library", group: "Experimental" },
+      { id: "library", label: "Library", group: "Working" },
       { id: "github", label: "GitHub" },
       { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },

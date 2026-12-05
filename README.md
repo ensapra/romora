@@ -41,8 +41,11 @@ drops you back where you left off.
 - **One search** across your games, ports and emulators.
 - **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
   BIOS, applies sensible settings and launches the game.
-- **Your library, two ways:** a [RomM](https://github.com/rommapp/romm) server, or a local
-  folder in RomM's layout (only ever read).
+- **Your library, from several sources:** [RomM](https://github.com/rommapp/romm) servers and
+  local folders in RomM's layout (only ever read), side by side. **Add ROMs** copies files or
+  folders into Romora's own library; on Android, folders come from the system folder picker.
+- **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
+  plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
 - **~70 PC ports and 30 emulators** installed and updated from GitHub, each checked on
   [VirusTotal](docs/virustotal.md) before it downloads. New ports are found automatically, with

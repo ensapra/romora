@@ -77,6 +77,11 @@ impl Library {
         self.data_dir.join(place.default_name())
     }
 
+    /// Where Add ROMs copies games to. It becomes a folder source of its own.
+    pub(crate) fn imported_games_root(&self) -> PathBuf {
+        self.data_dir.join("imported-games")
+    }
+
     /// Where a kind of file lives now: the player's choice, or the default.
     pub fn folder(&self, place: Place) -> PathBuf {
         let cfg = self.config.lock().unwrap();
