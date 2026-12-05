@@ -323,7 +323,7 @@ mod tests {
         std::fs::write(&fresh, b"").unwrap();
         std::fs::write(&expired, b"").unwrap();
         let old_time = SystemTime::now() - MISS_TTL - Duration::from_secs(5);
-        File::open(&expired).unwrap().set_times(std::fs::FileTimes::new().set_modified(old_time)).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&expired).unwrap().set_times(std::fs::FileTimes::new().set_modified(old_time)).unwrap();
         assert!(miss_is_fresh(&fresh));
         assert!(!miss_is_fresh(&expired));
         std::fs::remove_dir_all(dir).ok();

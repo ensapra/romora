@@ -80,7 +80,7 @@ struct PathResponse { path: PathBuf }
 
 #[cfg(target_os = "android")]
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
-    Builder::<Wry, serde_json::Value>::new("android-storage")
+    Builder::<Wry>::new("android-storage")
         .setup(|app, api| {
             let handle = api.register_android_plugin("dev.romora.app", "AndroidStoragePlugin")?;
             app.manage(AndroidStoragePlugin(handle));
@@ -197,7 +197,7 @@ pub async fn copy_document_cancellable_limited(app: &AppHandle<Wry>, uri: &str, 
 pub fn cancel_copy(app: &AppHandle<Wry>, job_id: &str) {
     #[cfg(target_os = "android")]
     if let Ok(plugin) = handle(app) {
-        let _ = plugin.0.run_mobile_plugin::<_, serde_json::Value>("cancelCopy", CancelCopyRequest { job_id });
+        let _ = plugin.0.run_mobile_plugin::<serde_json::Value>("cancelCopy", CancelCopyRequest { job_id });
     }
     #[cfg(not(target_os = "android"))]
     let _ = (app, job_id);
