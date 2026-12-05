@@ -40,6 +40,8 @@ export const lib = $state({
   /** Games whose saves are not in sync (a conflict, an error, or a sync Romora could not run),
    * by game id, with what went wrong. Their covers lose the blue channel until it is fixed. */
   saveIssues: {} as Record<string, string>,
+  /** Games that just finished installing, for a moment: their cards pop into "ready". */
+  justReady: {} as Record<string, boolean>,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -135,6 +137,8 @@ function advance(id: string) {
   const finish = () => {
     delete lib.installs[id];
     patch(id, { downloaded: true });
+    lib.justReady[id] = true;
+    setTimeout(() => delete lib.justReady[id], 1000);
   };
   // Each step eases towards 90% while its work runs, then fills the rest once it is done.
   const ease = (v: number, done: boolean, dt: number) =>

@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { scale } from "svelte/transition";
   import { api, type Game } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
   import { prefs, type RevealMode } from "./prefs.svelte";
@@ -97,7 +98,9 @@
   const R = 26;
   const C = 2 * Math.PI * R;
   /** How far the ring is round: the current step's progress (setup has no %, so its fill). */
-  const ring = $derived(stage ? (stage.pct ?? stage.blue) : 0);
+  const ring = $derived(stage ? (stage.pct ?? [stage.red, stage.green, stage.blue][stage.step]) : 0);
+  /** Every step is full: no ring or counter, the cover just pops into "ready". */
+  const stageDone = $derived(!!stage && stage.red >= 1 && stage.green >= 1 && stage.blue >= 0.999);
 
   // Load covers only when the card scrolls into view.
   // The controller's options button (Triangle, Y, X) opens the info panel.
@@ -152,7 +155,7 @@
   }
 </script>
 
-<div class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home bind:this={el}>
+<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home bind:this={el}>
   <button
     class="art"
     style:--art-ratio={artRatio}
@@ -179,20 +182,20 @@
       </span>
       <!-- With options open, the panel carries the words and numbers; the cover only fills. -->
       {#if !hideActions}
-      {#if !stage.problem}
-        <span class="ringwrap">
+      {#if !stage.problem && !stageDone}
+        <span class="ringwrap" out:scale={{ duration: 180, start: 0.6 }}>
           <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
             <circle cx="32" cy="32" r={R} class="track" />
             <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - ring)} />
           </svg>
-          <span class="pct">{stage.pct !== null ? `${Math.floor(stage.pct * 100)}%` : `${stage.step + 1}/3`}</span>
+          {#if stage.pct !== null}<span class="pct">{Math.floor(stage.pct * 100)}%</span>{/if}
         </span>
       {/if}
       {#if stage.problem}
         <!-- The ring and the fill show progress; only a problem needs words. -->
         <span class="steps problem"><span class="label">{stage.label}</span></span>
         <span class="fix">What's missing?</span>
-      {:else}
+      {:else if !stageDone}
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
       {/if}
@@ -280,6 +283,12 @@
     .card:has(.art:hover), .card:has(.art:focus-visible), .card:has(.meta:hover) { transform: none; }
   }
   .cover { position: absolute; inset: 0; overflow: hidden; }
+  /* Just became ready to play: a quick pop with a flash of the accent ring. */
+  .card.pop { animation: pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); z-index: 1; }
+  .card.pop .art { animation: glow 0.9s ease-out; }
+  @keyframes pop { 0% { transform: scale(0.94); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .card.pop, .card.pop .art { animation: none; } }
   /* "Keep layout": the whole art inside the usual card, with bars where it doesn't reach. */
   .fit-frame img { object-fit: contain; background: #07080b; }
   .cover.only-red { filter: url(#romora-only-r); background: #000; }
