@@ -2,7 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { api, type Game } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
-  import { prefs } from "./prefs.svelte";
+  import { prefs, type RevealMode } from "./prefs.svelte";
   import type { Stage } from "./state.svelte";
 
   let {
@@ -15,10 +15,13 @@
     onDelete,
     onInfo,
     tag = null,
+    home = false,
   }: {
     game: Game;
     /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
     tag?: "Port" | "Emu" | null;
+    /** Uses the shared Home customization preferences rather than Library card controls. */
+    home?: boolean;
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
@@ -40,6 +43,8 @@
   let coverVersion = art.version;
 
   const downloading = $derived(stage !== null);
+  const artRatio = $derived(home ? (prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4") : undefined);
+  function revealClass(mode: RevealMode) { return mode === "hover" ? "reveal-hover" : mode === "never" ? "reveal-never" : ""; }
 
   // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
   // rising: each level eases towards its target and its surface is a moving wave.
@@ -147,9 +152,10 @@
   }
 </script>
 
-<div class="card" class:missing={!game.downloaded} bind:this={el}>
+<div class="card reveal-container" class:missing={!game.downloaded} class:home bind:this={el}>
   <button
     class="art"
+    style:--art-ratio={artRatio}
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
@@ -189,7 +195,7 @@
     {:else}
       {@render picture()}
       <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
-      {#if tag}<span class="tag" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
+      {#if tag}<span class="tag {home ? revealClass(prefs.homeTagMode) : ''}" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
     {/if}
 
     {#if downloading}
@@ -205,11 +211,11 @@
   </button>
 
   <div class="meta">
-    <div class="text" class:named={prefs.showName}>
-      {#if prefs.showName}<span class="name" title={game.name}>{game.name}</span>{/if}
-      {#if prefs.showPlatform}<span class="platform">{game.platform_name}</span>{/if}
+    <div class="text" class:named={home ? prefs.homeTitleMode !== "never" : prefs.showName}>
+      {#if home ? prefs.homeTitleMode !== "never" : prefs.showName}<span class="name {home ? revealClass(prefs.homeTitleMode) : ''}" title={game.name}>{game.name}</span>{/if}
+      {#if home ? prefs.homeConsoleMode !== "never" : prefs.showPlatform}<span class="platform {home ? revealClass(prefs.homeConsoleMode) : ''}">{game.platform_name}</span>{/if}
     </div>
-    <button class="mini icon" onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
+    <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
     </button>
     {#if game.downloaded && game.deletable}
@@ -217,7 +223,7 @@
         <button class="mini danger" onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>
         <button class="mini" onclick={() => (confirmDelete = false)} aria-label="Keep">✕</button>
       {:else}
-        <button class="mini icon" onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
+        <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
           <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
         </button>
       {/if}
@@ -508,6 +514,12 @@
       padding: 0;
       margin-left: -6px;
       overflow: hidden;
+    }
+    .home .mini.icon:not(:focus-visible) {
+      width: auto;
+      padding: 6px;
+      margin-left: 0;
+      opacity: 1;
     }
   }
   .mini.icon svg {

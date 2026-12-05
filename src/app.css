@@ -207,3 +207,13 @@ html::-webkit-scrollbar-track {
 .section-title .count {
   color: var(--faint);
 }
+
+/* Shared reveal behavior for card metadata and other optionally revealed details. */
+.reveal-never { display: none !important; }
+.reveal-hover { opacity: 0; transition: opacity 0.15s; }
+.reveal-container:hover .reveal-hover,
+.reveal-container:focus-within .reveal-hover { opacity: 1; }
+@media (hover: none) {
+  .reveal-container:active .reveal-hover,
+  .reveal-container:focus-within .reveal-hover { opacity: 1; }
+}

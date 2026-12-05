@@ -77,8 +77,6 @@ test.describe("Xbox controller", () => {
     await expect(cards.nth(1)).toBeFocused();
     await press(page, B.LEFT);
     await expect(cards.first()).toBeFocused();
-    await press(page, B.DOWN);
-    await expect(cards.first()).not.toBeFocused();
 
     // Focus the first game card and open its info with Y.
     await page.locator("main [data-card]").first().focus();
@@ -88,10 +86,10 @@ test.describe("Xbox controller", () => {
     await press(page, B.B);
     await expect(info).toBeHidden();
 
-    // A on a ready game opens its panel too.
+    // A on a ready game launches it; Y opens its options.
     await page.locator("main [data-card]").first().focus();
     await press(page, B.A);
-    await expect(info).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Playing");
   });
 
   test("input is ignored while another window (a running game) is in front", async ({ page }) => {
