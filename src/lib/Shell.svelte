@@ -576,11 +576,11 @@
     .tab .label {
       display: block;
     }
-    /* Home in the thumb's middle: Saves, Library, Home, Store, Downloads. */
-    .tab[data-tab="saves"] { order: 1; }
-    .tab[data-tab="library"] { order: 2; }
+    /* Home in the thumb's middle: Store, Saves, Home, Library, Downloads. */
+    .tab[data-tab="store"] { order: 1; }
+    .tab[data-tab="saves"] { order: 2; }
     .tab[data-tab="play"] { order: 3; }
-    .tab[data-tab="store"] { order: 4; }
+    .tab[data-tab="library"] { order: 4; }
     .tab[data-tab="downloads"] { order: 5; }
     .tab .count {
       position: absolute;
