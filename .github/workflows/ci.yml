@@ -10,6 +10,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# CI builds skip debug info: smaller target folders (faster cache restore and save) and
+# faster linking, which matters most on Windows. Release builds are unaffected.
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 # Speed: on PRs, Rust and Android steps run only when files they build from change
 # (see the `filter` steps). Every job still runs and reports, so required checks never
 # hang. Pushes to main always run everything.
@@ -70,8 +75,12 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' || steps.filter.outputs.cargo == 'true' }}
 
       - run: npm ci
+      # The front end is the same on every OS, so its checks run once (Linux); the other
+      # systems only build it, because the Rust side embeds the built UI.
       - run: npm run check
+        if: runner.os == 'Linux'
       - run: npm test
+        if: runner.os == 'Linux'
       - run: npm run build
       - name: Rust tests
         if: steps.run.outputs.rust == 'true'
@@ -230,7 +239,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         if: steps.run.outputs.build == 'true'
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: aarch64-apple-darwin
       - uses: swatinem/rust-cache@v2
         if: steps.run.outputs.build == 'true'
         with:
@@ -240,12 +249,20 @@ jobs:
 
       - run: npm ci
         if: steps.run.outputs.build == 'true'
-      # The same universal app the release builds, unsigned for the updater (no key on PRs).
+      # Checks that the macOS app builds and bundles. Speed: one architecture (Apple silicon,
+      # the runner's own) and no LTO, instead of the release's universal, fully optimised
+      # build (about 3x slower). The release workflow still builds and ships the universal app.
       - name: Build the app
         if: steps.run.outputs.build == 'true'
-        run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+        run: npm run tauri build -- --target aarch64-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Pack the app
+        if: steps.run.outputs.build == 'true'
+        run: ditto -c -k --keepParent src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app "$RUNNER_TEMP/romora-macos-arm64.zip"
       - uses: actions/upload-artifact@v4
         if: steps.run.outputs.build == 'true'
         with:
           name: romora-macos
-          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: ${{ runner.temp }}/romora-macos-arm64.zip
