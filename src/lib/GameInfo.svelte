@@ -229,10 +229,10 @@
             {#if downloading}<button class="btn" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
           {:else}
             {#if missingWay && toInstall}
-              <button class="btn primary" data-primary onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long"> {toInstall.name}</span></button>
+              <button class="btn primary" data-primary onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long">{toInstall.name}</span></button>
             {/if}
             {#if saveIssue}
-              <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long"> save</span></button>
+              <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long">save</span></button>
               <button class="btn ghost long" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
             {/if}
           {/if}
@@ -416,6 +416,7 @@
   .status-row .kind { color: var(--c); }
   .status-row .state { width: 13px; height: 13px; stroke-width: 2.6; transition: opacity 0.3s; }
   .status-row .state:empty { display: none; }
+  .status-row .fixes .btn { gap: 0.3em; padding: 7px 14px; font-size: 0.85rem; }
   .status-row .fixes { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; }
   .status-row .doing { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status-row .doing .pct { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
