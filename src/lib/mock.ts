@@ -147,6 +147,9 @@ const backups = [
   { id: "5/a/1", game_id: "romm:5", game: "Chrono Trigger", file_name: "Chrono Trigger.srm", origin: "romm", created: now - 86_400 * 2, size: 8_192 },
   { id: "2/a/2", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 86_400 * 3, size: 32_768 },
 ];
+/** Sample games whose latest save is on RomM but not on this device yet, until synced. */
+const savesNotHere = new Set(["romm:2", "romm:7"]);
+let announcedSaves = false;
 const mockConflict = {
   game_id: "romm:3",
   game: "Mario Kart 64",
@@ -469,6 +472,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       store({}); // not null, so `?demo` doesn't sign straight back in
       return undefined as T;
     case "list_games":
+      if (!announcedSaves) {
+        announcedSaves = true;
+        setTimeout(() => emit("saves-synced", { uploaded: [], downloaded: [], conflicts: [], errors: [], not_downloaded: [...savesNotHere].map((game_id) => ({ game_id })) }), 400);
+      }
       return games.map((g) => ({ ...g })) as T;
     case "game_cover": {
       const i = games.findIndex((g) => g.id === args.id);
@@ -553,6 +560,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "sync_game_saves":
     case "sync_all_saves": {
       await sleep(900);
+      if (cmd === "sync_all_saves") savesNotHere.clear();
+      else savesNotHere.delete(String(args.id));
       const report = {
         uploaded: [],
         downloaded: [],

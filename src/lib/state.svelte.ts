@@ -373,7 +373,8 @@ let listening = false;
  * so a clean report clears its issue. */
 export function absorbSaveReport(r: SyncReport, gameId?: string) {
   for (const c of r.conflicts) lib.saveIssues[c.game_id] = "Save conflict";
-  if (!gameId || r.conflicts.some((c) => c.game_id === gameId)) return;
+  for (const p of r.not_downloaded ?? []) lib.saveIssues[p.game_id] = "Latest save not downloaded";
+  if (!gameId || r.conflicts.some((c) => c.game_id === gameId) || r.not_downloaded?.some((p) => p.game_id === gameId)) return;
   if (r.errors.length) lib.saveIssues[gameId] = r.errors[0];
   else delete lib.saveIssues[gameId];
 }

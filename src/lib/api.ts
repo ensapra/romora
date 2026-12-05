@@ -72,6 +72,9 @@ export type SyncReport = {
   downloaded: string[];
   conflicts: SaveConflict[];
   errors: string[];
+  /** Games with a newer save on RomM that this device hasn't downloaded yet. Optional: only the
+   * preview sends it so far. */
+  not_downloaded?: { game_id: string }[];
 };
 
 export type SaveBackup = {
