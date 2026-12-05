@@ -1,0 +1,28 @@
+id = "reblue"
+name = "re:Blue"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the Xbox 360 RPG built on the ReXGlue SDK, playable through all three discs on Windows, Linux (including Steam Deck) and macOS."
+tier = "S"
+homepage = "https://github.com/zolaware/reblue"
+license = "BSD-3-Clause"
+requires = "Disc images of all three discs from your own Global (US/EU) copy of Blue Dragon (Xbox 360); Asian and Japanese copies aren't supported yet."
+
+[source]
+github = "zolaware/reblue"
+
+[[games]]
+platform = "xbox360"
+title = "Blue Dragon"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win-amd64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_64\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-arm64\.zip$'

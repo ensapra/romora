@@ -1,0 +1,32 @@
+id = "psydoom"
+name = "PsyDoom"
+kind = "port"
+method = "decomp"
+description = "PsyDoom: a backport of PlayStation Doom and Final Doom to PC by reverse engineering, its code derived directly from the original PlayStation machine code, running natively on Windows, Linux and…"
+tier = "S"
+homepage = "https://github.com/BodbDearg/PsyDoom"
+license = "GPL-3.0"
+requires = "Your own PlayStation Doom or Final Doom disc."
+
+[source]
+github = "BodbDearg/PsyDoom"
+
+[[games]]
+platform = "psx"
+title = "Doom"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '_Windows_x86_64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '_64\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '_Arm64\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '_Arm64\.zip$'

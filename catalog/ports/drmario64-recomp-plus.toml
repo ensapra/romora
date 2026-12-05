@@ -1,0 +1,20 @@
+id = "drmario64-recomp-plus"
+name = "Dr. Mario 64 Recomp Plus"
+kind = "port"
+method = "recomp"
+description = "“Plus” build of Nintendo’s puzzle game: 60 fps, four players, and a CRT filter, built on AngheloAlf’s recomp base (v1.0.0)."
+tier = "A"
+homepage = "https://github.com/theboy181/drmario64_recomp_plus"
+license = "GPL-3.0"
+requires = "A clean Dr. Mario 64 ROM (N64, US version)."
+
+[source]
+github = "theboy181/drmario64_recomp_plus"
+
+[[games]]
+platform = "n64"
+title = "Dr. Mario 64"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-Windows\.zip$'

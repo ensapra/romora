@@ -1,0 +1,32 @@
+id = "eternalsonatareprise"
+name = "Eternal Sonata Reprise"
+kind = "port"
+method = "recomp"
+description = "Eternal Sonata Reprise: a static recompilation of the Xbox 360 RPG on ReXGlue, with stable builds for Windows, Linux and macOS and an Android version. Built with AI assistance (Claude and Codex)."
+tier = "A"
+homepage = "https://github.com/birabittoh/EternalSonataReprise"
+license = "MIT"
+requires = "Your own copy of the Xbox 360 game."
+
+[source]
+github = "birabittoh/EternalSonataReprise"
+
+[[games]]
+platform = "xbox360"
+title = "Eternal Sonata"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win-amd64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-amd64\.tar\.gz$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-arm64\.zip$'
+
+[[builds]]
+platform = "macos-x86_64"
+asset = '-macos-amd64\.zip$'

@@ -45,3 +45,12 @@ jobs:
           else
             gh issue create --title "$title" --body-file report.md
           fi
+      - name: Close the report once everything matches again
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Catalog entries no longer match their releases"
+          for number in $(gh issue list --state open --search "$title in:title" --json number --jq '.[].number'); do
+            gh issue close "$number" --comment "Every catalog entry matches its latest release again."
+          done

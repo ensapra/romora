@@ -98,8 +98,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          title="New and updated ports for the catalog"
+          # Open issues left by earlier runs that could not open a pull request.
+          issues=$(gh api "repos/${{ github.repository }}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq ".[] | select(.pull_request == null and (.title | startswith(\"$title\"))) | .number")
           if [ -z "$(git status --porcelain catalog/ports)" ]; then
             echo "Nothing new."
+            for n in $issues; do
+              gh api "repos/${{ github.repository }}/issues/$n/comments" -f body="Every port from this report is in the catalog now, or was turned down." > /dev/null
+              gh api -X PATCH "repos/${{ github.repository }}/issues/$n" -f state=closed > /dev/null
+            done
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -108,14 +116,20 @@ jobs:
           git add catalog/ports
           git commit -m "Catalog: new and updated ports from port discovery"
           git push --force origin "$BRANCH"
-          title="New and updated ports for the catalog"
           number=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:$BRANCH" --jq '.[0].number')
           if [ -n "$number" ]; then
             gh api -X PATCH "repos/${{ github.repository }}/pulls/$number" -F body=@report.md > /dev/null
           elif ! gh api "repos/${{ github.repository }}/pulls" -f title="$title" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@report.md > /dev/null; then
             # Actions may not be allowed to open pull requests in this repo: leave an issue instead.
-            echo "Could not open a pull request; opening an issue."
-            gh api "repos/${{ github.repository }}/issues" -f title="$title (branch $BRANCH)" -F body=@report.md > /dev/null
+            # Repo setting: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+            issue=$(echo "$issues" | head -n1)
+            if [ -n "$issue" ]; then
+              echo "Could not open a pull request; updating issue #$issue."
+              gh api -X PATCH "repos/${{ github.repository }}/issues/$issue" -F body=@report.md > /dev/null
+            else
+              echo "Could not open a pull request; opening an issue."
+              gh api "repos/${{ github.repository }}/issues" -f title="$title (branch $BRANCH)" -F body=@report.md > /dev/null
+            fi
           fi
 
       # Remember these feeds only once the run went through, so a failed run is retried.
