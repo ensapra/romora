@@ -3,6 +3,10 @@
 export type ButtonLayout = "auto" | "xbox" | "playstation" | "switch";
 export type ArtShape = "tall" | "square" | "wide";
 export type Theme = "dark" | "light";
+export type RevealMode = "never" | "hover" | "always";
+export type HomeArtShape = "portrait" | "square";
+/** When box art doesn't match the card: crop it, letterbox it, or let the card take its shape. */
+export type ArtFit = "crop" | "frame" | "adapt";
 
 type Prefs = {
   theme: Theme;
@@ -12,6 +16,14 @@ type Prefs = {
   perRow: number;
   showName: boolean;
   showPlatform: boolean;
+  /** Shared game card artwork and metadata across Home and Library. */
+  homeArtShape: HomeArtShape;
+  artFit: ArtFit;
+  homeTitleMode: RevealMode;
+  homeConsoleMode: RevealMode;
+  homeTagMode: RevealMode;
+  /** The info and delete buttons in the cover's corner. */
+  homeActionsMode: RevealMode;
   /** Look for new versions at start and every few hours. */
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
@@ -27,14 +39,34 @@ const defaults: Prefs = {
   perRow: narrow ? 3 : 6,
   showName: true,
   showPlatform: true,
+  homeArtShape: "portrait",
+  artFit: "crop",
+  homeTitleMode: "always",
+  homeConsoleMode: "hover",
+  homeTagMode: "hover",
+  homeActionsMode: "hover",
   autoCheck: true,
   autoInstall: false,
 };
 
 function load(): Prefs {
   try {
-    const p = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const p = { ...defaults, ...raw };
+    // Preserve older card preferences when upgrading to the shared grid controls.
+    if (!("homeArtShape" in raw)) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
+    if (!("homeTitleMode" in raw) && raw.showName === false) p.homeTitleMode = "never";
+    if (!("homeConsoleMode" in raw) && raw.showPlatform === false) p.homeConsoleMode = "never";
     p.perRow = Math.min(10, Math.max(2, Math.round(Number(p.perRow) || defaults.perRow)));
+    if (p.theme !== "dark" && p.theme !== "light") p.theme = defaults.theme;
+    if (!["auto", "xbox", "playstation", "switch"].includes(p.buttonLayout)) p.buttonLayout = defaults.buttonLayout;
+    if (!["tall", "square", "wide"].includes(p.artShape)) p.artShape = defaults.artShape;
+    if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
+    if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
+    for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
+      if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall"] as const)
+      if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {
     return { ...defaults };

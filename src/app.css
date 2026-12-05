@@ -41,6 +41,20 @@
   box-sizing: border-box;
 }
 
+/* Game options own their scroll areas while the underlying collection stays in place. */
+html:has(.panel[data-game-id]),
+body:has(.panel[data-game-id]) {
+  overflow: hidden;
+}
+/* Collection chrome (headings, storage, console chips) steps aside while game options are open. */
+.home-focused .focus-hide {
+  display: none !important;
+}
+.panel[data-game-id],
+.home-focused .home-collection {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -206,4 +220,14 @@ html::-webkit-scrollbar-track {
 
 .section-title .count {
   color: var(--faint);
+}
+
+/* Shared reveal behavior for card metadata and other optionally revealed details. */
+.reveal-never { display: none !important; }
+.reveal-hover { opacity: 0; transition: opacity 0.15s; }
+.reveal-container:hover .reveal-hover,
+.reveal-container:focus-within .reveal-hover { opacity: 1; }
+@media (hover: none) {
+  .reveal-container:active .reveal-hover,
+  .reveal-container:focus-within .reveal-hover { opacity: 1; }
 }

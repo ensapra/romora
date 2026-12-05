@@ -6,9 +6,10 @@
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { api, pickImageFile, type Details, type Game } from "./api";
-  import { art, artworkChanged, coverSrc } from "./artwork.svelte";
-  import { lib, loadSetups } from "./state.svelte";
+  import { api, type Details, type Game, type PlayOption } from "./api";
+  import { art, coverSrc } from "./artwork.svelte";
+  import { installStage, lib, loadSetups, prepareGame, syncSave } from "./state.svelte";
+  import { fillOf, watchFill } from "./fill.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -23,6 +24,7 @@
     onCancelDownload,
     onPlay,
     onDelete,
+    homeFocus = false,
   }: {
     game: Game;
     cover: string | null;
@@ -32,10 +34,26 @@
     onCancelDownload: () => void;
     onPlay: () => void;
     onDelete: () => void;
+    homeFocus?: boolean;
   } = $props();
 
   const busy = $derived(lib.playing !== null);
   const thisOne = $derived(lib.playing?.id === game.id);
+  /** Download and setup progress lives here while the panel is open, not on the cover. */
+  const stage = $derived(installStage(game.id));
+  // Animate the shared fill while installing, the same one the cover shows.
+  $effect(() => {
+    if (!stage) return;
+    return watchFill(game.id);
+  });
+  /** The ROM is here but nothing to play it with is installed yet. */
+  const missingWay = $derived(game.downloaded && !downloading && !stage && !lib.setups[game.id]?.installed);
+  let options = $state<PlayOption[]>([]);
+  /** The way to play to install: the player's pick, else the recommended one. */
+  const toInstall = $derived(options.find((o) => o.id === choice) ?? options.find((o) => o.recommended) ?? options[0] ?? null);
+  function installWay(o: PlayOption | null) {
+    if (o) void prepareGame(game, o.id, o.name);
+  }
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
@@ -44,28 +62,6 @@
   let details = $state<Details | null>(null);
   let error = $state("");
   let expanded = $state(false);
-  let artworkOptions = $state<{ source: string; label: string; path: string | null; selected?: boolean }[]>([]);
-  let artworkBusy = $state(false);
-  let artworkError = $state("");
-
-  async function loadArtworkOptions() {
-    artworkOptions = await api.artworkOptions(game.id).catch(() => []);
-  }
-
-  async function updateArtwork(run: () => Promise<unknown>) {
-    artworkBusy = true;
-    artworkError = "";
-    try {
-      await run();
-      await loadArtworkOptions();
-      await artworkChanged();
-    } catch (e) {
-      artworkError = String(e);
-    } finally {
-      artworkBusy = false;
-    }
-  }
-
   /** The panel shows the cover large, so it asks for the large one (RomM has a bigger file). */
   async function loadLargeCover(keepShown = false) {
     const path = await api.gameCover(game.id, "large").catch(() => null);
@@ -79,7 +75,6 @@
     coverVersion = art.version;
     untrack(() => {
       void loadLargeCover();
-      void loadArtworkOptions();
     });
   });
 
@@ -100,8 +95,8 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
+    api.playOptions(game.platform, game.name).then((o) => (options = o)).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
-    loadArtworkOptions();
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
     const off = onAction((a) => {
@@ -112,7 +107,9 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      // Home manages focus as the selected game's card moves into and out of the rail.
+      // Restoring the original trigger here can steal focus from a newly selected card.
+      if (!homeFocus) previous?.focus({ preventScroll: true });
     };
   });
 
@@ -131,22 +128,10 @@
     finally { setupBusy = false; }
   }
 
-  // Each change bumps the artwork version, which reloads the cover here and in every view.
-  async function chooseArtwork(source: string) {
-    await updateArtwork(() => api.chooseArtwork(game.id, source));
-  }
-
-  async function addCustomArtwork() {
-    const path = await pickImageFile();
-    if (path) await updateArtwork(() => api.setCustomArtwork(game.id, path));
-  }
-
-  async function clearCustomArtwork() {
-    await updateArtwork(() => api.clearCustomArtwork(game.id));
-  }
-
-  async function refreshArtwork() {
-    await updateArtwork(() => api.refreshArtwork(game.id));
+  function size(bytes: number) {
+    if (!bytes) return "—";
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+    return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
   }
 
   function when(iso: string | null | undefined) {
@@ -160,98 +145,152 @@
   }
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<div class="panel" data-nav-scope role="dialog" aria-label={game.name}>
-  <div class="art">
+<div class="scrim" class:home-focus={homeFocus} onclick={onClose} role="presentation"></div>
+<div class="panel" class:home-focus={homeFocus} data-game-id={game.id} data-nav-scope={homeFocus ? undefined : ""} role="dialog" aria-label={game.name}>
+  <div class="art" class:focus-hidden={homeFocus}>
     {#if shownCover}<img src={shownCover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
   </div>
 
   <div class="body">
-    <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
-    <h2>{game.name}</h2>
-
-    <section class="artwork-tools" aria-label="Artwork">
-      <div class="artwork-heading">
-        <strong>Artwork</strong>
-        <button class="more" disabled={artworkBusy} onclick={refreshArtwork}>Refresh</button>
-      </div>
-      <div class="artwork-options">
-        {#each artworkOptions as option (option.source)}
-          <button class="artwork-option" class:selected={option.selected} disabled={artworkBusy || option.source === "custom"} onclick={() => chooseArtwork(option.source)}>
-            {#if option.path}<img src={coverSrc(option.path) ?? undefined} alt="" />{/if}
-            <span>{option.label}</span>
-            {#if option.selected}<span class="selected-mark">Selected</span>{/if}
+    <header class="game-heading">
+      <div class="title-row">
+        <button class="back-arrow" onclick={onClose} aria-label="Back to games" title="Back to games">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+        </button>
+        <h2>{game.name}</h2>
+        <!-- One big button for the game itself: Play or Download. Installing a missing way to play
+             lives in the status row below, next to the step it fixes. -->
+        {#if game.downloaded && !downloading && !stage && !missingWay}
+          <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
           </button>
-        {/each}
-      </div>
-      <div class="artwork-actions">
-        <button class="more" disabled={artworkBusy} onclick={addCustomArtwork}>Choose custom cover</button>
-        {#if artworkOptions.some((option) => option.source === "custom")}
-          <button class="more" disabled={artworkBusy} onclick={clearCustomArtwork}>Clear custom cover</button>
+        {:else if !game.downloaded && !downloading}
+          <button class="btn primary play-icon" data-primary onclick={onDownload} aria-label="Download" title="Download the game and what it needs to play">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+          </button>
         {/if}
       </div>
-      {#if artworkError}<p class="error">{artworkError}</p>{/if}
-    </section>
+      <div class="game-metadata">
+        <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
+        <div class="metadata-badges">
+        <div class="tags">
+          {#each details?.genres?.slice(0, 3) ?? [] as genre}
+            <span class="tag">{genre}</span>
+          {/each}
+        </div>
+        {#if details?.rating != null}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}
+        </div>
+      </div>
+    </header>
 
-    {#if details?.rating != null || details?.genres?.length}
-      <div class="tags">
-        {#if details?.rating != null}
-          <span class="rating">★ {details.rating.toFixed(1)}</span>
-        {/if}
-        {#each details?.genres?.slice(0, 3) ?? [] as g}
-          <span class="tag">{g}</span>
+    {#if game.downloaded || downloading || stage}
+      {@const saveIssue = lib.saveIssues[game.id]}
+      {@const installing = downloading || !!stage}
+      {@const lv = fillOf(game.id)}
+      {@const steps = [
+        { key: "game", label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a", attention: false },
+        { key: "way", label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84", attention: !!stage?.problem },
+        { key: "save", label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff", attention: !installing && !!saveIssue },
+      ]}
+      <!-- The same three steps, and the same fill, as the cover: game, way to play, save. A step
+           fills in its colour and stays filled when done, so nothing jumps at the end. -->
+      <!-- Grey means not there yet, its own colour means done or filling, "!" means it needs you.
+           Red stays the game's colour only. -->
+      <div class="status-row" role="group" aria-label="Ready to play">
+        {#each steps as st (st.key)}
+          <span
+            class="chip"
+            class:ok={st.ok}
+            class:todo={!st.ok && (installing ? st.level <= 0.001 : true)}
+            class:attention={st.attention}
+            style:--level={`${Math.round((installing ? st.level : st.ok ? 1 : 0) * 100)}%`}
+            style:--c={st.colour}
+            title={st.key === "save" && saveIssue && !installing ? saveIssue : st.label}
+          >
+            {#if st.key === "game"}
+              <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 7h4M10 17h4" /></svg>
+            {:else if st.key === "way"}
+              <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12a3 3 0 0 1 3 3v2a3 3 0 0 1-5.2 2H8.2A3 3 0 0 1 3 14v-2a3 3 0 0 1 3-3zM7 12v2M6 13h2M16 12.5h.01M18 14h.01" /></svg>
+            {:else}
+              <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
+            {/if}
+            <span class="label">{st.label}</span>
+            <svg class="state" viewBox="0 0 24 24" aria-hidden="true">
+              {#if st.attention}<path d="M12 5v9M12 19v.01" />{:else if st.ok}<path d="m5 12 5 5 9-10" />{/if}
+            </svg>
+          </span>
         {/each}
+        <div class="fixes">
+          {#if installing}
+            <span class="doing" role="status">{stage?.label ?? "Downloading"}{#if stage?.pct != null}<span class="pct"> {Math.floor(stage.pct * 100)}%</span>{/if}</span>
+            {#if stage?.problem && lib.installs[game.id]?.problem}
+              <button class="btn primary" onclick={() => (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })}>What's missing?</button>
+            {/if}
+            {#if downloading}<button class="btn" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
+          {:else}
+            {#if missingWay && toInstall}
+              <button class="btn primary" data-primary onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long">{toInstall.name}</span></button>
+            {/if}
+            {#if saveIssue}
+              <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long">save</span></button>
+              <button class="btn ghost long" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
+            {/if}
+          {/if}
+        </div>
       </div>
     {/if}
 
-    {#if error}
-      <p class="error">{error}</p>
-    {:else if !details}
-      <div class="loading"><span></span><span></span><span></span></div>
-    {:else}
-      {#if details.summary}
-        <p class="summary" class:clamped={!expanded}>{details.summary}</p>
-        {#if details.summary.length > 260}
-          <button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
-        {/if}
-      {:else}
-        <p class="muted">No description on RomM.</p>
-      {/if}
 
-      <dl class="stats">
-        <div><dt>Played</dt><dd>{played(details.minutes_played)}</dd></div>
-        <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
-        <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
-      </dl>
-    {/if}
-
-    <GameAchievements gameId={game.id} />
   </div>
 
-  <!-- Under the cover on wide screens, so the main choice sits beside the art. -->
+  <div class="options-layout">
+    <div class="options-primary">
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
 
-  <div class="actions">
-    {#if downloading}
-      <button class="btn" data-primary disabled>Downloading…</button>
-      <button class="btn" onclick={onCancelDownload}>Cancel download</button>
-    {:else if !game.downloaded}
-      <button class="btn primary" data-primary onclick={onDownload}>Download</button>
-    {:else}
-      <button class="btn primary" data-primary disabled={busy} onclick={onPlay}>
-        {thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"}
-      </button>
-      {#if game.deletable}
-        <button class="btn" onclick={onDelete}>Remove from device</button>
+  {#if game.downloaded && !downloading && setupAvailable}
+    <div class="actions">
+      <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
+    </div>
+  {/if}
+    <section class="about" aria-label="About">
+      <h3 class="section-title">About</h3>
+      {#if error}
+        <p class="error">{error}</p>
+      {:else if !details}
+        <div class="loading"><span></span><span></span><span></span></div>
+      {:else}
+        {#if details.summary}
+          <p class="summary" class:clamped={!expanded}>{details.summary}</p>
+          {#if details.summary.length > 260}
+            <button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
+          {/if}
+        {:else}
+          <p class="muted">No description on RomM.</p>
+        {/if}
+
       {/if}
-      {#if setupAvailable}
-        <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
+    </section>
+    </div>
+    <aside class="game-activity" aria-label="Play history and achievements">
+      <h3 class="section-title">Activity</h3>
+      {#if details}
+        <dl class="stats">
+          <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
+          <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
+          <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
+          <div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>
+        </dl>
       {/if}
-    {/if}
-    <button class="btn ghost" onclick={onClose}>Close</button>
+      <GameAchievements gameId={game.id} compact />
+    </aside>
   </div>
+  {#if game.downloaded && game.deletable && !downloading}
+    <footer class="panel-footer">
+      <button class="btn remove-device" onclick={onDelete}>Remove from device</button>
+    </footer>
+  {/if}
 </div>
 
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
@@ -287,6 +326,34 @@
     border-radius: 20px;
     animation: rise 0.2s ease-out;
   }
+  .scrim.home-focus {
+    background: rgba(6, 7, 10, 0.38);
+    backdrop-filter: blur(8px);
+    animation: fade 0.28s ease;
+  }
+  .panel.home-focus {
+    inset: var(--titlebar, 0px) 0 0 max(calc(64px + var(--home-card-width)), calc((100vw - 1320px) / 2 + 64px + var(--home-card-width)));
+    margin: 0;
+    width: auto;
+    height: auto;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    animation: focus-in 0.38s cubic-bezier(.22,.75,.2,1);
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    backdrop-filter: blur(22px) saturate(1.2);
+    box-shadow: -24px 0 80px rgba(0,0,0,.28);
+  }
+  .back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
+  .back-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .back-arrow:hover { color: var(--accent); }
+  .art.focus-hidden { display: none; }
+  @keyframes focus-in {
+    from { opacity: 0; transform: translateX(20px) scale(.985); }
+  }
   /* Phones: one column. Info first, then ways to play, with Play at the bottom. */
   @media (max-width: 640px) {
     .panel {
@@ -299,8 +366,83 @@
       max-width: 180px;
     }
   }
+  /* Narrow screens (phones, landscape too): the games run in a strip along the top and the
+     options fill the rest of the screen below it. */
+  @media (max-width: 800px) {
+    .panel.home-focus {
+      position: relative;
+      inset: auto;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      margin: 0 -28px;
+      padding: 16px 20px 24px;
+      gap: 14px;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -16px 48px rgba(0,0,0,.22);
+      animation: focus-up 0.32s cubic-bezier(.22,.75,.2,1);
+    }
+  }
+  @media (max-width: 600px) {
+    .panel.home-focus { margin: 0 -14px; padding: 14px 14px 20px; }
+  }
+  @keyframes focus-up {
+    from { opacity: 0; transform: translateY(20px); }
+  }
+  .panel, .panel.home-focus { display: flex; flex-direction: column; container-type: inline-size; overflow-x: hidden; }
+  .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .options-primary, .game-activity { display: flex; flex-direction: column; gap: 16px; min-width: 0; align-self: start; }
+  .options-primary .actions { align-self: stretch; }
+  .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
+  .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
+  .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+  .status-row .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    font-size: 0.82rem; font-weight: 600; color: var(--text); white-space: nowrap; min-width: 0;
+    /* Fills left to right in its colour, in step with the cover, and stays filled when done. */
+    background: linear-gradient(to right, color-mix(in srgb, var(--c) 30%, transparent) var(--level), rgba(0,0,0,.25) var(--level));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  /* Not there yet: an empty grey slot, dashed, waiting to fill. */
+  .status-row .chip.todo { color: var(--muted); background: transparent; box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); outline-offset: -1px; }
+  .status-row .chip.todo .kind { color: var(--muted); }
+  /* Needs you (missing BIOS, save conflict): the step's own colour, with a "!" that pulses once. */
+  .status-row .chip.attention .state { color: var(--c); animation: nudge 0.6s ease-out 2; }
+  @keyframes nudge { 50% { transform: scale(1.4); } }
+  .status-row .chip .label { overflow: hidden; text-overflow: ellipsis; }
+  .status-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .status-row .kind { color: var(--c); }
+  .status-row .state { width: 13px; height: 13px; stroke-width: 2.6; transition: opacity 0.3s; }
+  .status-row .state:empty { display: none; }
+  .status-row .fixes .btn { gap: 0.3em; padding: 7px 14px; font-size: 0.85rem; }
+  .status-row .fixes { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; }
+  .status-row .doing { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-row .doing .pct { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* Narrow: one line. Each step is just its icon; the next step's button sits on the right. */
+  @container (max-width: 560px) {
+    .status-row { flex-wrap: nowrap; gap: 6px; padding: 8px; }
+    .status-row .chip { padding: 6px 8px; gap: 4px; }
+    .status-row .chip .label, .status-row .long { display: none; }
+    .status-row .fixes { min-width: 0; gap: 6px; }
+    .status-row .fixes .btn { padding: 7px 12px; white-space: nowrap; }
+  }
+  .about { display: flex; flex-direction: column; gap: 10px; }
+  .about .section-title, .game-activity .section-title { margin: 0; }
+  .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }
+  .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .remove-device:hover { filter: brightness(1.12); }
+  .game-activity .stats { grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .game-activity .stats div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+  .game-activity dd { margin: 0; }
+  @container (min-width: 560px) {
+    .options-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  }
   .art {
     grid-area: art;
+    width: min(180px, 100%);
+    flex-shrink: 0;
     aspect-ratio: 3 / 4;
     border-radius: var(--radius);
     overflow: hidden;
@@ -327,49 +469,14 @@
     gap: 12px;
     min-width: 0;
   }
-  .artwork-tools {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--surface-2);
-  }
-  .artwork-heading,
-  .artwork-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .artwork-heading { justify-content: space-between; }
-  .artwork-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .artwork-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    max-width: 100%;
-    padding: 5px 9px 5px 5px;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    background: var(--surface);
-    text-align: left;
-  }
-  .artwork-option.selected { border-color: var(--accent); }
-  .artwork-option img {
-    width: 28px;
-    height: 36px;
-    flex: none;
-    border-radius: 4px;
-    object-fit: cover;
-  }
-  .selected-mark { color: var(--accent); font-size: 0.72rem; }
-  .artwork-actions { flex-wrap: wrap; }
-  .artwork-tools .error { margin: 0; }
+  .game-heading { display: flex; flex-direction: column; gap: 12px; }
+  .title-row { display: flex; align-items: center; gap: 12px; }
+  .title-row h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .game-metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .game-metadata .platform { flex-shrink: 0; }
+  .metadata-badges { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .game-metadata .tags { min-width: 0; }
+  .game-metadata .rating { flex-shrink: 0; }
   .platform {
     margin: 0;
     color: var(--muted);
@@ -444,9 +551,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .actions .ghost {
-    margin-left: auto;
   }
   .loading {
     display: flex;

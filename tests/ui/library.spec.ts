@@ -33,8 +33,8 @@ test("download asks how to play, then stops at a missing BIOS with what to do", 
   await expect(bios).toBeVisible();
   await bios.getByRole("button", { name: "Close" }).click();
   await expect(bios).toBeHidden();
-  // The game itself is on this device, marked with what's missing; that badge reopens the help.
-  await tab(page, "Play").click();
+  // It stays in Library with what's missing, and the badge reopens the help.
+  await tab(page, "Library").click();
   const card = page.locator("main .card").filter({ hasText: "Spyro the Dragon" });
   await expect(card).toContainText("BIOS needed");
   await card.getByText("What's missing?").click();
@@ -57,21 +57,26 @@ test("a game set up with its way to play starts with one click", async ({ librar
 });
 
 test("clicking a game that isn't set up yet opens its options instead of playing", async ({ library: page }) => {
-  await art(page, "Pokémon Emerald").click();
-  await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeVisible();
+  await tab(page, "Library").click();
+  await art(page, "Super Metroid").click();
+  await expect(page.getByRole("dialog", { name: "Super Metroid" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
 test("choosing a way to play that isn't installed downloads both", async ({ library: page }) => {
+  await page.addInitScript(() => localStorage.setItem("romora-preview-speed", "50"));
   await tab(page, "Library").click();
   await page.getByTitle("Download Mario Kart 64").click();
   const picker = page.getByRole("dialog", { name: "How to play Mario Kart 64" });
   await expect(picker.getByRole("radio", { name: /ares/ })).toHaveAttribute("aria-checked", "true");
   await picker.getByRole("button", { name: "Download game + ares" }).click();
   await expect(picker).toBeHidden();
-  // ares installs alongside the game.
-  const ares = await storeEmulator(page, "Nintendo 64", "ares");
-  await expect(ares).toContainText("Installed", { timeout: 15_000 });
+  // Home lists it after both the ROM and its selected emulator finish installing.
+  await tab(page, "Play").click();
+  const homeGame = page.locator("main [data-home-card]").filter({ hasText: "Mario Kart 64" });
+  await expect(homeGame).toBeVisible({ timeout: 30_000 });
+  await art(page, "Mario Kart 64").click();
+  await expect(page.getByRole("status")).toContainText("with ares", { timeout: 5_000 });
 });
 
 test("cancelling the picker downloads nothing", async ({ library: page }) => {
@@ -117,14 +122,14 @@ test("game info shows details and plays the game until it closes", async ({ libr
 
   const info = page.getByRole("dialog", { name: "Pokémon Emerald" });
   await expect(info).toBeVisible();
-  await expect(info.getByText("Played", { exact: true })).toBeVisible();
+  await expect(info.getByText("Play time", { exact: true })).toBeVisible();
   await expect(info.getByRole("region", { name: "Ways to play" }).getByText("mGBA")).toBeVisible();
   await info.getByRole("button", { name: "Play", exact: true }).click();
   await expect(info).toBeHidden();
 
   const status = page.getByRole("status");
   await expect(status).toContainText("Pokémon Emerald");
-  await expect(status).toContainText("Playing Pokémon Emerald with mGBA", { timeout: 5_000 });
+  await expect(status).toContainText("Playing with mGBA", { timeout: 5_000 });
   // The mock game closes after a few seconds; saves sync and the banner goes away.
   await expect(status).toBeHidden({ timeout: 15_000 });
 });
@@ -160,7 +165,7 @@ test("global search by console name, closed with Esc", async ({ library: page })
   await expect(search).toBeHidden();
 });
 
-test("a favourite ranks first, votes are kept, and Use picks the way to play", async ({ library: page }) => {
+test("a favourite ranks first, votes are kept, and clicking a way to play picks it", async ({ library: page }) => {
   const openInfo = async () => {
     await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
     const ways = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Ways to play" });
@@ -169,22 +174,22 @@ test("a favourite ranks first, votes are kept, and Use picks the way to play", a
   };
   let rows = await openInfo();
   await expect(rows.first()).toContainText("mGBA");
-  await expect(rows.first()).toContainText("Plays with this");
+  await expect(rows.first().getByRole("button", { name: "Play with mGBA" })).toHaveAttribute("aria-pressed", "true");
   const ares = rows.filter({ hasText: "ares" });
   await ares.getByRole("button", { name: "Favourite" }).click();
   await expect(ares.getByRole("button", { name: "Favourite" })).toHaveAttribute("aria-pressed", "true");
   await ares.getByRole("button", { name: "Plays well" }).click();
   await expect(page.getByText("Saved on this device. Sign in with GitHub to share your votes.")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back to games" }).click();
 
   rows = await openInfo();
   await expect(rows.first()).toContainText("ares");
   await expect(rows.first()).toContainText("Your pick");
   await expect(rows.first().getByRole("button", { name: "Plays well" })).toHaveAttribute("aria-pressed", "true");
-  // The ranking moved ares up, so Play now uses it.
-  await expect(rows.first()).toContainText("Plays with this");
-  await rows.filter({ hasText: "mGBA" }).getByRole("button", { name: "Use" }).click();
-  await expect(rows.filter({ hasText: "mGBA" })).toContainText("Plays with this");
+  // mGBA stays selected even when the favourite moves first; choosing ares changes it.
+  await expect(rows.first().getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "false");
+  await rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" }).click();
+  await expect(rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("console chips glide the Library to each console and follow the scroll", async ({ library: page }) => {

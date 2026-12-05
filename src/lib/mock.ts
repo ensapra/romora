@@ -1,9 +1,8 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode, ImportProgress } from "./api";
+import type { ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 import { consoleName } from "./consoles";
 
-const importCancelled = new Set<string>();
 
 type Listener = (payload: any) => void;
 const listeners: Record<string, Set<Listener>> = {};
@@ -148,6 +147,9 @@ const backups = [
   { id: "5/a/1", game_id: "romm:5", game: "Chrono Trigger", file_name: "Chrono Trigger.srm", origin: "romm", created: now - 86_400 * 2, size: 8_192 },
   { id: "2/a/2", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 86_400 * 3, size: 32_768 },
 ];
+/** Sample games whose latest save is on RomM but not on this device yet, until synced. */
+const savesNotHere = new Set(["romm:2", "romm:7"]);
+let announcedSaves = false;
 const mockConflict = {
   game_id: "romm:3",
   game: "Mario Kart 64",
@@ -185,7 +187,10 @@ function setup(): SetupState {
   };
 }
 
-const installedApps = new Map<string, Installed>([["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }]]);
+const installedApps = new Map<string, Installed>([
+  ["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }],
+  ["mgba", { id: "mgba", version: "latest", file: "", path: "" }],
+]);
 
 const queue = createQueue(emit, (id) => {
   const g = games.find((x) => x.id === id);
@@ -262,10 +267,6 @@ export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
 }
-export function pickRomFiles(): Promise<string[]> {
-  return Promise.resolve(["D:\Games\ROMs\snes\Star Voyage.sfc", "D:\Games\ROMs\gba\Little Moon.gba"]);
-}
-
 export function pickImageFile(): Promise<string | null> {
   return Promise.resolve("C:\\Users\\you\\Pictures\\cover.webp");
 }
@@ -293,6 +294,10 @@ function folderList() {
 }
 
 const choices = new Map<string, string>();
+// Keep the preview's Home collection representative: these two downloaded games have an installed
+// emulator selected, while the rest of the sample library still needs setup or a download.
+choices.set("romm:2", "mgba");
+choices.set("romm:6", "mgba");
 let running: string | null = null;
 
 // RetroAchievements in the preview: signed in, with made-up sets for a few games.
@@ -409,51 +414,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (!next.length) store(null);
       return undefined as T;
     }
-    case "import_roms": {
-      const items = (args.items ?? []) as any[];
-      const jobId = String(args.jobId);
-      importCancelled.delete(jobId);
-      let imported = 0;
-      let skipped = 0;
-      const total = items.length;
-      const report = (phase: ImportProgress["phase"], current: number, error: string | null = null) =>
-        emit("rom-import-progress", { jobId, phase, current, total, imported, skipped, error });
-      report("scanning", 0);
-      await sleep(300);
-      for (let i = 0; i < items.length; i++) {
-        if (importCancelled.has(jobId)) {
-          report("cancelled", i);
-          importCancelled.delete(jobId);
-          return undefined as T;
-        }
-        const item = items[i];
-        const path = typeof item === "string" ? item : item.path ?? item.name ?? item.label ?? item.uri ?? "Imported game";
-        const text = String(path);
-        const inferred = text.match(/(?:^|[\\/])(nes|snes|n64|gb|gbc|gba|nds|3ds|psx|ps2|ps3|ps4|psp|xbox|xbox360|genesis|sms|dc|pce)(?:[\\/]|$)/i)?.[1]?.toLowerCase();
-        const detected = args.platform || inferred || (item.kind === "saf-tree" ? "snes" : null);
-        if (!detected) {
-          report("failed", i, "Choose a console because the selected file's console could not be identified.");
-          return undefined as T;
-        }
-        const name = String(item.name ?? text.split(/[\\/]/).filter(Boolean).at(-1) ?? `Imported game ${i + 1}`).replace(/\.[^.]+$/, "");
-        if (games.some((game) => game.name.toLowerCase() === name.toLowerCase() && game.platform === detected) && args.collisionPolicy !== "rename") {
-          skipped++;
-          report("copying", i + 1);
-          continue;
-        }
-        const finalName = games.some((game) => game.name.toLowerCase() === name.toLowerCase() && game.platform === detected) ? `${name} (imported)` : name;
-        const id = `local:import-${Date.now()}-${i}`;
-        games.push({ id, name: finalName, platform: detected, platform_name: consoleName(detected), size: 16 * 1024 * 1024, cover: null, has_cover: false, downloaded: true, deletable: true, last_played: null });
-        imported++;
-        report("copying", i + 1);
-        await sleep(220);
-      }
-      report("finished", total);
-      return undefined as T;
-    }
-    case "cancel_import":
-      importCancelled.add(String(args.jobId));
-      return undefined as T;
     // The preview runs in a browser, never on Android: the system pickers return nothing.
     case "android_pick_tree":
     case "android_pick_image":
@@ -512,6 +472,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       store({}); // not null, so `?demo` doesn't sign straight back in
       return undefined as T;
     case "list_games":
+      if (!announcedSaves) {
+        announcedSaves = true;
+        setTimeout(() => emit("saves-synced", { uploaded: [], downloaded: [], conflicts: [], errors: [], not_downloaded: [...savesNotHere].map((game_id) => ({ game_id })) }), 400);
+      }
       return games.map((g) => ({ ...g })) as T;
     case "game_cover": {
       const i = games.findIndex((g) => g.id === args.id);
@@ -596,6 +560,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "sync_game_saves":
     case "sync_all_saves": {
       await sleep(900);
+      if (cmd === "sync_all_saves") savesNotHere.clear();
+      else savesNotHere.delete(String(args.id));
       const report = {
         uploaded: [],
         downloaded: [],

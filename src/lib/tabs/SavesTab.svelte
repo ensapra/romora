@@ -87,6 +87,7 @@
     try {
       conflicts = conflicts.filter((x) => x !== c);
       await api.resolveSaveConflict(c.game_id, c.file_name, keep);
+      if (!conflicts.some((x) => x.game_id === c.game_id)) delete lib.saveIssues[c.game_id];
     } catch (e) {
       notice = String(e);
     } finally {

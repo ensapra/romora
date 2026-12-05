@@ -1,4 +1,4 @@
-import type { AndroidFileSelection, AndroidTreeSelection, RomSelection } from "../api";
+import type { AndroidFileSelection, AndroidTreeSelection } from "../api";
 import { isAndroid, platform, platformReady } from "../platform.svelte";
 
 type Bridge = <T>(command: string) => Promise<T>;
@@ -21,15 +21,6 @@ export async function pickLibraryFolder(call: Bridge, fallback: () => Promise<st
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
-}
-
-export async function pickRoms(call: Bridge, fallback: () => Promise<RomSelection[]>): Promise<RomSelection[]> {
-  await platformReady();
-  if (!inApp()) return fallback();
-  if (isAndroid()) return call<AndroidFileSelection[]>("android_pick_files");
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: false, multiple: true, title: "Choose ROM files" });
-  return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
 }
 
 export async function pickImage(call: Bridge, fallback: () => Promise<string | null>): Promise<string | null> {

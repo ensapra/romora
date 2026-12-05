@@ -81,7 +81,7 @@ Planned, not started.
 
 - [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
 - [x] Several game sources at once (RomM servers and folders), added and removed in Welcome and Settings › Library
-- [x] Add ROMs: copy files or folders into Romora's own library, console detection, duplicates skipped or kept
+- [x] ~~Add ROMs~~ removed from the UI (2026-12-06): games come in only through sources. Rust `imports` backend still to remove
 - [x] Android games folders through the system folder picker (needs a device check)
 - [x] Settings › Artwork: reorderable source list, online toggle, custom covers and refresh per game
 - [x] Settings in Working and Experimental groups, Saves under Experimental

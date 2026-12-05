@@ -4,12 +4,14 @@
   import { api, type Game, type SetupState, type StoreItem } from "./api";
   import { coverSrc } from "./artwork.svelte";
   import Logo from "./Logo.svelte";
+  import TabIcon from "./TabIcon.svelte";
   import GameInfo from "./GameInfo.svelte";
   import PlayPicker from "./PlayPicker.svelte";
   import Glyph from "./Glyph.svelte";
   import HintBar from "./HintBar.svelte";
   import Search from "./Search.svelte";
   import type { Result, ResultKind } from "./search";
+  import { animateLayout, captureLayout } from "./focusMotion";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
   import { platform } from "./platform.svelte";
@@ -37,7 +39,7 @@
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
 
   const tabs = [
-    { id: "play", label: "Play" },
+    { id: "play", label: "Home" },
     { id: "library", label: "Library" },
     { id: "saves", label: "Saves" },
     { id: "store", label: "Store" },
@@ -74,14 +76,38 @@
   });
   let query = $state("");
   let info = $state<{ id: string; cover: string | null } | null>(null);
+  let homeCardWidth = $state(180);
   let storeItems = $state<StoreItem[]>([]);
 
   const infoGame = $derived(info ? lib.games.find((g) => g.id === info!.id) : undefined);
   const storeNames = $derived(Object.fromEntries(storeItems.map((i) => [i.id, i.name])));
   const source = $derived(setup.source === "local" ? "local" : "romm");
 
-  function openInfo(g: Game, cover: string | null) {
+  /** Home and Library open game options beside a column of their games; other tabs go to Library. */
+  const railTab = $derived(tab === "play" || tab === "library");
+
+  async function openInfo(g: Game, cover: string | null) {
+    if (!railTab) {
+      go("library");
+      await tick();
+    }
+    const before = captureLayout(document, "[data-home-card]");
+    if (!info) {
+      homeCardWidth = document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(g.id)}"]`)?.getBoundingClientRect().width ?? homeCardWidth;
+    }
     info = { id: g.id, cover };
+    await animateLayout(before);
+  }
+
+  async function closeInfo() {
+    const before = railTab ? captureLayout(document, "[data-home-card]") : [];
+    const id = info?.id;
+    info = null;
+    if (railTab) {
+      await tick();
+      if (id) document.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(id)}"] [data-card]`)?.focus({ preventScroll: true });
+      await animateLayout(before);
+    }
   }
 
   let searching = $state(false);
@@ -113,6 +139,7 @@
     const order = tabs.map((t) => t.id as Tab);
     dir = order.indexOf(next) > order.indexOf(tab) ? 1 : -1;
     tab = next;
+    info = null; // game options belong to the tab they were opened from
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
   }
@@ -124,13 +151,18 @@
   onMount(() => {
     listen();
     loadGames().then(() => {
-      if (lib.games.some((g) => g.downloaded) === false) tab = "library";
       if (pad.active) focusFirst("main [data-card], main button");
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
     api.storeItems().then((s) => (storeItems = s)).catch(() => {});
     return onAction((a) => {
+      // The Home detail panel opens on its primary action. Left (or Up, where the games run in a
+      // strip above the panel) from there hands focus to the selected cover rail; moving right from a cover still uses normal spatial focus.
+      if ((a === "left" || (a === "up" && matchMedia("(max-width: 800px)").matches)) && railTab && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
+        document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(info.id)}"] [data-card]`)?.focus();
+        return true;
+      }
       if (a === "menu") {
         onOpenSettings();
         return true;
@@ -161,7 +193,7 @@
   const mac = $derived(platform.info.os === "macos");
 </script>
 
-<div class="shell">
+  <div class="shell" class:home-focused={railTab && !!infoGame} style:--home-card-width={`${homeCardWidth}px`} data-nav-scope={railTab && !!infoGame ? "" : undefined}>
   <header data-tauri-drag-region>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
@@ -169,26 +201,20 @@
         class:ready={ind.ready}
         style="transform: translate({ind.x}px, {ind.y}px); width: {ind.w}px; height: {ind.h}px"
       ></span>
-      <button class="home" data-tab="play" class:on={tab === "play"} aria-current={tab === "play" ? "page" : undefined} onclick={() => go("play")} title="Play" aria-label="Play">
-        <Logo class="mark" />
-      </button>
+      <span class="brand" aria-hidden="true"><Logo class="mark" /></span>
       {#if pad.active}<Glyph action="prev" />{/if}
-      {#each tabs.filter((t) => t.id !== "play") as t (t.id)}
+      {#each tabs as t (t.id)}
         <button
           class="tab"
           data-tab={t.id}
           class:on={tab === t.id}
           aria-current={tab === t.id ? "page" : undefined}
-          aria-label={t.id === "downloads" ? `Downloads${activeCount() ? `, ${activeCount()} running` : ""}` : undefined}
+          aria-label={t.id === "downloads" && activeCount() ? `Downloads, ${activeCount()} running` : t.label}
           onclick={() => go(t.id)}
         >
-          {#if t.id === "downloads"}
-            <span class="label">{t.label}</span>
-            <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
-            {#if activeCount() > 0}<span class="count">{activeCount()}</span>{/if}
-          {:else}
-            {t.label}
-          {/if}
+          <TabIcon name={t.id} />
+          <span class="label">{t.label}</span>
+          {#if t.id === "downloads" && activeCount() > 0}<span class="count">{activeCount()}</span>{/if}
         </button>
       {/each}
       {#if pad.active}<Glyph action="next" />{/if}
@@ -210,40 +236,18 @@
         <svg viewBox="0 0 24 24" class:spin={lib.loading}><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
       </button>
       <button class="btn ghost square" onclick={onOpenSettings} title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
       </button>
     </div>
   </header>
-
-  {#if lib.notice}
-    <div class="notice">
-      <span>{lib.notice}</span>
-      {#if lib.noticeAction?.for === lib.notice}
-        <button class="btn ghost" onclick={() => lib.noticeAction?.run()}>{lib.noticeAction?.label}</button>
-      {/if}
-      <button class="btn ghost" onclick={() => ((lib.notice = ""), (lib.noticeAction = null))}>Dismiss</button>
-    </div>
-  {/if}
-
-  {#if lib.playing}
-    {@const g = lib.games.find((x) => x.id === lib.playing?.id)}
-    <div class="playing" role="status">
-      <span class="pulse" aria-hidden="true"></span>
-      <span>
-        {#if lib.playing.stage === "preparing"}Getting {g?.name ?? "the game"} ready{lib.playing.with ? ` with ${lib.playing.with}` : ""}…
-        {:else if lib.playing.stage === "syncing"}Syncing saves for {g?.name ?? "the game"}…
-        {:else}Playing {g?.name ?? "a game"}{lib.playing.with ? ` with ${lib.playing.with}` : ""}. Saves sync when it closes.{/if}
-      </span>
-    </div>
-  {/if}
 
   <main class:padded={pad.active}>
     {#key tab}
     <div class="view" in:fly={{ x: 28 * dir, duration: 260, opacity: 0 }}>
     {#if tab === "play"}
-      <PlayTab {query} onInfo={openInfo} onBrowse={() => go("library")} />
+      <PlayTab {query} focusId={tab === "play" ? info?.id : undefined} onInfo={openInfo} onBrowse={() => go("library")} />
     {:else if tab === "library"}
-      <LibraryTab {query} {source} {storeNames} onInfo={openInfo} onStore={() => go("store")} />
+      <LibraryTab {query} {source} {storeNames} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "saves"}
       <SavesTab {query} {source} targetGameId={lib.savesGameToSync} />
     {:else if tab === "store"}
@@ -254,6 +258,21 @@
     </div>
     {/key}
   </main>
+  {#if railTab && info && infoGame}
+    {#key infoGame.id}
+      <GameInfo
+        game={infoGame}
+        cover={info.cover}
+        homeFocus={true}
+        downloading={lib.progress[infoGame.id] !== undefined}
+        onClose={closeInfo}
+        onDownload={() => askDownload(infoGame)}
+        onCancelDownload={() => cancelDownload(infoGame.id)}
+        onPlay={() => (playGame(infoGame), closeInfo())}
+        onDelete={() => (removeGame(infoGame), closeInfo())}
+      />
+    {/key}
+  {/if}
 </div>
 
 {#if lib.biosHelp}
@@ -281,17 +300,6 @@
 {:else if lib.picking}
   {@const picking = lib.picking}
   <PlayPicker game={picking} onConfirm={(option, name) => prepareGame(picking, option, name)} onClose={() => (lib.picking = null)} />
-{:else if info && infoGame}
-  <GameInfo
-    game={infoGame}
-    cover={info.cover}
-    downloading={lib.progress[infoGame.id] !== undefined}
-    onClose={() => (info = null)}
-    onDownload={() => (askDownload(infoGame), (info = null))}
-    onCancelDownload={() => cancelDownload(infoGame.id)}
-    onPlay={() => (playGame(infoGame), (info = null))}
-    onDelete={() => (removeGame(infoGame), (info = null))}
-  />
 {:else}
   <HintBar
     hints={[
@@ -310,6 +318,18 @@
     max-width: 1320px;
     margin: 0 auto;
     padding: 8px 28px 40px;
+    /* Cards gliding between the grid and the options rail never make the page scroll sideways. */
+    overflow-x: clip;
+  }
+  .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: 0; margin-left: 0; margin-right: 0; }
+  .home-focused .view { width: 100%; }
+  .home-focused :global(.home-collection) { min-height: 60vh; }
+  .home-focused :global(.home-grid .home-card) { transform-origin: left center; }
+  /* Narrow screens: header steps aside, games become a strip on top, options fill the rest. */
+  @media (max-width: 800px) {
+    .shell.home-focused { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 0; }
+    .home-focused header { display: none; }
+    .home-focused main { flex: none; width: 100%; margin: 0; z-index: 12; }
   }
   header {
     display: grid;
@@ -318,7 +338,7 @@
     gap: 18px;
     margin-bottom: 26px;
   }
-  .home :global(.mark) {
+  .brand :global(.mark) {
     height: 30px;
     display: block;
   }
@@ -345,7 +365,6 @@
       height 0.38s cubic-bezier(0.3, 0.8, 0.25, 1),
       border-radius 0.38s;
   }
-  .home,
   .tab {
     position: relative;
     z-index: 1;
@@ -354,24 +373,19 @@
   }
   /* An opaque tile, like the app icon: dark with a green dot, or green when Play is open.
      The sliding highlight tucks in behind it. */
-  .home {
+  .brand {
     z-index: 2;
     padding: 8px;
     margin-right: 10px;
     border-radius: 14px;
     background: var(--surface);
     color: var(--text);
-    transition: background-color 0.3s, color 0.3s, transform 0.2s;
-  }
-  .home:active {
-    transform: scale(0.94);
-  }
-  .home.on {
-    background: var(--accent);
-    color: var(--accent-ink);
-    --logo-dot: var(--text);
+    display: inline-flex;
   }
   .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     border-radius: 999px;
     padding: 9px 18px;
     font-weight: 600;
@@ -384,17 +398,6 @@
   }
   .tab {
     white-space: nowrap;
-  }
-  .dl-icon {
-    display: none;
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    vertical-align: -4px;
   }
   .count {
     display: inline-grid;
@@ -501,41 +504,6 @@
       transform: rotate(360deg);
     }
   }
-  .notice {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    background: var(--surface);
-    border-left: 3px solid var(--danger);
-    border-radius: 10px;
-    padding: 8px 8px 8px 14px;
-    margin-bottom: 18px;
-    font-size: 0.9rem;
-  }
-  .playing {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--surface);
-    border-left: 3px solid var(--accent);
-    border-radius: 10px;
-    padding: 10px 14px;
-    margin-bottom: 18px;
-    font-size: 0.9rem;
-  }
-  .pulse {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: beat 1.2s ease-in-out infinite;
-  }
-  @keyframes beat {
-    50% {
-      transform: scale(0.5);
-    }
-  }
   .padded {
     padding-bottom: 56px;
   }
@@ -543,6 +511,13 @@
     .search {
       width: 180px;
     }
+  }
+  @media (max-width: 1050px) {
+    header { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .tools { justify-content: flex-end; }
+  }
+  @media (max-width: 800px) {
+    .tab .label { display: none; }
   }
   @media (pointer: coarse) {
     kbd {
@@ -557,22 +532,61 @@
       grid-template-columns: 1fr;
       gap: 12px;
     }
-    .home :global(.mark) {
+    .brand :global(.mark) {
       height: 26px;
     }
     .search {
       flex: 1;
       width: auto;
     }
-    .tab {
-      padding: 8px 10px;
+    /* Phones: the sections live in a bar along the bottom, in thumb reach; search, refresh
+       and settings stay on top. */
+    .shell {
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
     }
-    /* Phones: the Downloads tab shrinks to an icon and its count. */
-    .tab .label {
+    .tabs {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25; /* above sticky bars in the page, below dialogs */
+      justify-content: space-around;
+      gap: 0;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--line);
+    }
+    /* Settings is its own screen: the bar steps aside while it is open. */
+    :global(body:has(.settings)) .tabs {
       display: none;
     }
-    .dl-icon {
-      display: inline;
+    .tabs .brand,
+    .tabs :global(.glyph) {
+      display: none;
+    }
+    .tab {
+      flex: 1;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 4px;
+      border-radius: 14px;
+      font-size: 0.68rem;
+    }
+    .tab .label {
+      display: block;
+    }
+    /* Home in the thumb's middle: Store, Saves, Home, Library, Downloads. */
+    .tab[data-tab="store"] { order: 1; }
+    .tab[data-tab="saves"] { order: 2; }
+    .tab[data-tab="play"] { order: 3; }
+    .tab[data-tab="library"] { order: 4; }
+    .tab[data-tab="downloads"] { order: 5; }
+    .tab .count {
+      position: absolute;
+      top: 2px;
+      left: calc(50% + 6px);
+      margin: 0;
     }
   }
 </style>

@@ -1,9 +1,16 @@
+<script lang="ts" module>
+  /** Covers already fetched this session, by game, so switching tabs never flashes the letter. */
+  const loadedCovers = new Map<string, string>();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { scale } from "svelte/transition";
   import { api, type Game } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
-  import { prefs } from "./prefs.svelte";
-  import type { Stage } from "./state.svelte";
+  import { prefs, type RevealMode } from "./prefs.svelte";
+  import { lib, type Stage } from "./state.svelte";
+  import { fill, fillOf, watchFill } from "./fill.svelte";
 
   let {
     game,
@@ -14,11 +21,18 @@
     onToggle,
     onDelete,
     onInfo,
+    setupMissing = false,
     tag = null,
+    home = false,
+    hideActions = false,
   }: {
     game: Game;
     /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
     tag?: "Port" | "Emu" | null;
+    setupMissing?: boolean;
+    /** Uses the shared Home customization preferences rather than Library card controls. */
+    home?: boolean;
+    hideActions?: boolean;
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
@@ -40,36 +54,25 @@
   let coverVersion = art.version;
 
   const downloading = $derived(stage !== null);
+  /** The cover's own width / height, for "Adapt"; clamped so a card never gets silly. */
+  let natural = $state<number | null>(null);
+  function measure(e: Event) {
+    const img = e.currentTarget as HTMLImageElement;
+    if (img.naturalWidth && img.naturalHeight) natural = Math.min(1.6, Math.max(0.55, img.naturalWidth / img.naturalHeight));
+  }
+  const artRatio = $derived(
+    prefs.artFit === "adapt" && natural ? `${natural}` : prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4",
+  );
+  function revealClass(mode: RevealMode) { return mode === "hover" ? "reveal-hover" : mode === "never" ? "reveal-never" : ""; }
 
   // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
   // rising: each level eases towards its target and its surface is a moving wave.
-  let shown = $state({ r: 0, g: 0, b: 0 });
-  let phase = $state(0);
+  // The fill is shared with the options panel (fill.svelte.ts), so both always match.
   $effect(() => {
-    if (!stage) {
-      shown = { r: 0, g: 0, b: 0 };
-      return;
-    }
-    let frame = 0;
-    let last = performance.now();
-    const step = (now: number) => {
-      const dt = Math.min(64, now - last);
-      last = now;
-      const k = 1 - Math.exp(-dt / 220);
-      const s = stage;
-      if (s) {
-        shown = {
-          r: shown.r + (s.red - shown.r) * k,
-          g: shown.g + (s.green - shown.g) * k,
-          b: shown.b + (s.blue - shown.b) * k,
-        };
-      }
-      phase = (phase + dt / 520) % (Math.PI * 2);
-      frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    if (!stage) return;
+    return watchFill(game.id);
   });
+  const shown = $derived(fillOf(game.id));
 
   /**
    * A clip path filled to `v` (0..1) with a wavy top. The waterline travels from one wave height
@@ -85,7 +88,7 @@
     const pts: string[] = [];
     for (let i = 0; i <= 16; i++) {
       const x = (i / 16) * 100;
-      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + fill.phase + offset);
       pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
     }
     return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
@@ -95,7 +98,9 @@
   const R = 26;
   const C = 2 * Math.PI * R;
   /** How far the ring is round: the current step's progress (setup has no %, so its fill). */
-  const ring = $derived(stage ? (stage.pct ?? stage.blue) : 0);
+  const ring = $derived(stage ? (stage.pct ?? [stage.red, stage.green, stage.blue][stage.step]) : 0);
+  /** Every step is full: no ring or counter, the cover just pops into "ready". */
+  const stageDone = $derived(!!stage && stage.red >= 1 && stage.green >= 1 && stage.blue >= 0.999);
 
   // Load covers only when the card scrolls into view.
   // The controller's options button (Triangle, Y, X) opens the info panel.
@@ -123,19 +128,23 @@
   function loadCover(recheck = false) {
     const request = ++coverRequest;
     coverWatch?.disconnect();
-    cover = coverSrc(game.cover);
+    cover = coverSrc(game.cover) ?? loadedCovers.get(game.id) ?? null;
     if (!game.has_cover || (cover && !recheck)) return;
     coverWatch = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
       coverWatch?.disconnect();
       const path = await api.gameCover(game.id, "small").catch(() => null);
-      if (request === coverRequest) cover = coverSrc(path) ?? cover;
+      const src = coverSrc(path);
+      if (src) loadedCovers.set(game.id, src);
+      if (request === coverRequest) cover = src ?? cover;
     }, { rootMargin: "300px" });
     coverWatch.observe(el);
   }
 
   function primary() {
-    if (stage?.problem) onOpen(cover);
+    // With options open, a card only picks which game the panel shows.
+    if (hideActions || stage?.problem) onOpen(cover);
+    else if (lib.pullingSave[game.id] !== undefined) return; // its save is coming, then it starts
     else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
@@ -147,17 +156,19 @@
   }
 </script>
 
-<div class="card" class:missing={!game.downloaded} bind:this={el}>
+<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home bind:this={el}>
   <button
     class="art"
+    style:--art-ratio={artRatio}
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
     title={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
+    aria-label={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
   >
     {#snippet picture(cls = "")}
       {#if cover}
-        <img class={cls} src={cover} alt="" loading="lazy" />
+        <img class={cls} src={cover} alt="" loading="lazy" onload={measure} />
       {:else}
         <span class="placeholder {cls}">{game.name.slice(0, 1)}</span>
       {/if}
@@ -170,30 +181,31 @@
         <span class="ch g" style:clip-path={liquid(shown.g, 2.1)}>{@render picture()}</span>
         <span class="ch b" style:clip-path={liquid(shown.b, 4.2)}>{@render picture()}</span>
       </span>
-      {#if !stage.problem}
-        <span class="ringwrap">
+      <!-- With options open, the panel carries the words and numbers; the cover only fills. -->
+      {#if !hideActions}
+      {#if !stage.problem && !stageDone}
+        <span class="ringwrap" out:scale={{ duration: 180, start: 0.6 }}>
           <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
             <circle cx="32" cy="32" r={R} class="track" />
             <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - ring)} />
           </svg>
-          <span class="pct">{stage.pct !== null ? `${Math.floor(stage.pct * 100)}%` : `${stage.step + 1}/3`}</span>
+          {#if stage.pct !== null}<span class="pct">{Math.floor(stage.pct * 100)}%</span>{/if}
         </span>
       {/if}
       {#if stage.problem}
         <!-- The ring and the fill show progress; only a problem needs words. -->
         <span class="steps problem"><span class="label">{stage.label}</span></span>
         <span class="fix">What's missing?</span>
-      {:else}
+      {:else if !stageDone && lib.pullingSave[game.id] === undefined}
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
+      {/if}
     {:else}
-      {@render picture()}
-      <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
-      {#if tag}<span class="tag" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
+      <span class="cover" class:only-red={setupMissing && !!lib.saveIssues[game.id]} class:no-green={setupMissing && !lib.saveIssues[game.id]} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>
     {/if}
 
-    {#if downloading}
-      <!-- The fill above shows the progress. -->
+    {#if downloading || hideActions}
+      <!-- The fill above shows the progress; with options open, the panel shows it instead. -->
     {:else if !game.downloaded}
       <span class="overlay hover">
         <span class="dl">
@@ -202,14 +214,23 @@
         <span class="size">{sizeLabel(game.size)}</span>
       </span>
     {/if}
+    <!-- With options open the panel says it all: the cover shows only the art. -->
+    {#if !hideActions && (prefs.homeTitleMode !== "never" || prefs.homeConsoleMode !== "never" || (tag && prefs.homeTagMode !== "never"))}
+      <span class="cover-details" class:reveal-hover={prefs.homeTitleMode !== "always" && prefs.homeConsoleMode !== "always" && (!tag || prefs.homeTagMode !== "always")}>
+        {#if prefs.homeTitleMode !== "never"}<span class="name {revealClass(prefs.homeTitleMode)}" title={game.name}>{game.name}</span>{/if}
+        {#if prefs.homeConsoleMode !== "never" || (tag && !downloading && prefs.homeTagMode !== "never")}
+        <span class="console-line" class:collapse={prefs.homeConsoleMode !== "always" && (!tag || downloading || prefs.homeTagMode !== "always")}>
+          {#if prefs.homeConsoleMode !== "never"}<span class="platform {revealClass(prefs.homeConsoleMode)}">{game.platform_name}</span>{/if}
+          {#if tag && !downloading && prefs.homeTagMode !== "never"}<span class="tag {revealClass(prefs.homeTagMode)}" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
+        </span>
+        {/if}
+      </span>
+    {/if}
   </button>
 
-  <div class="meta">
-    <div class="text" class:named={prefs.showName}>
-      {#if prefs.showName}<span class="name" title={game.name}>{game.name}</span>{/if}
-      {#if prefs.showPlatform}<span class="platform">{game.platform_name}</span>{/if}
-    </div>
-    <button class="mini icon" onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
+  {#if prefs.homeActionsMode !== "never"}
+  <div class="meta" class:always={prefs.homeActionsMode === "always"} class:actions-hidden={hideActions} inert={hideActions}>
+    <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
     </button>
     {#if game.downloaded && game.deletable}
@@ -217,16 +238,18 @@
         <button class="mini danger" onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>
         <button class="mini" onclick={() => (confirmDelete = false)} aria-label="Keep">✕</button>
       {:else}
-        <button class="mini icon" onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
+        <button class="mini icon delete" tabindex={home ? -1 : undefined} onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
           <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
         </button>
       {/if}
     {/if}
   </div>
+  {/if}
 </div>
 
 <style>
   .card {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -241,14 +264,37 @@
     border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
-    transition: border-color 0.15s, transform 0.15s;
+    transition: border-color 0.15s, transform 0.18s ease-out, box-shadow 0.18s;
   }
   .art:hover,
   .art:focus-visible {
     border-color: var(--accent);
     outline: none;
-    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   }
+  /* The whole card lifts, so the info and delete buttons stay attached to the cover's corner. */
+  .card { transition: transform 0.18s ease-out; }
+  .card:has(.art:hover),
+  .card:has(.art:focus-visible),
+  .card:has(.meta:hover) {
+    transform: scale(1.04);
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card:has(.art:hover), .card:has(.art:focus-visible), .card:has(.meta:hover) { transform: none; }
+  }
+  .cover { position: absolute; inset: 0; overflow: hidden; }
+  /* Just became ready to play: a quick pop with a flash of the accent ring. */
+  .card.pop { animation: pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); z-index: 1; }
+  .card.pop .art { animation: glow 0.9s ease-out; }
+  @keyframes pop { 0% { transform: scale(0.94); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .card.pop, .card.pop .art { animation: none; } }
+  /* "Keep layout": the whole art inside the usual card, with bars where it doesn't reach. */
+  .fit-frame img { object-fit: contain; background: #07080b; }
+  .cover.only-red { filter: url(#romora-only-r); background: #000; }
+  .cover.no-blue { filter: url(#romora-no-b); background: #000; }
+  .cover.no-green { filter: url(#romora-no-g); background: #000; }
   img {
     width: 100%;
     height: 100%;
@@ -386,12 +432,22 @@
     font-weight: 600;
   }
   /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
+  .console-line { display: flex; align-items: center; gap: 6px; min-width: 0; max-height: 1.6em; transition: max-height 0.18s ease-out, margin-top 0.18s ease-out; }
+  /* Only shown on hover: it takes no room until then, so the title sits on the bottom edge
+     and slides up when the console and tag appear. */
+  .console-line { margin-top: 3px; }
+  .console-line.collapse { max-height: 0; margin-top: 0; }
+  .reveal-container:hover .console-line.collapse,
+  .reveal-container:focus-within .console-line.collapse { max-height: 1.6em; margin-top: 3px; }
+  @media (hover: none) {
+    .reveal-container:active .console-line.collapse { max-height: 1.6em; }
+  }
   .tag {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    padding: 3px 8px;
-    border-radius: 999px;
+    flex: none;
+    margin-left: auto;
+    margin-right: -10px;
+    padding: 3px 10px 3px 7px;
+    border-radius: 4px 0 0 4px;
     background: rgba(14, 16, 21, 0.72);
     backdrop-filter: blur(8px);
     color: #eceef2;
@@ -445,20 +501,39 @@
     font-weight: 600;
   }
   .meta {
+    position: absolute;
+    /* Flush with the card's outer corner, over the hover border. */
+    top: 0;
+    left: 0;
+    z-index: 2;
     display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    min-height: 32px;
+    align-items: center;
+    gap: 0;
+    border-radius: var(--radius) 0 8px 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.15s;
   }
-  .text {
+  /* "On hover": a pointer over the card, or keyboard/controller focus on it. A mouse click
+     leaves no visible focus, so the buttons don't linger after it. */
+  .card:hover .meta,
+  .card:has(:focus-visible) .meta,
+  .meta.always { opacity: 1; }
+  .card .meta.actions-hidden { opacity: 0; pointer-events: none; }
+  .cover-details {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
     display: flex;
     flex-direction: column;
-    min-width: 0;
-    flex: 1;
-  }
-  /* Room for a two-line title always, so every card in a row is the same height. */
-  .text.named {
-    min-height: calc(2.5em + 1rem);
+    gap: 0;
+    padding: 16px 10px 9px;
+    border-radius: 0;
+    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);
+    color: #fff;
+    text-align: left;
+    pointer-events: none;
   }
   .name {
     font-weight: 600;
@@ -471,50 +546,40 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  .missing .name {
-    color: var(--muted);
-  }
   .platform {
     font-size: 0.8rem;
     line-height: 1.25;
-    color: var(--muted);
+    color: #d3d7df;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .mini {
-    border: 0;
-    background: var(--surface-2);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(10, 12, 17, 0.82);
+    backdrop-filter: blur(6px);
+    color: #fff;
     border-radius: 8px;
-    padding: 6px 10px;
+    padding: 7px 9px;
     font-size: 0.8rem;
     font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   }
-  .mini.icon {
-    background: transparent;
-    padding: 6px;
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  .card:hover .mini.icon,
-  .mini.icon:focus-visible {
-    opacity: 1;
-  }
-  /* Touch screens never hover, so the hidden icons would only eat the name's room on a
-     narrow card. Keep them out of the layout until a controller focuses one. */
-  @media (hover: none) {
-    .mini.icon:not(:focus-visible) {
-      width: 0;
-      padding: 0;
-      margin-left: -6px;
-      overflow: hidden;
-    }
-  }
+  .mini.icon { padding: 7px; }
+  /* One dark backing for the whole strip, so no cover peeks through between the buttons. */
+  .meta { background: rgb(14, 16, 21); }
+  .meta .mini { border-radius: 0; border: 0; box-shadow: none; backdrop-filter: none; }
+  .meta .mini:not(.delete):not(:hover) { background: transparent; }
+  .meta .mini + .mini { margin-left: -1px; }
+  .mini.delete { color: #ff7b86; background: rgba(72, 12, 24, 0.9); border-color: rgba(255, 123, 134, 0.5); }
+  .mini:hover { background: rgba(36, 40, 50, 0.95); }
+  .mini.delete:hover { color: #fff; background: #bf354b; }
+  .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mini.icon svg {
     width: 18px;
     height: 18px;
     fill: none;
-    stroke: var(--muted);
+    stroke: currentColor;
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;

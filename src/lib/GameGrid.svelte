@@ -4,7 +4,7 @@
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { askDownload, cardJob, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
-  import { artRatio, prefs } from "./prefs.svelte";
+  import { prefs } from "./prefs.svelte";
   import { byRecentPlay } from "./order";
 
   let {
@@ -13,6 +13,8 @@
     sections = false,
     between,
     onInfo,
+    home = false,
+    focusId,
   }: {
     games: Game[];
     query: string;
@@ -21,6 +23,8 @@
     /** Shown between the two sections. */
     between?: Snippet;
     onInfo: (g: Game, cover: string | null) => void;
+    home?: boolean;
+    focusId?: string;
   } = $props();
 
   /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
@@ -41,13 +45,17 @@
     return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
-    `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
+    `--art-ratio: ${prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4"}; --per-row: ${prefs.perRow}`,
   );
 
   const shown = $derived(
     byRecentPlay(games.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))),
   );
-  const ready = $derived(shown.filter((g) => g.downloaded));
+  /** Playable now: the ROM and an installed way to play, with nothing still installing. */
+  const playable = (g: Game) => g.downloaded && !!lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined);
+  const ready = $derived(shown.filter(playable));
+  /** The ROM is here but it can't be played yet (no emulator or port, or still setting up). */
+  const needsSetup = $derived(shown.filter((g) => g.downloaded && !playable(g)));
   const rest = $derived(shown.filter((g) => !g.downloaded));
   /** Games not on this device, one group per console, consoles in name order. */
   const byConsole = $derived.by(() => {
@@ -65,36 +73,45 @@
 {/if}
 
 {#snippet grid(list: Game[])}
-  <div class="grid" {style}>
+    <div class="grid" class:home-grid={home || !!focusId} {style}>
     {#each list as g (g.id)}
+      <div class="home-card" data-home-card data-game-id={g.id} class:selected={focusId === g.id}>
       <GameCard
         game={g}
+        {home}
+        hideActions={!!focusId}
         stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
-        onOpen={(cover) => open(g, cover)}
+        onOpen={(cover) => focusId ? onInfo(g, cover) : open(g, cover)}
         paused={jobFor(cardJob(g.id))?.status === "paused"}
         onToggle={() => toggleDownload(cardJob(g.id))}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
+        setupMissing={g.downloaded && !lib.setups[g.id]?.installed}
         tag={tagFor(g)}
       />
+      </div>
     {/each}
   </div>
 {/snippet}
 
 {#if sections}
   {#if ready.length}
-    <h3 class="section section-title">Ready to play <span class="count">{ready.length}</span></h3>
+    <h3 class="section section-title focus-hide">Ready to play <span class="count">{ready.length}</span></h3>
     {@render grid(ready)}
+  {/if}
+  {#if needsSetup.length}
+    <h3 class="section section-title focus-hide">Needs a way to play <span class="count">{needsSetup.length}</span></h3>
+    {@render grid(needsSetup)}
   {/if}
   {@render between?.()}
   {#if rest.length}
-    <h3 class="section section-title">Not on this device <span class="count">{rest.length}</span></h3>
+    <h3 class="section section-title focus-hide">Not on this device <span class="count">{rest.length}</span></h3>
     {#if byConsole.length > 1}
-      <ConsoleBar consoles={byConsole} {sectionId} />
+      <div class="focus-hide bar-wrap"><ConsoleBar consoles={byConsole} {sectionId} /></div>
       {#each byConsole as c (c.slug)}
         <section class="group" id={sectionId(c.slug)} aria-label={c.name}>
-          <h4 class="console-head">{c.name}<span class="count">{c.count}</span></h4>
+          <h4 class="console-head focus-hide">{c.name}<span class="count">{c.count}</span></h4>
           {@render grid(c.list)}
         </section>
       {/each}
@@ -111,6 +128,66 @@
     display: grid;
     grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
     gap: 22px 18px;
+    /* "Adapt" cards differ in height; they line up on their bottom edge, like boxes on a shelf. */
+    align-items: end;
+  }
+  .home-card { min-width: 0; }
+  .bar-wrap { display: contents; }
+  /* Options open: every grid joins one column, so the gaps between them match the gaps inside. */
+  :global(.home-focused) .group + .group,
+  :global(.home-focused) .group,
+  :global(.home-focused :is(.grid, .between) + .group) { margin-top: 14px; }
+  :global(.home-focused) .grid ~ .section + .grid { margin-top: 14px; }
+  :global(.home-focused .home-grid) {
+    grid-template-columns: var(--home-card-width);
+    gap: 14px;
+    width: var(--home-card-width);
+    align-content: start;
+  }
+  /* The rail scrolls without a scrollbar: cut-off cards fade out at whichever end has more. */
+  :global(.home-focused .home-collection) {
+    --fade-above: 0px;
+    --fade-below: 0px;
+    max-height: calc(100vh - var(--titlebar, 0px) - 150px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent 100%);
+  }
+  :global(.home-focused .home-collection::-webkit-scrollbar) { display: none; }
+  :global(.home-focused .home-collection[data-more-above]) { --fade-above: 72px; }
+  :global(.home-focused .home-collection[data-more-below]) { --fade-below: 72px; }
+  :global(.home-focused .home-card) { transition: opacity 220ms ease; }
+  /* Use the gap beside the rail for emphasis; the details panel keeps its geometry. */
+  :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 20px); }
+  :global(.home-focused .home-collection) { width: calc(100% + 22px); padding-right: 22px; box-sizing: border-box; }
+  /* Narrow screens: one sideways strip of games above the options, fading at the cut-off ends. */
+  @media (max-width: 800px) {
+    :global(.home-focused .home-collection) {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      min-height: 0 !important;
+      max-height: none;
+      width: 100%;
+      padding: 4px 0 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent 100%);
+    }
+    :global(.home-focused .home-collection[data-more-left]) { --fade-left: 48px; }
+    :global(.home-focused .home-collection[data-more-right]) { --fade-right: 48px; }
+    :global(.home-focused) .group { display: contents; }
+    :global(.home-focused .home-grid) { display: flex; align-items: flex-end; gap: 10px; width: auto; margin: 0 !important; }
+    :global(.home-focused .home-card) { flex: none; width: 92px; }
+    :global(.home-focused .home-card.selected) { width: 108px; }
+  }
+  /* Phones on their side have little height: a shorter strip leaves room for the options. */
+  @media (max-width: 800px) and (max-height: 500px) {
+    :global(.home-focused .home-card) { width: 68px; }
+    :global(.home-focused .home-card.selected) { width: 80px; }
   }
   @media (max-width: 600px) {
     .grid {

@@ -7,7 +7,9 @@ import {
   onGamesChanged,
   onGameStatus,
   onProgress,
+  onSavesSynced,
   type DownloadJob,
+  type SyncReport,
   type Game,
   type GameSetup,
   type GameStatus,
@@ -35,6 +37,13 @@ export const lib = $state({
   noticeAction: null as { for: string; label: string; run: () => void } | null,
   /** Android returned to the app; open this game's save controls on request. */
   savesGameToSync: null as string | null,
+  /** Games whose saves are not in sync (a conflict, an error, or a sync Romora could not run),
+   * by game id, with what went wrong. Their covers lose the blue channel until it is fixed. */
+  saveIssues: {} as Record<string, string>,
+  /** Games that just finished installing, for a moment: their cards pop into "ready". */
+  justReady: {} as Record<string, boolean>,
+  /** Play on a game whose latest save is not here: blue fills while it comes down, then it starts. */
+  pullingSave: {} as Record<string, number>,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -45,6 +54,7 @@ export const lib = $state({
   installs: {} as Record<string, Install>,
   /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
   setups: {} as Record<string, GameSetup>,
+  setupsLoading: false,
 });
 
 export type Install = {
@@ -56,7 +66,7 @@ export type Install = {
   /** 0..1 for the green step when it was not seen filling (the program was already installed,
    * or finished downloading while the game still was), so every install shows all three steps. */
   have: number;
-  /** 0..1 through the last step, setting the program up. */
+  /** 0..1 through the last (blue) step: bringing the player's latest save to this device. */
   setup: number;
   /** The way to play chosen for this game. */
   choice: string | null;
@@ -78,18 +88,21 @@ export type Stage = {
 };
 
 export function installStage(id: string): Stage | null {
+  const save = lib.pullingSave[id];
+  if (save !== undefined) return { step: 2, label: "Getting your save", red: 1, green: 1, blue: save, pct: save };
   const i = lib.installs[id];
   const rom = lib.progress[id];
   if (!i) return rom === undefined ? queuedApp(id) : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
   const red = i.romDone ? 1 : (rom ?? 0);
   if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
   const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
+  // Green covers getting the port or emulator and setting it up (setup is automatic).
+  if (i.problem) return { step: 1, label: "BIOS needed", red, green: i.have, blue: 0, pct: null, problem: true };
   if (i.appDone && i.have < 1)
-    return { step: 1, label: i.appName ? `${i.app ? "Got" : "Using"} ${i.appName}` : "Emulator ready", red, green: i.have, blue: 0, pct: null };
+    return { step: 1, label: i.appName ? `Setting up ${i.appName}` : "Setting up", red, green: i.have, blue: 0, pct: null };
   const green = i.appDone ? 1 : (app ?? 0);
   if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
-  if (i.problem) return { step: 2, label: "BIOS needed", red, green, blue: i.setup, pct: null, problem: true };
-  return { step: 2, label: "Setting up", red, green, blue: i.setup, pct: null };
+  return { step: 2, label: "Getting your save", red, green, blue: i.setup, pct: i.setup };
 }
 
 /**
@@ -113,43 +126,52 @@ export function cardJob(id: string): string {
   return s && lib.progress[`app:${s.option}`] !== undefined ? `app:${s.option}` : id;
 }
 
-/** Runs the last step once the game and its program are both here: gets BIOS files and writes
- * the emulator's settings. A missing BIOS stops it there and says what is needed. */
+/**
+ * Once the game and its program are both here: green finishes while Romora sets the program up
+ * (BIOS files, settings; a missing BIOS stops it there and says what is needed), then blue fills
+ * while the player's latest save comes down, so a full-colour cover means "ready, progress here".
+ */
 function advance(id: string) {
   const i = lib.installs[id];
   if (!i || !i.romDone || !i.appDone || i.started) return;
   i.started = true;
-  const start = performance.now();
-  const greenFor = i.have >= 1 ? 0 : 800;
-  let result: "pending" | "ok" | "stopped" = "pending";
-  let doneAt = 0;
+  let setupDone: "pending" | "ok" | "stopped" = "pending";
+  let saveDone = false;
+  let last = performance.now();
   const finish = () => {
     delete lib.installs[id];
     patch(id, { downloaded: true });
+    lib.justReady[id] = true;
+    setTimeout(() => delete lib.justReady[id], 1000);
   };
+  // Each step eases towards 90% while its work runs, then fills the rest once it is done.
+  const ease = (v: number, done: boolean, dt: number) =>
+    done ? Math.min(1, v + dt / 350 + 0.01) : v + (0.9 - v) * (1 - Math.exp(-dt / 700));
   const tick = (now: number) => {
     const cur = lib.installs[id];
     if (!cur || cur.problem) return;
-    const t = now - start;
-    cur.have = greenFor ? Math.min(1, t / greenFor) : 1;
-    if (t < greenFor) return void requestAnimationFrame(tick);
-    if (result === "pending") {
-      // Eases towards 90% while Romora works, so the fill keeps moving without overshooting.
-      cur.setup = 0.9 * (1 - Math.exp(-(t - greenFor) / 900));
+    const dt = Math.min(64, now - last);
+    last = now;
+    if (cur.have < 1 || setupDone !== "ok") {
+      if (cur.have < 1) cur.have = ease(cur.have, setupDone === "ok", dt);
     } else {
-      doneAt ||= now;
-      cur.setup = Math.min(1, cur.setup + (now - doneAt) / 6000 + 0.02);
+      cur.setup = ease(cur.setup, saveDone, dt);
       if (cur.setup >= 1) return void setTimeout(finish, 450);
     }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
   const g = lib.games.find((x) => x.id === id);
+  // Saves come from RomM when the player syncs there; with a local saves folder they are already here.
+  const pullSave = () => syncSave(id).finally(() => (saveDone = true));
   api
     .setupGame(id, i.choice)
     .then((missing) => {
-      if (!missing) return void (result = "ok");
-      result = "stopped";
+      if (!missing) {
+        setupDone = "ok";
+        return void pullSave();
+      }
+      setupDone = "stopped";
       const cur = lib.installs[id];
       if (cur) cur.problem = missing;
       // The game itself is here; the BIOS is all that is left.
@@ -158,7 +180,8 @@ function advance(id: string) {
     })
     .catch((e) => {
       // Setup runs again before every launch, so a failure here is not fatal.
-      result = "ok";
+      setupDone = "ok";
+      void pullSave();
       lib.notice = `${g?.name ?? "The game"} is downloaded, but setting it up failed: ${e}`;
     });
 }
@@ -188,7 +211,12 @@ export async function loadApps() {
 
 /** Re-reads each game's way to play, e.g. after one is picked. */
 export async function loadSetups() {
-  lib.setups = await api.gameSetups().catch(() => lib.setups);
+  lib.setupsLoading = true;
+  try {
+    lib.setups = await api.gameSetups().catch(() => lib.setups);
+  } finally {
+    lib.setupsLoading = false;
+  }
 }
 
 function patch(id: string, change: Partial<Game>) {
@@ -266,11 +294,39 @@ export async function prepareGame(g: Game, option: string | null, optionName: st
   }
 }
 
+/** Fills the cover's blue while the latest save comes down; resolves once it is full. A failed
+ * sync still lets the game start (the launcher syncs again and reports problems itself). */
+function pullSaveThenPlay(id: string): Promise<void> {
+  lib.pullingSave[id] = 0;
+  let done = false;
+  let last = performance.now();
+  void syncSave(id).finally(() => (done = true));
+  return new Promise((resolve) => {
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const v = lib.pullingSave[id] ?? 0;
+      const next = done ? Math.min(1, v + dt / 350 + 0.01) : v + (0.9 - v) * (1 - Math.exp(-dt / 700));
+      lib.pullingSave[id] = next;
+      if (next >= 1) {
+        setTimeout(() => {
+          delete lib.pullingSave[id];
+          resolve();
+        }, 300);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 export async function playGame(g: Game) {
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";
     return;
   }
+  if (lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined) await pullSaveThenPlay(g.id);
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
   patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
@@ -301,6 +357,7 @@ function onStatus(s: GameStatus) {
     lib.playing = null;
     lib.notice = `${name} returned to Romora. The external game may still be running; Romora cannot confirm that it closed or sync its saves.${s.message ? ` ${s.message}` : ""}`;
     lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
+    lib.saveIssues[s.id] = "Saves not synced after playing";
   } else if (s.stage === "running" && s.message) {
     lib.notice = s.message;
   }
@@ -348,9 +405,29 @@ export async function uninstallApp(id: string, name = "it") {
 
 let listening = false;
 
+/** Notes which games' saves are out of sync after a sync. `gameId` is the game that was synced,
+ * so a clean report clears its issue. */
+export function absorbSaveReport(r: SyncReport, gameId?: string) {
+  for (const c of r.conflicts) lib.saveIssues[c.game_id] = "Save conflict";
+  for (const p of r.not_downloaded ?? []) lib.saveIssues[p.game_id] = "Latest save not downloaded";
+  if (!gameId || r.conflicts.some((c) => c.game_id === gameId) || r.not_downloaded?.some((p) => p.game_id === gameId)) return;
+  if (r.errors.length) lib.saveIssues[gameId] = r.errors[0];
+  else delete lib.saveIssues[gameId];
+}
+
+/** Syncs one game's saves now and records the outcome. */
+export async function syncSave(id: string) {
+  try {
+    absorbSaveReport(await api.syncGameSaves(id), id);
+  } catch (e) {
+    lib.saveIssues[id] = String(e);
+  }
+}
+
 export function listen() {
   if (listening) return;
   listening = true;
+  onSavesSynced((r) => absorbSaveReport(r));
   loadDownloads();
   onDownloadsChanged(setJobs);
   onProgress((p) => {

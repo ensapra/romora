@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { api, openUrl, type GameAchievements } from "./api";
 
-  let { gameId }: { gameId: string } = $props();
+  let { gameId, compact = false }: { gameId: string; compact?: boolean } = $props();
 
   let ra = $state<GameAchievements | null>(null);
   let error = $state("");
@@ -27,8 +27,9 @@
   }
 </script>
 
-{#if error || ra?.status === "not_found" || progress}
-  <section class="ra" aria-label="Achievements">
+<!-- Only games that have achievements get this section. -->
+{#if progress && progress.total > 0}
+  <section class="ra" class:compact aria-label="Achievements">
     <h3 class="section-title">
       Achievements
       {#if progress?.award}<span class="award">{awards[progress.award] ?? progress.award}</span>{/if}
@@ -87,6 +88,15 @@
 {/if}
 
 <style>
+  .compact h3 { font-size: 0.9rem; }
+  .compact .card { padding: 10px; gap: 8px; }
+  .compact .summary { font-size: 0.8rem; flex-wrap: wrap; gap: 4px; }
+  .compact li { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
+  .compact li img { width: 28px; height: 28px; border-radius: 5px; }
+  .compact .list { max-height: 180px; }
+  .compact .links { gap: 8px; }
+  .compact .more { font-size: 0.78rem; }
+
   h3 {
     margin: 0 0 8px;
   }

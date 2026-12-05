@@ -16,7 +16,7 @@ const ENABLED = "romora-sync-enabled";
 const PASSPHRASE = "romora-sync-passphrase";
 const TIMES = "romora-prefs-times";
 const LAST = "romora-prefs-last";
-const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform"] as const;
+const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;
 type Encrypted = { salt: string; iv: string; data: string };
@@ -107,7 +107,7 @@ function stamped(): Stamped {
 function apply(remote: Synced) {
   for (const k of SYNCED_KEYS) {
     const v = remote[k];
-    if (v !== undefined && typeof v === typeof prefs[k]) (prefs as Record<string, unknown>)[k] = v;
+    if (v !== undefined && validSynced(k, v)) (prefs as Record<string, unknown>)[k] = v;
   }
   prefs.perRow = Math.min(10, Math.max(2, Math.round(Number(prefs.perRow) || 6)));
   applying = true;
@@ -115,6 +115,17 @@ function apply(remote: Synced) {
   applying = false;
   write(LAST, JSON.stringify(snapshot()));
   applyTheme();
+}
+
+function validSynced(k: (typeof SYNCED_KEYS)[number], v: unknown): boolean {
+  if (k === "perRow") return typeof v === "number" && Number.isFinite(v);
+  if (k === "showName" || k === "showPlatform") return typeof v === "boolean";
+  if (k === "theme") return v === "dark" || v === "light";
+  if (k === "buttonLayout") return ["auto", "xbox", "playstation", "switch"].includes(v as string);
+  if (k === "artShape") return ["tall", "square", "wide"].includes(v as string);
+  if (k === "homeArtShape") return v === "portrait" || v === "square";
+  if (k === "artFit") return ["crop", "frame", "adapt"].includes(v as string);
+  return v === "never" || v === "hover" || v === "always";
 }
 
 /** Per setting, the newer of this device and the gist. */
