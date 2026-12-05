@@ -69,6 +69,34 @@ impl<T> PerWindowMode<T> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtworkSource {
+    Local,
+    Romm,
+    Libretro,
+}
+
+pub fn default_artwork_order() -> Vec<ArtworkSource> {
+    vec![ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro]
+}
+
+pub fn valid_artwork_order(order: &[ArtworkSource]) -> bool {
+    order.len() == 3 && default_artwork_order().iter().all(|s| order.contains(s))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArtworkSettings {
+    pub order: Vec<ArtworkSource>,
+    pub online: bool,
+}
+
+impl Default for ArtworkSettings {
+    fn default() -> Self {
+        Self { order: default_artwork_order(), online: false }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -85,6 +113,17 @@ pub struct Settings {
     /// Desktop: fullscreen, borderless or windowed games.
     #[serde(default)]
     pub window_mode: WindowMode,
+    #[serde(default = "default_artwork_order")]
+    pub artwork_order: Vec<ArtworkSource>,
+}
+
+impl Settings {
+    pub fn artwork(&self) -> ArtworkSettings {
+        ArtworkSettings {
+            order: if valid_artwork_order(&self.artwork_order) { self.artwork_order.clone() } else { default_artwork_order() },
+            online: self.folder_artwork,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -104,5 +143,18 @@ mod tests {
     fn older_settings_files_open_fullscreen() {
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(s.window_mode, WindowMode::Fullscreen);
+    }
+
+    #[test]
+    fn artwork_migrates_old_settings_and_rejects_duplicates() {
+        let old: Settings = serde_json::from_str(r#"{"folder_artwork":true}"#).unwrap();
+        assert_eq!(old.artwork().order, default_artwork_order());
+        assert!(old.artwork().online);
+        assert!(!valid_artwork_order(&[ArtworkSource::Local; 3]));
+        assert!(!valid_artwork_order(&[]));
+        let mut settings = Settings::default();
+        settings.artwork_order = vec![ArtworkSource::Libretro, ArtworkSource::Local, ArtworkSource::Romm];
+        let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.artwork().order, settings.artwork_order);
     }
 }

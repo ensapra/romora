@@ -14,7 +14,7 @@ Asked for, not started yet.
 - [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
 - [x] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source (new ports, updates and quality tiers)
 - [ ] Load the catalog remotely, so new and updated ports and emulators reach players without an app update: publish a checksummed (or signed) catalog JSON from CI to a branch, like `scores.json` and `virustotal.json`; the app fetches and caches it and falls back to the copy built into the app (today the catalog is compiled in)
-- [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source
+- [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source (several RomM servers and folders at once is done; WebDAV, Google Drive and user-defined are not)
 - [ ] Android handhelds: the on-screen keyboard covers the text field being typed in (seen on the Welcome screen). Scroll the focused field above the keyboard, or resize the page for it
 - [ ] Android layout: keep the top bars stuck to the top, and hide the system notification bar while Romora is open (immersive mode)
 - [ ] Bug (Android): after the ROM downloads, the game stays red at 0% with no info (maybe the emulator is downloading). Show what is downloading or being set up, with progress, and find out why it sticks at 0%
@@ -71,7 +71,7 @@ Planned, not started.
 - [ ] Setting for how many downloads run at once
 - [ ] Download speed limit
 - [ ] RecompLauncher `recomplauncher.json` support
-- [ ] Android: pick the games and saves folders
+- [ ] Android: pick the saves folder (games folders now come from the system folder picker, needs a device check)
 - [ ] RetroAchievements hardcore mode setting and leaderboards
 - [ ] Disc games matched to RetroAchievements by hash, not only title
 - [ ] Report play time back to RomM
@@ -80,6 +80,12 @@ Planned, not started.
 ## Done
 
 - [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
+- [x] Several game sources at once (RomM servers and folders), added and removed in Welcome and Settings › Library
+- [x] Add ROMs: copy files or folders into Romora's own library, console detection, duplicates skipped or kept
+- [x] Android games folders through the system folder picker (needs a device check)
+- [x] Settings › Artwork: reorderable source list, online toggle, custom covers and refresh per game
+- [x] Settings in Working and Experimental groups, Saves under Experimental
+
 - [x] Android launcher icon uses the Romora logo (adaptive, with themed-icon monochrome layer)
 - [x] Welcome in steps: games (RomM or folder), saves, BIOS, emulators and ports folders
 - [x] RomM sign-in, address check, token refresh

@@ -34,6 +34,7 @@
   let el: HTMLElement;
   let cover = $state<string | null>(null);
   let confirmDelete = $state(false);
+  let coverRequest = 0;
 
   const downloading = $derived(stage !== null);
 
@@ -98,20 +99,37 @@
   onMount(() => {
     const info = () => onInfo(cover);
     el.addEventListener("romora-options", info);
-    return () => el.removeEventListener("romora-options", info);
+    const artworkChanged = () => loadCover(true);
+    window.addEventListener("romora-artwork-updated", artworkChanged);
+    window.addEventListener("romora-artwork-settings", artworkChanged);
+    return () => {
+      el.removeEventListener("romora-options", info);
+      window.removeEventListener("romora-artwork-updated", artworkChanged);
+      window.removeEventListener("romora-artwork-settings", artworkChanged);
+    };
   });
 
   onMount(() => {
+    loadCover();
+  });
+
+  async function loadCover(force = false) {
+    const request = ++coverRequest;
     cover = imageSrc(game.cover);
-    if (cover || !game.has_cover) return;
+    if (!force && (cover || !game.has_cover)) return;
+    if (force) {
+      const path = await api.gameCover(game.id).catch(() => null);
+      if (request === coverRequest) cover = imageSrc(path);
+      return;
+    }
     const io = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
       io.disconnect();
-      cover = imageSrc(await api.gameCover(game.id).catch(() => null));
+      const path = await api.gameCover(game.id).catch(() => null);
+      if (request === coverRequest) cover = imageSrc(path);
     }, { rootMargin: "300px" });
     io.observe(el);
-    return () => io.disconnect();
-  });
+  }
 
   function primary() {
     if (stage?.problem) onOpen(cover);

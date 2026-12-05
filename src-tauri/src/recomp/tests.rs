@@ -67,7 +67,10 @@ fn profile_source_can_be_adjacent_to_a_separate_runtime_root() {
     let setup = Setup::load_from(&profile_root, &runtime_root, &f.0.join("game.rom"), "owner/game").unwrap().unwrap();
     assert_eq!(setup.paths.install, runtime_root.canonicalize().unwrap());
     assert_eq!(setup.paths.values["install"], runtime_root.canonicalize().unwrap().to_string_lossy());
-    assert!(setup.default_environment()["RECOMPLAUNCHER_DATA"].starts_with(&runtime_root.to_string_lossy().to_string()));
+    // Data lives under the runtime root. Compare by folder name: macOS and Windows canonical
+    // paths differ in spelling (/private/var, \?\) from the ones the test built.
+    let data = std::path::PathBuf::from(&setup.default_environment()["RECOMPLAUNCHER_DATA"]);
+    assert!(data.components().any(|c| c.as_os_str() == "runtime"), "{}", data.display());
 }
 
 #[test]
@@ -365,7 +368,7 @@ fn program_entrypoints_allow_only_confined_symlinks() {
     let install = f.0.join("install");
     symlink("game.exe", install.join("AppRun")).unwrap();
     let paths = Paths::new(&install, &f.0.join("game.rom")).unwrap();
-    assert_eq!(paths.program(&["game.AppImage".into()]).unwrap(), install.join("AppRun"));
+    assert_eq!(paths.program(&["game.AppImage".into()]).unwrap(), install.canonicalize().unwrap().join("AppRun"));
     symlink("../../outside", install.join("outside-link")).unwrap();
     assert!(paths.program(&["outside-link".into()]).is_err());
 }

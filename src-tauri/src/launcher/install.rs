@@ -12,7 +12,7 @@ pub async fn ensure_rom(app: &AppHandle, game: &library::GameFile) -> Result<(),
     if game.downloaded {
         return Ok(());
     }
-    if !game.id.starts_with("romm:") {
+    if !game.id.starts_with("romm:") && !game.id.contains(":romm:") {
         return Err(format!("{} is missing from your games folder", game.path.display()));
     }
     let job = downloads::queue_game(app, &game.id)?;

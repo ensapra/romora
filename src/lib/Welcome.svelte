@@ -1,7 +1,8 @@
 <script lang="ts">
   import Logo from "./Logo.svelte";
   import FolderList from "./FolderList.svelte";
-  import { api, pickFolder, type FolderScan, type ServerInfo } from "./api";
+  import SourceManager from "./SourceManager.svelte";
+  import { api, pickLibraryFolder, type FolderScan, type ServerInfo } from "./api";
 
   import { onMount } from "svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
@@ -20,6 +21,7 @@
   /** What the RomM sign-in is for. */
   let purpose = $state<"games" | "saves" | "bios">("games");
   let gamesFrom = $state<"romm" | "folder" | null>(null);
+  // Saves of the first source can always sync: with its own RomM, or a sign-in just for saves.
   let savesTo = $state<"romm" | "folder">("romm");
   let savesSignedIn = $state(false);
   let biosFrom = $state<"romm" | "folder">("romm");
@@ -31,8 +33,9 @@
 
   let folder = $state<string | null>(null);
   let scan = $state<FolderScan | null>(null);
+  let sourceCount = $state(0);
 
-  const stages = $derived(["Games", "Saves", ...(canPickFolder ? ["BIOS", "Ports and emulators"] : [])]);
+  const stages = $derived(["Library", "Saves", ...(canPickFolder ? ["BIOS", "Ports and emulators"] : [])]);
   const stage = $derived(
     step === "saves" || (purpose === "saves" && step.startsWith("romm"))
       ? 1
@@ -113,9 +116,9 @@
 
   const chooseFolder = () =>
     run(async () => {
-      const picked = await pickFolder();
+      const picked = await pickLibraryFolder();
       if (!picked) return;
-      folder = picked;
+      folder = typeof picked === "string" ? picked : picked.label;
       scan = await api.setLocalFolder(picked);
       gamesFrom = "folder";
     });
@@ -152,6 +155,14 @@
     await api.setBiosSource(biosFrom);
     go("apps");
   }
+
+  function continueSources() {
+    gamesFrom = "romm";
+    void api.listSources().then((sources) => {
+      gamesFrom = sources.some((source) => source.kind === "romm") ? "romm" : "folder";
+      go("saves");
+    }).catch((e) => { error = String(e); });
+  }
 </script>
 
 <div class="welcome">
@@ -166,26 +177,11 @@
     <p class="stage">Step {stage + 1} of {stages.length} · {stages[stage]}</p>
 
     {#if step === "games"}
-      <h1>Where are your games?</h1>
-      <p class="muted">You can change this later in Settings.</p>
-      <div class="choices">
-        <button class="choice" onclick={() => startRomm("games")}>
-          <span class="icon">
-            <svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4zM4 11h16v3H4zM4 16h16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /></svg>
-          </span>
-          <span class="label">RomM server</span>
-          <span class="muted small">Browse your RomM library and download games when you want them.</span>
-        </button>
-        <button class="choice" onclick={() => go("local-folder")} disabled={!canPickFolder}>
-          <span class="icon">
-            <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-          </span>
-          <span class="label">Folder on this device</span>
-          <span class="muted small">
-            {canPickFolder ? "Use games you already have, laid out like a RomM library." : "Coming soon on this device."}
-          </span>
-        </button>
-      </div>
+      <h1>Add your game sources</h1>
+      <p class="muted">Add one or more RomM servers or local folders. You can add more later in Settings.</p>
+      <SourceManager allowFolder={canPickFolder} onCount={(count) => (sourceCount = count)} />
+      {#if error}<p class="error">{error}</p>{/if}
+      <div class="actions"><button class="btn primary" onclick={continueSources} disabled={!sourceCount}>Continue</button></div>
     {/if}
 
     {#if step === "romm-address"}
@@ -264,16 +260,15 @@
       <p class="muted">Saves are always kept in a folder on this device. RomM can keep a copy and sync it between devices.</p>
       <div class="choices">
         <button class="choice" class:on={savesTo === "romm"} aria-pressed={savesTo === "romm"} onclick={() => (savesTo = "romm")}>
-          <span class="label">Sync with RomM</span>
-          <span class="muted small">
-            {gamesFrom === "romm" ? "Uses the RomM server you just signed in to." : "Sign in to a RomM server next."} Syncs when a game closes.
-          </span>
-        </button>
+            <span class="label">Sync with RomM</span>
+            <span class="muted small">Your connected RomM keeps a copy and syncs when a game closes.</span>
+          </button>
         <button class="choice" class:on={savesTo === "folder"} aria-pressed={savesTo === "folder"} onclick={() => (savesTo = "folder")}>
           <span class="label">Only on this device</span>
           <span class="muted small">Nothing leaves this device. You can turn on sync later.</span>
         </button>
       </div>
+      {#if sourceCount > 1}<p class="muted small">Sync covers games from your first source. Games from the others keep their saves on this device.</p>{/if}
       <FolderList canPick={canPickFolder} places={["saves"]} ask={false} />
       {#if error}<p class="error">{error}</p>{/if}
       <div class="actions">
@@ -382,20 +377,6 @@
   .choice:focus-visible {
     border-color: var(--accent);
     outline: none;
-  }
-  .icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    display: grid;
-    place-items: center;
-    margin-bottom: 6px;
-  }
-  .icon svg {
-    width: 20px;
-    height: 20px;
-    fill: var(--accent);
   }
   .label {
     font-weight: 600;

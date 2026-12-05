@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Game, type Storage } from "../api";
   import GameGrid from "../GameGrid.svelte";
+  import ImportRoms from "../ImportRoms.svelte";
   import { lib, loadGames } from "../state.svelte";
 
   let {
@@ -39,6 +40,8 @@
     storage?.total && storage.free != null ? Math.max(0, storage.total - storage.free - storage.roms - storage.apps - storage.covers) : 0,
   );
 </script>
+
+<ImportRoms onImported={() => loadGames(true)} />
 
 {#if storage}
   <section class="storage" aria-label="Storage">

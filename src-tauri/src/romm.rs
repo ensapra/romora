@@ -27,6 +27,14 @@ pub fn http() -> Client {
     crate::http::client()
 }
 
+fn http_bounded() -> Client {
+    Client::builder()
+        .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .expect("bounded HTTP client builds")
+}
+
 /// `https://host/` from whatever the user typed: adds a scheme and drops a trailing `/api`.
 pub fn normalize_url(input: &str) -> Result<String, String> {
     let mut s = input.trim().trim_end_matches('/').to_string();
@@ -238,7 +246,11 @@ struct Page {
 }
 
 pub async fn get(auth: &RommAuth, path_and_query: &str) -> Result<Response, String> {
-    let r = http()
+    get_with_client(&http(), auth, path_and_query).await
+}
+
+async fn get_with_client(client: &Client, auth: &RommAuth, path_and_query: &str) -> Result<Response, String> {
+    let r = client
         .get(format!("{}{}", auth.url, path_and_query))
         .bearer_auth(&auth.access_token)
         .send()
@@ -251,6 +263,10 @@ pub async fn get(auth: &RommAuth, path_and_query: &str) -> Result<Response, Stri
     }
 }
 
+pub async fn get_bounded(auth: &RommAuth, path_and_query: &str) -> Result<Response, String> {
+    get_with_client(&http_bounded(), auth, path_and_query).await
+}
+
 /// Every game the account can see, all platforms.
 pub async fn list_roms(auth: &RommAuth) -> Result<Vec<Rom>, String> {
     const LIMIT: usize = 500;
@@ -260,13 +276,29 @@ pub async fn list_roms(auth: &RommAuth) -> Result<Vec<Rom>, String> {
             "/api/roms?limit={LIMIT}&offset={}&order_by=name&order_dir=asc&with_char_index=false",
             all.len()
         );
-        let page: Page = get(auth, &path).await?.json().await.map_err(|e| e.to_string())?;
+        let page: Page = get_bounded(auth, &path).await?.json().await.map_err(|e| e.to_string())?;
         let n = page.items.len();
         all.extend(page.items);
         let done = n < LIMIT || page.total.is_some_and(|t| all.len() as u64 >= t);
         if done {
             return Ok(all);
         }
+    }
+}
+
+/// A bounded authenticated health check for a configured server.
+pub async fn auth_probe(auth: &RommAuth) -> Result<(), String> {
+    let client = Client::builder()
+        .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let response = client.get(format!("{}/api/roms?limit=1&offset=0", auth.url))
+        .bearer_auth(&auth.access_token).send().await.map_err(|e| short_error(&e))?;
+    match response.status() {
+        s if s.is_success() => Ok(()),
+        StatusCode::UNAUTHORIZED => Err("Your RomM sign-in expired. Sign in again.".into()),
+        s => Err(format!("RomM answered {s} during connection check")),
     }
 }
 

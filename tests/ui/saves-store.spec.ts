@@ -16,7 +16,7 @@ test("Saves: lists saves and backups, Sync now reports back", async ({ library: 
 
 test("Saves: with “Ask me” a conflict waits for a choice and is settled", async ({ library: page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Library and saves" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Saves", exact: true }).click();
   const policy = page.getByRole("radiogroup", { name: "When a save changed on both sides" });
   await expect(policy.getByRole("radio", { name: "Newest" })).toHaveAttribute("aria-checked", "true");
   await policy.getByRole("radio", { name: "Ask me" }).click();

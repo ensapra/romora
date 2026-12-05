@@ -45,10 +45,14 @@
 
   async function change(f: Folder) {
     error = "";
-    const path = await pickFolder(`Choose a folder for ${labels[f.place].name.toLowerCase()}`);
-    if (!path || path === f.path) return;
-    if (ask && f.size > 0) pending = { place: f.place, path };
-    else apply(f.place, path, false);
+    try {
+      const path = await pickFolder(`Choose a folder for ${labels[f.place].name.toLowerCase()}`);
+      if (!path || path === f.path) return;
+      if (ask && f.size > 0) pending = { place: f.place, path };
+      else apply(f.place, path, false);
+    } catch (e) {
+      error = String(e);
+    }
   }
 
   function reset(f: Folder) {
