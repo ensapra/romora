@@ -224,14 +224,14 @@ impl RomSource for SafFolderSource {
         })
     }
 
-    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
+    async fn cover(&self, lib: &Library, id: &str, size: crate::sources::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
         let game = self.game(lib, id).await?;
         let custom = crate::sources::artwork::custom_cache_file(lib, id);
         if custom.is_file() { return Ok(Some(custom)); }
         for provider in lib.artwork_order(id) {
             let found = match provider {
                 ArtworkSource::Local => local_cover(lib, id, &self.uri, &game).await.ok().flatten(),
-                ArtworkSource::Romm => romm_cover(lib, id, &game).await.ok().flatten(),
+                ArtworkSource::Romm => romm_cover(lib, id, &game, size).await.ok().flatten(),
                 ArtworkSource::Libretro => {
                     let names = artwork_names(&game);
                     crate::sources::artwork::libretro_cover_named(lib, id, &game.platform, &names).await.ok().flatten()
@@ -307,9 +307,9 @@ async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) ->
     Ok(Some(target))
 }
 
-async fn romm_cover(lib: &Library, id: &str, game: &SafGame) -> Result<Option<PathBuf>, String> {
-    let target = crate::sources::artwork::cache_file(lib, id, ArtworkSource::Romm);
-    if target.is_file() { return Ok(Some(target)); }
+async fn romm_cover(lib: &Library, id: &str, game: &SafGame, size: crate::sources::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
+    let cached = crate::sources::artwork::cached_from(lib, id, ArtworkSource::Romm, size);
+    if cached.is_some() && (size == crate::sources::artwork::ArtSize::Small || !lib.settings().artwork().online) { return Ok(cached); }
     if !lib.settings().artwork().online { return Ok(None); }
     let entry = super::folder::Entry { id: game.id.clone(), path: PathBuf::new(), file_name: game.file_name.clone(), is_folder: game.is_folder, platform: game.platform.clone() };
     let mut exact = Vec::new();
@@ -327,16 +327,11 @@ async fn romm_cover(lib: &Library, id: &str, game: &SafGame) -> Result<Option<Pa
     }
     let (source_id, rom) = match exact.len() {
         1 => exact.remove(0),
-        n if n > 1 => return Ok(None),
+        n if n > 1 => return Ok(cached),
         _ if titled.len() == 1 => titled.remove(0),
-        _ => return Ok(None),
+        _ => return Ok(cached),
     };
-    let Some(path) = rom.path_cover_large.as_deref().or(rom.path_cover_small.as_deref()).filter(|path| !path.is_empty()) else { return Ok(None); };
-    let Ok(auth) = lib.romm_auth_for_source(&source_id).await else { return Ok(None); };
-    let Ok(response) = crate::romm::get_bounded(&auth, path).await else { return Ok(None); };
-    let Ok(bytes) = crate::sources::artwork::read_image_response(response).await else { return Ok(None); };
-    crate::sources::artwork::store(&target, &bytes).await?;
-    Ok(Some(target))
+    Ok(crate::sources::artwork::romm_cover(lib, id, &source_id, &rom, size).await.or(cached))
 }
 
 fn normalized(value: &str) -> String {

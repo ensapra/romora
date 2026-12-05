@@ -39,6 +39,31 @@ pub fn cache_file(lib: &Library, id: &str, source: ArtworkSource) -> PathBuf {
     lib.covers_dir().join(format!("{}.img", key(id, source)))
 }
 
+/// How big a view shows a cover. RomM keeps a small thumbnail and a large cover per game, so
+/// grid cards download only the thumbnail and the info panel the large one. Other providers
+/// offer one size, cached once for both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtSize {
+    #[default]
+    Small,
+    Large,
+}
+
+/// A provider's cache file for one size. Only RomM has a separate small file.
+pub fn sized_cache_file(lib: &Library, id: &str, source: ArtworkSource, size: ArtSize) -> PathBuf {
+    match (source, size) {
+        (ArtworkSource::Romm, ArtSize::Small) => lib.covers_dir().join(format!("{}-small.img", key(id, source))),
+        _ => cache_file(lib, id, source),
+    }
+}
+
+/// A provider's cached cover, the wanted size first, else the other size.
+pub fn cached_from(lib: &Library, id: &str, source: ArtworkSource, size: ArtSize) -> Option<PathBuf> {
+    let other = match size { ArtSize::Small => ArtSize::Large, ArtSize::Large => ArtSize::Small };
+    [size, other].into_iter().map(|s| sized_cache_file(lib, id, source, s)).find(|f| f.is_file())
+}
+
 pub fn custom_cache_file(lib: &Library, id: &str) -> PathBuf {
     lib.covers_dir().join(format!("{}.img", custom_key(id)))
 }
@@ -58,10 +83,7 @@ pub fn cached(lib: &Library, id: &str) -> Option<PathBuf> {
     // A player-picked cover always wins. Otherwise follow the current configured provider order.
     let custom = custom_cache_file(lib, id);
     let order = lib.settings().artwork().order;
-    select_cover(custom.is_file().then_some(custom), &order, |source| {
-        let file = cache_file(lib, id, source);
-        file.is_file().then_some(file)
-    })
+    select_cover(custom.is_file().then_some(custom), &order, |source| cached_from(lib, id, source, ArtSize::Small))
 }
 
 fn select_cover<T>(custom: Option<T>, order: &[ArtworkSource], mut cached: impl FnMut(ArtworkSource) -> Option<T>) -> Option<T> {
@@ -77,9 +99,32 @@ pub fn first_available_source(order: &[ArtworkSource], mut available: impl FnMut
 /// Custom artwork lives in a separate `custom` cache and is deliberately kept.
 pub fn clear_automatic_cache(lib: &Library, id: &str) {
     for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro] {
-        let _ = std::fs::remove_file(cache_file(lib, id, source));
+        for size in [ArtSize::Small, ArtSize::Large] {
+            let _ = std::fs::remove_file(sized_cache_file(lib, id, source, size));
+        }
         let _ = std::fs::remove_file(miss_file(lib, id, source));
     }
+}
+
+/// Empties Romora's artwork cache: every automatic cover and "nothing found" marker, so covers
+/// are fetched again with the current settings, plus cached port art. Player-picked covers
+/// (`custom-*`) stay, and only plain image/marker files inside Romora's own covers folder are
+/// touched, never the games folder, subfolders or links.
+/// Returns the bytes freed.
+pub fn clear_cache(dir: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+    let mut freed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let ours = matches!(path.extension().and_then(|e| e.to_str()), Some("img" | "none" | "part" | "source" | "png" | "jpg" | "jpeg" | "webp"));
+        if name.starts_with("custom-") || !ours { continue; }
+        let Ok(meta) = std::fs::symlink_metadata(&path) else { continue };
+        if meta.is_file() && std::fs::remove_file(&path).is_ok() {
+            freed += meta.len();
+        }
+    }
+    freed
 }
 
 /// Whether an automatic provider should be attempted after a prior miss.
@@ -271,6 +316,28 @@ pub async fn libretro_cover_named(lib: &Library, id: &str, platform: &str, names
     }
 }
 
+/// RomM's cover for game `id`, from `rom` on the RomM source `source_id`, at the wanted size.
+/// A small view reuses a large cover already cached; a large view falls back to the cached small
+/// one when the large one cannot be fetched (offline, or the server has only a thumbnail).
+pub async fn romm_cover(lib: &Library, id: &str, source_id: &str, rom: &crate::romm::Rom, size: ArtSize) -> Option<PathBuf> {
+    let target = sized_cache_file(lib, id, ArtworkSource::Romm, size);
+    if target.is_file() { return Some(target); }
+    let fallback = cached_from(lib, id, ArtworkSource::Romm, size);
+    if size == ArtSize::Small && fallback.is_some() { return fallback; }
+    if !lib.settings().artwork().online { return fallback; }
+    let some = |p: &Option<String>| p.clone().filter(|p| !p.is_empty());
+    let (small, large) = (some(&rom.path_cover_small), some(&rom.path_cover_large));
+    let path = match size { ArtSize::Small => small.or(large), ArtSize::Large => large.or(small) };
+    let Some(path) = path else { return fallback };
+    let fetched = async {
+        let auth = lib.romm_auth_for_source(source_id).await.ok()?;
+        let response = crate::romm::get_bounded(&auth, &path).await.ok()?;
+        let bytes = read_image_response(response).await.ok()?;
+        store(&target, &bytes).await.ok()
+    };
+    match fetched.await { Some(()) => Some(target), None => fallback }
+}
+
 /// Folder artwork for older callers: local art first, then libretro when enabled.
 pub async fn cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
     let order = lib.settings().artwork().order;
@@ -311,6 +378,21 @@ mod tests {
         assert_ne!(key("romm:library-a:42", ArtworkSource::Local), custom_key("romm:library-a:42"));
         assert_eq!(select_cover(Some("player"), &order, |_| Some("automatic")), Some("player"));
         assert_eq!(select_cover(None, &order, |source| (source == ArtworkSource::Local).then_some("local")), Some("local"));
+    }
+
+    #[test]
+    fn clearing_the_cache_keeps_custom_covers_and_other_files() {
+        let dir = std::env::temp_dir().join(format!("romora-art-clear-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        for f in ["romm-a.img", "romm-a-small.img", "libretro-b.none", "custom-c.img", "notes.txt", "sub/romm-d.img", "port-x-1234.png"] {
+            std::fs::write(dir.join(f), b"1234").unwrap();
+        }
+        assert_eq!(clear_cache(&dir), 16);
+        for gone in ["romm-a.img", "romm-a-small.img", "libretro-b.none", "port-x-1234.png"] { assert!(!dir.join(gone).exists(), "{gone}"); }
+        for kept in ["custom-c.img", "notes.txt", "sub/romm-d.img"] { assert!(dir.join(kept).exists(), "{kept}"); }
+        assert_eq!(clear_cache(&dir.join("missing")), 0);
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

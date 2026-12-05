@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api, imageSrc, type Game } from "./api";
+  import { onMount, untrack } from "svelte";
+  import { api, type Game } from "./api";
+  import { art, coverSrc } from "./artwork.svelte";
   import { prefs } from "./prefs.svelte";
   import type { Stage } from "./state.svelte";
 
@@ -35,6 +36,8 @@
   let cover = $state<string | null>(null);
   let confirmDelete = $state(false);
   let coverRequest = 0;
+  let coverWatch: IntersectionObserver | null = null;
+  let coverVersion = art.version;
 
   const downloading = $derived(stage !== null);
 
@@ -99,36 +102,36 @@
   onMount(() => {
     const info = () => onInfo(cover);
     el.addEventListener("romora-options", info);
-    const artworkChanged = () => loadCover(true);
-    window.addEventListener("romora-artwork-updated", artworkChanged);
-    window.addEventListener("romora-artwork-settings", artworkChanged);
+    loadCover();
     return () => {
       el.removeEventListener("romora-options", info);
-      window.removeEventListener("romora-artwork-updated", artworkChanged);
-      window.removeEventListener("romora-artwork-settings", artworkChanged);
+      coverWatch?.disconnect();
     };
   });
 
-  onMount(() => {
-    loadCover();
+  // Artwork settings or the cache changed: show the cover the current settings pick, live.
+  $effect(() => {
+    if (art.version === coverVersion) return;
+    coverVersion = art.version;
+    untrack(() => loadCover(true));
   });
 
-  async function loadCover(force = false) {
+  /**
+   * The cached cover at once; otherwise the small one is fetched once the card is near view.
+   * `recheck` asks again even with a cached cover, as new settings may prefer another source.
+   */
+  function loadCover(recheck = false) {
     const request = ++coverRequest;
-    cover = imageSrc(game.cover);
-    if (!force && (cover || !game.has_cover)) return;
-    if (force) {
-      const path = await api.gameCover(game.id).catch(() => null);
-      if (request === coverRequest) cover = imageSrc(path);
-      return;
-    }
-    const io = new IntersectionObserver(async ([entry]) => {
+    coverWatch?.disconnect();
+    cover = coverSrc(game.cover);
+    if (!game.has_cover || (cover && !recheck)) return;
+    coverWatch = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
-      io.disconnect();
-      const path = await api.gameCover(game.id).catch(() => null);
-      if (request === coverRequest) cover = imageSrc(path);
+      coverWatch?.disconnect();
+      const path = await api.gameCover(game.id, "small").catch(() => null);
+      if (request === coverRequest) cover = coverSrc(path) ?? cover;
     }, { rootMargin: "300px" });
-    io.observe(el);
+    coverWatch.observe(el);
   }
 
   function primary() {

@@ -149,6 +149,7 @@ pub fn run() {
             library::set_custom_artwork,
             library::clear_custom_artwork,
             library::refresh_artwork,
+            library::clear_artwork_cache,
             library::game_details,
             library::cached_game_details,
             library::folder_artwork,

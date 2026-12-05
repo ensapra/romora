@@ -240,6 +240,7 @@ export type ImportProgress = {
   bytesTotal?: number;
 };
 export type ArtworkSource = "local" | "romm" | "libretro";
+export type ArtSize = "small" | "large";
 export type ArtworkSettings = { order: ArtworkSource[]; online: boolean };
 export type ArtworkOption = { source: ArtworkSource | "custom"; label: string; path: string | null; selected: boolean };
 export type FolderScan = { platforms: number; games: number };
@@ -307,13 +308,16 @@ export const api = {
   setCustomArtwork: (id: string, sourcePath: string) => call<void>("set_custom_artwork", { id, sourcePath }),
   clearCustomArtwork: (id: string) => call<void>("clear_custom_artwork", { id }),
   refreshArtwork: (id: string) => call<void>("refresh_artwork", { id }),
+  /** Empties the artwork cache (player-picked covers stay) and returns the bytes freed. */
+  clearArtworkCache: () => call<number>("clear_artwork_cache"),
   rommProbe: (url: string) => call<ServerInfo>("romm_probe", { url }),
   rommLogin: (url: string, username: string, password: string) =>
     call<void>("romm_login", { url, username, password }),
   setLocalFolder: (path: string | AndroidTreeSelection) => call<FolderScan>("set_local_folder", { path }),
   resetSetup: () => call<void>("reset_setup"),
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
-  gameCover: (id: string) => call<string | null>("game_cover", { id }),
+  /** A game's cached cover. `small` for cards and lists, `large` for the info panel. */
+  gameCover: (id: string, size: ArtSize = "small") => call<string | null>("game_cover", { id, size }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
   cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
   listSaves: () => call<SaveEntry[]>("list_saves"),

@@ -78,7 +78,7 @@ async fn library_cover(lib: &Library, platform: &str, title: &str) -> Option<Pat
     let source = lib.source()?;
     match &game.cover {
         Some(c) => Some(PathBuf::from(c)),
-        None => source.cover(lib, &game.id).await.ok().flatten(),
+        None => source.cover(lib, &game.id, artwork::ArtSize::Large).await.ok().flatten(),
     }
 }
 

@@ -3,6 +3,7 @@
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
   import { api, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
+  import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
@@ -83,7 +84,7 @@
     artworkError = "";
     try {
       await api.setArtworkSettings(next);
-      window.dispatchEvent(new CustomEvent("romora-artwork-settings", { detail: next }));
+      void artworkChanged();
     } catch (error) {
       artwork = before;
       artworkError = String(error);
@@ -97,6 +98,26 @@
   }
   function toggleOnlineArtwork() {
     void saveArtwork({ ...artwork, online: !artwork.online });
+  }
+  let clearingArtwork = $state(false);
+  let artworkCacheNote = $state("");
+  async function clearArtworkCache() {
+    clearingArtwork = true;
+    artworkCacheNote = "";
+    try {
+      const freed = await api.clearArtworkCache();
+      artworkCacheNote = `Cleared ${formatBytes(freed)}. Covers download again as games come into view.`;
+      await artworkChanged();
+    } catch (error) {
+      artworkCacheNote = `Couldn't clear the artwork cache: ${error}`;
+    } finally {
+      clearingArtwork = false;
+    }
+  }
+  function formatBytes(n: number) {
+    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+    if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+    return `${Math.round(n / 1e3)} KB`;
   }
 
   async function setPolicy(id: ConflictPolicy) {
@@ -302,6 +323,11 @@
         <span class="knob" class:on={artwork.online}></span>
       </button>
       {#if artworkError}<p class="error">Couldn't save artwork settings: {artworkError}</p>{/if}
+      <div class="row cache-row">
+        <span>Artwork cache<span class="muted sub">Downloaded covers are fetched again with these settings. Covers you picked yourself stay.</span></span>
+        <button class="btn small-btn" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear artwork cache</button>
+      </div>
+      {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
     </section>
     {:else if page === "saves"}
     <section>
@@ -624,6 +650,9 @@
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .cache-row {
+    align-items: center;
   }
   .small-btn {
     padding: 6px 12px;
