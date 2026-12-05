@@ -497,13 +497,14 @@
   }
   .meta {
     position: absolute;
-    top: 2px;
-    left: 2px;
+    /* Flush with the card's outer corner, over the hover border. */
+    top: 0;
+    left: 0;
     z-index: 2;
     display: flex;
     align-items: center;
     gap: 0;
-    border-radius: calc(var(--radius) - 2px) 0 8px 0;
+    border-radius: var(--radius) 0 8px 0;
     overflow: hidden;
     opacity: 0;
     transition: opacity 0.15s;

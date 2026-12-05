@@ -157,9 +157,9 @@
     loadGithub(); // pulls synced settings when signed in
     api.storeItems().then((s) => (storeItems = s)).catch(() => {});
     return onAction((a) => {
-      // The Home detail panel opens on its primary action. Left from there hands focus to
-      // the selected cover rail; moving right from a cover still uses normal spatial focus.
-      if (a === "left" && railTab && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
+      // The Home detail panel opens on its primary action. Left (or Up, where the games run in a
+      // strip above the panel) from there hands focus to the selected cover rail; moving right from a cover still uses normal spatial focus.
+      if ((a === "left" || (a === "up" && matchMedia("(max-width: 800px)").matches)) && railTab && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
         document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(info.id)}"] [data-card]`)?.focus();
         return true;
       }
@@ -318,20 +318,18 @@
     max-width: 1320px;
     margin: 0 auto;
     padding: 8px 28px 40px;
+    /* Cards gliding between the grid and the options rail never make the page scroll sideways. */
+    overflow-x: clip;
   }
   .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: 0; margin-left: 0; margin-right: 0; }
   .home-focused .view { width: 100%; }
   .home-focused :global(.home-collection) { min-height: 60vh; }
   .home-focused :global(.home-grid .home-card) { transform-origin: left center; }
-  @media (max-width: 640px) {
-    .home-focused main { z-index: 12; min-height: 0; margin: 0; }
-    .home-focused :global(.home-collection) { max-height: calc(100vh - 120px); }
-    .home-focused :global(.home-grid) { grid-template-columns: var(--home-card-width); gap: 10px; width: var(--home-card-width); }
-  }
-  @media (min-width: 641px) and (max-width: 800px) {
-    .home-focused main { width: var(--home-card-width); }
-    .home-focused :global(.home-collection) { max-height: calc(100vh - 120px); }
-    .home-focused :global(.home-grid) { grid-template-columns: var(--home-card-width); gap: 10px; width: var(--home-card-width); }
+  /* Narrow screens: header steps aside, games become a strip on top, options fill the rest. */
+  @media (max-width: 800px) {
+    .shell.home-focused { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 0; }
+    .home-focused header { display: none; }
+    .home-focused main { flex: none; width: 100%; margin: 0; z-index: 12; }
   }
   header {
     display: grid;
@@ -541,12 +539,44 @@
       flex: 1;
       width: auto;
     }
-    .tab {
-      padding: 8px 10px;
+    /* Phones: the sections live in a bar along the bottom, in thumb reach; search, refresh
+       and settings stay on top. */
+    .shell {
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
     }
-    /* Keep all sections available while fitting five tabs on a phone. */
-    .tab .label {
+    .tabs {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25; /* above sticky bars in the page, below dialogs */
+      justify-content: space-around;
+      gap: 0;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--line);
+    }
+    .tabs .brand,
+    .tabs :global(.glyph) {
       display: none;
+    }
+    .tab {
+      flex: 1;
+      flex-direction: column;
+      gap: 3px;
+      padding: 7px 4px;
+      border-radius: 14px;
+      font-size: 0.68rem;
+    }
+    .tab .label {
+      display: block;
+    }
+    .tab .count {
+      position: absolute;
+      top: 2px;
+      left: calc(50% + 6px);
+      margin: 0;
     }
   }
 </style>

@@ -17,7 +17,7 @@ test("Home contains only installed games in latest-play order without a second l
 });
 
 test("focused collection stays side by side on a compact desktop and wide monitor", async ({ library: page }) => {
-  for (const viewport of [{ width: 660, height: 860 }, { width: 1920, height: 1080 }]) {
+  for (const viewport of [{ width: 900, height: 860 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(viewport);
     const opener = cardButton(page, "Pokémon Emerald").getByRole("button", { name: "Game info" });
     await opener.click();
@@ -34,7 +34,7 @@ test("focused collection stays side by side on a compact desktop and wide monito
   }
 });
 
-test("Home options open beside the selected game and restore its position and focus @phone", async ({ library: page }) => {
+test("Home options open below the strip of games and restore its position and focus @phone", async ({ library: page }) => {
   const selected = cardButton(page, "Pokémon Emerald");
   const opener = selected.getByRole("button", { name: "Game info" });
   await opener.focus();
@@ -46,11 +46,16 @@ test("Home options open beside the selected game and restore its position and fo
   await page.waitForTimeout(450); // allow the focus layout transition to settle before measuring.
   const card = await selected.boundingBox();
   const panel = await dialog.boundingBox();
-  const railXs = await homeCards(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
+  // Narrow screens: one strip of games on top, options below. Wider: a column beside the options.
+  const narrow = (page.viewportSize()?.width ?? 1280) <= 800;
+  const railEdges = await homeCards(page).evaluateAll((els, n) => els.map((el) => Math.round(n ? el.getBoundingClientRect().bottom : el.getBoundingClientRect().x)), narrow);
   expect(before && card && panel).toBeTruthy();
-  if (before && card) expect(card.width).toBeGreaterThan(before.width);
-  if (card && panel) expect(panel.x).toBeGreaterThan(card.x + card.width);
-  expect(new Set(railXs).size).toBe(1);
+  if (!narrow && before && card) expect(card.width).toBeGreaterThan(before.width);
+  if (card && panel) {
+    if (narrow) expect(panel.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
+    else expect(panel.x).toBeGreaterThan(card.x + card.width);
+  }
+  expect(new Set(railEdges).size).toBe(1);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await dialog.getByRole("button", { name: "Back to games" }).click();
   await expect(dialog).toBeHidden();
@@ -118,7 +123,8 @@ test("controller opens and closes Home options @phone", async ({ page }) => {
   await page.waitForTimeout(450); // Let the collection settle into its controller rail.
   await press(14); // Left exits the details panel into the game column.
   await expect(homeCards(page).first().locator("[data-card]")).toBeFocused();
-  await press(13); // Down selects the next game in the column.
+  // Down selects the next game in the column; on a phone the games run in a strip, so Right does.
+  await press((page.viewportSize()?.width ?? 1280) <= 800 ? 15 : 13);
   await expect(homeCards(page).nth(1).locator("[data-card]")).toBeFocused();
   await press(0); // A opens that game's details while the column stays visible.
   await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeVisible();

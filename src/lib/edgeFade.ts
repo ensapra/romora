@@ -8,6 +8,9 @@ export function edgeFade(node: HTMLElement) {
     const below = node.scrollTop + node.clientHeight < node.scrollHeight - 2;
     node.toggleAttribute("data-more-above", above);
     node.toggleAttribute("data-more-below", below);
+    // The same for a sideways strip (narrow screens).
+    node.toggleAttribute("data-more-left", node.scrollLeft > 2);
+    node.toggleAttribute("data-more-right", node.scrollLeft + node.clientWidth < node.scrollWidth - 2);
   };
   const ro = new ResizeObserver(update);
   ro.observe(node);

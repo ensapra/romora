@@ -298,27 +298,30 @@
     .art {
       max-width: 180px;
     }
+  }
+  /* Narrow screens (phones, landscape too): the games run in a strip along the top and the
+     options fill the rest of the screen below it. */
+  @media (max-width: 800px) {
     .panel.home-focus {
-      inset: var(--titlebar, 0px) 0 0 calc(26px + var(--home-card-width));
-      width: auto;
-      max-height: none;
-      height: auto;
-      padding: 14px;
-      gap: 12px;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "art" "body" "ways" "actions";
+      position: relative;
+      inset: auto;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      margin: 0 -28px;
+      padding: 16px 20px 24px;
+      gap: 14px;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -16px 48px rgba(0,0,0,.22);
+      animation: focus-up 0.32s cubic-bezier(.22,.75,.2,1);
     }
   }
-  @media (min-width: 641px) and (max-width: 800px) {
-    .panel.home-focus {
-      inset: var(--titlebar, 0px) 0 0 calc(40px + var(--home-card-width));
-      padding: 16px;
-      gap: 12px;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
-      grid-template-areas: "art" "body" "ways" "actions";
-    }
-    .panel.home-focus .art { max-width: 180px; }
+  @media (max-width: 600px) {
+    .panel.home-focus { margin: 0 -14px; padding: 14px 14px 20px; }
+  }
+  @keyframes focus-up {
+    from { opacity: 0; transform: translateY(20px); }
   }
   .panel, .panel.home-focus { display: flex; flex-direction: column; container-type: inline-size; overflow-x: hidden; }
   .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }

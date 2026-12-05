@@ -153,12 +153,32 @@
   /* Use the gap beside the rail for emphasis; the details panel keeps its geometry. */
   :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 20px); }
   :global(.home-focused .home-collection) { width: calc(100% + 22px); padding-right: 22px; box-sizing: border-box; }
+  /* Narrow screens: one sideways strip of games above the options, fading at the cut-off ends. */
   @media (max-width: 800px) {
-    :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 10px); }
-    :global(.home-focused .home-collection) { width: calc(100% + 12px); padding-right: 12px; }
+    :global(.home-focused .home-collection) {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      min-height: 0 !important;
+      max-height: none;
+      width: 100%;
+      padding: 4px 0 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent 100%);
+    }
+    :global(.home-focused .home-collection[data-more-left]) { --fade-left: 48px; }
+    :global(.home-focused .home-collection[data-more-right]) { --fade-right: 48px; }
+    :global(.home-focused) .group { display: contents; }
+    :global(.home-focused .home-grid) { display: flex; align-items: flex-end; gap: 10px; width: auto; margin: 0 !important; }
+    :global(.home-focused .home-card) { flex: none; width: 92px; }
+    :global(.home-focused .home-card.selected) { width: 108px; }
   }
-  @media (max-width: 640px) {
-    :global(.home-focused .home-grid) { grid-template-columns: var(--home-card-width); width: var(--home-card-width); }
+  /* Phones on their side have little height: a shorter strip leaves room for the options. */
+  @media (max-width: 800px) and (max-height: 500px) {
+    :global(.home-focused .home-card) { width: 68px; }
+    :global(.home-focused .home-card.selected) { width: 80px; }
   }
   @media (max-width: 600px) {
     .grid {
