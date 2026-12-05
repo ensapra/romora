@@ -7,7 +7,9 @@ import {
   onGamesChanged,
   onGameStatus,
   onProgress,
+  onSavesSynced,
   type DownloadJob,
+  type SyncReport,
   type Game,
   type GameSetup,
   type GameStatus,
@@ -35,6 +37,9 @@ export const lib = $state({
   noticeAction: null as { for: string; label: string; run: () => void } | null,
   /** Android returned to the app; open this game's save controls on request. */
   savesGameToSync: null as string | null,
+  /** Games whose saves are not in sync (a conflict, an error, or a sync Romora could not run),
+   * by game id, with what went wrong. Their covers lose the blue channel until it is fixed. */
+  saveIssues: {} as Record<string, string>,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -150,7 +155,7 @@ function advance(id: string) {
   requestAnimationFrame(tick);
   const g = lib.games.find((x) => x.id === id);
   // Saves come from RomM when the player syncs there; with a local saves folder they are already here.
-  const pullSave = () => api.syncGameSaves(id).catch(() => null).finally(() => (saveDone = true));
+  const pullSave = () => syncSave(id).finally(() => (saveDone = true));
   api
     .setupGame(id, i.choice)
     .then((missing) => {
@@ -316,6 +321,7 @@ function onStatus(s: GameStatus) {
     lib.playing = null;
     lib.notice = `${name} returned to Romora. The external game may still be running; Romora cannot confirm that it closed or sync its saves.${s.message ? ` ${s.message}` : ""}`;
     lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
+    lib.saveIssues[s.id] = "Saves not synced after playing";
   } else if (s.stage === "running" && s.message) {
     lib.notice = s.message;
   }
@@ -363,9 +369,28 @@ export async function uninstallApp(id: string, name = "it") {
 
 let listening = false;
 
+/** Notes which games' saves are out of sync after a sync. `gameId` is the game that was synced,
+ * so a clean report clears its issue. */
+export function absorbSaveReport(r: SyncReport, gameId?: string) {
+  for (const c of r.conflicts) lib.saveIssues[c.game_id] = "Save conflict";
+  if (!gameId || r.conflicts.some((c) => c.game_id === gameId)) return;
+  if (r.errors.length) lib.saveIssues[gameId] = r.errors[0];
+  else delete lib.saveIssues[gameId];
+}
+
+/** Syncs one game's saves now and records the outcome. */
+export async function syncSave(id: string) {
+  try {
+    absorbSaveReport(await api.syncGameSaves(id), id);
+  } catch (e) {
+    lib.saveIssues[id] = String(e);
+  }
+}
+
 export function listen() {
   if (listening) return;
   listening = true;
+  onSavesSynced((r) => absorbSaveReport(r));
   loadDownloads();
   onDownloadsChanged(setJobs);
   onProgress((p) => {

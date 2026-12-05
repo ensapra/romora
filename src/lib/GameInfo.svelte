@@ -8,7 +8,7 @@
   import { onMount, untrack } from "svelte";
   import { api, type Details, type Game, type PlayOption } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
-  import { installStage, lib, loadSetups, prepareGame } from "./state.svelte";
+  import { installStage, lib, loadSetups, prepareGame, syncSave } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -179,18 +179,29 @@
       </div>
     </header>
 
-    {#if missingWay}
-      <!-- What's here, what's missing, and one button for each fix. -->
-      <div class="missing-way" role="group" aria-label="Missing a way to play">
-        <span class="have"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>Game</span>
-        <span class="need"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>Emulator or port</span>
+    {#if game.downloaded && !downloading && !stage}
+      {@const saveIssue = lib.saveIssues[game.id]}
+      <!-- What's here and what isn't; each gap has its one button to fix it. -->
+      <div class="status-row" class:bad={missingWay || !!saveIssue} role="group" aria-label="Ready to play">
+        <span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>Game</span>
+        {#if missingWay}
+          <span class="no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>{toInstall?.name ?? "Emulator or port"}</span>
+        {:else}
+          <span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>{toInstall?.name ?? "Way to play"}</span>
+        {/if}
+        {#if saveIssue}
+          <span class="no" title={saveIssue}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>Save</span>
+        {:else}
+          <span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>Save synced</span>
+        {/if}
         <div class="fixes">
-          {#if toInstall}
+          {#if missingWay && toInstall}
             <button class="btn primary" onclick={() => installWay(toInstall)}>Install {toInstall.name}</button>
           {/if}
-          {#each options.filter((o) => o.id !== toInstall?.id).slice(0, 2) as o (o.id)}
-            <button class="btn" onclick={() => installWay(o)}>Use {o.name}</button>
-          {/each}
+          {#if saveIssue}
+            <button class="btn" onclick={() => syncSave(game.id)}>Sync save</button>
+            <button class="btn ghost" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
+          {/if}
         </div>
       </div>
     {/if}
@@ -377,12 +388,13 @@
   .s0 i { background: #ff5a5a; }
   .s1 i { background: #3ddc84; }
   .s2 i { background: #4d8dff; }
-  .missing-way { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
-  .missing-way > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(0,0,0,.25); }
-  .missing-way svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .missing-way .have { color: var(--accent); }
-  .missing-way .need { color: #ff7b86; }
-  .missing-way .fixes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+  .status-row.bad { background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
+  .status-row > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(0,0,0,.25); }
+  .status-row svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .status-row .ok { color: var(--accent); }
+  .status-row .no { color: #ff7b86; }
+  .status-row .fixes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
   .about { display: flex; flex-direction: column; gap: 10px; }
   .about .section-title, .game-activity .section-title { margin: 0; }
   .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }

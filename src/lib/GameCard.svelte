@@ -3,7 +3,7 @@
   import { api, type Game } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
   import { prefs, type RevealMode } from "./prefs.svelte";
-  import type { Stage } from "./state.svelte";
+  import { lib, type Stage } from "./state.svelte";
 
   let {
     game,
@@ -207,7 +207,7 @@
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
     {:else}
-      <span class="cover" class:only-red={setupMissing}>{@render picture()}</span>
+      <span class="cover" class:only-red={setupMissing} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>
     {/if}
 
     {#if downloading || hideActions}
@@ -293,6 +293,7 @@
   /* "Keep layout": the whole art inside the usual card, with bars where it doesn't reach. */
   .fit-frame img { object-fit: contain; background: #07080b; }
   .cover.only-red { filter: url(#romora-only-r); background: #000; }
+  .cover.no-blue { filter: url(#romora-no-b); background: #000; }
   img {
     width: 100%;
     height: 100%;
