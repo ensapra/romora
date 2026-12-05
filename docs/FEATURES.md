@@ -99,7 +99,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Own catalog (TOML): ports (recomps, decomp ports, runtimes) and emulators | ✅ | unit (validation), daily catalog check | 30 emulators, 68 ports, each with `method` and `requires` |
+| Own catalog (TOML): ports (recomps, decomp ports, runtimes) and emulators | ✅ | unit (validation), daily catalog check | 30 emulators, 88 ports (sorted into one folder per console, RomM slugs), each with `method` and `requires` |
 | Port discovery: drafts new ports from RecompHaven, the Recompiled games list and GitHub topics into a pull request, and updates existing ports (missing builds, descriptions, RecompHaven tier). Runs when RecompHaven's RSS feeds change (checked every 3 hours), weekly at the latest | ✅ | dry run on pull requests | Turned-down ports go in `catalog/discovery-ignore.txt`; at most 20 new drafts per pull request |
 | RecompHaven quality tier ranks unvoted ways to play and shows in Ways to play | ✅ | unit (options ranking) | |
 | Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |

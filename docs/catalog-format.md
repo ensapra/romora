@@ -5,10 +5,23 @@ One file describes one port or one emulator. A port is any native version of a c
 game: a static recompilation (N64Recomp, XenonRecomp, …), a port built from a decompilation
 (Ship of Harkinian, sm64coopdx, …) or the game's own code on a runtime written for it. Adding a new one is a single pull request.
 
-- Ports go in `catalog/ports/<id>.toml`
+- Ports go in `catalog/ports/<console>/<id>.toml`
 - Emulators go in `catalog/emulators/<id>.toml`
 
-The file name (without `.toml`) must match `id`.
+The file name (without `.toml`) must match `id`. `<console>` is the RomM platform slug of the
+port's first `[[games]]` entry, the same folder names RomM uses for ROMs (`n64`, `ngc`, `ps2`,
+`xbox360`, `switch`, …), not the PC build's platform. A port that covers games on several consoles
+goes in its first game's folder. The app, the catalog check and port discovery all read the
+subfolders, and `npm run test:contract` fails when a port is in the wrong folder.
+
+```text
+catalog/ports/
+  n64/
+    zelda64recomp.toml
+    banjorecomp.toml
+  xbox360/
+    unleashedrecomp.toml
+```
 
 ## Common fields
 
@@ -227,7 +240,7 @@ to set it up.
 
 ## Example
 
-See [`catalog/ports/zelda64recomp.toml`](../catalog/ports/zelda64recomp.toml) and
+See [`catalog/ports/n64/zelda64recomp.toml`](../catalog/ports/n64/zelda64recomp.toml) and
 [`catalog/emulators/rpcs3.toml`](../catalog/emulators/rpcs3.toml) (one repo per platform).
 
 ### `[setup.achievements]`: RetroAchievements sign-in (optional)
