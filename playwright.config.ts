@@ -11,6 +11,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://localhost:4173",
+    launchOptions: { executablePath: process.env.ROMORA_TEST_CHROMIUM },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

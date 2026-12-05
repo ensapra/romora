@@ -9,8 +9,9 @@
     type SaveEntry,
     type SyncReport,
   } from "../api";
+  import { lib } from "../state.svelte";
 
-  let { query, source }: { query: string; source: "romm" | "local" } = $props();
+  let { query, source, targetGameId = null }: { query: string; source: "romm" | "local"; targetGameId?: string | null } = $props();
 
   let saves = $state<SaveEntry[]>([]);
   let backups = $state<SaveBackup[]>([]);
@@ -69,11 +70,13 @@
     syncing = true;
     notice = "";
     try {
-      await api.syncAllSaves();
+      if (targetGameId) await api.syncGameSaves(targetGameId);
+      else await api.syncAllSaves();
     } catch (e) {
       notice = String(e);
     } finally {
       syncing = false;
+      if (targetGameId && lib.savesGameToSync === targetGameId) lib.savesGameToSync = null;
     }
   }
 
@@ -149,7 +152,7 @@
 {:else}
   <div class="bar">
     <span class="muted">{notice}</span>
-    <button class="btn" onclick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : "Sync now"}</button>
+    <button class="btn" onclick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : targetGameId ? "Sync this game" : "Sync now"}</button>
   </div>
 
   {#if conflicts.length}

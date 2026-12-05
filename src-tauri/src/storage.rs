@@ -21,13 +21,23 @@ pub enum Place {
 }
 
 impl Place {
-    /// The locations a player can choose on this platform. Phones get games and saves only.
-    pub fn available() -> &'static [Place] {
-        if cfg!(desktop) {
-            &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios]
-        } else {
-            &[Place::Roms, Place::Saves]
+    /// Locations that can be listed in the UI. This is intentionally separate from whether the
+    /// platform permits relocating them: Android still has useful default games and saves paths.
+    pub fn listable() -> &'static [Place] {
+        let platform = crate::platform::current();
+        match platform.os {
+            crate::platform::HostOs::Windows | crate::platform::HostOs::Linux | crate::platform::HostOs::Macos => {
+                &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios]
+            }
+            crate::platform::HostOs::Android | crate::platform::HostOs::Ios => &[Place::Roms, Place::Saves],
+            crate::platform::HostOs::Unknown => &[],
         }
+    }
+
+    /// Locations the player may move on this platform.
+    pub fn available() -> &'static [Place] {
+        if !crate::platform::current().capabilities.storage_folder_selection { return &[]; }
+        Self::listable()
     }
 
     pub fn default_name(self) -> &'static str {
@@ -207,7 +217,7 @@ pub struct Folder {
 }
 
 fn folders(lib: &Library) -> Vec<(Place, PathBuf, PathBuf)> {
-    Place::available().iter().map(|&p| (p, lib.folder(p), lib.default_folder(p))).collect()
+    Place::listable().iter().map(|&p| (p, lib.folder(p), lib.default_folder(p))).collect()
 }
 
 async fn describe(list: Vec<(Place, PathBuf, PathBuf)>) -> Result<Vec<Folder>, String> {

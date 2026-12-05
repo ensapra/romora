@@ -38,6 +38,9 @@ drops you back where you left off.
 
 ## Features
 
+See [the platform acceptance matrix](docs/PLATFORM-ACCEPTANCE.md) for the cross-platform
+capability contract and the distinction between automated evidence and real-device checks.
+
 - **One search** across your games, ports and emulators.
 - **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
   BIOS, applies sensible settings and launches the game. Ports that ship a

@@ -38,7 +38,7 @@ pub fn setup_state(lib: State<'_, Library>) -> SetupState {
     let (source, romm_url, username, local_path) = match &cfg.source {
         Some(LibrarySource::Romm(a)) => (Some("romm"), Some(a.url.clone()), Some(a.username.clone()), None),
         Some(LibrarySource::Local { path }) => (Some("local"), None, None, Some(path.to_string_lossy().into_owned())),
-        Some(LibrarySource::SafFolder { uri, .. }) => (Some("local"), None, None, Some(saf_tree_location(uri))),
+        Some(LibrarySource::SafFolder { uri, .. }) => (Some("local"), None, None, Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone()))),
         None => (None, None, None, None),
     };
     let saves_sync_supported = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
@@ -53,7 +53,7 @@ pub fn setup_state(lib: State<'_, Library>) -> SetupState {
         download_dir,
         save_target: cfg.save_target,
         saves_romm_url: cfg.romm.as_ref().map(|a| a.url.clone()),
-        can_pick_folder: true,
+        can_pick_folder: crate::platform::current().capabilities.library_folder_selection,
     }
 }
 
@@ -178,16 +178,24 @@ pub struct FolderScan {
 }
 
 #[tauri::command]
-pub fn set_local_folder(lib: State<'_, Library>, path: String) -> Result<FolderScan, String> {
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err(format!("{path} is not a folder"));
+pub async fn set_local_folder(lib: State<'_, Library>, path: serde_json::Value) -> Result<FolderScan, String> {
+    match crate::platform::storage::Selection::parse(&path)? {
+        crate::platform::storage::Selection::Local(folder) => {
+            let root = folder.into_path();
+            if !root.is_dir() { return Err(format!("{} is not a folder", root.display())); }
+            let games = crate::sources::folder::scan(&root);
+            let platforms = games.iter().map(|g| &g.platform).collect::<std::collections::HashSet<_>>().len();
+            lib.update_config(|c| c.source = Some(LibrarySource::Local { path: root }))?;
+            Ok(FolderScan { platforms, games: games.len() })
+        }
+        crate::platform::storage::Selection::SafTree { uri, label } => {
+            let games = crate::sources::saf::scan_tree(&lib.app_handle, uri.as_str(), AppConfig::PRIMARY).await?;
+            let platforms = games.iter().map(|game| &game.platform).collect::<std::collections::HashSet<_>>().len();
+            let count = games.len();
+            lib.update_config(|c| c.source = Some(LibrarySource::SafFolder { uri: uri.as_str().to_string(), label }))?;
+            Ok(FolderScan { platforms, games: count })
+        }
     }
-    let games = crate::sources::folder::scan(&root);
-    let platforms = games.iter().map(|g| &g.platform).collect::<std::collections::HashSet<_>>().len();
-    let scan = FolderScan { platforms, games: games.len() };
-    lib.update_config(|c| c.source = Some(LibrarySource::Local { path: root }))?;
-    Ok(scan)
 }
 
 #[tauri::command]
@@ -231,34 +239,6 @@ pub fn set_window_mode(lib: State<'_, Library>, mode: crate::settings::WindowMod
 // ---------- Sources ----------
 
 /// A readable place for an Android folder: `Internal storage / Roms / SNES`.
-fn saf_tree_location(uri: &str) -> String {
-    fn decode(value: &str) -> String {
-        let bytes = value.as_bytes();
-        let mut out = Vec::with_capacity(bytes.len());
-        let mut index = 0;
-        while index < bytes.len() {
-            if bytes[index] == b'%' && index + 2 < bytes.len() {
-                if let Some(byte) = std::str::from_utf8(&bytes[index + 1..index + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                    out.push(byte);
-                    index += 3;
-                    continue;
-                }
-            }
-            out.push(bytes[index]);
-            index += 1;
-        }
-        String::from_utf8_lossy(&out).into_owned()
-    }
-    let Some(encoded_id) = uri.split("/tree/").nth(1).and_then(|part| part.split('/').next()) else {
-        return uri.to_string();
-    };
-    let document_id = decode(encoded_id);
-    let (volume, path) = document_id.split_once(':').unwrap_or(("storage", &document_id));
-    let volume_name = if volume.eq_ignore_ascii_case("primary") { "Internal storage".to_string() } else { format!("SD card {volume}") };
-    let path = path.trim_matches('/').replace('/', " / ");
-    if path.is_empty() { volume_name } else { format!("{volume_name} / {path}") }
-}
-
 /// One source as Settings and Welcome list it. Sign-in tokens are never included.
 #[derive(Serialize)]
 pub struct SourceInfo {
@@ -282,7 +262,7 @@ fn source_info(source: &SourceConfig, connected: bool, error: Option<String>) ->
     let (kind, path, url) = match &source.source {
         LibrarySource::Local { path } => ("folder", Some(path.to_string_lossy().into_owned()), None),
         LibrarySource::Romm(auth) => ("romm", None, Some(auth.url.clone())),
-        LibrarySource::SafFolder { uri, .. } => ("folder", Some(saf_tree_location(uri)), None),
+        LibrarySource::SafFolder { uri, .. } => ("folder", Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone())), None),
     };
     SourceInfo { id: source.id.clone(), name: source.name.clone(), kind, path, url, connected, error }
 }
@@ -299,19 +279,18 @@ pub async fn list_sources(lib: State<'_, Library>) -> Result<Vec<SourceInfo>, St
     let mut result = Vec::new();
     for source in sources {
         let (connected, error) = match &source.source {
-            LibrarySource::Local { path } => (path.is_dir(), (!path.is_dir()).then(|| format!("Folder not found: {}", path.display()))),
-            LibrarySource::SafFolder { uri, .. } => {
-                #[cfg(target_os = "android")]
-                {
-                    match crate::android_storage::tree_status(&lib.app_handle, uri).await {
-                        Ok(status) => (status.available, status.message),
-                        Err(e) => (false, Some(e)),
-                    }
+            LibrarySource::Local { path } => {
+                let folder = crate::platform::storage::LocalFolder::parse(path.clone())
+                    .map_err(|e| e.to_string());
+                match folder {
+                    Ok(folder) => { let status = crate::platform::storage::local_status(&folder); (status.available, status.message) },
+                    Err(error) => (false, Some(error)),
                 }
-                #[cfg(not(target_os = "android"))]
-                {
-                    let _ = uri;
-                    (false, Some("Android folders can only be opened on Android".to_string()))
+            },
+            LibrarySource::SafFolder { uri, .. } => {
+                match crate::platform::storage::SafUri::parse(uri.clone()) {
+                    Ok(uri) => match crate::platform::storage::tree_status(&lib.app_handle, &uri).await { Ok(s) => (s.available, s.message), Err(e) => (false, Some(e)) },
+                    Err(e) => (false, Some(e)),
                 }
             }
             LibrarySource::Romm(_) => match lib.romm_auth_for_source(&source.id).await {
@@ -404,25 +383,19 @@ pub async fn add_source(
     match type_id.as_str() {
         "folder" => {
             let selection = values.get("path").ok_or("Choose a folder")?;
-            if let Some(path) = selection.as_str() {
-                return add_folder_source(lib, path.to_string(), name);
-            }
-            if selection.get("kind").and_then(serde_json::Value::as_str) == Some("saf-tree") {
-                #[cfg(target_os = "android")]
-                {
-                    let uri = selection.get("uri").and_then(serde_json::Value::as_str).ok_or("Folder access is missing")?;
-                    let label = selection.get("label").and_then(serde_json::Value::as_str).unwrap_or("Games folder").to_string();
-                    let status = crate::android_storage::tree_status(&lib.app_handle, uri).await?;
+            match crate::platform::storage::Selection::parse(selection)? {
+                crate::platform::storage::Selection::Local(folder) => {
+                    add_folder_source(lib, folder.path().to_string_lossy().into_owned(), name)
+                }
+                crate::platform::storage::Selection::SafTree { uri, label } => {
+                    let status = crate::platform::storage::tree_status(&lib.app_handle, &uri).await?;
                     if !status.available {
                         return Err(status.message.unwrap_or_else(|| "The selected storage folder is unavailable".into()));
                     }
-                    let source = LibrarySource::SafFolder { uri: uri.to_string(), label: label.clone() };
-                    return add_source_config(&lib, source, source_name(name, label));
+                    let source = LibrarySource::SafFolder { uri: uri.as_str().to_string(), label: label.clone() };
+                    add_source_config(&lib, source, source_name(name, label))
                 }
-                #[cfg(not(target_os = "android"))]
-                return Err("Android folder selections only work on Android".into());
             }
-            Err("Choose a valid folder".into())
         }
         "romm" => add_romm_source(lib, name, text("url"), text("username"), text("password")).await,
         _ => Err(format!("Source type {type_id} has no add handler")),
@@ -447,9 +420,10 @@ mod source_tests {
 
     #[test]
     fn android_folders_show_a_readable_place() {
-        assert_eq!(saf_tree_location("content://provider/tree/primary%3ARoms%2FSNES"), "Internal storage / Roms / SNES");
-        assert_eq!(saf_tree_location("content://provider/tree/ABCD-1234%3ARoms"), "SD card ABCD-1234 / Roms");
-        assert_eq!(saf_tree_location("content://provider/other"), "content://provider/other");
+        let display = |uri: &str| crate::platform::storage::display_tree(&crate::platform::storage::SafUri::parse(uri).unwrap());
+        assert_eq!(display("content://provider/tree/primary%3ARoms%2FSNES"), "Internal storage / Roms / SNES");
+        assert_eq!(display("content://provider/tree/ABCD-1234%3ARoms"), "SD card ABCD-1234 / Roms");
+        assert_eq!(display("content://provider/other"), "content://provider/other");
     }
 
     #[test]
