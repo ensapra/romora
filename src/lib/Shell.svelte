@@ -230,32 +230,10 @@
         <svg viewBox="0 0 24 24" class:spin={lib.loading}><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
       </button>
       <button class="btn ghost square" onclick={onOpenSettings} title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
       </button>
     </div>
   </header>
-
-  {#if lib.notice}
-    <div class="notice">
-      <span>{lib.notice}</span>
-      {#if lib.noticeAction?.for === lib.notice}
-        <button class="btn ghost" onclick={() => lib.noticeAction?.run()}>{lib.noticeAction?.label}</button>
-      {/if}
-      <button class="btn ghost" onclick={() => ((lib.notice = ""), (lib.noticeAction = null))}>Dismiss</button>
-    </div>
-  {/if}
-
-  {#if lib.playing}
-    {@const g = lib.games.find((x) => x.id === lib.playing?.id)}
-    <div class="playing" role="status">
-      <span class="pulse" aria-hidden="true"></span>
-      <span>
-        {#if lib.playing.stage === "preparing"}Getting {g?.name ?? "the game"} ready{lib.playing.with ? ` with ${lib.playing.with}` : ""}…
-        {:else if lib.playing.stage === "syncing"}Syncing saves for {g?.name ?? "the game"}…
-        {:else}Playing {g?.name ?? "a game"}{lib.playing.with ? ` with ${lib.playing.with}` : ""}. Saves sync when it closes.{/if}
-      </span>
-    </div>
-  {/if}
 
   <main class:padded={pad.active}>
     {#key tab}
@@ -349,12 +327,12 @@
     margin: 0 auto;
     padding: 8px 28px 40px;
   }
-  .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: calc(100vh - 150px); margin-left: 0; margin-right: 0; }
+  .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: 0; margin-left: 0; margin-right: 0; }
   .home-focused .view { width: 100%; }
   .home-focused :global(.home-collection) { min-height: 60vh; }
   .home-focused :global(.home-grid .home-card) { transform-origin: left center; }
   @media (max-width: 640px) {
-    .home-focused main { z-index: 12; min-height: calc(100vh - 110px); margin: 0; }
+    .home-focused main { z-index: 12; min-height: 0; margin: 0; }
     .home-focused :global(.home-collection) { max-height: calc(100vh - 120px); }
     .home-focused :global(.home-grid) { grid-template-columns: var(--home-card-width); gap: 10px; width: var(--home-card-width); }
   }
@@ -534,41 +512,6 @@
   @keyframes spin {
     to {
       transform: rotate(360deg);
-    }
-  }
-  .notice {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    background: var(--surface);
-    border-left: 3px solid var(--danger);
-    border-radius: 10px;
-    padding: 8px 8px 8px 14px;
-    margin-bottom: 18px;
-    font-size: 0.9rem;
-  }
-  .playing {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--surface);
-    border-left: 3px solid var(--accent);
-    border-radius: 10px;
-    padding: 10px 14px;
-    margin-bottom: 18px;
-    font-size: 0.9rem;
-  }
-  .pulse {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: beat 1.2s ease-in-out infinite;
-  }
-  @keyframes beat {
-    50% {
-      transform: scale(0.5);
     }
   }
   .padded {

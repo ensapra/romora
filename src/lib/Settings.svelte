@@ -5,7 +5,7 @@
   import { api, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme, type HomeArtShape } from "./prefs.svelte";
+  import { prefs, savePrefs, type ButtonLayout, type Theme, type HomeArtShape } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
   import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
@@ -28,11 +28,6 @@
     { id: "switch", label: "Switch" },
   ];
 
-  const shapes: { id: ArtShape; label: string }[] = [
-    { id: "tall", label: "Box" },
-    { id: "square", label: "Square" },
-    { id: "wide", label: "Wide" },
-  ];
   const themes: { id: Theme; label: string }[] = [
     { id: "dark", label: "Dark" },
     { id: "light", label: "Light" },
@@ -247,59 +242,33 @@
     {#key page}
     <div class="pane" in:fly={{ y: 8, duration: 180 }}>
     {#if page === "appearance"}
-    <section>
-      <h3 class="section-title">Theme</h3>
-    <div class="segmented two" role="radiogroup" aria-label="Theme">
-      {#each themes as t (t.id)}
-        <button role="radio" aria-checked={prefs.theme === t.id} class:on={prefs.theme === t.id} onclick={() => set("theme", t.id)}>
-          {t.label}
-        </button>
-      {/each}
-    </div>
-
+    <section class="appearance-controls">
+      <div class="appearance-row">
+        <span>Theme</span>
+        <div class="segmented two" role="radiogroup" aria-label="Theme">
+          {#each themes as t (t.id)}
+            <button role="radio" aria-checked={prefs.theme === t.id} class:on={prefs.theme === t.id} onclick={() => set("theme", t.id)}>{t.label}</button>
+          {/each}
+        </div>
+      </div>
     </section>
-    <section>
+    <section class="appearance-controls">
       <h3 class="section-title">Game grid</h3>
-    <p class="muted small">Artwork shape</p>
-    <div class="segmented three" role="radiogroup" aria-label="Artwork shape">
-      {#each shapes as s (s.id)}
-        <button role="radio" aria-checked={prefs.artShape === s.id} class:on={prefs.artShape === s.id} onclick={() => set("artShape", s.id)}>
-          <span class="shape {s.id}"></span>{s.label}
-        </button>
-      {/each}
-    </div>
-    <p class="muted small slider-label"><span>Games per row</span><strong>{prefs.perRow}</strong></p>
-    <input
-      class="slider"
-      type="range"
-      min="2"
-      max="10"
-      step="1"
-      aria-label="Games per row"
-      value={prefs.perRow}
-      oninput={(e) => set("perRow", Number(e.currentTarget.value))}
-    />
-    <button class="toggle" role="switch" aria-checked={prefs.showName} onclick={() => set("showName", !prefs.showName)}>
-      <span>Show game name</span><span class="knob" class:on={prefs.showName}></span>
-    </button>
-    <button class="toggle" role="switch" aria-checked={prefs.showPlatform} onclick={() => set("showPlatform", !prefs.showPlatform)}>
-      <span>Show console</span><span class="knob" class:on={prefs.showPlatform}></span>
-    </button>
-
-    </section>
-    <section>
-      <h3 class="section-title">Home</h3>
-      <p class="muted small">Choose the artwork shape and what appears on Home game cards.</p>
-      <p class="muted small">Artwork shape</p>
-      <div class="segmented two" role="radiogroup" aria-label="Home artwork shape">
-        {#each [{ id: "portrait", label: "Portrait" }, { id: "square", label: "Square" }] as shape}
-          <button role="radio" aria-checked={prefs.homeArtShape === shape.id} class:on={prefs.homeArtShape === shape.id} onclick={() => set("homeArtShape", shape.id as HomeArtShape)}>{shape.label}</button>
-        {/each}
+      <div class="appearance-row">
+        <span>Artwork shape</span>
+        <div class="segmented two" role="radiogroup" aria-label="Artwork shape">
+          {#each [{ id: "portrait", label: "Portrait" }, { id: "square", label: "Square" }] as shape}
+            <button role="radio" aria-checked={prefs.homeArtShape === shape.id} class:on={prefs.homeArtShape === shape.id} onclick={() => set("homeArtShape", shape.id as HomeArtShape)}>{shape.label}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="appearance-row">
+        <label for="games-per-row">Games per row · {prefs.perRow}</label>
+        <input id="games-per-row" class="slider" type="range" min="2" max="10" step="1" aria-label="Games per row" value={prefs.perRow} oninput={(e) => set("perRow", Number(e.currentTarget.value))} />
       </div>
       {#each homeOptions as option (option.key)}
         <RevealModeControl label={option.label} value={prefs[option.key]} onchange={(value) => set(option.key, value)} />
       {/each}
-      <p class="muted small">On touch screens, On hover content appears while a card is focused or pressed.</p>
     </section>
     {:else if page === "controller"}
     <section>
@@ -508,6 +477,11 @@
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
+  .appearance-controls { gap: 10px; }
+  .appearance-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 240px); align-items: center; gap: 12px; }
+  .appearance-row .slider { width: 100%; margin: 0; }
+  .appearance-row .segmented { margin: 0; }
+
   .settings {
     z-index: 11;
     position: fixed;
@@ -646,13 +620,6 @@
     background: var(--surface);
     border-radius: 10px;
   }
-  .path {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    direction: rtl;
-    text-align: left;
-  }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -695,13 +662,6 @@
   .art-order .position { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: .8rem; }
   .reorder { display: flex; gap: 4px; margin-left: auto; }
   .reorder .btn { min-width: 36px; padding: 5px; }
-  .slider-label {
-    display: flex;
-    justify-content: space-between;
-  }
-  .slider-label strong {
-    color: var(--text);
-  }
   .slider {
     width: 100%;
     accent-color: var(--accent);
@@ -715,23 +675,6 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-  }
-  .shape {
-    display: inline-block;
-    border: 1.6px solid currentColor;
-    border-radius: 2px;
-  }
-  .shape.tall {
-    width: 9px;
-    height: 12px;
-  }
-  .shape.square {
-    width: 11px;
-    height: 11px;
-  }
-  .shape.wide {
-    width: 14px;
-    height: 8px;
   }
   .toggle {
     display: flex;
@@ -791,11 +734,6 @@
   .small {
     font-size: 0.88rem;
     margin: 4px 0 0;
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
   }
   @keyframes slide {
     from {

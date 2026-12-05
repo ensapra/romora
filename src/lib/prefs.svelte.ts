@@ -14,7 +14,7 @@ type Prefs = {
   perRow: number;
   showName: boolean;
   showPlatform: boolean;
-  /** Home card artwork and metadata. Library keeps its established controls above. */
+  /** Shared game card artwork and metadata across Home and Library. */
   homeArtShape: HomeArtShape;
   homeTitleMode: RevealMode;
   homeConsoleMode: RevealMode;
@@ -46,6 +46,10 @@ function load(): Prefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const p = { ...defaults, ...raw };
+    // Preserve older card preferences when upgrading to the shared grid controls.
+    if (!("homeArtShape" in raw)) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
+    if (!("homeTitleMode" in raw) && raw.showName === false) p.homeTitleMode = "never";
+    if (!("homeConsoleMode" in raw) && raw.showPlatform === false) p.homeConsoleMode = "never";
     p.perRow = Math.min(10, Math.max(2, Math.round(Number(p.perRow) || defaults.perRow)));
     if (p.theme !== "dark" && p.theme !== "light") p.theme = defaults.theme;
     if (!["auto", "xbox", "playstation", "switch"].includes(p.buttonLayout)) p.buttonLayout = defaults.buttonLayout;

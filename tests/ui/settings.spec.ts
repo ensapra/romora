@@ -13,9 +13,9 @@ test("theme and grid settings apply at once and survive a restart @phone", async
   await openSettings(page, "Appearance");
   await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  const showName = page.getByRole("switch").first();
-  await showName.click();
-  await expect(showName).toHaveAttribute("aria-checked", "false");
+  const hideTitle = page.getByRole("radiogroup", { name: "Title", exact: true }).getByRole("radio", { name: "No", exact: true });
+  await hideTitle.click();
+  await expect(hideTitle).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Library" }).click();
   await expect(page.locator("main .name")).toHaveCount(0);
@@ -29,7 +29,7 @@ test("theme and grid settings apply at once and survive a restart @phone", async
 
 test("Home customization choices persist", async ({ library: page }) => {
   await openSettings(page, "Appearance");
-  const shape = page.getByRole("radiogroup", { name: "Home artwork shape" });
+  const shape = page.getByRole("radiogroup", { name: "Artwork shape" });
   await shape.getByRole("radio", { name: "Square" }).click();
   const title = page.getByRole("radiogroup", { name: "Title" });
   await title.getByRole("radio", { name: "On Hover" }).click();

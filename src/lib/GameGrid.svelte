@@ -4,7 +4,7 @@
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { askDownload, cardJob, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
-  import { artRatio, prefs } from "./prefs.svelte";
+  import { prefs } from "./prefs.svelte";
   import { byRecentPlay } from "./order";
 
   let {
@@ -39,14 +39,13 @@
     else onInfo(g, cover);
   }
   /** "Port" or "Emu" once the game and the way it plays are both on this device. */
-  function tagFor(g: Game): "Port" | "Emu" | "Missing" | null {
+  function tagFor(g: Game): "Port" | "Emu" | null {
     const s = lib.setups[g.id];
-    if (!g.downloaded) return null;
-    if (!s?.installed) return "Missing";
+    if (!g.downloaded || !s?.installed) return null;
     return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
-    `--art-ratio: ${artRatio[prefs.artShape]}; --per-row: ${prefs.perRow}`,
+    `--art-ratio: ${prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4"}; --per-row: ${prefs.perRow}`,
   );
 
   const shown = $derived(
@@ -76,6 +75,7 @@
       <GameCard
         game={g}
         {home}
+        hideActions={!!focusId}
         stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
         onOpen={(cover) => focusId ? onInfo(g, cover) : open(g, cover)}
@@ -83,6 +83,7 @@
         onToggle={() => toggleDownload(cardJob(g.id))}
         onDelete={() => removeGame(g)}
         onInfo={(cover) => onInfo(g, cover)}
+        setupMissing={g.downloaded && !lib.setups[g.id]?.installed}
         tag={tagFor(g)}
       />
       </div>
@@ -127,8 +128,15 @@
     width: var(--home-card-width);
     align-content: start;
   }
-  :global(.home-focused .home-collection) { max-height: calc(100vh - var(--titlebar, 0px) - 150px); overflow: auto; scrollbar-width: thin; }
+  :global(.home-focused .home-collection) { max-height: calc(100vh - var(--titlebar, 0px) - 150px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
   :global(.home-focused .home-card) { transition: opacity 220ms ease; }
+  /* Use the gap beside the rail for emphasis; the details panel keeps its geometry. */
+  :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 20px); }
+  :global(.home-focused .home-collection) { width: calc(100% + 22px); padding-right: 22px; box-sizing: border-box; }
+  @media (max-width: 800px) {
+    :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 10px); }
+    :global(.home-focused .home-collection) { width: calc(100% + 12px); padding-right: 12px; }
+  }
   @media (max-width: 640px) {
     :global(.home-focused .home-grid) { grid-template-columns: var(--home-card-width); width: var(--home-card-width); }
   }

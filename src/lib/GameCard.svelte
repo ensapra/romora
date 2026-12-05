@@ -14,14 +14,18 @@
     onToggle,
     onDelete,
     onInfo,
+    setupMissing = false,
     tag = null,
     home = false,
+    hideActions = false,
   }: {
     game: Game;
     /** How the game is set up to play, shown in the cover's corner: "Port" or "Emu". */
-    tag?: "Port" | "Emu" | "Missing" | null;
+    tag?: "Port" | "Emu" | null;
+    setupMissing?: boolean;
     /** Uses the shared Home customization preferences rather than Library card controls. */
     home?: boolean;
+    hideActions?: boolean;
     /** Where its install stands while downloading or setting up, null otherwise. */
     stage: Stage | null;
     onDownload: () => void;
@@ -43,7 +47,7 @@
   let coverVersion = art.version;
 
   const downloading = $derived(stage !== null);
-  const artRatio = $derived(home ? (prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4") : undefined);
+  const artRatio = $derived(prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4");
   function revealClass(mode: RevealMode) { return mode === "hover" ? "reveal-hover" : mode === "never" ? "reveal-never" : ""; }
 
   // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
@@ -193,9 +197,7 @@
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
     {:else}
-      {@render picture()}
-      <!-- Decoration only: it would otherwise become the button's name in place of its title. -->
-      {#if tag}<span class="tag {home ? revealClass(prefs.homeTagMode) : ''}" class:port={tag === "Port"} class:missing={tag === "Missing"} aria-hidden="true">{tag === "Missing" ? "No setup" : tag}</span>{/if}
+      <span class="cover" class:only-red={setupMissing}>{@render picture()}</span>
     {/if}
 
     {#if downloading}
@@ -208,13 +210,18 @@
         <span class="size">{sizeLabel(game.size)}</span>
       </span>
     {/if}
+    {#if prefs.homeTitleMode !== "never" || prefs.homeConsoleMode !== "never" || (tag && prefs.homeTagMode !== "never")}
+      <span class="cover-details" class:reveal-hover={prefs.homeTitleMode !== "always" && prefs.homeConsoleMode !== "always" && (!tag || prefs.homeTagMode !== "always")}>
+        {#if prefs.homeTitleMode !== "never"}<span class="name {revealClass(prefs.homeTitleMode)}" title={game.name}>{game.name}</span>{/if}
+        <span class="console-line">
+          {#if prefs.homeConsoleMode !== "never"}<span class="platform {revealClass(prefs.homeConsoleMode)}">{game.platform_name}</span>{/if}
+          {#if tag && !downloading && prefs.homeTagMode !== "never"}<span class="tag {revealClass(prefs.homeTagMode)}" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
+        </span>
+      </span>
+    {/if}
   </button>
 
-  <div class="meta">
-    <div class="text" class:named={home ? prefs.homeTitleMode !== "never" : prefs.showName}>
-      {#if home ? prefs.homeTitleMode !== "never" : prefs.showName}<span class="name {home ? revealClass(prefs.homeTitleMode) : ''}" title={game.name}>{game.name}</span>{/if}
-      {#if home ? prefs.homeConsoleMode !== "never" : prefs.showPlatform}<span class="platform {home ? revealClass(prefs.homeConsoleMode) : ''}">{game.platform_name}</span>{/if}
-    </div>
+  <div class="meta" class:actions-hidden={hideActions} inert={hideActions}>
     <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
     </button>
@@ -223,7 +230,7 @@
         <button class="mini danger" onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>
         <button class="mini" onclick={() => (confirmDelete = false)} aria-label="Keep">✕</button>
       {:else}
-        <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
+        <button class="mini icon delete" tabindex={home ? -1 : undefined} onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
           <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
         </button>
       {/if}
@@ -233,6 +240,7 @@
 
 <style>
   .card {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -253,8 +261,9 @@
   .art:focus-visible {
     border-color: var(--accent);
     outline: none;
-    transform: translateY(-2px);
   }
+  .cover { position: absolute; inset: 0; }
+  .cover.only-red { filter: url(#romora-only-r); background: #000; }
   img {
     width: 100%;
     height: 100%;
@@ -392,12 +401,13 @@
     font-weight: 600;
   }
   /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
+  .console-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .tag {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    padding: 3px 8px;
-    border-radius: 999px;
+    flex: none;
+    margin-left: auto;
+    margin-right: -10px;
+    padding: 3px 10px 3px 7px;
+    border-radius: 4px 0 0 4px;
     background: rgba(14, 16, 21, 0.72);
     backdrop-filter: blur(8px);
     color: #eceef2;
@@ -408,13 +418,7 @@
     pointer-events: none;
   }
   .tag.port {
-    color: #facc15;
-  }
-  .tag:not(.port):not(.missing) {
-    color: #60a5fa;
-  }
-  .tag.missing {
-    color: #f87171;
+    color: var(--accent);
   }
   .label {
     white-space: nowrap;
@@ -457,20 +461,36 @@
     font-weight: 600;
   }
   .meta {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    z-index: 2;
     display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    min-height: 32px;
+    align-items: center;
+    gap: 0;
+    border-radius: calc(var(--radius) - 2px) 0 8px 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.15s;
   }
-  .text {
+  .card:hover .meta,
+  .card:focus-within .meta { opacity: 1; }
+  @media (hover: none) { .meta { opacity: 1; } }
+  .card .meta.actions-hidden { opacity: 0; pointer-events: none; }
+  .cover-details {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
     display: flex;
     flex-direction: column;
-    min-width: 0;
-    flex: 1;
-  }
-  /* Room for a two-line title always, so every card in a row is the same height. */
-  .text.named {
-    min-height: calc(2.5em + 1rem);
+    gap: 3px;
+    padding: 26px 10px 10px;
+    border-radius: 0;
+    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.55) 22px, rgba(10, 12, 17, 0.82) 100%);
+    color: #fff;
+    text-align: left;
+    pointer-events: none;
   }
   .name {
     font-weight: 600;
@@ -483,56 +503,36 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  .missing .name {
-    color: var(--muted);
-  }
   .platform {
     font-size: 0.8rem;
     line-height: 1.25;
-    color: var(--muted);
+    color: #d3d7df;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .mini {
-    border: 0;
-    background: var(--surface-2);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(10, 12, 17, 0.82);
+    backdrop-filter: blur(6px);
+    color: #fff;
     border-radius: 8px;
-    padding: 6px 10px;
+    padding: 7px 9px;
     font-size: 0.8rem;
     font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   }
-  .mini.icon {
-    background: transparent;
-    padding: 6px;
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  .card:hover .mini.icon,
-  .mini.icon:focus-visible {
-    opacity: 1;
-  }
-  /* Touch screens never hover, so the hidden icons would only eat the name's room on a
-     narrow card. Keep them out of the layout until a controller focuses one. */
-  @media (hover: none) {
-    .mini.icon:not(:focus-visible) {
-      width: 0;
-      padding: 0;
-      margin-left: -6px;
-      overflow: hidden;
-    }
-    .home .mini.icon:not(:focus-visible) {
-      width: auto;
-      padding: 6px;
-      margin-left: 0;
-      opacity: 1;
-    }
-  }
+  .mini.icon { padding: 7px; }
+  .meta .mini { border-radius: 0; border: 0; box-shadow: none; }
+  .mini.delete { color: #ff7b86; background: rgba(72, 12, 24, 0.9); border-color: rgba(255, 123, 134, 0.5); }
+  .mini:hover { background: rgba(36, 40, 50, 0.95); }
+  .mini.delete:hover { color: #fff; background: #bf354b; }
+  .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mini.icon svg {
     width: 18px;
     height: 18px;
     fill: none;
-    stroke: var(--muted);
+    stroke: currentColor;
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
