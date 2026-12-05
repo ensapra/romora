@@ -283,7 +283,7 @@ impl RomSource for FolderSource {
         })
     }
 
-    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
+    async fn cover(&self, lib: &Library, id: &str, size: artwork::ArtSize) -> Result<Option<PathBuf>, String> {
         let entry = self.entry(id)?;
         let order = lib.artwork_order(id);
         for provider in order {
@@ -291,25 +291,18 @@ impl RomSource for FolderSource {
                 crate::settings::ArtworkSource::Local => artwork::local_cover(lib, &entry).await.ok().flatten(),
                 crate::settings::ArtworkSource::Libretro => artwork::libretro_cover(lib, &entry).await.ok().flatten(),
                 crate::settings::ArtworkSource::Romm => {
-                    let target = artwork::cache_file(lib, id, provider);
-                    if target.is_file() { Some(target) } else if !lib.settings().artwork().online { None } else {
+                    let cached = artwork::cached_from(lib, id, provider, size);
+                    if cached.is_some() && (size == artwork::ArtSize::Small || !lib.settings().artwork().online) { cached } else {
                         let mut found = None;
                         for source in lib.sources() {
                             let crate::sources::Source::Romm(remote) = source else { continue };
                             let roms = match lib.roms_for_source(&remote.id, false).await { Ok(r) => r, Err(_) => continue };
                             if let Some(rom) = find_twin(&entry, &roms) {
-                                let image = rom.path_cover_large.as_deref().or(rom.path_cover_small.as_deref());
-                                if let Some(path) = image.filter(|p| !p.is_empty()) {
-                                    let Ok(auth) = lib.romm_auth_for_source(&remote.id).await else { continue };
-                                    if let Ok(response) = crate::romm::get_bounded(&auth, path).await {
-                                        if let Ok(bytes) = artwork::read_image_response(response).await {
-                                            if artwork::store(&target, &bytes).await.is_ok() { found = Some(target.clone()); break; }
-                                        }
-                                    }
-                                }
+                                found = artwork::romm_cover(lib, id, &remote.id, rom, size).await;
+                                if found.is_some() { break; }
                             }
                         }
-                        found
+                        found.or(cached)
                     }
                 }
             };

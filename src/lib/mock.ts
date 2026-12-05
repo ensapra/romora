@@ -487,6 +487,9 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "refresh_artwork":
       return undefined as T;
+    case "clear_artwork_cache":
+      covers.clear();
+      return 4_200_000 as T;
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";

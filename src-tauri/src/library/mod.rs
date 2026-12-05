@@ -381,8 +381,7 @@ impl Library {
         }
         let pinned = self.config.lock().unwrap().artwork_choices.get(id).copied();
         if let Some(source) = pinned {
-            let file = crate::sources::artwork::cache_file(self, id, source);
-            return file.is_file().then_some(file);
+            return crate::sources::artwork::cached_from(self, id, source, crate::sources::artwork::ArtSize::Small);
         }
         crate::sources::artwork::cached(self, id)
     }

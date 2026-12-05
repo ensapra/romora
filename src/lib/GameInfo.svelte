@@ -5,8 +5,9 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api, imageSrc, pickImageFile, type Details, type Game } from "./api";
+  import { onMount, untrack } from "svelte";
+  import { api, pickImageFile, type Details, type Game } from "./api";
+  import { art, artworkChanged, coverSrc } from "./artwork.svelte";
   import { lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
@@ -57,7 +58,7 @@
     try {
       await run();
       await loadArtworkOptions();
-      window.dispatchEvent(new Event("romora-artwork-updated"));
+      await artworkChanged();
     } catch (e) {
       artworkError = String(e);
     } finally {
@@ -65,8 +66,26 @@
     }
   }
 
+  /** The panel shows the cover large, so it asks for the large one (RomM has a bigger file). */
+  async function loadLargeCover(keepShown = false) {
+    const path = await api.gameCover(game.id, "large").catch(() => null);
+    shownCover = coverSrc(path) ?? (keepShown ? shownCover : null);
+  }
+
+  // Artwork settings, this game's artwork or the cache changed: show the new cover and choices.
+  let coverVersion = art.version;
+  $effect(() => {
+    if (art.version === coverVersion) return;
+    coverVersion = art.version;
+    untrack(() => {
+      void loadLargeCover();
+      void loadArtworkOptions();
+    });
+  });
+
   onMount(() => {
     shownCover = cover;
+    if (game.has_cover) void loadLargeCover(true);
     // Show what was fetched before at once, then refresh it.
     const known = detailsSeen.get(game.id);
     if (known) details = known;
@@ -112,34 +131,22 @@
     finally { setupBusy = false; }
   }
 
+  // Each change bumps the artwork version, which reloads the cover here and in every view.
   async function chooseArtwork(source: string) {
-    await updateArtwork(async () => {
-      await api.chooseArtwork(game.id, source);
-      const next = await api.gameCover(game.id);
-      shownCover = imageSrc(next);
-    });
+    await updateArtwork(() => api.chooseArtwork(game.id, source));
   }
 
   async function addCustomArtwork() {
     const path = await pickImageFile();
-    if (path) await updateArtwork(async () => {
-      await api.setCustomArtwork(game.id, path);
-      shownCover = imageSrc(await api.gameCover(game.id));
-    });
+    if (path) await updateArtwork(() => api.setCustomArtwork(game.id, path));
   }
-
 
   async function clearCustomArtwork() {
     await updateArtwork(() => api.clearCustomArtwork(game.id));
-    const next = await api.gameCover(game.id).catch(() => null);
-    shownCover = imageSrc(next);
   }
 
   async function refreshArtwork() {
-    await updateArtwork(async () => {
-      await api.refreshArtwork(game.id);
-      shownCover = imageSrc(await api.gameCover(game.id));
-    });
+    await updateArtwork(() => api.refreshArtwork(game.id));
   }
 
   function when(iso: string | null | undefined) {
@@ -171,7 +178,7 @@
       <div class="artwork-options">
         {#each artworkOptions as option (option.source)}
           <button class="artwork-option" class:selected={option.selected} disabled={artworkBusy || option.source === "custom"} onclick={() => chooseArtwork(option.source)}>
-            {#if option.path}<img src={imageSrc(option.path) ?? undefined} alt="" />{/if}
+            {#if option.path}<img src={coverSrc(option.path) ?? undefined} alt="" />{/if}
             <span>{option.label}</span>
             {#if option.selected}<span class="selected-mark">Selected</span>{/if}
           </button>
