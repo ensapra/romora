@@ -36,7 +36,7 @@ const defaults: Prefs = {
   showPlatform: true,
   homeArtShape: "portrait",
   homeTitleMode: "always",
-  homeConsoleMode: "always",
+  homeConsoleMode: "hover",
   homeTagMode: "hover",
   autoCheck: true,
   autoInstall: false,

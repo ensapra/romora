@@ -198,7 +198,10 @@
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
     {:else}
-      <span class="cover" class:only-red={setupMissing}>{@render picture()}</span>
+      <span class="cover" class:only-red={setupMissing}>
+        {#if cover}<img class="backdrop" src={cover} alt="" loading="lazy" aria-hidden="true" />{/if}
+        {@render picture("fit")}
+      </span>
     {/if}
 
     {#if downloading}
@@ -256,14 +259,28 @@
     border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
-    transition: border-color 0.15s, transform 0.15s;
+    transition: border-color 0.15s, transform 0.18s ease-out, box-shadow 0.18s;
   }
   .art:hover,
   .art:focus-visible {
     border-color: var(--accent);
     outline: none;
+    transform: scale(1.04);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(61, 220, 132, 0.25);
+    z-index: 1;
   }
-  .cover { position: absolute; inset: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .art:hover, .art:focus-visible { transform: none; }
+  }
+  .cover { position: absolute; inset: 0; overflow: hidden; }
+  /* The whole box art, never cropped: it sits over a blurred, dimmed copy of itself. */
+  .cover img.fit { position: relative; object-fit: contain; }
+  .cover img.backdrop {
+    position: absolute;
+    inset: 0;
+    transform: scale(1.2);
+    filter: blur(18px) brightness(0.55) saturate(1.2);
+  }
   .cover.only-red { filter: url(#romora-only-r); background: #000; }
   img {
     width: 100%;
@@ -486,9 +503,9 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding: 26px 10px 10px;
+    padding: 16px 10px 9px;
     border-radius: 0;
-    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.55) 22px, rgba(10, 12, 17, 0.82) 100%);
+    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);
     color: #fff;
     text-align: left;
     pointer-events: none;
