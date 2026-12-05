@@ -8,6 +8,8 @@
 //   it lists as released or in beta and rates Playable or better are drafted.
 // - The "Recompiled games list" (https://github.com/wangxiaoxiang5599/recompiled-games-list,
 //   CC BY 4.0), which checks every project daily. Only entries marked Working are used.
+// - "Awesome Switch Recomp" (https://github.com/AIshihzong/awesome-switch-recomp, CC0 1.0, see
+//   lib/awesome-switch-recomp.mjs), for Switch and Switch 2 games. Only Playable projects are used.
 // - GitHub topics (n64recomp, xenonrecomp, …), listed in the report for a person to look at,
 //   since they say nothing about which game a repo ports.
 //
@@ -21,6 +23,7 @@ import { join } from "node:path";
 import { parse } from "smol-toml";
 import { release } from "./lib/github-releases.mjs";
 import * as haven from "./lib/recomphaven.mjs";
+import * as awesomeSwitch from "./lib/awesome-switch-recomp.mjs";
 
 const LIST_URL = "https://raw.githubusercontent.com/wangxiaoxiang5599/recompiled-games-list/main/data/recompiled-games.json";
 const TOPICS = ["n64recomp", "xenonrecomp", "rexglue", "static-recompilation", "recompilation", "decompilation"];
@@ -294,7 +297,7 @@ async function updates(entries, byRepo) {
     const wanted = missing.map((p) => haven.RUNS_ON[p][0]);
     if (wanted.length) {
       try {
-        const rel = await release(m.source.github, !!m.source.prerelease);
+        const rel = await release(m.source.github, !!m.source.prerelease, m.source.forge);
         const builds = buildsFor(rel.assets.map((a) => a.name), wanted);
         if (builds.length) {
           text = withBuilds(text, builds);
@@ -330,6 +333,9 @@ async function main() {
   const seen = new Set();
   for (const c of [...havenProjects.map(haven.candidate).filter(Boolean).sort(haven.byQuality), ...(await fromList().catch((err) => {
     console.log(`The Recompiled games list is unavailable, going on without it: ${err.message}`);
+    return [];
+  })), ...(await awesomeSwitch.candidates({ "User-Agent": headers["User-Agent"] }).catch((err) => {
+    console.log(`Awesome Switch Recomp is unavailable, going on without it: ${err.message}`);
     return [];
   }))]) {
     const key = c.repo.toLowerCase();
