@@ -43,14 +43,23 @@ fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
         catalog::Kind::Port => Place::Recomps,
     };
     let lib = app.state::<Library>();
-    install_dir(&apps::app_dirs(&lib), &lib.folder(place), &m.id)
+    install_dir(&apps::app_dirs(&lib), &preferred_dir(&lib.folder(place), m), &m.id)
+}
+
+/// The folder a new install goes in: emulators straight in their folder, ports in their
+/// first game's console folder (RomM platform slug), the same layout as the catalog.
+fn preferred_dir(root: &Path, m: &Manifest) -> PathBuf {
+    match (m.kind, m.games.first()) {
+        (catalog::Kind::Port, Some(game)) => root.join(sanitize(&game.platform)),
+        _ => root.to_path_buf(),
+    }
 }
 
 /// Where to install `id`: over Romora's own earlier install if there is one (an update keeps
 /// whatever the program saved in its folder), else a new folder that nothing else is using.
 /// A folder Romora didn't make is never written into.
 fn install_dir(dirs: &[PathBuf], preferred: &Path, id: &str) -> PathBuf {
-    if let Some(existing) = dirs.iter().map(|d| d.join(id)).find(|d| d.join(apps::INSTALLED_FILE).is_file()) {
+    if let Some((existing, _)) = apps::installed_in(dirs).into_iter().find(|(_, info)| info.id == id) {
         return existing;
     }
     let mut dir = preferred.join(id);
@@ -171,8 +180,30 @@ mod tests {
         assert_eq!(install_dir(&dirs, &emu, "ares"), emu.join("ares-2"));
         // Romora's own earlier install, even in the legacy folder: update it in place.
         std::fs::create_dir_all(legacy.join("ares")).unwrap();
-        std::fs::write(legacy.join("ares").join(apps::INSTALLED_FILE), "{}").unwrap();
+        std::fs::write(legacy.join("ares").join(apps::INSTALLED_FILE), RECORD.replace("ID", "ares")).unwrap();
         assert_eq!(install_dir(&dirs, &emu, "ares"), legacy.join("ares"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    const RECORD: &str = r#"{"id":"ID","version":"1","file":"a.zip","path":"x"}"#;
+
+    #[test]
+    fn ports_go_in_console_folders_and_old_flat_installs_stay_put() {
+        let root = std::env::temp_dir().join(format!("romora-portdir-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let recomps = root.join("recomps");
+        let dirs = vec![recomps.clone()];
+        let port = catalog::bundled().into_iter().find(|m| m.id == "zelda64recomp").unwrap();
+        let preferred = preferred_dir(&recomps, &port);
+        assert_eq!(preferred, recomps.join("n64"));
+        assert_eq!(install_dir(&dirs, &preferred, "zelda64recomp"), recomps.join("n64").join("zelda64recomp"));
+        // A flat install from before console folders is updated where it is.
+        std::fs::create_dir_all(recomps.join("zelda64recomp")).unwrap();
+        std::fs::write(recomps.join("zelda64recomp").join(apps::INSTALLED_FILE), RECORD.replace("ID", "zelda64recomp")).unwrap();
+        assert_eq!(install_dir(&dirs, &preferred, "zelda64recomp"), recomps.join("zelda64recomp"));
+        // Emulators stay flat.
+        let emu = catalog::bundled().into_iter().find(|m| m.kind == catalog::Kind::Emulator).unwrap();
+        assert_eq!(preferred_dir(&root, &emu), root);
         std::fs::remove_dir_all(root).ok();
     }
 }

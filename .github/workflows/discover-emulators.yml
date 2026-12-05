@@ -1,0 +1,48 @@
+name: Emulator discovery
+
+# Every Monday, lists the emulators that Scoop's emulators bucket or the Obtainium Emulation Pack
+# carry and catalog/emulators doesn't, in one issue that it keeps up to date (and closes when
+# nothing is missing). It drafts no entries: an emulator needs launch arguments and setup that a
+# person has to check. On pull requests that change the script it only prints the list.
+
+on:
+  pull_request:
+    paths: ["scripts/discover-emulators.mjs", ".github/workflows/discover-emulators.yml"]
+  schedule:
+    - cron: "30 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Find emulators the catalog lacks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/discover-emulators.mjs --markdown report.md
+      - name: Keep the issue up to date
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Emulators the catalog doesn't have yet"
+          number=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')
+          if head -1 report.md | grep -q '^0 emulators'; then
+            [ -n "$number" ] && gh issue close "$number" --comment "The catalog has every listed emulator now."
+            exit 0
+          fi
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file report.md
+          else
+            gh issue create --title "$title" --body-file report.md
+          fi

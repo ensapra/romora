@@ -1,0 +1,19 @@
+id = "wwe2k14-recomp"
+name = "WWE 2K14 Recomp"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the Xbox 360 version for Windows and Linux, from the team behind WWE '13 Recomp and on the same ReXGlue fork."
+tier = "A"
+homepage = "https://github.com/PromethenDev/wwe2k14-recomp"
+requires = "Your own Xbox 360 copy of WWE 2K14 with title update 1.0.3, Windows 10 or 11 or Linux, a processor with AVX2 and a dedicated graphics card with Vulkan (integrated graphics aren't well supported yet)."
+
+[source]
+github = "PromethenDev/wwe2k14-recomp"
+
+[[games]]
+platform = "xbox360"
+title = "WWE 2K14"
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^Linux-WWE\d+K\d+-Recomp-v\d+\.\d+\.\d+-x\d+\.zip$'

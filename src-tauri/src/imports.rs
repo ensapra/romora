@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::{
-    android_storage,
     library::Library,
+    platform::storage::{self, SafUri},
     sources::{folder, saf},
 };
 
@@ -358,7 +358,7 @@ async fn group_file_candidates(
         if let Some(source) = desktop {
             copy_recursive(&source, &target, cancel)?;
         } else if let Some(uri) = saf_uri {
-            android_storage::copy_document_cancellable(app, &uri, &target, Some(job_id)).await?;
+            storage::copy_saf_document(app, &SafUri::parse(uri)?, &target, Some(job_id)).await?;
         }
         by_name.insert(file_name.to_lowercase(), Candidate {
             name: candidate.name,
@@ -534,9 +534,10 @@ async fn run_import(
                     copy_recursive(path, &destination, &cancel)
                 }
                 CandidateSource::SafFile(uri) => {
-                    android_storage::copy_document_cancellable(&app, uri, &destination, Some(&copy_job_id))
-                        .await
-                        .map(|_| ())
+                    match SafUri::parse(uri.clone()) {
+                        Ok(uri) => storage::copy_saf_document(&app, &uri, &destination, Some(&copy_job_id)).await.map(|_| ()),
+                        Err(error) => Err(error),
+                    }
                 }
                 CandidateSource::SafGame { tree_uri, game } => {
                     saf::stage_game_cancellable(&app, tree_uri, game, &destination, Some(&copy_job_id))
@@ -611,13 +612,7 @@ pub async fn import_roms(
         "keep_both" | "rename" => CollisionPolicy::Rename,
         _ => return Err("Choose skip or keep_both for duplicate games".into()),
     };
-    let root = if cfg!(target_os = "android") {
-        android_storage::managed_root(&app)
-            .await?
-            .join("imported-games")
-    } else {
-        lib.imported_games_root()
-    };
+    let root = storage::import_root(&app, lib.imported_games_root()).await?;
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     let mut active = jobs().lock().unwrap();
     if active.contains_key(&job_id) {
@@ -638,7 +633,7 @@ pub fn cancel_import(app: AppHandle, job_id: String) {
     if let Some(cancel) = jobs().lock().unwrap().get(&job_id) {
         cancel.store(true, Ordering::Relaxed);
     }
-    android_storage::cancel_copy(&app, &job_id);
+    storage::cancel_copy(&app, &job_id);
 }
 
 #[cfg(test)]

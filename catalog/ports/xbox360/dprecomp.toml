@@ -1,0 +1,20 @@
+id = "dprecomp"
+name = "Deadly Premonition Recomp"
+kind = "port"
+method = "recomp"
+description = "0 and updated often. 0 added an optional native renderer, later versions fixed crashes deep into the story, and every texture can be dumped and replaced for mods."
+tier = "A"
+homepage = "https://github.com/LittleBitUA/DPRecomp"
+license = "MIT"
+requires = "Your own copy of Deadly Premonition (Xbox 360)."
+
+[source]
+github = "LittleBitUA/DPRecomp"
+
+[[games]]
+platform = "xbox360"
+title = "Deadly Premonition"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'

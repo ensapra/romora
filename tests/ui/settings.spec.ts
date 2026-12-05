@@ -89,3 +89,9 @@ test("artwork sources can be reordered @phone", async ({ library: page }) => {
   await page.getByRole("button", { name: "Move RomM up" }).click();
   await expect(order.getByRole("listitem").first()).toContainText("RomM");
 });
+
+test("artwork cache can be cleared from the Artwork settings", async ({ library: page }) => {
+  await openSettings(page, "Artwork");
+  await page.getByRole("button", { name: "Clear artwork cache" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Cleared 4.2 MB" })).toBeVisible();
+});

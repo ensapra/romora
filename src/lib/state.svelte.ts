@@ -1,6 +1,7 @@
 // App-wide state shared by the tabs: the game list, the download queue and installed apps.
 import {
   api,
+  inApp,
   onDownloadsChanged,
   onFinished,
   onGamesChanged,
@@ -14,6 +15,7 @@ import {
   type MissingBios,
 } from "./api";
 import { family } from "./gamepad.svelte";
+import { platform } from "./platform.svelte";
 
 export const lib = $state({
   games: [] as Game[],
@@ -31,6 +33,8 @@ export const lib = $state({
   /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
    * missing BIOS goes in. Any other notice hides it. */
   noticeAction: null as { for: string; label: string; run: () => void } | null,
+  /** Android returned to the app; open this game's save controls on request. */
+  savesGameToSync: null as string | null,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
   /** The game being prepared or played, and where it is. */
@@ -293,6 +297,10 @@ function onStatus(s: GameStatus) {
     // Playing records the way it was played when none was picked yet.
     void loadSetups();
     if (s.message) lib.notice = s.message;
+  } else if (s.stage === "returned_to_app") {
+    lib.playing = null;
+    lib.notice = `${name} returned to Romora. The external game may still be running; Romora cannot confirm that it closed or sync its saves.${s.message ? ` ${s.message}` : ""}`;
+    lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
   } else if (s.stage === "running" && s.message) {
     lib.notice = s.message;
   }
@@ -308,6 +316,10 @@ export async function removeGame(g: Game) {
 }
 
 export async function installApp(id: string, name: string, accepted: string | null = null) {
+  if (inApp && !platform.info.capabilities.managed_app_installation) {
+    lib.notice = `Installing ${name} is unavailable on this device.`;
+    return;
+  }
   lib.progress[`app:${id}`] ??= 0;
   try {
     await api.installApp(id, accepted);

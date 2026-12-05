@@ -92,7 +92,7 @@ impl RomSource for RommSource {
         })
     }
 
-    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
+    async fn cover(&self, lib: &Library, id: &str, size: super::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
         let rom = self.rom(lib, id)?;
         let order = lib.artwork_order(id);
         for provider in order {
@@ -103,18 +103,14 @@ impl RomSource for RommSource {
                     super::artwork::local_cover(lib, &entry).await.ok().flatten()
                 }
                 crate::settings::ArtworkSource::Romm => {
-                    let file = super::artwork::cache_file(lib, id, provider);
-                    if file.is_file() { Some(file) }
-                    else if !lib.settings().artwork().online || super::artwork::provider_missed_recently(lib, id, provider) { None }
-                    else {
-                        let Some(path) = rom.path_cover_large.as_deref().or(rom.path_cover_small.as_deref()).filter(|p| !p.is_empty()) else {
-                            let _ = super::artwork::record_miss(lib, id, provider).await;
-                            continue;
-                        };
-                        let Ok(auth) = self.fresh_auth(lib).await else { continue };
-                        let Ok(response) = romm::get_bounded(&auth, path).await else { continue };
-                        let Ok(bytes) = super::artwork::read_image_response(response).await else { continue };
-                        if super::artwork::store(&file, &bytes).await.is_ok() { Some(file) } else { None }
+                    let has_art = [&rom.path_cover_small, &rom.path_cover_large].iter().any(|p| p.as_deref().is_some_and(|p| !p.is_empty()));
+                    if super::artwork::cached_from(lib, id, provider, size).is_none()
+                        && (super::artwork::provider_missed_recently(lib, id, provider) || !lib.settings().artwork().online) { None }
+                    else if !has_art {
+                        let _ = super::artwork::record_miss(lib, id, provider).await;
+                        None
+                    } else {
+                        super::artwork::romm_cover(lib, id, &self.id, &rom, size).await
                     }
                 }
                 crate::settings::ArtworkSource::Libretro => {

@@ -2,7 +2,8 @@
   // Search everything from any tab: library games, recomps and emulators in one list.
   // Works with a mouse, a keyboard, a touch screen (soft keyboard) or a controller (on-screen keyboard).
   import { onMount, tick } from "svelte";
-  import { api, imageSrc, type Game, type StoreItem } from "./api";
+  import { api, type Game, type StoreItem } from "./api";
+  import { art, coverSrc } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { search, type Result, type ResultKind } from "./search";
   import HintBar from "./HintBar.svelte";
@@ -50,15 +51,22 @@
 
   // Box art next to the games shown, fetched once each (the same cached covers the library uses).
   let covers = $state<Record<string, string | null>>({});
-  const asked = new Set<string>();
+  let asked = new Set<string>();
+  let coversVersion = art.version;
   $effect(() => {
+    // Artwork settings or the cache changed: look up the shown covers again.
+    if (art.version !== coversVersion) {
+      coversVersion = art.version;
+      asked = new Set();
+      covers = {};
+    }
     for (const r of found.games.slice(0, LIMIT.game)) {
       if (asked.has(r.id)) continue;
       asked.add(r.id);
       const g = games.find((x) => x.id === r.id);
-      if (g?.cover) covers[r.id] = imageSrc(g.cover);
+      if (g?.cover) covers[r.id] = coverSrc(g.cover);
       if (g && !g.cover && g.has_cover)
-        api.gameCover(g.id).then((c) => (covers[g.id] = imageSrc(c))).catch(() => {});
+        api.gameCover(g.id, "small").then((c) => (covers[g.id] = coverSrc(c))).catch(() => {});
     }
   });
   /** The letter shown when there's no picture, skipping a leading "The". */

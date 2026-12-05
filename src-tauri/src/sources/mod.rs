@@ -61,8 +61,8 @@ pub trait RomSource {
     async fn games(&self, lib: &Library, refresh: bool) -> Result<Vec<Game>, String>;
     /// One game's files on this device.
     async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String>;
-    /// The game's cover, copied into Romora's cache, if there is one.
-    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String>;
+    /// The game's cover at about the size the view shows it, copied into Romora's cache.
+    async fn cover(&self, lib: &Library, id: &str, size: artwork::ArtSize) -> Result<Option<PathBuf>, String>;
     /// Description, rating and the like for the info panel. Play time is added by the caller.
     async fn details(&self, lib: &Library, id: &str) -> Result<Details, String>;
 }
@@ -110,11 +110,11 @@ impl RomSource for Source {
         }
     }
 
-    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
+    async fn cover(&self, lib: &Library, id: &str, size: artwork::ArtSize) -> Result<Option<PathBuf>, String> {
         match self {
-            Source::Romm(s) => s.cover(lib, id).await,
-            Source::Folder(s) => s.cover(lib, id).await,
-            Source::SafFolder(s) => s.cover(lib, id).await,
+            Source::Romm(s) => s.cover(lib, id, size).await,
+            Source::Folder(s) => s.cover(lib, id, size).await,
+            Source::SafFolder(s) => s.cover(lib, id, size).await,
         }
     }
 

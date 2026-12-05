@@ -12,10 +12,8 @@ use std::{
 use tauri::{AppHandle, Wry};
 
 use super::{Game, GameFile, RomSource, save_folder_name};
-use crate::{
-    android_storage::{self, SafEntry},
-    platforms,
-};
+use crate::platforms;
+use crate::platform::storage::{self, SafEntry, SafUri};
 use crate::{library::Library, romm::Details, storage::Place};
 use crate::settings::ArtworkSource;
 
@@ -119,7 +117,8 @@ impl SafFolderSource {
 
 impl RomSource for SafFolderSource {
     async fn games(&self, lib: &Library, _refresh: bool) -> Result<Vec<Game>, String> {
-        let metadata = android_storage::list_tree(&lib.app_handle, &self.uri).await?;
+        let uri = SafUri::parse(self.uri.clone())?;
+        let metadata = storage::list_saf_tree(&lib.app_handle, &uri).await?;
         let entries = scan_entries(&self.id, &metadata);
         let online = lib.settings().artwork().online;
         let has_romm_source = online && lib.sources().iter().any(|source| matches!(source, super::Source::Romm(_)));
@@ -149,7 +148,7 @@ impl RomSource for SafFolderSource {
 
     async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String> {
         let entry = self.game(lib, id).await?;
-        let root = android_storage::managed_root(&lib.app_handle)
+        let root = storage::managed_import_root(&lib.app_handle)
             .await?
             .join("staged");
         let key = entry.id.rsplit(':').next().unwrap_or("game");
@@ -224,14 +223,14 @@ impl RomSource for SafFolderSource {
         })
     }
 
-    async fn cover(&self, lib: &Library, id: &str) -> Result<Option<PathBuf>, String> {
+    async fn cover(&self, lib: &Library, id: &str, size: crate::sources::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
         let game = self.game(lib, id).await?;
         let custom = crate::sources::artwork::custom_cache_file(lib, id);
         if custom.is_file() { return Ok(Some(custom)); }
         for provider in lib.artwork_order(id) {
             let found = match provider {
                 ArtworkSource::Local => local_cover(lib, id, &self.uri, &game).await.ok().flatten(),
-                ArtworkSource::Romm => romm_cover(lib, id, &game).await.ok().flatten(),
+                ArtworkSource::Romm => romm_cover(lib, id, &game, size).await.ok().flatten(),
                 ArtworkSource::Libretro => {
                     let names = artwork_names(&game);
                     crate::sources::artwork::libretro_cover_named(lib, id, &game.platform, &names).await.ok().flatten()
@@ -275,7 +274,7 @@ fn artwork_names(game: &SafGame) -> Vec<String> {
 
 async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) -> Result<Option<PathBuf>, String> {
     const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp"];
-    let entries = android_storage::list_tree(&lib.app_handle, tree_uri).await?;
+    let entries = storage::list_saf_tree(&lib.app_handle, &SafUri::parse(tree_uri.to_string())?).await?;
     let folder = if game.is_folder { game.relative_path.clone() } else { parent_path(&game.relative_path).to_string() };
     let mut wanted = if game.is_folder {
         vec!["cover".to_string(), "boxart".to_string(), "folder".to_string(), game.file_name.to_lowercase()]
@@ -295,9 +294,9 @@ async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) ->
     if target.is_file() && std::fs::read_to_string(&marker).ok().as_deref() == Some(&fingerprint) {
         return Ok(Some(target));
     }
-    let root = android_storage::managed_root(&lib.app_handle).await?;
+    let root = storage::managed_import_root(&lib.app_handle).await?;
     let temp = root.join(format!("artwork-{}.tmp", sha1_smol::Sha1::from(id).digest()));
-    let staged = android_storage::copy_document_limited(&lib.app_handle, &candidate.uri, &temp, 8 * 1024 * 1024).await?;
+    let staged = storage::copy_saf_document_limited(&lib.app_handle, &SafUri::parse(candidate.uri.clone())?, &temp, 8 * 1024 * 1024).await?;
     let bytes = tokio::fs::read(&staged).await.map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&staged);
     let bytes = bytes?;
@@ -307,9 +306,9 @@ async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) ->
     Ok(Some(target))
 }
 
-async fn romm_cover(lib: &Library, id: &str, game: &SafGame) -> Result<Option<PathBuf>, String> {
-    let target = crate::sources::artwork::cache_file(lib, id, ArtworkSource::Romm);
-    if target.is_file() { return Ok(Some(target)); }
+async fn romm_cover(lib: &Library, id: &str, game: &SafGame, size: crate::sources::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
+    let cached = crate::sources::artwork::cached_from(lib, id, ArtworkSource::Romm, size);
+    if cached.is_some() && (size == crate::sources::artwork::ArtSize::Small || !lib.settings().artwork().online) { return Ok(cached); }
     if !lib.settings().artwork().online { return Ok(None); }
     let entry = super::folder::Entry { id: game.id.clone(), path: PathBuf::new(), file_name: game.file_name.clone(), is_folder: game.is_folder, platform: game.platform.clone() };
     let mut exact = Vec::new();
@@ -327,16 +326,11 @@ async fn romm_cover(lib: &Library, id: &str, game: &SafGame) -> Result<Option<Pa
     }
     let (source_id, rom) = match exact.len() {
         1 => exact.remove(0),
-        n if n > 1 => return Ok(None),
+        n if n > 1 => return Ok(cached),
         _ if titled.len() == 1 => titled.remove(0),
-        _ => return Ok(None),
+        _ => return Ok(cached),
     };
-    let Some(path) = rom.path_cover_large.as_deref().or(rom.path_cover_small.as_deref()).filter(|path| !path.is_empty()) else { return Ok(None); };
-    let Ok(auth) = lib.romm_auth_for_source(&source_id).await else { return Ok(None); };
-    let Ok(response) = crate::romm::get_bounded(&auth, path).await else { return Ok(None); };
-    let Ok(bytes) = crate::sources::artwork::read_image_response(response).await else { return Ok(None); };
-    crate::sources::artwork::store(&target, &bytes).await?;
-    Ok(Some(target))
+    Ok(crate::sources::artwork::romm_cover(lib, id, &source_id, &rom, size).await.or(cached))
 }
 
 fn normalized(value: &str) -> String {
@@ -559,7 +553,7 @@ pub async fn scan_tree(
     tree_uri: &str,
     source_id: &str,
 ) -> Result<Vec<SafGame>, String> {
-    let entries = android_storage::list_tree(app, tree_uri).await?;
+    let entries = storage::list_saf_tree(app, &SafUri::parse(tree_uri.to_string())?).await?;
     Ok(scan_entries(source_id, &entries))
 }
 
@@ -577,9 +571,9 @@ pub async fn stage_game_cancellable(
     app: &AppHandle<Wry>, tree_uri: &str, game: &SafGame, destination: &Path, job_id: Option<&str>,
 ) -> Result<PathBuf, String> {
     if game.is_folder {
-        android_storage::copy_directory_cancellable(app, tree_uri, &game.uri, destination, job_id).await
+        storage::copy_saf_tree_document(app, &SafUri::parse(tree_uri.to_string())?, &SafUri::parse(game.uri.clone())?, destination, job_id).await
     } else {
-        android_storage::copy_document_cancellable(app, &game.uri, destination, job_id).await
+        storage::copy_saf_document(app, &SafUri::parse(game.uri.clone())?, destination, job_id).await
     }
 }
 

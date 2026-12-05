@@ -26,6 +26,7 @@ pub use verify::Digest;
 use tauri::{AppHandle, Manager, State};
 
 use crate::library::Library;
+use crate::platform::applications::{self, Installation};
 
 /// Queues RomM game `id` (`romm:<n>`) and returns its job id. Rust callers then `wait` on it.
 pub fn queue_game(app: &AppHandle, id: &str) -> Result<String, String> {
@@ -43,6 +44,9 @@ pub fn queue_app(app: &AppHandle, id: &str) -> Result<String, String> {
 
 /// `queue_app`, also installing a file VirusTotal flags if its SHA-256 is `accepted`.
 fn queue_app_accepting(app: &AppHandle, id: &str, accepted: Option<String>) -> Result<String, String> {
+    if Installation::current() != Installation::Managed {
+        return Err("Managed app installation is unavailable on this device".into());
+    }
     let job = app::job(id, accepted, crate::romm::now()).map_err(|e| e.to_string())?;
     let job_id = job.id.clone();
     app.state::<Downloads>().enqueue(job);
@@ -56,11 +60,15 @@ pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
     queue_game(&app, &id).map(drop)
 }
 
-/// Queues the latest release of a recomp or emulator. Same events as games, id `app:<id>`.
+/// Installs a catalog application through the platform's installation service.
 /// `accepted` is the SHA-256 of a VirusTotal-flagged file the player chose to install anyway.
 #[tauri::command]
-pub fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<(), String> {
-    queue_app_accepting(&app, &id, accepted).map(drop)
+pub async fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<(), String> {
+    match Installation::current() {
+        Installation::Managed => queue_app_accepting(&app, &id, accepted).map(drop),
+        Installation::ExternalApk => applications::open_external_installer(&app, &id, accepted.as_deref()).await,
+        Installation::Unavailable => Err("App installation is unavailable on this device".into()),
+    }
 }
 
 #[tauri::command]

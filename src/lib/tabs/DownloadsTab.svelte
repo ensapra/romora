@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api, imageSrc, type DownloadJob, type Step } from "../api";
+  import { api, type DownloadJob, type Step } from "../api";
+  import { art, coverSrc } from "../artwork.svelte";
   import { cancelDownload, lib, pauseDownload, resumeDownload } from "../state.svelte";
 
   let { query }: { query: string } = $props();
@@ -76,19 +77,25 @@
 
   /** Artwork fetched for games whose cover was not cached yet. */
   let covers = $state<Record<string, string | null>>({});
+  let coversVersion = art.version;
 
   $effect(() => {
+    // Artwork settings or the cache changed: look up the covers again.
+    if (art.version !== coversVersion) {
+      coversVersion = art.version;
+      covers = {};
+    }
     for (const j of lib.jobs) {
       if (j.kind !== "game" || j.id in covers) continue;
       const g = lib.games.find((x) => x.id === j.id);
       if (!g || g.cover || !g.has_cover) continue;
       covers[j.id] = null;
-      api.gameCover(j.id).then((c) => (covers[j.id] = imageSrc(c))).catch(() => {});
+      api.gameCover(j.id, "small").then((c) => (covers[j.id] = coverSrc(c))).catch(() => {});
     }
   });
 
   function cover(j: DownloadJob) {
-    return imageSrc(lib.games.find((g) => g.id === j.id)?.cover ?? null) ?? covers[j.id] ?? null;
+    return coverSrc(lib.games.find((g) => g.id === j.id)?.cover ?? null) ?? covers[j.id] ?? null;
   }
 
   function cancel(j: DownloadJob) {

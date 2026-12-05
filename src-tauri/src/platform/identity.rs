@@ -41,7 +41,7 @@ pub struct Capabilities {
 pub struct PlatformInfo {
     pub os: HostOs,
     pub arch: String,
-    pub catalog_id: String,
+    pub catalog_id: &'static str,
     pub capabilities: Capabilities,
 }
 
@@ -63,8 +63,7 @@ pub fn from_os_arch(os: &str, arch: &str) -> PlatformInfo {
         (HostOs::Macos, "x86_64") => "macos-x86_64",
         (HostOs::Android, _) => "android",
         _ => "unsupported",
-    }
-    .to_owned();
+    };
     let desktop_arch_supported = matches!(
         (os, arch),
         (HostOs::Windows, "x86_64")

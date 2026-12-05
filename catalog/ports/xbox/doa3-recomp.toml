@@ -1,0 +1,19 @@
+id = "doa3-recomp"
+name = "Dead or Alive 3 Recomp"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the original Xbox game on sp00nz's xboxrecomp toolkit, following its Burnout 3 port."
+tier = "A"
+homepage = "https://github.com/parkerallan/doa3-recomp"
+requires = "Your own Dead or Alive 3 (USA) disc image as an .xiso, and Windows. The first launch extracts what it needs."
+
+[source]
+github = "parkerallan/doa3-recomp"
+
+[[games]]
+platform = "xbox"
+title = "Dead or Alive 3"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'

@@ -5,10 +5,27 @@ One file describes one port or one emulator. A port is any native version of a c
 game: a static recompilation (N64Recomp, XenonRecomp, …), a port built from a decompilation
 (Ship of Harkinian, sm64coopdx, …) or the game's own code on a runtime written for it. Adding a new one is a single pull request.
 
-- Ports go in `catalog/ports/<id>.toml`
+- Ports go in `catalog/ports/<console>/<id>.toml`
 - Emulators go in `catalog/emulators/<id>.toml`
 
-The file name (without `.toml`) must match `id`.
+The file name (without `.toml`) must match `id`. `<console>` is the RomM platform slug of the
+port's first `[[games]]` entry, the same folder names RomM uses for ROMs (`n64`, `ngc`, `ps2`,
+`xbox360`, `switch`, …), not the PC build's platform. A port that covers games on several consoles
+goes in its first game's folder. The app, the catalog check and port discovery all read the
+subfolders, and `npm run test:contract` fails when a port is in the wrong folder.
+
+Installs follow the same layout: a port goes in `<recomps>/<console>/<id>/`, an emulator in
+`<emulators>/<id>/`. Ports installed before this (flat `<recomps>/<id>/`) are still found,
+updated and removed where they are; they are not moved.
+
+```text
+catalog/ports/
+  n64/
+    zelda64recomp.toml
+    banjorecomp.toml
+  xbox360/
+    unleashedrecomp.toml
+```
 
 ## Common fields
 
@@ -19,24 +36,25 @@ The file name (without `.toml`) must match `id`.
 | `kind` | yes | `port` or `emulator` (older files say `recomp`, read as `port`) |
 | `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a port and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
-| `tier` | no | Ports: [RecompHaven](https://recomphaven.com)'s quality tier, `S` (Definitive), `A` (Complete), `B` (Playable), `C` (Rough) or `D` (Experimental). Kept up to date by port discovery. Ranks ways to play nobody has voted on yet; votes always count first |
+| `tier` | no | Ports: [RecompHaven](https://recomphaven.com)'s quality tier, `S` (Definitive), `A` (Complete), `B` (Playable), `C` (Rough) or `D` (Experimental). Kept up to date by port discovery. Emulators: set by hand, e.g. `D` for an experimental one that should rank after a mature one. Ranks ways to play nobody has voted on yet; votes always count first |
 | `homepage` | no | Project page |
 | `art` | no | Ports: a picture in the port's own repository (path inside `source.github`, e.g. `icons/512.png`; png, jpg, webp or svg), such as its app icon. Shown on its Store tile when the player's library has no cover for the game. Fetched when shown, never bundled |
 | `license` | no | SPDX id of the project's license |
 
 ## `[source]`: where Romora downloads it from
 
-Only GitHub releases are supported for now.
+GitHub releases, or those of a Forgejo or Gitea server (same releases API).
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `github` | yes | `owner/repo` |
+| `github` | yes | `owner/repo` (on GitHub unless `forge` is set) |
+| `forge` | no | Host name of the Forgejo or Gitea server the repository lives on instead, e.g. `git.eden-emu.dev`. Such entries can't have `art`, and can't be starred as favourites |
 | `prerelease` | no | Use pre-releases too. Default `false` |
 
 ## `[[builds]]`: one entry per platform
 
 Each build says which file of the latest release to download for a platform. Romora asks
-GitHub for the latest release when the player installs or updates, so the catalog never
+GitHub (or the `forge` server) for the latest release when the player installs or updates, so the catalog never
 pins versions.
 
 | Field | Required | Description |
@@ -227,7 +245,7 @@ to set it up.
 
 ## Example
 
-See [`catalog/ports/zelda64recomp.toml`](../catalog/ports/zelda64recomp.toml) and
+See [`catalog/ports/n64/zelda64recomp.toml`](../catalog/ports/n64/zelda64recomp.toml) and
 [`catalog/emulators/rpcs3.toml`](../catalog/emulators/rpcs3.toml) (one repo per platform).
 
 ### `[setup.achievements]`: RetroAchievements sign-in (optional)

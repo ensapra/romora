@@ -11,13 +11,14 @@
 // - Needs VIRUSTOTAL_API_KEY (a free key allows 4 requests a minute, 500 a day). Without it
 //   the script writes nothing and exits cleanly, so the workflow is harmless until set up.
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { parse } from "smol-toml";
 import { release } from "./lib/github-releases.mjs";
+import { EMULATORS, PORTS, manifests } from "./lib/catalog.mjs";
 
 const RECHECK_DAYS = 7;
 /** Stays under the free key's 500 a day, with room for a manual run. */
@@ -124,10 +125,10 @@ async function fetchFile(url) {
 
 function catalogAssets() {
   const out = [];
-  for (const dir of ["catalog/ports", "catalog/emulators"]) {
-    for (const f of readdirSync(dir).filter((f) => f.endsWith(".toml")).sort()) {
-      const m = parse(readFileSync(join(dir, f), "utf8"));
-      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, prerelease: !!m.source.prerelease, asset: b.asset });
+  for (const dir of [PORTS, EMULATORS]) {
+    for (const path of manifests(dir)) {
+      const m = parse(readFileSync(path, "utf8"));
+      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, forge: b.github ? undefined : m.source.forge, prerelease: !!m.source.prerelease, asset: b.asset });
     }
   }
   return out;
@@ -151,7 +152,7 @@ function save() {
 for (const b of catalogAssets()) {
   let asset;
   try {
-    const rel = await release(b.repo, b.prerelease);
+    const rel = await release(b.repo, b.prerelease, b.forge);
     asset = rel.assets.find((a) => new RegExp(b.asset).test(a.name));
     if (!asset) throw new Error("no matching file (see the Catalog check)");
   } catch (e) {

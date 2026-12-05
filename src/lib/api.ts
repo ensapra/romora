@@ -1,9 +1,11 @@
 // Thin layer over the Rust commands. Outside the app (a plain browser, the web preview)
 // it falls back to a mock with sample data so the UI can be viewed anywhere.
-import { invoke, convertFileSrc, addPluginListener } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
-import { initializePlatform, isAndroid, platformReady, type PlatformInfo } from "./platform.svelte";
+import type { PlatformInfo } from "./platform.svelte";
+import { pickImage, pickLibraryFolder as platformPickLibraryFolder, pickRoms, pickStorageFolder } from "./platform/pickers";
+import { onAndroidCopyProgress } from "./platform/lifecycle";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -154,7 +156,7 @@ export type GithubAccount = { voting_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
-export type GameStage = "preparing" | "syncing" | "running" | "finished" | "failed";
+export type GameStage = "preparing" | "syncing" | "running" | "finished" | "returned_to_app" | "failed";
 export type GameStatus = {
   id: string;
   stage: GameStage;
@@ -241,6 +243,7 @@ export type ImportProgress = {
   bytesTotal?: number;
 };
 export type ArtworkSource = "local" | "romm" | "libretro";
+export type ArtSize = "small" | "large";
 export type ArtworkSettings = { order: ArtworkSource[]; online: boolean };
 export type ArtworkOption = { source: ArtworkSource | "custom"; label: string; path: string | null; selected: boolean };
 export type FolderScan = { platforms: number; games: number };
@@ -277,7 +280,6 @@ export type Finished = { id: string; error: string | null; cancelled: boolean };
 
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformInfo = () => call<PlatformInfo>("platform_info");
-void initializePlatform(platformInfo);
 
 const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   inApp
@@ -310,13 +312,16 @@ export const api = {
   setCustomArtwork: (id: string, sourcePath: string) => call<void>("set_custom_artwork", { id, sourcePath }),
   clearCustomArtwork: (id: string) => call<void>("clear_custom_artwork", { id }),
   refreshArtwork: (id: string) => call<void>("refresh_artwork", { id }),
+  /** Empties the artwork cache (player-picked covers stay) and returns the bytes freed. */
+  clearArtworkCache: () => call<number>("clear_artwork_cache"),
   rommProbe: (url: string) => call<ServerInfo>("romm_probe", { url }),
   rommLogin: (url: string, username: string, password: string) =>
     call<void>("romm_login", { url, username, password }),
   setLocalFolder: (path: string | AndroidTreeSelection) => call<FolderScan>("set_local_folder", { path }),
   resetSetup: () => call<void>("reset_setup"),
   listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
-  gameCover: (id: string) => call<string | null>("game_cover", { id }),
+  /** A game's cached cover. `small` for cards and lists, `large` for the info panel. */
+  gameCover: (id: string, size: ArtSize = "small") => call<string | null>("game_cover", { id, size }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
   cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
@@ -421,70 +426,30 @@ export async function openUrl(url: string): Promise<void> {
 
 /** Picks a storage path that can be moved by filesystem commands. Android SAF URIs are not paths. */
 export async function pickFolder(title = "Choose a folder"): Promise<string | null> {
-  await platformReady();
-  if (!inApp) return mock.pickFolder();
-  if (isAndroid() || !((await platformInfoCached()).capabilities.storage_folder_selection)) throw new Error("Choosing storage folders is unavailable on this device.");
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: true, multiple: false, title });
-  return typeof picked === "string" ? picked : null;
+  return pickStorageFolder(() => mock.pickFolder(), title);
 }
 
 /** Picks a game library folder; Android returns a SAF selection that is handled by its storage bridge. */
 export async function pickLibraryFolder(title = "Choose your games folder"): Promise<string | AndroidTreeSelection | null> {
-  await platformReady();
-  if (!inApp) return mock.pickFolder();
-  if (isAndroid()) return call<AndroidTreeSelection | null>("android_pick_tree");
-  if (!((await platformInfoCached()).capabilities.library_folder_selection)) throw new Error("Choosing a library folder is unavailable on this device.");
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: true, multiple: false, title });
-  return typeof picked === "string" ? picked : null;
-}
-
-async function platformInfoCached(): Promise<PlatformInfo> {
-  const { platform } = await import("./platform.svelte");
-  return platform.info;
+  return platformPickLibraryFolder(call, () => mock.pickFolder(), title);
 }
 
 
 export async function pickRomFiles(): Promise<RomSelection[]> {
-  await platformReady();
-  if (!inApp) return mock.pickRomFiles();
-  if (isAndroid()) return call<AndroidFileSelection[]>("android_pick_files");
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: false, multiple: true, title: "Choose ROM files" });
-  return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+  return pickRoms(call, () => mock.pickRomFiles());
 }
 
 export async function pickImageFile(): Promise<string | null> {
-  await platformReady();
-  if (!inApp) return mock.pickImageFile();
-  if (isAndroid()) {
-    const selected = await call<AndroidFileSelection | null>("android_pick_image");
-    if (!selected) return null;
-    const supported = new Set(["image/png", "image/jpeg", "image/webp"]);
-    const extension = selected.name.split(".").at(-1)?.toLowerCase();
-    if (selected.mimeType ? !supported.has(selected.mimeType.toLowerCase()) : !["png", "jpg", "jpeg", "webp"].includes(extension ?? "")) {
-      throw new Error("Choose a PNG, JPEG or WebP image.");
-    }
-    if (selected.size != null && selected.size > 8 * 1024 * 1024) throw new Error("Artwork must be smaller than 8 MB.");
-    return selected.uri;
-  }
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: false, multiple: false, title: "Choose artwork", filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] });
-  return typeof picked === "string" ? picked : null;
+  return pickImage(call, () => mock.pickImageFile());
 }
 
 export function onRomImportProgress(cb: (progress: ImportProgress) => void): () => void {
   if (!inApp) return mock.on("rom-import-progress", cb);
   const un = listen<ImportProgress>("rom-import-progress", (e) => cb(e.payload));
-  const nativeUn = isAndroid()
-    ? addPluginListener<{ jobId: string; received: number; total: number }>("android-storage", "copy-progress", (p) =>
-        cb({ jobId: p.jobId, phase: "copying", current: 0, total: 0, imported: 0, skipped: 0, error: null, bytesCopied: p.received, bytesTotal: p.total }),
-      )
-    : null;
+  const nativeUn = onAndroidCopyProgress((p) => cb({ jobId: p.jobId, phase: "copying", current: 0, total: 0, imported: 0, skipped: 0, error: null, bytesCopied: p.received, bytesTotal: p.total }));
   return () => {
     void un.then((f) => f());
-    if (nativeUn) void nativeUn.then((l) => l.unregister());
+    nativeUn?.();
   };
 }
 

@@ -102,6 +102,10 @@ Planned, not started.
 - [x] Controller-first navigation, button layouts and glyphs, several controllers
 - [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases
 - [x] Port discovery pull request (runs when RecompHaven's feeds change, weekly at the latest)
+- [x] Switch and Switch 2 ports from Awesome Switch Recomp in port discovery
+- [x] Switch and Switch 2 emulators (Eden, Eglantine, Lichii), Forgejo releases as a source
+- [x] Weekly emulator watch issue (Scoop emulators bucket, Obtainium Emulation Pack)
+- [x] Android ports: Peanuts Native and Banana Native (Switch/Switch 2 natively on Android), games kept in sync; discovery drafts Android builds
 - [x] Store: ports by game with port art, consoles as tiles, install and remove
 - [x] Install shown on the cover: red game, green port or emulator, blue setup, liquid fill
 - [x] BIOS, firmware and keys from a folder or RomM, missing-BIOS dialog
@@ -114,6 +118,7 @@ Planned, not started.
 - [x] CI: Windows, Linux, Android build, UI tests, live RomM tests
 - [x] Logo, README banner, UI preview page
 - [x] Faster CI: skip Rust and Android work a PR doesn't need ([#35](https://github.com/ensapra/romora/pull/35))
+- [x] Faster CI again: macOS check builds one architecture without LTO, no debug info in CI builds, front-end checks once instead of on every OS
 - [x] Sign-in tokens in the system keychain, no silent http fallback ([#8](https://github.com/ensapra/romora/pull/8))
 - [x] README screenshots and preview with real games and box art ([#30](https://github.com/ensapra/romora/pull/30))
 - [x] Release 0.1.26 out with everything above

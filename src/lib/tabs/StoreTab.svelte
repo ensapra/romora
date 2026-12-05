@@ -6,9 +6,11 @@
   import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
-  import { api, openUrl, type Scan, type StoreItem } from "../api";
+  import { api, inApp, openUrl, type Scan, type StoreItem } from "../api";
   import { consoleName, consoleRank } from "../consoles";
   import { installApp, lib, uninstallApp } from "../state.svelte";
+  import { platform } from "../platform.svelte";
+  import { openExternalInstaller } from "../platform/applications";
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
@@ -17,6 +19,7 @@
   /** Open sheet: a console id, or a ported game key. */
   let sheet = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
+  let downloadErrors = $state<Record<string, string>>({});
   let scans = $state<Record<string, Scan>>({});
   /** SHA-256 of each item's release file, for "Install anyway". */
   let hashes = $state<Record<string, string | null>>({});
@@ -46,6 +49,8 @@
       .map((s) => ({ id: s, list: emulators.filter((e) => e.systems.includes(s)) })),
   );
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
+  const externalApk = $derived(inApp && platform.info.os === "android" && !platform.info.capabilities.managed_app_installation);
+  const installUnavailable = $derived(inApp && !platform.info.capabilities.managed_app_installation && !externalApk);
   /** Every port is just a "Port" on its tile; how it was made is in its description. */
   const ribbon = (_list: StoreItem[]) => "Port";
 
@@ -112,6 +117,40 @@
     }
   }
 
+  function rememberDownload(id: string, d: Awaited<ReturnType<typeof api.resolveDownload>>) {
+    sizes[id] = `${d.version} · ${Math.max(1, Math.round(d.size / 1024 / 1024))} MB`;
+    scans[id] = d.scan;
+    hashes[id] = d.sha256;
+    delete downloadErrors[id];
+  }
+
+  async function installFromStore(i: StoreItem, accepted: string | null = null) {
+    if (!externalApk) {
+      await installApp(i.id, i.name, accepted);
+      return;
+    }
+    try {
+      const result = await openExternalInstaller(i.id, accepted);
+      const { download } = result;
+      rememberDownload(i.id, download);
+      if (result.status === "changed") {
+        confirming = null;
+        lib.notice = `${i.name}'s APK changed since you reviewed it. Review the updated scan before opening it.`;
+        return;
+      }
+      if (result.status === "review") {
+        confirming = i.id;
+        return;
+      }
+      confirming = null;
+      lib.notice = `Opened ${i.name}'s APK. Android will ask you to install it; Romora cannot verify the installation.`;
+    } catch (error) {
+      downloadErrors[i.id] = String(error);
+      confirming = null;
+      lib.notice = `Could not open ${i.name}'s APK: ${error}`;
+    }
+  }
+
   async function peek(id: string) {
     if (sizes[id]) return;
     sizes[id] = "…";
@@ -120,8 +159,10 @@
       sizes[id] = `${d.version} · ${Math.max(1, Math.round(d.size / 1024 / 1024))} MB`;
       scans[id] = d.scan;
       hashes[id] = d.sha256;
-    } catch {
+      delete downloadErrors[id];
+    } catch (error) {
       sizes[id] = "";
+      downloadErrors[id] = String(error);
     }
   }
 </script>
@@ -151,6 +192,9 @@
     <h3>{i.name}</h3>
     <p class="desc">{i.description ?? ""}{#if i.kind !== "emulator"}{" "}<span class="how">{howMade[portType(i)]}</span>{/if}</p>
     <p class="for muted">{forLine(i)}</p>
+    {#if externalApk}<p class="muted small">Opens the APK for Android to install. Romora cannot track whether installation succeeds.</p>{/if}
+    {#if installUnavailable}<p class="muted small">Romora cannot install catalog apps on this device.</p>{/if}
+    {#if externalApk && downloadErrors[i.id]}<p class="error small">Android install unavailable: {downloadErrors[i.id]}</p>{/if}
     {#if scans[i.id] && !app}
       {@const s = scans[i.id]}
       {#if s.link}
@@ -175,17 +219,21 @@
         </button>
       {:else}
         <span class="muted small">{sizes[i.id] ?? ""}</span>
-        {#if scans[i.id]?.status !== "flagged"}
-          <button class="btn small primary" onclick={() => installApp(i.id, i.name)}>Install</button>
+        {#if installUnavailable}
+          <span class="muted small">Unavailable</span>
+        {:else if externalApk && downloadErrors[i.id]}
+          <span class="muted small">Unavailable</span>
+        {:else if scans[i.id]?.status !== "flagged"}
+          <button class="btn small primary" onclick={() => installFromStore(i)}>{externalApk ? "Open APK" : "Install"}</button>
         {:else if confirming === i.id}
           <span class="anyway">
-            <button class="btn small danger" onclick={() => ((confirming = null), installApp(i.id, i.name, hashes[i.id]))}
-              >Yes, install</button
+            <button class="btn small danger" onclick={() => installFromStore(i, hashes[i.id])}
+              >{externalApk ? "Open flagged APK" : "Yes, install"}</button
             >
             <button class="btn small ghost" aria-label="Don't install" onclick={() => (confirming = null)}>✕</button>
           </span>
         {:else}
-          <button class="btn small ghost" onclick={() => (confirming = i.id)}>Install anyway</button>
+          <button class="btn small ghost" onclick={() => (confirming = i.id)}>{externalApk ? "Open APK anyway" : "Install anyway"}</button>
         {/if}
       {/if}
     </div>

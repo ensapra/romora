@@ -1,5 +1,5 @@
 // Finds ports (recomps, decomp ports, game-specific runtimes) that are not in catalog/ports yet
-// and drafts a catalog entry for each one that has a Windows or Linux download in its latest
+// and drafts a catalog entry for each one that has a Windows, Linux or Android download in its latest
 // GitHub release. It also updates the ports the catalog already has: a missing description, and
 // builds for systems a project now supports (Windows, Linux, macOS) but the entry doesn't list.
 //
@@ -8,23 +8,26 @@
 //   it lists as released or in beta and rates Playable or better are drafted.
 // - The "Recompiled games list" (https://github.com/wangxiaoxiang5599/recompiled-games-list,
 //   CC BY 4.0), which checks every project daily. Only entries marked Working are used.
+// - "Awesome Switch Recomp" (https://github.com/AIshihzong/awesome-switch-recomp, CC0 1.0, see
+//   lib/awesome-switch-recomp.mjs), for Switch and Switch 2 games. Only Playable projects are used.
 // - GitHub topics (n64recomp, xenonrecomp, …), listed in the report for a person to look at,
 //   since they say nothing about which game a repo ports.
 //
 // Usage: node scripts/discover-ports.mjs [--write] [--markdown report.md] [--ignore-file f]
-//   --write        writes the drafts to catalog/ports/ (otherwise prints them)
+//   --write        writes the drafts to catalog/ports/<console>/ (otherwise prints them)
 //   --markdown     writes a pull request body
 //   --ignore-file  extra `owner/repo` lines to skip (e.g. from closed, unmerged pull requests)
 // Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { parse } from "smol-toml";
 import { release } from "./lib/github-releases.mjs";
 import * as haven from "./lib/recomphaven.mjs";
+import * as awesomeSwitch from "./lib/awesome-switch-recomp.mjs";
+import { EMULATORS, PORTS, manifests, portPath } from "./lib/catalog.mjs";
 
 const LIST_URL = "https://raw.githubusercontent.com/wangxiaoxiang5599/recompiled-games-list/main/data/recompiled-games.json";
 const TOPICS = ["n64recomp", "xenonrecomp", "rexglue", "static-recompilation", "recompilation", "decompilation"];
-const PORTS = "catalog/ports";
 const IGNORE = "catalog/discovery-ignore.txt";
 /** Drafts per pull request, so each one stays reviewable; the rest follow once it's merged. */
 const MAX_DRAFTS = Number(process.env.MAX_DRAFTS || 20);
@@ -89,9 +92,8 @@ function lines(file) {
 /** Every catalog file, parsed. */
 function catalog() {
   const out = [];
-  for (const dir of [PORTS, "catalog/emulators"]) {
-    for (const f of readdirSync(dir).filter((f) => f.endsWith(".toml"))) {
-      const path = join(dir, f);
+  for (const dir of [PORTS, EMULATORS]) {
+    for (const path of manifests(dir)) {
       const text = readFileSync(path, "utf8");
       out.push({ path, text, port: dir === PORTS, m: parse(text) });
     }
@@ -133,7 +135,7 @@ export function patternFor(name, all) {
 }
 
 const SKIP_ASSET = /(debug|symbols|pdb|source|src|sha256|\.sig$|\.txt$|\.json$|\.md$)/i;
-const ARCHIVE = /\.(zip|7z|tar\.gz|tar\.xz|appimage|exe|msi|dmg)$/i;
+const ARCHIVE = /\.(zip|7z|tar\.gz|tar\.xz|appimage|exe|msi|dmg|apk)$/i;
 const MAC = /(mac|osx|darwin)/i;
 const ARM = /(arm64|aarch64|apple[-_ ]?silicon|\bm1\b|[-_.]arm[-_.])/i;
 const INTEL = /(x86_64|x64|amd64|intel)/i;
@@ -151,16 +153,19 @@ export function pickAsset(names, platform) {
     macos: (n) => mac(n) && !/\.(exe|msi|appimage)$/i.test(n) && (/universal/i.test(n) || (!ARM.test(n) && !INTEL.test(n))),
     "macos-aarch64": (n) => mac(n) && ARM.test(n) && !/universal/i.test(n),
     "macos-x86_64": (n) => mac(n) && INTEL.test(n) && !/universal/i.test(n),
+    // Phones run arm64: a universal APK or an arm64 one, never an x86-only build.
+    android: (n) => /\.apk$/i.test(n) && !/(x86|armeabi|armv7)(?!.*(arm64|aarch64|universal))/i.test(n),
   };
-  const hits = usable.filter(tests[platform]);
+  // Only Android takes an APK.
+  const hits = usable.filter((n) => (platform === "android") === /\.apk$/i.test(n)).filter(tests[platform]);
   if (hits.length <= 1) return hits[0] ?? null;
   // Prefer zips and AppImages over installers and disk images, then the shortest (plainest) name.
   const rank = (n) => (/\.(zip|appimage)$/i.test(n) ? 0 : /\.(7z|tar\.\w+)$/i.test(n) ? 1 : 2);
   return hits.sort((a, b) => rank(a) - rank(b) || a.length - b.length)[0];
 }
 
-/** Builds for every system a release has a file for: Windows, Linux and macOS (one universal file, or one per processor). */
-export function buildsFor(names, wanted = ["windows-x86_64", "linux-x86_64", "macos"]) {
+/** Builds for every system a release has a file for: Windows, Linux, macOS (one universal file, or one per processor) and Android. */
+export function buildsFor(names, wanted = ["windows-x86_64", "linux-x86_64", "macos", "android"]) {
   const builds = [];
   for (const p of wanted) {
     if (p !== "macos") {
@@ -198,6 +203,15 @@ function draft(entry, repo, info, release, builds) {
   if (release.prerelease) lines.push("prerelease = true");
   lines.push("", "[[games]]", `platform = ${tomlString(entry.platform)}`, `title = ${tomlString(entry.game)}`);
   for (const b of builds) lines.push("", buildBlock(b).trimEnd());
+  if (builds.some(([p]) => p === "android")) {
+    lines.push(
+      "",
+      "# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,",
+      "# or delete the android build. Without this table Romora can install it but not start it.",
+      "# [builds.android]",
+      '# package = "com.example.app"',
+    );
+  }
   return lines.join("\n") + "\n";
 }
 
@@ -250,7 +264,7 @@ async function fromList() {
     const platform = CONSOLES[e.console];
     const method = METHODS[e.method];
     if (!platform || !method) continue;
-    if (!(e.platforms ?? []).some((p) => p === "Windows" || p === "Linux")) continue;
+    if (!(e.platforms ?? []).some((p) => p === "Windows" || p === "Linux" || p === "Android")) continue;
     if (UNWANTED.some((re) => re.test(e.note ?? ""))) continue;
     out.push({
       repo: m[1].replace(/\.git$/, ""),
@@ -294,7 +308,7 @@ async function updates(entries, byRepo) {
     const wanted = missing.map((p) => haven.RUNS_ON[p][0]);
     if (wanted.length) {
       try {
-        const rel = await release(m.source.github, !!m.source.prerelease);
+        const rel = await release(m.source.github, !!m.source.prerelease, m.source.forge);
         const builds = buildsFor(rel.assets.map((a) => a.name), wanted);
         if (builds.length) {
           text = withBuilds(text, builds);
@@ -331,6 +345,9 @@ async function main() {
   for (const c of [...havenProjects.map(haven.candidate).filter(Boolean).sort(haven.byQuality), ...(await fromList().catch((err) => {
     console.log(`The Recompiled games list is unavailable, going on without it: ${err.message}`);
     return [];
+  })), ...(await awesomeSwitch.candidates({ "User-Agent": headers["User-Agent"] }).catch((err) => {
+    console.log(`Awesome Switch Recomp is unavailable, going on without it: ${err.message}`);
+    return [];
   }))]) {
     const key = c.repo.toLowerCase();
     if (skip.has(key) || seen.has(key)) continue;
@@ -340,7 +357,7 @@ async function main() {
 
   const drafted = [];
   const noBuild = [];
-  const ids = new Set(readdirSync(PORTS).map((f) => f.replace(/\.toml$/, "")));
+  const ids = new Set(manifests(PORTS).map((p) => basename(p, ".toml")));
   let tried = 0;
   for (const c of candidates) {
     if (drafted.length >= MAX_DRAFTS) break;
@@ -357,7 +374,7 @@ async function main() {
       }
       const builds = buildsFor(rel.assets.map((a) => a.name));
       if (!builds.some(([p]) => !p.startsWith("macos"))) {
-        noBuild.push({ repo: real, game: c.game, why: `no Windows or Linux file in ${rel.tag_name}` });
+        noBuild.push({ repo: real, game: c.game, why: `no Windows, Linux or Android file in ${rel.tag_name}` });
         continue;
       }
       let id = idFor(real);
@@ -385,10 +402,14 @@ async function main() {
   }
 
   if (process.argv.includes("--write")) {
-    for (const d of drafted) writeFileSync(join(PORTS, `${d.id}.toml`), d.text);
+    for (const d of drafted) {
+      const path = portPath(d.id, d.platform);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, d.text);
+    }
     for (const u of changed) writeFileSync(u.path, u.text);
   } else {
-    for (const d of drafted) console.log(`----- ${PORTS}/${d.id}.toml (${d.repo} ${d.tag}, from ${d.source})\n${d.text}`);
+    for (const d of drafted) console.log(`----- ${portPath(d.id, d.platform)} (${d.repo} ${d.tag}, from ${d.source})\n${d.text}`);
     for (const u of changed) console.log(`----- ${u.path} (updated: ${u.what.join("; ")})\n${u.text}`);
   }
   console.log(

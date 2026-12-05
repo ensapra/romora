@@ -46,8 +46,12 @@ pub enum Tier {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Source {
-    /// `owner/repo` on GitHub.
+    /// `owner/repo`, on GitHub unless `forge` names another server.
     pub github: String,
+    /// Host name of the Forgejo or Gitea server the repository lives on instead of GitHub,
+    /// e.g. `git.eden-emu.dev`. Its releases API has the same shape as GitHub's.
+    #[serde(default)]
+    pub forge: Option<String>,
     #[serde(default)]
     pub prerelease: bool,
 }
@@ -228,7 +232,8 @@ pub struct Manifest {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
-    /// Ports: RecompHaven's quality tier, when it lists the port.
+    /// Ports: RecompHaven's quality tier, when it lists the port. Emulators: set by hand,
+    /// e.g. `D` for an experimental one that should rank after a mature one.
     #[serde(default)]
     pub tier: Option<Tier>,
     #[serde(default)]
@@ -279,6 +284,14 @@ impl Manifest {
         if !self.source.github.contains('/') {
             return Err(format!("{}: source.github must be `owner/repo`", self.id));
         }
+        if let Some(host) = &self.source.forge {
+            if !forge_host_ok(host) {
+                return Err(format!("{}: source.forge must be a host name such as `git.example.org`", self.id));
+            }
+            if self.art.is_some() {
+                return Err(format!("{}: `art` is only read from GitHub repositories", self.id));
+            }
+        }
         if let Some(art) = &self.art {
             art_path_ok(art).map_err(|e| format!("{}: art {e}", self.id))?;
         }
@@ -305,6 +318,9 @@ impl Manifest {
 
     /// Where to fetch `art` from: the file in the port's repository, on its default branch.
     pub fn art_url(&self) -> Option<reqwest::Url> {
+        if self.source.forge.is_some() {
+            return None;
+        }
         let art = self.art.as_deref().filter(|a| art_path_ok(a).is_ok())?;
         let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/").ok()?;
         {
@@ -329,6 +345,14 @@ impl Manifest {
 pub const ART_TYPES: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
 
 /// An `art` path: relative, inside the repository, and a picture.
+/// A bare host name: letters, digits, `-` and dots, with at least one dot.
+fn forge_host_ok(host: &str) -> bool {
+    host.contains('.')
+        && !host.starts_with('.')
+        && !host.ends_with('.')
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+}
+
 fn art_path_ok(art: &str) -> Result<(), String> {
     let ext = art.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     let inside = !art.is_empty()
@@ -344,28 +368,27 @@ fn art_path_ok(art: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Every file in catalog/, listed by build.rs.
+const BUNDLED_FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
+
 /// Manifests shipped inside the app. A remote, updatable catalog comes later.
+/// Parsed once. A bad entry is logged and left out rather than crashing the app; the
+/// `every_bundled_file_parses` test keeps one from shipping.
 pub fn bundled() -> Vec<Manifest> {
-    // Every file in catalog/, listed by build.rs.
-    const FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
-    FILES
-        .iter()
-        .map(|t| Manifest::parse(t).expect("bundled catalog entry is valid"))
-        .collect()
+    static PARSED: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
+    PARSED
+        .get_or_init(|| {
+            BUNDLED_FILES
+                .iter()
+                .filter_map(|t| Manifest::parse(t).map_err(|e| log::error!("Skipping a bad catalog entry: {e}")).ok())
+                .collect()
+        })
+        .clone()
 }
 
 /// Platform id of the running build, as used in `[[builds]]`.
 pub fn current_platform() -> &'static str {
-    // Keep the historical static API used by catalog callers while sharing identity logic.
-    match crate::platform::current().catalog_id.as_str() {
-        "android" => "android",
-        "windows-x86_64" => "windows-x86_64",
-        "linux-x86_64" => "linux-x86_64",
-        "linux-aarch64" => "linux-aarch64",
-        "macos-aarch64" => "macos-aarch64",
-        "macos-x86_64" => "macos-x86_64",
-        _ => "unsupported",
-    }
+    crate::platform::current().catalog_id
 }
 
 /// The ids a device's platform answers to in the catalog, most specific first: a Mac takes
@@ -429,6 +452,15 @@ mod tests {
             asset = 'x'
         "#;
         assert!(Manifest::parse(text).is_err());
+    }
+
+    #[test]
+    fn every_bundled_file_parses() {
+        for text in BUNDLED_FILES {
+            if let Err(e) = Manifest::parse(text) {
+                panic!("{e}\n{}", text.lines().take(3).collect::<Vec<_>>().join("\n"));
+            }
+        }
     }
 
     #[test]

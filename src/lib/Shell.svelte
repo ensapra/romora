@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fly } from "svelte/transition";
-  import { api, imageSrc, type Game, type SetupState, type StoreItem } from "./api";
+  import { api, type Game, type SetupState, type StoreItem } from "./api";
+  import { coverSrc } from "./artwork.svelte";
   import Logo from "./Logo.svelte";
   import GameInfo from "./GameInfo.svelte";
   import PlayPicker from "./PlayPicker.svelte";
@@ -99,11 +100,8 @@
     searching = false;
     const g = lib.games.find((x) => x.id === r.id);
     if (!g) return;
-    openInfo(g, imageSrc(g.cover));
-    if (!g.cover && g.has_cover)
-      api.gameCover(g.id).then((c) => {
-        if (info?.id === g.id) info = { id: g.id, cover: imageSrc(c) };
-      }).catch(() => {});
+    // The info panel fetches its large cover itself; show the cached one meanwhile.
+    openInfo(g, coverSrc(g.cover));
   }
 
   function showAll(kind: ResultKind, text: string) {
@@ -118,6 +116,10 @@
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
   }
+
+  $effect(() => {
+    if (lib.savesGameToSync) go("saves");
+  });
 
   onMount(() => {
     listen();
@@ -243,7 +245,7 @@
     {:else if tab === "library"}
       <LibraryTab {query} {source} {storeNames} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "saves"}
-      <SavesTab {query} {source} />
+      <SavesTab {query} {source} targetGameId={lib.savesGameToSync} />
     {:else if tab === "store"}
       <StoreTab {query} items={storeItems} />
     {:else}

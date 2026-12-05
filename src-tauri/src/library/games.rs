@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::{save_json, Game, Library};
 use crate::romm;
 use crate::settings::ArtworkSource;
-use crate::sources::{artwork, RomSource, Source};
+use crate::sources::{artwork::{self, ArtSize}, RomSource, Source};
 
 
 /// All games. RomM games come from the list saved last time straight away, so installed games
@@ -62,14 +62,15 @@ pub async fn list_games(
 }
 
 /// Copies a game's cover into the cache (from RomM, or for folder games from the folder or
-/// libretro-thumbnails when that is on) and returns its file path.
+/// libretro-thumbnails when that is on) and returns its file path. `size` is how big the view
+/// shows it (cards: small, the info panel: large), so RomM sends its thumbnail where that will do.
 #[tauri::command]
-pub async fn game_cover(lib: State<'_, Library>, id: String) -> Result<Option<String>, String> {
+pub async fn game_cover(lib: State<'_, Library>, id: String, size: Option<ArtSize>) -> Result<Option<String>, String> {
     let custom = crate::sources::artwork::custom_cache_file(&lib, &id);
     if custom.is_file() {
         return Ok(Some(custom.to_string_lossy().into_owned()));
     }
-    let file = lib.source_for_game(&id)?.cover(&lib, &id).await?;
+    let file = lib.source_for_game(&id)?.cover(&lib, &id, size.unwrap_or_default()).await?;
     Ok(file.map(|f| f.to_string_lossy().into_owned()))
 }
 
@@ -105,11 +106,10 @@ pub fn artwork_options(lib: State<'_, Library>, id: String) -> Result<Vec<Artwor
     let selected = if has_custom {
         None
     } else {
-        pin.or_else(|| artwork::first_available_source(&order, |s| artwork::cache_file(&lib, &id, s).is_file())).or(order.first().copied())
+        pin.or_else(|| artwork::first_available_source(&order, |s| artwork::cached_from(&lib, &id, s, ArtSize::Small).is_some())).or(order.first().copied())
     };
     for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro] {
-        let path = artwork::cache_file(&lib, &id, source);
-        options.push(artwork_option(source, path.is_file().then_some(path), selected == Some(source)));
+        options.push(artwork_option(source, artwork::cached_from(&lib, &id, source, ArtSize::Small), selected == Some(source)));
     }
     Ok(options)
 }
@@ -134,22 +134,8 @@ pub fn choose_artwork(app: AppHandle, lib: State<'_, Library>, id: String, sourc
 pub async fn set_custom_artwork(app: AppHandle, lib: State<'_, Library>, id: String, source_path: String) -> Result<(), String> {
     lib.source_for_game(&id)?;
     let target = artwork::custom_cache_file(&lib, &id);
-    #[cfg(target_os = "android")]
-    if source_path.starts_with("content://") {
-        let staged = target.with_extension("pick");
-        crate::android_storage::copy_document_limited(&app, &source_path, &staged, 8 * 1024 * 1024).await?;
-        let bytes = tokio::fs::read(&staged).await.map_err(|e| e.to_string())?;
-        let _ = tokio::fs::remove_file(&staged).await;
-        artwork::store(&target, &bytes).await?;
-        artwork_updated(&app, &id);
-        return Ok(());
-    }
-    let selected = PathBuf::from(source_path);
-    let size = tokio::fs::metadata(&selected).await.map_err(|_| "That image is not available".to_string())?.len();
-    if size > 8 * 1024 * 1024 {
-        return Err("Artwork must be smaller than 8 MB.".into());
-    }
-    let bytes = tokio::fs::read(selected).await.map_err(|e| e.to_string())?;
+    let staging_dir = target.parent().ok_or("Artwork cache folder is unavailable")?;
+    let bytes = crate::platform::storage::read_selected_file(&app, &source_path, staging_dir, 8 * 1024 * 1024).await?;
     if !artwork::valid_image(&bytes) {
         return Err("Artwork must be a PNG, JPEG or WebP image.".into());
     }
@@ -172,10 +158,20 @@ pub async fn refresh_artwork(app: AppHandle, lib: State<'_, Library>, id: String
     let source = lib.source_for_game(&id)?;
     artwork::clear_automatic_cache(&lib, &id);
     if !artwork::custom_cache_file(&lib, &id).is_file() {
-        source.cover(&lib, &id).await?;
+        source.cover(&lib, &id, ArtSize::Large).await?;
     }
     artwork_updated(&app, &id);
     Ok(())
+}
+
+/// Empties Romora's artwork cache so every cover is fetched again with the current settings.
+/// Player-picked covers and per-game choices stay; nothing outside the cache is touched.
+#[tauri::command]
+pub async fn clear_artwork_cache(app: AppHandle, lib: State<'_, Library>) -> Result<u64, String> {
+    let dir = lib.covers_dir();
+    let freed = tauri::async_runtime::spawn_blocking(move || artwork::clear_cache(&dir)).await.map_err(|e| e.to_string())?;
+    let _ = app.emit("romora-artwork-updated", "");
+    Ok(freed)
 }
 
 #[tauri::command]

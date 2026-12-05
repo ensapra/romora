@@ -38,6 +38,9 @@ drops you back where you left off.
 
 ## Features
 
+See [the platform acceptance matrix](docs/PLATFORM-ACCEPTANCE.md) for the cross-platform
+capability contract and the distinction between automated evidence and real-device checks.
+
 - **One search** across your games, ports and emulators.
 - **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
   BIOS, applies sensible settings and launches the game. Ports that ship a
@@ -49,9 +52,9 @@ drops you back where you left off.
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
-- **~70 PC ports and 30 emulators** installed and updated from GitHub, each checked on
-  [VirusTotal](docs/virustotal.md) before it downloads. New ports are found automatically, with
-  [RecompHaven](https://recomphaven.com)'s help.
+- **~90 PC ports and 30+ emulators**, including Switch and Switch 2, installed and updated from
+  their releases, each checked on [VirusTotal](docs/virustotal.md) before it downloads. New ports
+  are found automatically, with [RecompHaven](https://recomphaven.com)'s help.
 - **Controller first** on every platform, with achievements and community scores built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
@@ -85,7 +88,8 @@ static/             Files served as-is (favicon)
 
 ## Adding a port or emulator
 
-Add one TOML file to `catalog/ports/` or `catalog/emulators/` and open a pull request.
+Add one TOML file to `catalog/ports/<console>/` (the RomM platform slug, e.g. `n64`) or
+`catalog/emulators/` and open a pull request.
 See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
 the file yourself, [open an issue](https://github.com/ensapra/romora/issues/new) with a link to
 the project's releases.

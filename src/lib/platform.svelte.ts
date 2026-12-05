@@ -22,22 +22,33 @@ function previewInfo(): PlatformInfo {
   };
 }
 
-export const platform = $state<{ info: PlatformInfo; ready: boolean }>({ info: previewInfo(), ready: false });
+export const platform = $state<{ info: PlatformInfo; ready: boolean; error: string | null }>({ info: previewInfo(), ready: false, error: null });
 
 let initialization: Promise<void> | undefined;
 export function initializePlatform(load: () => Promise<PlatformInfo>): Promise<void> {
-  if (!initialization) {
-    platform.ready = false;
-    initialization = load().then((info) => { platform.info = info; }).catch((error) => {
-      initialization = undefined;
+  if (initialization) return initialization;
+
+  platform.ready = false;
+  platform.error = null;
+  let failed = false;
+  const request = Promise.resolve()
+    .then(load)
+    .then((info) => { platform.info = info; })
+    .catch((error: unknown) => {
+      failed = true;
+      platform.error = error instanceof Error ? error.message : String(error);
       throw error;
-    }).finally(() => {
-      if (initialization) platform.ready = true;
+    })
+    .finally(() => {
+      if (initialization !== request) return;
+      if (failed) initialization = undefined;
+      else platform.ready = true;
     });
-  }
-  return initialization;
+  initialization = request;
+  return request;
 }
 export function platformReady(): Promise<void> {
-  return initialization ?? Promise.reject(new Error("Platform initialization has not started."));
+  if (platform.ready) return Promise.resolve();
+  return initialization ?? Promise.reject(new Error(platform.error ?? "Platform initialization has not started."));
 }
 export function isAndroid(): boolean { return platform.info.os === "android"; }

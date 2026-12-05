@@ -3,6 +3,7 @@
   import GameGrid from "../GameGrid.svelte";
   import ImportRoms from "../ImportRoms.svelte";
   import { lib, loadGames } from "../state.svelte";
+  import { art } from "../artwork.svelte";
 
   let {
     query,
@@ -25,6 +26,7 @@
   $effect(() => {
     void onDevice;
     void lib.apps.length;
+    void art.version; // the artwork cache may have been cleared
     api.storageUsage().then((s) => (storage = s)).catch(() => {});
   });
 

@@ -2,8 +2,10 @@
 mod adapter;
 mod types;
 
-pub use adapter::{display_tree, local_status, managed_import_root, tree_status, copy_saf_document, Status};
-pub use types::{LocalFolder, Location, SafUri, Selection};
+pub use adapter::{cancel_copy, copy_saf_document, copy_saf_document_limited, copy_saf_tree_document, display_tree, import_root, list_saf_tree, local_status, managed_import_root, read_selected_file, tree_status};
+pub use types::{LocalFolder, SafUri, Selection};
+
+pub use crate::android_storage::{SafEntry, SafFileSelection, SafTreeSelection};
 
 #[cfg(test)]
 mod tests {
@@ -12,7 +14,8 @@ mod tests {
 
     #[test]
     fn parses_distinct_local_and_saf_selections() {
-        assert!(matches!(Selection::parse(&json!("/roms")).unwrap(), Selection::Local(_)));
+        let local = std::env::temp_dir().join("romora-storage-test");
+        assert!(matches!(Selection::parse(&json!(local.to_string_lossy().to_string())).unwrap(), Selection::Local(_)));
         let selection = Selection::parse(&json!({"kind":"saf-tree","uri":"content://provider/tree/a","label":"ROMs"})).unwrap();
         assert!(matches!(selection, Selection::SafTree { uri, .. } if uri.as_str() == "content://provider/tree/a"));
     }

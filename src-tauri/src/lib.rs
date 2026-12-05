@@ -113,8 +113,8 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Focused(true) = event {
-                launcher::on_focus(window.app_handle());
+            if let tauri::WindowEvent::Focused(focused) = event {
+                launcher::on_focus_changed(window.app_handle(), *focused);
             }
         });
 
@@ -157,6 +157,7 @@ pub fn run() {
             library::set_custom_artwork,
             library::clear_custom_artwork,
             library::refresh_artwork,
+            library::clear_artwork_cache,
             library::game_details,
             library::cached_game_details,
             library::folder_artwork,

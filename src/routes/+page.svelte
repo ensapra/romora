@@ -27,9 +27,13 @@
 
   onMount(() => {
     applyTheme();
-    startInput();
-    refreshSetup();
-    return startUpdateChecks();
+    const stopInput = startInput();
+    void refreshSetup().catch(() => {});
+    const stopUpdateChecks = startUpdateChecks();
+    return () => {
+      stopInput();
+      stopUpdateChecks();
+    };
   });
 </script>
 
