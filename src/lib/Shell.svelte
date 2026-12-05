@@ -557,6 +557,10 @@
       backdrop-filter: blur(16px);
       border-top: 1px solid var(--line);
     }
+    /* Settings is its own screen: the bar steps aside while it is open. */
+    :global(body:has(.settings)) .tabs {
+      display: none;
+    }
     .tabs .brand,
     .tabs :global(.glyph) {
       display: none;

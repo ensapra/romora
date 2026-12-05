@@ -54,6 +54,7 @@
     background: var(--surface);
     border-radius: var(--radius);
     padding: 12px 16px;
+    margin-bottom: 12px;
     display: flex;
     flex-direction: column;
     gap: 10px;

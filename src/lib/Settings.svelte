@@ -362,11 +362,6 @@
       <SourceManager allowFolder={setup.can_pick_folder} onChange={sourceListChanged} />
     </section>
 
-    <section>
-      <h3 class="section-title">Storage</h3>
-      <StorageUsage />
-    </section>
-
     {#if platform.info.os !== "android" && platform.info.os !== "ios"}
       <section>
         <h3 class="section-title">Game window</h3>
@@ -407,6 +402,7 @@
     </section>
     <section>
       <h3 class="section-title">Storage</h3>
+      <StorageUsage />
       <FolderList
         canPick={setup.can_pick_folder}
         places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
