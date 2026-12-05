@@ -215,7 +215,18 @@ struct CpuTracker;
 impl CpuTracker {
     fn new(_child: &std::process::Child, _group: u32) -> Self { Self }
     fn sample(&mut self, _child: &std::process::Child, _group: u32) -> Option<u64> { None }
-    fn has_active(&self, _child: &std::process::Child, _group: u32) -> bool { false }
+    /// No CPU reading here (macOS), but a builder left running in the process group still
+    /// counts as active, so preparation keeps waiting for its markers.
+    fn has_active(&self, _child: &std::process::Child, group: u32) -> bool {
+        #[cfg(unix)]
+        {
+            unsafe extern "C" { fn kill(pid: i32, sig: i32) -> i32; }
+            // Signal 0 only checks that some process in the group still exists.
+            unsafe { kill(-(group as i32), 0) == 0 }
+        }
+        #[cfg(not(unix))]
+        { let _ = group; false }
+    }
 }
 
 /// Starts a desktop program and blocks until it exits.
