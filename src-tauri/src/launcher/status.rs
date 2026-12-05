@@ -62,7 +62,6 @@ pub(super) fn emit(
     let _ = app.emit("game-status", status);
 }
 
-#[cfg(not(target_os = "android"))]
 pub(super) fn emit_setup_status(app: &AppHandle, id: &str, stage: Stage, message: Option<String>) {
     let status = Status {
         id: id.into(),
