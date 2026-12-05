@@ -167,7 +167,7 @@ function setup(): SetupState {
     saved = memory;
   }
   // `?demo` skips the welcome screen, for screenshots.
-  if (!saved && location.search.includes("demo")) saved = { source: "romm", url: "https://romm.example.com", username: "player" };
+  if (!saved && location.search.includes("demo") && sourceState?.length !== 0) saved = { source: "romm", url: "https://romm.example.com", username: "player" };
   return {
     source: saved?.source ?? null,
     romm_url: saved?.url ?? null,

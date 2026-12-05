@@ -61,7 +61,7 @@
 {/if}
 
 {#if setup && !setup.source}
-  <Welcome canPickFolder={setup.can_pick_folder} savesSyncSupported={setup.saves_sync_supported} savesSyncDisabledReason={setup.saves_sync_disabled_reason} onDone={refreshSetup} />
+  <Welcome canPickFolder={setup.can_pick_folder} onDone={refreshSetup} />
 {:else if setup}
   <Shell {setup} onOpenSettings={() => (settingsOpen = true)} />
   {#if settingsOpen}

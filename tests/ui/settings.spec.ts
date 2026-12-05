@@ -78,8 +78,8 @@ test("About shows the version and Updates can't check in the preview", async ({ 
 test("removing the last source returns to the welcome screen", async ({ library: page }) => {
   await openSettings(page, "Library");
   await expect(page.getByText("romm.example.com").first()).toBeVisible();
-  await page.getByRole("button", { name: /^Remove / }).first().click();
-  await expect(page.getByRole("heading", { name: "Where are your games?" })).toBeVisible();
+  await page.getByRole("list", { name: "Library sources" }).getByRole("button", { name: /^Remove / }).first().click();
+  await expect(page.getByRole("heading", { name: "Add your game sources" })).toBeVisible();
 });
 
 test("artwork sources can be reordered @phone", async ({ library: page }) => {

@@ -8,12 +8,7 @@
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
 
-  let {
-    canPickFolder = true,
-    savesSyncSupported = true,
-    savesSyncDisabledReason = null,
-    onDone,
-  }: { canPickFolder?: boolean; savesSyncSupported?: boolean; savesSyncDisabledReason?: string | null; onDone: () => void } = $props();
+  let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
   // 1. Games: a RomM server or a folder.  2. Saves: a folder, or synced with RomM.
   // 3. BIOS: from RomM, or only a folder.  4. Ports and emulators folders (computers only).
@@ -26,10 +21,8 @@
   /** What the RomM sign-in is for. */
   let purpose = $state<"games" | "saves" | "bios">("games");
   let gamesFrom = $state<"romm" | "folder" | null>(null);
-  let savesTo = $state<"romm" | "folder">("folder");
-  $effect.pre(() => {
-    savesTo = savesSyncSupported ? "romm" : "folder";
-  });
+  // Saves of the first source can always sync: with its own RomM, or a sign-in just for saves.
+  let savesTo = $state<"romm" | "folder">("romm");
   let savesSignedIn = $state(false);
   let biosFrom = $state<"romm" | "folder">("romm");
 
@@ -133,7 +126,6 @@
   /** Saves step: RomM needs a sign-in when games come from a folder. */
   const confirmSaves = () =>
     run(async () => {
-      if (!savesSyncSupported) savesTo = "folder";
       if (savesTo === "romm" && gamesFrom !== "romm" && !savesSignedIn) {
         startRomm("saves");
         return;
@@ -267,18 +259,16 @@
       <h1>Where should saves go?</h1>
       <p class="muted">Saves are always kept in a folder on this device. RomM can keep a copy and sync it between devices.</p>
       <div class="choices">
-        {#if savesSyncSupported}
-          <button class="choice" class:on={savesTo === "romm"} aria-pressed={savesTo === "romm"} onclick={() => (savesTo = "romm")}>
+        <button class="choice" class:on={savesTo === "romm"} aria-pressed={savesTo === "romm"} onclick={() => (savesTo = "romm")}>
             <span class="label">Sync with RomM</span>
             <span class="muted small">Your connected RomM keeps a copy and syncs when a game closes.</span>
           </button>
-        {/if}
         <button class="choice" class:on={savesTo === "folder"} aria-pressed={savesTo === "folder"} onclick={() => (savesTo = "folder")}>
           <span class="label">Only on this device</span>
           <span class="muted small">Nothing leaves this device. You can turn on sync later.</span>
         </button>
       </div>
-      {#if !savesSyncSupported}<p class="muted small">{savesSyncDisabledReason || "Save sync is unavailable for this source combination. Saves stay on this device."}</p>{/if}
+      {#if sourceCount > 1}<p class="muted small">Sync covers games from your first source. Games from the others keep their saves on this device.</p>{/if}
       <FolderList canPick={canPickFolder} places={["saves"]} ask={false} />
       {#if error}<p class="error">{error}</p>{/if}
       <div class="actions">
