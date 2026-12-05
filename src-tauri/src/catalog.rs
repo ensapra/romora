@@ -356,20 +356,15 @@ pub fn bundled() -> Vec<Manifest> {
 
 /// Platform id of the running build, as used in `[[builds]]`.
 pub fn current_platform() -> &'static str {
-    if cfg!(target_os = "android") {
-        "android"
-    } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
-        "windows-x86_64"
-    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        "linux-x86_64"
-    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        "linux-aarch64"
-    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        "macos-aarch64"
-    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
-        "macos-x86_64"
-    } else {
-        "unsupported"
+    // Keep the historical static API used by catalog callers while sharing identity logic.
+    match crate::platform::current().catalog_id.as_str() {
+        "android" => "android",
+        "windows-x86_64" => "windows-x86_64",
+        "linux-x86_64" => "linux-x86_64",
+        "linux-aarch64" => "linux-aarch64",
+        "macos-aarch64" => "macos-aarch64",
+        "macos-x86_64" => "macos-x86_64",
+        _ => "unsupported",
     }
 }
 

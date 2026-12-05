@@ -3,7 +3,7 @@
   // either an issue filed with the player's GitHub account or GitHub's new-issue page in
   // the browser with the report on the clipboard and in a file.
   import { api, openUrl, type ReportFallback, type ReportPreview, type ReportSent } from "./api";
-  import { isAndroid } from "./updater.svelte";
+  import { platform } from "./platform.svelte";
 
   let title = $state("");
   let description = $state("");
@@ -95,7 +95,7 @@
     </p>
     <div class="actions">
       <button class="btn ghost" onclick={reset}>Done</button>
-      {#if !isAndroid}<button class="btn" onclick={() => api.openBugReportFolder()}>Show file</button>{/if}
+      {#if platform.info.os !== "android"}<button class="btn" onclick={() => api.openBugReportFolder()}>Show file</button>{/if}
       <button class="btn" onclick={() => preview && copy(preview.body)}>{copied ? "Copied" : "Copy report"}</button>
       <button class="btn primary" onclick={() => fallback && openUrl(fallback.url)}>Open GitHub again</button>
     </div>

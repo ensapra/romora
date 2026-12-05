@@ -21,6 +21,7 @@ mod recomp;
 mod platforms;
 mod published;
 mod port_art;
+mod platform;
 mod report;
 mod romm;
 #[cfg(test)]
@@ -40,6 +41,12 @@ use tauri::Manager;
 #[tauri::command]
 fn list_catalog() -> Vec<catalog::Manifest> {
     catalog::bundled()
+}
+
+/// Operating system identity and the native features available to the UI.
+#[tauri::command]
+fn platform_info() -> platform::PlatformInfo {
+    platform::current()
 }
 
 /// Every catalog entry that has a build for this device.
@@ -123,6 +130,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             list_catalog,
+            platform_info,
             scores::play_options,
             resolve_download,
             store_items,

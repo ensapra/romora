@@ -2,6 +2,7 @@
 // moves focus spatially and turns buttons into app actions.
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { prefs } from "./prefs.svelte";
+import { isAndroid } from "./platform.svelte";
 
 export type Family = "xbox" | "playstation" | "switch";
 export type Action = "up" | "down" | "left" | "right" | "confirm" | "back" | "options" | "menu" | "prev" | "next" | "search";
@@ -294,7 +295,7 @@ export function startInput() {
   requestAnimationFrame(poll);
   // Android: the system back gesture, and controller B which Android also turns into back,
   // go through Romora instead of closing the app.
-  if (/android/i.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window) {
+  if (isAndroid() && "__TAURI_INTERNALS__" in window) {
     onBackButtonPress(() => {
       const t = padPressedAt.get("back");
       if (!t || performance.now() - t > 300) dispatch("back");

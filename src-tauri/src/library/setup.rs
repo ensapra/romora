@@ -38,7 +38,7 @@ pub fn setup_state(lib: State<'_, Library>) -> SetupState {
     let (source, romm_url, username, local_path) = match &cfg.source {
         Some(LibrarySource::Romm(a)) => (Some("romm"), Some(a.url.clone()), Some(a.username.clone()), None),
         Some(LibrarySource::Local { path }) => (Some("local"), None, None, Some(path.to_string_lossy().into_owned())),
-        Some(LibrarySource::SafFolder { uri, .. }) => (Some("local"), None, None, Some(saf_tree_location(uri))),
+        Some(LibrarySource::SafFolder { uri, .. }) => (Some("local"), None, None, Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone()))),
         None => (None, None, None, None),
     };
     let saves_sync_supported = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
@@ -231,34 +231,6 @@ pub fn set_window_mode(lib: State<'_, Library>, mode: crate::settings::WindowMod
 // ---------- Sources ----------
 
 /// A readable place for an Android folder: `Internal storage / Roms / SNES`.
-fn saf_tree_location(uri: &str) -> String {
-    fn decode(value: &str) -> String {
-        let bytes = value.as_bytes();
-        let mut out = Vec::with_capacity(bytes.len());
-        let mut index = 0;
-        while index < bytes.len() {
-            if bytes[index] == b'%' && index + 2 < bytes.len() {
-                if let Some(byte) = std::str::from_utf8(&bytes[index + 1..index + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                    out.push(byte);
-                    index += 3;
-                    continue;
-                }
-            }
-            out.push(bytes[index]);
-            index += 1;
-        }
-        String::from_utf8_lossy(&out).into_owned()
-    }
-    let Some(encoded_id) = uri.split("/tree/").nth(1).and_then(|part| part.split('/').next()) else {
-        return uri.to_string();
-    };
-    let document_id = decode(encoded_id);
-    let (volume, path) = document_id.split_once(':').unwrap_or(("storage", &document_id));
-    let volume_name = if volume.eq_ignore_ascii_case("primary") { "Internal storage".to_string() } else { format!("SD card {volume}") };
-    let path = path.trim_matches('/').replace('/', " / ");
-    if path.is_empty() { volume_name } else { format!("{volume_name} / {path}") }
-}
-
 /// One source as Settings and Welcome list it. Sign-in tokens are never included.
 #[derive(Serialize)]
 pub struct SourceInfo {
@@ -282,7 +254,7 @@ fn source_info(source: &SourceConfig, connected: bool, error: Option<String>) ->
     let (kind, path, url) = match &source.source {
         LibrarySource::Local { path } => ("folder", Some(path.to_string_lossy().into_owned()), None),
         LibrarySource::Romm(auth) => ("romm", None, Some(auth.url.clone())),
-        LibrarySource::SafFolder { uri, .. } => ("folder", Some(saf_tree_location(uri)), None),
+        LibrarySource::SafFolder { uri, .. } => ("folder", Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone())), None),
     };
     SourceInfo { id: source.id.clone(), name: source.name.clone(), kind, path, url, connected, error }
 }
@@ -299,19 +271,11 @@ pub async fn list_sources(lib: State<'_, Library>) -> Result<Vec<SourceInfo>, St
     let mut result = Vec::new();
     for source in sources {
         let (connected, error) = match &source.source {
-            LibrarySource::Local { path } => (path.is_dir(), (!path.is_dir()).then(|| format!("Folder not found: {}", path.display()))),
+            LibrarySource::Local { path } => { let status = crate::platform::storage::local_status(&crate::platform::storage::LocalFolder(path.clone())); (status.available, status.message) },
             LibrarySource::SafFolder { uri, .. } => {
-                #[cfg(target_os = "android")]
-                {
-                    match crate::android_storage::tree_status(&lib.app_handle, uri).await {
-                        Ok(status) => (status.available, status.message),
-                        Err(e) => (false, Some(e)),
-                    }
-                }
-                #[cfg(not(target_os = "android"))]
-                {
-                    let _ = uri;
-                    (false, Some("Android folders can only be opened on Android".to_string()))
+                match crate::platform::storage::SafUri::parse(uri.clone()) {
+                    Ok(uri) => match crate::platform::storage::tree_status(&lib.app_handle, &uri).await { Ok(s) => (s.available, s.message), Err(e) => (false, Some(e)) },
+                    Err(e) => (false, Some(e)),
                 }
             }
             LibrarySource::Romm(_) => match lib.romm_auth_for_source(&source.id).await {

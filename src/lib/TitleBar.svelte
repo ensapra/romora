@@ -5,39 +5,47 @@
   // the strip is drawn there.
   import { onMount } from "svelte";
   import { inApp } from "./api";
-  import { isAndroid } from "./updater.svelte";
+  import { platform, platformReady } from "./platform.svelte";
 
   // Shown in the web preview too, so the look can be judged there; the buttons do nothing.
-  const show = !isAndroid;
+  const show = $derived(platform.info.os !== "android" && platform.info.os !== "ios");
   let maximized = $state(false);
   // On Windows, use the system's own caption glyphs so the buttons match native ones exactly.
-  const windows = typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
+  const windows = $derived(platform.info.os === "windows");
   // Only the app has the native buttons; the web preview on a Mac keeps Romora's own.
-  const mac = inApp && typeof navigator !== "undefined" && /macintosh|mac os x/i.test(navigator.userAgent);
+  const mac = $derived(inApp && platform.info.os === "macos");
+  const controls = $derived(platform.info.capabilities.window_controls);
 
   async function act(f: (w: import("@tauri-apps/api/window").Window) => Promise<void>) {
-    if (!inApp) return;
+    if (!inApp || !platform.info.capabilities.window_controls) return;
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await f(getCurrentWindow());
   }
 
   onMount(() => {
-    if (!show) return;
-    document.documentElement.style.setProperty("--titlebar", "32px");
+    let disposed = false;
     let off: (() => void) | undefined;
-    act(async (w) => {
+    void platformReady().then(async () => {
+      if (disposed || !show) return;
+      document.documentElement.style.setProperty("--titlebar", "32px");
+      if (!inApp || !platform.info.capabilities.window_controls || mac) return;
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const w = getCurrentWindow();
+      if (disposed) return;
       maximized = await w.isMaximized();
-      off = await w.onResized(async () => {
+      const listener = await w.onResized(async () => {
         maximized = await w.isMaximized();
       });
-    });
-    return () => off?.();
+      if (disposed) await listener();
+      else off = listener;
+    }).catch(() => {});
+    return () => { disposed = true; off?.(); };
   });
 </script>
 
 {#if show}
   <div class="titlebar" data-tauri-drag-region>
-    {#if !mac}<div class="controls" class:native={windows}>
+    {#if !mac && controls}<div class="controls" class:native={windows}>
       <button aria-label="Minimise" tabindex="-1" onclick={() => act((w) => w.minimize())}>
         {#if windows}<span class="glyph">&#xE921;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg>{/if}
       </button>

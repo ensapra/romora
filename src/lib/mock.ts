@@ -362,6 +362,8 @@ const details: [string[], number][] = [
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   await sleep(cmd === "list_games" ? 500 : 250);
   switch (cmd) {
+    case "platform_info":
+      return { os: "unknown", arch: "wasm32", catalog_id: "preview", capabilities: { window_controls: false, app_updates: "unavailable", storage_folder_selection: false, library_folder_selection: true, managed_app_installation: false, session_completion: "unavailable" } } as T;
     case "setup_state":
       return setup() as T;
     case "list_source_types":

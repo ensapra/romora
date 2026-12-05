@@ -3,6 +3,7 @@
 import { invoke, convertFileSrc, addPluginListener } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
+import { initializePlatform, isAndroid, platformReady, type PlatformInfo } from "./platform.svelte";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -275,6 +276,8 @@ export type Progress = {
 export type Finished = { id: string; error: string | null; cancelled: boolean };
 
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+export const platformInfo = () => call<PlatformInfo>("platform_info");
+void initializePlatform(platformInfo);
 
 const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   inApp
@@ -418,8 +421,9 @@ export async function openUrl(url: string): Promise<void> {
 
 /** Picks a storage path that can be moved by filesystem commands. Android SAF URIs are not paths. */
 export async function pickFolder(title = "Choose a folder"): Promise<string | null> {
+  await platformReady();
   if (!inApp) return mock.pickFolder();
-  if (isAndroidApp()) throw new Error("Changing app storage folders is unavailable on Android.");
+  if (isAndroid() || !((await platformInfoCached()).capabilities.storage_folder_selection)) throw new Error("Choosing storage folders is unavailable on this device.");
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
@@ -427,29 +431,34 @@ export async function pickFolder(title = "Choose a folder"): Promise<string | nu
 
 /** Picks a game library folder; Android returns a SAF selection that is handled by its storage bridge. */
 export async function pickLibraryFolder(title = "Choose your games folder"): Promise<string | AndroidTreeSelection | null> {
+  await platformReady();
   if (!inApp) return mock.pickFolder();
-  if (isAndroidApp()) return call<AndroidTreeSelection | null>("android_pick_tree");
+  if (isAndroid()) return call<AndroidTreeSelection | null>("android_pick_tree");
+  if (!((await platformInfoCached()).capabilities.library_folder_selection)) throw new Error("Choosing a library folder is unavailable on this device.");
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
 }
 
-function isAndroidApp(): boolean {
-  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+async function platformInfoCached(): Promise<PlatformInfo> {
+  const { platform } = await import("./platform.svelte");
+  return platform.info;
 }
 
 
 export async function pickRomFiles(): Promise<RomSelection[]> {
+  await platformReady();
   if (!inApp) return mock.pickRomFiles();
-  if (isAndroidApp()) return call<AndroidFileSelection[]>("android_pick_files");
+  if (isAndroid()) return call<AndroidFileSelection[]>("android_pick_files");
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: false, multiple: true, title: "Choose ROM files" });
   return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
 }
 
 export async function pickImageFile(): Promise<string | null> {
+  await platformReady();
   if (!inApp) return mock.pickImageFile();
-  if (isAndroidApp()) {
+  if (isAndroid()) {
     const selected = await call<AndroidFileSelection | null>("android_pick_image");
     if (!selected) return null;
     const supported = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -468,7 +477,7 @@ export async function pickImageFile(): Promise<string | null> {
 export function onRomImportProgress(cb: (progress: ImportProgress) => void): () => void {
   if (!inApp) return mock.on("rom-import-progress", cb);
   const un = listen<ImportProgress>("rom-import-progress", (e) => cb(e.payload));
-  const nativeUn = isAndroidApp()
+  const nativeUn = isAndroid()
     ? addPluginListener<{ jobId: string; received: number; total: number }>("android-storage", "copy-progress", (p) =>
         cb({ jobId: p.jobId, phase: "copying", current: 0, total: 0, imported: 0, skipped: 0, error: null, bytesCopied: p.received, bytesTotal: p.total }),
       )

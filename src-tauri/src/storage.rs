@@ -21,12 +21,19 @@ pub enum Place {
 }
 
 impl Place {
-    /// The locations a player can choose on this platform. Phones get games and saves only.
+    /// The locations a player can choose on this platform. Mobile devices get games and saves;
+    /// unknown operating systems fail closed.
     pub fn available() -> &'static [Place] {
-        if cfg!(desktop) {
-            &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios]
-        } else {
-            &[Place::Roms, Place::Saves]
+        let platform = crate::platform::current();
+        if !platform.capabilities.storage_folder_selection {
+            return &[];
+        }
+        match platform.os {
+            crate::platform::HostOs::Windows | crate::platform::HostOs::Linux | crate::platform::HostOs::Macos => {
+                &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios]
+            }
+            crate::platform::HostOs::Android | crate::platform::HostOs::Ios => &[Place::Roms, Place::Saves],
+            crate::platform::HostOs::Unknown => &[],
         }
     }
 

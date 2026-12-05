@@ -9,8 +9,11 @@
 //! - `process`: starts the program or the Android intent
 
 mod bridge;
+#[cfg(target_os = "android")]
+mod android;
 mod bundle;
 mod install;
+#[cfg(not(target_os = "android"))]
 mod process;
 #[cfg(not(target_os = "android"))]
 mod recomp;
@@ -39,6 +42,8 @@ pub use spec::arg_templates;
 struct Running {
     game_id: String,
     started: Instant,
+    session_started: bool,
+    finishing: bool,
 }
 
 pub struct Launcher {
@@ -258,7 +263,7 @@ async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, rec
             if let Some(current) = running.as_ref() {
                 return Err(if current.game_id == id { "This game is already being set up or played".into() } else { "Another game is still being set up or played".into() });
             }
-            *running = Some(Running { game_id: id.clone(), started: Instant::now() });
+            *running = Some(Running { game_id: id.clone(), started: Instant::now(), session_started: false, finishing: false });
         }
         let result: Result<(), String> = async {
             let mut game = app.state::<Library>().game_file(&id).await?;
@@ -307,7 +312,7 @@ pub async fn play_game(app: AppHandle, id: String, option: Option<String>, pad: 
             return Err(if r.game_id == id { "This game is already running".into() } else { "Another game is still running".into() });
         }
         // Hold the slot while preparing so a second press does not start it twice.
-        *running = Some(Running { game_id: id.clone(), started: Instant::now() });
+        *running = Some(Running { game_id: id.clone(), started: Instant::now(), session_started: false, finishing: false });
     }
     tauri::async_runtime::spawn(async move {
         if let Err(e) = play(&app, &id, option, pad).await {
@@ -382,9 +387,9 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>, pad: Option<Str
     {
         let android = build.android.as_ref().ok_or_else(|| format!("Romora does not know how to start {} on Android yet", m.name))?;
         let mut values = values;
-        values.rom_uri = Some(process::content_uri(&game.path)?);
+        values.rom_uri = Some(android::content_uri(&game.path)?);
         start_session(app);
-        process::start_intent(&spec::intent(android, &values))?;
+        self::android::start_intent(&spec::intent(android, &values))?;
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         // `on_focus` finishes the session when the player comes back to Romora.
         let _ = (emulator_saves, args);
@@ -453,8 +458,20 @@ fn start_session(app: &AppHandle) -> (Instant, i64) {
     let started = Instant::now();
     if let Some(r) = app.state::<Launcher>().running().as_mut() {
         r.started = started;
+        r.session_started = true;
     }
     (started, crate::romm::now())
+}
+
+/// Android focus can arrive while an intent is opening or more than once after return.
+/// Only a session that crossed the launch boundary may be claimed for completion.
+fn claim_android_completion(running: &mut Option<Running>) -> Option<(String, u64)> {
+    let session = running.as_mut()?;
+    if !session.session_started || session.finishing || session.started.elapsed().as_secs() < 5 {
+        return None;
+    }
+    session.finishing = true;
+    Some((session.game_id.clone(), session.started.elapsed().as_secs()))
 }
 
 /// Makes sure the BIOS, firmware and key files an emulator needs for a console are in the
@@ -582,12 +599,8 @@ pub fn on_focus(app: &AppHandle) {
     }
     let (game_id, seconds) = {
         let launcher = app.state::<Launcher>();
-        let running = launcher.running();
-        match running.as_ref() {
-            // Ignore the focus changes while the other app opens.
-            Some(r) if r.started.elapsed().as_secs() >= 5 => (r.game_id.clone(), r.started.elapsed().as_secs()),
-            _ => return,
-        }
+        let Some(claim) = claim_android_completion(&mut launcher.running()) else { return };
+        claim
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -605,4 +618,24 @@ pub fn on_focus(app: &AppHandle) {
         let emulator_saves = bridge::folder(&m.saves, catalog::current_platform(), &bridge::Where { install: Path::new(""), rom: &rom });
         finish(&app, &game, &m, emulator_saves.as_deref(), seconds, crate::romm::now(), None).await;
     });
+}
+
+#[cfg(test)]
+mod lifecycle_tests {
+    use super::*;
+
+    #[test]
+    fn android_focus_only_claims_a_started_session_once() {
+        let mut running = Some(Running {
+            game_id: "game".into(),
+            started: Instant::now() - std::time::Duration::from_secs(6),
+            session_started: false,
+            finishing: false,
+        });
+        assert!(claim_android_completion(&mut running).is_none());
+        let session = running.as_mut().unwrap();
+        session.session_started = true;
+        assert_eq!(claim_android_completion(&mut running).unwrap().0, "game");
+        assert!(claim_android_completion(&mut running).is_none());
+    }
 }

@@ -11,6 +11,7 @@
   import type { Result, ResultKind } from "./search";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { loadGithub } from "./github.svelte";
+  import { platform } from "./platform.svelte";
   import "./settingsSync.svelte";
   import BiosHelp from "./BiosHelp.svelte";
   import {
@@ -155,7 +156,7 @@
     });
   });
 
-  const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+  const mac = $derived(platform.info.os === "macos");
 </script>
 
 <div class="shell">

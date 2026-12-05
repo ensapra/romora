@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, inApp, type SetupState } from "$lib/api";
-  import { download, isAndroid, restart, startUpdateChecks, updates } from "$lib/updater.svelte";
+  import { download, restart, startUpdateChecks, updates } from "$lib/updater.svelte";
+  import { platform } from "$lib/platform.svelte";
   import Welcome from "$lib/Welcome.svelte";
   import TitleBar from "$lib/TitleBar.svelte";
   import Shell from "$lib/Shell.svelte";
@@ -55,7 +56,7 @@
     {:else}
       <span>Romora {updates.available} is available</span>
       <button class="btn ghost" onclick={() => (dismissed = updates.available ?? "")}>Later</button>
-      <button class="btn primary" onclick={download}>{isAndroid ? "Download" : "Update"}</button>
+      <button class="btn primary" onclick={download}>{platform.info.capabilities.app_updates === "external" ? "Download" : "Update"}</button>
     {/if}
   </div>
 {/if}
