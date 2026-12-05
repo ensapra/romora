@@ -4,6 +4,7 @@
   import { art, coverSrc } from "./artwork.svelte";
   import { prefs, type RevealMode } from "./prefs.svelte";
   import { lib, type Stage } from "./state.svelte";
+  import { fill, fillOf, watchFill } from "./fill.svelte";
 
   let {
     game,
@@ -60,33 +61,12 @@
 
   // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
   // rising: each level eases towards its target and its surface is a moving wave.
-  let shown = $state({ r: 0, g: 0, b: 0 });
-  let phase = $state(0);
+  // The fill is shared with the options panel (fill.svelte.ts), so both always match.
   $effect(() => {
-    if (!stage) {
-      shown = { r: 0, g: 0, b: 0 };
-      return;
-    }
-    let frame = 0;
-    let last = performance.now();
-    const step = (now: number) => {
-      const dt = Math.min(64, now - last);
-      last = now;
-      const k = 1 - Math.exp(-dt / 220);
-      const s = stage;
-      if (s) {
-        shown = {
-          r: shown.r + (s.red - shown.r) * k,
-          g: shown.g + (s.green - shown.g) * k,
-          b: shown.b + (s.blue - shown.b) * k,
-        };
-      }
-      phase = (phase + dt / 520) % (Math.PI * 2);
-      frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    if (!stage) return;
+    return watchFill(game.id);
   });
+  const shown = $derived(fillOf(game.id));
 
   /**
    * A clip path filled to `v` (0..1) with a wavy top. The waterline travels from one wave height
@@ -102,7 +82,7 @@
     const pts: string[] = [];
     for (let i = 0; i <= 16; i++) {
       const x = (i / 16) * 100;
-      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + phase + offset);
+      const y = lift + amp * Math.sin((i / 16) * Math.PI * 3 + fill.phase + offset);
       pts.push(`${x}% calc(${top.toFixed(2)}% + ${y.toFixed(2)}px)`);
     }
     return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
@@ -183,13 +163,15 @@
       {/if}
     {/snippet}
 
-    {#if stage && !hideActions}
+    {#if stage}
       <span class="channels" class:done={stage.blue >= 1}>
         <span class="ghost">{@render picture()}</span>
         <span class="ch r" style:clip-path={liquid(shown.r, 0)}>{@render picture()}</span>
         <span class="ch g" style:clip-path={liquid(shown.g, 2.1)}>{@render picture()}</span>
         <span class="ch b" style:clip-path={liquid(shown.b, 4.2)}>{@render picture()}</span>
       </span>
+      <!-- With options open, the panel carries the words and numbers; the cover only fills. -->
+      {#if !hideActions}
       {#if !stage.problem}
         <span class="ringwrap">
           <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
@@ -205,6 +187,7 @@
         <span class="fix">What's missing?</span>
       {:else}
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
+      {/if}
       {/if}
     {:else}
       <span class="cover" class:only-red={setupMissing} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>

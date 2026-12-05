@@ -9,6 +9,7 @@
   import { api, type Details, type Game, type PlayOption } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, syncSave } from "./state.svelte";
+  import { fillOf, watchFill } from "./fill.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -40,6 +41,11 @@
   const thisOne = $derived(lib.playing?.id === game.id);
   /** Download and setup progress lives here while the panel is open, not on the cover. */
   const stage = $derived(installStage(game.id));
+  // Animate the shared fill while installing, the same one the cover shows.
+  $effect(() => {
+    if (!stage) return;
+    return watchFill(game.id);
+  });
   /** The ROM is here but nothing to play it with is installed yet. */
   const missingWay = $derived(game.downloaded && !downloading && !stage && !lib.setups[game.id]?.installed);
   let options = $state<PlayOption[]>([]);
@@ -179,47 +185,51 @@
       </div>
     </header>
 
-    {#if game.downloaded && !downloading && !stage}
+    {#if game.downloaded || downloading || stage}
       {@const saveIssue = lib.saveIssues[game.id]}
-      <!-- What's here and what isn't; each gap has its one button to fix it. -->
-      <div class="status-row" class:bad={missingWay || !!saveIssue} role="group" aria-label="Ready to play">
-        <span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>Game</span>
-        {#if missingWay}
-          <span class="no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>{toInstall?.name ?? "Emulator or port"}</span>
-        {:else}
-          <span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>{toInstall?.name ?? "Way to play"}</span>
-        {/if}
-        {#if saveIssue}
-          <span class="no" title={saveIssue}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>Save</span>
-        {:else}
-          <span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>Save synced</span>
-        {/if}
+      {@const installing = downloading || !!stage}
+      {@const lv = fillOf(game.id)}
+      {@const steps = [
+        { label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a" },
+        { label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84" },
+        { label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff" },
+      ]}
+      <!-- The same three steps, and the same fill, as the cover: game, way to play, save. -->
+      <div class="status-row" class:bad={!installing && (missingWay || !!saveIssue) || !!stage?.problem} role="group" aria-label="Ready to play">
+        {#each steps as st (st.colour)}
+          <span
+            class="chip"
+            class:ok={st.ok}
+            class:no={!st.ok && !installing}
+            style:--level={`${Math.round((installing ? st.level : 0) * 100)}%`}
+            style:--c={st.colour}
+            title={!st.ok && !installing && st.colour === "#4d8dff" ? saveIssue : undefined}
+          >
+            {#if st.ok}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+            {:else if !installing}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>{/if}
+            {st.label}
+          </span>
+        {/each}
         <div class="fixes">
-          {#if missingWay && toInstall}
-            <button class="btn primary" onclick={() => installWay(toInstall)}>Install {toInstall.name}</button>
-          {/if}
-          {#if saveIssue}
-            <button class="btn" onclick={() => syncSave(game.id)}>Sync save</button>
-            <button class="btn ghost" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
+          {#if installing}
+            <span class="doing" role="status">{stage?.label ?? "Downloading"}{#if stage?.pct != null}<span class="pct"> {Math.floor(stage.pct * 100)}%</span>{/if}</span>
+            {#if stage?.problem && lib.installs[game.id]?.problem}
+              <button class="btn primary" onclick={() => (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })}>What's missing?</button>
+            {/if}
+            {#if downloading}<button class="btn" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
+          {:else}
+            {#if missingWay && toInstall}
+              <button class="btn primary" onclick={() => installWay(toInstall)}>Install {toInstall.name}</button>
+            {/if}
+            {#if saveIssue}
+              <button class="btn" onclick={() => syncSave(game.id)}>Sync save</button>
+              <button class="btn ghost" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
+            {/if}
           {/if}
         </div>
       </div>
     {/if}
 
-    {#if downloading || stage}
-      <div class="progress" class:problem={stage?.problem} role="status">
-        <div class="progress-head">
-          <span>{stage?.label ?? "Downloading"}</span>
-          {#if stage?.pct != null}<span class="pct">{Math.floor(stage.pct * 100)}%</span>{:else if stage && !stage.problem}<span class="pct">{stage.step + 1}/3</span>{/if}
-          {#if downloading}<button class="btn small" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
-        </div>
-        <div class="progress-bar">
-          {#each [stage?.red ?? 0, stage?.green ?? 0, stage?.blue ?? 0] as v, i}
-            <span class="seg s{i}"><i style:width={`${Math.round(v * 100)}%`}></i></span>
-          {/each}
-        </div>
-      </div>
-    {/if}
 
   </div>
 
@@ -377,23 +387,18 @@
   .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
   .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
   .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .progress { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
-  .progress-head { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.9rem; }
-  .progress-head .pct { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .progress-head .btn { margin-left: auto; }
-  .progress.problem { background: color-mix(in srgb, var(--danger) 22%, var(--surface-2)); }
-  .progress-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .seg { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-  .seg i { display: block; height: 100%; border-radius: inherit; transition: width 0.25s linear; }
-  .s0 i { background: #ff5a5a; }
-  .s1 i { background: #3ddc84; }
-  .s2 i { background: #4d8dff; }
   .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
   .status-row.bad { background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
-  .status-row > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(0,0,0,.25); }
+  .status-row .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--muted);
+    /* Fills left to right in its colour, in step with the cover. */
+    background: linear-gradient(to right, color-mix(in srgb, var(--c) 35%, transparent) var(--level), rgba(0,0,0,.25) var(--level));
+  }
+  .status-row .doing { font-size: 0.85rem; font-weight: 600; }
+  .status-row .doing .pct { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .status-row svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .status-row .ok { color: var(--accent); }
-  .status-row .no { color: #ff7b86; }
+  .status-row .chip.ok { color: var(--accent); }
+  .status-row .chip.no { color: #ff7b86; }
   .status-row .fixes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
   .about { display: flex; flex-direction: column; gap: 10px; }
   .about .section-title, .game-activity .section-title { margin: 0; }
