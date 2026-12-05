@@ -58,7 +58,9 @@
   }
 
   onMount(() => {
-    if (source === "romm") load();
+    // A returned game can have a RomM twin even while the library is showing a folder source.
+    // Load the same save and conflict context for that game-scoped review.
+    if (source === "romm" || targetGameId) load();
     else loading = false;
     return onSavesSynced((r) => {
       absorb(r);
@@ -145,7 +147,7 @@
   </div>
 </div>
 
-{#if source !== "romm"}
+{#if source !== "romm" && !targetGameId}
   <p class="muted note">Save sync needs a RomM server. Connect one in Settings to back up and sync your saves.</p>
 {:else if error}
   <p class="error note">{error}</p>
