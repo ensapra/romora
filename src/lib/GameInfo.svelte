@@ -113,6 +113,12 @@
     finally { setupBusy = false; }
   }
 
+  function size(bytes: number) {
+    if (!bytes) return "—";
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+    return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+  }
+
   function when(iso: string | null | undefined) {
     if (!iso) return "—";
     const d = new Date(iso);
@@ -214,6 +220,7 @@
           <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
           <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
           <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
+          <div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>
         </dl>
       {/if}
       <GameAchievements gameId={game.id} compact />

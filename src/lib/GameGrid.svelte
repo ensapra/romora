@@ -51,7 +51,11 @@
   const shown = $derived(
     byRecentPlay(games.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))),
   );
-  const ready = $derived(shown.filter((g) => g.downloaded));
+  /** Playable now: the ROM and an installed way to play, with nothing still installing. */
+  const playable = (g: Game) => g.downloaded && !!lib.setups[g.id]?.installed && !installStage(g.id);
+  const ready = $derived(shown.filter(playable));
+  /** The ROM is here but it can't be played yet (no emulator or port, or still setting up). */
+  const needsSetup = $derived(shown.filter((g) => g.downloaded && !playable(g)));
   const rest = $derived(shown.filter((g) => !g.downloaded));
   /** Games not on this device, one group per console, consoles in name order. */
   const byConsole = $derived.by(() => {
@@ -96,6 +100,10 @@
     <h3 class="section section-title focus-hide">Ready to play <span class="count">{ready.length}</span></h3>
     {@render grid(ready)}
   {/if}
+  {#if needsSetup.length}
+    <h3 class="section section-title focus-hide">Needs a way to play <span class="count">{needsSetup.length}</span></h3>
+    {@render grid(needsSetup)}
+  {/if}
   {@render between?.()}
   {#if rest.length}
     <h3 class="section section-title focus-hide">Not on this device <span class="count">{rest.length}</span></h3>
@@ -129,6 +137,7 @@
   :global(.home-focused) .group + .group,
   :global(.home-focused) .group,
   :global(.home-focused :is(.grid, .between) + .group) { margin-top: 14px; }
+  :global(.home-focused) .grid ~ .section + .grid { margin-top: 14px; }
   :global(.home-focused .home-grid) {
     grid-template-columns: var(--home-card-width);
     gap: 14px;

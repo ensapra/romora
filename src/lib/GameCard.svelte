@@ -220,7 +220,8 @@
         <span class="size">{sizeLabel(game.size)}</span>
       </span>
     {/if}
-    {#if prefs.homeTitleMode !== "never" || prefs.homeConsoleMode !== "never" || (tag && prefs.homeTagMode !== "never")}
+    <!-- With options open the panel says it all: the cover shows only the art. -->
+    {#if !hideActions && (prefs.homeTitleMode !== "never" || prefs.homeConsoleMode !== "never" || (tag && prefs.homeTagMode !== "never"))}
       <span class="cover-details" class:reveal-hover={prefs.homeTitleMode !== "always" && prefs.homeConsoleMode !== "always" && (!tag || prefs.homeTagMode !== "always")}>
         {#if prefs.homeTitleMode !== "never"}<span class="name {revealClass(prefs.homeTitleMode)}" title={game.name}>{game.name}</span>{/if}
         {#if prefs.homeConsoleMode !== "never" || (tag && !downloading && prefs.homeTagMode !== "never")}

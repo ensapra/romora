@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 import { test, expect, openLibrary, tab } from "./fixtures";
 
 const homeCards = (page: Page) => page.locator("main [data-home-card]");
+// By the artwork button's label: with options open the cover shows no text.
 const cardButton = (page: Page, name: string) =>
-  page.locator("main [data-home-card]").filter({ hasText: name });
+  page.locator("main [data-home-card]").filter({ has: page.locator(`[data-card][aria-label*="${name}"]`) });
 
 test("Home contains only installed games in latest-play order without a second library heading @phone", async ({ library: page }) => {
   await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
