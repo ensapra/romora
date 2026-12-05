@@ -92,7 +92,7 @@ export function candidate(e) {
   const method = methodFor(e.toolchain, e.project);
   if (!repo || !platform || !method) return null;
   if (!STAGES.has(e.stage) || !QUALITY.has(e.quality) || concerns(e).length) return null;
-  if (!(e.platforms ?? []).some((p) => p === "windows" || p === "linux")) return null;
+  if (!(e.platforms ?? []).some((p) => p === "windows" || p === "linux" || p === "android")) return null;
   return {
     repo,
     platform,

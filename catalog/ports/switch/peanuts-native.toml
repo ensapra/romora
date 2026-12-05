@@ -1,0 +1,637 @@
+id = "peanuts-native"
+name = "Peanuts Native"
+kind = "port"
+method = "recomp"
+description = "Android app that turns a Switch game you dumped into a native Android build on the phone: no emulation. Pick the game, tap Build (5 to 40 minutes), then play."
+homepage = "https://github.com/igawa6/peanuts-native"
+license = "GPL-3.0-or-later"
+requires = "Your own dump of the game, plus prod.keys and firmware from your own Switch, added in the app"
+
+[source]
+github = "igawa6/peanuts-native"
+
+# The games below are refreshed from the project's own peanuts/games.json by
+# scripts/sync-runtime-games.mjs (port discovery): don't edit them by hand.
+# BEGIN games
+[[games]]
+platform = "switch"
+title = "13 Sentinels: Aegis Rim"
+
+[[games]]
+platform = "switch"
+title = "Advance Wars 1+2: Re-Boot Camp"
+
+[[games]]
+platform = "switch"
+title = "AI: THE SOMNIUM FILES - nirvanA Initiative"
+
+[[games]]
+platform = "switch"
+title = "Animal Crossing: New Horizons"
+
+[[games]]
+platform = "switch"
+title = "ASTLIBRA Revision"
+
+[[games]]
+platform = "switch"
+title = "Astral Chain"
+
+[[games]]
+platform = "switch"
+title = "BALL x PIT"
+
+[[games]]
+platform = "switch"
+title = "Batman: Arkham Knight"
+
+[[games]]
+platform = "switch"
+title = "Battle Brothers"
+
+[[games]]
+platform = "switch"
+title = "Bayonetta"
+
+[[games]]
+platform = "switch"
+title = "Bayonetta 2"
+
+[[games]]
+platform = "switch"
+title = "Bayonetta 3"
+
+[[games]]
+platform = "switch"
+title = "Bluey: The Videogame"
+
+[[games]]
+platform = "switch"
+title = "Broforce"
+
+[[games]]
+platform = "switch"
+title = "Captain Toad: Treasure Tracker"
+
+[[games]]
+platform = "switch"
+title = "Captain Tsubasa 2: World Fighters"
+
+[[games]]
+platform = "switch"
+title = "Captain Tsubasa: Rise of New Champions"
+
+[[games]]
+platform = "switch"
+title = "Castlevania: Belmont's Curse"
+
+[[games]]
+platform = "switch"
+title = "Chained Echoes"
+
+[[games]]
+platform = "switch"
+title = "Crash Bandicoot N. Sane Trilogy"
+
+[[games]]
+platform = "switch"
+title = "Crash Team Racing Nitro-Fueled"
+
+[[games]]
+platform = "switch"
+title = "CRISIS CORE –FINAL FANTASY VII– REUNION"
+
+[[games]]
+platform = "switch"
+title = "Cult of the Lamb"
+
+[[games]]
+platform = "switch"
+title = "DAVE THE DIVER"
+
+[[games]]
+platform = "switch"
+title = "Dead Cells"
+
+[[games]]
+platform = "switch"
+title = "DEAD OR ALIVE Xtreme 3 Scarlet"
+
+[[games]]
+platform = "switch"
+title = "Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2"
+
+[[games]]
+platform = "switch"
+title = "Diablo III: Eternal Collection"
+
+[[games]]
+platform = "switch"
+title = "Digimon Story Time Stranger"
+
+[[games]]
+platform = "switch"
+title = "Dispatch"
+
+[[games]]
+platform = "switch"
+title = "Donkey Kong Country Returns HD"
+
+[[games]]
+platform = "switch"
+title = "Double Dragon Revive"
+
+[[games]]
+platform = "switch"
+title = "DRAGON BALL FIGHTERZ"
+
+[[games]]
+platform = "switch"
+title = "DRAGON BALL Z: KAKAROT + A NEW POWER AWAKENS SET"
+
+[[games]]
+platform = "switch"
+title = "DRAGON BALL: Sparking! ZERO"
+
+[[games]]
+platform = "switch"
+title = "DRAGON QUEST III HD-2D Remake"
+
+[[games]]
+platform = "switch"
+title = "DRAGON QUEST VII Reimagined"
+
+[[games]]
+platform = "switch"
+title = "DRAGON QUEST XI S"
+
+[[games]]
+platform = "switch"
+title = "EA Sports FC 27"
+
+[[games]]
+platform = "switch"
+title = "Europa"
+
+[[games]]
+platform = "switch"
+title = "FANTASIAN Neo Dimension"
+
+[[games]]
+platform = "switch"
+title = "FANTASY LIFE i: The Girl Who Steals Time"
+
+[[games]]
+platform = "switch"
+title = "FINAL FANTASY (Pixel Remaster)"
+
+[[games]]
+platform = "switch"
+title = "FINAL FANTASY RESONANCE"
+
+[[games]]
+platform = "switch"
+title = "FINAL FANTASY RESONANCE (Asian release)"
+
+[[games]]
+platform = "switch"
+title = "FINAL FANTASY XII THE ZODIAC AGE"
+
+[[games]]
+platform = "switch"
+title = "Fire Emblem Engage"
+
+[[games]]
+platform = "switch"
+title = "Fire Emblem: Three Houses"
+
+[[games]]
+platform = "switch"
+title = "GrimGrimoire OnceMore"
+
+[[games]]
+platform = "switch"
+title = "Hades"
+
+[[games]]
+platform = "switch"
+title = "Hades II"
+
+[[games]]
+platform = "switch"
+title = "Hogwarts Legacy"
+
+[[games]]
+platform = "switch"
+title = "Hollow Knight"
+
+[[games]]
+platform = "switch"
+title = "Hollow Knight: Silksong"
+
+[[games]]
+platform = "switch"
+title = "Hyrule Warriors: Age of Calamity"
+
+[[games]]
+platform = "switch"
+title = "K-Pop Rising - Dream to Shine"
+
+[[games]]
+platform = "switch"
+title = "Kirby and the Forgotten Land"
+
+[[games]]
+platform = "switch"
+title = "Kirby Star Allies"
+
+[[games]]
+platform = "switch"
+title = "Kirby's Return to Dream Land Deluxe"
+
+[[games]]
+platform = "switch"
+title = "LEGO 2K Drive"
+
+[[games]]
+platform = "switch"
+title = "LEGO CITY UNDERCOVER"
+
+[[games]]
+platform = "switch"
+title = "LEGO MARVEL Super Heroes"
+
+[[games]]
+platform = "switch"
+title = "Luigi's Mansion 3"
+
+[[games]]
+platform = "switch"
+title = "Mario & Luigi: Brothership"
+
+[[games]]
+platform = "switch"
+title = "Mario Kart 8 Deluxe"
+
+[[games]]
+platform = "switch"
+title = "Master Detective Archives: RAIN CODE"
+
+[[games]]
+platform = "switch"
+title = "Mega Man 11"
+
+[[games]]
+platform = "switch"
+title = "Mega Man Star Force Legacy Collection"
+
+[[games]]
+platform = "switch"
+title = "Metroid Dread"
+
+[[games]]
+platform = "switch"
+title = "Metroid Prime Remastered"
+
+[[games]]
+platform = "switch"
+title = "Mighty Morphin Power Rangers: Rita's Rewind"
+
+[[games]]
+platform = "switch"
+title = "Mina the Hollower"
+
+[[games]]
+platform = "switch"
+title = "Minecraft Dungeons II"
+
+[[games]]
+platform = "switch"
+title = "Monster Sanctuary"
+
+[[games]]
+platform = "switch"
+title = "MotoGP 25"
+
+[[games]]
+platform = "switch"
+title = "My Time at Sandrock"
+
+[[games]]
+platform = "switch"
+title = "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS"
+
+[[games]]
+platform = "switch"
+title = "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release)"
+
+[[games]]
+platform = "switch"
+title = "New Pokémon Snap"
+
+[[games]]
+platform = "switch"
+title = "NieR:Automata The End of YoRHa Edition (Asian release)"
+
+[[games]]
+platform = "switch"
+title = "No More Heroes 3"
+
+[[games]]
+platform = "switch"
+title = "OCTOPATH TRAVELER"
+
+[[games]]
+platform = "switch"
+title = "OCTOPATH TRAVELER 0"
+
+[[games]]
+platform = "switch"
+title = "OCTOPATH TRAVELER II"
+
+[[games]]
+platform = "switch"
+title = "Ōkami HD"
+
+[[games]]
+platform = "switch"
+title = "One Piece Odyssey Deluxe Edition"
+
+[[games]]
+platform = "switch"
+title = "One Piece: Pirate Warriors 4"
+
+[[games]]
+platform = "switch"
+title = "Ori and the Will of the Wisps"
+
+[[games]]
+platform = "switch"
+title = "Paper Mario: The Thousand-Year Door"
+
+[[games]]
+platform = "switch"
+title = "Pepper Grinder"
+
+[[games]]
+platform = "switch"
+title = "Persona 5 Royal"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S GENESIS & Master System edition"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S2"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S3"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S4"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S5"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S6"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S7"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S8"
+
+[[games]]
+platform = "switch"
+title = "PICROSS S9"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Brilliant Diamond"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Legends: Arceus"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Legends: Z-A"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Mystery Dungeon: Rescue Team DX"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Scarlet"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Shield"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Shining Pearl"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Sword"
+
+[[games]]
+platform = "switch"
+title = "Pokémon Violet"
+
+[[games]]
+platform = "switch"
+title = "Pokémon: Let's Go, Eevee!"
+
+[[games]]
+platform = "switch"
+title = "Pokémon: Let's Go, Pikachu!"
+
+[[games]]
+platform = "switch"
+title = "Resident Evil 4"
+
+[[games]]
+platform = "switch"
+title = "Resident Evil 6"
+
+[[games]]
+platform = "switch"
+title = "Sea of Stars"
+
+[[games]]
+platform = "switch"
+title = "SHIN MEGAMI TENSEI V: Vengeance"
+
+[[games]]
+platform = "switch"
+title = "SPY×ANYA: Operation Memories"
+
+[[games]]
+platform = "switch"
+title = "Star Ocean The Second Story R"
+
+[[games]]
+platform = "switch"
+title = "STEINS;GATE RE:BOOT"
+
+[[games]]
+platform = "switch"
+title = "STORY OF SEASONS: Grand Bazaar"
+
+[[games]]
+platform = "switch"
+title = "Stray"
+
+[[games]]
+platform = "switch"
+title = "Super Mario 3D World + Bowser's Fury"
+
+[[games]]
+platform = "switch"
+title = "Super Mario Bros. Wonder"
+
+[[games]]
+platform = "switch"
+title = "Super Mario Odyssey"
+
+[[games]]
+platform = "switch"
+title = "Super Mario RPG"
+
+[[games]]
+platform = "switch"
+title = "Super Smash Bros. Ultimate"
+
+[[games]]
+platform = "switch"
+title = "Tetris Effect: Connected"
+
+[[games]]
+platform = "switch"
+title = "The Binding of Isaac: Afterbirth+"
+
+[[games]]
+platform = "switch"
+title = "THE HOUSE OF THE DEAD 2: Remake"
+
+[[games]]
+platform = "switch"
+title = "THE HOUSE OF THE DEAD: Remake"
+
+[[games]]
+platform = "switch"
+title = "The Hundred Line -Last Defense Academy-"
+
+[[games]]
+platform = "switch"
+title = "The Legend of Heroes: Trails through Daybreak II"
+
+[[games]]
+platform = "switch"
+title = "The Legend of Zelda: Breath of the Wild"
+
+[[games]]
+platform = "switch"
+title = "The Legend of Zelda: Echoes of Wisdom"
+
+[[games]]
+platform = "switch"
+title = "The Legend of Zelda: Link's Awakening"
+
+[[games]]
+platform = "switch"
+title = "The Legend of Zelda: Skyward Sword HD"
+
+[[games]]
+platform = "switch"
+title = "The Legend of Zelda: Tears of the Kingdom"
+
+[[games]]
+platform = "switch"
+title = "The Witcher 3: Wild Hunt — Complete Edition"
+
+[[games]]
+platform = "switch"
+title = "Tiebreak: Official Game of the ATP and WTA"
+
+[[games]]
+platform = "switch"
+title = "Tomodachi Life: Living the Dream"
+
+[[games]]
+platform = "switch"
+title = "Trails in the Sky 1st Chapter"
+
+[[games]]
+platform = "switch"
+title = "Trails in the Sky 2nd Chapter"
+
+[[games]]
+platform = "switch"
+title = "TRIANGLE STRATEGY"
+
+[[games]]
+platform = "switch"
+title = "Unicorn Overlord"
+
+[[games]]
+platform = "switch"
+title = "Untitled Goose Game"
+
+[[games]]
+platform = "switch"
+title = "Viewfinder"
+
+[[games]]
+platform = "switch"
+title = "WarioWare: Get It Together!"
+
+[[games]]
+platform = "switch"
+title = "Xenoblade Chronicles 2"
+
+[[games]]
+platform = "switch"
+title = "Xenoblade Chronicles 3"
+
+[[games]]
+platform = "switch"
+title = "Xenoblade Chronicles X: Definitive Edition"
+
+[[games]]
+platform = "switch"
+title = "Xenoblade Chronicles: Definitive Edition"
+
+[[games]]
+platform = "switch"
+title = "Yoru, Tomosu"
+
+[[games]]
+platform = "switch"
+title = "Yoshi's Crafted World"
+# END games
+
+[[builds]]
+platform = "android"
+asset = '^PeanutsNative-[\d.]+\.apk$'
+
+# Its frontend launch contract (peanuts/docs/LAUNCHERS.md): a game that is built starts at once,
+# anything else opens the app with that game so the player can build it.
+[builds.android]
+package = "dev.nxnative.android.peanuts"
+activity = "dev.peanuts.launch.LaunchActivity"

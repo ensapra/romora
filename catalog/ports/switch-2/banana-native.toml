@@ -1,0 +1,77 @@
+id = "banana-native"
+name = "Banana Native"
+kind = "port"
+method = "recomp"
+description = "Android app that runs Switch 2 games you dumped natively on the phone, like Wine: no emulation. Experimental; an Android port of nxnative."
+homepage = "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative"
+requires = "Your own dump of the game, plus keys and firmware from your own console, added in the app"
+# Experimental: ranked after other ways to play when nobody has voted yet.
+tier = "D"
+
+# Lives on Eden's Forgejo server. Wick3dPhant0m took over as lead maintainer in late 2026.
+[source]
+github = "Wick3dPhant0m/BananaNative"
+forge = "git.eden-emu.dev"
+
+# The games below are refreshed from the Games table of the project's README by
+# scripts/sync-runtime-games.mjs (port discovery): don't edit them by hand.
+# BEGIN games
+[[games]]
+platform = "switch-2"
+title = "Donkey Kong Bananza"
+
+[[games]]
+platform = "switch-2"
+title = "Fast Fusion"
+
+[[games]]
+platform = "switch-2"
+title = "Fire Emblem Fortune's Weave"
+
+[[games]]
+platform = "switch-2"
+title = "Hyrule Warriors: Age of Imprisonment"
+
+[[games]]
+platform = "switch-2"
+title = "Mario Kart World"
+
+[[games]]
+platform = "switch-2"
+title = "Mario Tennis Fever"
+
+[[games]]
+platform = "switch-2"
+title = "Orbitals"
+
+[[games]]
+platform = "switch-2"
+title = "Pokémon Pokopia"
+
+[[games]]
+platform = "switch-2"
+title = "Splatoon Raiders"
+
+[[games]]
+platform = "switch-2"
+title = "Star Fox"
+
+[[games]]
+platform = "switch-2"
+title = "Super Mario Bros. Wonder - Nintendo Switch 2 Edition"
+
+[[games]]
+platform = "switch-2"
+title = "The Legend of Zelda: Ocarina of Time"
+# END games
+
+[[builds]]
+platform = "android"
+asset = '^banana-native-v[\d.]+\.apk$'
+
+# Its frontend launch contract (android/FRONTENDS.md): a game that is ready starts at once,
+# anything else opens the app with that game. The hand-over to a new maintainer may change
+# the app id with the next release; the daily catalog check doesn't see that, so check it then.
+[builds.android]
+package = "dev.bananative.android"
+activity = "dev.bananative.android.Launch"

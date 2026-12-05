@@ -1,12 +1,12 @@
 // Candidates from "Awesome Switch Recomp" (https://github.com/AIshihzong/awesome-switch-recomp,
 // CC0 1.0): Nintendo Switch and Switch 2 recompilations and native ports, each checked by reading
-// its README and refreshed weekly. Only projects it rates Playable (🟢) and that run on Windows or
-// Linux are used; builders for many games ("Tool") and early projects are left out.
+// its README and refreshed weekly. Only projects it rates Playable (🟢) and that run on Windows,
+// Linux or Android are used; builders for many games ("Tool") and early projects are left out.
 
 const DATA_URL = "https://raw.githubusercontent.com/AIshihzong/awesome-switch-recomp/main/data/projects.json";
 
 /** The list's device codes that Romora's port discovery drafts builds for. */
-const DESKTOP = new Set(["win", "linux", "deck"]);
+const DEVICES = new Set(["win", "linux", "deck", "android"]);
 
 /**
  * One list entry as a discovery candidate, or null. Switch 2 games are marked "(Switch 2)" in
@@ -16,7 +16,7 @@ export function candidate(p) {
   const repo = typeof p?.repo === "string" && /^[\w.-]+\/[\w.-]+$/.test(p.repo) ? p.repo : null;
   if (!repo || p.st !== "play") return null;
   const devices = String(p.dev ?? "").split(",").map((d) => d.trim());
-  if (!devices.some((d) => DESKTOP.has(d))) return null;
+  if (!devices.some((d) => DEVICES.has(d))) return null;
   const title = String(p.game_en ?? "").trim();
   if (!title || /^(many|any) games/i.test(title)) return null;
   const switch2 = /\(Switch 2\)/i.test(title);
