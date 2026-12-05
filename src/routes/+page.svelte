@@ -56,6 +56,8 @@
   <filter id="romora-only-g" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" /></filter>
   <!-- A playable game whose saves are out of sync loses its blue (save) channel. -->
   <filter id="romora-no-b" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" /></filter>
+  <!-- A game here without its way to play: its game (red) and save (blue), no green yet. -->
+  <filter id="romora-no-g" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" /></filter>
   <filter id="romora-only-b" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" /></filter>
 </svg>
 <TitleBar />

@@ -1,4 +1,4 @@
-import { installStage } from "./state.svelte";
+import { installStage, lib } from "./state.svelte";
 
 /**
  * The one animated install fill per game: the red, green and blue levels eased towards the
@@ -6,11 +6,19 @@ import { installStage } from "./state.svelte";
  * so they always show the same thing at the same moment.
  */
 export type Fill = { r: number; g: number; b: number };
-const EMPTY: Fill = { r: 0, g: 0, b: 0 };
 
 export const fill = $state({ levels: {} as Record<string, Fill>, phase: 0 });
 
 const watched = new Map<string, number>();
+/** What a game already had when its install started; those channels stay full, so only the
+ * missing steps fill (e.g. installing a port for a game that is already here keeps red). */
+const floors = new Map<string, Fill>();
+
+/** The channels a game already has: red the game itself, green its way to play, blue its save. */
+export function doneChannels(id: string): Fill {
+  const here = !!lib.games.find((g) => g.id === id)?.downloaded;
+  return { r: here ? 1 : 0, g: here && lib.setups[id]?.installed ? 1 : 0, b: here && !lib.saveIssues[id] ? 1 : 0 };
+}
 let frame = 0;
 let last = 0;
 
@@ -24,11 +32,15 @@ function step(now: number) {
     const s = installStage(id);
     if (!s) {
       if (fill.levels[id]) delete fill.levels[id];
+      floors.delete(id);
       continue;
     }
     active = true;
-    const cur = fill.levels[id] ?? EMPTY;
-    fill.levels[id] = { r: cur.r + (s.red - cur.r) * k, g: cur.g + (s.green - cur.g) * k, b: cur.b + (s.blue - cur.b) * k };
+    let floor = floors.get(id);
+    if (!floor) floors.set(id, (floor = doneChannels(id)));
+    const cur = fill.levels[id] ?? floor;
+    const to = { r: Math.max(floor.r, s.red), g: Math.max(floor.g, s.green), b: Math.max(floor.b, s.blue) };
+    fill.levels[id] = { r: cur.r + (to.r - cur.r) * k, g: cur.g + (to.g - cur.g) * k, b: cur.b + (to.b - cur.b) * k };
   }
   frame = active ? requestAnimationFrame(step) : 0;
 }
@@ -49,5 +61,5 @@ export function watchFill(id: string): () => void {
 }
 
 export function fillOf(id: string): Fill {
-  return fill.levels[id] ?? EMPTY;
+  return fill.levels[id] ?? floors.get(id) ?? doneChannels(id);
 }

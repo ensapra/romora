@@ -197,7 +197,7 @@
       {/if}
       {/if}
     {:else}
-      <span class="cover" class:only-red={setupMissing} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>
+      <span class="cover" class:only-red={setupMissing && !!lib.saveIssues[game.id]} class:no-green={setupMissing && !lib.saveIssues[game.id]} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>
     {/if}
 
     {#if downloading || hideActions}
@@ -284,6 +284,7 @@
   .fit-frame img { object-fit: contain; background: #07080b; }
   .cover.only-red { filter: url(#romora-only-r); background: #000; }
   .cover.no-blue { filter: url(#romora-no-b); background: #000; }
+  .cover.no-green { filter: url(#romora-no-g); background: #000; }
   img {
     width: 100%;
     height: 100%;
