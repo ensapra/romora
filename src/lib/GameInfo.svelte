@@ -190,24 +190,33 @@
       {@const installing = downloading || !!stage}
       {@const lv = fillOf(game.id)}
       {@const steps = [
-        { label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a" },
-        { label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84" },
-        { label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff" },
+        { key: "game", label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a" },
+        { key: "way", label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84" },
+        { key: "save", label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff" },
       ]}
-      <!-- The same three steps, and the same fill, as the cover: game, way to play, save. -->
+      <!-- The same three steps, and the same fill, as the cover: game, way to play, save. A step
+           fills in its colour and stays filled when done, so nothing jumps at the end. -->
       <div class="status-row" class:bad={!installing && (missingWay || !!saveIssue) || !!stage?.problem} role="group" aria-label="Ready to play">
-        {#each steps as st (st.colour)}
+        {#each steps as st (st.key)}
           <span
             class="chip"
             class:ok={st.ok}
             class:no={!st.ok && !installing}
-            style:--level={`${Math.round((installing ? st.level : 0) * 100)}%`}
+            style:--level={`${Math.round((installing ? st.level : st.ok ? 1 : 0) * 100)}%`}
             style:--c={st.colour}
-            title={!st.ok && !installing && st.colour === "#4d8dff" ? saveIssue : undefined}
+            title={st.key === "save" && saveIssue && !installing ? saveIssue : st.label}
           >
-            {#if st.ok}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
-            {:else if !installing}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>{/if}
-            {st.label}
+            {#if st.key === "game"}
+              <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 7h4M10 17h4" /></svg>
+            {:else if st.key === "way"}
+              <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12a3 3 0 0 1 3 3v2a3 3 0 0 1-5.2 2H8.2A3 3 0 0 1 3 14v-2a3 3 0 0 1 3-3zM7 12v2M6 13h2M16 12.5h.01M18 14h.01" /></svg>
+            {:else}
+              <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
+            {/if}
+            <span class="label">{st.label}</span>
+            <svg class="state" viewBox="0 0 24 24" aria-hidden="true">
+              {#if st.ok}<path d="m5 12 5 5 9-10" />{:else if !installing}<path d="M7 7l10 10M17 7 7 17" />{/if}
+            </svg>
           </span>
         {/each}
         <div class="fixes">
@@ -219,11 +228,11 @@
             {#if downloading}<button class="btn" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
           {:else}
             {#if missingWay && toInstall}
-              <button class="btn primary" onclick={() => installWay(toInstall)}>Install {toInstall.name}</button>
+              <button class="btn primary" onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long"> {toInstall.name}</span></button>
             {/if}
             {#if saveIssue}
-              <button class="btn" onclick={() => syncSave(game.id)}>Sync save</button>
-              <button class="btn ghost" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
+              <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long"> save</span></button>
+              <button class="btn ghost long" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
             {/if}
           {/if}
         </div>
@@ -387,19 +396,33 @@
   .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
   .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
   .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); transition: background 0.3s; }
   .status-row.bad { background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
   .status-row .chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--muted);
-    /* Fills left to right in its colour, in step with the cover. */
-    background: linear-gradient(to right, color-mix(in srgb, var(--c) 35%, transparent) var(--level), rgba(0,0,0,.25) var(--level));
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    font-size: 0.82rem; font-weight: 600; color: var(--text); white-space: nowrap; min-width: 0;
+    /* Fills left to right in its colour, in step with the cover, and stays filled when done. */
+    background: linear-gradient(to right, color-mix(in srgb, var(--c) 30%, transparent) var(--level), rgba(0,0,0,.25) var(--level));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
   }
-  .status-row .doing { font-size: 0.85rem; font-weight: 600; }
+  .status-row .chip.no { color: #ff9aa2; box-shadow: inset 0 0 0 1px rgba(255, 123, 134, 0.45); }
+  .status-row .chip .label { overflow: hidden; text-overflow: ellipsis; }
+  .status-row svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .status-row .kind { color: var(--c); }
+  .status-row .chip.no .kind { color: inherit; }
+  .status-row .state { width: 13px; height: 13px; stroke-width: 2.6; transition: opacity 0.3s; }
+  .status-row .state:empty { display: none; }
+  .status-row .fixes { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; }
+  .status-row .doing { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status-row .doing .pct { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .status-row svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .status-row .chip.ok { color: var(--accent); }
-  .status-row .chip.no { color: #ff7b86; }
-  .status-row .fixes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  /* Narrow: one line. Each step is just its icon; the next step's button sits on the right. */
+  @container (max-width: 560px) {
+    .status-row { flex-wrap: nowrap; gap: 6px; padding: 8px; }
+    .status-row .chip { padding: 6px 8px; gap: 4px; }
+    .status-row .chip .label, .status-row .long { display: none; }
+    .status-row .fixes { min-width: 0; gap: 6px; }
+    .status-row .fixes .btn { padding: 7px 12px; white-space: nowrap; }
+  }
   .about { display: flex; flex-direction: column; gap: 10px; }
   .about .section-title, .game-activity .section-title { margin: 0; }
   .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }

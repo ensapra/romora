@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** Covers already fetched this session, by game, so switching tabs never flashes the letter. */
+  const loadedCovers = new Map<string, string>();
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { api, type Game } from "./api";
@@ -120,13 +125,15 @@
   function loadCover(recheck = false) {
     const request = ++coverRequest;
     coverWatch?.disconnect();
-    cover = coverSrc(game.cover);
+    cover = coverSrc(game.cover) ?? loadedCovers.get(game.id) ?? null;
     if (!game.has_cover || (cover && !recheck)) return;
     coverWatch = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
       coverWatch?.disconnect();
       const path = await api.gameCover(game.id, "small").catch(() => null);
-      if (request === coverRequest) cover = coverSrc(path) ?? cover;
+      const src = coverSrc(path);
+      if (src) loadedCovers.set(game.id, src);
+      if (request === coverRequest) cover = src ?? cover;
     }, { rootMargin: "300px" });
     coverWatch.observe(el);
   }
