@@ -46,8 +46,12 @@ pub enum Tier {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Source {
-    /// `owner/repo` on GitHub.
+    /// `owner/repo`, on GitHub unless `forge` names another server.
     pub github: String,
+    /// Host name of the Forgejo or Gitea server the repository lives on instead of GitHub,
+    /// e.g. `git.eden-emu.dev`. Its releases API has the same shape as GitHub's.
+    #[serde(default)]
+    pub forge: Option<String>,
     #[serde(default)]
     pub prerelease: bool,
 }
@@ -228,7 +232,8 @@ pub struct Manifest {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
-    /// Ports: RecompHaven's quality tier, when it lists the port.
+    /// Ports: RecompHaven's quality tier, when it lists the port. Emulators: set by hand,
+    /// e.g. `D` for an experimental one that should rank after a mature one.
     #[serde(default)]
     pub tier: Option<Tier>,
     #[serde(default)]
@@ -279,6 +284,14 @@ impl Manifest {
         if !self.source.github.contains('/') {
             return Err(format!("{}: source.github must be `owner/repo`", self.id));
         }
+        if let Some(host) = &self.source.forge {
+            if !forge_host_ok(host) {
+                return Err(format!("{}: source.forge must be a host name such as `git.example.org`", self.id));
+            }
+            if self.art.is_some() {
+                return Err(format!("{}: `art` is only read from GitHub repositories", self.id));
+            }
+        }
         if let Some(art) = &self.art {
             art_path_ok(art).map_err(|e| format!("{}: art {e}", self.id))?;
         }
@@ -305,6 +318,9 @@ impl Manifest {
 
     /// Where to fetch `art` from: the file in the port's repository, on its default branch.
     pub fn art_url(&self) -> Option<reqwest::Url> {
+        if self.source.forge.is_some() {
+            return None;
+        }
         let art = self.art.as_deref().filter(|a| art_path_ok(a).is_ok())?;
         let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/").ok()?;
         {
@@ -329,6 +345,14 @@ impl Manifest {
 pub const ART_TYPES: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
 
 /// An `art` path: relative, inside the repository, and a picture.
+/// A bare host name: letters, digits, `-` and dots, with at least one dot.
+fn forge_host_ok(host: &str) -> bool {
+    host.contains('.')
+        && !host.starts_with('.')
+        && !host.ends_with('.')
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+}
+
 fn art_path_ok(art: &str) -> Result<(), String> {
     let ext = art.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     let inside = !art.is_empty()

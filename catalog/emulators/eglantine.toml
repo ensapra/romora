@@ -1,0 +1,52 @@
+id = "eglantine"
+name = "Eglantine"
+kind = "emulator"
+description = "Nintendo Switch 2 emulator, forked from Eden. Experimental."
+homepage = "https://github.com/Eglantine-Community/Eglantine"
+systems = ["switch-2"]
+# Experimental: ranked after Eden when both can run a game.
+tier = "D"
+
+[source]
+github = "Eglantine-Community/Eglantine"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^eglantine-windows-x86_64-pgo\.zip$'
+args = ["-g", "{rom}"]
+window = { fullscreen = ["-f"] }
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^eglantine-linux-x86_64-pgo\.AppImage$'
+args = ["-g", "{rom}"]
+window = { fullscreen = ["-f"] }
+
+[[builds]]
+platform = "linux-aarch64"
+asset = '^eglantine-linux-aarch64\.AppImage$'
+args = ["-g", "{rom}"]
+window = { fullscreen = ["-f"] }
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '^eglantine-macos-arm64\.dmg$'
+args = ["-g", "{rom}"]
+window = { fullscreen = ["-f"] }
+
+# Keys dumped from the player's own console.
+[[bios]]
+system = "switch-2"
+name = "the Switch keys (prod.keys)"
+files = ["prod.keys"]
+optional = true
+hint = "prod.keys, dumped from your own console"
+
+[bios.place]
+windows-x86_64 = "{program_dir}/user/keys/"
+linux-x86_64 = "{data_home}/eglantine/keys/"
+linux-aarch64 = "{data_home}/eglantine/keys/"
+
+# A `user` folder next to the program keeps its settings and data in Romora's install.
+[setup]
+portable = ["user/"]

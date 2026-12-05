@@ -1,4 +1,5 @@
-//! Finds the file to download for a catalog entry, live from its GitHub releases.
+//! Finds the file to download for a catalog entry, live from its GitHub releases (or those
+//! of a Forgejo or Gitea server, whose releases API has the same shape).
 
 use serde::{Deserialize, Serialize};
 
@@ -30,20 +31,27 @@ pub struct Download {
     pub digest: Option<String>,
 }
 
-async fn latest(repo: &str, prerelease: bool) -> Result<Release, String> {
-    let url = if prerelease {
-        format!("https://api.github.com/repos/{repo}/releases?per_page=10")
-    } else {
-        format!("https://api.github.com/repos/{repo}/releases/latest")
-    };
+/// The releases API of `repo`: GitHub's, or that of the Forgejo or Gitea server `forge`.
+fn releases_url(repo: &str, forge: Option<&str>, prerelease: bool) -> String {
+    match (forge, prerelease) {
+        (Some(host), true) => format!("https://{host}/api/v1/repos/{repo}/releases?limit=10"),
+        (Some(host), false) => format!("https://{host}/api/v1/repos/{repo}/releases/latest"),
+        (None, true) => format!("https://api.github.com/repos/{repo}/releases?per_page=10"),
+        (None, false) => format!("https://api.github.com/repos/{repo}/releases/latest"),
+    }
+}
+
+async fn latest(repo: &str, forge: Option<&str>, prerelease: bool) -> Result<Release, String> {
+    let url = releases_url(repo, forge, prerelease);
+    let server = forge.unwrap_or("GitHub");
     let r = crate::romm::http()
         .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
-        .map_err(|e| format!("Could not reach GitHub: {e}"))?;
+        .map_err(|e| format!("Could not reach {server}: {e}"))?;
     if r.status() == reqwest::StatusCode::FORBIDDEN || r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-        return Err("GitHub is rate limiting this device. Try again in a few minutes.".into());
+        return Err(format!("{server} is rate limiting this device. Try again in a few minutes."));
     }
     if !r.status().is_success() {
         return Err(format!("{repo} has no published release ({})", r.status()));
@@ -76,13 +84,27 @@ pub async fn resolve(manifest: &Manifest, platform: &str) -> Result<Download, St
     let build = manifest
         .build_for(platform)
         .ok_or_else(|| format!("{} has no build for this device", manifest.name))?;
-    let repo = build.github.as_deref().unwrap_or(&manifest.source.github);
-    pick(latest(repo, manifest.source.prerelease).await?, build)
+    // A per-platform repo (`build.github`) is always on GitHub.
+    let (repo, forge) = match build.github.as_deref() {
+        Some(repo) => (repo, None),
+        None => (manifest.source.github.as_str(), manifest.source.forge.as_deref()),
+    };
+    pick(latest(repo, forge, manifest.source.prerelease).await?, build)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn forge_repos_use_the_servers_own_api() {
+        assert_eq!(releases_url("o/r", None, false), "https://api.github.com/repos/o/r/releases/latest");
+        assert_eq!(
+            releases_url("eden-emu/eden", Some("git.eden-emu.dev"), false),
+            "https://git.eden-emu.dev/api/v1/repos/eden-emu/eden/releases/latest"
+        );
+        assert_eq!(releases_url("o/r", Some("x.org"), true), "https://x.org/api/v1/repos/o/r/releases?limit=10");
+    }
 
     #[test]
     fn picks_matching_asset() {

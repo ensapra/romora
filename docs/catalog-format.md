@@ -32,24 +32,25 @@ catalog/ports/
 | `kind` | yes | `port` or `emulator` (older files say `recomp`, read as `port`) |
 | `aliases` | no | Other names people search for it by, e.g. `["soh"]` or a former project name. The game titles of a port and the console names of an emulator are searchable already |
 | `description` | no | One or two sentences |
-| `tier` | no | Ports: [RecompHaven](https://recomphaven.com)'s quality tier, `S` (Definitive), `A` (Complete), `B` (Playable), `C` (Rough) or `D` (Experimental). Kept up to date by port discovery. Ranks ways to play nobody has voted on yet; votes always count first |
+| `tier` | no | Ports: [RecompHaven](https://recomphaven.com)'s quality tier, `S` (Definitive), `A` (Complete), `B` (Playable), `C` (Rough) or `D` (Experimental). Kept up to date by port discovery. Emulators: set by hand, e.g. `D` for an experimental one that should rank after a mature one. Ranks ways to play nobody has voted on yet; votes always count first |
 | `homepage` | no | Project page |
 | `art` | no | Ports: a picture in the port's own repository (path inside `source.github`, e.g. `icons/512.png`; png, jpg, webp or svg), such as its app icon. Shown on its Store tile when the player's library has no cover for the game. Fetched when shown, never bundled |
 | `license` | no | SPDX id of the project's license |
 
 ## `[source]`: where Romora downloads it from
 
-Only GitHub releases are supported for now.
+GitHub releases, or those of a Forgejo or Gitea server (same releases API).
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `github` | yes | `owner/repo` |
+| `github` | yes | `owner/repo` (on GitHub unless `forge` is set) |
+| `forge` | no | Host name of the Forgejo or Gitea server the repository lives on instead, e.g. `git.eden-emu.dev`. Such entries can't have `art`, and can't be starred as favourites |
 | `prerelease` | no | Use pre-releases too. Default `false` |
 
 ## `[[builds]]`: one entry per platform
 
 Each build says which file of the latest release to download for a platform. Romora asks
-GitHub for the latest release when the player installs or updates, so the catalog never
+GitHub (or the `forge` server) for the latest release when the player installs or updates, so the catalog never
 pins versions.
 
 | Field | Required | Description |

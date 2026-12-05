@@ -1,4 +1,4 @@
-// Checks every catalog entry (ports and emulators) against GitHub: the repo exists, it has a release, and each
+// Checks every catalog entry (ports and emulators) against GitHub (or its `source.forge` server): the repo exists, it has a release, and each
 // build's `asset` pattern matches exactly one file of that release.
 // Usage: node scripts/check-catalog.mjs [--markdown report.md]
 // Set GITHUB_TOKEN to avoid the 60 requests/hour anonymous limit.
@@ -45,8 +45,9 @@ for (const dir of dirs) {
     }
     for (const b of m.builds ?? []) {
       const repo = b.github ?? m.source.github;
+      const forge = b.github ? undefined : m.source.forge;
       try {
-        const rel = await release(repo, !!m.source.prerelease);
+        const rel = await release(repo, !!m.source.prerelease, forge);
         const re = new RegExp(b.asset);
         const hits = rel.assets.filter((a) => re.test(a.name));
         if (hits.length === 1) {

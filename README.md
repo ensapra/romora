@@ -49,9 +49,9 @@ drops you back where you left off.
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
-- **~90 PC ports and 30 emulators** installed and updated from GitHub, each checked on
-  [VirusTotal](docs/virustotal.md) before it downloads. New ports are found automatically, with
-  [RecompHaven](https://recomphaven.com)'s help.
+- **~90 PC ports and 30+ emulators**, including Switch and Switch 2, installed and updated from
+  their releases, each checked on [VirusTotal](docs/virustotal.md) before it downloads. New ports
+  are found automatically, with [RecompHaven](https://recomphaven.com)'s help.
 - **Controller first** on every platform, with achievements and community scores built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in

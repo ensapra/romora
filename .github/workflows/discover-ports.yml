@@ -11,7 +11,7 @@ name: Port discovery
 
 on:
   pull_request:
-    paths: ["scripts/discover-ports.mjs", "scripts/recomphaven-feeds.mjs", "scripts/lib/recomphaven.mjs", ".github/workflows/discover-ports.yml"]
+    paths: ["scripts/discover-ports.mjs", "scripts/recomphaven-feeds.mjs", "scripts/lib/recomphaven.mjs", "scripts/lib/awesome-switch-recomp.mjs", ".github/workflows/discover-ports.yml"]
   schedule:
     - cron: "41 */3 * * *"
     - cron: "0 6 * * 1"

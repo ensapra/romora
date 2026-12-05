@@ -243,7 +243,8 @@ impl Scores {
             }
         }
         let Ok(token) = self.token() else { return HashSet::new() };
-        let checks = catalog.iter().map(|m| {
+        // Stars live on GitHub; a repository on another server can't have one.
+        let checks = catalog.iter().filter(|m| m.source.forge.is_none()).map(|m| {
             let token = token.clone();
             async move {
                 let url = format!("https://api.github.com/user/starred/{}", m.source.github);

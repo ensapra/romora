@@ -128,7 +128,7 @@ function catalogAssets() {
   for (const dir of [PORTS, EMULATORS]) {
     for (const path of manifests(dir)) {
       const m = parse(readFileSync(path, "utf8"));
-      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, prerelease: !!m.source.prerelease, asset: b.asset });
+      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, forge: b.github ? undefined : m.source.forge, prerelease: !!m.source.prerelease, asset: b.asset });
     }
   }
   return out;
@@ -152,7 +152,7 @@ function save() {
 for (const b of catalogAssets()) {
   let asset;
   try {
-    const rel = await release(b.repo, b.prerelease);
+    const rel = await release(b.repo, b.prerelease, b.forge);
     asset = rel.assets.find((a) => new RegExp(b.asset).test(a.name));
     if (!asset) throw new Error("no matching file (see the Catalog check)");
   } catch (e) {
