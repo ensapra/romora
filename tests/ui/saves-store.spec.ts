@@ -51,15 +51,21 @@ test("Store: ports by game, emulators by console, install and remove @phone", as
   await page.getByRole("radio", { name: "Emulators" }).click();
   await expect(storeTile(page, "Star Fox 64")).toHaveCount(0);
   // Greyed out until an emulator for that console is installed.
-  await expect(storeTile(page, "Game Boy Advance")).toContainText("None installed");
+  await expect(storeTile(page, "Game Boy Advance")).toContainText("1 installed");
   await expect(storeTile(page, "PlayStation")).toContainText("1 installed");
 
   const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
-  await mgba.getByRole("button", { name: "Install" }).click();
-  await expect(mgba).toContainText("Installed", { timeout: 10_000 });
-
   await mgba.getByRole("button", { name: "Remove" }).click();
   await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
+  await expect(storeTile(page, "Game Boy Advance")).toContainText("None installed");
+  await mgba.getByRole("button", { name: "Install" }).click();
+  await expect(mgba).toContainText("Installed", { timeout: 10_000 });
+  await mgba.getByRole("button", { name: "Remove" }).click();
+  await expect(storeTile(page, "Game Boy Advance")).toContainText("None installed");
+  const openSheet = page.getByRole("dialog", { name: "Game Boy Advance emulators" });
+  if (await openSheet.isVisible()) await openSheet.getByRole("button", { name: "Close" }).click();
+  const removedMgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
+  await expect(removedMgba.getByRole("button", { name: "Install" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 });

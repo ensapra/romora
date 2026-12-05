@@ -33,8 +33,8 @@ test("download asks how to play, then stops at a missing BIOS with what to do", 
   await expect(bios).toBeVisible();
   await bios.getByRole("button", { name: "Close" }).click();
   await expect(bios).toBeHidden();
-  // The game itself is on this device, marked with what's missing; that badge reopens the help.
-  await tab(page, "Play").click();
+  // It stays in Library with what's missing, and the badge reopens the help.
+  await tab(page, "Library").click();
   const card = page.locator("main .card").filter({ hasText: "Spyro the Dragon" });
   await expect(card).toContainText("BIOS needed");
   await card.getByText("What's missing?").click();
@@ -57,21 +57,26 @@ test("a game set up with its way to play starts with one click", async ({ librar
 });
 
 test("clicking a game that isn't set up yet opens its options instead of playing", async ({ library: page }) => {
-  await art(page, "Pokémon Emerald").click();
-  await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeVisible();
+  await tab(page, "Library").click();
+  await art(page, "Super Metroid").click();
+  await expect(page.getByRole("dialog", { name: "Super Metroid" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
 test("choosing a way to play that isn't installed downloads both", async ({ library: page }) => {
+  await page.addInitScript(() => localStorage.setItem("romora-preview-speed", "50"));
   await tab(page, "Library").click();
   await page.getByTitle("Download Mario Kart 64").click();
   const picker = page.getByRole("dialog", { name: "How to play Mario Kart 64" });
   await expect(picker.getByRole("radio", { name: /ares/ })).toHaveAttribute("aria-checked", "true");
   await picker.getByRole("button", { name: "Download game + ares" }).click();
   await expect(picker).toBeHidden();
-  // ares installs alongside the game.
-  const ares = await storeEmulator(page, "Nintendo 64", "ares");
-  await expect(ares).toContainText("Installed", { timeout: 15_000 });
+  // Home lists it after both the ROM and its selected emulator finish installing.
+  await tab(page, "Play").click();
+  const homeGame = page.locator("main [data-home-card]").filter({ hasText: "Mario Kart 64" });
+  await expect(homeGame).toBeVisible({ timeout: 30_000 });
+  await art(page, "Mario Kart 64").click();
+  await expect(page.getByRole("status")).toContainText("with ares", { timeout: 5_000 });
 });
 
 test("cancelling the picker downloads nothing", async ({ library: page }) => {
@@ -181,10 +186,10 @@ test("a favourite ranks first, votes are kept, and Use picks the way to play", a
   await expect(rows.first()).toContainText("ares");
   await expect(rows.first()).toContainText("Your pick");
   await expect(rows.first().getByRole("button", { name: "Plays well" })).toHaveAttribute("aria-pressed", "true");
-  // The ranking moved ares up, so Play now uses it.
-  await expect(rows.first()).toContainText("Plays with this");
-  await rows.filter({ hasText: "mGBA" }).getByRole("button", { name: "Use" }).click();
-  await expect(rows.filter({ hasText: "mGBA" })).toContainText("Plays with this");
+  // mGBA stays selected even when the favourite moves first; choosing ares changes it.
+  await expect(rows.first()).not.toContainText("Plays with this");
+  await rows.filter({ hasText: "ares" }).getByRole("button", { name: "Use" }).click();
+  await expect(rows.filter({ hasText: "ares" })).toContainText("Plays with this");
 });
 
 test("console chips glide the Library to each console and follow the scroll", async ({ library: page }) => {

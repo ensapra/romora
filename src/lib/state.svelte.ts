@@ -41,6 +41,7 @@ export const lib = $state({
   installs: {} as Record<string, Install>,
   /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
   setups: {} as Record<string, GameSetup>,
+  setupsLoading: false,
 });
 
 export type Install = {
@@ -184,7 +185,12 @@ export async function loadApps() {
 
 /** Re-reads each game's way to play, e.g. after one is picked. */
 export async function loadSetups() {
-  lib.setups = await api.gameSetups().catch(() => lib.setups);
+  lib.setupsLoading = true;
+  try {
+    lib.setups = await api.gameSetups().catch(() => lib.setups);
+  } finally {
+    lib.setupsLoading = false;
+  }
 }
 
 function patch(id: string, change: Partial<Game>) {

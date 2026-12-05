@@ -5,7 +5,7 @@
   import { api, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme } from "./prefs.svelte";
+  import { prefs, savePrefs, type ArtShape, type ButtonLayout, type Theme, type HomeArtShape } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
   import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
@@ -18,6 +18,7 @@
   import { inApp } from "./api";
   import SourceManager from "./SourceManager.svelte";
   import { moveItem } from "./sources";
+  import RevealModeControl from "./RevealModeControl.svelte";
 
   const layouts: { id: ButtonLayout; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -34,6 +35,11 @@
   const themes: { id: Theme; label: string }[] = [
     { id: "dark", label: "Dark" },
     { id: "light", label: "Light" },
+  ];
+  const homeOptions: { key: "homeTitleMode" | "homeConsoleMode" | "homeTagMode"; label: string }[] = [
+    { key: "homeTitleMode", label: "Title" },
+    { key: "homeConsoleMode", label: "Console" },
+    { key: "homeTagMode", label: "Port / Emulator" },
   ];
 
   const policies: { id: ConflictPolicy; label: string; hint: string }[] = [
@@ -278,6 +284,20 @@
       <span>Show console</span><span class="knob" class:on={prefs.showPlatform}></span>
     </button>
 
+    </section>
+    <section>
+      <h3 class="section-title">Home</h3>
+      <p class="muted small">Choose the artwork shape and what appears on Home game cards.</p>
+      <p class="muted small">Artwork shape</p>
+      <div class="segmented two" role="radiogroup" aria-label="Home artwork shape">
+        {#each [{ id: "portrait", label: "Portrait" }, { id: "square", label: "Square" }] as shape}
+          <button role="radio" aria-checked={prefs.homeArtShape === shape.id} class:on={prefs.homeArtShape === shape.id} onclick={() => set("homeArtShape", shape.id as HomeArtShape)}>{shape.label}</button>
+        {/each}
+      </div>
+      {#each homeOptions as option (option.key)}
+        <RevealModeControl label={option.label} value={prefs[option.key]} onchange={(value) => set(option.key, value)} />
+      {/each}
+      <p class="muted small">On touch screens, On hover content appears while a card is focused or pressed.</p>
     </section>
     {:else if page === "controller"}
     <section>

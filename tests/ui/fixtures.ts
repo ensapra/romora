@@ -8,7 +8,7 @@ export async function openLibrary(page: Page) {
 
 export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store" | "Downloads") =>
   // Downloads also says how many are running ("Downloads, 2 running").
-  page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: new RegExp(`^${name}(,|$)`) });
+  page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: new RegExp(`^${name === "Play" ? "Home" : name}(,|$)`) });
 
 /**
  * The artwork button of a game card: "Play <name> (right click for options)" for a game on this device,
