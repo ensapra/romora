@@ -1,0 +1,27 @@
+id = "goldenballoon"
+name = "Golden Balloon"
+kind = "port"
+method = "decomp"
+description = "Golden Balloon: a native and browser port of the kart racer built from the decompilation, for Windows, Linux and macOS, with two-player online multiplayer in beta and Taj, Wizpig and Terry as…"
+tier = "A"
+homepage = "https://github.com/akratch/goldenballoon"
+requires = "Your own Diddy Kong Racing ROM."
+
+[source]
+github = "akratch/goldenballoon"
+
+[[games]]
+platform = "n64"
+title = "Diddy Kong Racing"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'
+
+[[builds]]
+platform = "macos-aarch64"
+asset = '-arm64-unsigned\.dmg$'

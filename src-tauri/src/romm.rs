@@ -249,9 +249,22 @@ pub async fn get(auth: &RommAuth, path_and_query: &str) -> Result<Response, Stri
     get_with_client(&http(), auth, path_and_query).await
 }
 
+/// The server's address plus a path, refused when the result would point anywhere else. Paths
+/// can come from the server itself (cover and content paths), and one like `@other.host/x`
+/// would otherwise send the sign-in token to another host.
+pub(crate) fn api_url(auth: &RommAuth, path_and_query: &str) -> Result<reqwest::Url, String> {
+    let base = reqwest::Url::parse(&auth.url).map_err(|e| format!("Bad RomM address {}: {e}", auth.url))?;
+    let url = reqwest::Url::parse(&format!("{}{}", auth.url, path_and_query))
+        .map_err(|e| format!("Bad RomM path {path_and_query}: {e}"))?;
+    if !path_and_query.starts_with('/') || url.origin() != base.origin() || !url.username().is_empty() {
+        return Err(format!("RomM gave a path outside its own address: {path_and_query}"));
+    }
+    Ok(url)
+}
+
 async fn get_with_client(client: &Client, auth: &RommAuth, path_and_query: &str) -> Result<Response, String> {
     let r = client
-        .get(format!("{}{}", auth.url, path_and_query))
+        .get(api_url(auth, path_and_query)?)
         .bearer_auth(&auth.access_token)
         .send()
         .await
@@ -373,7 +386,7 @@ pub fn can_read_firmware(auth: &RommAuth) -> bool {
 
 async fn get_firmware(auth: &RommAuth, path: &str) -> Result<Response, FirmwareError> {
     let r = http()
-        .get(format!("{}{}", auth.url, path))
+        .get(api_url(auth, path).map_err(FirmwareError::Failed)?)
         .bearer_auth(&auth.access_token)
         .send()
         .await
@@ -598,6 +611,16 @@ pub fn parse_time(iso: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn api_urls_stay_on_the_server() {
+        let auth = RommAuth { url: "https://romm.home".into(), username: "p".into(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 };
+        assert_eq!(api_url(&auth, "/api/roms?limit=1").unwrap().as_str(), "https://romm.home/api/roms?limit=1");
+        assert!(api_url(&auth, "@evil.example/x").is_err());
+        assert!(api_url(&auth, ".evil.example/x").is_err());
+        assert!(api_url(&auth, ":8443/x").is_err());
+        assert!(api_url(&auth, "//evil.example/x").is_ok_and(|u| u.host_str() == Some("romm.home")));
+    }
 
     #[test]
     fn parses_times() {

@@ -344,14 +344,22 @@ fn art_path_ok(art: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Every file in catalog/, listed by build.rs.
+const BUNDLED_FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
+
 /// Manifests shipped inside the app. A remote, updatable catalog comes later.
+/// Parsed once. A bad entry is logged and left out rather than crashing the app; the
+/// `every_bundled_file_parses` test keeps one from shipping.
 pub fn bundled() -> Vec<Manifest> {
-    // Every file in catalog/, listed by build.rs.
-    const FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
-    FILES
-        .iter()
-        .map(|t| Manifest::parse(t).expect("bundled catalog entry is valid"))
-        .collect()
+    static PARSED: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
+    PARSED
+        .get_or_init(|| {
+            BUNDLED_FILES
+                .iter()
+                .filter_map(|t| Manifest::parse(t).map_err(|e| log::error!("Skipping a bad catalog entry: {e}")).ok())
+                .collect()
+        })
+        .clone()
 }
 
 /// Platform id of the running build, as used in `[[builds]]`.
@@ -434,6 +442,15 @@ mod tests {
             asset = 'x'
         "#;
         assert!(Manifest::parse(text).is_err());
+    }
+
+    #[test]
+    fn every_bundled_file_parses() {
+        for text in BUNDLED_FILES {
+            if let Err(e) = Manifest::parse(text) {
+                panic!("{e}\n{}", text.lines().take(3).collect::<Vec<_>>().join("\n"));
+            }
+        }
     }
 
     #[test]

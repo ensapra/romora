@@ -1,0 +1,20 @@
+id = "fable-2-recomp"
+name = "Fable II Recomp"
+kind = "port"
+method = "recomp"
+description = "Recompilation of Fable II on the ReXGlue SDK: the PowerPC code is translated to C++ at build time."
+tier = "A"
+homepage = "https://github.com/himdo/Fable-2-Recomp"
+license = "MIT"
+requires = "Your own copy of Fable II for Xbox 360 (US or European GOTY edition, title 4D5307F1)."
+
+[source]
+github = "himdo/Fable-2-Recomp"
+
+[[games]]
+platform = "xbox360"
+title = "Fable II"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '_windows\.zip$'

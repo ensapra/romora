@@ -1,0 +1,20 @@
+id = "perfectdarkzerorecomp"
+name = "Perfect Dark Zero Recomp"
+kind = "port"
+method = "recomp"
+description = "A static recompilation of the Xbox 360 game on the ReXGlue SDK."
+tier = "A"
+homepage = "https://github.com/nikolaygorb/PerfectDarkZeroRecomp"
+license = "MIT"
+requires = "Your own Perfect Dark Zero (Xbox 360) game files."
+
+[source]
+github = "nikolaygorb/PerfectDarkZeroRecomp"
+
+[[games]]
+platform = "xbox360"
+title = "Perfect Dark Zero"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-win64\.zip$'
