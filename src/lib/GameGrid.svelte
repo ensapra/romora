@@ -69,7 +69,7 @@
 {/if}
 
 {#snippet grid(list: Game[])}
-    <div class="grid" class:home-grid={home} {style}>
+    <div class="grid" class:home-grid={home || !!focusId} {style}>
     {#each list as g (g.id)}
       <div class="home-card" data-home-card data-game-id={g.id} class:selected={focusId === g.id}>
       <GameCard
@@ -93,17 +93,17 @@
 
 {#if sections}
   {#if ready.length}
-    <h3 class="section section-title">Ready to play <span class="count">{ready.length}</span></h3>
+    <h3 class="section section-title focus-hide">Ready to play <span class="count">{ready.length}</span></h3>
     {@render grid(ready)}
   {/if}
   {@render between?.()}
   {#if rest.length}
-    <h3 class="section section-title">Not on this device <span class="count">{rest.length}</span></h3>
+    <h3 class="section section-title focus-hide">Not on this device <span class="count">{rest.length}</span></h3>
     {#if byConsole.length > 1}
-      <ConsoleBar consoles={byConsole} {sectionId} />
+      <div class="focus-hide bar-wrap"><ConsoleBar consoles={byConsole} {sectionId} /></div>
       {#each byConsole as c (c.slug)}
         <section class="group" id={sectionId(c.slug)} aria-label={c.name}>
-          <h4 class="console-head">{c.name}<span class="count">{c.count}</span></h4>
+          <h4 class="console-head focus-hide">{c.name}<span class="count">{c.count}</span></h4>
           {@render grid(c.list)}
         </section>
       {/each}
@@ -120,15 +120,35 @@
     display: grid;
     grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
     gap: 22px 18px;
+    /* "Adapt" cards differ in height; they line up on their bottom edge, like boxes on a shelf. */
+    align-items: end;
   }
   .home-card { min-width: 0; }
+  .bar-wrap { display: contents; }
+  /* Options open: every grid joins one column, so the gaps between them match the gaps inside. */
+  :global(.home-focused) .group + .group,
+  :global(.home-focused) .group,
+  :global(.home-focused :is(.grid, .between) + .group) { margin-top: 14px; }
   :global(.home-focused .home-grid) {
     grid-template-columns: var(--home-card-width);
     gap: 14px;
     width: var(--home-card-width);
     align-content: start;
   }
-  :global(.home-focused .home-collection) { max-height: calc(100vh - var(--titlebar, 0px) - 150px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+  /* The rail scrolls without a scrollbar: cut-off cards fade out at whichever end has more. */
+  :global(.home-focused .home-collection) {
+    --fade-above: 0px;
+    --fade-below: 0px;
+    max-height: calc(100vh - var(--titlebar, 0px) - 150px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent 100%);
+  }
+  :global(.home-focused .home-collection::-webkit-scrollbar) { display: none; }
+  :global(.home-focused .home-collection[data-more-above]) { --fade-above: 72px; }
+  :global(.home-focused .home-collection[data-more-below]) { --fade-below: 72px; }
   :global(.home-focused .home-card) { transition: opacity 220ms ease; }
   /* Use the gap beside the rail for emphasis; the details panel keeps its geometry. */
   :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 20px); }

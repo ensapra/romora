@@ -5,6 +5,8 @@ export type ArtShape = "tall" | "square" | "wide";
 export type Theme = "dark" | "light";
 export type RevealMode = "never" | "hover" | "always";
 export type HomeArtShape = "portrait" | "square";
+/** When box art doesn't match the card: crop it, letterbox it, or let the card take its shape. */
+export type ArtFit = "crop" | "frame" | "adapt";
 
 type Prefs = {
   theme: Theme;
@@ -16,6 +18,7 @@ type Prefs = {
   showPlatform: boolean;
   /** Shared game card artwork and metadata across Home and Library. */
   homeArtShape: HomeArtShape;
+  artFit: ArtFit;
   homeTitleMode: RevealMode;
   homeConsoleMode: RevealMode;
   homeTagMode: RevealMode;
@@ -35,6 +38,7 @@ const defaults: Prefs = {
   showName: true,
   showPlatform: true,
   homeArtShape: "portrait",
+  artFit: "crop",
   homeTitleMode: "always",
   homeConsoleMode: "hover",
   homeTagMode: "hover",
@@ -55,6 +59,7 @@ function load(): Prefs {
     if (!["auto", "xbox", "playstation", "switch"].includes(p.buttonLayout)) p.buttonLayout = defaults.buttonLayout;
     if (!["tall", "square", "wide"].includes(p.artShape)) p.artShape = defaults.artShape;
     if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
+    if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
     for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall"] as const)

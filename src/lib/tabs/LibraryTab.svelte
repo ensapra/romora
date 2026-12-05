@@ -4,6 +4,8 @@
   import ImportRoms from "../ImportRoms.svelte";
   import { lib, loadGames } from "../state.svelte";
   import { art } from "../artwork.svelte";
+  import { edgeFade } from "../edgeFade";
+  import { tick } from "svelte";
 
   let {
     query,
@@ -11,13 +13,21 @@
     storeNames,
     onInfo,
     onStore,
+    focusId,
   }: {
     query: string;
     source: "romm" | "local";
     storeNames: Record<string, string>;
     onInfo: (g: Game, cover: string | null) => void;
     onStore: () => void;
+    /** The game whose options are open: the Library gathers into one column beside them. */
+    focusId?: string;
   } = $props();
+
+  $effect(() => {
+    if (!focusId) return;
+    void tick().then(() => document.querySelector<HTMLElement>("[data-home-card].selected")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  });
 
   let storage = $state<Storage | null>(null);
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
@@ -43,10 +53,10 @@
   );
 </script>
 
-<ImportRoms onImported={() => loadGames(true)} />
+<div class="focus-hide"><ImportRoms onImported={() => loadGames(true)} /></div>
 
 {#if storage}
-  <section class="storage" aria-label="Storage">
+  <section class="storage focus-hide" aria-label="Storage">
     <div class="legend">
       <span><i class="dot roms"></i>Games <strong>{size(storage.roms)}</strong></span>
       <span><i class="dot apps"></i>Ports and emulators <strong>{size(storage.apps)}</strong></span>
@@ -67,7 +77,7 @@
 {/if}
 
 {#snippet installed()}
-  <section class="apps between">
+  <section class="apps between focus-hide">
     <div class="apps-head">
       <h3 class="section-title">Installed ports and emulators <span class="count">{lib.apps.length}</span></h3>
       <button class="btn ghost small" onclick={onStore}>Store</button>
@@ -101,8 +111,10 @@
     <p class="muted">No games found{source === "romm" ? " on your RomM server" : " in your folder"}.</p>
   </div>
 {:else}
-  <GameGrid games={lib.games} {query} sections between={installed} {onInfo} />
-  <footer class="muted">
+  <div class="home-collection library-collection" use:edgeFade>
+    <GameGrid games={lib.games} {query} sections between={installed} {onInfo} {focusId} />
+  </div>
+  <footer class="muted focus-hide">
     {lib.games.length} games{source === "romm" ? ` · ${onDevice} on this device` : ""}
   </footer>
 {/if}

@@ -8,7 +8,7 @@
   import { onMount, untrack } from "svelte";
   import { api, type Details, type Game } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
-  import { lib, loadSetups } from "./state.svelte";
+  import { installStage, lib, loadSetups } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -38,6 +38,8 @@
 
   const busy = $derived(lib.playing !== null);
   const thisOne = $derived(lib.playing?.id === game.id);
+  /** Download and setup progress lives here while the panel is open, not on the cover. */
+  const stage = $derived(installStage(game.id));
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
@@ -139,6 +141,10 @@
           <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
           </button>
+        {:else if !game.downloaded && !downloading}
+          <button class="btn primary play-icon" data-primary onclick={onDownload} aria-label="Download" title="Download the game and what it needs to play">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+          </button>
         {/if}
       </div>
       <div class="game-metadata">
@@ -154,21 +160,21 @@
       </div>
     </header>
 
-    {#if error}
-      <p class="error">{error}</p>
-    {:else if !details}
-      <div class="loading"><span></span><span></span><span></span></div>
-    {:else}
-      {#if details.summary}
-        <p class="summary" class:clamped={!expanded}>{details.summary}</p>
-        {#if details.summary.length > 260}
-          <button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
-        {/if}
-      {:else}
-        <p class="muted">No description on RomM.</p>
-      {/if}
-
+    {#if downloading || stage}
+      <div class="progress" class:problem={stage?.problem} role="status">
+        <div class="progress-head">
+          <span>{stage?.label ?? "Downloading"}</span>
+          {#if stage?.pct != null}<span class="pct">{Math.floor(stage.pct * 100)}%</span>{:else if stage && !stage.problem}<span class="pct">{stage.step + 1}/3</span>{/if}
+          {#if downloading}<button class="btn small" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
+        </div>
+        <div class="progress-bar">
+          {#each [stage?.red ?? 0, stage?.green ?? 0, stage?.blue ?? 0] as v, i}
+            <span class="seg s{i}"><i style:width={`${Math.round(v * 100)}%`}></i></span>
+          {/each}
+        </div>
+      </div>
     {/if}
+
   </div>
 
   <div class="options-layout">
@@ -177,20 +183,32 @@
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
 
-  <div class="actions">
-    {#if downloading}
-      <button class="btn" data-primary disabled>Downloading…</button>
-      <button class="btn" onclick={onCancelDownload}>Cancel download</button>
-    {:else if !game.downloaded}
-      <button class="btn primary" data-primary onclick={onDownload}>Download</button>
-    {:else}
-      {#if setupAvailable}
-        <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
+  {#if game.downloaded && !downloading && setupAvailable}
+    <div class="actions">
+      <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
+    </div>
+  {/if}
+    <section class="about" aria-label="About">
+      <h3 class="section-title">About</h3>
+      {#if error}
+        <p class="error">{error}</p>
+      {:else if !details}
+        <div class="loading"><span></span><span></span><span></span></div>
+      {:else}
+        {#if details.summary}
+          <p class="summary" class:clamped={!expanded}>{details.summary}</p>
+          {#if details.summary.length > 260}
+            <button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
+          {/if}
+        {:else}
+          <p class="muted">No description on RomM.</p>
+        {/if}
+
       {/if}
-    {/if}
-  </div>
+    </section>
     </div>
     <aside class="game-activity" aria-label="Play history and achievements">
+      <h3 class="section-title">Activity</h3>
       {#if details}
         <dl class="stats">
           <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
@@ -255,9 +273,12 @@
     display: flex;
     flex-direction: column;
     animation: focus-in 0.38s cubic-bezier(.22,.75,.2,1);
-    border: 1px solid var(--line);
+    border: 0;
+    border-left: 1px solid var(--line);
     border-radius: 0;
-    box-shadow: 0 24px 80px rgba(0,0,0,.34);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    backdrop-filter: blur(22px) saturate(1.2);
+    box-shadow: -24px 0 80px rgba(0,0,0,.28);
   }
   .back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
   .back-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -301,10 +322,24 @@
   }
   .panel, .panel.home-focus { display: flex; flex-direction: column; container-type: inline-size; overflow-x: hidden; }
   .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .options-primary, .game-activity { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .options-primary, .game-activity { display: flex; flex-direction: column; gap: 16px; min-width: 0; align-self: start; }
   .options-primary .actions { align-self: stretch; }
   .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
   .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
+  .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .progress { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+  .progress-head { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.9rem; }
+  .progress-head .pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .progress-head .btn { margin-left: auto; }
+  .progress.problem { background: color-mix(in srgb, var(--danger) 22%, var(--surface-2)); }
+  .progress-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .seg { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .seg i { display: block; height: 100%; border-radius: inherit; transition: width 0.25s linear; }
+  .s0 i { background: #ff5a5a; }
+  .s1 i { background: #3ddc84; }
+  .s2 i { background: #4d8dff; }
+  .about { display: flex; flex-direction: column; gap: 10px; }
+  .about .section-title, .game-activity .section-title { margin: 0; }
   .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }
   .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
   .remove-device:hover { filter: brightness(1.12); }

@@ -5,7 +5,7 @@
   import { api, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { prefs, savePrefs, type ButtonLayout, type Theme, type HomeArtShape } from "./prefs.svelte";
+  import { prefs, savePrefs, type ButtonLayout, type Theme, type HomeArtShape, type ArtFit } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
   import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
@@ -259,6 +259,14 @@
         <div class="segmented two" role="radiogroup" aria-label="Artwork shape">
           {#each [{ id: "portrait", label: "Portrait" }, { id: "square", label: "Square" }] as shape}
             <button role="radio" aria-checked={prefs.homeArtShape === shape.id} class:on={prefs.homeArtShape === shape.id} onclick={() => set("homeArtShape", shape.id as HomeArtShape)}>{shape.label}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="appearance-row">
+        <span>If artwork doesn't fit</span>
+        <div class="segmented three" role="radiogroup" aria-label="If artwork doesn't fit">
+          {#each [{ id: "crop", label: "Crop", hint: "Fill the card, trimming the edges" }, { id: "frame", label: "Keep layout", hint: "Same card shape, with bars around the art" }, { id: "adapt", label: "Adapt", hint: "The card follows the art's own shape" }] as fit}
+            <button role="radio" title={fit.hint} aria-checked={prefs.artFit === fit.id} class:on={prefs.artFit === fit.id} onclick={() => set("artFit", fit.id as ArtFit)}>{fit.label}</button>
           {/each}
         </div>
       </div>

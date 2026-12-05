@@ -83,22 +83,27 @@
   const storeNames = $derived(Object.fromEntries(storeItems.map((i) => [i.id, i.name])));
   const source = $derived(setup.source === "local" ? "local" : "romm");
 
+  /** Home and Library open game options beside a column of their games; other tabs go to Library. */
+  const railTab = $derived(tab === "play" || tab === "library");
+
   async function openInfo(g: Game, cover: string | null) {
-    const before = tab === "play" ? captureLayout(document, "[data-home-card]") : [];
-    if (tab === "play" && !info) {
+    if (!railTab) {
+      go("library");
+      await tick();
+    }
+    const before = captureLayout(document, "[data-home-card]");
+    if (!info) {
       homeCardWidth = document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(g.id)}"]`)?.getBoundingClientRect().width ?? homeCardWidth;
     }
     info = { id: g.id, cover };
-    if (tab === "play") {
-      await animateLayout(before);
-    }
+    await animateLayout(before);
   }
 
   async function closeInfo() {
-    const before = tab === "play" ? captureLayout(document, "[data-home-card]") : [];
+    const before = railTab ? captureLayout(document, "[data-home-card]") : [];
     const id = info?.id;
     info = null;
-    if (tab === "play") {
+    if (railTab) {
       await tick();
       if (id) document.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(id)}"] [data-card]`)?.focus({ preventScroll: true });
       await animateLayout(before);
@@ -134,6 +139,7 @@
     const order = tabs.map((t) => t.id as Tab);
     dir = order.indexOf(next) > order.indexOf(tab) ? 1 : -1;
     tab = next;
+    info = null; // game options belong to the tab they were opened from
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
   }
@@ -153,7 +159,7 @@
     return onAction((a) => {
       // The Home detail panel opens on its primary action. Left from there hands focus to
       // the selected cover rail; moving right from a cover still uses normal spatial focus.
-      if (a === "left" && tab === "play" && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
+      if (a === "left" && railTab && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
         document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(info.id)}"] [data-card]`)?.focus();
         return true;
       }
@@ -187,7 +193,7 @@
   const mac = $derived(platform.info.os === "macos");
 </script>
 
-  <div class="shell" class:home-focused={tab === "play" && !!infoGame} style:--home-card-width={`${homeCardWidth}px`} data-nav-scope={tab === "play" && !!infoGame ? "" : undefined}>
+  <div class="shell" class:home-focused={railTab && !!infoGame} style:--home-card-width={`${homeCardWidth}px`} data-nav-scope={railTab && !!infoGame ? "" : undefined}>
   <header data-tauri-drag-region>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
@@ -241,7 +247,7 @@
     {#if tab === "play"}
       <PlayTab {query} focusId={tab === "play" ? info?.id : undefined} onInfo={openInfo} onBrowse={() => go("library")} />
     {:else if tab === "library"}
-      <LibraryTab {query} {source} {storeNames} onInfo={openInfo} onStore={() => go("store")} />
+      <LibraryTab {query} {source} {storeNames} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "saves"}
       <SavesTab {query} {source} targetGameId={lib.savesGameToSync} />
     {:else if tab === "store"}
@@ -252,7 +258,7 @@
     </div>
     {/key}
   </main>
-  {#if tab === "play" && info && infoGame}
+  {#if railTab && info && infoGame}
     {#key infoGame.id}
       <GameInfo
         game={infoGame}
@@ -260,7 +266,7 @@
         homeFocus={true}
         downloading={lib.progress[infoGame.id] !== undefined}
         onClose={closeInfo}
-        onDownload={() => (askDownload(infoGame), closeInfo())}
+        onDownload={() => askDownload(infoGame)}
         onCancelDownload={() => cancelDownload(infoGame.id)}
         onPlay={() => (playGame(infoGame), closeInfo())}
         onDelete={() => (removeGame(infoGame), closeInfo())}
@@ -294,20 +300,6 @@
 {:else if lib.picking}
   {@const picking = lib.picking}
   <PlayPicker game={picking} onConfirm={(option, name) => prepareGame(picking, option, name)} onClose={() => (lib.picking = null)} />
-{:else if info && infoGame && tab !== "play"}
-  {#key infoGame.id}
-    <GameInfo
-      game={infoGame}
-      cover={info.cover}
-      homeFocus={false}
-      downloading={lib.progress[infoGame.id] !== undefined}
-      onClose={closeInfo}
-      onDownload={() => (askDownload(infoGame), closeInfo())}
-      onCancelDownload={() => cancelDownload(infoGame.id)}
-      onPlay={() => (playGame(infoGame), closeInfo())}
-      onDelete={() => (removeGame(infoGame), closeInfo())}
-    />
-  {/key}
 {:else}
   <HintBar
     hints={[

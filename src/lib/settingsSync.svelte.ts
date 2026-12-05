@@ -16,7 +16,7 @@ const ENABLED = "romora-sync-enabled";
 const PASSPHRASE = "romora-sync-passphrase";
 const TIMES = "romora-prefs-times";
 const LAST = "romora-prefs-last";
-const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "homeTitleMode", "homeConsoleMode", "homeTagMode"] as const;
+const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;
 type Encrypted = { salt: string; iv: string; data: string };
@@ -124,6 +124,7 @@ function validSynced(k: (typeof SYNCED_KEYS)[number], v: unknown): boolean {
   if (k === "buttonLayout") return ["auto", "xbox", "playstation", "switch"].includes(v as string);
   if (k === "artShape") return ["tall", "square", "wide"].includes(v as string);
   if (k === "homeArtShape") return v === "portrait" || v === "square";
+  if (k === "artFit") return ["crop", "frame", "adapt"].includes(v as string);
   return v === "never" || v === "hover" || v === "always";
 }
 

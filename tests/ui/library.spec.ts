@@ -165,7 +165,7 @@ test("global search by console name, closed with Esc", async ({ library: page })
   await expect(search).toBeHidden();
 });
 
-test("a favourite ranks first, votes are kept, and Use picks the way to play", async ({ library: page }) => {
+test("a favourite ranks first, votes are kept, and clicking a way to play picks it", async ({ library: page }) => {
   const openInfo = async () => {
     await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
     const ways = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Ways to play" });
@@ -174,7 +174,7 @@ test("a favourite ranks first, votes are kept, and Use picks the way to play", a
   };
   let rows = await openInfo();
   await expect(rows.first()).toContainText("mGBA");
-  await expect(rows.first()).toContainText("Plays with this");
+  await expect(rows.first().getByRole("button", { name: "Play with mGBA" })).toHaveAttribute("aria-pressed", "true");
   const ares = rows.filter({ hasText: "ares" });
   await ares.getByRole("button", { name: "Favourite" }).click();
   await expect(ares.getByRole("button", { name: "Favourite" })).toHaveAttribute("aria-pressed", "true");
@@ -187,9 +187,9 @@ test("a favourite ranks first, votes are kept, and Use picks the way to play", a
   await expect(rows.first()).toContainText("Your pick");
   await expect(rows.first().getByRole("button", { name: "Plays well" })).toHaveAttribute("aria-pressed", "true");
   // mGBA stays selected even when the favourite moves first; choosing ares changes it.
-  await expect(rows.first()).not.toContainText("Plays with this");
-  await rows.filter({ hasText: "ares" }).getByRole("button", { name: "Use" }).click();
-  await expect(rows.filter({ hasText: "ares" })).toContainText("Plays with this");
+  await expect(rows.first().getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "false");
+  await rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" }).click();
+  await expect(rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("console chips glide the Library to each console and follow the scroll", async ({ library: page }) => {

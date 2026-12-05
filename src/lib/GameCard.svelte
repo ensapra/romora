@@ -47,7 +47,15 @@
   let coverVersion = art.version;
 
   const downloading = $derived(stage !== null);
-  const artRatio = $derived(prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4");
+  /** The cover's own width / height, for "Adapt"; clamped so a card never gets silly. */
+  let natural = $state<number | null>(null);
+  function measure(e: Event) {
+    const img = e.currentTarget as HTMLImageElement;
+    if (img.naturalWidth && img.naturalHeight) natural = Math.min(1.6, Math.max(0.55, img.naturalWidth / img.naturalHeight));
+  }
+  const artRatio = $derived(
+    prefs.artFit === "adapt" && natural ? `${natural}` : prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4",
+  );
   function revealClass(mode: RevealMode) { return mode === "hover" ? "reveal-hover" : mode === "never" ? "reveal-never" : ""; }
 
   // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
@@ -144,7 +152,8 @@
   }
 
   function primary() {
-    if (stage?.problem) onOpen(cover);
+    // With options open, a card only picks which game the panel shows.
+    if (hideActions || stage?.problem) onOpen(cover);
     else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
@@ -156,7 +165,7 @@
   }
 </script>
 
-<div class="card reveal-container" class:missing={!game.downloaded} class:home bind:this={el}>
+<div class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home bind:this={el}>
   <button
     class="art"
     style:--art-ratio={artRatio}
@@ -168,13 +177,13 @@
   >
     {#snippet picture(cls = "")}
       {#if cover}
-        <img class={cls} src={cover} alt="" loading="lazy" />
+        <img class={cls} src={cover} alt="" loading="lazy" onload={measure} />
       {:else}
         <span class="placeholder {cls}">{game.name.slice(0, 1)}</span>
       {/if}
     {/snippet}
 
-    {#if stage}
+    {#if stage && !hideActions}
       <span class="channels" class:done={stage.blue >= 1}>
         <span class="ghost">{@render picture()}</span>
         <span class="ch r" style:clip-path={liquid(shown.r, 0)}>{@render picture()}</span>
@@ -198,14 +207,11 @@
         <span class="cancel">{paused ? "Resume" : "Pause"}</span>
       {/if}
     {:else}
-      <span class="cover" class:only-red={setupMissing}>
-        {#if cover}<img class="backdrop" src={cover} alt="" loading="lazy" aria-hidden="true" />{/if}
-        {@render picture("fit")}
-      </span>
+      <span class="cover" class:only-red={setupMissing}>{@render picture()}</span>
     {/if}
 
-    {#if downloading}
-      <!-- The fill above shows the progress. -->
+    {#if downloading || hideActions}
+      <!-- The fill above shows the progress; with options open, the panel shows it instead. -->
     {:else if !game.downloaded}
       <span class="overlay hover">
         <span class="dl">
@@ -217,10 +223,12 @@
     {#if prefs.homeTitleMode !== "never" || prefs.homeConsoleMode !== "never" || (tag && prefs.homeTagMode !== "never")}
       <span class="cover-details" class:reveal-hover={prefs.homeTitleMode !== "always" && prefs.homeConsoleMode !== "always" && (!tag || prefs.homeTagMode !== "always")}>
         {#if prefs.homeTitleMode !== "never"}<span class="name {revealClass(prefs.homeTitleMode)}" title={game.name}>{game.name}</span>{/if}
-        <span class="console-line">
+        {#if prefs.homeConsoleMode !== "never" || (tag && !downloading && prefs.homeTagMode !== "never")}
+        <span class="console-line" class:collapse={prefs.homeConsoleMode !== "always" && (!tag || downloading || prefs.homeTagMode !== "always")}>
           {#if prefs.homeConsoleMode !== "never"}<span class="platform {revealClass(prefs.homeConsoleMode)}">{game.platform_name}</span>{/if}
           {#if tag && !downloading && prefs.homeTagMode !== "never"}<span class="tag {revealClass(prefs.homeTagMode)}" class:port={tag === "Port"} aria-hidden="true">{tag}</span>{/if}
         </span>
+        {/if}
       </span>
     {/if}
   </button>
@@ -265,22 +273,22 @@
   .art:focus-visible {
     border-color: var(--accent);
     outline: none;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  /* The whole card lifts, so the info and delete buttons stay attached to the cover's corner. */
+  .card { transition: transform 0.18s ease-out; }
+  .card:has(.art:hover),
+  .card:has(.art:focus-visible),
+  .card:has(.meta:hover) {
     transform: scale(1.04);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(61, 220, 132, 0.25);
     z-index: 1;
   }
   @media (prefers-reduced-motion: reduce) {
-    .art:hover, .art:focus-visible { transform: none; }
+    .card:has(.art:hover), .card:has(.art:focus-visible), .card:has(.meta:hover) { transform: none; }
   }
   .cover { position: absolute; inset: 0; overflow: hidden; }
-  /* The whole box art, never cropped: it sits over a blurred, dimmed copy of itself. */
-  .cover img.fit { position: relative; object-fit: contain; }
-  .cover img.backdrop {
-    position: absolute;
-    inset: 0;
-    transform: scale(1.2);
-    filter: blur(18px) brightness(0.55) saturate(1.2);
-  }
+  /* "Keep layout": the whole art inside the usual card, with bars where it doesn't reach. */
+  .fit-frame img { object-fit: contain; background: #07080b; }
   .cover.only-red { filter: url(#romora-only-r); background: #000; }
   img {
     width: 100%;
@@ -419,7 +427,16 @@
     font-weight: 600;
   }
   /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
-  .console-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .console-line { display: flex; align-items: center; gap: 6px; min-width: 0; max-height: 1.6em; transition: max-height 0.18s ease-out, margin-top 0.18s ease-out; }
+  /* Only shown on hover: it takes no room until then, so the title sits on the bottom edge
+     and slides up when the console and tag appear. */
+  .console-line { margin-top: 3px; }
+  .console-line.collapse { max-height: 0; margin-top: 0; }
+  .reveal-container:hover .console-line.collapse,
+  .reveal-container:focus-within .console-line.collapse { max-height: 1.6em; margin-top: 3px; }
+  @media (hover: none) {
+    .reveal-container:active .console-line.collapse { max-height: 1.6em; }
+  }
   .tag {
     flex: none;
     margin-left: auto;
@@ -502,7 +519,7 @@
     right: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 0;
     padding: 16px 10px 9px;
     border-radius: 0;
     background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);

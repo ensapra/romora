@@ -3,6 +3,7 @@
   import type { Game } from "../api";
   import GameGrid from "../GameGrid.svelte";
   import { installStage, lib } from "../state.svelte";
+  import { edgeFade } from "../edgeFade";
 
   let { query, onInfo, onBrowse, focusId }: { query: string; onInfo: (g: Game, cover: string | null) => void; onBrowse: () => void; focusId?: string } =
     $props();
@@ -27,7 +28,7 @@
     <button class="btn primary" onclick={onBrowse}>Open library</button>
   </div>
 {:else}
-  <div class="home-collection">
+  <div class="home-collection" use:edgeFade>
     <GameGrid games={ready} {query} {onInfo} {focusId} home />
   </div>
 {/if}

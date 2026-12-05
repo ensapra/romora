@@ -103,21 +103,21 @@
     <h3 class="section-title">Ways to play</h3>
     <ul>
       {#each options as o (o.id)}
-        <li>
-          <div class="name">
+        <li class:selected={onChoose && inUse === o.id} aria-current={onChoose && inUse === o.id ? "true" : undefined}>
+          <svelte:element
+            this={onChoose ? "button" : "div"}
+            class="name"
+            role={onChoose ? undefined : "presentation"}
+            aria-label={onChoose ? `Play with ${o.name}` : undefined}
+            aria-pressed={onChoose ? inUse === o.id : undefined}
+            onclick={onChoose ? () => inUse !== o.id && onChoose(o.id) : undefined}
+          >
             <strong>{o.name}</strong>
             <span class="muted">
               {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}
             </span>
             <span class="muted score">{score(o)}</span>
-          </div>
-          {#if onChoose}
-            {#if inUse === o.id}
-              <span class="using">Plays with this</span>
-            {:else}
-              <button class="btn ghost use" onclick={() => onChoose(o.id)}>Use</button>
-            {/if}
-          {/if}
+          </svelte:element>
           <div class="thumbs">
             <button
               class="thumb star"
@@ -184,6 +184,13 @@
     padding: 10px 12px;
     border-radius: 12px;
     background: var(--surface-2);
+    /* The way Play uses is outlined; the others are one click away. */
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition: outline-color 0.15s;
+  }
+  li.selected {
+    outline-color: var(--accent);
   }
   .name {
     display: flex;
@@ -191,6 +198,18 @@
     min-width: 0;
     flex: 1;
     font-size: 0.85rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+  }
+  button.name:focus-visible {
+    outline: none;
+  }
+  li:has(button.name:focus-visible) {
+    outline-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
   }
   .name strong {
     font-size: 0.95rem;
@@ -199,16 +218,6 @@
     font-style: normal;
     color: var(--accent);
     font-weight: 600;
-  }
-  .using {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--accent);
-    white-space: nowrap;
-  }
-  .use {
-    padding: 6px 12px;
-    font-size: 0.85rem;
   }
   .thumbs {
     display: flex;

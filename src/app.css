@@ -46,6 +46,10 @@ html:has(.panel[data-game-id]),
 body:has(.panel[data-game-id]) {
   overflow: hidden;
 }
+/* Collection chrome (headings, storage, console chips) steps aside while game options are open. */
+.home-focused .focus-hide {
+  display: none !important;
+}
 .panel[data-game-id],
 .home-focused .home-collection {
   overscroll-behavior: contain;

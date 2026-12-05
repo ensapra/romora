@@ -27,7 +27,8 @@
   }
 </script>
 
-{#if error || ra?.status === "not_found" || progress}
+<!-- Only games that have achievements get this section. -->
+{#if progress && progress.total > 0}
   <section class="ra" class:compact aria-label="Achievements">
     <h3 class="section-title">
       Achievements
