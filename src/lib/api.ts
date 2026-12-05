@@ -159,6 +159,8 @@ export type GameStatus = {
   message: string | null;
   minutes: number | null;
   missing_bios?: MissingBios | null;
+  /** Setup-only progress should not occupy the active gameplay slot. */
+  setup_only?: boolean;
 };
 
 export type BiosSource = "romm" | "folder";
@@ -312,7 +314,7 @@ export const api = {
     call<Record<string, Choice>>("merge_favourite_choices", { choices }),
   uploadVotes: () => call<number>("upload_votes"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
-  playGame: (id: string, option: string | null = null) => call<void>("play_game", { id, option }),
+  playGame: (id: string, option: string | null = null, pad: string | null = null) => call<void>("play_game", { id, option, pad }),
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
   prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
@@ -332,6 +334,8 @@ export const api = {
   setBiosSource: (source: BiosSource) => call<void>("set_bios_source", { source }),
   /** Gets BIOS files and writes the emulator's settings without starting the game. */
   setupGame: (id: string, option: string | null) => call<MissingBios | null>("setup_game", { id, option }),
+  nativeSetup: (id: string, pad: string | null) => call<void>("native_setup", { id, pad }),
+  nativeSetupAvailable: (id: string) => call<boolean>("native_setup_available", { id }),
   rommSignInAgain: (password: string) => call<void>("romm_sign_in_again", { password }),
   /** Adds a line to Romora's log file. */
   log: (level: "info" | "warn" | "error", message: string) => call<void>("log_from_ui", { level, message }),

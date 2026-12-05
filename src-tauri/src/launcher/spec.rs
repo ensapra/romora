@@ -38,6 +38,8 @@ pub struct Command {
     pub cwd: PathBuf,
     /// Extra environment, e.g. the emulator's own config folders from auto-setup.
     pub env: Vec<(String, String)>,
+    /// Completion files written by an asynchronously spawned build helper.
+    pub completion: Option<crate::recomp::Completion>,
 }
 
 /// An Android intent that hands the game to another app.

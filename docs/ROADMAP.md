@@ -79,6 +79,7 @@ Planned, not started.
 
 ## Done
 
+- [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
 - [x] Android launcher icon uses the Romora logo (adaptive, with themed-icon monochrome layer)
 - [x] Welcome in steps: games (RomM or folder), saves, BIOS, emulators and ports folders
 - [x] RomM sign-in, address check, token refresh

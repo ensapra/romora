@@ -40,7 +40,9 @@ drops you back where you left off.
 
 - **One search** across your games, ports and emulators.
 - **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
-  BIOS, applies sensible settings and launches the game.
+  BIOS, applies sensible settings and launches the game. Ports that ship a
+  [`recomplauncher.json`](docs/recomplauncher-support.md) profile get their setup (game files,
+  extraction, first build) and saves handled the same way.
 - **Your library, two ways:** a [RomM](https://github.com/rommapp/romm) server, or a local
   folder in RomM's layout (only ever read).
 - **Save sync** with RomM, both ways, with backups.
