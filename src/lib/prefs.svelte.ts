@@ -22,6 +22,8 @@ type Prefs = {
   homeTitleMode: RevealMode;
   homeConsoleMode: RevealMode;
   homeTagMode: RevealMode;
+  /** The info and delete buttons in the cover's corner. */
+  homeActionsMode: RevealMode;
   /** Look for new versions at start and every few hours. */
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
@@ -42,6 +44,7 @@ const defaults: Prefs = {
   homeTitleMode: "always",
   homeConsoleMode: "hover",
   homeTagMode: "hover",
+  homeActionsMode: "hover",
   autoCheck: true,
   autoInstall: false,
 };
@@ -60,7 +63,7 @@ function load(): Prefs {
     if (!["tall", "square", "wide"].includes(p.artShape)) p.artShape = defaults.artShape;
     if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
     if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
-    for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode"] as const)
+    for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
     for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];

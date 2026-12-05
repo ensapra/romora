@@ -16,7 +16,7 @@ const ENABLED = "romora-sync-enabled";
 const PASSPHRASE = "romora-sync-passphrase";
 const TIMES = "romora-prefs-times";
 const LAST = "romora-prefs-last";
-const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode"] as const;
+const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;
 type Encrypted = { salt: string; iv: string; data: string };

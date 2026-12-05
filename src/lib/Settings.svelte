@@ -32,10 +32,11 @@
     { id: "dark", label: "Dark" },
     { id: "light", label: "Light" },
   ];
-  const homeOptions: { key: "homeTitleMode" | "homeConsoleMode" | "homeTagMode"; label: string }[] = [
+  const homeOptions: { key: "homeTitleMode" | "homeConsoleMode" | "homeTagMode" | "homeActionsMode"; label: string }[] = [
     { key: "homeTitleMode", label: "Title" },
     { key: "homeConsoleMode", label: "Console" },
     { key: "homeTagMode", label: "Port / Emulator" },
+    { key: "homeActionsMode", label: "Info and delete" },
   ];
 
   const policies: { id: ConflictPolicy; label: string; hint: string }[] = [

@@ -233,7 +233,8 @@
     {/if}
   </button>
 
-  <div class="meta" class:actions-hidden={hideActions} inert={hideActions}>
+  {#if prefs.homeActionsMode !== "never"}
+  <div class="meta" class:always={prefs.homeActionsMode === "always"} class:actions-hidden={hideActions} inert={hideActions}>
     <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
     </button>
@@ -248,6 +249,7 @@
       {/if}
     {/if}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -510,7 +512,8 @@
     transition: opacity 0.15s;
   }
   .card:hover .meta,
-  .card:focus-within .meta { opacity: 1; }
+  .card:focus-within .meta,
+  .meta.always { opacity: 1; }
   @media (hover: none) { .meta { opacity: 1; } }
   .card .meta.actions-hidden { opacity: 0; pointer-events: none; }
   .cover-details {
