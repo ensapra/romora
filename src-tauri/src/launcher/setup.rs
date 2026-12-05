@@ -181,6 +181,7 @@ pub(super) fn run_setup_with_limits(
                         .lines()
                         .chain(err_text.lines())
                         .find(|line| line.starts_with("wrong-input "));
+                    cpu_tracker.terminate(&mut child, process_group);
                     return Err(detail.map(str::to_owned).unwrap_or_else(|| {
                         format!("Preparation failed ({status})\n{out_text}\n{err_text}")
                     }));
@@ -202,6 +203,7 @@ pub(super) fn run_setup_with_limits(
                     let err_text =
                         String::from_utf8_lossy(&err.iter().copied().collect::<Vec<_>>())
                             .into_owned();
+                    cpu_tracker.terminate(&mut child, process_group);
                     return Err(format!(
                         "Preparation exited successfully without rewriting its output markers\n{out_text}\n{err_text}"
                     ));
@@ -216,7 +218,7 @@ pub(super) fn run_setup_with_limits(
             last_activity = Instant::now();
         }
         if last_activity.elapsed() >= inactivity_limit {
-            let _ = child.kill();
+            cpu_tracker.terminate(&mut child, process_group);
             return Err(format!(
                 "Preparation made no progress for {} seconds; stop it and try again",
                 inactivity_limit.as_secs()

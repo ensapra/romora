@@ -15,6 +15,15 @@ impl CpuTracker {
     pub(super) fn has_active(&self, _child: &std::process::Child, group: u32) -> bool {
         process_group_active(group)
     }
+    pub(super) fn terminate(&mut self, child: &mut std::process::Child, group: u32) {
+        unsafe extern "C" {
+            fn kill(pid: i32, sig: i32) -> i32;
+        }
+        // Setup commands run in a dedicated process group, so also stop detached builders.
+        unsafe { kill(-(group as i32), 9) };
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
 #[cfg(target_os = "linux")]
 fn process_group_cpu_ticks(group: u32) -> Option<u64> {
@@ -184,6 +193,18 @@ impl CpuTracker {
                 && info.active > 0
         }
     }
+    pub(super) fn terminate(&mut self, child: &mut std::process::Child, _group: u32) {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn TerminateJobObject(job: *mut core::ffi::c_void, exit_code: u32) -> i32;
+        }
+        if let Some(job) = self.job {
+            // SAFETY: `job` is the owned live job handle created in `new`.
+            unsafe { TerminateJobObject(job as *mut core::ffi::c_void, 1) };
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
 #[cfg(windows)]
 impl Drop for CpuTracker {
@@ -225,5 +246,17 @@ impl CpuTracker {
             let _ = group;
             false
         }
+    }
+    pub(super) fn terminate(&mut self, child: &mut std::process::Child, group: u32) {
+        #[cfg(unix)]
+        {
+            unsafe extern "C" {
+                fn kill(pid: i32, sig: i32) -> i32;
+            }
+            // Setup commands are launched in their own process group on Unix.
+            unsafe { kill(-(group as i32), 9) };
+        }
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }

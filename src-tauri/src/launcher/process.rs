@@ -131,4 +131,26 @@ mod setup_tests {
         assert_eq!(std::fs::read(marker).unwrap(), b"done");
         std::fs::remove_dir_all(root).unwrap();
     }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn inactivity_timeout_stops_detached_setup_descendants() {
+        let (root, mut command, marker) = fixture(
+            "#!/bin/sh\n(sleep 0.5; printf leaked > \"$MARKER\") >/dev/null 2>&1 &\nsleep 5\n",
+            None,
+        );
+        command.completion = Some(crate::recomp::Completion {
+            markers: vec![(marker.clone(), None)],
+        });
+        let error = setup::run_setup_with_limits(
+            &command,
+            std::time::Duration::from_millis(150),
+            std::time::Duration::from_millis(30),
+        )
+        .unwrap_err();
+        assert!(error.contains("no progress"), "{error}");
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        assert!(!marker.exists(), "detached setup process outlived timeout");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }
