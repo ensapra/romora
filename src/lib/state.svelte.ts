@@ -57,7 +57,7 @@ export type Install = {
   /** 0..1 for the green step when it was not seen filling (the program was already installed,
    * or finished downloading while the game still was), so every install shows all three steps. */
   have: number;
-  /** 0..1 through the last step, setting the program up. */
+  /** 0..1 through the last (blue) step: bringing the player's latest save to this device. */
   setup: number;
   /** The way to play chosen for this game. */
   choice: string | null;
@@ -85,12 +85,13 @@ export function installStage(id: string): Stage | null {
   const red = i.romDone ? 1 : (rom ?? 0);
   if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
   const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
+  // Green covers getting the port or emulator and setting it up (setup is automatic).
+  if (i.problem) return { step: 1, label: "BIOS needed", red, green: i.have, blue: 0, pct: null, problem: true };
   if (i.appDone && i.have < 1)
-    return { step: 1, label: i.appName ? `${i.app ? "Got" : "Using"} ${i.appName}` : "Emulator ready", red, green: i.have, blue: 0, pct: null };
+    return { step: 1, label: i.appName ? `Setting up ${i.appName}` : "Setting up", red, green: i.have, blue: 0, pct: null };
   const green = i.appDone ? 1 : (app ?? 0);
   if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
-  if (i.problem) return { step: 2, label: "BIOS needed", red, green, blue: i.setup, pct: null, problem: true };
-  return { step: 2, label: "Setting up", red, green, blue: i.setup, pct: null };
+  return { step: 2, label: "Getting your save", red, green, blue: i.setup, pct: null };
 }
 
 /**
@@ -114,43 +115,50 @@ export function cardJob(id: string): string {
   return s && lib.progress[`app:${s.option}`] !== undefined ? `app:${s.option}` : id;
 }
 
-/** Runs the last step once the game and its program are both here: gets BIOS files and writes
- * the emulator's settings. A missing BIOS stops it there and says what is needed. */
+/**
+ * Once the game and its program are both here: green finishes while Romora sets the program up
+ * (BIOS files, settings; a missing BIOS stops it there and says what is needed), then blue fills
+ * while the player's latest save comes down, so a full-colour cover means "ready, progress here".
+ */
 function advance(id: string) {
   const i = lib.installs[id];
   if (!i || !i.romDone || !i.appDone || i.started) return;
   i.started = true;
-  const start = performance.now();
-  const greenFor = i.have >= 1 ? 0 : 800;
-  let result: "pending" | "ok" | "stopped" = "pending";
-  let doneAt = 0;
+  let setupDone: "pending" | "ok" | "stopped" = "pending";
+  let saveDone = false;
+  let last = performance.now();
   const finish = () => {
     delete lib.installs[id];
     patch(id, { downloaded: true });
   };
+  // Each step eases towards 90% while its work runs, then fills the rest once it is done.
+  const ease = (v: number, done: boolean, dt: number) =>
+    done ? Math.min(1, v + dt / 350 + 0.01) : v + (0.9 - v) * (1 - Math.exp(-dt / 700));
   const tick = (now: number) => {
     const cur = lib.installs[id];
     if (!cur || cur.problem) return;
-    const t = now - start;
-    cur.have = greenFor ? Math.min(1, t / greenFor) : 1;
-    if (t < greenFor) return void requestAnimationFrame(tick);
-    if (result === "pending") {
-      // Eases towards 90% while Romora works, so the fill keeps moving without overshooting.
-      cur.setup = 0.9 * (1 - Math.exp(-(t - greenFor) / 900));
+    const dt = Math.min(64, now - last);
+    last = now;
+    if (cur.have < 1 || setupDone !== "ok") {
+      if (cur.have < 1) cur.have = ease(cur.have, setupDone === "ok", dt);
     } else {
-      doneAt ||= now;
-      cur.setup = Math.min(1, cur.setup + (now - doneAt) / 6000 + 0.02);
+      cur.setup = ease(cur.setup, saveDone, dt);
       if (cur.setup >= 1) return void setTimeout(finish, 450);
     }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
   const g = lib.games.find((x) => x.id === id);
+  // Saves come from RomM when the player syncs there; with a local saves folder they are already here.
+  const pullSave = () => api.syncGameSaves(id).catch(() => null).finally(() => (saveDone = true));
   api
     .setupGame(id, i.choice)
     .then((missing) => {
-      if (!missing) return void (result = "ok");
-      result = "stopped";
+      if (!missing) {
+        setupDone = "ok";
+        return void pullSave();
+      }
+      setupDone = "stopped";
       const cur = lib.installs[id];
       if (cur) cur.problem = missing;
       // The game itself is here; the BIOS is all that is left.
@@ -159,7 +167,8 @@ function advance(id: string) {
     })
     .catch((e) => {
       // Setup runs again before every launch, so a failure here is not fatal.
-      result = "ok";
+      setupDone = "ok";
+      void pullSave();
       lib.notice = `${g?.name ?? "The game"} is downloaded, but setting it up failed: ${e}`;
     });
 }
