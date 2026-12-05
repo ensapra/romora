@@ -39,6 +39,7 @@ pub struct Command {
     /// Extra environment, e.g. the emulator's own config folders from auto-setup.
     pub env: Vec<(String, String)>,
     /// Completion files written by an asynchronously spawned build helper.
+    #[cfg(not(target_os = "android"))]
     pub completion: Option<crate::recomp::Completion>,
 }
 
