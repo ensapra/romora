@@ -11,7 +11,7 @@ name: Port discovery
 
 on:
   pull_request:
-    paths: ["scripts/discover-ports.mjs", "scripts/recomphaven-feeds.mjs", "scripts/lib/recomphaven.mjs", "scripts/lib/awesome-switch-recomp.mjs", ".github/workflows/discover-ports.yml"]
+    paths: ["scripts/discover-ports.mjs", "scripts/recomphaven-feeds.mjs", "scripts/lib/recomphaven.mjs", "scripts/lib/awesome-switch-recomp.mjs", "scripts/sync-runtime-games.mjs", "scripts/lib/native-runtimes.mjs", ".github/workflows/discover-ports.yml"]
   schedule:
     - cron: "41 */3 * * *"
     - cron: "0 6 * * 1"
@@ -68,7 +68,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/discover-ports.mjs --markdown report.md && cat report.md
+        run: node scripts/discover-ports.mjs --markdown report.md && node scripts/sync-runtime-games.mjs --markdown report.md && cat report.md
 
 
       - name: Ports turned down in closed pull requests
@@ -86,6 +86,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/discover-ports.mjs --write --ignore-file turned-down.txt --markdown report.md
+
+      # Multi-game Android runtimes (Peanuts Native, Banana Native): their games follow the projects' own lists.
+      - name: Refresh the games of multi-game runtimes
+        if: steps.go.outputs.run == 'true'
+        run: node scripts/sync-runtime-games.mjs --markdown report.md
 
       - name: Check drafts against their releases
         if: steps.go.outputs.run == 'true'

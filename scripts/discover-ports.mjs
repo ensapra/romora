@@ -1,5 +1,5 @@
 // Finds ports (recomps, decomp ports, game-specific runtimes) that are not in catalog/ports yet
-// and drafts a catalog entry for each one that has a Windows or Linux download in its latest
+// and drafts a catalog entry for each one that has a Windows, Linux or Android download in its latest
 // GitHub release. It also updates the ports the catalog already has: a missing description, and
 // builds for systems a project now supports (Windows, Linux, macOS) but the entry doesn't list.
 //
@@ -135,7 +135,7 @@ export function patternFor(name, all) {
 }
 
 const SKIP_ASSET = /(debug|symbols|pdb|source|src|sha256|\.sig$|\.txt$|\.json$|\.md$)/i;
-const ARCHIVE = /\.(zip|7z|tar\.gz|tar\.xz|appimage|exe|msi|dmg)$/i;
+const ARCHIVE = /\.(zip|7z|tar\.gz|tar\.xz|appimage|exe|msi|dmg|apk)$/i;
 const MAC = /(mac|osx|darwin)/i;
 const ARM = /(arm64|aarch64|apple[-_ ]?silicon|\bm1\b|[-_.]arm[-_.])/i;
 const INTEL = /(x86_64|x64|amd64|intel)/i;
@@ -153,16 +153,19 @@ export function pickAsset(names, platform) {
     macos: (n) => mac(n) && !/\.(exe|msi|appimage)$/i.test(n) && (/universal/i.test(n) || (!ARM.test(n) && !INTEL.test(n))),
     "macos-aarch64": (n) => mac(n) && ARM.test(n) && !/universal/i.test(n),
     "macos-x86_64": (n) => mac(n) && INTEL.test(n) && !/universal/i.test(n),
+    // Phones run arm64: a universal APK or an arm64 one, never an x86-only build.
+    android: (n) => /\.apk$/i.test(n) && !/(x86|armeabi|armv7)(?!.*(arm64|aarch64|universal))/i.test(n),
   };
-  const hits = usable.filter(tests[platform]);
+  // Only Android takes an APK.
+  const hits = usable.filter((n) => (platform === "android") === /\.apk$/i.test(n)).filter(tests[platform]);
   if (hits.length <= 1) return hits[0] ?? null;
   // Prefer zips and AppImages over installers and disk images, then the shortest (plainest) name.
   const rank = (n) => (/\.(zip|appimage)$/i.test(n) ? 0 : /\.(7z|tar\.\w+)$/i.test(n) ? 1 : 2);
   return hits.sort((a, b) => rank(a) - rank(b) || a.length - b.length)[0];
 }
 
-/** Builds for every system a release has a file for: Windows, Linux and macOS (one universal file, or one per processor). */
-export function buildsFor(names, wanted = ["windows-x86_64", "linux-x86_64", "macos"]) {
+/** Builds for every system a release has a file for: Windows, Linux, macOS (one universal file, or one per processor) and Android. */
+export function buildsFor(names, wanted = ["windows-x86_64", "linux-x86_64", "macos", "android"]) {
   const builds = [];
   for (const p of wanted) {
     if (p !== "macos") {
@@ -200,6 +203,15 @@ function draft(entry, repo, info, release, builds) {
   if (release.prerelease) lines.push("prerelease = true");
   lines.push("", "[[games]]", `platform = ${tomlString(entry.platform)}`, `title = ${tomlString(entry.game)}`);
   for (const b of builds) lines.push("", buildBlock(b).trimEnd());
+  if (builds.some(([p]) => p === "android")) {
+    lines.push(
+      "",
+      "# TODO before merging: the app id (and the activity, if it takes the game file) that starts it, from its README,",
+      "# or delete the android build. Without this table Romora can install it but not start it.",
+      "# [builds.android]",
+      '# package = "com.example.app"',
+    );
+  }
   return lines.join("\n") + "\n";
 }
 
@@ -252,7 +264,7 @@ async function fromList() {
     const platform = CONSOLES[e.console];
     const method = METHODS[e.method];
     if (!platform || !method) continue;
-    if (!(e.platforms ?? []).some((p) => p === "Windows" || p === "Linux")) continue;
+    if (!(e.platforms ?? []).some((p) => p === "Windows" || p === "Linux" || p === "Android")) continue;
     if (UNWANTED.some((re) => re.test(e.note ?? ""))) continue;
     out.push({
       repo: m[1].replace(/\.git$/, ""),
@@ -362,7 +374,7 @@ async function main() {
       }
       const builds = buildsFor(rel.assets.map((a) => a.name));
       if (!builds.some(([p]) => !p.startsWith("macos"))) {
-        noBuild.push({ repo: real, game: c.game, why: `no Windows or Linux file in ${rel.tag_name}` });
+        noBuild.push({ repo: real, game: c.game, why: `no Windows, Linux or Android file in ${rel.tag_name}` });
         continue;
       }
       let id = idFor(real);
