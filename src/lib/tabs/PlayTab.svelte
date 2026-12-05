@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GridSkeleton from "../GridSkeleton.svelte";
   import { centerSelected } from "../focusMotion";
   import { tick } from "svelte";
   import type { Game } from "../api";
@@ -19,9 +20,7 @@
 </script>
 
 {#if (lib.loading && lib.games.length === 0) || lib.setupsLoading}
-  <div class="grid-skeleton">
-    {#each Array(6) as _}<div class="skeleton"></div>{/each}
-  </div>
+  <GridSkeleton />
 {:else if ready.length === 0}
   <div class="empty">
     <h2>No installed games</h2>
@@ -50,15 +49,5 @@
   }
   p {
     margin: 0 0 8px;
-  }
-  .grid-skeleton {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 22px 18px;
-  }
-  .skeleton {
-    aspect-ratio: 3 / 4;
-    border-radius: var(--radius);
-    background: var(--surface);
   }
 </style>
