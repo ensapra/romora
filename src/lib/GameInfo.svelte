@@ -6,9 +6,9 @@
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { api, type Details, type Game } from "./api";
+  import { api, type Details, type Game, type PlayOption } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
-  import { installStage, lib, loadSetups } from "./state.svelte";
+  import { installStage, lib, loadSetups, prepareGame } from "./state.svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
@@ -40,6 +40,14 @@
   const thisOne = $derived(lib.playing?.id === game.id);
   /** Download and setup progress lives here while the panel is open, not on the cover. */
   const stage = $derived(installStage(game.id));
+  /** The ROM is here but nothing to play it with is installed yet. */
+  const missingWay = $derived(game.downloaded && !downloading && !stage && !lib.setups[game.id]?.installed);
+  let options = $state<PlayOption[]>([]);
+  /** The way to play to install: the player's pick, else the recommended one. */
+  const toInstall = $derived(options.find((o) => o.id === choice) ?? options.find((o) => o.recommended) ?? options[0] ?? null);
+  function installWay(o: PlayOption | null) {
+    if (o) void prepareGame(game, o.id, o.name);
+  }
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
@@ -81,6 +89,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
+    api.playOptions(game.platform, game.name).then((o) => (options = o)).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
@@ -143,7 +152,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
         </button>
         <h2>{game.name}</h2>
-        {#if game.downloaded && !downloading}
+        {#if missingWay && toInstall}
+          <button class="btn primary play-icon" data-primary onclick={() => installWay(toInstall)} aria-label={`Install ${toInstall.name}`} title={`Install ${toInstall.name} to play`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+          </button>
+        {:else if game.downloaded && !downloading && !stage}
           <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
           </button>
@@ -165,6 +178,22 @@
         </div>
       </div>
     </header>
+
+    {#if missingWay}
+      <!-- What's here, what's missing, and one button for each fix. -->
+      <div class="missing-way" role="group" aria-label="Missing a way to play">
+        <span class="have"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>Game</span>
+        <span class="need"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg>Emulator or port</span>
+        <div class="fixes">
+          {#if toInstall}
+            <button class="btn primary" onclick={() => installWay(toInstall)}>Install {toInstall.name}</button>
+          {/if}
+          {#each options.filter((o) => o.id !== toInstall?.id).slice(0, 2) as o (o.id)}
+            <button class="btn" onclick={() => installWay(o)}>Use {o.name}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     {#if downloading || stage}
       <div class="progress" class:problem={stage?.problem} role="status">
@@ -348,6 +377,12 @@
   .s0 i { background: #ff5a5a; }
   .s1 i { background: #3ddc84; }
   .s2 i { background: #4d8dff; }
+  .missing-way { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); }
+  .missing-way > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(0,0,0,.25); }
+  .missing-way svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .missing-way .have { color: var(--accent); }
+  .missing-way .need { color: #ff7b86; }
+  .missing-way .fixes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
   .about { display: flex; flex-direction: column; gap: 10px; }
   .about .section-title, .game-activity .section-title { margin: 0; }
   .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }

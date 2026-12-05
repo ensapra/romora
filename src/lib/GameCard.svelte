@@ -512,10 +512,11 @@
     opacity: 0;
     transition: opacity 0.15s;
   }
+  /* "On hover": a pointer over the card, or keyboard/controller focus on it. A mouse click
+     leaves no visible focus, so the buttons don't linger after it. */
   .card:hover .meta,
-  .card:focus-within .meta,
+  .card:has(:focus-visible) .meta,
   .meta.always { opacity: 1; }
-  @media (hover: none) { .meta { opacity: 1; } }
   .card .meta.actions-hidden { opacity: 0; pointer-events: none; }
   .cover-details {
     position: absolute;
