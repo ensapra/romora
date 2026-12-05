@@ -13,9 +13,9 @@
 
 pub mod achievements;
 mod bios;
-mod config;
+pub(crate) mod config;
 pub mod firmware;
-mod ini;
+pub(crate) mod ini;
 mod values;
 
 use std::path::{Path, PathBuf};
@@ -576,6 +576,48 @@ mod tests {
         let mut m = duckstation();
         m.setup.as_mut().unwrap().achievements.as_mut().unwrap().token_file = Some("/abs/file".into());
         assert!(validate(&m).is_err());
+    }
+
+    #[test]
+    fn switching_games_updates_save_paths_and_keeps_player_settings() {
+        let all = catalog::bundled();
+        for (id, system, section, key) in [
+            ("mgba", "gba", "ports.qt", "savegamePath"),
+            ("duckstation", "psx", "MemoryCards", "Directory"),
+            ("pcsx2", "ps2", "Folders", "MemoryCards"),
+        ] {
+            for platform in ["windows-x86_64", "linux-x86_64"] {
+                let root = tmp(&format!("switch-{id}-{platform}"));
+                let m = all.iter().find(|m| m.id == id).unwrap();
+                let install = root.join("emulators with spaces").join(id);
+                std::fs::create_dir_all(&install).unwrap();
+                let program = install.join("emulator.exe");
+                let saves = root.join("saves/Game One");
+                let rom = root.join("roms/Game One.rom");
+                let emulators = root.join("emulators with spaces");
+                let bios = root.join("bios");
+                let l = Launch {
+                    manifest: m, platform, system, program: &program, install: &install,
+                    rom: &rom, saves: &saves, emulators: &emulators, bios_dir: &bios, achievements: None,
+                    window: WindowMode::Fullscreen,
+                };
+                configure(&l).unwrap();
+                let template = &m.setup.as_ref().unwrap().config[platform];
+                let config = PathBuf::from(l.values().fill(template).unwrap());
+                let mut text = std::fs::read_to_string(&config).unwrap();
+                assert_eq!(ini::get(&text, Some(section), key).as_deref(), Some(&*saves.to_string_lossy()));
+                text.push_str("\n[PlayerCustom]\nKeepMe = chosen\n");
+                std::fs::write(&config, text).unwrap();
+
+                let other_saves = root.join("saves/Game Two");
+                let other_rom = root.join("roms/Game Two.rom");
+                configure(&Launch { saves: &other_saves, rom: &other_rom, ..l }).unwrap();
+                let text = std::fs::read_to_string(&config).unwrap();
+                assert_eq!(ini::get(&text, Some(section), key).as_deref(), Some(&*other_saves.to_string_lossy()));
+                assert_eq!(ini::get(&text, Some("PlayerCustom"), "KeepMe").as_deref(), Some("chosen"));
+                std::fs::remove_dir_all(root).ok();
+            }
+        }
     }
 
     #[test]

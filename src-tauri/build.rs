@@ -42,17 +42,24 @@ fn bundle_catalog() {
     let mut files = Vec::new();
     for kind in ["ports", "emulators"] {
         let dir = root.join(kind);
-        println!("cargo:rerun-if-changed={}", dir.display());
-        let mut entries: Vec<_> = std::fs::read_dir(&dir)
-            .map(|d| d.flatten().map(|e| e.path()).collect())
-            .unwrap_or_default();
-        entries.sort();
-        for path in entries {
-            if path.extension().is_some_and(|e| e == "toml") {
-                files.push(format!("include_str!({:?})", path.to_string_lossy()));
-            }
-        }
+        collect_catalog(&dir, &mut files);
     }
     let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("catalog_files.rs");
     std::fs::write(out, format!("&[{}]", files.join(",\n"))).expect("write catalog list");
+}
+
+fn collect_catalog(dir: &Path, files: &mut Vec<String>) {
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut entries: Vec<_> = std::fs::read_dir(dir).expect("catalog directory exists")
+        .map(|e| e.expect("read catalog entry")).collect();
+    entries.sort_by_key(|e| e.path());
+    for entry in entries {
+        let path = entry.path();
+        let kind = entry.file_type().expect("catalog entry type");
+        if kind.is_dir() {
+            collect_catalog(&path, files);
+        } else if kind.is_file() && path.extension().is_some_and(|e| e == "toml") {
+            files.push(format!("include_str!({:?})", path.to_string_lossy()));
+        }
+    }
 }

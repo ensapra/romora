@@ -79,6 +79,7 @@ Planned, not started.
 
 ## Done
 
+- [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
 - [x] Several game sources at once (RomM servers and folders), added and removed in Welcome and Settings › Library
 - [x] Add ROMs: copy files or folders into Romora's own library, console detection, duplicates skipped or kept
 - [x] Android games folders through the system folder picker (needs a device check)

@@ -517,6 +517,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "romm_sign_in_again":
       await sleep(400);
       return undefined as T;
+    case "native_setup_available":
+      // No port in the preview ships a recomplauncher setup profile.
+      return false as T;
+    case "native_setup":
+      throw "Port setup is not available in the preview";
     case "setup_game": {
       await sleep(1400);
       // The preview has no PlayStation BIOS, so setting up a PlayStation game stops there.

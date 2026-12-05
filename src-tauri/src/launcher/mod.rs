@@ -12,7 +12,10 @@ mod bridge;
 mod bundle;
 mod install;
 mod process;
+#[cfg(not(target_os = "android"))]
+mod recomp;
 pub mod records;
+mod session;
 mod spec;
 
 use std::collections::BTreeMap;
@@ -81,6 +84,8 @@ pub struct Status {
     /// Set when the game failed because BIOS, firmware or key files are missing: what, and
     /// where they go (or that signing in to RomM again fixes it).
     pub missing_bios: Option<autosetup::MissingBios>,
+    /// A port's own setup ran without starting the game.
+    pub setup_only: bool,
 }
 
 fn emit(app: &AppHandle, id: &str, stage: Stage, with: Option<&str>, message: Option<String>, minutes: Option<u64>) {
@@ -88,7 +93,13 @@ fn emit(app: &AppHandle, id: &str, stage: Stage, with: Option<&str>, message: Op
         Some(m) => log::info!("game {id}: {stage:?} with {}: {m}", with.unwrap_or("-")),
         None => log::info!("game {id}: {stage:?} with {}", with.unwrap_or("-")),
     }
-    let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes, missing_bios: None };
+    let status = Status { id: id.into(), stage, with: with.map(str::to_string), message, minutes, missing_bios: None, setup_only: false };
+    let _ = app.emit("game-status", status);
+}
+
+#[cfg(not(target_os = "android"))]
+fn emit_setup_status(app: &AppHandle, id: &str, stage: Stage, message: Option<String>) {
+    let status = Status { id: id.into(), stage, with: None, message, minutes: None, missing_bios: None, setup_only: true };
     let _ = app.emit("game-status", status);
 }
 
@@ -120,6 +131,7 @@ fn emit_failure(app: &AppHandle, id: &str, f: Failure) {
         message: Some(f.message),
         minutes: None,
         missing_bios: f.missing_bios,
+        setup_only: false,
     };
     let _ = app.emit("game-status", status);
 }
@@ -209,6 +221,75 @@ pub async fn set_game_choice(app: AppHandle, id: String, option: String) -> Resu
     app.state::<Launcher>().records.update(&id, |r| r.choice = Some(option))
 }
 
+/// The folder an installed catalog app lives in.
+#[cfg(not(target_os = "android"))]
+fn install_dir_of(app: &AppHandle, catalog_id: &str) -> Option<PathBuf> {
+    let path = PathBuf::from(install::installed(app, catalog_id)?.path);
+    Some(if path.is_file() { path.parent().unwrap_or(Path::new("")).to_path_buf() } else { path })
+}
+
+/// Whether a game's port ships a recomplauncher setup profile that can be run again.
+#[tauri::command]
+pub async fn native_setup_available(app: AppHandle, id: String) -> Result<bool, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let game = app.state::<Library>().game_file(&id).await?;
+        let m = choose(&app, &game, None).await?;
+        if m.kind != Kind::Port { return Ok(false); }
+        let Some(dir) = install_dir_of(&app, &m.id) else { return Ok(false) };
+        recomp::has_profile(&dir).await
+    }
+    #[cfg(target_os = "android")]
+    { let _ = (app, id); Ok(false) }
+}
+
+/// Reopens a port's setup profile so a player can replace bad inputs or retry it.
+#[tauri::command]
+pub async fn native_setup(app: AppHandle, id: String, pad: Option<String>) -> Result<(), String> {
+    native_setup_inner(app, id, pad, true).await
+}
+
+async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, reconfigure: bool) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        {
+            let launcher = app.state::<Launcher>();
+            let mut running = launcher.running();
+            if let Some(current) = running.as_ref() {
+                return Err(if current.game_id == id { "This game is already being set up or played".into() } else { "Another game is still being set up or played".into() });
+            }
+            *running = Some(Running { game_id: id.clone(), started: Instant::now() });
+        }
+        let result: Result<(), String> = async {
+            let mut game = app.state::<Library>().game_file(&id).await?;
+            let m = choose(&app, &game, None).await?;
+            if m.kind != Kind::Port { return Err("This game does not use a port setup profile".into()); }
+            let dir = install_dir_of(&app, &m.id).ok_or_else(|| format!("{} is not installed", m.name))?;
+            if !recomp::has_profile(&dir).await? { return Err("This installed port has no recomplauncher.json setup profile".into()); }
+            let repo = m.build_for(catalog::current_platform()).and_then(|b| b.github.as_deref()).unwrap_or(&m.source.github).to_string();
+            let begun = recomp::begin(&app, &dir, &game, &m, &repo, pad.as_deref(), reconfigure).await?;
+            let needs_original = begun.needs_original;
+            let Some(pending) = begun.pending else { return Err("The installed port setup profile could not be loaded".into()) };
+            if needs_original {
+                install::ensure_rom(&app, &game).await?;
+                game.downloaded = true;
+            }
+            session::before_play(saves::sync_game(&app, &id).await)?;
+            pending.saves.restore()?;
+            let prepared = recomp::prepare(&app, pending, &game, &m, true).await?;
+            prepared.saves.allow_capture()?;
+            Ok(())
+        }.await;
+        app.state::<Launcher>().running().take();
+        match result {
+            Ok(()) => { emit_setup_status(&app, &id, Stage::Finished, None); Ok(()) }
+            Err(error) => { emit_setup_status(&app, &id, Stage::Failed, Some(error.clone())); Err(error) }
+        }
+    }
+    #[cfg(target_os = "android")]
+    { let _ = (app, id, pad, reconfigure); Err("Port setup is available on computers only".into()) }
+}
+
 /// The game being played, if any.
 #[tauri::command]
 pub fn running_game(launcher: State<'_, Launcher>) -> Option<String> {
@@ -218,7 +299,7 @@ pub fn running_game(launcher: State<'_, Launcher>) -> Option<String> {
 /// Plays a game with the chosen (or best) recomp or emulator. Returns at once; progress
 /// arrives as `game-status` events.
 #[tauri::command]
-pub async fn play_game(app: AppHandle, id: String, option: Option<String>) -> Result<(), String> {
+pub async fn play_game(app: AppHandle, id: String, option: Option<String>, pad: Option<String>) -> Result<(), String> {
     {
         let launcher = app.state::<Launcher>();
         let mut running = launcher.running();
@@ -229,7 +310,7 @@ pub async fn play_game(app: AppHandle, id: String, option: Option<String>) -> Re
         *running = Some(Running { game_id: id.clone(), started: Instant::now() });
     }
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = play(&app, &id, option).await {
+        if let Err(e) = play(&app, &id, option, pad).await {
             app.state::<Launcher>().running().take();
             emit_failure(&app, &id, e);
         }
@@ -237,7 +318,7 @@ pub async fn play_game(app: AppHandle, id: String, option: Option<String>) -> Re
     Ok(())
 }
 
-async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), Failure> {
+async fn play(app: &AppHandle, id: &str, option: Option<String>, pad: Option<String>) -> Result<(), Failure> {
     let lib = app.state::<Library>();
     let mut game = lib.game_file(id).await?;
     let m = choose(app, &game, option).await?;
@@ -246,19 +327,46 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
     let build = m.build_for(platform).cloned().ok_or_else(|| format!("{} has no build for this device", m.name))?;
 
     emit(app, id, Stage::Preparing, name, None, None);
-    install::ensure_rom(app, &game).await?;
-    game.downloaded = true;
     let install_path = if cfg!(target_os = "android") { Default::default() } else { install::ensure_app(app, &m.id).await? };
     let install_dir = if install_path.is_file() { install_path.parent().unwrap_or(Path::new("")).to_path_buf() } else { install_path.clone() };
+    // A port with a recomplauncher profile may extract what it needs itself, or not need the ROM.
+    #[cfg(not(target_os = "android"))]
+    let native_begin = if m.kind == Kind::Port {
+        Some(recomp::begin(app, &install_dir, &game, &m, build.github.as_deref().unwrap_or(&m.source.github), pad.as_deref(), false).await?)
+    } else { None };
+    #[cfg(target_os = "android")]
+    let _ = pad;
+    let needs_original = {
+        #[cfg(not(target_os = "android"))] { native_begin.as_ref().is_none_or(|begun| begun.needs_original) }
+        #[cfg(target_os = "android")] { true }
+    };
+    #[cfg(not(target_os = "android"))]
+    let appimage_root = native_begin.as_ref().and_then(|begun| begun.appimage_root.clone());
+    if needs_original {
+        install::ensure_rom(app, &game).await?;
+        game.downloaded = true;
+    }
     app.state::<Launcher>().records.update(id, |r| r.choice = Some(m.id.clone()))?;
 
     emit(app, id, Stage::Syncing, name, None, None);
-    let mut notes = Vec::new();
-    if let Err(e) = saves::sync_game(app, id).await {
-        notes.push(format!("Saves were not synced before playing: {e}"));
-    }
+    let mut notes = session::before_play(saves::sync_game(app, id).await)?;
+    #[cfg(not(target_os = "android"))]
+    let native = if let Some(pending) = native_begin.and_then(|begun| begun.pending) {
+        pending.saves.restore()?;
+        let prepared = recomp::prepare(app, pending, &game, &m, false).await?;
+        notes.extend(prepared.notes.clone());
+        Some(prepared)
+    } else { None };
     std::fs::create_dir_all(&game.save_dir).map_err(|e| format!("Could not create the save folder: {e}"))?;
-    let emulator_saves = bridge::folder(&m.saves, platform, &bridge::Where { install: &install_dir, rom: &game.path });
+    let manifest_setup = {
+        #[cfg(not(target_os = "android"))] { native.is_some() }
+        #[cfg(target_os = "android")] { false }
+    };
+    let native_owns_saves = {
+        #[cfg(not(target_os = "android"))] { native.as_ref().is_some_and(|n| n.manages_saves) }
+        #[cfg(target_os = "android")] { false }
+    };
+    let emulator_saves = if native_owns_saves { None } else { bridge::folder(&m.saves, platform, &bridge::Where { install: &install_dir, rom: &game.path }) };
     if let Some(dir) = &emulator_saves {
         bridge::put_in_place(&game.save_dir, dir, &game.path)?;
     }
@@ -266,13 +374,8 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
     let values = spec::Placeholders { rom: game.path.clone(), saves: game.save_dir.clone(), install: install_dir.clone(), rom_uri: None };
     let window = lib.settings().window_mode;
     let args = spec::args(&build, m.kind, window, &values);
-    if m.kind == Kind::Port && !args.iter().any(|a| a.contains(&*game.path.to_string_lossy())) && !build.rom_beside_executable {
+    if !manifest_setup && m.kind == Kind::Port && !args.iter().any(|a| a.contains(&*game.path.to_string_lossy())) && !build.rom_beside_executable {
         notes.push(format!("The first time, {} asks for your ROM. It is at {}", m.name, game.path.display()));
-    }
-    let started_unix = crate::romm::now();
-    let started = Instant::now();
-    if let Some(r) = app.state::<Launcher>().running().as_mut() {
-        r.started = started;
     }
 
     #[cfg(target_os = "android")]
@@ -280,37 +383,78 @@ async fn play(app: &AppHandle, id: &str, option: Option<String>) -> Result<(), F
         let android = build.android.as_ref().ok_or_else(|| format!("Romora does not know how to start {} on Android yet", m.name))?;
         let mut values = values;
         values.rom_uri = Some(process::content_uri(&game.path)?);
+        start_session(app);
         process::start_intent(&spec::intent(android, &values))?;
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         // `on_focus` finishes the session when the player comes back to Romora.
-        let _ = (started_unix, emulator_saves);
+        let _ = (emulator_saves, args);
         Ok(())
     }
 
     #[cfg(not(target_os = "android"))]
     {
-        let program = spec::resolve_program(&install_path, &build, &m.id, &m.name)?;
-        if build.rom_beside_executable {
+        let native_command = native.as_ref().and_then(|native| native.command.clone());
+        let image_fallback = appimage_root.as_ref().map(|root| recomp::appimage_fallback(root)).transpose()?.flatten();
+        let program = if let Some(command) = &native_command { command.program.clone() }
+            else if let Some((program, _)) = &image_fallback { program.clone() }
+            else { spec::resolve_program(&install_path, &build, &m.id, &m.name)? };
+        if native_command.is_none() && build.rom_beside_executable {
             let beside = program.parent().unwrap_or(&install_dir).join(game.path.file_name().unwrap_or_default());
             if !beside.exists() {
                 std::fs::copy(&game.path, &beside).map_err(|e| format!("Could not put the ROM next to {}: {e}", m.name))?;
             }
         }
-        let (env, args) = set_up(app, &m, &game, &program, &install_dir, &spec::arg_templates(&build, m.kind, window)).await?;
+        let (env, args) = if let Some(native) = &native {
+            (if native.command.is_none() { native.fallback_env.clone() } else { Default::default() }, args)
+        } else if let Some((_, env)) = image_fallback {
+            (env, args)
+        } else {
+            set_up(app, &m, &game, &program, &install_dir, &spec::arg_templates(&build, m.kind, window)).await?
+        };
         let cwd = program.parent().unwrap_or(&install_dir).to_path_buf();
-        let cmd = spec::Command { program, args, cwd, env };
+        let cmd = native_command.unwrap_or(spec::Command { program, args, cwd, env, completion: None });
+        // BIOS downloads and configuration are preparation, not time spent playing.
+        let (started, started_unix) = start_session(app);
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
-        let status = tauri::async_runtime::spawn_blocking(move || process::run_and_wait(&cmd))
-            .await
-            .map_err(|e| e.to_string())??;
+        let native_saves = native.as_ref().map(|n| n.saves.clone());
+        let status = tauri::async_runtime::spawn_blocking(move || process::run_and_wait(&cmd, move || {
+            if let Some(saves) = native_saves { saves.allow_capture()?; }
+            Ok(())
+        })).await.map_err(|e| e.to_string())?;
+        let status = match status {
+            Ok(status) => status,
+            Err(error) => {
+                if let Some(native) = &native { native.saves.collect().map_err(|e| format!("Could not preserve the port's saves after it failed to start: {e}"))?; }
+                return Err(error.into());
+            }
+        };
         let seconds = started.elapsed().as_secs();
-        if !status.success() && seconds < records::Record::MIN_SESSION_SECS {
-            app.state::<Launcher>().running().take();
-            return Err(format!("{} closed straight away ({status}). Try another way to play from the game's info.", m.name).into());
+        let mapped = native.as_ref().and_then(|n| status.code().and_then(|code| n.exit_codes.get(&code.to_string())));
+        let failure = if let Some(message) = mapped {
+            (message != "ok").then(|| message.clone())
+        } else {
+            (!status.success() && seconds < records::Record::MIN_SESSION_SECS)
+                .then(|| format!("{} closed straight away ({status}). Try another way to play from the game's info.", m.name))
+        };
+        if let Some(native) = &native {
+            if let Err(e) = native.saves.collect() {
+                app.state::<Launcher>().running().take();
+                return Err(format!("The port's saves were not collected or synced: {e}").into());
+            }
         }
-        finish(app, &game, &m, emulator_saves.as_deref(), seconds, started_unix + seconds as i64).await;
+        // Even a short failed session may have written a save: collect it before reporting
+        // the failure, without counting the attempt as play time.
+        finish(app, &game, &m, emulator_saves.as_deref(), seconds, started_unix + seconds as i64, failure).await;
         Ok(())
     }
+}
+
+fn start_session(app: &AppHandle) -> (Instant, i64) {
+    let started = Instant::now();
+    if let Some(r) = app.state::<Launcher>().running().as_mut() {
+        r.started = started;
+    }
+    (started, crate::romm::now())
 }
 
 /// Makes sure the BIOS, firmware and key files an emulator needs for a console are in the
@@ -374,6 +518,16 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
 pub async fn setup_game(app: AppHandle, id: String, option: Option<String>) -> Result<Option<autosetup::MissingBios>, String> {
     let game = app.state::<Library>().game_file(&id).await?;
     let m = choose(&app, &game, option).await?;
+    #[cfg(not(target_os = "android"))]
+    if m.kind == Kind::Port {
+        app.state::<Launcher>().records.update(&id, |r| r.choice = Some(m.id.clone()))?;
+        if let Some(dir) = install_dir_of(&app, &m.id) {
+            if recomp::has_profile(&dir).await? {
+                native_setup_inner(app.clone(), id.clone(), None, false).await?;
+            }
+        }
+        return Ok(None);
+    }
     if let Err(missing) = ensure_bios(&app, &m, &game.platform).await {
         return Ok(Some(missing));
     }
@@ -400,26 +554,25 @@ pub fn open_bios_folder(app: AppHandle, system: String) -> Result<(), String> {
 }
 
 /// After a game: counts the time, brings its saves back and syncs them, frees the slot.
-async fn finish(app: &AppHandle, game: &GameFile, m: &Manifest, emulator_saves: Option<&Path>, seconds: u64, ended: i64) {
+async fn finish(app: &AppHandle, game: &GameFile, m: &Manifest, emulator_saves: Option<&Path>, seconds: u64, ended: i64, failure: Option<String>) {
     let launcher = app.state::<Launcher>();
-    let mut notes = Vec::new();
+    let failed = failure.is_some();
+    let mut notes: Vec<String> = failure.into_iter().collect();
     if let Err(e) = launcher.records.update(&game.id, |r| r.add_session(seconds, ended)) {
         notes.push(format!("Play time was not saved: {e}"));
     }
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
-    if let Some(dir) = emulator_saves {
-        if let Err(e) = bridge::collect(dir, &game.save_dir, &game.path) {
-            notes.push(e);
-        }
-    }
-    if let Err(e) = saves::sync_game(app, &game.id).await {
-        notes.push(format!("Saves were not synced: {e}"));
+    let collected = emulator_saves.map_or(Ok(0), |dir| bridge::collect(dir, &game.save_dir, &game.path));
+    match collected {
+        Ok(_) => notes.extend(session::after_play(saves::sync_game(app, &game.id).await)),
+        // Uploading the old copy after collection failed could replace the newer save.
+        Err(e) => notes.push(format!("Saves were not synced because they could not be collected: {e}")),
     }
     if let Some(note) = crate::achievements::session_note(app, &game.id, ended - seconds as i64).await {
         notes.push(note);
     }
     launcher.running().take();
-    emit(app, &game.id, Stage::Finished, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));
+    emit(app, &game.id, if failed { Stage::Failed } else { Stage::Finished }, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), (!failed).then_some(seconds / 60));
 }
 
 /// Android: Romora came back to the front, so the game handed to another app is over.
@@ -450,6 +603,6 @@ pub fn on_focus(app: &AppHandle) {
         };
         let rom = game.path.clone();
         let emulator_saves = bridge::folder(&m.saves, catalog::current_platform(), &bridge::Where { install: Path::new(""), rom: &rom });
-        finish(&app, &game, &m, emulator_saves.as_deref(), seconds, crate::romm::now()).await;
+        finish(&app, &game, &m, emulator_saves.as_deref(), seconds, crate::romm::now(), None).await;
     });
 }

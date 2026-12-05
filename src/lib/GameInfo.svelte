@@ -37,6 +37,8 @@
   const thisOne = $derived(lib.playing?.id === game.id);
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
+  let setupBusy = $state(false);
+  let setupAvailable = $state(false);
 
   let details = $state<Details | null>(null);
   let error = $state("");
@@ -79,6 +81,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
+    api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
     loadArtworkOptions();
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
@@ -98,6 +101,15 @@
     if (minutes == null) return "—";
     if (minutes < 60) return minutes === 0 ? "Not yet" : `${minutes} min`;
     return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  }
+
+  async function reopenPortSetup() {
+    if (!setupAvailable) return;
+    setupBusy = true;
+    error = "";
+    try { await api.nativeSetup(game.id, null); }
+    catch (e) { error = String(e); }
+    finally { setupBusy = false; }
   }
 
   async function chooseArtwork(source: string) {
@@ -211,7 +223,7 @@
 
   <!-- Under the cover on wide screens, so the main choice sits beside the art. -->
   <div class="ways">
-    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(() => ((choice = id), loadSetups())).catch((e) => (error = String(e)))} />
+    <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
 
   <div class="actions">
@@ -226,6 +238,9 @@
       </button>
       {#if game.deletable}
         <button class="btn" onclick={onDelete}>Remove from device</button>
+      {/if}
+      {#if setupAvailable}
+        <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
       {/if}
     {/if}
     <button class="btn ghost" onclick={onClose}>Close</button>

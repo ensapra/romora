@@ -1,0 +1,17 @@
+[package]
+name = "romora-recomp-tests"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+toml_edit = "0.25"
+sha2 = "0.10"
+crc32fast = "1"
+iso9660 = "0.1.1"
+ruzstd = "0.8"
+xdvdfs = { version = "0.8.3", default-features = false, features = ["std", "read", "sync"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

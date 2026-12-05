@@ -149,7 +149,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
   @ActivityCallback
   fun pickFilesResult(invoke: Invoke, result: ActivityResult) {
     if (result.resultCode != Activity.RESULT_OK) {
-      invoke.resolve(JSArray())
+      invoke.resolve(JSObject().put("files", JSArray()))
       return
     }
     try {
@@ -166,7 +166,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         JSObject().put("kind", "saf-file").put("uri", uri.toString()).put("name", name)
           .put("mimeType", mime).put("size", size)
       }
-      invoke.resolve(JSArray.from(files.toTypedArray()))
+      invoke.resolve(JSObject().put("files", JSArray.from(files.toTypedArray())))
     } catch (e: Exception) {
       invoke.reject("Could not keep access to the selected files: ${e.message ?: "permission was not granted"}")
     }

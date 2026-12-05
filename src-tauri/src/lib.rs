@@ -16,6 +16,8 @@ mod imports;
 mod migrate;
 mod logging;
 mod options;
+#[cfg(not(target_os = "android"))]
+mod recomp;
 mod platforms;
 mod published;
 mod port_art;
@@ -192,17 +194,19 @@ pub fn run() {
             scores::vote,
             launcher::play_game,
             launcher::prepare_game,
+            launcher::setup_game,
             launcher::game_choice,
             launcher::set_game_choice,
             launcher::game_setups,
             port_art::port_art,
             launcher::running_game,
             launcher::open_bios_folder,
-            launcher::setup_game,
             library::bios_setup,
             library::set_bios_source,
             library::romm_sign_in_again,
             library::romm_account,
+            launcher::native_setup,
+            launcher::native_setup_available,
             gist::settings_sync_pull,
             gist::settings_sync_push,
             achievements::ra_account,

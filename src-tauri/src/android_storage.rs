@@ -79,6 +79,10 @@ struct EntriesResponse { entries: Vec<SafEntry> }
 struct PathResponse { path: PathBuf }
 
 #[cfg(target_os = "android")]
+#[derive(Deserialize)]
+struct FilesResponse { files: Vec<SafFileSelection> }
+
+#[cfg(target_os = "android")]
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
     Builder::<Wry>::new("android-storage")
         .setup(|app, api| {
@@ -108,7 +112,10 @@ pub async fn android_pick_tree(app: AppHandle<Wry>) -> Result<Option<SafTreeSele
 #[tauri::command]
 pub async fn android_pick_files(app: AppHandle<Wry>) -> Result<Vec<SafFileSelection>, String> {
     #[cfg(target_os = "android")]
-    { return handle(&app)?.0.run_mobile_plugin("pickFiles", ()).map_err(|e| e.to_string()); }
+    {
+        let response: FilesResponse = handle(&app)?.0.run_mobile_plugin("pickFiles", ()).map_err(|e| e.to_string())?;
+        return Ok(response.files);
+    }
     #[cfg(not(target_os = "android"))]
     { let _ = app; Err("The Storage Access Framework is available on Android only.".into()) }
 }

@@ -13,6 +13,7 @@ import {
   type Installed,
   type MissingBios,
 } from "./api";
+import { family } from "./gamepad.svelte";
 
 export const lib = $state({
   games: [] as Game[],
@@ -269,7 +270,7 @@ export async function playGame(g: Game) {
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
   patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
-    await api.playGame(g.id);
+    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox");
   } catch (e) {
     lib.playing = null;
     lib.notice = `Could not play ${g.name}: ${e}`;
@@ -277,6 +278,7 @@ export async function playGame(g: Game) {
 }
 
 function onStatus(s: GameStatus) {
+  if (s.setup_only) return;
   const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
   lib.playing = s;
   if (s.stage === "failed" && s.missing_bios) {
