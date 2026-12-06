@@ -544,6 +544,10 @@
     <section>
       <h3 class="section-title">RetroAchievements</h3>
       <RetroAchievementsAccount />
+      <button class="toggle" role="switch" aria-checked={prefs.raSignedOutNote} onclick={() => set("raSignedOutNote", !prefs.raSignedOutNote)}>
+        <span>Say when you're not signed in<span class="muted sub">Game info shows a short note instead of hiding achievements</span></span>
+        <span class="knob" class:on={prefs.raSignedOutNote}></span>
+      </button>
     </section>
     {:else if page === "updates"}
     <section>

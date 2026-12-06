@@ -59,7 +59,12 @@
         <article class="slide" aria-roledescription="slide" aria-label="{n + 1} of {slides.length}: {s.item.name}" inert={n !== current}>
           <!-- The whole slide opens the details; the download button installs straight away. -->
           <button class="open" data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
-          <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
+          {#if s.item.kind === "emulator"}
+            <!-- An emulator keeps its usual look: its icon in a rounded outline. -->
+            <div class="art emu-art"><span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span></div>
+          {:else}
+            <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
+          {/if}
           <div class="shade"></div>
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
@@ -146,6 +151,21 @@
   }
   .art :global(.store-art) {
     border-radius: 0;
+  }
+  .emu-art {
+    display: grid;
+    place-items: center;
+  }
+  .icon-box {
+    position: relative;
+    height: 62%;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) + 4px);
+    overflow: hidden;
+  }
+  .icon-box :global(.store-art) {
+    border-radius: inherit;
   }
   /* Same fade as a game card's title: the picture runs dark under the words. */
   .shade {
@@ -297,6 +317,12 @@
     }
     .art {
       inset: 0;
+    }
+    .emu-art {
+      inset: 0 0 45% 0;
+    }
+    .icon-box {
+      height: 78%;
     }
     .shade {
       background: linear-gradient(to bottom, rgba(10, 12, 17, 0) 25%, rgba(10, 12, 17, 0.75) 55%, rgba(10, 12, 17, 0.95) 100%);

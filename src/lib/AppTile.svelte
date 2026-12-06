@@ -105,16 +105,29 @@
   .square {
     width: var(--tile-h);
     background: transparent;
+    overflow: visible;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
+  /* The icon sits in a rounded outline, with nothing filled behind it. */
   .square .art {
     position: relative;
     inset: auto;
     flex: 1;
     width: 100%;
     min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  button.square:hover,
+  button.square:focus-visible {
+    border-color: transparent;
+  }
+  button.square:hover .art,
+  button.square:focus-visible .art {
+    border-color: var(--accent);
   }
   .square .details {
     position: static;

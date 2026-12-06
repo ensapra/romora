@@ -244,7 +244,7 @@
     <section class="store-row" aria-label={title}>
       <h2 class="section-title">{title} <span class="count">{list.length}</span></h2>
       <ScrollRow label={title}>
-        {#each list as x (x.item.id)}{@render tile(x.item, x.why, x.console)}{/each}
+        {#each list as x (x.item.id)}{@render tile(x.item, title === "For you" ? "" : x.why, x.console)}{/each}
       </ScrollRow>
     </section>
   {/if}

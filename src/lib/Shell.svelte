@@ -156,7 +156,7 @@
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
-    const loadStore = () => api.storeItems().then((s) => (storeItems = catalog.items = s)).catch(() => {});
+    const loadStore = () => api.storeItems().then((s) => ((catalog.items = s), (storeItems = s))).catch(() => {});
     loadStore();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
     const offCatalog = onCatalogChanged(loadStore);

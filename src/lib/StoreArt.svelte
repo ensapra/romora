@@ -54,7 +54,7 @@
 {:else}
   <div class="store-art">
     {#if game && !loaded}
-      <RecompArt title={game.title} platform={game.platform} console={consoleName(game.platform)} label={ribbon ? "Port" : ""} />
+      <RecompArt title={game.title} platform={game.platform} console={consoleName(game.platform)} label={ribbon ? "Port" : ""} bare />
     {/if}
     {#if banner}
       {#key banner}

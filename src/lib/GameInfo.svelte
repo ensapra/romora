@@ -54,6 +54,8 @@
   function installWay(o: PlayOption | null) {
     if (o) void prepareGame(game, o.id, o.name);
   }
+  const canRemove = $derived(game.downloaded && game.deletable && !downloading);
+  let confirmRemove = $state(false);
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
@@ -283,14 +285,26 @@
           <div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>
         </dl>
       {/if}
+      {#if canRemove}
+        <!-- Removing frees space only; saves stay. It always asks first. -->
+        <div class="remove-row" class:asking={confirmRemove}>
+          {#if confirmRemove}
+            <span class="small">Remove {game.name} from this device? Your saves stay.</span>
+            <div class="remove-actions">
+              <button class="btn mini-btn" onclick={() => (confirmRemove = false)}>Keep</button>
+              <button class="btn mini-btn remove-device" onclick={() => ((confirmRemove = false), onDelete())}>Remove</button>
+            </div>
+          {:else}
+            <button class="btn ghost mini-btn remove-ask" onclick={() => (confirmRemove = true)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+              Remove from device
+            </button>
+          {/if}
+        </div>
+      {/if}
       <GameAchievements gameId={game.id} compact />
     </aside>
   </div>
-  {#if game.downloaded && game.deletable && !downloading}
-    <footer class="panel-footer">
-      <button class="btn remove-device" onclick={onDelete}>Remove from device</button>
-    </footer>
-  {/if}
 </div>
 
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
@@ -321,7 +335,9 @@
       "ways body"
       "ways actions";
     gap: 20px 28px;
-    padding: 28px;
+    --pad-top: 28px;
+    --pad-x: 28px;
+    padding: var(--pad-top) var(--pad-x) 28px;
     background: var(--surface);
     border-radius: 20px;
     animation: rise 0.2s ease-out;
@@ -376,6 +392,8 @@
       min-height: 0;
       overflow-y: auto;
       margin: 0 -28px;
+      --pad-top: 16px;
+      --pad-x: 20px;
       padding: 16px 20px 24px;
       gap: 14px;
       border-left: 0;
@@ -385,7 +403,7 @@
     }
   }
   @media (max-width: 600px) {
-    .panel.home-focus { margin: 0 -14px; padding: 14px 14px 20px; }
+    .panel.home-focus { margin: 0 -14px; --pad-top: 14px; --pad-x: 14px; padding: 14px 14px 20px; }
   }
   @keyframes focus-up {
     from { opacity: 0; transform: translateY(20px); }
@@ -430,7 +448,13 @@
   }
   .about { display: flex; flex-direction: column; gap: 10px; }
   .about .section-title, .game-activity .section-title { margin: 0; }
-  .panel-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; }
+  .remove-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; }
+  .remove-row.asking { justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 12%, var(--surface-2)); }
+  .remove-actions { display: flex; gap: 8px; margin-left: auto; }
+  .mini-btn { padding: 6px 12px; font-size: 0.85rem; }
+  .remove-ask { gap: 6px; color: var(--muted); }
+  .remove-ask:hover { color: var(--danger); }
+  .remove-ask svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
   .remove-device:hover { filter: brightness(1.12); }
   .game-activity .stats { grid-template-columns: minmax(0, 1fr); margin: 0; }
@@ -462,12 +486,22 @@
     grid-area: ways;
     min-width: 0;
   }
+  /* Title, back, play, details and the game/way/save row stay put; the rest scrolls under them. */
   .body {
     grid-area: body;
     display: flex;
     flex-direction: column;
     gap: 12px;
     min-width: 0;
+    position: sticky;
+    top: calc(-1 * var(--pad-top));
+    z-index: 3;
+    margin: calc(-1 * var(--pad-top)) calc(-1 * var(--pad-x)) 0;
+    padding: var(--pad-top) var(--pad-x) 12px;
+    background: inherit;
+    backdrop-filter: blur(22px);
+    box-shadow: 0 1px 0 var(--line);
+    border-radius: 0;
   }
   .game-heading { display: flex; flex-direction: column; gap: 12px; }
   .title-row { display: flex; align-items: center; gap: 12px; }

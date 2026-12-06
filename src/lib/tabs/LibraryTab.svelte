@@ -1,8 +1,3 @@
-<script lang="ts" module>
-  /** The console folder that's open; kept while switching tabs. */
-  const view = $state({ console: null as string | null });
-</script>
-
 <script lang="ts">
   import GridSkeleton from "../GridSkeleton.svelte";
   import { centerSelected } from "../focusMotion";
@@ -45,6 +40,8 @@
 
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
   const found = $derived(matching(lib.games, query));
+  /** The console folder that's open. Leaving the tab closes it, so the Library opens on its consoles. */
+  const view = $state({ console: null as string | null });
   const byConsole = $derived(consoleFolders(lib.games, lib.apps, items));
   const folder = $derived(prefs.libraryGroup === "console" ? byConsole.folders.find((f) => f.id === view.console) : undefined);
 

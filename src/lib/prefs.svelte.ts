@@ -60,6 +60,8 @@ type Prefs = {
   /** How the Library groups games. */
   libraryGroup: LibraryGroup;
   storeSections: StoreSection[];
+  /** Show "Not signed in to RetroAchievements" in game info instead of hiding the section. */
+  raSignedOutNote: boolean;
   /** Look for new versions at start and every few hours. */
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
@@ -75,14 +77,15 @@ const defaults: Prefs = {
   perRow: narrow ? 3 : 6,
   showName: true,
   showPlatform: true,
-  homeArtShape: "portrait",
-  artFit: "crop",
+  homeArtShape: "square",
+  artFit: "frame",
   homeTitleMode: "always",
   homeConsoleMode: "hover",
   homeTagMode: "hover",
   homeActionsMode: "hover",
   libraryGroup: "console",
   storeSections: defaultStoreSections,
+  raSignedOutNote: true,
   autoCheck: true,
   autoInstall: false,
 };
@@ -92,7 +95,7 @@ function load(): Prefs {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const p = { ...defaults, ...raw };
     // Preserve older card preferences when upgrading to the shared grid controls.
-    if (!("homeArtShape" in raw)) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
+    if (!("homeArtShape" in raw) && "artShape" in raw) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
     if (!("homeTitleMode" in raw) && raw.showName === false) p.homeTitleMode = "never";
     if (!("homeConsoleMode" in raw) && raw.showPlatform === false) p.homeConsoleMode = "never";
     p.perRow = Math.min(10, Math.max(2, Math.round(Number(p.perRow) || defaults.perRow)));
@@ -105,7 +108,7 @@ function load(): Prefs {
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
-    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall"] as const)
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "raSignedOutNote"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {

@@ -56,10 +56,23 @@
   const downloading = $derived(stage !== null);
   /** The cover's own width / height, for "Adapt"; clamped so a card never gets silly. */
   let natural = $state<number | null>(null);
+  /** The picture's real width / height, for "Keep layout". */
+  let rawRatio = $state<number | null>(null);
   function measure(e: Event) {
     const img = e.currentTarget as HTMLImageElement;
-    if (img.naturalWidth && img.naturalHeight) natural = Math.min(1.6, Math.max(0.55, img.naturalWidth / img.naturalHeight));
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    rawRatio = img.naturalWidth / img.naturalHeight;
+    natural = Math.min(1.6, Math.max(0.55, rawRatio));
   }
+  /** "Keep layout": where the centred picture sits in the card, so the title and the highlight
+      ring hug the picture rather than the empty card around it. */
+  const frameInset = $derived.by(() => {
+    if (prefs.artFit !== "frame" || !rawRatio || !cover) return { x: "0%", y: "0%" };
+    const box = prefs.homeArtShape === "square" ? 1 : 3 / 4;
+    return rawRatio < box
+      ? { x: `${((1 - rawRatio / box) / 2) * 100}%`, y: "0%" }
+      : { x: "0%", y: `${((1 - box / rawRatio) / 2) * 100}%` };
+  });
   const artRatio = $derived(
     prefs.artFit === "adapt" && natural ? `${natural}` : prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4",
   );
@@ -156,7 +169,7 @@
   }
 </script>
 
-<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home bind:this={el}>
+<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home style:--fx={frameInset.x} style:--fy={frameInset.y} bind:this={el}>
   <button
     class="art"
     style:--art-ratio={artRatio}
@@ -305,7 +318,17 @@
   @keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
   @media (prefers-reduced-motion: reduce) { .card.pop, .card.pop .art { animation: none; } }
   /* "Keep layout": the whole art inside the usual card, with bars where it doesn't reach. */
-  .fit-frame img { object-fit: contain; background: #07080b; }
+  /* "Keep layout": the whole art, centred in the usual card with no bars behind it, and the
+     picture itself keeps the rounded corners. */
+  .fit-frame .art { background: transparent; }
+  .fit-frame .art:hover, .fit-frame .art:focus-visible { box-shadow: none; }
+  .fit-frame .cover, .fit-frame .channels > span { display: flex; align-items: center; justify-content: center; }
+  .fit-frame .channels, .fit-frame .cover.only-red, .fit-frame .cover.no-blue, .fit-frame .cover.no-green { background: transparent; }
+  .fit-frame .art :global(img) { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius); }
+  .fit-frame .cover-details { left: var(--fx); right: var(--fx); bottom: var(--fy); border-radius: 0 0 var(--radius) var(--radius); }
+  .card.fit-frame::after { inset: var(--fy) var(--fx); }
+  .fit-frame .meta { top: var(--fy); left: var(--fx); }
+  .fit-frame .placeholder { width: 100%; border-radius: var(--radius); background: var(--surface); }
   .cover.only-red { filter: url(#romora-only-r); background: #000; }
   .cover.no-blue { filter: url(#romora-no-b); background: #000; }
   .cover.no-green { filter: url(#romora-no-g); background: #000; }

@@ -58,6 +58,10 @@ capability contract and the distinction between automated evidence and real-devi
   Android, emulators download in Romora too and install through Android's own install screen, and
   RetroArch's saves sync with RomM like on a computer. New ports
   are found automatically, with [RecompHaven](https://recomphaven.com)'s help.
+- **A Store to browse them:** a New and trending banner, a For you row built from the games
+  you have, and a folder per console. Its sections can be hidden and reordered in Settings.
+- **Downloads like a game launcher:** live speed graph and time left, then the queue and what
+  finished, resuming after you close Romora.
 - **Always-current catalog.** New ports and emulators show up when you open Romora, no
   reinstall needed: the catalog is checked, signed and published from this repo, and the app
   only uses a signed copy ([how](docs/catalog-updates.md)).
