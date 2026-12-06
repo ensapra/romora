@@ -133,3 +133,14 @@ test("on a phone, Settings opens on the section list and each section has a way 
   await sections.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".settings")).toHaveCount(0);
 });
+
+test("Store settings update the catalog and keep the automatic toggle @phone", async ({ library: page }) => {
+  await openSettings(page, "Store");
+  await expect(page.getByText(/^Updated /)).toBeVisible();
+  await page.getByRole("button", { name: "Update catalog now" }).click();
+  await expect(page.getByText(/checked just now/)).toBeVisible();
+  const auto = page.getByRole("switch", { name: /Update the catalog automatically/ });
+  await expect(auto).toHaveAttribute("aria-checked", "true");
+  await auto.click();
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+});

@@ -141,6 +141,8 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
 let windowMode: WindowMode = "fullscreen";
+let catalogAuto = true;
+let catalogChecked = Math.floor(Date.now() / 1000) - 3600;
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 7_200, size: 32_768 },
@@ -555,6 +557,21 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "system_insets":
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
+    case "update_catalog":
+      catalogChecked = Math.floor(Date.now() / 1000);
+    // falls through
+    case "catalog_status":
+      return {
+        downloaded: true,
+        generated: Math.floor(Date.now() / 1000) - 86_400,
+        entries: storeItems.length,
+        checked_at: catalogChecked,
+        error: null,
+        auto: catalogAuto,
+      } as T;
+    case "set_catalog_auto":
+      catalogAuto = args.on;
+      return undefined as T;
     case "window_mode":
       return windowMode as T;
     case "set_window_mode":

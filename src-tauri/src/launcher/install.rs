@@ -44,5 +44,5 @@ pub async fn ensure_app(app: &AppHandle, catalog_id: &str) -> Result<PathBuf, St
 }
 
 fn app_name(catalog_id: &str) -> String {
-    crate::catalog::bundled().into_iter().find(|m| m.id == catalog_id).map_or_else(|| catalog_id.to_string(), |m| m.name)
+    crate::catalog::all().into_iter().find(|m| m.id == catalog_id).map_or_else(|| catalog_id.to_string(), |m| m.name)
 }

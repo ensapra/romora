@@ -52,6 +52,8 @@ ruzstd = "0.8"
 xdvdfs = { version = "0.8.3", default-features = false, features = ["std", "read", "sync"] }
 aes = "0.8"
 base64 = "0.22"
+minisign-verify = "0.3"
+semver = "1"
 thiserror = "2"
 # Romora's log file and the system details in bug reports.
 log = { version = "0.4", features = ["std"] }

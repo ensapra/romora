@@ -90,6 +90,19 @@ export type SaveBackup = {
 /** How a port was made: static recompilation, built from a decompilation, or a game-specific runtime. */
 export type PortMethod = "recomp" | "decomp" | "runtime";
 
+/** Settings > Store: which catalog of ports and emulators is in use. */
+export interface CatalogStatus {
+  /** Downloaded after install, rather than the one built into the app. */
+  downloaded: boolean;
+  /** When the catalog in use last changed, in Unix seconds. */
+  generated: number | null;
+  entries: number;
+  /** Last look for a newer catalog, in Unix seconds. */
+  checked_at: number | null;
+  error: string | null;
+  auto: boolean;
+}
+
 export type StoreItem = {
   id: string;
   name: string;
@@ -343,6 +356,9 @@ export const api = {
   systemInsets: () => call<SystemInsets>("system_insets"),
   setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
+  catalogStatus: () => call<CatalogStatus>("catalog_status"),
+  updateCatalog: () => call<CatalogStatus>("update_catalog"),
+  setCatalogAuto: (on: boolean) => call<void>("set_catalog_auto", { on }),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
@@ -447,6 +463,13 @@ export async function pickImageFile(): Promise<string | null> {
 export function onProgress(cb: (p: Progress) => void): () => void {
   if (!inApp) return mock.on("download-progress", cb);
   const un = listen<Progress>("download-progress", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** A newer catalog was downloaded: new ports and emulators to show in the Store. */
+export function onCatalogChanged(cb: () => void): () => void {
+  if (!inApp) return () => {};
+  const un = listen("catalog-changed", () => cb());
   return () => void un.then((f) => f());
 }
 

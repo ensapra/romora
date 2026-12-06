@@ -57,6 +57,9 @@ capability contract and the distinction between automated evidence and real-devi
   their releases, each checked on [VirusTotal](docs/virustotal.md) before it downloads. On
   Android, emulators download in Romora too and install through Android's own install screen. New ports
   are found automatically, with [RecompHaven](https://recomphaven.com)'s help.
+- **Always-current catalog.** New ports and emulators show up when you open Romora, no
+  reinstall needed: the catalog is checked, signed and published from this repo, and the app
+  only uses a signed copy ([how](docs/catalog-updates.md)).
 - **Controller first** on every platform, with achievements and community scores built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
@@ -69,7 +72,7 @@ Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md)
 | App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, macOS, Linux and Android; small installers, low memory use |
 | Core | Rust (`src-tauri/`) | RomM API, downloads, save sync, GitHub releases, launching emulators |
 | UI | Svelte 5 + TypeScript (`src/`) | Fast, small UI designed for TV and controller navigation |
-| Catalog | TOML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request |
+| Catalog | TOML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request, delivered to installed apps as a signed bundle |
 
 ## Repository layout
 

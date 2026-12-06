@@ -99,7 +99,7 @@ pub async fn port_art(lib: State<'_, Library>, platform: String, title: String) 
     if let Some(p) = library_cover(&lib, &platform, &title).await {
         return Ok(Some(PortArt { path: as_string(p), kind: ArtKind::Cover }));
     }
-    let catalog = catalog::bundled();
+    let catalog = catalog::all();
     for m in ports_with_art(&catalog, &platform, &title) {
         if let Some(p) = own_art(&lib, m).await {
             return Ok(Some(PortArt { path: as_string(p), kind: ArtKind::Logo }));

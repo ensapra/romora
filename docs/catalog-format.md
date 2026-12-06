@@ -40,6 +40,7 @@ catalog/ports/
 | `homepage` | no | Project page |
 | `art` | no | Ports: a picture in the port's own repository (path inside `source.github`, e.g. `icons/512.png`; png, jpg, webp or svg), such as its app icon. Shown on its Store tile when the player's library has no cover for the game. Fetched when shown, never bundled |
 | `license` | no | SPDX id of the project's license |
+| `min_app` | no | Oldest Romora version that reads this entry correctly, e.g. `0.2.0`. Only for entries using a field older apps would silently ignore; older apps hide the entry after a [catalog update](catalog-updates.md) |
 
 ## `[source]`: where Romora downloads it from
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { fly } from "svelte/transition";
-  import { api, type Game, type SetupState, type StoreItem } from "./api";
+  import { api, onCatalogChanged, type Game, type SetupState, type StoreItem } from "./api";
   import { coverSrc } from "./artwork.svelte";
   import Logo from "./Logo.svelte";
   import TabIcon from "./TabIcon.svelte";
@@ -155,8 +155,11 @@
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
-    api.storeItems().then((s) => (storeItems = s)).catch(() => {});
-    return onAction((a) => {
+    const loadStore = () => api.storeItems().then((s) => (storeItems = s)).catch(() => {});
+    loadStore();
+    // A newer catalog arrived in the background: new ports and emulators show up straight away.
+    const offCatalog = onCatalogChanged(loadStore);
+    const offAction = onAction((a) => {
       // The Home detail panel opens on its primary action. Left (or Up, where the games run in a
       // strip above the panel) from there hands focus to the selected cover rail; moving right from a cover still uses normal spatial focus.
       if ((a === "left" || (a === "up" && matchMedia("(max-width: 800px)").matches)) && railTab && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
@@ -188,6 +191,10 @@
         return true;
       }
     });
+    return () => {
+      offCatalog();
+      offAction();
+    };
   });
 
   const mac = $derived(platform.info.os === "macos");

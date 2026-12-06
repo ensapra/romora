@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn every_emulator_declares_its_saves() {
         let mut missing = Vec::new();
-        for m in crate::catalog::bundled().iter().filter(|m| m.kind == Kind::Emulator) {
+        for m in crate::catalog::all().iter().filter(|m| m.kind == Kind::Emulator) {
             for b in m.builds.iter().filter(|b| b.platform != "android") {
                 let declared = m.no_saves || m.saves_note.is_some() || of(m, &b.platform).synced();
                 if !declared {

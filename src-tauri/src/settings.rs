@@ -115,6 +115,9 @@ pub struct Settings {
     pub window_mode: WindowMode,
     #[serde(default = "default_artwork_order")]
     pub artwork_order: Vec<ArtworkSource>,
+    /// Settings > Store: don't look for a newer catalog on launch (on unless turned off).
+    #[serde(default)]
+    pub catalog_updates_off: bool,
 }
 
 impl Settings {

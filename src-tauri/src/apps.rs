@@ -95,7 +95,7 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
 
 /// Each catalog entry with an Android build, as `(catalog id, package the catalog names)`.
 fn android_packages() -> Vec<(String, Option<String>)> {
-    crate::catalog::bundled()
+    crate::catalog::all()
         .into_iter()
         .filter_map(|m| {
             let package = m.build_for("android")?.android.as_ref().map(|a| a.package.clone());
