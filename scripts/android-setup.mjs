@@ -81,16 +81,19 @@ function profilePackages(file) {
 
 // Android only installs an update over the app when both are signed with the same key. When the
 // release workflow provides Romora's key, every build type signs with it. The passwords are read
-// from the environment at build time and never written into the project.
-if (process.env.ROMORA_ANDROID_KEYSTORE) {
-  const gradle = join("src-tauri", "gen", "android", "app", "build.gradle.kts");
-  const text = readFileSync(gradle, "utf8");
-  if (!text.includes('create("romora")')) {
-    writeFileSync(
-      gradle,
-      `${text}
-// Added by scripts/android-setup.mjs: one signing key for every Romora release.
-android {
+// from the environment at build time and never written into the project. Without the key, the
+// release build signs with the debug key so the APK still installs (it just can't update an
+// earlier install).
+//
+// Releases ship the release build: the debug build carries an unoptimized Rust library with full
+// debug info (about 275 MB of the APK). R8 shrinking stays off, because Romora's Kotlin plugins
+// are looked up by name at run time and the Java side is only a few MB anyway.
+const gradle = join("src-tauri", "gen", "android", "app", "build.gradle.kts");
+const gradleText = readFileSync(gradle, "utf8");
+if (!gradleText.includes("Added by scripts/android-setup.mjs")) {
+  const key = process.env.ROMORA_ANDROID_KEYSTORE;
+  const signingConfigs = key
+    ? `
     signingConfigs {
         create("romora") {
             storeFile = file(System.getenv("ROMORA_ANDROID_KEYSTORE"))
@@ -98,16 +101,28 @@ android {
             keyAlias = System.getenv("ROMORA_ANDROID_KEY_ALIAS") ?: "romora"
             keyPassword = System.getenv("ROMORA_ANDROID_KEYSTORE_PASSWORD")
         }
-    }
+    }`
+    : "";
+  const signing = key ? "romora" : "debug";
+  writeFileSync(
+    gradle,
+    `${gradleText}
+// Added by scripts/android-setup.mjs: signing and shrinking for Romora's builds.
+android {${signingConfigs}
     buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("romora") }
-        getByName("release") { signingConfig = signingConfigs.getByName("romora") }
+        getByName("debug") { signingConfig = signingConfigs.getByName("${signing}") }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("${signing}")
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
     }
 }
 `,
-    );
-  }
-  console.log("Android release signing key set up.");
-} else {
-  console.log("No Android signing key given: the APK gets a one-off debug key.");
+  );
 }
+console.log(
+  process.env.ROMORA_ANDROID_KEYSTORE
+    ? "Android release signing key set up."
+    : "No Android signing key given: the APK gets a one-off debug key.",
+);

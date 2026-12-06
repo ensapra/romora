@@ -197,15 +197,22 @@ jobs:
       # Caches Gradle's downloads and wrapper; written only from main.
       - uses: gradle/actions/setup-gradle@v4
         if: steps.run.outputs.build == 'true'
+      # The same release build that releases ship (signing, Gradle setup), with LTO off and more
+      # codegen units so it compiles about as fast as a debug build.
       - name: Build APK
         if: steps.run.outputs.build == 'true'
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          npm run tauri android build -- --apk --target aarch64 --debug
+          npm run tauri android build -- --apk --target aarch64
+          ls -la src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk
       - uses: actions/upload-artifact@v4
         if: steps.run.outputs.build == 'true'
         with:
-          name: romora-android-debug
+          name: romora-android
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
 
   macos:
