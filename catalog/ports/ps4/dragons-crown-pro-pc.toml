@@ -1,6 +1,7 @@
 id = "dragons-crown-pro-pc"
 name = "Dragon's Crown Pro PC Port"
 kind = "port"
+added = "2026-12-04"
 method = "runtime"
 description = "Dragon's Crown Pro native PC port for Windows, with direct PS4 PKG installation, TRG launcher and modern graphics options"
 homepage = "https://github.com/saulob/dragons-crown-pro-pc"

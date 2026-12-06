@@ -1,6 +1,7 @@
 id = "dbz-budokai3-hd-recomp"
 name = "DBZ Budokai 3 HD Recomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Recompilacion estatica (ReXGlue) de Dragon Ball Z: Budokai 3 HD Collection (Xbox 360) para Windows con launcher, sistema de mods y herramientas. No incluye datos del juego."
 tier = "A"

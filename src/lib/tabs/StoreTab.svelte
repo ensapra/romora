@@ -252,8 +252,16 @@
 
 {#if q}
   {#if results.length}
-    <h2 class="section-title">Results <span class="count">{results.length}</span></h2>
-    <div class="grid">{#each results as i (i.id)}{@render card(i)}{/each}</div>
+    {@const ports = results.filter((i) => i.kind !== "emulator")}
+    {@const emulators = results.filter((i) => i.kind === "emulator")}
+    {#if ports.length}
+      <h2 class="section-title">Ports <span class="count">{ports.length}</span></h2>
+      <div class="tile-grid">{#each ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "))}{/each}</div>
+    {/if}
+    {#if emulators.length}
+      <h2 class="section-title">Emulators <span class="count">{emulators.length}</span></h2>
+      <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i, "")}{/each}</div>
+    {/if}
   {:else}
     <p class="muted none">Nothing matches “{query.trim()}”.</p>
   {/if}

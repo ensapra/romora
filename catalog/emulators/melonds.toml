@@ -1,6 +1,7 @@
 id = "melonds"
 name = "melonDS"
 kind = "emulator"
+added = "2026-12-03"
 description = "Nintendo DS emulator."
 homepage = "https://github.com/melonDS-emu/melonDS"
 art = "res/icon/melon_192x192.png"

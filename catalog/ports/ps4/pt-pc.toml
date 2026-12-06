@@ -1,6 +1,7 @@
 id = "pt-pc"
 name = "P.T. PC"
 kind = "port"
+added = "2026-12-04"
 method = "runtime"
 description = "Native PC port of P.T. (runs from your own PS4 game files)"
 tier = "S"

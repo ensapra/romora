@@ -281,6 +281,9 @@ pub struct Manifest {
     pub tier: Option<Tier>,
     #[serde(default)]
     pub homepage: Option<String>,
+    /// When the entry joined the catalog (YYYY-MM-DD), for the Store's "New" picks.
+    #[serde(default)]
+    pub added: Option<String>,
     /// A picture inside the entry's own repository (`source.github`): a port's or an emulator's
     /// app icon, shown on its Store tile. A path in the repo, never a URL, so it can only come
     /// from the project itself; fetched when shown, never bundled.

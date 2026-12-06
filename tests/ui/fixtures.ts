@@ -20,18 +20,22 @@ export const art = (page: Page, name: string) => {
   return page.locator("main").getByRole("button", { name: new RegExp(label) });
 };
 
-/** A console (emulators) or game (ports) tile in the Store, not the console chips above them. */
-export const storeTile = (page: Page, name: string) =>
-  page.locator("main [data-card]").filter({ has: page.locator(".cname", { hasText: new RegExp(`^${name}$`) }) });
+/** A tile in the Store: a console folder, or a port's or emulator's tile, by its exact name. */
+export const storeTile = (page: Page, name: string) => {
+  const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+  return page.locator("main [data-card]").filter({ has: page.locator(".cname, .name", { hasText: exact }) });
+};
 
-/** Opens a console's emulator sheet in the Store and returns one emulator's card in it. */
+/** Opens a console's folder in the Store, then one emulator's details; returns its card. */
 export async function storeEmulator(page: Page, console: string, emulator: string) {
   await tab(page, "Store").click();
-  await page.getByRole("radio", { name: "Emulators" }).click();
-  await storeTile(page, console).click();
-  const sheet = page.getByRole("dialog", { name: `${console} emulators` });
+  const back = page.getByRole("button", { name: "Back to the Store" });
+  if (await back.isVisible()) await back.click();
+  await page.locator("main .folder").filter({ has: page.locator(".cname", { hasText: new RegExp(`^${console}$`) }) }).click();
+  await page.locator("main .tile-grid.square").locator(".app-tile").filter({ has: page.locator(".name", { hasText: new RegExp(`^${emulator}$`) }) }).click();
+  const sheet = page.getByRole("dialog", { name: emulator });
   await expect(sheet).toBeVisible();
-  return sheet.locator("article").filter({ has: page.getByRole("heading", { name: emulator, exact: true }) });
+  return sheet.locator("article");
 }
 
 export type Group = "console" | "none" | "state" | "letter" | "played";

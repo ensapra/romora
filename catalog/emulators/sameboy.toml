@@ -1,6 +1,7 @@
 id = "sameboy"
 name = "SameBoy"
 kind = "emulator"
+added = "2026-12-04"
 description = "Accurate Game Boy and Game Boy Color emulator."
 homepage = "https://github.com/LIJI32/SameBoy"
 art = "iOS/AppIcon76x76@2x.png"

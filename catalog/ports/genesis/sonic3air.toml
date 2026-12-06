@@ -1,6 +1,7 @@
 id = "sonic3air"
 name = "Sonic 3 A.I.R."
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data."
 homepage = "https://github.com/Eukaryot/sonic3air"

@@ -1,6 +1,7 @@
 id = "nocturnerecomp"
 name = "NocturneRecomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Static recompilation of Castlevania: Symphony of the Night (XBLA) for Windows and Linux, built on the ReXGlue SDK."
 tier = "A"

@@ -1,6 +1,7 @@
 id = "mesen2"
 name = "Mesen"
 kind = "emulator"
+added = "2026-12-04"
 saves_note = "on macOS Romora does not point it at the save folder yet."
 description = "Accurate multi-system emulator for NES, SNES, Game Boy, Game Boy Advance, PC Engine, Master System, Game Gear and WonderSwan."
 homepage = "https://github.com/SourMesen/Mesen2"

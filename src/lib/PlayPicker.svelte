@@ -1,6 +1,8 @@
 <script lang="ts">
   import { kindLabel } from "./ports";
   import { saveWarning } from "./saves";
+  import AppThumb from "./AppThumb.svelte";
+  import { catalogItem } from "./catalog.svelte";
   // Asked before a game downloads: which recomp or emulator to set up with it.
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
@@ -88,6 +90,7 @@
             onclick={() => pick(o.id)}
           >
             <span class="dot" aria-hidden="true"></span>
+            <AppThumb item={catalogItem(o.id)} name={o.name} />
             <span class="name">
               <strong>{o.name}</strong>
               <span class="muted">
@@ -160,6 +163,7 @@
     gap: 6px;
   }
   li button {
+    --thumb-w: 72px;
     width: 100%;
     display: flex;
     align-items: center;

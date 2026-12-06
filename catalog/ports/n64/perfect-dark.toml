@@ -1,6 +1,7 @@
 id = "perfect-dark"
 name = "Perfect Dark PC Port"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Native PC port of Perfect Dark, built from the decompilation."
 homepage = "https://github.com/fgsfdsfgs/perfect_dark"

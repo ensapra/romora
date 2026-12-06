@@ -1,6 +1,7 @@
 id = "ares"
 name = "ares"
 kind = "emulator"
+added = "2026-12-03"
 aliases = ["higan"]
 description = "Multi-system emulator focused on accuracy."
 homepage = "https://github.com/ares-emulator/ares"

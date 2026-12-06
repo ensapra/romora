@@ -1,6 +1,7 @@
 id = "goldeneye-pc-port"
 name = "GoldenEye 007 PC Port"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "GoldenEye 007 (N64, 1997) as a native PC game for Windows, Linux, Steam Deck and macOS. Built from the open decompilation, with widescreen, mouse and keyboard or controller, and split-screen. Not an e"
 tier = "B"

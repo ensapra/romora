@@ -1,6 +1,7 @@
 id = "xemu"
 name = "xemu"
 kind = "emulator"
+added = "2026-12-03"
 # Why saves are not synced, shown to players.
 saves_note = "Xbox saves live inside the hard disk image."
 description = "Original Xbox emulator."

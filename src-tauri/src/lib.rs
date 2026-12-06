@@ -52,11 +52,25 @@ fn platform_info() -> platform::PlatformInfo {
     platform::current()
 }
 
+/// A catalog entry as the Store shows it: the entry, and how many players liked it.
+#[derive(serde::Serialize)]
+struct StoreItem {
+    #[serde(flatten)]
+    manifest: catalog::Manifest,
+    /// Thumbs up over every game, from the community scores; ranks "Trending" and "Popular".
+    popularity: u32,
+}
+
 /// Every catalog entry that has a build for this device.
 #[tauri::command]
-fn store_items() -> Vec<catalog::Manifest> {
+async fn store_items(scores: tauri::State<'_, scores::Scores>) -> Result<Vec<StoreItem>, String> {
     let platform = catalog::current_platform();
-    catalog::all().into_iter().filter(|m| m.build_for(platform).is_some()).collect()
+    let tallies = scores.current().await.entries;
+    Ok(catalog::all()
+        .into_iter()
+        .filter(|m| m.build_for(platform).is_some())
+        .map(|m| StoreItem { popularity: tallies.get(&m.id).map_or(0, |t| t.up), manifest: m })
+        .collect())
 }
 
 /// What installing a catalog entry would download, and VirusTotal's result for that file.

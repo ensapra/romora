@@ -1,6 +1,7 @@
 id = "perfectdarkzerorecomp"
 name = "Perfect Dark Zero Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "A static recompilation of the Xbox 360 game on the ReXGlue SDK."
 tier = "A"

@@ -1,6 +1,7 @@
 id = "openrac"
 name = "OpenRAC"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "A matching decompilation and PC port for the Ratchet & Clank series"
 homepage = "https://github.com/OpenRAC/OpenRAC"

@@ -154,7 +154,8 @@ test("global search finds a game from any tab and opens its info", async ({ libr
   const search = page.getByRole("dialog", { name: "Search" });
   await expect(search).toBeVisible();
   await search.getByRole("searchbox").fill("mario kat"); // one typo is forgiven
-  await search.getByRole("button", { name: /Mario Kart 64/ }).click();
+  // The game, not its port (Mario Kart 64: Recompiled).
+  await search.getByRole("button", { name: /Mario Kart 64/ }).filter({ hasNotText: "Recompiled" }).click();
   await expect(page.getByRole("dialog", { name: "Mario Kart 64" })).toBeVisible();
 });
 
@@ -224,12 +225,19 @@ test.describe("alphabetical", () => {
   });
 });
 
-test("the controller brings a console chip past the faded edge into view", async ({ library: page }) => {
+test("the controller brings a tile in a Store row past the faded edge into view", async ({ library: page }) => {
+  // The Popular row is long enough to scroll; it starts hidden, so turn it on first.
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem("romora-prefs") ?? "{}");
+    prefs.storeSections = [{ id: "popular", on: true }, { id: "featured", on: true }, { id: "forYou", on: true }, { id: "new", on: false }, { id: "consoles", on: true }];
+    localStorage.setItem("romora-prefs", JSON.stringify(prefs));
+  });
+  await page.reload();
   await tab(page, "Store").click();
-  const row = page.getByRole("navigation", { name: "Consoles" });
+  const row = page.getByRole("navigation", { name: "Popular" });
   // More consoles than fit: the row scrolls.
   await expect(row.getByRole("button", { name: "Scroll right" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Scroll right" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Popular" }).getByRole("button", { name: "Scroll right" })).toBeVisible();
   await row.getByRole("button").first().focus();
   const last = row.getByRole("button").last();
   for (let i = 0; i < 30 && !(await last.evaluate((el) => el === document.activeElement)); i++) {
@@ -243,7 +251,7 @@ test("the controller brings a console chip past the faded edge into view", async
           const r = el.getBoundingClientRect();
           const box = row.getBoundingClientRect();
           const arrow = row.parentElement!.querySelector(".arrow.end")?.getBoundingClientRect();
-          return row.getAttribute("aria-label") === "Consoles" && r.left >= box.left && r.right <= (arrow?.left ?? box.right);
+          return row.getAttribute("aria-label") === "Popular" && r.left >= box.left && r.right <= (arrow?.left ?? box.right);
         }),
       )
       .toBe(true);

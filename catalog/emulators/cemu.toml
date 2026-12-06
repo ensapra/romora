@@ -1,6 +1,7 @@
 id = "cemu"
 name = "Cemu"
 kind = "emulator"
+added = "2026-12-03"
 # Why saves are not synced, shown to players.
 saves_note = "Wii U saves are folders per game and user inside its mlc folder."
 description = "Wii U emulator."

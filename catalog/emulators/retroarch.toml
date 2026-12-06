@@ -1,6 +1,7 @@
 id = "retroarch"
 name = "RetroArch"
 kind = "emulator"
+added = "2026-12-06"
 description = "One app for many consoles, each through its own core. On Android, Romora syncs its saves."
 homepage = "https://www.retroarch.com"
 art = "media/com.libretro.RetroArch.svg"

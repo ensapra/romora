@@ -1,6 +1,7 @@
 id = "rmg"
 name = "Rosalie's Mupen GUI"
 kind = "emulator"
+added = "2026-12-04"
 saves_note = "on Linux Romora does not point it at the save folder yet."
 description = "Nintendo 64 emulator built on mupen64plus, with a simple interface."
 homepage = "https://github.com/Rosalie241/RMG"

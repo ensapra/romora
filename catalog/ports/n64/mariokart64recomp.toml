@@ -1,6 +1,7 @@
 id = "mariokart64recomp"
 name = "Mario Kart 64: Recompiled"
 kind = "port"
+added = "2026-12-03"
 method = "recomp"
 requires = "Your own US N64 ROM (.z64)"
 aliases = ["MK64 Recomp"]

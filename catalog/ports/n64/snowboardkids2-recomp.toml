@@ -1,6 +1,7 @@
 id = "snowboardkids2-recomp"
 name = "Snowboard Kids 2: Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Snowboard Kids 2 for PC (Windows/Linux/MacOS)"
 tier = "A"

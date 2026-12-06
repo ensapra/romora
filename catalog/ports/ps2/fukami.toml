@@ -1,6 +1,7 @@
 id = "fukami"
 name = "Fukami"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Fukami: native macOS / Steam Deck port of Ridge Racer V (USA) by static recompilation. No game data."
 tier = "A"

@@ -1,6 +1,7 @@
 id = "vita3k"
 name = "Vita3K"
 kind = "emulator"
+added = "2026-12-03"
 # Why saves are not synced, shown to players.
 saves_note = "PS Vita saves are folders per game inside its ux0 folder."
 description = "PlayStation Vita emulator."

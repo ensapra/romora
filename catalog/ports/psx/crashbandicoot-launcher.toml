@@ -1,6 +1,7 @@
 id = "crashbandicoot-launcher"
 name = "Crash Bandicoot Launcher"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "A static recompilation of the PS1 game with RecompOne, which turns its MIPS code into C# and builds it on your PC from your own disc, guided by the c1 decompilation of the engine."
 tier = "A"

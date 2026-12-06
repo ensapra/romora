@@ -1,6 +1,7 @@
 id = "drmario64-recomp-plus"
 name = "Dr. Mario 64 Recomp Plus"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "“Plus” build of Nintendo’s puzzle game: 60 fps, four players, and a CRT filter, built on AngheloAlf’s recomp base (v1.0.0)."
 tier = "A"

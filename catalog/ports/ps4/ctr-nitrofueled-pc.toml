@@ -1,6 +1,7 @@
 id = "ctr-nitrofueled-pc"
 name = "CTR Nitro-Fueled PC"
 kind = "port"
+added = "2026-12-04"
 method = "runtime"
 description = "Crash Team Racing: Nitro-Fueled (PS4) running natively on Windows 10/11. Windows fork of SacredFire, built on bbport and shadPS4. No game files included."
 homepage = "https://github.com/GetLostIn/CTR-NitroFueled-PC"

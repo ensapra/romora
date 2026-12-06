@@ -1,6 +1,7 @@
 id = "ppsspp"
 name = "PPSSPP"
 kind = "emulator"
+added = "2026-12-03"
 # Why saves are not synced, shown to players.
 saves_note = "it keeps each game's saves as folders inside its memory stick folder."
 description = "PlayStation Portable emulator."

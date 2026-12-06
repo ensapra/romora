@@ -1,6 +1,7 @@
 id = "bm64recomp"
 name = "Bomberman 64: Recompiled"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "Native recompilation of the 3D Bomberman for N64, with mod support (v1.0.0)."
 tier = "S"

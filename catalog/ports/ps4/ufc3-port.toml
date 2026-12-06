@@ -1,6 +1,7 @@
 id = "ufc3-port"
 name = "UFC 3 Native"
 kind = "port"
+added = "2026-12-04"
 method = "runtime"
 description = "EA SPORTS UFC 3 (PS4) native port for Linux and Windows — SacredFire/bbport runtime + shadPS4-derived Vulkan renderer"
 homepage = "https://github.com/GNSB/UFC-3-PS4-PORT-LINUX-WINDOWS"

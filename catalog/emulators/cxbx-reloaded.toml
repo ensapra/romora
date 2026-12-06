@@ -1,6 +1,7 @@
 id = "cxbx-reloaded"
 name = "Cxbx-Reloaded"
 kind = "emulator"
+added = "2026-12-04"
 # Why saves are not synced, shown to players.
 saves_note = "Xbox saves live inside its emulated hard disk folder."
 description = "Original Xbox emulator for Windows."

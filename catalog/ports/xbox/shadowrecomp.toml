@@ -1,6 +1,7 @@
 id = "shadowrecomp"
 name = "Shadow Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "An unofficial PC port of the Xbox version of Shadow the Hedgehog, created through the process of static recompilation."
 homepage = "https://github.com/FoxWorkshop/ShadowRecomp"

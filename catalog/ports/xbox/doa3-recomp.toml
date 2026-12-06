@@ -1,6 +1,7 @@
 id = "doa3-recomp"
 name = "Dead or Alive 3 Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "A static recompilation of the original Xbox game on sp00nz's xboxrecomp toolkit, following its Burnout 3 port."
 tier = "A"

@@ -1,6 +1,7 @@
 id = "mw2-recompiled"
 name = "MW2 Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Call of Duty: Modern Warfare 2 (2009) for Xbox 360 recompiled for Windows & Linux"
 homepage = "https://github.com/PaulCombal/mw2-recompiled"

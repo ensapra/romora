@@ -1,6 +1,7 @@
 id = "cbfd-recompiled"
 name = "Conker's Bad Fur Day: Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Conker's Bad Fur Day Recompiled"
 tier = "B"

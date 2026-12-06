@@ -1,6 +1,7 @@
 id = "lighthouse"
 name = "Lighthouse"
 kind = "port"
+added = "2026-12-05"
 method = "decomp"
 description = "The Harbour Masters' native PC port of Banjo-Kazooie, built on the decompilation and libultraship like Ship of Harkinian: DirectX 11, OpenGL or Metal on Windows, Linux and macOS, with Anchor…"
 tier = "A"

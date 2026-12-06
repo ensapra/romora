@@ -1,6 +1,7 @@
 id = "open-nectar-pikmin-native-pc-mobile-port"
 name = "Open Nectar"
 kind = "port"
+added = "2026-12-05"
 method = "decomp"
 description = "A native port for Linux, Windows and Android (macOS from source) built on the projectPiki decompilation, and now one half of Open Nectar alongside Pikmin 2."
 tier = "S"

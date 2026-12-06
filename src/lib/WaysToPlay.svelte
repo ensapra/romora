@@ -4,6 +4,8 @@
   import { github, loadGithub } from "./github.svelte";
   import GithubAccount from "./GithubAccount.svelte";
   import { saveWarning } from "./saves";
+  import AppThumb from "./AppThumb.svelte";
+  import { catalogItem } from "./catalog.svelte";
 
   let {
     game,
@@ -105,6 +107,7 @@
     <ul>
       {#each options as o (o.id)}
         <li class:selected={onChoose && inUse === o.id} aria-current={onChoose && inUse === o.id ? "true" : undefined}>
+          <AppThumb item={catalogItem(o.id)} name={o.name} />
           <svelte:element
             this={onChoose ? "button" : "div"}
             class="name"
@@ -180,6 +183,7 @@
     gap: 6px;
   }
   li {
+    --thumb-w: 72px;
     display: flex;
     align-items: center;
     gap: 12px;

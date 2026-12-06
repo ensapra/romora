@@ -1,6 +1,7 @@
 id = "starfox64recomp"
 name = "Starfox 64: Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Starfox 64 for PC (Windows/Linux/MacOS)"
 tier = "S"

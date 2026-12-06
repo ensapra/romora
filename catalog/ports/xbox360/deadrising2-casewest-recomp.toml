@@ -1,6 +1,7 @@
 id = "deadrising2-casewest-recomp"
 name = "Case West Recomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Native PC port of the Xbox 360 XBLA game Dead Rising 2: Case West, by static recompilation. Windows and Linux, Vulkan, keyboard/mouse and controller. You supply your own copy of the game."
 tier = "A"

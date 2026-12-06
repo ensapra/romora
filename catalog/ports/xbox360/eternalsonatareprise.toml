@@ -1,6 +1,7 @@
 id = "eternalsonatareprise"
 name = "Eternal Sonata Reprise"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "Eternal Sonata Reprise: a static recompilation of the Xbox 360 RPG on ReXGlue, with stable builds for Windows, Linux and macOS and an Android version. Built with AI assistance (Claude and Codex)."
 tier = "A"

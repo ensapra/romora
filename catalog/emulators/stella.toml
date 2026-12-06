@@ -1,6 +1,7 @@
 id = "stella"
 name = "Stella"
 kind = "emulator"
+added = "2026-12-04"
 # Atari 2600 games have no battery saves.
 no_saves = true
 description = "Atari 2600 emulator."

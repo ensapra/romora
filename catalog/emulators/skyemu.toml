@@ -1,6 +1,7 @@
 id = "skyemu"
 name = "SkyEmu"
 kind = "emulator"
+added = "2026-12-04"
 description = "Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS emulator."
 homepage = "https://github.com/skylersaleh/SkyEmu"
 art = "src/resources/icons/icon.png"

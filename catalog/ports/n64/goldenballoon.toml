@@ -1,6 +1,7 @@
 id = "goldenballoon"
 name = "Golden Balloon"
 kind = "port"
+added = "2026-12-05"
 method = "decomp"
 description = "Golden Balloon: a native and browser port of the kart racer built from the decompilation, for Windows, Linux and macOS, with two-player online multiplayer in beta and Taj, Wizpig and Terry as…"
 tier = "A"
