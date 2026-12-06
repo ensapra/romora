@@ -443,6 +443,11 @@ export function listen() {
   });
   onGameStatus(onStatus);
   onGamesChanged(() => void loadGames());
+  // On Android, emulators are installed and removed on Android's own screens; coming back to
+  // Romora picks up what changed there.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void loadApps();
+  });
   api.runningGame().then((id) => {
     if (id && !lib.playing) lib.playing = { id, stage: "running", with: null, message: null, minutes: null };
   }).catch(() => {});

@@ -19,11 +19,9 @@ pub(super) async fn run(
         .ok_or_else(|| format!("{} has no build for this device", m.name))?;
 
     emit(app, id, Stage::Preparing, name, None, None);
-    let install_path = if cfg!(target_os = "android") {
-        Default::default()
-    } else {
-        install::ensure_app(app, &m.id).await?
-    };
+    let install_path = install::ensure_app(app, &m.id).await?;
+    // An Android emulator is its own app, started by intent; Romora's copy of its APK is not it.
+    let install_path = if cfg!(target_os = "android") { Default::default() } else { install_path };
     let install_dir = if install_path.is_file() {
         install_path.parent().unwrap_or(Path::new("")).to_path_buf()
     } else {

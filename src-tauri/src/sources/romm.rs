@@ -105,7 +105,7 @@ impl RomSource for RommSource {
                 crate::settings::ArtworkSource::Romm => {
                     let has_art = [&rom.path_cover_small, &rom.path_cover_large].iter().any(|p| p.as_deref().is_some_and(|p| !p.is_empty()));
                     if super::artwork::cached_from(lib, id, provider, size).is_none()
-                        && (super::artwork::provider_missed_recently(lib, id, provider) || !lib.settings().artwork().online) { None }
+                        && super::artwork::provider_missed_recently(lib, id, provider) { None }
                     else if !has_art {
                         let _ = super::artwork::record_miss(lib, id, provider).await;
                         None

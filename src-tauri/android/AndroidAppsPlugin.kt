@@ -1,0 +1,130 @@
+package dev.romora.app
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+
+@InvokeArg
+class PackagesArgs {
+  var packages: Array<String> = arrayOf()
+}
+
+@InvokeArg
+class PackageArgs {
+  lateinit var packageName: String
+}
+
+@InvokeArg
+class AppApkArgs {
+  lateinit var path: String
+}
+
+/**
+ * Emulators on Android are apps of their own (see src/platform/applications.rs). Romora
+ * downloads their APKs through its download queue; this tells which catalog apps are installed,
+ * opens Android's install screen for a downloaded APK and its uninstall screen for Remove.
+ * Android 11+ only shows packages listed in the manifest's <queries> (scripts/android-setup.mjs).
+ */
+@TauriPlugin
+class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
+
+  /** The asked-for packages that are installed, each with its version name. */
+  @Command
+  fun installedPackages(invoke: Invoke) {
+    val asked = invoke.parseArgs(PackagesArgs::class.java).packages
+    val found = JSArray()
+    for (name in asked) {
+      val version = installedVersion(name) ?: continue
+      found.put(JSObject().apply {
+        put("package", name)
+        put("version", version)
+      })
+    }
+    invoke.resolve(JSObject().apply { put("installed", found) })
+  }
+
+  /** Opens Android's install screen, first asking for "Install unknown apps" if needed. */
+  @Command
+  fun installApk(invoke: Invoke) {
+    try {
+      val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+      if (!ApkInstall.mayInstall(activity)) {
+        startActivityForResult(invoke, ApkInstall.permissionIntent(activity), "installPermissionResult")
+        return
+      }
+      ApkInstall.openInstaller(activity, apk)
+      invoke.resolve()
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not open the installer")
+    }
+  }
+
+  @ActivityCallback
+  fun installPermissionResult(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+    // The settings screen always answers "cancelled", so ask Android again.
+    if (!ApkInstall.mayInstall(activity)) {
+      invoke.reject("Allow Romora to install unknown apps in Android settings, then try again.")
+      return
+    }
+    try {
+      ApkInstall.openInstaller(activity, ownApk(invoke.parseArgs(AppApkArgs::class.java).path))
+      invoke.resolve()
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not open the installer")
+    }
+  }
+
+  /** Opens Android's screen to uninstall an app; the player confirms it there. */
+  @Command
+  fun uninstallPackage(invoke: Invoke) {
+    try {
+      val name = invoke.parseArgs(PackageArgs::class.java).packageName
+      if (installedVersion(name) == null) {
+        invoke.resolve()
+        return
+      }
+      val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$name")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      activity.startActivity(intent)
+      invoke.resolve()
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not open Android's uninstall screen")
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun installedVersion(name: String): String? =
+    try {
+      val pm = activity.packageManager
+      val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0))
+      } else {
+        pm.getPackageInfo(name, 0)
+      }
+      info.versionName ?: ""
+    } catch (e: PackageManager.NameNotFoundException) {
+      null
+    }
+
+  /** Only an APK inside Romora's own app storage, where its download queue puts them. */
+  private fun ownApk(path: String): File {
+    val file = File(path).canonicalFile
+    val roots = listOfNotNull(activity.dataDir, activity.filesDir, activity.cacheDir, activity.getExternalFilesDir(null))
+      .map { it.canonicalFile }
+    if (!file.name.endsWith(".apk", ignoreCase = true) || !file.isFile || roots.none { file.startsWith(it) }) {
+      throw IllegalArgumentException("Not an APK that Romora downloaded")
+    }
+    return file
+  }
+}

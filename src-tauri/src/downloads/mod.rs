@@ -29,7 +29,7 @@ pub use verify::Digest;
 use tauri::{AppHandle, Manager, State};
 
 use crate::library::Library;
-use crate::platform::applications::{self, Installation};
+use crate::platform::applications::Installation;
 
 /// Queues RomM game `id` (`romm:<n>`) and returns its job id. Rust callers then `wait` on it.
 pub fn queue_game(app: &AppHandle, id: &str) -> Result<String, String> {
@@ -63,15 +63,12 @@ pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
     queue_game(&app, &id).map(drop)
 }
 
-/// Installs a catalog application through the platform's installation service.
+/// Installs a catalog application through the download queue (on Android the queue ends by
+/// opening Android's install screen for the APK).
 /// `accepted` is the SHA-256 of a VirusTotal-flagged file the player chose to install anyway.
 #[tauri::command]
-pub async fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<(), String> {
-    match Installation::current() {
-        Installation::Managed => queue_app_accepting(&app, &id, accepted).map(drop),
-        Installation::ExternalApk => applications::open_external_installer(&app, &id, accepted.as_deref()).await,
-        Installation::Unavailable => Err("App installation is unavailable on this device".into()),
-    }
+pub fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<(), String> {
+    queue_app_accepting(&app, &id, accepted).map(drop)
 }
 
 #[tauri::command]

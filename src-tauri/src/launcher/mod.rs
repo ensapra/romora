@@ -103,8 +103,8 @@ pub async fn prepare_game(app: AppHandle, id: String, option: Option<String>) ->
     if !game.downloaded {
         crate::downloads::queue_game(&app, &id)?;
     }
-    // Android emulators are separate apps the player installs; only desktop builds are ours.
-    if let Some(m) = chosen.filter(|_| !cfg!(target_os = "android")) {
+    // On Android the queue fetches the emulator's APK and then opens Android's install screen.
+    if let Some(m) = chosen {
         if install::installed(&app, &m.id).is_none() {
             crate::downloads::queue_app(&app, &m.id)?;
         }
@@ -138,8 +138,7 @@ pub async fn game_setups(app: AppHandle) -> BTreeMap<String, GameSetup> {
         .into_iter()
         .filter_map(|(game, option)| {
             let m = catalog.iter().find(|m| m.id == option)?;
-            // Android emulators are separate apps the player installs, so there is nothing to wait for.
-            let installed = cfg!(target_os = "android") || installed.contains(&option);
+            let installed = installed.contains(&option);
             Some((game, GameSetup { kind: m.kind, installed, option }))
         })
         .collect()

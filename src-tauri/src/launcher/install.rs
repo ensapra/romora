@@ -25,14 +25,24 @@ pub fn installed(app: &AppHandle, catalog_id: &str) -> Option<apps::Installed> {
 }
 
 /// Installs a recomp or emulator from the catalog unless it is already installed, and
-/// returns its recorded path.
+/// returns its recorded path (empty on Android for an app installed another way).
 pub async fn ensure_app(app: &AppHandle, catalog_id: &str) -> Result<PathBuf, String> {
     if let Some(i) = installed(app, catalog_id) {
         return Ok(PathBuf::from(i.path));
     }
     let job = downloads::queue_app(app, catalog_id)?;
     downloads::wait(app, &job).await?;
-    installed(app, catalog_id)
-        .map(|i| PathBuf::from(i.path))
-        .ok_or_else(|| format!("{catalog_id} finished downloading but is not installed"))
+    installed(app, catalog_id).map(|i| PathBuf::from(i.path)).ok_or_else(|| {
+        // Android: the download ended by opening Android's install screen, which the player
+        // has not confirmed yet.
+        if cfg!(target_os = "android") {
+            format!("Install {} on Android's screen, then press Play again.", app_name(catalog_id))
+        } else {
+            format!("{catalog_id} finished downloading but is not installed")
+        }
+    })
+}
+
+fn app_name(catalog_id: &str) -> String {
+    crate::catalog::bundled().into_iter().find(|m| m.id == catalog_id).map_or_else(|| catalog_id.to_string(), |m| m.name)
 }

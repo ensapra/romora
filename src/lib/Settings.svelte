@@ -320,7 +320,7 @@
         {/each}
       </ol>
       <button class="toggle" role="switch" aria-checked={artwork.online} disabled={!artworkLoaded || artworkSaving} onclick={toggleOnlineArtwork}>
-        <span>Fetch artwork online<span class="muted sub">Look online when a local image is not available.</span></span>
+        <span>Fetch artwork online<span class="muted sub">Look up box art on libretro-thumbnails when neither your files nor RomM have a cover.</span></span>
         <span class="knob" class:on={artwork.online}></span>
       </button>
       {#if artworkError}<p class="error">Couldn't save artwork settings: {artworkError}</p>{/if}
