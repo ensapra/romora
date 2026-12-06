@@ -206,12 +206,14 @@ async fn verify_build(m: &Manifest, b: &Build, dir: &Path, aapt2: Option<&Path>,
     if looks_like_installer(&program) {
         return report.add(id, platform, "program", Status::Fail, format!("{shown} looks like an installer; Romora only runs programs, so pick a portable build"));
     }
-    match binary::read(&program).map_err(|e| e.to_string()).and_then(|bin| binary::fits(platform, &bin).map(|()| bin)) {
-        Ok(bin) => report.add(id, platform, "program", Status::Ok, format!("{shown} ({bin})")),
+    match binary::read(&program).map_err(|e| e.to_string()).and_then(|bin| binary::fits(platform, &bin).map(|note| (bin, note))) {
+        Ok((bin, None)) => report.add(id, platform, "program", Status::Ok, format!("{shown} ({bin})")),
+        Ok((bin, Some(note))) => report.add(id, platform, "program", Status::Warn, format!("{shown} ({bin}): {note}")),
         Err(e) => return report.add(id, platform, "program", Status::Fail, format!("{shown} {e}")),
     }
 
     if runs_here(platform) {
+        crate::launcher::spec::ensure_executable(&program);
         let (status, detail) = smoke::launch(&program, LAUNCH_WAIT, dir);
         report.add(id, platform, "start", status, detail);
     }
@@ -240,7 +242,8 @@ fn has_recomplauncher_profile(installed: &Path) -> bool {
     here(root) || std::fs::read_dir(root).into_iter().flatten().flatten().any(|e| e.path().is_dir() && here(&e.path()))
 }
 
-/// Setup programs, which the app can't use: it runs a game's program straight from its folder.
+/// Setup programs, which the app can't use: it runs a game's program straight from its folder
+/// every time, and an installer would put the game somewhere Romora never looks.
 fn looks_like_installer(program: &Path) -> bool {
     let n = program.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
     n.ends_with(".msi") || ((n.contains("setup") || n.contains("installer")) && !n.contains("uninstall"))
@@ -272,5 +275,6 @@ mod tests {
         assert!(looks_like_installer(Path::new("x/App-Setup-1.2.exe")));
         assert!(looks_like_installer(Path::new("x/app.msi")));
         assert!(!looks_like_installer(Path::new("x/mGBA.exe")));
+        assert!(looks_like_installer(Path::new("x/Game_Installer-x86_64.AppImage")));
     }
 }

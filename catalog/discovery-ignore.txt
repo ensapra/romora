@@ -1,2 +1,3 @@
 # Repos the weekly port discovery should never propose, one `owner/repo` per line.
 # Add a line here when you turn a port down, with a short reason.
+shipa-2/Xerenge  # ships only an installer (asks for disc + install folder), nothing Romora can start directly

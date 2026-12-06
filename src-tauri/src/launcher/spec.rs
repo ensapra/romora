@@ -155,8 +155,26 @@ pub fn list_programs(root: &Path) -> Vec<PathBuf> {
 #[cfg(unix)]
 fn executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
+    // Zips made on Windows, and some tarballs, lose the execute bit; these names are programs
+    // anyway, and `ensure_executable` sets the bit before they start.
     path.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
-        || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage"))
+        || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage") || e.eq_ignore_ascii_case("x86_64"))
+}
+
+/// Gives a program its execute bit back if unpacking lost it. Unix only; best effort.
+pub fn ensure_executable(program: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = program.metadata() {
+            let mode = meta.permissions().mode();
+            if mode & 0o111 == 0 {
+                let _ = std::fs::set_permissions(program, std::fs::Permissions::from_mode(mode | 0o755));
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = program;
 }
 
 #[cfg(not(unix))]

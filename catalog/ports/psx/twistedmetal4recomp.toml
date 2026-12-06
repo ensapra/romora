@@ -21,10 +21,5 @@ asset = '-windows-x64\.zip$'
 platform = "linux-x86_64"
 asset = '-linux-x64\.zip$'
 
-[[builds]]
-platform = "macos-aarch64"
-asset = '-macos-arm64\.zip$'
-
-[[builds]]
-platform = "macos-x86_64"
-asset = '-macos-x64\.zip$'
+# No macOS builds: v0.3.37's Mac zips don't include libSDL3, so the game can't start
+# (found by catalog verification). Add them back once a release bundles it.

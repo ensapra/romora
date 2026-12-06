@@ -180,12 +180,27 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
 pub fn unpack_download(file: &Path, staging: &Path) -> Result<PathBuf, Error> {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     if extract::is_archive(&name) {
-        return extract::unpack(file, &staging.join("app"));
+        let out = extract::unpack(file, &staging.join("app"))?;
+        // Some projects zip up their tarball (the N64Recomp ports' `.zip` holds one `.tar.gz`,
+        // so its programs keep their execute bits): unpack that too.
+        if let Some(inner) = only_archive_in(&out) {
+            crate::archive::unpack(&inner, &out).map_err(Error::Extract)?;
+            std::fs::remove_file(&inner).ok();
+        }
+        return Ok(out);
     }
     if name.to_lowercase().ends_with(".appimage") {
         extract::make_executable(file);
     }
     Ok(file.to_path_buf())
+}
+
+/// The archive that is the only thing in `dir`, if so.
+fn only_archive_in(dir: &Path) -> Option<PathBuf> {
+    let mut entries = std::fs::read_dir(dir).ok()?.flatten();
+    let only = entries.next()?;
+    let name = only.file_name().to_string_lossy().into_owned();
+    (entries.next().is_none() && only.file_type().ok()?.is_file() && extract::is_archive(&name)).then(|| only.path())
 }
 
 pub async fn discard(app: &AppHandle, id: &str) {
@@ -197,6 +212,28 @@ pub async fn discard(app: &AppHandle, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_archive_inside_the_archive_is_unpacked_too() {
+        use std::io::Write;
+        let root = std::env::temp_dir().join(format!("romora-nested-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::create_dir_all(&root).unwrap();
+        let zip_of = |path: &Path, name: &str, data: &[u8]| {
+            let mut w = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+            w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(data).unwrap();
+            w.finish().unwrap();
+        };
+        let inner = root.join("inner.zip");
+        zip_of(&inner, "Game/Game.x86_64", b"elf");
+        let outer = root.join("Game-Linux.zip");
+        zip_of(&outer, "Game.zip", &std::fs::read(&inner).unwrap());
+        let out = unpack_download(&outer, &root).unwrap();
+        assert!(out.join("Game/Game.x86_64").is_file());
+        assert!(!out.join("Game.zip").exists(), "the inner archive is removed once unpacked");
+        std::fs::remove_dir_all(root).ok();
+    }
 
     #[test]
     fn staging_sits_next_to_the_install() {

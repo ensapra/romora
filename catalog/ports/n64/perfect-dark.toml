@@ -21,11 +21,17 @@ asset = '^pd-x86_64-windows\.zip$'
 [[builds]]
 platform = "linux-x86_64"
 asset = '^pd-x86_64-linux\.tar\.gz$'
+# The NTSC program; the archive also has PAL and Japanese ones, without execute bits.
+executable = "pd-x86_64-linux/pd.x86_64"
 
 [[builds]]
 platform = "macos-aarch64"
 asset = '^pd-arm64-osx\.tar\.xz$'
+# The NTSC program; the archive also has PAL and Japanese ones, without execute bits.
+executable = "pd-arm64-osx/pd.arm64"
 
 [[builds]]
 platform = "macos-x86_64"
 asset = '^pd-x86_64-osx\.tar\.xz$'
+# The NTSC program; the archive also has PAL and Japanese ones, without execute bits.
+executable = "pd-x86_64-osx/pd.x86_64"

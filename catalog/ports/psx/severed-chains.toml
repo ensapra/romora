@@ -18,6 +18,8 @@ title = "The Legend of Dragoon"
 [[builds]]
 platform = "windows-x86_64"
 asset = '_Windows\.zip$'
+# A batch file, which Romora doesn't pick by itself.
+executable = "launch.bat"
 
 [[builds]]
 platform = "linux-x86_64"

@@ -19,7 +19,7 @@ pub enum Binary {
     Linux(Arch),
     /// Every architecture a (universal) Mach-O file holds.
     Mac(Vec<Arch>),
-    /// A shell script (`#!`): runs anywhere it is allowed to.
+    /// A shell script (`#!`) or Windows batch file.
     Script,
     Unknown,
 }
@@ -37,6 +37,10 @@ impl std::fmt::Display for Binary {
 }
 
 pub fn read(path: &Path) -> std::io::Result<Binary> {
+    // Windows batch files have no header to read.
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd")) {
+        return Ok(Binary::Script);
+    }
     let mut head = Vec::with_capacity(4096);
     std::fs::File::open(path)?.take(4096).read_to_end(&mut head)?;
     Ok(parse(&head))
@@ -106,10 +110,14 @@ pub fn parse(b: &[u8]) -> Binary {
     Binary::Unknown
 }
 
-/// Whether a program of this kind runs on a catalog platform id. Ok carries a description.
-pub fn fits(platform: &str, bin: &Binary) -> Result<(), String> {
+/// Whether a program of this kind runs on a catalog platform id. `Ok(Some(note))`: it runs,
+/// with a caveat worth a warning.
+pub fn fits(platform: &str, bin: &Binary) -> Result<Option<&'static str>, String> {
+    if platform == "linux-x86_64" && *bin == Binary::Linux(Arch::X86) {
+        return Ok(Some("32-bit, so it only starts where 32-bit libraries are installed"));
+    }
     let ok = match (platform, bin) {
-        (_, Binary::Script) => !platform.starts_with("windows"),
+        (_, Binary::Script) => true,
         ("windows-x86_64", Binary::Windows(a)) => matches!(a, Arch::X86_64 | Arch::X86),
         ("linux-x86_64", Binary::Linux(a)) => *a == Arch::X86_64,
         ("linux-aarch64", Binary::Linux(a)) => *a == Arch::Aarch64,
@@ -120,7 +128,7 @@ pub fn fits(platform: &str, bin: &Binary) -> Result<(), String> {
         _ => false,
     };
     if ok {
-        Ok(())
+        Ok(None)
     } else {
         Err(format!("is a {bin}, which does not run on {platform}"))
     }
@@ -155,6 +163,7 @@ mod tests {
         assert!(fits("linux-x86_64", &parse(&elf(62))).is_ok());
         assert!(fits("linux-x86_64", &parse(&elf(183))).is_err());
         assert!(fits("linux-aarch64", &parse(&elf(183))).is_ok());
+        assert_eq!(fits("linux-x86_64", &parse(&elf(3))).map(|n| n.is_some()), Ok(true), "32-bit runs, with a warning");
         assert!(fits("windows-x86_64", &parse(&elf(62))).is_err());
     }
 
@@ -180,7 +189,6 @@ mod tests {
     fn text_is_not_a_program() {
         assert_eq!(parse(b"#!/bin/sh\nexec ./app"), Binary::Script);
         assert!(fits("linux-x86_64", &Binary::Script).is_ok());
-        assert!(fits("windows-x86_64", &Binary::Script).is_err());
         assert!(fits("linux-x86_64", &parse(b"<html>")).is_err());
     }
 }

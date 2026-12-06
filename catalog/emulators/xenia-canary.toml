@@ -19,4 +19,6 @@ window = { fullscreen = ["--fullscreen=true"], windowed = ["--fullscreen=false"]
 [[builds]]
 platform = "linux-x86_64"
 asset = '^xenia_canary_linux\.tar_?\.xz$'
+# Deeper than Romora looks for programs by itself.
+executable = "build/bin/Linux/Release/xenia_canary"
 window = { fullscreen = ["--fullscreen=true"], windowed = ["--fullscreen=false"] }

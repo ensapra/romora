@@ -121,6 +121,10 @@ fn tail(stderr: &str) -> String {
     if tail.chars().count() > 300 { format!("…{}", tail.chars().rev().take(300).collect::<Vec<_>>().into_iter().rev().collect::<String>()) } else { tail }
 }
 
+fn missing_mac_library(stderr: &str) -> bool {
+    stderr.contains("dyld") && stderr.contains("Library not loaded")
+}
+
 pub fn classify(exit: &Exit, stderr: &str) -> (Status, String) {
     let said = tail(stderr);
     let with_output = |what: String| if said.is_empty() { what } else { format!("{what}: {said}") };
@@ -133,7 +137,7 @@ pub fn classify(exit: &Exit, stderr: &str) -> (Status, String) {
                 return (Status::Fail, format!("Windows could not start it: {why} (0x{:08X})", *code as u32));
             }
             // macOS: a framework the app should carry is missing.
-            if stderr.contains("dyld") && stderr.contains("Library not loaded") {
+            if missing_mac_library(stderr) {
                 return (Status::Fail, with_output("macOS could not load a library the app should include".into()));
             }
             if stderr.contains("cannot execute binary file") || stderr.contains("Exec format error") {
@@ -141,10 +145,17 @@ pub fn classify(exit: &Exit, stderr: &str) -> (Status, String) {
             }
             // Linux: a system library the test machine lacks. Desktops usually have more, so
             // only a warning, but the list is worth reading.
+            if let Some(version) = stderr.split("version `GLIBC_").nth(1).and_then(|r| r.split('\'').next()) {
+                return (Status::Warn, format!("needs a newer Linux than the test machine's (glibc {version}); older distributions can't run it"));
+            }
             if stderr.contains("error while loading shared libraries") {
                 return (Status::Warn, with_output("needs a system library the test machine lacks".into()));
             }
             (Status::Warn, with_output(format!("quit with code {code} (the test machine has no GPU, ROM or controller)")))
+        }
+        // dyld aborts the program when a library the app should carry is missing.
+        Exit::Signal(_) if missing_mac_library(stderr) => {
+            (Status::Fail, with_output("macOS could not load a library the app should include".into()))
         }
         Exit::Signal(sig) => (Status::Warn, with_output(format!("crashed (signal {sig}); the test machine has no GPU, ROM or controller"))),
     }
@@ -167,6 +178,10 @@ mod tests {
         assert_eq!(status, Status::Warn);
         assert!(detail.contains("libfuse.so.2"), "{detail}");
         assert_eq!(classify(&Exit::Signal(11), "Vulkan: no device").0, Status::Warn);
+        assert_eq!(classify(&Exit::Signal(6), "dyld[9]: Library not loaded: @rpath/libSDL3.0.dylib").0, Status::Fail);
+        let (status, detail) = classify(&Exit::Code(1), "./app: /lib/libc.so.6: version `GLIBC_2.38' not found (required by ./app)");
+        assert_eq!(status, Status::Warn);
+        assert!(detail.contains("glibc 2.38"), "{detail}");
         assert_eq!(classify(&Exit::Code(3), "").0, Status::Warn);
     }
 

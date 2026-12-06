@@ -13,20 +13,7 @@ pub(crate) fn run_and_wait(
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    // Unpacked zips and AppImages may have lost their execute bit.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if let Ok(meta) = cmd.program.metadata() {
-            let mode = meta.permissions().mode();
-            if mode & 0o111 == 0 {
-                let _ = std::fs::set_permissions(
-                    &cmd.program,
-                    std::fs::Permissions::from_mode(mode | 0o755),
-                );
-            }
-        }
-    }
+    spec::ensure_executable(&cmd.program);
     let mut process = std::process::Command::new(&cmd.program);
     process
         .args(&cmd.args)
