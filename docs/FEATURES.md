@@ -57,7 +57,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | ui | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | ui | Installs go through the download queue. Unpacks zip, 7z and tar; AppImages made executable |
-| Catalog updates without reinstalling: signed catalog from the `catalog` branch on launch and every 6 h, cached for offline; Settings > Store has Update catalog now and an automatic toggle | 🟡 | unit (signature, min_app), ui (settings) | Published by the Publish catalog workflow after Catalog check passes on main. Needs the first publish run on main ([docs/catalog-updates.md](catalog-updates.md)) |
+| Catalog updates without reinstalling: signed catalog from the `catalog-data` branch on launch and every 6 h, cached for offline; Settings > Store has Update catalog now and an automatic toggle | 🟡 | unit (signature, min_app), ui (settings) | Published by the Publish catalog workflow after Catalog check passes on main. Needs the first publish run on main ([docs/catalog-updates.md](catalog-updates.md)) |
 | Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (install folder) |  |
 | Store: console filter; emulators shown as console tiles (Romora-drawn art), greyed out until an emulator for that console is installed; opening one lists its emulators | ✅ | ui | An emulator for several consoles is listed under each |
 | Tab switch animation | ✅ | preview | |
