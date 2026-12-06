@@ -636,6 +636,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       );
       return undefined as T;
     }
+    case "android_permissions":
+      return { install_apps: true, all_files: true } as T;
+    case "open_android_permission":
+      return undefined as T;
     case "uninstall_app":
       await sleep(900);
       installedApps.delete(args.id);

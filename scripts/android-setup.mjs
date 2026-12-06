@@ -51,6 +51,14 @@ for (const permission of ["REQUEST_INSTALL_PACKAGES", "REQUEST_DELETE_PACKAGES",
     beforeApplication(`<uses-permission android:name="android.permission.${permission}" />`);
   }
 }
+// "All files access": games and saves live in a shared Romora folder that emulator apps such as
+// RetroArch can open by path. The player allows it once in Android's settings (welcome flow).
+for (const [permission, maxSdk] of [["MANAGE_EXTERNAL_STORAGE"], ["WRITE_EXTERNAL_STORAGE", 29], ["READ_EXTERNAL_STORAGE", 32]]) {
+  if (!manifestText.includes(`android.permission.${permission}"`)) {
+    const limit = maxSdk ? ` android:maxSdkVersion="${maxSdk}"` : "";
+    beforeApplication(`<uses-permission android:name="android.permission.${permission}"${limit} />`);
+  }
+}
 const packages = catalogPackages(join("catalog"));
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);
