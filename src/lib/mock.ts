@@ -553,6 +553,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_folder_artwork":
       folderArtwork = args.on;
       return undefined as T;
+    case "system_insets":
+      return { top: 0, right: 0, bottom: 0, left: 0 } as T;
     case "window_mode":
       return windowMode as T;
     case "set_window_mode":

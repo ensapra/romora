@@ -8,9 +8,10 @@
   ];
 </script>
 
+<!-- Same row and segmented look as the other Appearance settings. -->
 <div class="control">
-  <p class="muted small">{label}</p>
-  <div class="segmented three" role="radiogroup" aria-label={label}>
+  <span>{label}</span>
+  <div class="segmented" role="radiogroup" aria-label={label}>
     {#each modes as mode (mode.id)}
       <button role="radio" aria-checked={value === mode.id} class:on={value === mode.id} onclick={() => onchange(mode.id)}>{mode.label}</button>
     {/each}
@@ -18,15 +19,13 @@
 </div>
 
 <style>
-  .control { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 240px); align-items: center; gap: 12px; }
-  p { margin: 0; }
-  .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  button { border: 0; border-radius: 8px; padding: 9px 6px; background: var(--surface); color: var(--muted); font: inherit; font-size: 0.85rem; white-space: nowrap; }
-  button.on { background: var(--accent); color: var(--accent-ink); }
+  .control { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 260px); align-items: center; gap: 12px; }
+  .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface); border-radius: 12px; }
+  button { border: 0; border-radius: 9px; padding: 9px 4px; background: transparent; color: var(--muted); font: inherit; font-size: 0.88rem; font-weight: 600; white-space: nowrap; }
+  button.on { background: var(--surface-2); color: var(--text); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  @media (max-width: 400px) {
-    .control { grid-template-columns: minmax(80px, 1fr) minmax(0, 180px); gap: 8px; }
-    .segmented { grid-template-columns: 0.7fr 1.2fr 1fr; gap: 2px; }
-    button { padding-inline: 3px; font-size: 0.78rem; }
+  @media (max-width: 600px) {
+    .control { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    button { min-height: 44px; }
   }
 </style>

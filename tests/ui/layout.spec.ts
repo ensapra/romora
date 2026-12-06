@@ -26,6 +26,9 @@ test("every screen fits the width @phone", async ({ library: page }) => {
   for (const section of ["Appearance", "Controller", "Artwork", "Saves", "Library", "GitHub", "Achievements", "Updates", "About"]) {
     await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section, exact: true }).click();
     await noSideScroll(page, `Settings › ${section}`);
+    // Phones show one section at a time, with a way back to the list.
+    const back = page.getByRole("button", { name: "All settings" });
+    if (await back.isVisible()) await back.click();
   }
 });
 

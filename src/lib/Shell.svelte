@@ -326,7 +326,7 @@
   .home-focused :global(.home-collection) { min-height: 60vh; }
   /* Narrow screens: header steps aside, games become a strip on top, options fill the rest. */
   @media (max-width: 800px) {
-    .shell.home-focused { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 0; }
+    .shell.home-focused { display: flex; flex-direction: column; height: calc(100vh - var(--safe-top) - var(--safe-bottom)); height: calc(100dvh - var(--safe-top) - var(--safe-bottom)); padding-bottom: 0; }
     .home-focused header { display: none; }
     .home-focused main { flex: none; width: 100%; margin: 0; z-index: 12; }
   }
@@ -541,7 +541,7 @@
     /* Phones: the sections live in a bar along the bottom, in thumb reach; search, refresh
        and settings stay on top. */
     .shell {
-      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      padding-bottom: calc(84px + var(--safe-bottom));
     }
     .tabs {
       position: fixed;
@@ -551,7 +551,7 @@
       z-index: 25; /* above sticky bars in the page, below dialogs */
       justify-content: space-around;
       gap: 0;
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      padding: 6px 8px calc(6px + var(--safe-bottom));
       background: color-mix(in srgb, var(--surface) 92%, transparent);
       backdrop-filter: blur(16px);
       border-top: 1px solid var(--line);

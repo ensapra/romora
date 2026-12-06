@@ -288,6 +288,9 @@ export function onApkUpdateProgress(cb: (p: ApkUpdateProgress) => void): () => v
   return () => void un.then((f) => f());
 }
 
+/** CSS pixels the status bar, cutout and navigation bar cover on each side (Android). */
+export type SystemInsets = { top: number; right: number; bottom: number; left: number };
+
 const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   inApp
     ? invoke<T>(cmd, args).catch((e) => {
@@ -337,6 +340,7 @@ export const api = {
   folderArtwork: () => call<boolean>("folder_artwork"),
   setFolderArtwork: (on: boolean) => call<void>("set_folder_artwork", { on }),
   windowMode: () => call<WindowMode>("window_mode"),
+  systemInsets: () => call<SystemInsets>("system_insets"),
   setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),

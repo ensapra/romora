@@ -1,5 +1,6 @@
 mod achievements;
 mod apk_update;
+mod system_insets;
 mod apps;
 mod archive;
 mod autosetup;
@@ -126,6 +127,7 @@ pub fn run() {
     let builder = builder
         .plugin(android_storage::plugin())
         .plugin(apk_update::plugin())
+        .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
@@ -172,6 +174,7 @@ pub fn run() {
             library::folder_artwork,
             library::set_folder_artwork,
             library::window_mode,
+            system_insets::system_insets,
             library::set_window_mode,
             library::artwork_settings,
             library::set_artwork_settings,
