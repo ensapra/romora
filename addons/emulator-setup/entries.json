@@ -1,0 +1,1853 @@
+[
+ {
+  "id": "aps3e",
+  "name": "aPS3e",
+  "kind": "emulator",
+  "source": {
+   "repo": "aenu1/aps3e"
+  },
+  "saves_note": "on Android it keeps saves in its own app storage, which Romora can't reach.",
+  "systems": [
+   "ps3"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "aenu.aps3e",
+     "activity": "aenu.aps3e.EmulatorActivity",
+     "action": "aenu.intent.action.APS3E",
+     "data": "",
+     "extras": {
+      "iso_uri": "{rom_uri}"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "ares",
+  "name": "ares",
+  "kind": "emulator",
+  "source": {
+   "repo": "ares-emulator/ares"
+  },
+  "aliases": [
+   "higan"
+  ],
+  "systems": [
+   "n64",
+   "snes",
+   "nes",
+   "genesis",
+   "sms",
+   "gb",
+   "gbc",
+   "gba",
+   "pce",
+   "ngp",
+   "ws"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ],
+  "bios": [
+   {
+    "system": "gba",
+    "name": "a Game Boy Advance BIOS",
+    "id": "gba",
+    "files": [
+     "gba_bios.bin",
+     "gba.bin",
+     "bios.rom",
+     "*.bin"
+    ],
+    "hint": "gba_bios.bin"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "--setting",
+     "GameBoyAdvance/Firmware/BIOS.World={bios.gba}",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "borderless": [
+      "--pseudofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "--setting",
+     "GameBoyAdvance/Firmware/BIOS.World={bios.gba}",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "borderless": [
+      "--pseudofullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "armsx2",
+  "name": "ARMSX2",
+  "kind": "emulator",
+  "source": {
+   "repo": "ARMSX2/ARMSX2"
+  },
+  "systems": [
+   "ps2"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.armsx2",
+     "activity": "com.armsx2.MainActivity"
+    }
+   }
+  ]
+ },
+ {
+  "id": "azahar",
+  "name": "Azahar",
+  "kind": "emulator",
+  "source": {
+   "repo": "azahar-emu/azahar"
+  },
+  "saves_note": "3DS saves are folders per game inside its SD card folder.",
+  "aliases": [
+   "Citra",
+   "Lime3DS"
+  ],
+  "systems": [
+   "3ds"
+  ],
+  "bios": [
+   {
+    "system": "3ds",
+    "name": "the 3DS AES keys (aes_keys.txt)",
+    "files": [
+     "aes_keys.txt"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/user/sysdata/aes_keys.txt",
+     "linux-x86_64": "{data_home}/azahar-emu/sysdata/aes_keys.txt"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "android",
+    "android": {
+     "package": "org.azahar_emu.azahar",
+     "activity": "org.citra.citra_emu.activities.EmulationActivity"
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "bizhawk",
+  "name": "BizHawk",
+  "kind": "emulator",
+  "source": {
+   "repo": "TASEmulators/BizHawk"
+  },
+  "systems": [
+   "nes",
+   "snes",
+   "n64",
+   "gb",
+   "gbc",
+   "gba",
+   "nds",
+   "genesis",
+   "sms",
+   "gamegear",
+   "psx",
+   "saturn",
+   "tg16",
+   "atari2600"
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{program_dir}/config.ini",
+    "linux-x86_64": "{program_dir}/config.ini"
+   },
+   "defaults": {
+    "LastWrittenFrom": "{app_version}"
+   },
+   "always": {
+    "PathEntries": {
+     "Paths[System=NES,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=SNES,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=N64,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GB_GBC_SGB,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GBA,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=NDS,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GEN,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=SMS,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GG,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=PSX,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=SAT,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=PCE_PCECD_SGX_SGXCD,Type=Save RAM]": {
+      "Path": "{saves}"
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "cemu",
+  "name": "Cemu",
+  "kind": "emulator",
+  "source": {
+   "repo": "cemu-project/Cemu"
+  },
+  "saves_note": "Wii U saves are folders per game and user inside its mlc folder.",
+  "systems": [
+   "wiiu"
+  ],
+  "bios": [
+   {
+    "system": "wiiu",
+    "name": "the Wii U keys (keys.txt)",
+    "files": [
+     "keys.txt"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/portable/keys.txt",
+     "linux-x86_64": "{data_home}/Cemu/keys.txt"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "portable/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "citra-mmj",
+  "name": "Citra MMJ",
+  "kind": "emulator",
+  "source": {
+   "repo": "weihuoya/citra"
+  },
+  "systems": [
+   "3ds"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "org.citra.emu",
+     "activity": ".ui.EmulationActivity",
+     "data": "",
+     "extras": {
+      "GamePath": "{rom}"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "cxbx-reloaded",
+  "name": "Cxbx-Reloaded",
+  "kind": "emulator",
+  "source": {
+   "repo": "Cxbx-Reloaded/Cxbx-Reloaded"
+  },
+  "saves_note": "Xbox saves live inside its emulated hard disk folder.",
+  "systems": [
+   "xbox"
+  ]
+ },
+ {
+  "id": "duckstation",
+  "name": "DuckStation",
+  "kind": "emulator",
+  "source": {
+   "repo": "stenzek/duckstation"
+  },
+  "systems": [
+   "psx"
+  ],
+  "bios": [
+   {
+    "system": "psx",
+    "name": "a PlayStation BIOS",
+    "files": [
+     "*.bin"
+    ],
+    "hint": "for example scph5501.bin for US games, scph5502.bin for European or scph5500.bin for Japanese"
+   }
+  ],
+  "setup": {
+   "format": "ini",
+   "portable": [
+    "portable.txt"
+   ],
+   "config": {
+    "windows-x86_64": "{program_dir}/settings.ini",
+    "linux-x86_64": "{config_home}/duckstation/settings.ini",
+    "macos": "{profile_home}/Library/Application Support/DuckStation/settings.ini"
+   },
+   "always": {
+    "BIOS": {
+     "SearchDirectory": "{bios}"
+    },
+    "MemoryCards": {
+     "Directory": "{saves}"
+    }
+   },
+   "defaults": {
+    "Main": {
+     "SetupWizardIncomplete": false,
+     "StartFullscreen": true,
+     "ConfirmPowerOff": false
+    },
+    "AutoUpdater": {
+     "CheckAtStartup": false
+    },
+    "MemoryCards": {
+     "Card1Type": "PerGameTitle"
+    },
+    "Hotkeys": {
+     "TogglePauseMenu": "SDL-0/Back & SDL-0/Start"
+    },
+    "Pad1": {
+     "Type": "AnalogController",
+     "Up": "SDL-0/DPadUp",
+     "Down": "SDL-0/DPadDown",
+     "Left": "SDL-0/DPadLeft",
+     "Right": "SDL-0/DPadRight",
+     "Cross": "SDL-0/A",
+     "Circle": "SDL-0/B",
+     "Square": "SDL-0/X",
+     "Triangle": "SDL-0/Y",
+     "Select": "SDL-0/Back",
+     "Start": "SDL-0/Start",
+     "L1": "SDL-0/LeftShoulder",
+     "R1": "SDL-0/RightShoulder",
+     "L2": "SDL-0/+LeftTrigger",
+     "R2": "SDL-0/+RightTrigger",
+     "L3": "SDL-0/LeftStick",
+     "R3": "SDL-0/RightStick",
+     "LLeft": "SDL-0/-LeftX",
+     "LRight": "SDL-0/+LeftX",
+     "LUp": "SDL-0/-LeftY",
+     "LDown": "SDL-0/+LeftY",
+     "RLeft": "SDL-0/-RightX",
+     "RRight": "SDL-0/+RightX",
+     "RUp": "SDL-0/-RightY",
+     "RDown": "SDL-0/+RightY",
+     "Analog": "SDL-0/Guide",
+     "SmallMotor": "SDL-0/SmallMotor",
+     "LargeMotor": "SDL-0/LargeMotor"
+    }
+   },
+   "achievements": {
+    "values": {
+     "Cheevos": {
+      "Enabled": true,
+      "Username": "{ra.user}",
+      "Token": "{ra.token_duckstation}",
+      "LoginTimestamp": "{ra.login_time}"
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "eden",
+  "name": "Eden",
+  "kind": "emulator",
+  "source": {
+   "repo": "eden-emu/eden",
+   "forge": "git.eden-emu.dev"
+  },
+  "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+  "aliases": [
+   "yuzu"
+  ],
+  "systems": [
+   "switch"
+  ],
+  "bios": [
+   {
+    "system": "switch",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own Switch",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/eden/keys/",
+     "linux-aarch64": "{data_home}/eden/keys/"
+    }
+   },
+   {
+    "system": "switch",
+    "name": "the Switch title keys (title.keys)",
+    "files": [
+     "title.keys"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/eden/keys/",
+     "linux-aarch64": "{data_home}/eden/keys/"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "android",
+    "android": {
+     "package": "dev.eden.eden_emulator",
+     "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+     "action": "android.nfc.action.TECH_DISCOVERED"
+    }
+   }
+  ]
+ },
+ {
+  "id": "eglantine",
+  "name": "Eglantine",
+  "kind": "emulator",
+  "source": {
+   "repo": "Eglantine-Community/Eglantine"
+  },
+  "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+  "systems": [
+   "switch-2"
+  ],
+  "tier": "D",
+  "bios": [
+   {
+    "system": "switch-2",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own console",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/eglantine/keys/",
+     "linux-aarch64": "{data_home}/eglantine/keys/"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "flycast",
+  "name": "Flycast",
+  "kind": "emulator",
+  "source": {
+   "repo": "flyinghead/flycast"
+  },
+  "saves_note": "on macOS Romora does not point it at the save folder yet.",
+  "systems": [
+   "dc"
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "windows-x86_64": "{program_dir}/emu.cfg",
+    "linux-x86_64": "{config_home}/flycast/emu.cfg"
+   },
+   "always": {
+    "config": {
+     "Dreamcast.VMUPath": "{saves}",
+     "Dreamcast.SavePath": "{saves}"
+    }
+   }
+  },
+  "bios": [
+   {
+    "system": "dc",
+    "name": "the Dreamcast boot ROM",
+    "files": [
+     "dc_boot.bin"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/data/",
+     "linux-x86_64": "{data_home}/flycast/"
+    }
+   },
+   {
+    "system": "dc",
+    "name": "the Dreamcast flash ROM",
+    "files": [
+     "dc_flash.bin"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/data/",
+     "linux-x86_64": "{data_home}/flycast/"
+    }
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.flycast.emulator",
+     "activity": "com.flycast.emulator.MainActivity"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gopher64",
+  "name": "Gopher64",
+  "kind": "emulator",
+  "source": {
+   "repo": "gopher64/gopher64"
+  },
+  "saves_note": "on macOS Romora does not move its saves yet.",
+  "systems": [
+   "n64"
+  ],
+  "setup": {
+   "portable": [
+    "portable.txt"
+   ]
+  },
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/portable_data/data/saves",
+    "matching": "changed"
+   }
+  ]
+ },
+ {
+  "id": "lichii",
+  "name": "Lichii",
+  "kind": "emulator",
+  "source": {
+   "repo": "zortos293/Lichii"
+  },
+  "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+  "systems": [
+   "switch-2",
+   "switch"
+  ],
+  "tier": "D",
+  "bios": [
+   {
+    "system": "switch-2",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own console",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/lichii/keys/",
+     "linux-aarch64": "{data_home}/lichii/keys/"
+    }
+   },
+   {
+    "system": "switch",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own console",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/lichii/keys/",
+     "linux-aarch64": "{data_home}/lichii/keys/"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "mame4droid",
+  "name": "MAME4droid",
+  "kind": "emulator",
+  "source": {
+   "repo": "seleuco/MAME4droid-current"
+  },
+  "systems": [
+   "arcade"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.seleuco.mame4d2024",
+     "activity": "com.seleuco.mame4droid.MAME4droid"
+    }
+   }
+  ]
+ },
+ {
+  "id": "melonds-android",
+  "name": "melonDS Android",
+  "kind": "emulator",
+  "source": {
+   "repo": "rafaelvcaetano/melonDS-android"
+  },
+  "systems": [
+   "nds"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "me.magnum.melonds",
+     "activity": ".ui.emulator.EmulatorActivity",
+     "action": "me.magnum.melonds.LAUNCH_ROM",
+     "data": "",
+     "extras": {
+      "uri": "{rom_uri}"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "melonds",
+  "name": "melonDS",
+  "kind": "emulator",
+  "source": {
+   "repo": "melonDS-emu/melonDS"
+  },
+  "systems": [
+   "nds"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "mesen2",
+  "name": "Mesen",
+  "kind": "emulator",
+  "source": {
+   "repo": "SourMesen/Mesen2"
+  },
+  "saves_note": "on macOS Romora does not point it at the save folder yet.",
+  "systems": [
+   "nes",
+   "famicom",
+   "snes",
+   "gb",
+   "gbc",
+   "gba",
+   "tg16",
+   "sms",
+   "gamegear",
+   "wonderswan",
+   "wonderswan-color"
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{program_dir}/settings.json",
+    "linux-x86_64": "{program_dir}/settings.json"
+   },
+   "defaults": {
+    "ConfigUpgrade": 1
+   },
+   "always": {
+    "Preferences": {
+     "OverrideSaveDataFolder": true,
+     "SaveDataFolder": "{saves}"
+    }
+   }
+  }
+ },
+ {
+  "id": "mgba",
+  "name": "mGBA",
+  "kind": "emulator",
+  "source": {
+   "repo": "mgba-emu/mgba"
+  },
+  "systems": [
+   "gba",
+   "gb",
+   "gbc"
+  ],
+  "setup": {
+   "format": "ini",
+   "portable": [
+    "portable.ini"
+   ],
+   "config": {
+    "windows-x86_64": "{program_dir}/config.ini",
+    "linux-x86_64": "{config_home}/mgba/config.ini",
+    "macos": "{profile_home}/.config/mgba/config.ini"
+   },
+   "always": {
+    "ports.qt": {
+     "savegamePath": "{saves}"
+    }
+   },
+   "window": {
+    "windowed": {
+     "ports.qt": {
+      "fullscreen": 0
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pcsx2",
+  "name": "PCSX2",
+  "kind": "emulator",
+  "source": {
+   "repo": "PCSX2/pcsx2"
+  },
+  "systems": [
+   "ps2"
+  ],
+  "bios": [
+   {
+    "system": "ps2",
+    "name": "a PlayStation 2 BIOS",
+    "files": [
+     "*.bin",
+     "*.rom0"
+    ],
+    "hint": "for example SCPH-70012.bin, dumped from your own console"
+   }
+  ],
+  "setup": {
+   "format": "ini",
+   "portable": [
+    "portable.txt"
+   ],
+   "config": {
+    "windows-x86_64": "{program_dir}/inis/PCSX2.ini",
+    "linux-x86_64": "{config_home}/PCSX2/inis/PCSX2.ini",
+    "macos": "{profile_home}/Library/Application Support/PCSX2/inis/PCSX2.ini"
+   },
+   "always": {
+    "Folders": {
+     "Bios": "{bios}",
+     "MemoryCards": "{saves}"
+    },
+    "UI": {
+     "SettingsVersion": 1
+    }
+   },
+   "defaults": {
+    "UI": {
+     "SetupWizardIncomplete": false,
+     "StartFullscreen": true,
+     "ConfirmShutdown": false
+    },
+    "MemoryCards": {
+     "Slot1_Enable": true,
+     "Slot1_Filename": "Mcd001.ps2"
+    },
+    "Hotkeys": {
+     "OpenPauseMenu": "SDL-0/Back & SDL-0/Start"
+    },
+    "Pad1": {
+     "Type": "DualShock2",
+     "Up": "SDL-0/DPadUp",
+     "Down": "SDL-0/DPadDown",
+     "Left": "SDL-0/DPadLeft",
+     "Right": "SDL-0/DPadRight",
+     "Cross": "SDL-0/A",
+     "Circle": "SDL-0/B",
+     "Square": "SDL-0/X",
+     "Triangle": "SDL-0/Y",
+     "Select": "SDL-0/Back",
+     "Start": "SDL-0/Start",
+     "L1": "SDL-0/LeftShoulder",
+     "R1": "SDL-0/RightShoulder",
+     "L2": "SDL-0/+LeftTrigger",
+     "R2": "SDL-0/+RightTrigger",
+     "L3": "SDL-0/LeftStick",
+     "R3": "SDL-0/RightStick",
+     "LLeft": "SDL-0/-LeftX",
+     "LRight": "SDL-0/+LeftX",
+     "LUp": "SDL-0/-LeftY",
+     "LDown": "SDL-0/+LeftY",
+     "RLeft": "SDL-0/-RightX",
+     "RRight": "SDL-0/+RightX",
+     "RUp": "SDL-0/-RightY",
+     "RDown": "SDL-0/+RightY",
+     "Analog": "SDL-0/Guide",
+     "SmallMotor": "SDL-0/SmallMotor",
+     "LargeMotor": "SDL-0/LargeMotor"
+    }
+   },
+   "achievements": {
+    "values": {
+     "Achievements": {
+      "Enabled": true,
+      "Username": "{ra.user}",
+      "Token": "{ra.token}",
+      "LoginTimestamp": "{ra.login_time}"
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "ppsspp",
+  "name": "PPSSPP",
+  "kind": "emulator",
+  "source": {
+   "repo": "hrydgard/ppsspp"
+  },
+  "saves_note": "it keeps each game's saves as folders inside its memory stick folder.",
+  "systems": [
+   "psp"
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "windows-x86_64": "{program_dir}/memstick/PSP/SYSTEM/ppsspp.ini"
+   },
+   "defaults": {
+    "General": {
+     "FirstRun": false,
+     "CheckForNewVersion": false
+    },
+    "Graphics": {
+     "FullScreen": true
+    }
+   },
+   "achievements": {
+    "token_file": "{config_dir}/ppsspp_retroachievements.dat",
+    "values": {
+     "Achievements": {
+      "AchievementsEnable": true,
+      "AchievementsUserName": "{ra.user}"
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "retroarch",
+  "name": "RetroArch",
+  "kind": "emulator",
+  "source": {
+   "repo": "libretro/RetroArch"
+  },
+  "systems": [
+   "gb",
+   "gbc",
+   "gba",
+   "nes",
+   "famicom",
+   "snes",
+   "n64",
+   "genesis",
+   "sms",
+   "gamegear",
+   "psx",
+   "pce",
+   "tg16",
+   "atari2600",
+   "ngp",
+   "wonderswan",
+   "wonderswan-color",
+   "ws",
+   "arcade"
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{shared}/retroarch/saves"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.retroarch.aarch64",
+     "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
+     "action": "android.intent.action.MAIN",
+     "data": "",
+     "rom_path": true,
+     "extras": {
+      "ROM": "{rom}",
+      "LIBRETRO": "/data/data/{package}/cores/{core}_libretro_android.so",
+      "CONFIGFILE": "{shared}/retroarch/retroarch.cfg"
+     },
+     "cores": {
+      "gb": "gambatte",
+      "gbc": "gambatte",
+      "gba": "mgba",
+      "nes": "fceumm",
+      "famicom": "fceumm",
+      "snes": "snes9x",
+      "n64": "mupen64plus_next_gles3",
+      "genesis": "genesis_plus_gx",
+      "sms": "genesis_plus_gx",
+      "gamegear": "genesis_plus_gx",
+      "psx": "pcsx_rearmed",
+      "pce": "mednafen_pce_fast",
+      "tg16": "mednafen_pce_fast",
+      "atari2600": "stella",
+      "ngp": "mednafen_ngp",
+      "wonderswan": "mednafen_wswan",
+      "wonderswan-color": "mednafen_wswan",
+      "ws": "mednafen_wswan",
+      "arcade": "fbneo"
+     },
+     "config": {
+      "file": "{shared}/retroarch/retroarch.cfg",
+      "values": {
+       "savefile_directory": "{shared}/retroarch/saves",
+       "savefiles_in_content_dir": "false",
+       "sort_savefiles_enable": "false",
+       "sort_savefiles_by_content_enable": "false"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "rmg",
+  "name": "Rosalie's Mupen GUI",
+  "kind": "emulator",
+  "source": {
+   "repo": "Rosalie241/RMG"
+  },
+  "saves_note": "on Linux Romora does not point it at the save folder yet.",
+  "systems": [
+   "n64"
+  ],
+  "aliases": [
+   "RMG"
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "windows-x86_64": "{program_dir}/Config/mupen64plus.cfg"
+   },
+   "always": {
+    "Core": {
+     "SaveSRAMPath": "\"{saves}\""
+    }
+   }
+  }
+ },
+ {
+  "id": "rpcs3",
+  "name": "RPCS3",
+  "kind": "emulator",
+  "source": {
+   "repo": "RPCS3/rpcs3",
+   "renamed_from": [
+    "RPCS3/rpcs3-binaries-win"
+   ]
+  },
+  "saves_note": "PS3 saves are folders per game inside its dev_hdd0 folder.",
+  "systems": [
+   "ps3"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "--no-gui",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "--no-gui",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "sameboy",
+  "name": "SameBoy",
+  "kind": "emulator",
+  "source": {
+   "repo": "LIJI32/SameBoy"
+  },
+  "systems": [
+   "gb",
+   "gbc"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ]
+ },
+ {
+  "id": "shadps4",
+  "name": "shadPS4",
+  "kind": "emulator",
+  "source": {
+   "repo": "shadps4-emu/shadPS4"
+  },
+  "saves_note": "PS4 saves are folders per game inside its user folder.",
+  "systems": [
+   "ps4"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen",
+      "true"
+     ],
+     "windowed": [
+      "--fullscreen",
+      "false"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen",
+      "true"
+     ],
+     "windowed": [
+      "--fullscreen",
+      "false"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen",
+      "true"
+     ],
+     "windowed": [
+      "--fullscreen",
+      "false"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "skyemu",
+  "name": "SkyEmu",
+  "kind": "emulator",
+  "source": {
+   "repo": "skylersaleh/SkyEmu"
+  },
+  "systems": [
+   "gb",
+   "gbc",
+   "gba",
+   "nds"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.sky.SkyEmu",
+     "activity": ".EnhancedNativeActivity"
+    }
+   }
+  ]
+ },
+ {
+  "id": "snes9x",
+  "name": "Snes9x",
+  "kind": "emulator",
+  "source": {
+   "repo": "snes9xgit/snes9x"
+  },
+  "saves_note": "on macOS Romora does not point it at the save folder yet.",
+  "systems": [
+   "snes"
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{install}/Saves"
+   }
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "linux-x86_64": "{config_home}/snes9x/snes9x.conf"
+   },
+   "always": {
+    "Files": {
+     "SRAMDirectory": "{saves}"
+    }
+   }
+  }
+ },
+ {
+  "id": "stella",
+  "name": "Stella",
+  "kind": "emulator",
+  "source": {
+   "repo": "stella-emu/stella"
+  },
+  "no_saves": true,
+  "systems": [
+   "atari2600"
+  ]
+ },
+ {
+  "id": "supermodel",
+  "name": "Supermodel",
+  "kind": "emulator",
+  "source": {
+   "repo": "trzy/Supermodel"
+  },
+  "saves_note": "on Linux and macOS Romora does not move its saves yet.",
+  "systems": [
+   "arcade"
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/NVRAM"
+   }
+  ]
+ },
+ {
+  "id": "vita3k",
+  "name": "Vita3K",
+  "kind": "emulator",
+  "source": {
+   "repo": "Vita3K/Vita3K"
+  },
+  "saves_note": "PS Vita saves are folders per game inside its ux0 folder.",
+  "systems": [
+   "psvita"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "xemu",
+  "name": "xemu",
+  "kind": "emulator",
+  "source": {
+   "repo": "xemu-project/xemu"
+  },
+  "saves_note": "Xbox saves live inside the hard disk image.",
+  "systems": [
+   "xbox"
+  ],
+  "bios": [
+   {
+    "system": "xbox",
+    "id": "mcpx",
+    "name": "the MCPX boot ROM",
+    "files": [
+     "mcpx_1.0.bin",
+     "mcpx*.bin"
+    ]
+   },
+   {
+    "system": "xbox",
+    "id": "flash",
+    "name": "an Xbox flash ROM",
+    "files": [
+     "complex_4627*.bin",
+     "*4627*.bin",
+     "*flash*.bin"
+    ]
+   },
+   {
+    "system": "xbox",
+    "id": "hdd",
+    "name": "an Xbox hard disk image",
+    "files": [
+     "*.qcow2"
+    ],
+    "hint": "xbox_hdd.qcow2, the ready-made image linked from xemu's site works"
+   }
+  ],
+  "setup": {
+   "format": "toml",
+   "config": {
+    "windows-x86_64": "{program_dir}/xemu.toml",
+    "linux-x86_64": "{data_home}/xemu/xemu/xemu.toml"
+   },
+   "always": {
+    "sys": {
+     "files": {
+      "bootrom_path": "{bios.mcpx}",
+      "flashrom_path": "{bios.flash}",
+      "hdd_path": "{bios.hdd}",
+      "eeprom_path": "{bios}/eeprom.bin"
+     }
+    }
+   },
+   "defaults": {
+    "general": {
+     "show_welcome": false,
+     "updates": {
+      "check": false
+     }
+    }
+   },
+   "window": {
+    "fullscreen": {
+     "display": {
+      "window": {
+       "fullscreen_on_startup": true,
+       "fullscreen_exclusive": true
+      }
+     }
+    },
+    "borderless": {
+     "display": {
+      "window": {
+       "fullscreen_on_startup": true,
+       "fullscreen_exclusive": false
+      }
+     }
+    },
+    "windowed": {
+     "display": {
+      "window": {
+       "fullscreen_on_startup": false
+      }
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-dvd_path",
+     "{rom}"
+    ]
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-dvd_path",
+     "{rom}"
+    ]
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-dvd_path",
+     "{rom}"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "xenia-canary",
+  "name": "Xenia Canary",
+  "kind": "emulator",
+  "source": {
+   "repo": "xenia-canary/xenia-canary",
+   "renamed_from": [
+    "xenia-canary/xenia-canary-releases"
+   ]
+  },
+  "saves_note": "Xbox 360 saves are folders per game inside its content folder.",
+  "aliases": [
+   "Xenia"
+  ],
+  "systems": [
+   "xbox360"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen=true"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen=true"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    },
+    "executable": "build/bin/Linux/Release/xenia_canary"
+   }
+  ]
+ },
+ {
+  "id": "ymir",
+  "name": "Ymir",
+  "kind": "emulator",
+  "source": {
+   "repo": "StrikerX3/Ymir"
+  },
+  "saves_note": "Saturn saves share one backup memory file for every game.",
+  "systems": [
+   "saturn"
+  ]
+ }
+]

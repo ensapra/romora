@@ -211,6 +211,22 @@ pub struct Bios {
     /// ending in `/` keeps the file's own name.
     #[serde(default)]
     pub place: BTreeMap<String, String>,
+    /// Known good dumps for the console, from a firmware list such as libretro's System.dat
+    /// (filled in when the Addons are merged). A file with one of these names counts, and among
+    /// several candidates one whose checksum matches is picked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub known: Vec<KnownFile>,
+}
+
+/// One known BIOS or firmware dump.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KnownFile {
+    pub name: String,
+    #[serde(default)]
+    pub size: u64,
+    /// Lowercase hex.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub md5: Option<String>,
 }
 
 impl Bios {

@@ -28,14 +28,29 @@ fn file_names(dir: &Path) -> Vec<String> {
     names
 }
 
-/// The file in `dir` that satisfies an entry: the first pattern wins, then the first name.
+/// The file in `dir` that satisfies an entry: a known good dump first (by checksum), then the
+/// first pattern's match, then a known dump's name.
 pub fn find(entry: &Bios, dir: &Path) -> Option<PathBuf> {
     let names = file_names(dir);
-    entry
-        .files
-        .iter()
-        .find_map(|pattern| names.iter().find(|n| matches(pattern, n)))
-        .map(|n| dir.join(n))
+    let by_pattern = entry.files.iter().find_map(|pattern| names.iter().find(|n| matches(pattern, n)));
+    let by_name = || names.iter().find(|n| entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
+    let candidates = names.iter().filter(|n| entry.files.iter().any(|p| matches(p, n)) || entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
+    let verified = candidates.into_iter().find(|n| is_known_dump(&entry.known, &dir.join(n)));
+    verified.or(by_pattern).or_else(by_name).map(|n| dir.join(n))
+}
+
+/// Whether `file` is one of the known dumps: same size and MD5.
+fn is_known_dump(known: &[crate::catalog::KnownFile], file: &Path) -> bool {
+    use md5::{Digest, Md5};
+    let Ok(meta) = std::fs::metadata(file) else { return false };
+    let sized: Vec<_> = known.iter().filter(|k| k.size == meta.len() && k.md5.is_some()).collect();
+    // BIOS files are small; anything over 64 MB is not one, so it is not read.
+    if sized.is_empty() || meta.len() > 64 * 1024 * 1024 {
+        return false;
+    }
+    let Ok(bytes) = std::fs::read(file) else { return false };
+    let digest = format!("{:x}", Md5::digest(&bytes));
+    sized.iter().any(|k| k.md5.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(&digest)))
 }
 
 /// Entries for this console.
@@ -54,6 +69,10 @@ pub fn message(emulator: &str, missing: &[&Bios], dir: &Path) -> String {
         .iter()
         .map(|b| match &b.hint {
             Some(h) => format!("{} ({h})", b.name),
+            None if !b.known.is_empty() => {
+                let names: Vec<&str> = b.known.iter().take(3).map(|k| k.name.as_str()).collect();
+                format!("{} (for example {})", b.name, names.join(", "))
+            }
             None => format!("{} ({})", b.name, b.files.join(", ")),
         })
         .collect();
@@ -101,7 +120,26 @@ mod tests {
             optional,
             hint: None,
             place: Default::default(),
+            known: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_known_dump_is_picked_by_checksum_and_name() {
+        use md5::{Digest, Md5};
+        let dir = std::env::temp_dir().join(format!("romora-bios-known-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a-junk.bin"), b"not a bios").unwrap();
+        std::fs::write(dir.join("b-real.bin"), b"the real one").unwrap();
+        let mut b = bios(&["*.bin"], false);
+        b.known = vec![crate::catalog::KnownFile { name: "scph5501.bin".into(), size: 12, md5: Some(format!("{:x}", Md5::digest(b"the real one"))) }];
+        assert_eq!(find(&b, &dir), Some(dir.join("b-real.bin")), "the matching dump wins over the first name");
+        // A known name counts even when no pattern matches it.
+        let mut by_name = bios(&["nothing-like-this"], false);
+        by_name.known = vec![crate::catalog::KnownFile { name: "A-JUNK.BIN".into(), size: 0, md5: None }];
+        assert_eq!(find(&by_name, &dir), Some(dir.join("a-junk.bin")));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
