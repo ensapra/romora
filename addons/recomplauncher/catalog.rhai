@@ -52,7 +52,7 @@ fn catalog(r, ctx) {
             if type_of(v) == "string" && v.starts_with("https://") { e.art[k] = v; }
         }
         let origin = if a.origin == () { "" } else { a.origin };
-        let profile_games = if a.launcher != () && type_of(a.launcher.games) == "array" { a.launcher.games } else { [] };
+        let profile_games = if type_of(a.launcher) == "map" && type_of(a.launcher.games) == "array" { a.launcher.games } else { [] };
         if profile_games.len() > 0 {
             // A pack: one install with several games, each started by its id in the profile.
             for g in profile_games {
@@ -73,24 +73,27 @@ fn catalog(r, ctx) {
         } else {
             e.games.push(#{ title: a.game, platform: origin });
         }
-        for os in a.assets.keys() {
+        // Both are maps by OS; the list sends an empty array when there are none.
+        let boot = if type_of(a.boot) == "map" { a.boot } else { () };
+        let assets = if type_of(a.assets) == "map" { a.assets } else { #{} };
+        for os in assets.keys() {
             let p = platform_of(os);
-            let glob = a.assets[os];
+            let glob = assets[os];
             if p == "" || type_of(glob) != "string" || glob == "" { continue; }
             let b = #{ platform: p, glob: glob };
-            let start = start_for(a.boot, os);
+            let start = start_for(boot, os);
             if type_of(start) == "string" && start != "" { b.executable = start; }
             if os == "android" && a.android_package != () { b.android = #{ "package": a.android_package }; }
             e.builds.push(b);
         }
-        if a.files != () {
+        if type_of(a.files) == "map" {
             for os in a.files.keys() {
                 let f = a.files[os];
                 if f != () && f.name != () && type_of(f.sha256) == "string" && f.sha256.len() == 64 { e.pins[f.name] = f.sha256; }
             }
         }
-        if a.launcher != () { e.profile = a.launcher; }
-        let kind = if a.boot == () { "" } else { a.boot.kind };
+        if type_of(a.launcher) == "map" { e.profile = a.launcher; }
+        let kind = if boot == () || type_of(boot.kind) != "string" { "" } else { boot.kind };
         if a.setup_required == true || kind == "installer" {
             e.unsupported = "It installs with its own setup program, which Romora doesn't run.";
             if a.setup_steps != () { e.manual_steps = a.setup_steps; }

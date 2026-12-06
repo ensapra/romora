@@ -5,5 +5,6 @@
 {"id":"gow2-recomp","name":"God of War II Recomp","game":"God of War II HD","origin":"ps3","repo":"andrebrumdev/gow2-recomp","systems":["macos"],"assets":{"macos":"gow2-recomp-*-b323750.zip"},"soon":true},
 {"id":"dusklight","name":"Dusklight","game":"The Legend of Zelda: Twilight Princess","origin":"gc","repo":"TwilitRealm/dusklight","systems":["windows","linux","android"],"assets":{"windows":"Dusklight-*-win32-x86_64.zip","linux":"Dusklight-*-linux-x86_64.AppImage","android":"Dusklight-*-android-arm64.apk"},"android_package":"dev.twilitrealm.dusk","players":2947,"launcher":{"format":1,"name":"Dusklight","repo":"TwilitRealm/dusklight","start":{"program":["dusklight.exe"],"args":["--dvd","{game}"]}},"launcher_from":"store"},
 {"id":"engage-pc-recomp","name":"Fire Emblem Engage Recomp","game":"Fire Emblem Engage","origin":"switch","repo":"engage-pc-recomp/engage-pc-recomp","systems":["windows"],"assets":{"windows":"Engage-Setup-*-windows.zip"},"host":"gitlab"},
+{"id":"empty-lists","name":"Empty lists","game":"Y","origin":"n64","repo":"someone/empty-lists","systems":[],"assets":[],"files":[],"boot":[],"launcher":[]},
 {"id":"broken","name":"No repository","game":"X","origin":"n64","repo":"","systems":["windows"],"assets":{"windows":"x.zip"}}
 ]}
