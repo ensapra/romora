@@ -297,6 +297,7 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
     let emulators = lib.folder(crate::storage::Place::Emulators);
     let bios_dir = lib.bios_dir(&game.platform);
     let ra_login = app.state::<crate::achievements::Achievements>().emulator_login();
+    let version = install::installed(app, &m.id).map(|i| i.version.trim_start_matches('v').to_string()).unwrap_or_default();
     let l = autosetup::Launch {
         manifest: m,
         platform: catalog::current_platform(),
@@ -309,6 +310,7 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
         bios_dir: &bios_dir,
         achievements: ra_login.as_ref(),
         window: lib.settings().window_mode,
+        app_version: &version,
     };
     Ok((autosetup::configure(&l)?, autosetup::fill_args(&l, args)?))
 }

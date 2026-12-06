@@ -9,7 +9,7 @@ use crate::catalog::SaveLocation;
 
 /// Extensions of in-game save files (battery saves, memory cards). Save states are left
 /// out on purpose: they belong to one emulator version.
-const SAVE_EXTENSIONS: &[&str] = &["sav", "srm", "eep", "fla", "sra", "mpk", "dsv", "mcd", "mcr", "rtc", "nv"];
+const SAVE_EXTENSIONS: &[&str] = &["sav", "srm", "eep", "fla", "sra", "mpk", "dsv", "mcd", "mcr", "rtc", "nv", "ram", "eeprom", "flash"];
 
 /// Folder values for `[[saves]]` paths.
 pub struct Where<'a> {

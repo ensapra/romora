@@ -24,6 +24,12 @@ asset = '^ares-macos-universal\.zip$'
 args = ["--setting", "GameBoyAdvance/Firmware/BIOS.World={bios.gba}", "{rom}"]
 window = { fullscreen = ["--fullscreen"], borderless = ["--pseudofullscreen"] }
 
+
+# With no saves folder set, ares writes battery saves next to the ROM as <ROM name>.ram,
+# .eeprom, .flash or .rtc.
+[[saves]]
+platform = "*"
+path = "{rom_dir}"
 [[bios]]
 system = "gba"
 name = "a Game Boy Advance BIOS"
