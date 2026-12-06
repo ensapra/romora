@@ -1,8 +1,6 @@
 name: Release
 
-# Releases are batched instead of one per commit:
-#   - every Monday at 06:00 UTC, if main has app changes since the last v* tag
-#   - or by hand: Actions > Release > Run workflow (always releases, bump of your choice)
+# Releases only run by hand: Actions > Release > Run workflow (bump of your choice).
 #
 # Each run:
 #   1. picks the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
@@ -17,8 +15,6 @@ name: Release
 # The updater's signatures live inside latest.json, so the separate .sig files are removed.
 
 on:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       bump:
@@ -46,31 +42,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Scheduled runs only release when the app changed since the last release.
+  # "prune_only" skips the build and only deletes old releases.
   check:
     runs-on: ubuntu-latest
     outputs:
       release: ${{ steps.changes.outputs.release }}
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Changes since last release
+      - name: Release or prune only
         id: changes
         env:
-          EVENT: ${{ github.event_name }}
           PRUNE_ONLY: ${{ inputs.prune_only || false }}
         run: |
-          if [ "$PRUNE_ONLY" = true ]; then
-            echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          last=$(git tag --list 'v*' --sort=-v:refname | head -1)
-          if [ "$EVENT" = workflow_dispatch ] || [ -z "$last" ]; then
-            echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          changed=$(git diff --name-only "$last" HEAD -- . ':(exclude)*.md' ':(exclude)docs/**' ':(exclude).github/workflows/ci.yml' ':(exclude)tests/**' ':(exclude)playwright.config.ts' | wc -l)
-          echo "$changed app files changed since $last"
-          if [ "$changed" -gt 0 ]; then echo "release=true"; else echo "release=false"; fi >> "$GITHUB_OUTPUT"
+          if [ "$PRUNE_ONLY" = true ]; then echo "release=false"; else echo "release=true"; fi >> "$GITHUB_OUTPUT"
 
   prepare:
     needs: check
