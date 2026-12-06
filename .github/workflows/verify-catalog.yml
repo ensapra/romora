@@ -1,0 +1,120 @@
+name: Verify catalog
+
+# Every day, every catalog entry is installed for real on Linux, Windows and macOS through the
+# app's own code: its newest release file is found, downloaded (SHA-256 checked), unpacked, the
+# program the launcher would start is picked and checked for the right system and processor,
+# and started for a few seconds. Android APKs have their app id and activity checked.
+# Upstream projects change their releases without telling us; this finds out before players do.
+# Problems open (or update) one issue, closed again once everything passes.
+# Pull requests verify the entries they change in the CI workflow's Test jobs.
+# See "How entries are verified" in docs/catalog-format.md.
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+    inputs:
+      entries:
+        description: "`all`, or catalog files separated by spaces (catalog/emulators/mgba.toml)"
+        default: all
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf xvfb
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # The Rust side embeds the built UI, so it is built first.
+      - run: npm ci
+      - run: npm run build
+      - name: Verify catalog entries
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CATALOG_VERIFY: ${{ inputs.entries || 'all' }}
+          CATALOG_VERIFY_REPORT: ${{ runner.temp }}/catalog-verify.md
+        run: |
+          verify=(cargo test --manifest-path src-tauri/Cargo.toml --lib verify_catalog_entries -- --ignored --nocapture)
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${verify[@]}"; else "${verify[@]}"; fi
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p report
+          cp "$RUNNER_TEMP/catalog-verify.md" "report/${{ runner.os }}.md" 2>/dev/null \
+            || echo "### Catalog verification on ${{ runner.os }}"$'\n\n'"The verification did not finish; see the [run log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." > "report/${{ runner.os }}.md"
+          cat "report/${{ runner.os }}.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-verify-${{ runner.os }}
+          path: report/
+
+  # Runs no downloaded program, so it alone may write issues.
+  report:
+    needs: verify
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: catalog-verify-*
+          merge-multiple: true
+          path: report
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.verify.result }}
+        run: |
+          title="Catalog entries fail verification"
+          # Also closes the issue the older release-only check opened.
+          old="Catalog entries no longer match their releases"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ "$RESULT" = success ]; then
+            for t in "$title" "$old"; do
+              for n in $(gh issue list --state open --search "\"$t\" in:title" --json number,title --jq ".[] | select(.title == \"$t\") | .number"); do
+                gh issue close "$n" --comment "Every catalog entry passes verification again."
+              done
+            done
+            exit 0
+          fi
+          {
+            echo "The daily verification found catalog entries that don't work as written ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))."
+            echo "Fix the entry under \`catalog/\` (see [How entries are verified](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/catalog-format.md#how-entries-are-verified)), or remove the build if the project stopped publishing it."
+            echo
+            cat report/*.md
+          } > body.md
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

@@ -104,6 +104,7 @@ Planned, not started.
 - [x] Download queue: resumable, multi-step, pause, cancel, retry, SHA-256 checked
 - [x] Controller-first navigation, button layouts and glyphs, several controllers
 - [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases
+- [x] Catalog entries verified for real before merge and daily: downloaded, unpacked, program checked and started on Linux, Windows and macOS, Android app ids and activities checked
 - [x] Port discovery pull request (runs when RecompHaven's feeds change, weekly at the latest)
 - [x] Switch and Switch 2 ports from Awesome Switch Recomp in port discovery
 - [x] Switch and Switch 2 emulators (Eden, Eglantine, Lichii), Forgejo releases as a source

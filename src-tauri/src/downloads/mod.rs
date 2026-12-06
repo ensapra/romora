@@ -22,6 +22,8 @@ mod stop;
 mod verify;
 
 pub use direct::download_verified;
+#[cfg(test)]
+pub(crate) use {app::unpack_download, direct::download};
 pub use job::View;
 pub use manager::Downloads;
 pub use verify::Digest;

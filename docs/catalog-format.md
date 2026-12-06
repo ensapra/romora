@@ -72,7 +72,7 @@ pins versions.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp`. Romora reads the real id from each APK it downloads and uses that one, so this mostly matters for apps installed from a store. The catalog check (`--apks`) compares it with the APK every day |
+| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp`. Romora reads the real id from each APK it downloads and uses that one, so this mostly matters for apps installed from a store. [Verification](#how-entries-are-verified) compares it with the APK on every pull request and every day |
 | `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
 | `action` | no | Intent action. Default `android.intent.action.VIEW` |
 | `data` | no | Intent data. Default `{rom_uri}`; `""` for none |
@@ -86,7 +86,7 @@ than its last screen.
 
 Run `node scripts/release-assets.mjs owner/repo` to list a release's files, and
 `node scripts/check-catalog.mjs` to check your patterns against GitHub before opening a
-pull request. The same check runs on every pull request that touches `catalog/` and every week.
+pull request. Every pull request is also [verified for real](#how-entries-are-verified).
 
 ## `[[saves]]`: where game saves live (optional)
 
@@ -311,3 +311,44 @@ its `owner/repo` to `catalog/discovery-ignore.txt`; closing the pull request unm
 down every port in it. If Actions may not open pull requests in the repository, the job opens
 an issue with the same list instead (Settings › Actions › General › "Allow GitHub Actions to
 create and approve pull requests" lets it open the pull request).
+
+## How entries are verified
+
+A catalog entry is only merged once it is proven to install and start, and every entry is
+proven again each day, because upstream projects rename files and move things without notice.
+Each check uses the app's own code (`src-tauri/src/catalog_verify/`), so what passes is what
+players get.
+
+| When | What runs | Where |
+| --- | --- | --- |
+| Every pull request | Strict format check of every entry (`cargo test`): unknown or misspelled keys (`pakage`, `[build.android]`), unknown placeholders, bad platforms, an emulator that doesn't say where its saves go | Test jobs |
+| Pull requests touching `catalog/` | Quick check: right file and folder, each `asset` pattern matches exactly one file of the latest release, `art` exists (`node scripts/check-catalog.mjs`) | Catalog check |
+| Pull requests touching `catalog/` | The entries it adds or changes are installed for real, below | Test (Linux, Windows, macOS) |
+| Pull requests changing install code | Every entry is installed for real, so a change to unpacking or program picking can't break entries that worked | Test (Linux, Windows, macOS) |
+| Every day | Every entry is installed for real; problems open the issue "Catalog entries fail verification", closed again once all pass | Verify catalog |
+
+Installing for real means, for each build, on the system it is for (Linux also checks
+`linux-aarch64` and `android`, macOS all `macos*` builds):
+
+| Check | Fails when |
+| --- | --- |
+| `format` | The file doesn't parse, has keys Romora doesn't read, or breaks a rule on this page |
+| `release` | The repository has no release, or no file of the latest one matches `asset` |
+| `download` | The file can't be downloaded, or its SHA-256 differs from the one GitHub publishes |
+| `unpack` | Romora can't unpack it (zip, 7z, tar, .dmg on macOS; anything else is kept as is) |
+| `program` | No program is found (or `executable` names a missing file), it is an installer, or it is for another system or processor (a Windows exe that is 32-bit ARM, a Linux build that is arm64, a Mac build without Apple silicon or Intel code) |
+| `start` | The program can't start on its own system: a missing DLL or library inside the app, the wrong file type. A program that starts and then quits or crashes is only a warning, since the test machines have no GPU, ROM or controller |
+| `app id` (Android) | The app id inside the APK is not `[builds.android] package`, or the android build has no `[builds.android]` |
+| `activity` (Android) | The APK has no activity named `activity`, so Romora couldn't open games in it |
+| `art` | The picture is missing or not an image |
+
+Warnings (⚠️) don't block a merge, failures (❌) do. The Test job's summary shows a table of
+every check. To run it yourself (Linux needs `xvfb-run` for the start check, Android checks
+need `ANDROID_HOME` with build-tools):
+
+```sh
+CATALOG_VERIFY="catalog/emulators/mgba.toml" cargo test --manifest-path src-tauri/Cargo.toml --lib verify_catalog_entries -- --ignored --nocapture
+```
+
+Downloaded programs only ever run on GitHub's throwaway machines, with a read-only token and
+no secrets.

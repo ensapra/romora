@@ -6,6 +6,8 @@ mod archive;
 mod autosetup;
 mod android_storage;
 mod catalog;
+#[cfg(test)]
+mod catalog_verify;
 mod config;
 mod downloads;
 mod gist;

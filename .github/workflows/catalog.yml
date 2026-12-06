@@ -1,9 +1,10 @@
 name: Catalog check
 
-# Makes sure every recomp and emulator in catalog/ still matches a file in its latest
-# GitHub release, and that each Android APK's app id is the catalog's `package` (aapt2 from
-# the runner's Android SDK reads it). Runs on changes to the catalog and every day; a scheduled failure
-# opens (or updates) an issue listing what broke.
+# Quick checks for pull requests and pushes that touch the catalog (under a minute, no
+# compiling): every entry is in the right file and folder, each build's `asset` pattern
+# matches exactly one file of its latest release, and `art` pictures exist. The deep checks
+# (download, unpack, start, Android app ids) run in the CI workflow's Test jobs for changed
+# entries, and daily for all of them in verify-catalog.yml, which also files the issue.
 
 on:
   pull_request:
@@ -11,13 +12,10 @@ on:
   push:
     branches: [main]
     paths: ["catalog/**", "scripts/check-catalog.mjs", "scripts/lib/**"]
-  schedule:
-    - cron: "0 7 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   check:
@@ -30,28 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Check catalog against GitHub releases
-        id: check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/check-catalog.mjs --apks --markdown report.md
-      - name: Report on schedule
-        if: failure() && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          title="Catalog entries no longer match their releases"
-          number=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --body-file report.md
-          else
-            gh issue create --title "$title" --body-file report.md
-          fi
-      - name: Close the report once everything matches again
-        if: success() && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          title="Catalog entries no longer match their releases"
-          for number in $(gh issue list --state open --search "$title in:title" --json number --jq '.[].number'); do
-            gh issue close "$number" --comment "Every catalog entry matches its latest release again."
-          done
+        run: node scripts/check-catalog.mjs --markdown report.md
+      - name: Report
+        if: failure()
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"

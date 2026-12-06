@@ -102,11 +102,12 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Own catalog (TOML): ports (recomps, decomp ports, runtimes) and emulators | ✅ | unit (validation), daily catalog check | 33 emulators, 88 ports (sorted into one folder per console, RomM slugs), each with `method` and `requires` |
+| Catalog verification: every entry a pull request adds or changes is installed for real on Linux, Windows and macOS through the app's own code (release file, SHA-256, unpack, program for the right system and CPU, started for 10 s; Android app id and activity), and can't merge while it fails. Strict format check rejects unknown or misspelled keys. All entries re-verified daily, with an issue on failure | ✅ | unit (binary types, start outcomes, strict parse), ci (Test jobs, daily Verify catalog) | `src-tauri/src/catalog_verify/`; see docs/catalog-format.md "How entries are verified". Test (macOS) is not a required check |
 | Port discovery: drafts new ports from RecompHaven, the Recompiled games list, Awesome Switch Recomp (Switch and Switch 2, Playable only) and GitHub topics into a pull request, and updates existing ports (missing builds, descriptions, RecompHaven tier). Runs when RecompHaven's RSS feeds change (checked every 3 hours), weekly at the latest | ✅ | dry run on pull requests | Turned-down ports go in `catalog/discovery-ignore.txt`; at most 20 new drafts per pull request |
 | Emulator watch: a weekly issue lists emulators that Scoop's emulators bucket or the Obtainium Emulation Pack carry and the catalog doesn't | ✅ | dry run on pull requests | Drafts nothing: emulator entries need a person to check launch and setup |
 | Android ports: Peanuts Native (Switch) and Banana Native (Switch 2) run your own dumps natively on Android; their game lists follow each project's own list, refreshed by port discovery. Discovery also drafts Android builds (APK) of new ports | ✅ | contract | A drafted Android build needs its app id added by hand before merging |
 | RecompHaven quality tier ranks unvoted ways to play and shows in Ways to play | ✅ | unit (options ranking) | |
-| Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |
+| Downloads resolved live from GitHub Releases | ✅ | unit, ci (daily catalog verification) | |
 | RecompLauncher `recomplauncher.json` support | 🟡 | unit, device | Desktop setup and launch for supported profiles. See [RecompLauncher support](recomplauncher-support.md) |
 | Every option shown per game, ranked | ✅ | unit | |
 | Store: ports (recomps, decomp ports, other PC ports) grouped by game, with port art distinct from ROM art | ✅ | ui | Ribbon says Recomp / Decomp port / Port |

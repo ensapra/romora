@@ -44,9 +44,8 @@ fn releases_url(repo: &str, forge: Option<&str>, prerelease: bool) -> String {
 async fn latest(repo: &str, forge: Option<&str>, prerelease: bool) -> Result<Release, String> {
     let url = releases_url(repo, forge, prerelease);
     let server = forge.unwrap_or("GitHub");
-    let r = crate::romm::http()
-        .get(url)
-        .header("Accept", "application/vnd.github+json")
+    let request = crate::romm::http().get(url).header("Accept", "application/vnd.github+json");
+    let r = with_test_token(request, forge)
         .send()
         .await
         .map_err(|e| format!("Could not reach {server}: {e}"))?;
@@ -62,6 +61,22 @@ async fn latest(repo: &str, forge: Option<&str>, prerelease: bool) -> Result<Rel
     } else {
         r.json().await.map_err(|e| e.to_string())
     }
+}
+
+/// Tests that ask GitHub for many releases (the catalog verification in CI) sign in with the
+/// workflow's `GITHUB_TOKEN`, past the 60 requests an hour GitHub allows anonymous callers.
+/// The app itself never sends a token, and none goes to a forge.
+#[cfg(test)]
+fn with_test_token(request: reqwest::RequestBuilder, forge: Option<&str>) -> reqwest::RequestBuilder {
+    match std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty() && forge.is_none()) {
+        Some(token) => request.bearer_auth(token),
+        None => request,
+    }
+}
+
+#[cfg(not(test))]
+fn with_test_token(request: reqwest::RequestBuilder, _forge: Option<&str>) -> reqwest::RequestBuilder {
+    request
 }
 
 fn pick(release: Release, build: &Build) -> Result<Download, String> {
@@ -94,6 +109,11 @@ pub async fn resolve(manifest: &Manifest, platform: &str) -> Result<Download, St
     let build = manifest
         .build_for(platform)
         .ok_or_else(|| format!("{} has no build for this device", manifest.name))?;
+    resolve_build(manifest, build).await
+}
+
+/// The newest download of one of `manifest`'s builds.
+pub async fn resolve_build(manifest: &Manifest, build: &Build) -> Result<Download, String> {
     // A per-platform repo (`build.github`) is always on GitHub.
     let (repo, forge) = match build.github.as_deref() {
         Some(repo) => (repo, None),

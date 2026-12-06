@@ -294,6 +294,21 @@ impl Manifest {
         Ok(m)
     }
 
+    /// `parse`, but keys the app doesn't read fail too, so a misspelled or misplaced key
+    /// (`pakage`, `[build.android]`) can't slip into the catalog unnoticed. Tables whose keys
+    /// are the emulator's own (`[setup.always]`, `defaults`, `window`) are free-form.
+    #[cfg(test)]
+    pub fn parse_strict(text: &str) -> Result<Self, String> {
+        let mut unknown = Vec::new();
+        let de = toml::Deserializer::parse(text).map_err(|e| e.to_string())?;
+        let m: Manifest = serde_ignored::deserialize(de, |path| unknown.push(path.to_string().replace(".?", ""))).map_err(|e| e.to_string())?;
+        if !unknown.is_empty() {
+            return Err(format!("{}: unknown keys (misspelled, or in the wrong table): {}", m.id, unknown.join(", ")));
+        }
+        m.validate()?;
+        Ok(m)
+    }
+
     fn validate(&self) -> Result<(), String> {
         let id_ok = !self.id.is_empty()
             && self
@@ -511,10 +526,27 @@ mod tests {
     #[test]
     fn every_bundled_file_parses() {
         for text in BUNDLED_FILES {
-            if let Err(e) = Manifest::parse(text) {
+            if let Err(e) = Manifest::parse_strict(text) {
                 panic!("{e}\n{}", text.lines().take(3).collect::<Vec<_>>().join("\n"));
             }
         }
+    }
+
+    #[test]
+    fn misspelled_keys_fail_the_strict_parse() {
+        let text = |android: &str| {
+            format!(
+                "id = \"x\"\nname = \"X\"\nkind = \"emulator\"\nsystems = [\"psx\"]\n[source]\ngithub = \"a/b\"\n\
+                 [[builds]]\nplatform = \"android\"\nasset = 'x'\n[builds.android]\n{android}\n\
+                 [setup]\nformat = \"ini\"\n[setup.always.Anything]\nFree = 1\n"
+            )
+        };
+        assert!(Manifest::parse_strict(&text("package = \"a.b\"")).is_ok());
+        let err = Manifest::parse_strict(&text("pakage = \"a.b\"")).unwrap_err();
+        // The app alone would not notice: serde ignores the key and then misses `package`.
+        assert!(err.contains("package") || err.contains("pakage"), "{err}");
+        let err = Manifest::parse_strict(&text("package = \"a.b\"\nactivty = \".Main\"")).unwrap_err();
+        assert!(err.contains("builds.0.android.activty"), "{err}");
     }
 
     #[test]

@@ -24,19 +24,32 @@ pub async fn download_verified(
     digest: &Digest,
     progress: impl FnMut(u64, Option<u64>) + Send,
 ) -> Result<(), String> {
+    download(url, target, Some(digest), progress).await
+}
+
+/// `download_verified`, for files that may have no published digest: checked only when
+/// `digest` is given. The catalog verification in CI fetches releases with it.
+pub async fn download(
+    url: &str,
+    target: &Path,
+    digest: Option<&Digest>,
+    progress: impl FnMut(u64, Option<u64>) + Send,
+) -> Result<(), String> {
     let part = super::recipe::part_path(target);
     let request = Request { url: url.to_owned(), bearer: None };
     fetch::fetch(&crate::http::client(), &request, &part, None, &Stop::new(), &mut Report(progress))
         .await
         .map_err(|e| e.to_string())?;
-    let (checked, wanted) = (part.clone(), digest.clone());
-    let ok = tauri::async_runtime::spawn_blocking(move || verify::matches(&checked, &wanted))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-    if !ok {
-        tokio::fs::remove_file(&part).await.ok();
-        return Err(super::error::Error::Checksum.to_string());
+    if let Some(wanted) = digest.cloned() {
+        let checked = part.clone();
+        let ok = tauri::async_runtime::spawn_blocking(move || verify::matches(&checked, &wanted))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        if !ok {
+            tokio::fs::remove_file(&part).await.ok();
+            return Err(super::error::Error::Checksum.to_string());
+        }
     }
     tokio::fs::rename(&part, target).await.map_err(|e| e.to_string())
 }

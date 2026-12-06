@@ -121,18 +121,13 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     let file_path = staging.join(&src.file);
     tokio::fs::rename(&src.part, &file_path).await?;
 
-    let path = if extract::is_archive(&src.file) {
+    if extract::is_archive(&src.file) {
         steps.step(Step::Extract);
-        let (zip, out) = (file_path.clone(), staging.join("app"));
-        tauri::async_runtime::spawn_blocking(move || extract::unpack(&zip, &out))
-            .await
-            .map_err(|e| Error::Extract(e.to_string()))??
-    } else {
-        if src.file.to_lowercase().ends_with(".appimage") {
-            extract::make_executable(&file_path);
-        }
-        file_path
-    };
+    }
+    let staged = staging.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || unpack_download(&file_path, &staged))
+        .await
+        .map_err(|e| Error::Extract(e.to_string()))??;
 
     steps.step(Step::Install);
     let relative = path.strip_prefix(&staging).unwrap_or(&path).to_path_buf();
@@ -177,6 +172,20 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
             .map_err(Error::Source)?;
     }
     Ok(())
+}
+
+/// Turns a downloaded file in `staging` into what gets installed: an archive is unpacked into
+/// `staging/app`, anything else (AppImage, exe, apk) is kept as it is. Returns the path the
+/// install records. Blocking. The catalog verification in CI runs this same step.
+pub fn unpack_download(file: &Path, staging: &Path) -> Result<PathBuf, Error> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    if extract::is_archive(&name) {
+        return extract::unpack(file, &staging.join("app"));
+    }
+    if name.to_lowercase().ends_with(".appimage") {
+        extract::make_executable(file);
+    }
+    Ok(file.to_path_buf())
 }
 
 pub async fn discard(app: &AppHandle, id: &str) {

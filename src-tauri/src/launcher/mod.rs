@@ -21,7 +21,7 @@ mod process;
 mod recomp;
 pub mod records;
 mod session;
-mod spec;
+pub(crate) mod spec;
 mod status;
 
 use std::collections::BTreeMap;

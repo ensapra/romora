@@ -92,7 +92,10 @@ static/             Files served as-is (favicon)
 
 Add one TOML file to `catalog/ports/<console>/` (the RomM platform slug, e.g. `n64`) or
 `catalog/emulators/` and open a pull request.
-See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
+See [docs/catalog-format.md](docs/catalog-format.md) for the fields and [CONTRIBUTING.md](CONTRIBUTING.md)
+for the checklist. CI installs and starts every entry a pull request adds or changes on Linux,
+Windows and macOS (and checks Android app ids) before it can merge, and re-checks the whole
+catalog every day. If you'd rather not write
 the file yourself, [open an issue](https://github.com/ensapra/romora/issues/new) with a link to
 the project's releases.
 
