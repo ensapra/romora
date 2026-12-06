@@ -1,15 +1,32 @@
+# OS and editor clutter
 .DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.log
+
+# Dependencies and build outputs
 node_modules
 /build
+/build-preview
 /.svelte-kit
 /package
-.env
-.env.*
-!.env.example
+/target
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
-/build-preview
-/build-preview
+
+# Test output
 /test-results
 /playwright-report
 /tests/romm/library
+
+# Secrets: never commit keys or local env files
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.key
+*.pem
+*.p12
