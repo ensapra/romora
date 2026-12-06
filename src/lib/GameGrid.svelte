@@ -1,6 +1,6 @@
 <script lang="ts">
   import ConsoleBar from "./ConsoleBar.svelte";
-  import type { Snippet } from "svelte";
+  import type { Section } from "./libraryGroups";
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
   import { askDownload, cardJob, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "./state.svelte";
@@ -10,18 +10,18 @@
   let {
     games,
     query,
-    sections = false,
-    between,
+    groups,
+    jump,
     onInfo,
     home = false,
     focusId,
   }: {
     games: Game[];
     query: string;
-    /** Split into "Ready to play" and "Not on this device", the latter by console. */
-    sections?: boolean;
-    /** Shown between the two sections. */
-    between?: Snippet;
+    /** Titled sections, already filtered and ordered; without them, one grid of `games`. */
+    groups?: Section[];
+    /** With groups: a sticky bar of chips that jump to each, under this label (e.g. "Consoles"). */
+    jump?: string;
     onInfo: (g: Game, cover: string | null) => void;
     home?: boolean;
     focusId?: string;
@@ -51,24 +51,11 @@
   const shown = $derived(
     byRecentPlay(games.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))),
   );
-  /** Playable now: the ROM and an installed way to play, with nothing still installing. */
-  const playable = (g: Game) => g.downloaded && !!lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined);
-  const ready = $derived(shown.filter(playable));
-  /** The ROM is here but it can't be played yet (no emulator or port, or still setting up). */
-  const needsSetup = $derived(shown.filter((g) => g.downloaded && !playable(g)));
-  const rest = $derived(shown.filter((g) => !g.downloaded));
-  /** Games not on this device, one group per console, consoles in name order. */
-  const byConsole = $derived.by(() => {
-    const groups = new Map<string, Game[]>();
-    for (const g of rest) groups.set(g.platform, [...(groups.get(g.platform) ?? []), g]);
-    return [...groups]
-      .map(([slug, list]) => ({ slug, name: list[0].platform_name, count: list.length, list }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  });
-  const sectionId = (slug: string) => `console-${slug}`;
+  const empty = $derived(groups ? groups.every((g) => g.list.length === 0) : shown.length === 0);
+  const sectionId = (id: string) => `group-${id}`;
 </script>
 
-{#if shown.length === 0 && query}
+{#if empty && query}
   <p class="muted none">Nothing matches “{query}”.</p>
 {/if}
 
@@ -95,30 +82,18 @@
   </div>
 {/snippet}
 
-{#if sections}
-  {#if ready.length}
-    <h3 class="section section-title focus-hide">Ready to play <span class="count">{ready.length}</span></h3>
-    {@render grid(ready)}
+{#if groups}
+  {#if jump && groups.length > 1}
+    <div class="focus-hide bar-wrap">
+      <ConsoleBar label={jump} consoles={groups.map((g) => ({ slug: g.id, name: g.title, count: g.list.length }))} {sectionId} />
+    </div>
   {/if}
-  {#if needsSetup.length}
-    <h3 class="section section-title focus-hide">Needs a way to play <span class="count">{needsSetup.length}</span></h3>
-    {@render grid(needsSetup)}
-  {/if}
-  {@render between?.()}
-  {#if rest.length}
-    <h3 class="section section-title focus-hide">Not on this device <span class="count">{rest.length}</span></h3>
-    {#if byConsole.length > 1}
-      <div class="focus-hide bar-wrap"><ConsoleBar consoles={byConsole} {sectionId} /></div>
-      {#each byConsole as c (c.slug)}
-        <section class="group" id={sectionId(c.slug)} aria-label={c.name}>
-          <h4 class="console-head focus-hide">{c.name}<span class="count">{c.count}</span></h4>
-          {@render grid(c.list)}
-        </section>
-      {/each}
-    {:else}
-      {@render grid(rest)}
-    {/if}
-  {/if}
+  {#each groups as s (s.id)}
+    <section class="group" id={sectionId(s.id)} aria-label={s.title}>
+      <h3 class="section section-title focus-hide">{s.title} <span class="count">{s.list.length}</span></h3>
+      {@render grid(s.list)}
+    </section>
+  {/each}
 {:else}
   {@render grid(shown)}
 {/if}
@@ -134,10 +109,7 @@
   .home-card { min-width: 0; }
   .bar-wrap { display: contents; }
   /* Options open: every grid joins one column, so the gaps between them match the gaps inside. */
-  :global(.home-focused) .group + .group,
-  :global(.home-focused) .group,
-  :global(.home-focused :is(.grid, .between) + .group) { margin-top: 14px; }
-  :global(.home-focused) .grid ~ .section + .grid { margin-top: 14px; }
+  :global(.home-focused) .group + .group { margin-top: 14px; }
   /* The rail's column is a card plus the selected card's extra width. Other cards sit on its right
      edge, next to the panel; the selected one fills it. */
   :global(.home-focused .home-grid) {
@@ -209,10 +181,6 @@
   .section {
     margin: 8px 0 14px;
   }
-  .grid + .section,
-  :global(.between) + .section {
-    margin-top: 34px;
-  }
   /* Jumps and controller moves stop below the sticky console bar, not under it. */
   .group {
     scroll-margin-top: calc(var(--titlebar, 0px) + 64px);
@@ -222,19 +190,6 @@
   }
   .group + .group {
     margin-top: 30px;
-  }
-  .console-head {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin: 0 0 12px;
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-  .console-head .count {
-    color: var(--faint);
-    font-size: 0.85rem;
-    font-weight: 500;
   }
   .none {
     padding: 40px 0;

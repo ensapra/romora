@@ -14,8 +14,10 @@ test("every screen fits the width @phone", async ({ library: page }) => {
     await noSideScroll(page, name);
   }
   await tab(page, "Library").click();
+  await page.locator("main .folder").first().click();
+  await noSideScroll(page, "Console folder");
   // Long press on a phone, right click on a computer: both open the game's info.
-  await page.locator("main [data-card]").first().click({ button: "right" });
+  await page.locator("main [data-home-card] [data-card]").first().click({ button: "right" });
   await expect(page.getByRole("dialog")).toBeVisible();
   await noSideScroll(page, "Game info");
   await page.getByRole("dialog").getByRole("button", { name: "Back to games" }).click();

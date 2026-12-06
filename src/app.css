@@ -222,6 +222,19 @@ html::-webkit-scrollbar-track {
   color: var(--faint);
 }
 
+/* Folder tiles (FolderTile.svelte): consoles and ports in the Store, consoles in the Library. */
+.folder-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
+  gap: 22px 18px;
+}
+@media (max-width: 600px) {
+  .folder-grid {
+    grid-template-columns: repeat(min(var(--per-row, 3), 3), minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+}
+
 /* Shared reveal behavior for card metadata and other optionally revealed details. */
 .reveal-never { display: none !important; }
 .reveal-hover { opacity: 0; transition: opacity 0.15s; }

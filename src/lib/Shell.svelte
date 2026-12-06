@@ -247,7 +247,7 @@
     {#if tab === "play"}
       <PlayTab {query} focusId={tab === "play" ? info?.id : undefined} onInfo={openInfo} onBrowse={() => go("library")} />
     {:else if tab === "library"}
-      <LibraryTab {query} {source} {storeNames} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
+      <LibraryTab {query} {source} {storeNames} items={storeItems} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "saves"}
       <SavesTab {query} {source} targetGameId={lib.savesGameToSync} />
     {:else if tab === "store"}

@@ -7,7 +7,10 @@
   let {
     consoles,
     sectionId,
+    label = "Consoles",
   }: {
+    /** What the chips are, for screen readers: "Consoles", "Letters"… */
+    label?: string;
     consoles: { slug: string; name: string; count: number }[];
     /** The element id of a console's section. */
     sectionId: (slug: string) => string;
@@ -94,7 +97,7 @@
 </script>
 
 <div class="bar" class:stuck bind:this={bar}>
-  <ScrollRow label="Consoles" class="chips-row">
+  <ScrollRow {label} class="chips-row">
     {#each consoles as c (c.slug)}
       <button class="chip" class:on={active === c.slug} data-console={c.slug} onclick={() => jump(c.slug)}>
         {c.name}<span class="n">{c.count}</span>

@@ -11,12 +11,13 @@
 import { api, inApp, type Choice } from "./api";
 import { github, onSignedIn } from "./github.svelte";
 import { applyTheme, prefs, savePrefs } from "./prefs.svelte";
+import { libraryGroups } from "./libraryGroups";
 
 const ENABLED = "romora-sync-enabled";
 const PASSPHRASE = "romora-sync-passphrase";
 const TIMES = "romora-prefs-times";
 const LAST = "romora-prefs-last";
-const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const;
+const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "perRow", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode", "libraryGroup"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;
 type Encrypted = { salt: string; iv: string; data: string };
@@ -125,6 +126,7 @@ function validSynced(k: (typeof SYNCED_KEYS)[number], v: unknown): boolean {
   if (k === "artShape") return ["tall", "square", "wide"].includes(v as string);
   if (k === "homeArtShape") return v === "portrait" || v === "square";
   if (k === "artFit") return ["crop", "frame", "adapt"].includes(v as string);
+  if (k === "libraryGroup") return libraryGroups.some((g) => g.id === v);
   return v === "never" || v === "hover" || v === "always";
 }
 
