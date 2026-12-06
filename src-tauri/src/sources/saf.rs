@@ -121,7 +121,7 @@ impl RomSource for SafFolderSource {
         let metadata = storage::list_saf_tree(&lib.app_handle, &uri).await?;
         let entries = scan_entries(&self.id, &metadata);
         let online = lib.settings().artwork().online;
-        let has_romm_source = online && lib.sources().iter().any(|source| matches!(source, super::Source::Romm(_)));
+        let has_romm_source = lib.sources().iter().any(|source| matches!(source, super::Source::Romm(_)));
         Ok(entries
             .into_iter()
             .map(|entry| {
@@ -308,8 +308,7 @@ async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) ->
 
 async fn romm_cover(lib: &Library, id: &str, game: &SafGame, size: crate::sources::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
     let cached = crate::sources::artwork::cached_from(lib, id, ArtworkSource::Romm, size);
-    if cached.is_some() && (size == crate::sources::artwork::ArtSize::Small || !lib.settings().artwork().online) { return Ok(cached); }
-    if !lib.settings().artwork().online { return Ok(None); }
+    if cached.is_some() && size == crate::sources::artwork::ArtSize::Small { return Ok(cached); }
     let entry = super::folder::Entry { id: game.id.clone(), path: PathBuf::new(), file_name: game.file_name.clone(), is_folder: game.is_folder, platform: game.platform.clone() };
     let mut exact = Vec::new();
     let mut titled = Vec::new();

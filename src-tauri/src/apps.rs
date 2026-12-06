@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::library::Library;
+use crate::platform::applications::{self, AndroidApp};
 use crate::storage::Place;
 
 /// The record written into each installed app's folder.
@@ -65,9 +66,10 @@ pub async fn write_installed(dir: &Path, info: &Installed) -> std::io::Result<()
     tokio::fs::write(dir.join(INSTALLED_FILE), json).await
 }
 
-#[tauri::command]
+/// Runs off the main thread: on Android it asks the system which apps are installed.
+#[tauri::command(async)]
 pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
-    Ok(installed_in(&app_dirs(&app.state::<Library>()))
+    let recorded = installed_in(&app_dirs(&app.state::<Library>()))
         .into_iter()
         .map(|(_, info)| info)
         .fold(Vec::<Installed>::new(), |mut all, i| {
@@ -75,13 +77,54 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
                 all.push(i);
             }
             all
-        }))
+        });
+    if !cfg!(target_os = "android") {
+        return Ok(recorded);
+    }
+    let catalog = android_packages();
+    let packages: Vec<String> = catalog.iter().map(|(_, p)| p.clone()).collect();
+    Ok(on_android(recorded, &catalog, &applications::installed_packages(&app, &packages)))
+}
+
+/// Each catalog entry with an Android app, as `(catalog id, package)`.
+fn android_packages() -> Vec<(String, String)> {
+    crate::catalog::bundled()
+        .into_iter()
+        .filter_map(|m| {
+            let package = m.build_for("android")?.android.as_ref()?.package.clone();
+            Some((m.id, package))
+        })
+        .collect()
+}
+
+/// On Android an emulator counts as installed when Android has its app, however it got there
+/// (Romora's download or a store). A downloaded APK the player has not installed does not count.
+fn on_android(recorded: Vec<Installed>, catalog: &[(String, String)], installed: &[AndroidApp]) -> Vec<Installed> {
+    catalog
+        .iter()
+        .filter_map(|(id, package)| {
+            let app = installed.iter().find(|a| &a.package == package)?;
+            Some(match recorded.iter().find(|r| &r.id == id) {
+                Some(r) => Installed { version: if app.version.is_empty() { r.version.clone() } else { app.version.clone() }, ..r.clone() },
+                None => Installed { id: id.clone(), version: app.version.clone(), file: String::new(), path: String::new() },
+            })
+        })
+        .collect()
 }
 
 #[tauri::command]
 pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
     if id.is_empty() || id.contains(['/', '\\', '.']) {
         return Err("invalid id".into());
+    }
+    if cfg!(target_os = "android") {
+        // The player confirms on Android's own screen; the app list refreshes when they return.
+        if let Some((_, package)) = android_packages().into_iter().find(|(catalog_id, _)| *catalog_id == id) {
+            let handle = app.clone();
+            tauri::async_runtime::spawn_blocking(move || applications::open_uninstaller(&handle, &package))
+                .await
+                .map_err(|e| e.to_string())??;
+        }
     }
     for (dir, info) in installed_in(&app_dirs(&app.state::<Library>())) {
         if info.id == id {
@@ -99,6 +142,23 @@ mod tests {
         std::fs::create_dir_all(dir).unwrap();
         let info = Installed { id: id.into(), version: "1".into(), file: "a.zip".into(), path: dir.to_string_lossy().into() };
         std::fs::write(dir.join(INSTALLED_FILE), serde_json::to_string(&info).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn android_counts_apps_android_has_installed() {
+        let catalog = [("melonds".to_string(), "me.magnum.melonds".to_string()), ("azahar".to_string(), "org.azahar_emu.azahar".to_string()), ("ppsspp".to_string(), "org.ppsspp.ppsspp".to_string())];
+        let recorded = vec![
+            Installed { id: "melonds".into(), version: "1.0".into(), file: "m.apk".into(), path: "/e/melonds/m.apk".into() },
+            // Downloaded but never installed: not counted.
+            Installed { id: "azahar".into(), version: "2".into(), file: "a.apk".into(), path: "/e/azahar/a.apk".into() },
+        ];
+        let installed = [
+            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into() },
+            // Installed from a store, never through Romora.
+            AndroidApp { package: "org.ppsspp.ppsspp".into(), version: "".into() },
+        ];
+        let apps = on_android(recorded, &catalog, &installed);
+        assert_eq!(apps.iter().map(|a| (a.id.as_str(), a.version.as_str(), a.file.as_str())).collect::<Vec<_>>(), [("melonds", "1.1", "m.apk"), ("ppsspp", "", "")]);
     }
 
     #[test]

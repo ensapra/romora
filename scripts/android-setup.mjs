@@ -8,7 +8,7 @@
 // content:// link through the FileProvider that Tauri's template declares. The template
 // only shares external storage and the cache; this lets it share any file Romora can read.
 // Nothing is shared until Romora grants a link for one file to the app starting the game.
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const res = join("src-tauri", "gen", "android", "app", "src", "main", "res");
@@ -35,16 +35,39 @@ writeFileSync(
 );
 console.log("Android FileProvider paths written.");
 
-// Romora updates itself on Android: it downloads the new APK and opens Android's installer,
-// which needs this permission (the player still confirms each install).
+// Romora installs its own updates and the catalog's emulators on Android: it downloads the APK
+// and opens Android's install screen (the player still confirms each install), and Remove opens
+// Android's uninstall screen. Android 11+ only lets Romora see whether an app is installed when
+// its package is listed under <queries>, so every Android package in the catalog is listed.
 const manifest = join("src-tauri", "gen", "android", "app", "src", "main", "AndroidManifest.xml");
-const installPermission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />';
 let manifestText = readFileSync(manifest, "utf8");
-if (!manifestText.includes("REQUEST_INSTALL_PACKAGES")) {
-  manifestText = manifestText.replace(/(\s*)<application/, `$1${installPermission}$1<application`);
-  writeFileSync(manifest, manifestText);
+const beforeApplication = (line) => {
+  manifestText = manifestText.replace(/(\s*)<application/, `$1${line}$1<application`);
+};
+for (const permission of ["REQUEST_INSTALL_PACKAGES", "REQUEST_DELETE_PACKAGES"]) {
+  if (!manifestText.includes(permission)) {
+    beforeApplication(`<uses-permission android:name="android.permission.${permission}" />`);
+  }
 }
-console.log("Android install permission added.");
+const packages = catalogPackages(join("catalog"));
+if (packages.length && !manifestText.includes("<queries>")) {
+  beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);
+}
+writeFileSync(manifest, manifestText);
+console.log(`Android install permissions and ${packages.length} catalog app queries added.`);
+
+/** Every `package = "..."` of an Android build in the catalog, sorted and without repeats. */
+function catalogPackages(dir) {
+  const found = new Set();
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) catalogPackages(path).forEach((p) => found.add(p));
+    else if (entry.name.endsWith(".toml")) {
+      for (const m of readFileSync(path, "utf8").matchAll(/^package\s*=\s*"([A-Za-z0-9_.]+)"/gm)) found.add(m[1]);
+    }
+  }
+  return [...found].sort();
+}
 
 // Android only installs an update over the app when both are signed with the same key. When the
 // release workflow provides Romora's key, every build type signs with it. The passwords are read

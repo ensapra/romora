@@ -53,7 +53,8 @@ capability contract and the distinction between automated evidence and real-devi
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
 - **~90 PC ports and 30+ emulators**, including Switch and Switch 2, installed and updated from
-  their releases, each checked on [VirusTotal](docs/virustotal.md) before it downloads. New ports
+  their releases, each checked on [VirusTotal](docs/virustotal.md) before it downloads. On
+  Android, emulators download in Romora too and install through Android's own install screen. New ports
   are found automatically, with [RecompHaven](https://recomphaven.com)'s help.
 - **Controller first** on every platform, with achievements and community scores built in.
 

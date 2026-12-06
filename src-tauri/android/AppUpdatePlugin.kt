@@ -1,14 +1,10 @@
 package dev.romora.app
 
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.result.ActivityResult
-import androidx.core.content.FileProvider
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -54,8 +50,7 @@ class AppUpdatePlugin(private val activity: Activity) : Plugin(activity) {
     try {
       val apk = updateFile(invoke.parseArgs(ApkArgs::class.java).path)
       if (!mayInstall()) {
-        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-        startActivityForResult(invoke, intent, "installPermissionResult")
+        startActivityForResult(invoke, ApkInstall.permissionIntent(activity), "installPermissionResult")
         return
       }
       openInstaller(apk)
@@ -80,17 +75,9 @@ class AppUpdatePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  private fun mayInstall(): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.packageManager.canRequestPackageInstalls()
+  private fun mayInstall(): Boolean = ApkInstall.mayInstall(activity)
 
-  private fun openInstaller(apk: File) {
-    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", apk)
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-      setDataAndType(uri, "application/vnd.android.package-archive")
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    activity.startActivity(intent)
-  }
+  private fun openInstaller(apk: File) = ApkInstall.openInstaller(activity, apk)
 
   /** Only APKs that Romora itself put in its cache's updates folder. */
   private fun updateFile(path: String): File {

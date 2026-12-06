@@ -1,28 +1,25 @@
 //! How catalog applications are installed on the current platform.
+//!
+//! Computers unpack ports and emulators into Romora's own folders. On Android each emulator is
+//! an app of its own: the download queue fetches and checks its APK like any other download,
+//! then Android's install screen installs it (the player confirms there). Whether it is
+//! installed comes from Android itself, so an emulator installed from a store counts too.
 
-use tauri::{AppHandle, Manager};
-use tauri_plugin_opener::OpenerExt;
+use std::path::Path;
 
-use super::{HostOs, PlatformInfo};
-use crate::catalog;
-use crate::virustotal::VirusTotal;
+use tauri::AppHandle;
+
+use super::PlatformInfo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Installation {
     Managed,
-    ExternalApk,
     Unavailable,
 }
 
 impl Installation {
     fn for_platform(platform: &PlatformInfo) -> Self {
-        if platform.capabilities.managed_app_installation {
-            return Self::Managed;
-        }
-        match platform.os {
-            HostOs::Android => Self::ExternalApk,
-            _ => Self::Unavailable,
-        }
+        if platform.capabilities.managed_app_installation { Self::Managed } else { Self::Unavailable }
     }
 
     pub fn current() -> Self {
@@ -30,37 +27,132 @@ impl Installation {
     }
 }
 
-pub async fn open_external_installer(
-    app: &AppHandle,
-    id: &str,
-    accepted: Option<&str>,
-) -> Result<(), String> {
-    let manifest = catalog::bundled()
-        .into_iter()
-        .find(|entry| entry.id == id)
-        .ok_or_else(|| format!("{id} is not in the catalog"))?;
-    let download = crate::github::resolve(&manifest, catalog::current_platform()).await?;
-    let url = apk_url(&download.file, &download.url)?;
-    app.state::<VirusTotal>()
-        .check(&download)
-        .await
-        .allowed(accepted)?;
-    app.opener()
-        .open_url(url.as_str(), None::<&str>)
-        .map_err(|e| e.to_string())
+/// An Android app that is installed, with its version name.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct AndroidApp {
+    pub package: String,
+    #[serde(default)]
+    pub version: String,
 }
 
-fn apk_url(file: &str, url: &str) -> Result<reqwest::Url, String> {
-    let url =
-        reqwest::Url::parse(url).map_err(|_| "The catalog returned an invalid download URL")?;
-    let is_apk = file
-        .rsplit_once('.')
-        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("apk"));
-    if !is_apk || url.scheme() != "https" || !url.username().is_empty() || url.password().is_some()
-    {
-        return Err("This catalog entry has no supported Android installer".into());
+/// Whether a downloaded file is an Android app to hand to Android's installer.
+pub fn is_apk(file: &str) -> bool {
+    file.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("apk"))
+}
+
+/// Which of `packages` are installed on this device. Always empty off Android.
+pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidApp> {
+    native::installed_packages(app, packages).unwrap_or_else(|e| {
+        log::warn!("Could not ask Android which apps are installed: {e}");
+        Vec::new()
+    })
+}
+
+/// Opens Android's install screen for an APK the download queue fetched. Blocks until Android
+/// has opened it (or the player answered the "Install unknown apps" prompt), so call it off
+/// the async runtime.
+pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
+    native::open_installer(app, apk)
+}
+
+/// Opens Android's uninstall screen for an installed app.
+pub fn open_uninstaller(app: &AppHandle, package: &str) -> Result<(), String> {
+    native::open_uninstaller(app, package)
+}
+
+#[cfg(target_os = "android")]
+mod native {
+    use std::path::Path;
+
+    use serde::{Deserialize, Serialize};
+    use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+    use tauri::{AppHandle, Manager, Wry};
+
+    use super::AndroidApp;
+
+    struct AndroidAppsPlugin(PluginHandle<Wry>);
+
+    pub fn plugin() -> TauriPlugin<Wry> {
+        Builder::<Wry>::new("android-apps")
+            .setup(|app, api| {
+                let handle = api.register_android_plugin("dev.romora.app", "AndroidAppsPlugin")?;
+                app.manage(AndroidAppsPlugin(handle));
+                Ok(())
+            })
+            .build()
     }
-    Ok(url)
+
+    fn handle(app: &AppHandle) -> Result<&PluginHandle<Wry>, String> {
+        app.try_state::<AndroidAppsPlugin>()
+            .map(|state| &state.inner().0)
+            .ok_or_else(|| "Android app bridge is not available".into())
+    }
+
+    #[derive(Serialize)]
+    struct Packages<'a> {
+        packages: &'a [String],
+    }
+
+    #[derive(Deserialize)]
+    struct Installed {
+        installed: Vec<AndroidApp>,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Package<'a> {
+        package_name: &'a str,
+    }
+
+    #[derive(Serialize)]
+    struct Apk {
+        path: String,
+    }
+
+    pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Result<Vec<AndroidApp>, String> {
+        let found: Installed = handle(app)?
+            .run_mobile_plugin("installedPackages", Packages { packages })
+            .map_err(|e| e.to_string())?;
+        Ok(found.installed)
+    }
+
+    pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
+        handle(app)?
+            .run_mobile_plugin::<serde_json::Value>("installApk", Apk { path: apk.to_string_lossy().into_owned() })
+            .map(drop)
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn open_uninstaller(app: &AppHandle, package: &str) -> Result<(), String> {
+        handle(app)?
+            .run_mobile_plugin::<serde_json::Value>("uninstallPackage", Package { package_name: package })
+            .map(drop)
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(target_os = "android")]
+pub use native::plugin;
+
+#[cfg(not(target_os = "android"))]
+mod native {
+    use std::path::Path;
+
+    use tauri::AppHandle;
+
+    use super::AndroidApp;
+
+    pub fn installed_packages(_app: &AppHandle, _packages: &[String]) -> Result<Vec<AndroidApp>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn open_installer(_app: &AppHandle, _apk: &Path) -> Result<(), String> {
+        Err("Installing APKs is only for Android.".into())
+    }
+
+    pub fn open_uninstaller(_app: &AppHandle, _package: &str) -> Result<(), String> {
+        Err("Uninstalling apps is only for Android.".into())
+    }
 }
 
 #[cfg(test)]
@@ -73,7 +165,7 @@ mod tests {
             ("windows", "x86_64", Installation::Managed),
             ("linux", "x86_64", Installation::Managed),
             ("macos", "aarch64", Installation::Managed),
-            ("android", "aarch64", Installation::ExternalApk),
+            ("android", "aarch64", Installation::Managed),
             ("ios", "aarch64", Installation::Unavailable),
         ] {
             assert_eq!(
@@ -84,9 +176,10 @@ mod tests {
     }
 
     #[test]
-    fn external_installer_requires_an_https_apk() {
-        assert!(apk_url("Game.APK", "https://example.org/game.apk").is_ok());
-        assert!(apk_url("Game.zip", "https://example.org/game.zip").is_err());
-        assert!(apk_url("Game.apk", "file:///game.apk").is_err());
+    fn recognises_apks() {
+        assert!(is_apk("Game.APK"));
+        assert!(is_apk("app-release.apk"));
+        assert!(!is_apk("Game.zip"));
+        assert!(!is_apk("apk"));
     }
 }

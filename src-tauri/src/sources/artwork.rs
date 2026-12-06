@@ -324,7 +324,8 @@ pub async fn romm_cover(lib: &Library, id: &str, source_id: &str, rom: &crate::r
     if target.is_file() { return Some(target); }
     let fallback = cached_from(lib, id, ArtworkSource::Romm, size);
     if size == ArtSize::Small && fallback.is_some() { return fallback; }
-    if !lib.settings().artwork().online { return fallback; }
+    // RomM is the player's own server, so its covers never wait for "Fetch artwork online"
+    // (that setting is for libretro-thumbnails only).
     let some = |p: &Option<String>| p.clone().filter(|p| !p.is_empty());
     let (small, large) = (some(&rom.path_cover_small), some(&rom.path_cover_large));
     let path = match size { ArtSize::Small => small.or(large), ArtSize::Large => large.or(small) };

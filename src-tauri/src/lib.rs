@@ -122,7 +122,10 @@ pub fn run() {
         });
 
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(android_storage::plugin()).plugin(apk_update::plugin());
+    let builder = builder
+        .plugin(android_storage::plugin())
+        .plugin(apk_update::plugin())
+        .plugin(platform::applications::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]

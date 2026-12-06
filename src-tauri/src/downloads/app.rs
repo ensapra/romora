@@ -17,6 +17,7 @@ use super::verify::Digest;
 use crate::apps::{self, Installed};
 use crate::catalog::{self, Manifest};
 use crate::library::{Library, sanitize};
+use crate::platform::applications;
 use crate::storage::Place;
 use crate::virustotal::VirusTotal;
 
@@ -150,6 +151,15 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
         path: dir.join(relative).to_string_lossy().into_owned(),
     };
     apps::write_installed(&dir, &info).await?;
+    if applications::is_apk(&src.file) {
+        // Android: the emulator is an app of its own. Its install screen opens now; the player
+        // confirms there, and Romora sees it as installed once Android has it.
+        let (handle, apk) = (app.clone(), PathBuf::from(&info.path));
+        tauri::async_runtime::spawn_blocking(move || applications::open_installer(&handle, &apk))
+            .await
+            .map_err(|e| Error::Source(e.to_string()))?
+            .map_err(Error::Source)?;
+    }
     Ok(())
 }
 

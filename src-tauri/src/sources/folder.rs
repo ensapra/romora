@@ -292,7 +292,7 @@ impl RomSource for FolderSource {
                 crate::settings::ArtworkSource::Libretro => artwork::libretro_cover(lib, &entry).await.ok().flatten(),
                 crate::settings::ArtworkSource::Romm => {
                     let cached = artwork::cached_from(lib, id, provider, size);
-                    if cached.is_some() && (size == artwork::ArtSize::Small || !lib.settings().artwork().online) { cached } else {
+                    if cached.is_some() && size == artwork::ArtSize::Small { cached } else {
                         let mut found = None;
                         for source in lib.sources() {
                             let crate::sources::Source::Romm(remote) = source else { continue };

@@ -85,7 +85,7 @@ pub fn from_os_arch(os: &str, arch: &str) -> PlatformInfo {
             app_updates: AppUpdates::Apk,
             storage_folder_selection: false,
             library_folder_selection: true,
-            managed_app_installation: false,
+            managed_app_installation: true,
             session_completion: SessionCompletion::ReturnToApp,
         },
         HostOs::Windows | HostOs::Linux | HostOs::Macos | HostOs::Ios | HostOs::Unknown => Capabilities {
@@ -116,7 +116,8 @@ mod tests {
         assert_eq!(info.catalog_id, "android");
         assert_eq!(info.capabilities.app_updates, AppUpdates::Apk);
         assert_eq!(info.capabilities.session_completion, SessionCompletion::ReturnToApp);
-        assert!(!info.capabilities.managed_app_installation);
+        // Emulator APKs go through the download queue, then Android's install screen.
+        assert!(info.capabilities.managed_app_installation);
         assert!(!info.capabilities.storage_folder_selection);
         assert!(info.capabilities.library_folder_selection);
     }
