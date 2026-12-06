@@ -118,6 +118,8 @@ export type StoreItem = {
   games: { platform: string; title: string }[];
   /** Its app icon: a path inside its own repository (`source.github`), fetched when shown. */
   art?: string | null;
+  /** A wide picture of it from its source (https), shown before any guessed title screen. */
+  banner?: string | null;
   source?: { github: string; forge?: string | null };
   /** When the entry joined the catalog (ISO date), for the Store's "New" picks. */
   added?: string | null;

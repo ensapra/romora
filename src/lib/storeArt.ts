@@ -5,6 +5,7 @@ import { libretroSystem } from "./consoles";
 
 /** An entry's app icon, from its own GitHub repository. */
 export function appIconUrl(item: StoreItem): string | null {
+  if (item.art && /^https:\/\//.test(item.art)) return item.art; // sources that give a full link
   const repo = item.source?.github;
   if (!item.art || !repo || item.source?.forge) return null;
   const path = item.art.split("/").map(encodeURIComponent).join("/");

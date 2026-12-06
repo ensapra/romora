@@ -15,10 +15,12 @@
   let { item, console: inConsole, ribbon = true }: { item: StoreItem; console?: string; ribbon?: boolean } = $props();
 
   const game = $derived(item.games.find((g) => !inConsole || g.platform === inConsole) ?? item.games[0]);
-  const key = $derived(game ? `${game.platform}|${game.title}` : "");
+  const key = $derived(game ? `${item.banner ?? ""}|${game.platform}|${game.title}` : "");
   const tries = $derived.by(() => {
     if (!game || found.get(key) === null) return [];
-    return found.has(key) ? [found.get(key)!] : bannerUrls(game.platform, game.title);
+    // The port's own picture first, when its source gives one; then the game's title screen.
+    const own = item.banner ? [item.banner] : [];
+    return found.has(key) ? [found.get(key)!] : [...own, ...bannerUrls(game.platform, game.title)];
   });
   let attempt = $state(0);
   let loaded = $state(false);
@@ -98,12 +100,13 @@
     object-fit: cover;
     filter: blur(20px) brightness(0.5) saturate(1.3);
   }
+  /* Whole picture, never cropped: the blurred copy fills what it doesn't. */
   .shot {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     image-rendering: pixelated;
   }
   .back,
