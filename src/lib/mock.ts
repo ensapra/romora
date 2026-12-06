@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
+import type { AddonView, AppVersion, ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 import { consoleName } from "./consoles";
 
@@ -141,8 +141,48 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
 let windowMode: WindowMode = "fullscreen";
-let catalogAuto = true;
-let catalogChecked = Math.floor(Date.now() / 1000) - 3600;
+let prereleases = false;
+
+// Addons, as Settings > Addons shows them.
+function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0): AddonView {
+  return {
+    id, name, version: "1.0.0", description, author: "Romora", homepage: null, license: "MIT", capabilities, hosts: [],
+    enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
+    report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
+    problem: null, update: null, refresh_hours: 12, rollback: null,
+  };
+}
+const addons: AddonView[] = [
+  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), update: "1.1.0" },
+  sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270),
+  {
+    ...sampleAddon("retro-launcher", "Retro Launcher", "Recompiled games from Retro Launcher's Retro-Catalog.", ["catalog"], true, 166),
+    report: { entries: 166, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "github.com could not be reached" },
+  },
+  sampleAddon("romora-profiles", "Romora profiles", "How Romora sets up, launches and syncs saves for well-known emulators and ports.", ["catalog", "profiles"], true, 57),
+];
+const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report } }));
+
+// Versions per entry, kept while the page is open.
+const versions = new Map<string, AppVersion[]>();
+function versionsFor(id: string): AppVersion[] {
+  if (!versions.has(id)) {
+    const have = installedApps.get(id);
+    const now = Math.floor(Date.now() / 1000);
+    const list: AppVersion[] = [
+      { version: "v1.3.0-nightly", channel: "nightly", published: now - DAY, size: 48_000_000, installed: false, current: false },
+      { version: "v1.3.0-beta", channel: "prerelease", published: now - 4 * DAY, size: 48_000_000, installed: false, current: false },
+      { version: "v1.2.2", channel: "stable", published: now - 9 * DAY, size: 48_000_000, installed: false, current: false },
+      { version: "v1.2.1", channel: "stable", published: now - 60 * DAY, size: 47_000_000, installed: false, current: false },
+    ];
+    if (have) {
+      const v = list.find((x) => x.version === have.version) ?? list[list.push({ version: have.version, channel: "stable", published: null, size: null, installed: false, current: false }) - 1];
+      v.installed = v.current = true;
+    }
+    versions.set(id, list);
+  }
+  return versions.get(id)!;
+}
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 7_200, size: 32_768 },
@@ -212,64 +252,71 @@ queue.seed({
 });
 
 const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
-const storeItems: StoreItem[] = [
-  { id: "zelda64recomp", method: "recomp", requires: null, name: "Zelda 64: Recompiled", kind: "port", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }], added: day(200), popularity: 9400, source: { github: "Zelda64Recomp/Zelda64Recomp" } },
-  { id: "shipwright", method: "decomp", requires: null, aliases: ["SoH"], name: "Ship of Harkinian", kind: "port", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }], added: day(320), popularity: 12800, source: { github: "HarbourMasters/Shipwright" } },
-  { id: "starship", method: "decomp", requires: null, name: "Starship", kind: "port", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }], added: day(90), popularity: 3100, source: { github: "HarbourMasters/Starship" } },
-  { id: "banjorecomp", method: "recomp", requires: null, name: "Banjo: Recompiled", kind: "port", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }], added: day(4), popularity: 1800, source: { github: "BanjoRecomp/BanjoRecomp" } },
-  { id: "mariokart64recomp", method: "recomp", requires: null, name: "Mario Kart 64: Recompiled", kind: "port", description: "Mario Kart 64 as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Mario Kart 64" }], added: day(2), popularity: 2600, source: { github: "sonicdcer/MarioKart64Recomp" } },
-  { id: "perfect-dark", method: "decomp", requires: null, name: "Perfect Dark PC Port", kind: "port", description: "Native PC port of Perfect Dark, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Perfect Dark" }], added: day(150), popularity: 2200, source: { github: "fgsfdsfgs/perfect_dark" } },
-  { id: "sonic3air", method: "decomp", requires: null, name: "Sonic 3 A.I.R.", kind: "port", description: "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data.", homepage: null, systems: [], games: [{ platform: "genesis", title: "Sonic 3 & Knuckles" }], added: day(260), popularity: 5600, source: { github: "Eukaryot/sonic3air" } },
-  { id: "dusklight", method: "decomp", requires: null, name: "Dusklight", kind: "port", description: "Twilight Princess on PC and mobile, with a variety of fixes and improvements.", homepage: null, systems: [], games: [{ platform: "ngc", title: "The Legend of Zelda: Twilight Princess" }], added: day(9), popularity: 4300, source: { github: "TwilitRealm/dusklight" } },
-  { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }], added: day(120), popularity: 6900, source: { github: "hedge-dev/UnleashedRecomp" } },
-  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [], art: "scripts/appimage/org.duckstation.DuckStation.png", source: { github: "stenzek/duckstation" }, added: day(400), popularity: 15200 },
-  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [], art: "bin/resources/icons/AppIconLarge.png", source: { github: "PCSX2/pcsx2" }, added: day(400), popularity: 13900 },
-  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [], art: "res/mgba-256.png", source: { github: "mgba-emu/mgba" }, added: day(400), popularity: 8700 },
-  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [], art: "res/icon/melon_192x192.png", source: { github: "melonDS-emu/melonDS" }, added: day(400), popularity: 6100 },
-  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [], art: "icons/icon-512.svg", source: { github: "hrydgard/ppsspp" }, added: day(400), popularity: 9900 },
-  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [], art: "src/resource/logo_icon.png", source: { github: "cemu-project/Cemu" }, added: day(400), popularity: 7200 },
-  { id: "snes9x", name: "Snes9x", kind: "emulator", method: null, requires: null, description: "Super Nintendo emulator.", homepage: null, systems: ["snes"], games: [], art: "gtk/data/snes9x.svg", source: { github: "snes9xgit/snes9x" }, added: day(400), popularity: 5200 },
-  { id: "gopher64", name: "Gopher64", kind: "emulator", method: null, requires: null, description: "Fast, easy Nintendo 64 emulator.", homepage: null, systems: ["n64"], games: [], art: "data/icon/gopher64.png", source: { github: "gopher64/gopher64" }, added: day(6), popularity: 1400 },
-  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [], art: "ares/ares/resource/icon@2x.png", source: { github: "ares-emulator/ares" }, added: day(400), popularity: 3300 },
+const storeList: StoreItem[] = [
+  { id: "zelda64recomp", method: "recomp", requires: null, name: "Zelda 64: Recompiled", kind: "port", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }], added: day(200), popularity: 9400, source: { repo: "Zelda64Recomp/Zelda64Recomp" } },
+  { id: "shipwright", method: "decomp", requires: null, aliases: ["SoH"], name: "Ship of Harkinian", kind: "port", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }], added: day(320), popularity: 12800, source: { repo: "HarbourMasters/Shipwright" } },
+  { id: "starship", method: "decomp", requires: null, name: "Starship", kind: "port", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }], added: day(90), popularity: 3100, source: { repo: "HarbourMasters/Starship" } },
+  { id: "banjorecomp", method: "recomp", requires: null, name: "Banjo: Recompiled", kind: "port", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }], added: day(4), popularity: 1800, source: { repo: "BanjoRecomp/BanjoRecomp" } },
+  { id: "mariokart64recomp", method: "recomp", requires: null, name: "Mario Kart 64: Recompiled", kind: "port", description: "Mario Kart 64 as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Mario Kart 64" }], added: day(2), popularity: 2600, source: { repo: "sonicdcer/MarioKart64Recomp" } },
+  { id: "perfect-dark", method: "decomp", requires: null, name: "Perfect Dark PC Port", kind: "port", description: "Native PC port of Perfect Dark, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Perfect Dark" }], added: day(150), popularity: 2200, source: { repo: "fgsfdsfgs/perfect_dark" } },
+  { id: "sonic3air", method: "decomp", requires: null, name: "Sonic 3 A.I.R.", kind: "port", description: "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data.", homepage: null, systems: [], games: [{ platform: "genesis", title: "Sonic 3 & Knuckles" }], added: day(260), popularity: 5600, source: { repo: "Eukaryot/sonic3air" } },
+  { id: "dusklight", method: "decomp", requires: null, name: "Dusklight", kind: "port", description: "Twilight Princess on PC and mobile, with a variety of fixes and improvements.", homepage: null, systems: [], games: [{ platform: "ngc", title: "The Legend of Zelda: Twilight Princess" }], added: day(9), popularity: 4300, source: { repo: "TwilitRealm/dusklight" } },
+  { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }], added: day(120), popularity: 6900, source: { repo: "hedge-dev/UnleashedRecomp" } },
+  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [], art: "https://raw.githubusercontent.com/stenzek/duckstation/HEAD/scripts/appimage/org.duckstation.DuckStation.png", source: { repo: "stenzek/duckstation" }, added: day(400), popularity: 15200 },
+  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [], art: "https://raw.githubusercontent.com/PCSX2/pcsx2/HEAD/bin/resources/icons/AppIconLarge.png", source: { repo: "PCSX2/pcsx2" }, added: day(400), popularity: 13900 },
+  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [], art: "https://raw.githubusercontent.com/mgba-emu/mgba/HEAD/res/mgba-256.png", source: { repo: "mgba-emu/mgba" }, added: day(400), popularity: 8700 },
+  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [], art: "https://raw.githubusercontent.com/melonDS-emu/melonDS/HEAD/res/icon/melon_192x192.png", source: { repo: "melonDS-emu/melonDS" }, added: day(400), popularity: 6100 },
+  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [], art: "https://raw.githubusercontent.com/hrydgard/ppsspp/HEAD/icons/icon-512.svg", source: { repo: "hrydgard/ppsspp" }, added: day(400), popularity: 9900 },
+  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [], art: "https://raw.githubusercontent.com/cemu-project/Cemu/HEAD/src/resource/logo_icon.png", source: { repo: "cemu-project/Cemu" }, added: day(400), popularity: 7200 },
+  { id: "snes9x", name: "Snes9x", kind: "emulator", method: null, requires: null, description: "Super Nintendo emulator.", homepage: null, systems: ["snes"], games: [], art: "https://raw.githubusercontent.com/snes9xgit/snes9x/HEAD/gtk/data/snes9x.svg", source: { repo: "snes9xgit/snes9x" }, added: day(400), popularity: 5200 },
+  { id: "gopher64", name: "Gopher64", kind: "emulator", method: null, requires: null, description: "Fast, easy Nintendo 64 emulator.", homepage: null, systems: ["n64"], games: [], art: "https://raw.githubusercontent.com/gopher64/gopher64/HEAD/data/icon/gopher64.png", source: { repo: "gopher64/gopher64" }, added: day(6), popularity: 1400 },
+  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [], art: "https://raw.githubusercontent.com/ares-emulator/ares/HEAD/ares/ares/resource/icon@2x.png", source: { repo: "ares-emulator/ares" }, added: day(400), popularity: 3300 },
 ];
+const fullSupport = { install: true, launch: "direct" as const, configure: true, saves: true, notes: [] };
+const sampleRatings: Record<string, { score: number; count: number }> = {
+  zelda64recomp: { score: 4.8, count: 212 },
+  shipwright: { score: 4.7, count: 388 },
+  ares: { score: 3.6, count: 41 },
+  duckstation: { score: 4.6, count: 150 },
+  mgba: { score: 4.5, count: 96 },
+};
+// Every sample is listed by Quiver; some by RecompLauncher too, and emulators by Romora profiles.
+const storeItems: StoreItem[] = storeList.map((i) => {
+  const sources = [
+    { addon: "quiver", addon_name: "Quiver", source_id: i.id, support: fullSupport, page: `https://quiverlauncher.com/apps/${i.id}` },
+    ...(i.kind === "port" ? [{ addon: "recomplauncher", addon_name: "RecompLauncher", source_id: i.id, support: fullSupport, page: `https://recomplauncher.com/game/${i.id}` }] : []),
+    ...(i.kind === "emulator" ? [{ addon: "romora-profiles", addon_name: "Romora profiles", source_id: i.id, support: fullSupport }] : []),
+  ];
+  return { ...i, addon: "quiver", sources, support: fullSupport, rating: sampleRatings[i.id] ?? null };
+});
+
 
 
 let picks = 0;
-// Community scores and GitHub voting, kept in memory for the preview.
+// GitHub sign-in and favourites, kept in memory for the preview.
 let githubLogin: string | null = null;
 let signInPolls = 0;
-const votes = new Map<string, "up" | "down" | "none">();
 const favourites = new Set<string>();
-const sampleScores: Record<string, { average: number; votes: number }> = {
-  zelda64recomp: { average: 4.8, votes: 212 },
-  shipwright: { average: 4.7, votes: 388 },
-  ares: { average: 3.6, votes: 41 },
-  duckstation: { average: 4.6, votes: 150 },
-  mgba: { average: 4.5, votes: 96 },
-};
 
 function playOptions(platform: string, title: string) {
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const norm = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, "");
   const found = storeItems.filter((i) =>
     i.kind === "emulator" ? i.systems.includes(platform) : i.games.some((g) => g.platform === platform && norm(g.title) === norm(title)),
   );
-  const weighted = (id: string) => {
-    const s = sampleScores[id] ?? { average: 0, votes: 0 };
-    return (s.average * s.votes + 15) / (s.votes + 5);
-  };
-  const vote = (id: string) => votes.get(`${title}:${id}`) ?? "none";
-  const mine = (id: string) => (vote(id) === "down" ? 2 : favourites.has(id) || vote(id) === "up" ? 0 : 1);
+  const weighted = (i: StoreItem) => (i.rating ? (i.rating.score * (i.rating.count ?? 0) + 15) / ((i.rating.count ?? 0) + 5) : 3);
+  const mine = (id: string) => (favourites.has(id) ? 0 : 1);
   return found
-    .sort((a, b) => mine(a.id) - mine(b.id) || weighted(b.id) - weighted(a.id))
+    .sort((a, b) => mine(a.id) - mine(b.id) || weighted(b) - weighted(a))
     .map((i, n) => ({
       id: i.id,
       name: i.name,
       kind: i.kind,
       method: i.method,
-      score: sampleScores[i.id] ?? { average: 0, votes: 0 },
+      rating: i.rating,
       recommended: n === 0,
       favourite: favourites.has(i.id),
-      my_vote: vote(i.id),
+      support: i.support,
+      addon: i.sources?.[0]?.addon_name,
     }));
 }
 
@@ -565,21 +612,83 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "system_insets":
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
-    case "update_catalog":
-      catalogChecked = Math.floor(Date.now() / 1000);
-    // falls through
-    case "catalog_status":
-      return {
-        downloaded: true,
-        generated: Math.floor(Date.now() / 1000) - 86_400,
-        entries: storeItems.length,
-        checked_at: catalogChecked,
-        error: null,
-        auto: catalogAuto,
-      } as T;
-    case "set_catalog_auto":
-      catalogAuto = args.on;
+    case "addons_list":
+    case "addons_refresh":
+    case "addons_check_updates":
+      return addonViews() as T;
+    case "addon_set_enabled":
+      addons.find((a) => a.id === args.id)!.enabled = args.on;
+      return addonViews() as T;
+    case "addon_move": {
+      const i = addons.findIndex((a) => a.id === args.id);
+      const to = args.up ? i - 1 : i + 1;
+      if (i >= 0 && to >= 0 && to < addons.length) [addons[i], addons[to]] = [addons[to], addons[i]];
+      return addonViews() as T;
+    }
+    case "addon_preview":
+    case "addon_install": {
+      const from = String(args.from ?? "").trim();
+      if (!/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
+      const id = from.split("/").filter(Boolean).pop()!.replace(/\.json$|addon$/i, "").toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
+      if (cmd === "addon_preview")
+        return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
+      addons.push(sampleAddon(id, id, "An Addon from " + from, ["catalog"], false));
+      return addonViews().find((a) => a.id === id) as T;
+    }
+    case "addon_removal_impact":
+      return (args.id === "quiver" ? ["DuckStation"] : []) as T;
+    case "addon_remove": {
+      const i = addons.findIndex((a) => a.id === args.id);
+      if (i >= 0) addons.splice(i, 1);
+      return addonViews() as T;
+    }
+    case "addon_update":
+    case "addon_rollback": {
+      const a = addons.find((x) => x.id === args.id)!;
+      [a.version, a.rollback] = cmd === "addon_update" ? [a.update ?? a.version, a.version] : [a.rollback ?? a.version, a.version];
+      a.update = null;
+      return addonViews().find((x) => x.id === args.id) as T;
+    }
+    case "addon_directory":
+      return [
+        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", from: "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json", capabilities: ["catalog", "releases"] },
+        { id: "example-homebrew", name: "Homebrew picks", description: "A sample third-party Addon.", from: "someone/romora-homebrew", capabilities: ["catalog"] },
+      ] as T;
+    case "set_source_choice":
       return undefined as T;
+    case "prereleases":
+      return prereleases as T;
+    case "set_prereleases":
+      prereleases = args.on;
+      return undefined as T;
+    case "app_versions":
+      return versionsFor(args.id).map((v) => ({ ...v })) as T;
+    case "install_app_version": {
+      const list = versionsFor(args.id);
+      for (const v of list) {
+        if (v.version === args.version) v.installed = true;
+        v.current = v.version === args.version;
+      }
+      installedApps.set(args.id, { id: args.id, version: args.version, file: "", path: "" });
+      return undefined as T;
+    }
+    case "use_app_version": {
+      const list = versionsFor(args.id);
+      if (!list.some((v) => v.version === args.version && v.installed)) throw `Version ${args.version} is not on this device`;
+      for (const v of list) v.current = v.version === args.version;
+      installedApps.set(args.id, { id: args.id, version: args.version, file: "", path: "" });
+      return undefined as T;
+    }
+    case "remove_app_version": {
+      const v = versionsFor(args.id).find((x) => x.version === args.version);
+      if (v?.current) throw "That version is in use; pick another one first, or uninstall";
+      if (v) v.installed = false;
+      return undefined as T;
+    }
+    case "app_updates":
+      return [...installedApps.values()]
+        .filter((a) => a.version !== "v1.2.2")
+        .map((a) => ({ id: a.id, current: a.version, latest: "v1.2.2", channel: "stable" })) as T;
     case "window_mode":
       return windowMode as T;
     case "set_window_mode":
@@ -781,7 +890,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "play_options":
       return playOptions(args.platform, args.title) as T;
     case "github_account":
-      return { voting_available: true, login: githubLogin } as T;
+      return { sign_in_available: true, login: githubLogin } as T;
     case "github_sign_in_start":
       signInPolls = 0;
       return { device_code: "mock", user_code: "R0M0-RA42", verification_uri: "https://github.com/login/device", interval: 2, expires_in: 900 } as T;
@@ -791,7 +900,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { status: "done", login: githubLogin } as T;
     case "github_sign_out":
       githubLogin = null;
-      votes.clear();
       return undefined as T;
     case "settings_sync_pull":
       return null as T;
@@ -801,15 +909,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (args.favourite) favourites.add(args.id);
       else favourites.delete(args.id);
       return undefined as T;
-    case "vote":
-      votes.set(`${args.title}:${args.id}`, args.vote);
-      return !!githubLogin as T;
     case "favourite_choices":
       return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
     case "merge_favourite_choices":
       return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
-    case "upload_votes":
-      return 0 as T;
     case "ra_account":
       return { user: raUser, emulators: raEmulators } as T;
     case "ra_sign_in":

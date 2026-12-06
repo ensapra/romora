@@ -19,5 +19,4 @@ own GitHub account** (file `romora-settings.json`), so a new device picks them u
 - **Off switch:** Settings › GitHub › Sync settings with GitHub. Deleting the gist on
   GitHub removes the synced copy; Romora makes a new one on the next change.
 
-Needs the Romora GitHub App to have the **Gists: Read and write** account permission
-(see [scores.md](scores.md)).
+Needs the Romora GitHub App to have the **Gists: Read and write** account permission.

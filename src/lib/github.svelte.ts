@@ -1,5 +1,5 @@
-// The player's GitHub sign-in, used only to vote on how well each option plays a game.
-// Reading scores needs no account.
+// The player's GitHub sign-in: syncs settings and favourites through a secret gist, and
+// reads starred repositories as favourites. Nothing else needs an account.
 import { api, openUrl, type DeviceCode } from "./api";
 
 export const github = $state({
@@ -17,14 +17,12 @@ let run = 0;
 export const onSignedIn = new Set<() => void>();
 const signedIn = () => {
   onSignedIn.forEach((f) => f());
-  // Votes made before signing in (or while offline) go up now.
-  api.uploadVotes().catch(() => {});
 };
 
 export async function loadGithub() {
   try {
     const a = await api.githubAccount();
-    github.available = a.voting_available;
+    github.available = a.sign_in_available;
     github.login = a.login;
     if (a.login) signedIn();
   } catch {

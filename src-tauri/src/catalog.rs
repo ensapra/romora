@@ -135,7 +135,7 @@ pub enum ConfigFormat {
 }
 
 /// How Romora sets an emulator up before a game, so it runs without fiddling: BIOS folder,
-/// save folder, controller, fullscreen. See `docs/catalog-format.md`.
+/// save folder, controller, fullscreen. See `docs/addon-entries.md`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Setup {
     /// Format of the config file. Needed when `config` lists any file.

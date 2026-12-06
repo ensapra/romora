@@ -3,7 +3,7 @@
 // check each file it installs. Usage: node scripts/addon-files.mjs addons/<id> [...]
 // With --check, fails instead of writing when a hash is out of date (used by CI).
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const args = process.argv.slice(2);
@@ -27,6 +27,7 @@ function walk(dir, root = dir) {
 let stale = false;
 for (const dir of dirs) {
   const file = join(dir, "addon.json");
+  if (!existsSync(file)) continue; // addons/schema and other non-Addon folders
   const text = readFileSync(file, "utf8");
   const manifest = JSON.parse(text);
   const files = {};

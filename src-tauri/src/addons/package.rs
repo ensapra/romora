@@ -224,7 +224,35 @@ pub fn put(root: &Path, pkg: &Package) -> Result<PathBuf, String> {
 
 /// The new version works: the kept copy of the old one goes.
 pub fn commit(root: &Path, id: &str) {
-    std::fs::remove_dir_all(root.join(format!(".{id}.previous"))).ok();
+    // The version before stays as the one to roll back to by hand.
+    let (previous, before) = (root.join(format!(".{id}.previous")), before_dir(root, id));
+    if previous.is_dir() {
+        std::fs::remove_dir_all(&before).ok();
+        std::fs::rename(&previous, &before).ok();
+    }
+}
+
+fn before_dir(root: &Path, id: &str) -> PathBuf {
+    root.join(format!(".{id}.before"))
+}
+
+/// The version an Addon had before its last update, if it is kept.
+pub fn before(root: &Path, id: &str) -> Option<Package> {
+    load(&before_dir(root, id)).ok()
+}
+
+/// Puts the version before the last update back; the newer one becomes the one to go back to.
+pub fn restore_before(root: &Path, id: &str) -> Result<Package, String> {
+    let (dir, before, swap) = (root.join(id), before_dir(root, id), root.join(format!(".{id}.swap")));
+    let pkg = load(&before).map_err(|_| "There is no earlier version to go back to".to_string())?;
+    std::fs::remove_dir_all(&swap).ok();
+    std::fs::rename(&dir, &swap).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(&before, &dir) {
+        std::fs::rename(&swap, &dir).ok();
+        return Err(e.to_string());
+    }
+    std::fs::rename(&swap, &before).ok();
+    Ok(pkg)
 }
 
 /// The new version failed: the old one goes back. Returns whether there was one.
@@ -339,6 +367,26 @@ pub mod tests {
         assert_eq!(read.manifest.id, "demo");
         assert_eq!(read.files.len(), 2);
         std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn an_update_can_be_rolled_back_by_hand() {
+        let root = std::env::temp_dir().join(format!("romora-addon-rollback-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let v1 = bundled().into_iter().find(|p| p.manifest.id == "retro-launcher").unwrap();
+        put(&root, &v1).unwrap();
+        commit(&root, "retro-launcher");
+        assert!(before(&root, "retro-launcher").is_none(), "nothing before the first install");
+        let mut v2 = v1.clone();
+        v2.manifest.version = "9.0.0".into();
+        put(&root, &v2).unwrap();
+        commit(&root, "retro-launcher");
+        assert_eq!(before(&root, "retro-launcher").unwrap().manifest.version, v1.manifest.version);
+        let back = restore_before(&root, "retro-launcher").unwrap();
+        assert_eq!(back.manifest.version, v1.manifest.version);
+        assert_eq!(load(&root.join("retro-launcher")).unwrap().manifest.version, v1.manifest.version);
+        assert_eq!(before(&root, "retro-launcher").unwrap().manifest.version, "9.0.0");
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]

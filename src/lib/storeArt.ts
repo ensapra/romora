@@ -3,13 +3,9 @@
 import type { StoreItem } from "./api";
 import { libretroSystem } from "./consoles";
 
-/** An entry's app icon, from its own GitHub repository. */
+/** An entry's app icon, as its Addon gives it (https). */
 export function appIconUrl(item: StoreItem): string | null {
-  if (item.art && /^https:\/\//.test(item.art)) return item.art; // sources that give a full link
-  const repo = item.source?.github;
-  if (!item.art || !repo || item.source?.forge) return null;
-  const path = item.art.split("/").map(encodeURIComponent).join("/");
-  return `https://raw.githubusercontent.com/${repo}/HEAD/${path}`;
+  return item.art && /^https:\/\//.test(item.art) ? item.art : null;
 }
 
 const THUMBNAILS = "https://thumbnails.libretro.com/";

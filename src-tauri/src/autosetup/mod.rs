@@ -3,8 +3,8 @@
 //! config file, so the game opens fullscreen, finds its BIOS, saves where sync can see them
 //! and takes a controller without the player opening the emulator's menus.
 //!
-//! Everything an emulator needs is data in its `catalog/emulators/<id>.toml` (`[setup]` and
-//! `[[bios]]`), so supporting another emulator is a catalog change, not a code change.
+//! Everything an emulator needs is data in its Addon entry (`setup` and `bios`, usually from
+//! the Romora profiles Addon), so supporting another emulator is a data change, not a code change.
 //!
 //! - `values`: the `{placeholders}` and what they stand for
 //! - `ini`, `config`: editing config files in place

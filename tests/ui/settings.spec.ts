@@ -134,13 +134,35 @@ test("on a phone, Settings opens on the section list and each section has a way 
   await expect(page.locator(".settings")).toHaveCount(0);
 });
 
-test("Store settings update the catalog and keep the automatic toggle @phone", async ({ library: page }) => {
+test("Settings lists Addons, adds one after a check and explains removing one @phone", async ({ library: page }) => {
+  await openSettings(page, "Addons");
+  for (const name of ["Quiver", "RecompLauncher", "Retro Launcher", "Romora profiles"]) {
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+  }
+  // A source that couldn't be reached keeps its last list and says so.
+  await expect(page.getByText(/Last refresh failed: github.com could not be reached/)).toBeVisible();
+  // Turning one off.
+  const use = page.getByRole("switch", { name: "Use Retro Launcher" });
+  await use.click();
+  await expect(use).toHaveAttribute("aria-checked", "false");
+  // Updating and going back.
+  await page.getByRole("button", { name: "Update to 1.1.0" }).click();
+  await expect(page.getByRole("button", { name: "Back to 1.0.0" })).toBeVisible();
+  // Adding one: checked first, then added.
+  await page.getByLabel("Addon address").fill("someone/romora-homebrew");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText(/Reads: example.org/)).toBeVisible();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("romora-homebrew", { exact: true })).toBeVisible();
+  // Removing one says what is lost.
+  await page.locator(".addon", { hasText: "Quiver" }).first().getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText(/DuckStation only come from Quiver/)).toBeVisible();
+});
+
+test("Store settings offer pre-releases as an opt-in @phone", async ({ library: page }) => {
   await openSettings(page, "Store");
-  await expect(page.getByText(/^Updated /)).toBeVisible();
-  await page.getByRole("button", { name: "Update catalog now" }).click();
-  await expect(page.getByText(/checked just now/)).toBeVisible();
-  const auto = page.getByRole("switch", { name: /Update the catalog automatically/ });
-  await expect(auto).toHaveAttribute("aria-checked", "true");
-  await auto.click();
-  await expect(auto).toHaveAttribute("aria-checked", "false");
+  const pre = page.getByRole("switch", { name: /Offer pre-releases as updates/ });
+  await expect(pre).toHaveAttribute("aria-checked", "false");
+  await pre.click();
+  await expect(pre).toHaveAttribute("aria-checked", "true");
 });

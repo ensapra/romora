@@ -196,6 +196,8 @@ pub struct View {
     /// A newer version, when one was found.
     pub update: Option<String>,
     pub refresh_hours: Option<u32>,
+    /// The version before its last update, which `addon_rollback` puts back.
+    pub rollback: Option<String>,
 }
 
 impl Addons {
@@ -381,6 +383,7 @@ impl Addons {
                     problem: l.problem.clone(),
                     update: prefs.updates.get(&m.id).cloned(),
                     refresh_hours: m.catalog.as_ref().map(|c| c.refresh_hours),
+                    rollback: package::before(&self.root, &m.id).map(|p| p.manifest.version),
                 }
             })
             .collect();
@@ -527,6 +530,28 @@ impl Addons {
             return Err(format!("{url} is the {} Addon, not {id}", pkg.manifest.id));
         }
         self.install(Package { origin: url, ..pkg }).await
+    }
+
+    /// Goes back to the version an Addon had before its last update.
+    pub async fn rollback(&self, id: &str) -> Result<View, String> {
+        let pkg = package::restore_before(&self.root, id)?;
+        pkg.manifest.compatible(&app_version())?;
+        let cache = self.cache.join(id);
+        let (entries, report) = match &pkg.manifest.catalog {
+            Some(_) => run_catalog(&pkg, &cache).await.unwrap_or_else(|e| (cached_entries(&cache, id), Report { error: Some(e), ..Report::default() })),
+            None => (Vec::new(), Report::default()),
+        };
+        fetch::write_json(&cache.join("entries.json"), &entries);
+        fetch::write_json(&cache.join("report.json"), &report);
+        {
+            let mut guard = self.lock();
+            let (loaded, _) = &mut *guard;
+            let default = package::bundled().iter().any(|d| d.manifest.id == id);
+            loaded.retain(|l| l.pkg.manifest.id != id);
+            loaded.push(Loaded { pkg, default, entries, report, problem: None });
+        }
+        self.publish();
+        self.views().into_iter().find(|v| v.id == id).ok_or_else(|| "rolled back, but not loaded".into())
     }
 
     /// The installed ports and emulators that only this Addon lists: they stay installed and
@@ -734,6 +759,12 @@ pub struct Listing {
     pub from: String,
     #[serde(default)]
     pub capabilities: Vec<Capability>,
+}
+
+/// Goes back to the version an Addon had before its last update.
+#[tauri::command]
+pub async fn addon_rollback(app: AppHandle, id: String) -> Result<View, String> {
+    app.state::<Addons>().rollback(&id).await
 }
 
 /// The Addon directory: Addons anyone can install, published in Romora's repository.

@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, onCatalogChanged, type CatalogStatus, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
+  import { api, onCatalogChanged, type AddonListing, type AddonPreview, type AddonView, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, storeSectionInfo, type ButtonLayout, type Theme, type HomeArtShape, type ArtFit } from "./prefs.svelte";
@@ -17,7 +17,7 @@
   import { ICON_CREDIT } from "./consoles";
   import { checkNow, download, restart, updates } from "./updater.svelte";
   import { platform } from "./platform.svelte";
-  import { inApp } from "./api";
+  import { inApp, openUrl, pickFolder } from "./api";
   import SourceManager from "./SourceManager.svelte";
   import { moveItem } from "./sources";
   import RevealModeControl from "./RevealModeControl.svelte";
@@ -135,27 +135,56 @@
     }
   }
 
-  // Store: the catalog of ports and emulators, updated without reinstalling.
-  let catalog = $state<CatalogStatus | null>(null);
-  let catalogBusy = $state(false);
-  async function updateCatalog() {
-    catalogBusy = true;
+  // Addons: where ports and emulators come from. Each refreshes on its own; one failing
+  // never stops the others.
+  let addonList = $state<AddonView[] | null>(null);
+  let addonBusy = $state("");
+  let addonError = $state("");
+  let addonFrom = $state("");
+  let addonPreview = $state<AddonPreview | null>(null);
+  let directory = $state<AddonListing[] | null>(null);
+  let removing = $state<{ id: string; lost: string[] } | null>(null);
+  let prereleases = $state(false);
+  async function addonDo(what: string, job: () => Promise<AddonView[] | AddonView | void>) {
+    addonBusy = what;
+    addonError = "";
     try {
-      catalog = await api.updateCatalog();
+      const out = await job();
+      if (Array.isArray(out)) addonList = out;
+      else addonList = await api.addons();
     } catch (error) {
-      if (catalog) catalog = { ...catalog, error: String(error) };
+      addonError = String(error);
     } finally {
-      catalogBusy = false;
+      addonBusy = "";
     }
   }
-  async function toggleCatalogAuto() {
-    if (!catalog) return;
-    const on = !catalog.auto;
-    catalog = { ...catalog, auto: on };
+  async function previewAddon(from = addonFrom) {
+    addonFrom = from;
+    addonPreview = null;
+    await addonDo("preview", async () => {
+      addonPreview = await api.previewAddon(from.trim());
+    });
+  }
+  async function installAddon() {
+    await addonDo("install", () => api.installAddon(addonFrom.trim()));
+    if (!addonError) {
+      addonPreview = null;
+      addonFrom = "";
+    }
+  }
+  async function askRemove(id: string) {
+    removing = { id, lost: await api.addonRemovalImpact(id).catch(() => []) };
+  }
+  async function pickAddonFile() {
+    const path = await pickFolder();
+    if (path) await previewAddon(path);
+  }
+  async function togglePrereleases() {
+    prereleases = !prereleases;
     try {
-      await api.setCatalogAuto(on);
+      await api.setPrereleases(prereleases);
     } catch {
-      if (catalog.auto === on) catalog = { ...catalog, auto: !on };
+      prereleases = !prereleases;
     }
   }
   function when(seconds: number) {
@@ -195,8 +224,9 @@
     if (platform.info.os !== "android" && platform.info.os !== "ios") api.windowMode().then((m) => (windowMode = m)).catch(() => {});
     if (setup.saves_sync_supported) api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     api.listSources().then((sources) => (hasRommSource = sources.some((source) => source.kind === "romm"))).catch(() => {});
-    api.catalogStatus().then((c) => (catalog = c)).catch(() => {});
-    const offCatalog = onCatalogChanged(() => api.catalogStatus().then((c) => (catalog = c)).catch(() => {}));
+    api.addons().then((a) => (addonList = a)).catch((e) => (addonError = String(e)));
+    api.prereleases().then((on) => (prereleases = on)).catch(() => {});
+    const offCatalog = onCatalogChanged(() => api.addons().then((a) => (addonList = a)).catch(() => {}));
     api.artworkSettings().then((settings) => (artwork = settings)).catch((error) => (artworkError = String(error))).finally(() => (artworkLoaded = true));
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
@@ -242,6 +272,7 @@
       { id: "saves", label: "Saves", group: "Experimental" },
       { id: "library", label: "Library", group: "Working" },
       { id: "store", label: "Store", group: "Working" },
+      { id: "addons", label: "Addons", group: "Working" },
       { id: "github", label: "GitHub" },
       { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
@@ -491,30 +522,10 @@
     </section>
     {:else if page === "store"}
     <section>
-      <h3 class="section-title">Catalog</h3>
-      <p class="muted small">
-        The list of ports and emulators the Store offers. New ones arrive without reinstalling Romora: every entry is checked
-        before it is published, and Romora only uses a catalog signed by the project.
-      </p>
-      <div class="row">
-        <span>
-          {#if !catalog}Loading…
-          {:else if catalog.downloaded && catalog.generated}Updated {when(catalog.generated)}
-          {:else}Built into this version{/if}
-          <span class="muted sub">
-            {#if catalog}{catalog.entries} ports and emulators{#if catalog.checked_at}{` · checked ${when(catalog.checked_at)}`}{/if}{/if}
-          </span>
-        </span>
-        <button class="btn small-btn" onclick={updateCatalog} disabled={!catalog || catalogBusy}>
-          {catalogBusy ? "Updating…" : "Update catalog now"}
-        </button>
-      </div>
-      {#if catalog?.error}
-        <p class="muted small">Couldn't update: {catalog.error}. Romora keeps using the catalog it has.</p>
-      {/if}
-      <button class="toggle" role="switch" aria-checked={catalog?.auto ?? true} disabled={!catalog} onclick={toggleCatalogAuto}>
-        <span>Update the catalog automatically<span class="muted sub">When Romora starts, and every few hours while it is open</span></span>
-        <span class="knob" class:on={catalog?.auto ?? true}></span>
+      <h3 class="section-title">Updates</h3>
+      <button class="toggle" role="switch" aria-checked={prereleases} onclick={togglePrereleases}>
+        <span>Offer pre-releases as updates<span class="muted sub">For ports and emulators on stable releases. One you installed as a pre-release or nightly keeps to that channel either way</span></span>
+        <span class="knob" class:on={prereleases}></span>
       </button>
     </section>
     <section>
@@ -532,6 +543,106 @@
           </div>
         </div>
       {/each}
+    </section>
+    {:else if page === "addons"}
+    <section>
+      <h3 class="section-title">Addons</h3>
+      <p class="muted small">
+        Addons tell Romora which ports and emulators exist and where their releases are. Each one refreshes by itself
+        and keeps its last list for offline use; one that fails never stops the others. When several list the same
+        project, the first one in this order that can install it is used, unless you pick another in its info window.
+      </p>
+      {#if !addonList}
+        <p class="muted small">{addonError || "Loading…"}</p>
+      {:else}
+        {#each addonList as a, index (a.id)}
+          <div class="addon" class:off={!a.enabled}>
+            <div class="addon-head">
+              <span>
+                <strong>{a.name}</strong> <span class="muted small">{a.version}{a.default ? " · built in" : ""}</span>
+                <span class="muted sub">{a.description}</span>
+                <span class="muted sub">
+                  {#if a.problem}Can't load: {a.problem}
+                  {:else if a.report.refreshed_at}{a.report.entries} entries · updated {when(a.report.refreshed_at)}{#if a.report.skipped}{` · ${a.report.skipped} skipped`}{/if}
+                  {:else if a.capabilities.includes("catalog")}Not refreshed yet{/if}
+                  {#if a.report.offline}{` · offline copy`}{/if}
+                </span>
+                {#if a.report.error}<span class="error sub">Last refresh failed: {a.report.error}. Its last good list stays in use.</span>{/if}
+                {#if a.report.problems.length}
+                  <details class="small"><summary>Why entries were skipped</summary><ul>{#each a.report.problems as p (p)}<li>{p}</li>{/each}</ul></details>
+                {/if}
+              </span>
+              <button class="toggle compact" role="switch" aria-checked={a.enabled} aria-label="Use {a.name}" onclick={() => addonDo(a.id, () => api.setAddonEnabled(a.id, !a.enabled))}>
+                <span class="knob" class:on={a.enabled}></span>
+              </button>
+            </div>
+            <div class="actions">
+              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, true))} disabled={index === 0} aria-label="Move {a.name} up" title="Move up">↑</button>
+              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, false))} disabled={index === addonList.length - 1} aria-label="Move {a.name} down" title="Move down">↓</button>
+              {#if a.update}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addonDo(a.id, () => api.updateAddon(a.id))}>Update to {a.update}</button>{/if}
+              {#if a.rollback}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={() => addonDo(a.id, () => api.rollbackAddon(a.id))}>Back to {a.rollback}</button>{/if}
+              {#if a.homepage}<button class="btn ghost small-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
+              <button class="btn ghost small-btn" onclick={() => askRemove(a.id)}>Remove</button>
+            </div>
+            {#if removing?.id === a.id}
+              <div class="confirm">
+                <p class="small">
+                  Remove {a.name}? Your games, saves and settings stay, and so does everything installed.
+                  {#if removing.lost.length}{removing.lost.join(", ")} only come from {a.name}: they keep working, but can't be updated or reinstalled without it.{:else}Nothing you installed depends on it alone.{/if}
+                  {#if a.default}You can add it back from the directory below.{/if}
+                </p>
+                <div class="actions">
+                  <button class="btn danger small-btn" onclick={() => { removing = null; addonDo(a.id, () => api.removeAddon(a.id)); }}>Remove</button>
+                  <button class="btn ghost small-btn" onclick={() => (removing = null)}>Keep</button>
+                </div>
+              </div>
+            {/if}
+          </div>
+        {/each}
+        <div class="actions">
+          <button class="btn small-btn" disabled={!!addonBusy} onclick={() => addonDo("refresh", api.refreshAddons)}>{addonBusy === "refresh" ? "Refreshing…" : "Refresh all now"}</button>
+          <button class="btn ghost small-btn" disabled={!!addonBusy} onclick={() => addonDo("updates", api.checkAddonUpdates)}>{addonBusy === "updates" ? "Checking…" : "Check for Addon updates"}</button>
+        </div>
+      {/if}
+      {#if addonError && addonList}<p class="error small">{addonError}</p>{/if}
+    </section>
+    <section>
+      <h3 class="section-title">Add an Addon</h3>
+      <p class="muted small">A GitHub repository (owner/repo or its link), a link to an addon.json, or a folder on this device. Romora shows what it is and which sites it reads before adding it.</p>
+      <div class="row">
+        <input class="field" placeholder="owner/repo or https://…/addon.json" aria-label="Addon address" bind:value={addonFrom} onkeydown={(e) => e.key === "Enter" && addonFrom.trim() && previewAddon()} />
+        <button class="btn small-btn" disabled={!addonFrom.trim() || !!addonBusy} onclick={() => previewAddon()}>Check</button>
+        {#if setup.can_pick_folder}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={pickAddonFile}>Folder…</button>{/if}
+      </div>
+      {#if addonPreview}
+        <div class="addon">
+          <strong>{addonPreview.name}</strong> <span class="muted small">{addonPreview.version}{addonPreview.author ? ` · by ${addonPreview.author}` : ""}</span>
+          <span class="muted sub">{addonPreview.description}</span>
+          <span class="muted sub">Reads: {addonPreview.hosts.join(", ") || "nothing online"} · Gives: {addonPreview.capabilities.join(", ")}</span>
+          {#if "Err" in addonPreview.compatible}
+            <p class="error small">{addonPreview.compatible.Err}</p>
+          {:else}
+            <div class="actions">
+              <button class="btn primary small-btn" disabled={!!addonBusy} onclick={installAddon}>{addonPreview.replaces ? `Replace ${addonPreview.replaces}` : "Add"}</button>
+              <button class="btn ghost small-btn" onclick={() => (addonPreview = null)}>Cancel</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </section>
+    <section>
+      <h3 class="section-title">Addon directory</h3>
+      {#if directory === null}
+        <button class="btn ghost small-btn" onclick={() => api.addonDirectory().then((d) => (directory = d)).catch((e) => (addonError = String(e)))}>Browse Addons</button>
+      {:else}
+        {#each directory as d (d.id)}
+          <div class="row">
+            <span>{d.name}<span class="muted sub">{d.description}</span></span>
+            {#if addonList?.some((a) => a.id === d.id)}<span class="muted small">Added</span>
+            {:else}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => previewAddon(d.from)}>Check</button>{/if}
+          </div>
+        {/each}
+      {/if}
     </section>
     {:else if page === "github"}
     <section>
@@ -888,6 +999,13 @@
   .segmented.two {
     grid-template-columns: repeat(2, 1fr);
   }
+  .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 10px; margin-bottom: 8px; }
+  .addon.off { opacity: .6; }
+  .addon-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .addon .actions, section > .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .toggle.compact { width: auto; }
+  .confirm { border-top: 1px solid var(--surface-2); padding-top: 8px; }
+  .error { color: var(--danger, #e5484d); }
   .art-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .art-order li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 10px; }
   .art-order .position { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: .8rem; }

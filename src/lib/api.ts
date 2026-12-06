@@ -90,20 +90,26 @@ export type SaveBackup = {
 /** How a port was made: static recompilation, built from a decompilation, or a game-specific runtime. */
 export type PortMethod = "recomp" | "decomp" | "runtime";
 
-/** Settings > Store: which catalog of ports and emulators is in use. */
-export interface CatalogStatus {
-  /** Downloaded after install, rather than the one built into the app. */
-  downloaded: boolean;
-  /** When the catalog in use last changed, in Unix seconds. */
-  generated: number | null;
-  entries: number;
-  /** Last look for a newer catalog, in Unix seconds. */
-  checked_at: number | null;
-  error: string | null;
-  auto: boolean;
-}
+/** What Romora can do with an entry on this device: never more than its Addons give it. */
+export type Support = {
+  install: boolean;
+  /** `direct`: Play starts the game; `program`: Play opens the program, where the player picks the game. */
+  launch: "direct" | "program" | "no";
+  /** Romora sets it up (settings, BIOS, inputs) before a game. */
+  configure: boolean;
+  /** Its in-game saves sync with RomM. */
+  saves: boolean;
+  /** Why something above is missing, in plain words. */
+  notes: string[];
+};
+/** One Addon listing a project, with what Romora could do through it. */
+export type SourceRef = { addon: string; addon_name: string; source_id: string; support: Support; page?: string | null };
+/** A rating from the source's own players (0 to 5), not Romora's. */
+export type Rating = { score: number; count?: number };
+export type Pictures = { icon?: string | null; cover?: string | null; hero?: string | null; logo?: string | null };
 
 export type StoreItem = {
+  /** Romora's id for the project, from its repository: `owner--repo`. */
   id: string;
   name: string;
   kind: "port" | "emulator";
@@ -115,17 +121,91 @@ export type StoreItem = {
   description: string | null;
   homepage: string | null;
   systems: string[];
-  games: { platform: string; title: string }[];
-  /** Its app icon: a path inside its own repository (`source.github`), fetched when shown. */
+  games: { platform: string; title: string; id?: string | null; cover?: string | null }[];
+  /** Its app icon (https), from its Addon. */
   art?: string | null;
   /** A wide picture of it from its source (https), shown before any guessed title screen. */
   banner?: string | null;
-  source?: { github: string; forge?: string | null };
-  /** When the entry joined the catalog (ISO date), for the Store's "New" picks. */
+  /** Every picture its Addons give. */
+  pictures?: Pictures;
+  source?: { repo: string; forge?: string | null; gitlab?: boolean };
+  /** The Addon in use for it, and every Addon listing it (the one in use first). */
+  addon?: string;
+  sources?: SourceRef[];
+  support?: Support;
+  /** Steps the player does by hand after installing, from its source. */
+  manual_steps?: string[];
+  /** When its source first listed it (ISO date), for the Store's "New" picks. */
   added?: string | null;
-  /** How many players have it, for the Store's "Trending" picks and popular row. */
-  popularity?: number;
+  /** How many players its source counts, for the Store's "Trending" picks and popular row. */
+  popularity?: number | null;
+  rating?: Rating | null;
 };
+
+/** An Addon: a source of ports and emulators, in its own folder (docs/addons.md). */
+export type AddonCapability = "catalog" | "releases" | "profiles";
+export type AddonReport = {
+  entries: number;
+  /** Entries it listed that Romora couldn't use, and why for the first few. */
+  skipped: number;
+  problems: string[];
+  /** Unix seconds of the last successful refresh. */
+  refreshed_at: number | null;
+  /** The last refresh used the copy on this device because the source couldn't be reached. */
+  offline: boolean;
+  error: string | null;
+};
+export type AddonView = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  homepage: string | null;
+  license: string | null;
+  capabilities: AddonCapability[];
+  hosts: string[];
+  enabled: boolean;
+  /** Came with Romora. */
+  default: boolean;
+  origin: string;
+  report: AddonReport;
+  /** Why it can't load, if it can't. */
+  problem: string | null;
+  /** A newer version found by the last check. */
+  update: string | null;
+  refresh_hours: number | null;
+  /** The version before its last update, to go back to. */
+  rollback: string | null;
+};
+export type AddonPreview = {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  capabilities: AddonCapability[];
+  hosts: string[];
+  compatible: { Ok: null } | { Err: string };
+  /** Replaces an installed Addon of that version. */
+  replaces: string | null;
+};
+export type AddonListing = { id: string; name: string; description: string; from: string; capabilities: AddonCapability[] };
+
+/** One release of a port or emulator, for its versions list. Several can be installed side by side. */
+export type AppVersion = {
+  version: string;
+  channel: "stable" | "prerelease" | "nightly";
+  /** Unix seconds. */
+  published: number | null;
+  /** Bytes of this device's file. */
+  size: number | null;
+  installed: boolean;
+  /** The one Play starts. */
+  current: boolean;
+};
+/** A newer release in the channel an install follows. */
+export type AppUpdate = { id: string; current: string; latest: string; channel: AppVersion["channel"] };
 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
 export type PortArt = { path: string; kind: "cover" | "logo" };
@@ -140,7 +220,16 @@ export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
 export type AndroidPermission = "install_apps" | "all_files";
 export type AndroidPermissions = Record<AndroidPermission, boolean>;
-export type Installed = { id: string; version: string; file: string; path: string; package?: string };
+export type Installed = {
+  id: string;
+  version: string;
+  file: string;
+  path: string;
+  package?: string;
+  /** The Addon it came from, and the release channel it follows. */
+  addon?: string;
+  channel?: AppVersion["channel"];
+};
 /** VirusTotal's result for a release file, from the catalog's scheduled check (docs/virustotal.md). */
 export type Scan = {
   status: "clean" | "caution" | "flagged" | "pending" | "unknown";
@@ -160,33 +249,34 @@ export type Download = {
   sha256: string | null;
 };
 
-export type Score = { average: number; votes: number };
 export type PlayOption = {
   id: string;
   name: string;
   kind: "port" | "emulator";
   method?: PortMethod | null;
-  score: Score;
-  /** Ports: RecompHaven's quality tier, when it lists the port. */
+  /** Its source's own rating, when it has one. */
+  rating?: Rating | null;
+  /** Ports: RecompHaven's quality tier, when known. */
   tier?: Tier | null;
   recommended: boolean;
   favourite: boolean;
-  my_vote: Vote;
   /** Whether its in-game saves sync with RomM on this device. Ports decide it with their
    * setup profile once installed (`from_profile`). */
   saves?: SaveSupport;
+  support?: Support;
+  /** Name of the Addon it installs from. */
+  addon?: string;
 };
 export type SaveSupport =
   | { state: "synced" }
   | { state: "no_saves" }
   | { state: "from_profile" }
   | { state: "not_synced"; reason: string };
-export type Vote = "up" | "down" | "none";
 /** RecompHaven's quality tiers, best first. */
 export type Tier = "S" | "A" | "B" | "C" | "D";
 /** A ★ choice and when it was made (ms since 1970); the newest wins when syncing. */
 export type Choice = { on: boolean; at: number };
-export type GithubAccount = { voting_available: boolean; login: string | null };
+export type GithubAccount = { sign_in_available: boolean; login: string | null };
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
@@ -367,10 +457,30 @@ export const api = {
   systemInsets: () => call<SystemInsets>("system_insets"),
   setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
-  catalogStatus: () => call<CatalogStatus>("catalog_status"),
-  updateCatalog: () => call<CatalogStatus>("update_catalog"),
-  setCatalogAuto: (on: boolean) => call<void>("set_catalog_auto", { on }),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
+  addons: () => call<AddonView[]>("addons_list"),
+  setAddonEnabled: (id: string, on: boolean) => call<AddonView[]>("addon_set_enabled", { id, on }),
+  moveAddon: (id: string, up: boolean) => call<AddonView[]>("addon_move", { id, up }),
+  refreshAddons: () => call<AddonView[]>("addons_refresh"),
+  /** `from`: a repository (`owner/repo` or its URL), an addon.json URL, or a file or folder on this device. */
+  previewAddon: (from: string) => call<AddonPreview>("addon_preview", { from }),
+  installAddon: (from: string) => call<AddonView>("addon_install", { from }),
+  /** Installed ports and emulators only this Addon lists: they stay, but can't be updated. */
+  addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
+  removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
+  checkAddonUpdates: () => call<AddonView[]>("addons_check_updates"),
+  updateAddon: (id: string) => call<AddonView>("addon_update", { id }),
+  rollbackAddon: (id: string) => call<AddonView>("addon_rollback", { id }),
+  addonDirectory: () => call<AddonListing[]>("addon_directory"),
+  /** Which Addon a project installs from, when several list it. */
+  setSourceChoice: (id: string, addon: string) => call<void>("set_source_choice", { id, addon }),
+  appVersions: (id: string) => call<AppVersion[]>("app_versions", { id }),
+  installAppVersion: (id: string, version: string) => call<void>("install_app_version", { id, version }),
+  useAppVersion: (id: string, version: string) => call<void>("use_app_version", { id, version }),
+  removeAppVersion: (id: string, version: string) => call<void>("remove_app_version", { id, version }),
+  appUpdates: () => call<AppUpdate[]>("app_updates"),
+  prereleases: () => call<boolean>("prereleases"),
+  setPrereleases: (on: boolean) => call<void>("set_prereleases", { on }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
@@ -402,12 +512,9 @@ export const api = {
   settingsSyncPull: () => call<string | null>("settings_sync_pull"),
   settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
-  /** Resolves to true when GitHub has the vote now, false when it is kept on this device for later. */
-  vote: (platform: string, title: string, id: string, vote: Vote) => call<boolean>("vote", { platform, title, id, vote }),
   favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
   mergeFavouriteChoices: (choices: Record<string, Choice>) =>
     call<Record<string, Choice>>("merge_favourite_choices", { choices }),
-  uploadVotes: () => call<number>("upload_votes"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
   playGame: (id: string, option: string | null = null, pad: string | null = null) => call<void>("play_game", { id, option, pad }),
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
@@ -482,7 +589,7 @@ export function onProgress(cb: (p: Progress) => void): () => void {
   return () => void un.then((f) => f());
 }
 
-/** A newer catalog was downloaded: new ports and emulators to show in the Store. */
+/** An Addon refreshed its catalog, or Addons changed: new ports and emulators to show in the Store. */
 export function onCatalogChanged(cb: () => void): () => void {
   if (!inApp) return () => {};
   const un = listen("catalog-changed", () => cb());
