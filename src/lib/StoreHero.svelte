@@ -60,25 +60,26 @@
           <!-- The whole slide opens the details; the download button installs straight away. -->
           <button class="open" data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
           {#if s.item.kind === "emulator"}
-            <!-- An emulator keeps its usual look: its icon in a rounded outline. -->
+            <!-- An emulator: its icon alone, no outline. -->
             <div class="art emu-art"><span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span></div>
           {:else}
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           {/if}
           <div class="shade"></div>
-          <!-- Install sits in the top corner, out of the text's way, like a card's corner buttons. -->
-          {#if installed(s.item.id)}
-            <span class="action ok">Installed</span>
-          {:else if canInstall}
-            <button class="action get" aria-label="Install {s.item.name}" title="Install" onclick={() => onInstall(s.item)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
-            </button>
-          {/if}
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
             <h2>{s.item.name}</h2>
             <p class="for">{s.item.kind === "emulator" ? `${forLine(s.item).replaceAll(" · ", ", ")} emulator` : `${kindLabel(s.item)} · ${forLine(s.item)}`}</p>
             {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
+            <!-- Download right under the name and what it is. -->
+            {#if installed(s.item.id)}
+              <span class="ok">Installed</span>
+            {:else if canInstall}
+              <button class="get" aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+                Download
+              </button>
+            {/if}
           </div>
         </article>
       {/each}
@@ -159,7 +160,6 @@
     position: relative;
     height: 62%;
     aspect-ratio: 1;
-    border: 1px solid var(--line);
     border-radius: calc(var(--radius) + 4px);
     overflow: hidden;
   }
@@ -187,16 +187,21 @@
     pointer-events: none;
   }
   .get {
+    position: relative;
+    z-index: 2;
     pointer-events: auto;
-    flex: none;
-    width: 40px;
-    height: 40px;
+    align-self: flex-start;
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px 8px 14px;
     border: 0;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
+    border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
+    font: inherit;
+    font-weight: 600;
   }
   .get:hover,
   .get:focus-visible {
@@ -228,12 +233,6 @@
     background: var(--accent);
     color: var(--accent-ink);
   }
-  .action {
-    position: absolute;
-    z-index: 2;
-    top: 16px;
-    right: 16px;
-  }
   h2 {
     margin: 0;
     font-size: clamp(1.4rem, 3vw, 2.2rem);
@@ -260,9 +259,8 @@
     overflow: hidden;
   }
   .ok {
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(10, 12, 17, 0.6);
+    align-self: flex-start;
+    margin-top: 6px;
     color: var(--accent);
     font-weight: 600;
     font-size: 0.85rem;

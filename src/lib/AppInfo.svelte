@@ -114,6 +114,8 @@
       <button class="back-arrow" onclick={onClose} aria-label="Close" title="Back">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
       </button>
+      <!-- An emulator's icon sits with its name, like an app; a port's picture goes below. -->
+      {#if !port}<span class="app-icon"><StoreArt {item} ribbon={false} /></span>{/if}
       <h2>{item.name}</h2>
       <button class="star" class:on={favourite} aria-label="Favourite" aria-pressed={favourite} title="Favourite: always ranked first for you" onclick={toggleFavourite}>{favourite ? "★" : "☆"}</button>
       {#if progress !== undefined}
@@ -134,7 +136,7 @@
 
   <div class="layout">
     <div class="col">
-      <div class="art" class:square={!port}><StoreArt {item} ribbon={false} /></div>
+      {#if port}<div class="art"><StoreArt {item} ribbon={false} /></div>{/if}
       <section aria-label="About">
         <h3 class="section-title">About</h3>
         <p class="desc">{item.description ?? ""}{#if port}{" "}{howMade[portType(item)]}{/if}</p>
@@ -187,7 +189,7 @@
               {#if scan.link}<button class="linkish vt {scan.status}" onclick={() => openUrl(scan!.link!)}>{scanLine(scan)}</button>{:else}<span class="vt {scan.status}">{scanLine(scan)}</span>{/if}
             </div>
           {/if}
-          {#if repo}<div><span class="muted">Releases</span><button class="linkish" onclick={() => openUrl(repo!)}>{item.source?.github}</button></div>{/if}
+          {#if repo}<div><span class="muted">Repository</span><button class="linkish" onclick={() => openUrl(repo!)}>{item.source?.github}</button></div>{/if}
           {#if item.homepage}<div><span class="muted">Website</span><button class="linkish" onclick={() => openUrl(item.homepage!)}>{item.homepage.replace(/^https?:\/\//, "").replace(/\/$/, "")}</button></div>{/if}
         </div>
       </section>
@@ -303,13 +305,12 @@
     overflow: hidden;
     background: var(--surface-2);
   }
-  /* An emulator keeps its usual look: its icon in a rounded outline. */
-  .art.square {
-    width: 140px;
-    aspect-ratio: 1;
-    background: transparent;
-    border: 1px solid var(--line);
+  .app-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
   }
+  .app-icon :global(.icon) { width: 100%; height: 100%; filter: none; }
   .desc { margin: 0; line-height: 1.5; }
   .small { font-size: 0.85rem; margin: 0; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
