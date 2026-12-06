@@ -22,7 +22,7 @@
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json",
   "files": {
     "catalog.rhai": "c14c3172312ea8ef2538c3a1a8e767b703ec4da226da8a809a5608d152739e42",
-    "releases.rhai": "d50f3fd513d3ec95855e297b2b0a92d014a93e03820cc6e1bf4a1e7eeea2367d"
+    "releases.rhai": "ff88a22db831c2495d8d5c12207390341b4a0989a1305176a1720f7abc5d99d5"
   },
   "catalog": {
     "refresh_hours": 12,

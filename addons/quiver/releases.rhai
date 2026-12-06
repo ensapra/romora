@@ -28,12 +28,12 @@ fn releases(r, entry, ctx) {
             if a.url == () || a.checksum == () || !a.checksum.starts_with("sha256:") { continue; }
             let p = platform_of(a.os, a.architecture);
             if p == "" { continue; }
-            assets.push(#{ name: a.filename, url: a.url, size: a.size, sha256: a.checksum.sub_string(7), platform: p, rank: rank(a) });
+            assets.push(#{ name: a.filename, url: a.url, size: if a.size == () { 0 } else { a.size.to_int() }, sha256: a.checksum.sub_string(7), platform: p, rank: rank(a) });
         }
         assets.sort(|x, y| x.rank - y.rank);
         let tag = rel.version.to_lower();
         let channel = if tag.contains("nightly") { "nightly" } else if rel.prerelease { "prerelease" } else { "stable" };
-        out.push(#{ version: rel.version, channel: channel, assets: assets, published: rel.releasedAt / 1000 });
+        out.push(#{ version: rel.version, channel: channel, assets: assets, published: if rel.releasedAt == () { () } else { (rel.releasedAt / 1000).to_int() } });
     }
     out
 }
