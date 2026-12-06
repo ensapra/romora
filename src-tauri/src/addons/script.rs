@@ -10,7 +10,9 @@ use serde_json::Value;
 
 /// Far above what reading a few thousand catalog entries takes.
 const MAX_OPERATIONS: u64 = 200_000_000;
-const MAX_TIME: Duration = Duration::from_secs(20);
+/// Unoptimized test builds run scripts many times slower, so they get more time; the app
+/// (a release build) keeps the tight limit.
+const MAX_TIME: Duration = Duration::from_secs(if cfg!(debug_assertions) { 180 } else { 20 });
 /// Items in one array or map. Quiver's release status alone has well over 50,000; answers are
 /// already capped at 48 MB when fetched.
 const MAX_ITEMS: usize = 2_000_000;
