@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { gameCover, wantCovers } from "../gameCovers.svelte";
   import { api, type DownloadJob, type Step } from "../api";
   import AppThumb from "../AppThumb.svelte";
   import { catalogItem } from "../catalog.svelte";
   import { GRAPH_SECONDS, speedHistory } from "../downloadGraph.svelte";
-  import { art, coverSrc } from "../artwork.svelte";
   import { cancelDownload, lib, pauseDownload, resumeDownload } from "../state.svelte";
 
   let { query }: { query: string } = $props();
@@ -83,23 +83,8 @@
     return (j.speed > 0 ? `${size} · ${bytes(j.speed)}/s · ${duration(j.eta)} left` : `${size} · starting…`) + of;
   }
 
-  /** Artwork fetched for games whose cover was not cached yet. */
-  let covers = $state<Record<string, string | null>>({});
-  let coversVersion = art.version;
-
   $effect(() => {
-    // Artwork settings or the cache changed: look up the covers again.
-    if (art.version !== coversVersion) {
-      coversVersion = art.version;
-      covers = {};
-    }
-    for (const j of lib.jobs) {
-      if (j.kind !== "game" || j.id in covers) continue;
-      const g = lib.games.find((x) => x.id === j.id);
-      if (!g || g.cover || !g.has_cover) continue;
-      covers[j.id] = null;
-      api.gameCover(j.id, "small").then((c) => (covers[j.id] = coverSrc(c))).catch(() => {});
-    }
+    wantCovers(lib.jobs.flatMap((j) => (j.kind === "game" ? lib.games.filter((g) => g.id === j.id) : [])));
   });
 
   /** The catalog entry of a port or emulator job ("app:<id>"), for its picture. */
@@ -120,7 +105,8 @@
   });
 
   function cover(j: DownloadJob) {
-    return coverSrc(lib.games.find((g) => g.id === j.id)?.cover ?? null) ?? covers[j.id] ?? null;
+    const g = lib.games.find((x) => x.id === j.id);
+    return g ? gameCover(g) : null;
   }
 
   function cancel(j: DownloadJob) {

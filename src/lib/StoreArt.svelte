@@ -101,10 +101,12 @@
     filter: blur(20px) brightness(0.5) saturate(1.3);
   }
   /* Whole picture, never cropped: the blurred copy fills what it doesn't. */
+  /* --shot-left lets a layout keep the picture to one side (the Store banner, beside its text). */
   .shot {
     position: absolute;
-    inset: 0;
-    width: 100%;
+    top: 0;
+    left: var(--shot-left, 0%);
+    width: calc(100% - var(--shot-left, 0%));
     height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
