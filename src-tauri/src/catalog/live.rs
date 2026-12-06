@@ -16,7 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::Manifest;
 
-const URL: &str = "https://raw.githubusercontent.com/ensapra/romora/catalog/catalog.signed.json";
+const URL: &str = "https://raw.githubusercontent.com/ensapra/romora/catalog-data/catalog.signed.json";
 /// Bundle layout this app reads (`SCHEMA` in `scripts/catalog-bundle.mjs`).
 const SCHEMA: u32 = 1;
 /// How often an open app looks again.

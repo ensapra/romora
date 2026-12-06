@@ -1,10 +1,11 @@
 name: Publish catalog
 
-# Publishes the catalog the app downloads on launch (catalog.signed.json on the `catalog`
+# Publishes the catalog the app downloads on launch (catalog.signed.json on the `catalog-data`
 # branch), so new ports and emulators reach players without a reinstall. Runs only after
 # "Catalog check" passed on main, and every entry was verified on its pull request before
 # that, so only checked content reaches players. Signed with the updater key; the app
 # refuses a file without a valid signature. See docs/catalog-updates.md.
+# Not named `catalog`: git refuses that next to the catalog/… branches port discovery uses.
 
 on:
   workflow_run:
@@ -43,12 +44,12 @@ jobs:
 
       - name: Get the published copy
         run: |
-          if git fetch --depth 1 origin catalog; then
+          if git fetch --depth 1 origin catalog-data; then
             git worktree add out FETCH_HEAD
-            git -C out checkout -B catalog
+            git -C out checkout -B catalog-data
           else
             git worktree add --detach out
-            git -C out checkout --orphan catalog
+            git -C out checkout --orphan catalog-data
             git -C out rm -rqf .
           fi
 
@@ -76,4 +77,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C out add catalog.signed.json
           git -C out commit -qm "Publish catalog from $(git rev-parse --short HEAD)"
-          git -C out push origin catalog
+          git -C out push origin catalog-data
