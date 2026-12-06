@@ -38,13 +38,15 @@ console.log("Android FileProvider paths written.");
 // Romora installs its own updates and the catalog's emulators on Android: it downloads the APK
 // and opens Android's install screen (the player still confirms each install), and Remove opens
 // Android's uninstall screen. Android 11+ only lets Romora see whether an app is installed when
-// its package is listed under <queries>, so every Android package in the catalog is listed.
+// it may see that app. Romora reads each emulator's app id from the APK it downloads, which can
+// differ from the catalog's, so it asks to see all apps (QUERY_ALL_PACKAGES; Romora is not on
+// Google Play, whose policy limits it). Every catalog package is also listed under <queries>.
 const manifest = join("src-tauri", "gen", "android", "app", "src", "main", "AndroidManifest.xml");
 let manifestText = readFileSync(manifest, "utf8");
 const beforeApplication = (line) => {
   manifestText = manifestText.replace(/(\s*)<application/, `$1${line}$1<application`);
 };
-for (const permission of ["REQUEST_INSTALL_PACKAGES", "REQUEST_DELETE_PACKAGES"]) {
+for (const permission of ["REQUEST_INSTALL_PACKAGES", "REQUEST_DELETE_PACKAGES", "QUERY_ALL_PACKAGES"]) {
   if (!manifestText.includes(permission)) {
     beforeApplication(`<uses-permission android:name="android.permission.${permission}" />`);
   }

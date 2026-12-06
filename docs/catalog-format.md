@@ -72,7 +72,7 @@ pins versions.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp` |
+| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp`. Romora reads the real id from each APK it downloads and uses that one, so this mostly matters for apps installed from a store. The catalog check (`--apks`) compares it with the APK every day |
 | `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
 | `action` | no | Intent action. Default `android.intent.action.VIEW` |
 | `data` | no | Intent data. Default `{rom_uri}`; `""` for none |

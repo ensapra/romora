@@ -13,5 +13,5 @@ platform = "android"
 asset = '-a11-armv8\.2-sdk30\.apk$'
 
 [builds.android]
-package = "come.nanodata.armsx2"
+package = "com.armsx2"
 activity = "com.armsx2.MainActivity"

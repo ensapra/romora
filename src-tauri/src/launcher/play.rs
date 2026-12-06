@@ -138,12 +138,15 @@ pub(super) async fn run(
 
     #[cfg(target_os = "android")]
     {
-        let android = build.android.as_ref().ok_or_else(|| {
-            format!(
-                "Romora does not know how to start {} on Android yet",
-                m.name
-            )
-        })?;
+        // The app Android has installed (its id read from Romora's download) is the one started.
+        let package = crate::apps::android_package(app, &m.id);
+        let android = match (build.android.clone(), package) {
+            (Some(launch), Some(package)) => catalog::AndroidLaunch { package, ..launch },
+            (Some(launch), None) => launch,
+            (None, Some(package)) => catalog::AndroidLaunch { package, activity: None, action: None, data: None, extras: Default::default() },
+            (None, None) => return Err(format!("Romora does not know how to start {} on Android yet", m.name).into()),
+        };
+        let android = &android;
         let mut values = values;
         values.rom_uri = Some(android::content_uri(&game.path)?);
         // Mark the accepted launch before handing off: the return can happen in a few

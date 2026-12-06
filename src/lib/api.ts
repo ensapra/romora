@@ -116,7 +116,7 @@ export type Folder = { place: Place; path: string; default_path: string; is_defa
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
-export type Installed = { id: string; version: string; file: string; path: string };
+export type Installed = { id: string; version: string; file: string; path: string; package?: string };
 /** VirusTotal's result for a release file, from the catalog's scheduled check (docs/virustotal.md). */
 export type Scan = {
   status: "clean" | "caution" | "flagged" | "pending" | "unknown";
