@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from "./Loading.svelte";
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
   import { onMount } from "svelte";
@@ -122,8 +123,8 @@
   const repo = $derived(item.source?.repo && !item.source.gitlab ? `https://${item.source.forge ?? "github.com"}/${item.source.repo}` : null);
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<div class="panel" role="dialog" aria-label={item.name} data-nav-scope>
+<div class="modal-scrim" onclick={onClose} role="presentation"></div>
+<div class="panel modal" role="dialog" aria-label={item.name} data-nav-scope>
   <header class="head">
     <div class="title-row">
       <button class="back-arrow" onclick={onClose} aria-label="Close" title="Back">
@@ -181,7 +182,7 @@
       <section aria-label="Versions">
         <h3 class="section-title">Versions</h3>
         {#if versions === null}
-          <div class="loading"><span></span><span></span><span></span></div>
+          <Loading />
         {:else}
           <ul class="versions">
             {#each versions as v (v.version)}
@@ -239,27 +240,16 @@
 </div>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 7, 10, 0.72);
-    backdrop-filter: blur(6px);
+  .modal-scrim {
     z-index: 30; /* over the phone tab bar */
   }
   .panel {
     --pad: 24px;
-    position: fixed;
     z-index: 31;
-    inset: 0;
-    margin: auto;
     width: min(860px, calc(100% - 32px));
-    height: fit-content;
     max-height: calc(100% - var(--titlebar, 0px) - 48px);
-    overflow-y: auto;
     padding: 0 var(--pad) var(--pad);
-    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 20px;
     container-type: inline-size;
   }
   /* Like a game's info: the header stays while the rest scrolls under it. */
@@ -419,8 +409,6 @@
   .vt.caution { color: #f5c542; }
   .vt.flagged { color: var(--danger); }
 
-  .loading { display: flex; gap: 6px; padding: 12px; }
-  .loading span { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
 
   @media (max-width: 600px) {
     .panel {

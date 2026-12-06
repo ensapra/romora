@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import Loading from "./Loading.svelte";
   import { onMount, untrack } from "svelte";
   import { api, type Details, type Game, type PlayOption } from "./api";
   import { art, coverSrc } from "./artwork.svelte";
@@ -147,8 +148,8 @@
   }
 </script>
 
-<div class="scrim" class:home-focus={homeFocus} onclick={onClose} role="presentation"></div>
-<div class="panel" class:home-focus={homeFocus} data-game-id={game.id} data-nav-scope={homeFocus ? undefined : ""} role="dialog" aria-label={game.name}>
+<div class="modal-scrim" class:home-focus={homeFocus} onclick={onClose} role="presentation"></div>
+<div class="panel modal" class:home-focus={homeFocus} data-game-id={game.id} data-nav-scope={homeFocus ? undefined : ""} role="dialog" aria-label={game.name}>
   <div class="art" class:focus-hidden={homeFocus}>
     {#if shownCover}<img src={shownCover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
   </div>
@@ -261,7 +262,7 @@
       {#if error}
         <p class="error">{error}</p>
       {:else if !details}
-        <div class="loading"><span></span><span></span><span></span></div>
+        <Loading />
       {:else}
         {#if details.summary}
           <p class="summary" class:clamped={!expanded}>{details.summary}</p>
@@ -314,23 +315,12 @@
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 7, 10, 0.72);
-    backdrop-filter: blur(6px);
+  .modal-scrim {
     z-index: 10;
-    animation: fade 0.15s;
   }
   .panel {
-    position: fixed;
     z-index: 11;
-    inset: 0;
-    margin: auto;
     width: min(860px, calc(100% - 32px));
-    height: fit-content;
-    max-height: calc(100% - 48px);
-    overflow-y: auto;
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
@@ -342,11 +332,8 @@
     --pad-top: 28px;
     --pad-x: 28px;
     padding: var(--pad-top) var(--pad-x) 28px;
-    background: var(--surface);
-    border-radius: 20px;
-    animation: rise 0.2s ease-out;
   }
-  .scrim.home-focus {
+  .modal-scrim.home-focus {
     background: rgba(6, 7, 10, 0.38);
     backdrop-filter: blur(8px);
     animation: fade 0.28s ease;
@@ -580,39 +567,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .loading {
-    display: flex;
-    gap: 6px;
-    padding: 20px 0;
-  }
-  .loading span {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--muted);
-    animation: pulse 1s infinite;
-  }
-  .loading span:nth-child(2) {
-    animation-delay: 0.15s;
-  }
-  .loading span:nth-child(3) {
-    animation-delay: 0.3s;
-  }
-  @keyframes pulse {
-    50% {
-      opacity: 0.2;
-    }
-  }
-  @keyframes rise {
-    from {
-      transform: translateY(12px);
-      opacity: 0;
-    }
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
   }
 </style>

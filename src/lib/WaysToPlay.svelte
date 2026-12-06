@@ -1,9 +1,6 @@
 <script lang="ts">
   import { api, type Game, type PlayOption } from "./api";
-  import { saveWarning } from "./saves";
-  import { ratingLine } from "./playOptions";
-  import AppThumb from "./AppThumb.svelte";
-  import { catalogItem } from "./catalog.svelte";
+  import PlayOptionRow from "./PlayOptionRow.svelte";
 
   let {
     game,
@@ -52,20 +49,15 @@
     <ul>
       {#each options as o (o.id)}
         <li class:selected={onChoose && inUse === o.id} aria-current={onChoose && inUse === o.id ? "true" : undefined}>
-          <AppThumb item={catalogItem(o.id)} name={o.name} />
           <svelte:element
             this={onChoose ? "button" : "div"}
-            class="name"
+            class="pick"
             role={onChoose ? undefined : "presentation"}
             aria-label={onChoose ? `Play with ${o.name}` : undefined}
             aria-pressed={onChoose ? inUse === o.id : undefined}
             onclick={onChoose ? () => inUse !== o.id && onChoose(o.id) : undefined}
           >
-            <strong>{o.name}</strong>
-            <span class="muted line">
-              {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
-            </span>
-            {#if saveWarning(o)}<span class="save-warning" title={saveWarning(o)}>{saveWarning(o)}</span>{/if}
+            <PlayOptionRow option={o} />
           </svelte:element>
           <button
             class="star"
@@ -118,37 +110,22 @@
   li.selected {
     outline-color: var(--accent);
   }
-  .name {
+  .pick {
     display: flex;
-    flex-direction: column;
     min-width: 0;
     flex: 1;
-    font-size: 0.85rem;
     padding: 0;
     border: 0;
     background: none;
     color: inherit;
-    text-align: left;
+    font: inherit;
   }
-  button.name:focus-visible {
+  button.pick:focus-visible {
     outline: none;
   }
-  li:has(button.name:focus-visible) {
+  li:has(button.pick:focus-visible) {
     outline-color: var(--accent);
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
-  }
-  .name strong {
-    font-size: 0.95rem;
-  }
-  em {
-    font-style: normal;
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .line {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .star {
     flex: none;

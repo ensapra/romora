@@ -6,6 +6,8 @@
   import { art, coverSrc } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { search, type Result, type ResultKind } from "./search";
+  import AppRow from "./AppRow.svelte";
+  import { catalogItem } from "./catalog.svelte";
   import HintBar from "./HintBar.svelte";
   import OnScreenKeyboard from "./OnScreenKeyboard.svelte";
 
@@ -69,8 +71,6 @@
         api.gameCover(g.id, "small").then((c) => (covers[g.id] = coverSrc(c))).catch(() => {});
     }
   });
-  /** The letter shown when there's no picture, skipping a leading "The". */
-  const letter = (title: string) => title.replace(/^the\s+/i, "").slice(0, 1);
   const typed = $derived(query.trim());
 
   function type(ch: string) {
@@ -126,9 +126,9 @@
   }
 </script>
 
-<div class="scrim" onclick={onClose} aria-hidden="true"></div>
+<div class="modal-scrim" onclick={onClose} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="panel" class:with-keyboard={keyboard} data-nav-scope role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}>
+<div class="panel modal" class:with-keyboard={keyboard} data-nav-scope role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}>
   <form class="bar" onsubmit={submit} role="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
     <input
@@ -173,18 +173,12 @@
               {#each g.list.slice(0, LIMIT[g.kind]) as r (r.id)}
                 <li>
                   <button type="button" class="result" data-result onclick={() => onPick(r)}>
-                    {#if covers[r.id]}
-                      <img class="badge cover" src={covers[r.id]} alt="" />
-                    {:else}
-                      <span class="badge {r.kind}" aria-hidden="true">{letter(r.title)}</span>
-                    {/if}
-                    <span class="text">
-                      <strong>{r.title}</strong>
-                      <span class="muted">{r.detail}</span>
-                    </span>
-                    {#if r.ready}
-                      <span class="ready">{r.kind === "game" ? "Ready" : "Installed"}</span>
-                    {/if}
+                    <AppRow item={r.kind === "game" ? undefined : catalogItem(r.id)} cover={covers[r.id]} title={r.title}>
+                      {#snippet detail()}{r.detail}{/snippet}
+                      {#if r.ready}
+                        <span class="ready">{r.kind === "game" ? "Ready" : "Installed"}</span>
+                      {/if}
+                    </AppRow>
                   </button>
                 </li>
               {/each}
@@ -206,30 +200,20 @@
 />
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 7, 10, 0.72);
-    backdrop-filter: blur(6px);
-    z-index: 20;
-    animation: fade 0.15s ease-out;
-  }
   .panel {
-    position: fixed;
-    z-index: 21;
     top: max(56px, 8vh);
+    bottom: auto;
     left: 0;
     right: 0;
     margin: 0 auto;
     width: min(640px, calc(100% - 32px));
     max-height: calc(100% - max(56px, 8vh) - 48px);
+    height: auto;
     display: flex;
     flex-direction: column;
-    background: var(--surface);
     border-radius: 18px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     overflow: hidden;
-    animation: rise 0.18s ease-out;
     outline: none;
   }
   .panel.with-keyboard {
@@ -326,6 +310,7 @@
     padding: 0;
   }
   .result {
+    --thumb-w: 64px;
     width: 100%;
     display: flex;
     align-items: center;
@@ -344,68 +329,11 @@
   .result:focus-visible {
     outline-offset: -2px;
   }
-  .badge {
-    flex: none;
-    width: 34px;
-    height: 34px;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-    background: var(--surface-2);
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .badge.cover {
-    width: 30px;
-    height: 40px;
-    margin-inline: 2px;
-    border-radius: 6px;
-    object-fit: cover;
-  }
-  .result:hover .badge,
-  .result:focus-visible .badge {
-    background: var(--line);
-  }
-  .badge.recomp {
-    color: var(--accent);
-  }
-  .badge.emulator {
-    color: #7aa7ff;
-  }
-  .text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .text > * {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .text strong {
-    font-weight: 600;
-  }
-  .text .muted {
-    font-size: 0.82rem;
-  }
   .ready {
     flex: none;
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--accent);
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(-8px);
-    }
   }
   @media (max-width: 760px) {
     .body {
