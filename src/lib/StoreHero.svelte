@@ -97,7 +97,7 @@
           {:else}
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           {/if}
-          <div class="shade" class:full={s.item.kind !== "emulator" && !!s.item.pictures?.hero}></div>
+          <div class="shade" class:emu={s.item.kind === "emulator"}></div>
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
             <h2>{s.item.name}</h2>
@@ -247,16 +247,18 @@
       linear-gradient(90deg, var(--surface) 32%, color-mix(in srgb, var(--surface) 55%, transparent) 50%, transparent 75%),
       linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
   }
+  /* The hero fills the right two thirds and fades in from the left, leaving the words clear. */
   .hero-bg {
-    inset: 0;
-    width: 100%;
+    inset: 0 0 0 34%;
+    width: 66%;
     height: 100%;
     object-fit: cover;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%);
+    mask-image: linear-gradient(90deg, transparent, #000 40%);
   }
-  .shade.full {
-    background:
-      linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 65%, transparent) 40%, transparent 72%),
-      linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
+  /* Emulators sit on the plain surface: shade only behind the words, never over the games. */
+  .shade.emu {
+    background: linear-gradient(90deg, var(--surface) 32%, transparent 48%);
   }
   /* Centred in the same region as a port's picture: from the middle of the fade to the right edge. */
   .logo {
@@ -401,6 +403,12 @@
 
   /* Phones: the picture fills the slide and the words sit on its faded foot; swipe to change. */
   @media (max-width: 600px) {
+    .hero-bg {
+      inset: 0;
+      width: 100%;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
     .logo {
       left: 50%;
       top: 28%;
