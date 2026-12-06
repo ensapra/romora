@@ -3,7 +3,7 @@
 /** Display names, in shelf order: Nintendo, Sony, Microsoft, Sega, others. */
 export const consoleNames: Record<string, string> = {
   nes: "NES", snes: "SNES", n64: "Nintendo 64", gb: "Game Boy", gbc: "Game Boy Color", gba: "Game Boy Advance",
-  nds: "Nintendo DS", "3ds": "Nintendo 3DS", wiiu: "Wii U",
+  nds: "Nintendo DS", "3ds": "Nintendo 3DS", ngc: "GameCube", wii: "Wii", wiiu: "Wii U", switch: "Switch", "switch-2": "Switch 2",
   psx: "PlayStation", ps2: "PlayStation 2", ps3: "PlayStation 3", ps4: "PlayStation 4", psp: "PSP", psvita: "PS Vita",
   xbox: "Xbox", xbox360: "Xbox 360",
   sms: "Master System", genesis: "Genesis / Mega Drive", dc: "Dreamcast",
@@ -20,6 +20,9 @@ export const consoleAliases: Record<string, string[]> = {
   gba: ["gameboy advance"],
   nds: ["ds"],
   "3ds": ["3ds"],
+  ngc: ["gamecube", "nintendo gamecube", "gc"],
+  switch: ["nintendo switch", "nx"],
+  "switch-2": ["nintendo switch 2"],
   psx: ["ps1", "psone", "playstation 1"],
   ps2: ["playstation 2"],
   ps3: ["playstation 3"],

@@ -6,7 +6,7 @@
   import { api, onCatalogChanged, type CatalogStatus, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
-  import { prefs, savePrefs, type ButtonLayout, type Theme, type HomeArtShape, type ArtFit } from "./prefs.svelte";
+  import { prefs, savePrefs, storeSectionInfo, type ButtonLayout, type Theme, type HomeArtShape, type ArtFit } from "./prefs.svelte";
   import Glyph from "./Glyph.svelte";
   import GithubAccount from "./GithubAccount.svelte";
   import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
@@ -170,6 +170,18 @@
   function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
     prefs[key] = value;
     savePrefs();
+  }
+
+  /** Store sections: show or hide one, or move it up or down. */
+  function toggleStoreSection(index: number) {
+    set("storeSections", prefs.storeSections.map((s, i) => (i === index ? { ...s, on: !s.on } : s)));
+  }
+  function moveStoreSection(index: number, direction: -1 | 1) {
+    const list = [...prefs.storeSections];
+    const to = index + direction;
+    if (to < 0 || to >= list.length) return;
+    [list[index], list[to]] = [list[to], list[index]];
+    set("storeSections", list);
   }
 
   function setLayout(id: ButtonLayout) {
@@ -504,6 +516,22 @@
         <span>Update the catalog automatically<span class="muted sub">When Romora starts, and every few hours while it is open</span></span>
         <span class="knob" class:on={catalog?.auto ?? true}></span>
       </button>
+    </section>
+    <section>
+      <h3 class="section-title">Store sections</h3>
+      <p class="muted small">Choose what the Store shows and in which order.</p>
+      {#each prefs.storeSections as section, index (section.id)}
+        <div class="store-section">
+          <button class="toggle" role="switch" aria-checked={section.on} onclick={() => toggleStoreSection(index)}>
+            <span>{storeSectionInfo[section.id].label}<span class="muted sub">{storeSectionInfo[section.id].hint}</span></span>
+            <span class="knob" class:on={section.on}></span>
+          </button>
+          <div class="reorder">
+            <button class="btn ghost" onclick={() => moveStoreSection(index, -1)} disabled={index === 0} aria-label="Move {storeSectionInfo[section.id].label} up" title="Move up">↑</button>
+            <button class="btn ghost" onclick={() => moveStoreSection(index, 1)} disabled={index === prefs.storeSections.length - 1} aria-label="Move {storeSectionInfo[section.id].label} down" title="Move down">↓</button>
+          </div>
+        </div>
+      {/each}
     </section>
     {:else if page === "github"}
     <section>
@@ -860,6 +888,8 @@
   .art-order li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 10px; }
   .art-order .position { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: .8rem; }
   .reorder { display: flex; gap: 4px; margin-left: auto; }
+  .store-section { display: flex; align-items: center; gap: 10px; }
+  .store-section .toggle { flex: 1; min-width: 0; }
   .reorder .btn { min-width: 36px; padding: 5px; }
   .slider {
     width: 100%;

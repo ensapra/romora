@@ -116,6 +116,10 @@ export type StoreItem = {
   homepage: string | null;
   systems: string[];
   games: { platform: string; title: string }[];
+  /** When the entry joined the catalog (ISO date), for the Store's "New" picks. */
+  added?: string | null;
+  /** How many players have it, for the Store's "Trending" picks and popular row. */
+  popularity?: number;
 };
 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
@@ -361,6 +365,8 @@ export const api = {
   catalogStatus: () => call<CatalogStatus>("catalog_status"),
   updateCatalog: () => call<CatalogStatus>("update_catalog"),
   setCatalogAuto: (on: boolean) => call<void>("set_catalog_auto", { on }),
+  /** A wide picture of a ported game (its title screen), looked up by the game's name. */
+  portBanner: (platform: string, title: string) => call<string | null>("port_banner", { platform, title }),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),

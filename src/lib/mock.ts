@@ -211,20 +211,38 @@ queue.seed({
   speed: 0, eta: null, error: null, added: now - 7_400, finished: now - 7_200,
 });
 
+const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const storeItems: StoreItem[] = [
-  { id: "zelda64recomp", method: "recomp", requires: null, name: "Zelda 64: Recompiled", kind: "port", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }] },
-  { id: "shipwright", method: "decomp", requires: null, aliases: ["SoH"], name: "Ship of Harkinian", kind: "port", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }] },
-  { id: "starship", method: "decomp", requires: null, name: "Starship", kind: "port", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }] },
-  { id: "banjorecomp", method: "recomp", requires: null, name: "Banjo: Recompiled", kind: "port", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }] },
-  { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }] },
-  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [] },
-  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [] },
-  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [] },
-  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [] },
-  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [] },
-  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [] },
-  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [] },
+  { id: "zelda64recomp", method: "recomp", requires: null, name: "Zelda 64: Recompiled", kind: "port", description: "Majora's Mask as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Majora's Mask" }], added: day(200), popularity: 9400 },
+  { id: "shipwright", method: "decomp", requires: null, aliases: ["SoH"], name: "Ship of Harkinian", kind: "port", description: "Native PC port of Ocarina of Time, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "The Legend of Zelda: Ocarina of Time" }], added: day(320), popularity: 12800 },
+  { id: "starship", method: "decomp", requires: null, name: "Starship", kind: "port", description: "Native PC port of Star Fox 64.", homepage: null, systems: [], games: [{ platform: "n64", title: "Star Fox 64" }], added: day(90), popularity: 3100 },
+  { id: "banjorecomp", method: "recomp", requires: null, name: "Banjo: Recompiled", kind: "port", description: "Banjo-Kazooie as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Banjo-Kazooie" }], added: day(4), popularity: 1800 },
+  { id: "mariokart64recomp", method: "recomp", requires: null, name: "Mario Kart 64: Recompiled", kind: "port", description: "Mario Kart 64 as a native PC game, built by static recompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Mario Kart 64" }], added: day(2), popularity: 2600 },
+  { id: "perfect-dark", method: "decomp", requires: null, name: "Perfect Dark PC Port", kind: "port", description: "Native PC port of Perfect Dark, built from the decompilation.", homepage: null, systems: [], games: [{ platform: "n64", title: "Perfect Dark" }], added: day(150), popularity: 2200 },
+  { id: "sonic3air", method: "decomp", requires: null, name: "Sonic 3 A.I.R.", kind: "port", description: "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data.", homepage: null, systems: [], games: [{ platform: "genesis", title: "Sonic 3 & Knuckles" }], added: day(260), popularity: 5600 },
+  { id: "dusklight", method: "decomp", requires: null, name: "Dusklight", kind: "port", description: "Twilight Princess on PC and mobile, with a variety of fixes and improvements.", homepage: null, systems: [], games: [{ platform: "ngc", title: "The Legend of Zelda: Twilight Princess" }], added: day(9), popularity: 4300 },
+  { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }], added: day(120), popularity: 6900 },
+  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [], added: day(400), popularity: 15200 },
+  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [], added: day(400), popularity: 13900 },
+  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [], added: day(400), popularity: 8700 },
+  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [], added: day(400), popularity: 6100 },
+  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [], added: day(400), popularity: 9900 },
+  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [], added: day(400), popularity: 7200 },
+  { id: "snes9x", name: "Snes9x", kind: "emulator", method: null, requires: null, description: "Super Nintendo emulator.", homepage: null, systems: ["snes"], games: [], added: day(400), popularity: 5200 },
+  { id: "gopher64", name: "Gopher64", kind: "emulator", method: null, requires: null, description: "Fast, easy Nintendo 64 emulator.", homepage: null, systems: ["n64"], games: [], added: day(6), popularity: 1400 },
+  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [], added: day(400), popularity: 3300 },
 ];
+/** libretro-thumbnails names of the sample ports' games, for their Store banners. */
+const bannerNames: Record<string, [string, string]> = {
+  "The Legend of Zelda: Majora's Mask": [N64, "Legend of Zelda, The - Majora's Mask (USA)"],
+  "The Legend of Zelda: Ocarina of Time": [N64, "Legend of Zelda, The - Ocarina of Time (USA)"],
+  "Star Fox 64": [N64, "Star Fox 64 (USA)"],
+  "Banjo-Kazooie": [N64, "Banjo-Kazooie (USA)"],
+  "Mario Kart 64": [N64, "Mario Kart 64 (USA)"],
+  "Perfect Dark": [N64, "Perfect Dark (USA)"],
+  "Sonic 3 & Knuckles": [MD, "Sonic The Hedgehog 3 (USA)"],
+  "The Legend of Zelda: Twilight Princess": ["Nintendo_-_GameCube", "Legend of Zelda, The - Twilight Princess (USA)"],
+};
 
 let picks = 0;
 // Community scores and GitHub voting, kept in memory for the preview.
@@ -706,6 +724,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         if (item) out[id] = { option, kind: item.kind, installed: installedApps.has(option) };
       }
       return out as T;
+    }
+    case "port_banner": {
+      const n = bannerNames[args.title];
+      if (!n || !realArt) return null as T;
+      return `https://raw.githubusercontent.com/libretro-thumbnails/${n[0]}/master/Named_Titles/${encodeURIComponent(n[1])}.png` as T;
     }
     case "port_art": {
       // The game's cover when it's in the library, as the app does.

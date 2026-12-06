@@ -250,44 +250,6 @@
   .app .muted {
     font-size: 0.78rem;
   }
-  .folder-head {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 22px;
-  }
-  .folder-head h2 {
-    margin: 0;
-    font-size: 1.3rem;
-  }
-  .folder-head p {
-    margin: 2px 0 0;
-    font-size: 0.85rem;
-  }
-  .back {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-  }
-  .back svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .head-art {
-    position: relative;
-    width: 72px;
-    aspect-ratio: 4 / 3;
-    border-radius: 10px;
-    overflow: hidden;
-    flex: none;
-  }
   .app-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
