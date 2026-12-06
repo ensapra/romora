@@ -1,0 +1,79 @@
+name: Publish catalog
+
+# Publishes the catalog the app downloads on launch (catalog.signed.json on the `catalog`
+# branch), so new ports and emulators reach players without a reinstall. Runs only after
+# "Catalog check" passed on main, and every entry was verified on its pull request before
+# that, so only checked content reaches players. Signed with the updater key; the app
+# refuses a file without a valid signature. See docs/catalog-updates.md.
+
+on:
+  workflow_run:
+    workflows: ["Catalog check"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-catalog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The commit that passed the check, with history for the catalog's commit time.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build the bundle
+        run: node scripts/catalog-bundle.mjs build "$RUNNER_TEMP/catalog.json"
+
+      - name: Get the published copy
+        run: |
+          if git fetch --depth 1 origin catalog; then
+            git worktree add out FETCH_HEAD
+            git -C out checkout -B catalog
+          else
+            git worktree add --detach out
+            git -C out checkout --orphan catalog
+            git -C out rm -rqf .
+          fi
+
+      - name: Sign and publish
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if node scripts/catalog-bundle.mjs same "$RUNNER_TEMP/catalog.json" out/catalog.signed.json; then
+            echo "The published catalog is already current."
+            exit 0
+          fi
+          # Never publish from an older commit than what is already out (a re-run of an old check).
+          if [ -f out/catalog.signed.json ]; then
+            old=$(jq -r '.catalog | fromjson | .generated' out/catalog.signed.json)
+            new=$(jq -r '.generated' "$RUNNER_TEMP/catalog.json")
+            if [ "$new" -lt "$old" ]; then
+              echo "This commit's catalog is older than the published one; leaving it."
+              exit 0
+            fi
+          fi
+          npx tauri signer sign "$RUNNER_TEMP/catalog.json"
+          node scripts/catalog-bundle.mjs wrap "$RUNNER_TEMP/catalog.json" "$RUNNER_TEMP/catalog.json.sig" out/catalog.signed.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C out add catalog.signed.json
+          git -C out commit -qm "Publish catalog from $(git rev-parse --short HEAD)"
+          git -C out push origin catalog

@@ -22,7 +22,7 @@ use crate::storage::Place;
 use crate::virustotal::VirusTotal;
 
 fn manifest(id: &str) -> Result<Manifest, Error> {
-    catalog::bundled()
+    catalog::all()
         .into_iter()
         .find(|m| m.id == id)
         .ok_or_else(|| Error::Source(format!("{id} is not in the catalog")))
@@ -219,7 +219,7 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
         let recomps = root.join("recomps");
         let dirs = vec![recomps.clone()];
-        let port = catalog::bundled().into_iter().find(|m| m.id == "zelda64recomp").unwrap();
+        let port = catalog::all().into_iter().find(|m| m.id == "zelda64recomp").unwrap();
         let preferred = preferred_dir(&recomps, &port);
         assert_eq!(preferred, recomps.join("n64"));
         assert_eq!(install_dir(&dirs, &preferred, "zelda64recomp"), recomps.join("n64").join("zelda64recomp"));
@@ -228,7 +228,7 @@ mod tests {
         std::fs::write(recomps.join("zelda64recomp").join(apps::INSTALLED_FILE), RECORD.replace("ID", "zelda64recomp")).unwrap();
         assert_eq!(install_dir(&dirs, &preferred, "zelda64recomp"), recomps.join("zelda64recomp"));
         // Emulators stay flat.
-        let emu = catalog::bundled().into_iter().find(|m| m.kind == catalog::Kind::Emulator).unwrap();
+        let emu = catalog::all().into_iter().find(|m| m.kind == catalog::Kind::Emulator).unwrap();
         assert_eq!(preferred_dir(&root, &emu), root);
         std::fs::remove_dir_all(root).ok();
     }

@@ -70,7 +70,7 @@ impl Launcher {
 }
 
 fn manifest(id: &str) -> Result<Manifest, String> {
-    catalog::bundled().into_iter().find(|m| m.id == id).ok_or_else(|| format!("{id} is not in the catalog"))
+    catalog::all().into_iter().find(|m| m.id == id).ok_or_else(|| format!("{id} is not in the catalog"))
 }
 
 /// The player's choice for this game when it can still play it here, else the top option.
@@ -132,7 +132,7 @@ pub struct GameSetup {
 /// Every game's way to play, for the "Port" or "Emu" tag on its card.
 #[tauri::command]
 pub async fn game_setups(app: AppHandle) -> BTreeMap<String, GameSetup> {
-    let catalog = catalog::bundled();
+    let catalog = catalog::all();
     let installed: Vec<String> = crate::apps::installed_apps(app.clone()).unwrap_or_default().into_iter().map(|i| i.id).collect();
     app.state::<Launcher>()
         .records

@@ -655,7 +655,7 @@ pub async fn play_options(
 /// download picker and the launcher, so all three agree on what "recommended" means.
 pub async fn ranked(scores: &Scores, game: options::Game) -> Vec<options::PlayOption> {
     let key = game_key(&game.platform, &game.title);
-    let catalog = crate::catalog::bundled();
+    let catalog = crate::catalog::all();
     let community = scores.current().await.for_game(&key);
     // Settings are not stored yet; defaults until they are.
     let settings = crate::settings::Settings::default();
@@ -674,7 +674,7 @@ pub async fn ranked(scores: &Scores, game: options::Game) -> Vec<options::PlayOp
 /// signed in, the choices sync through the settings gist. GitHub stars are only read.
 #[tauri::command]
 pub fn set_favourite(scores: State<'_, Scores>, id: String, favourite: bool) -> Result<(), String> {
-    if !crate::catalog::bundled().iter().any(|m| m.id == id) {
+    if !crate::catalog::all().iter().any(|m| m.id == id) {
         return Err(format!("{id} is not in the catalog"));
     }
     let mut picks = scores.picks.lock().unwrap();
@@ -752,7 +752,7 @@ pub async fn vote(
     vote: Vote,
 ) -> Result<bool, String> {
     // Only catalog entries can be voted on, so a bad call can't open Discussions for anything.
-    if !crate::catalog::bundled().iter().any(|m| m.id == id) {
+    if !crate::catalog::all().iter().any(|m| m.id == id) {
         return Err(format!("{id} is not in the catalog"));
     }
     let key = game_key(&platform, &title);

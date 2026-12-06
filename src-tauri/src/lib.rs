@@ -40,10 +40,10 @@ mod virustotal;
 
 use tauri::Manager;
 
-/// Every catalog entry bundled with this build.
+/// Every catalog entry: the latest downloaded catalog, else the one bundled with this build.
 #[tauri::command]
 fn list_catalog() -> Vec<catalog::Manifest> {
-    catalog::bundled()
+    catalog::all()
 }
 
 /// Operating system identity and the native features available to the UI.
@@ -56,7 +56,7 @@ fn platform_info() -> platform::PlatformInfo {
 #[tauri::command]
 fn store_items() -> Vec<catalog::Manifest> {
     let platform = catalog::current_platform();
-    catalog::bundled().into_iter().filter(|m| m.build_for(platform).is_some()).collect()
+    catalog::all().into_iter().filter(|m| m.build_for(platform).is_some()).collect()
 }
 
 /// What installing a catalog entry would download, and VirusTotal's result for that file.
@@ -72,7 +72,7 @@ struct Resolved {
 /// Where to download a catalog entry for this device, from its latest GitHub release.
 #[tauri::command]
 async fn resolve_download(app: tauri::AppHandle, id: String) -> Result<Resolved, String> {
-    let manifest = catalog::bundled()
+    let manifest = catalog::all()
         .into_iter()
         .find(|m| m.id == id)
         .ok_or_else(|| format!("{id} is not in the catalog"))?;
@@ -109,6 +109,9 @@ pub fn run() {
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
+            // The last downloaded catalog, then a look for a newer one in the background.
+            app.manage(catalog::live::LiveCatalog::new(app.handle()));
+            catalog::live::LiveCatalog::start(app.handle());
             app.manage(scores::Scores::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
@@ -138,6 +141,9 @@ pub fn run() {
 
     builder
         .invoke_handler(tauri::generate_handler![
+            catalog::live::catalog_status,
+            catalog::live::update_catalog,
+            catalog::live::set_catalog_auto,
             list_catalog,
             platform_info,
             scores::play_options,

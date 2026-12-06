@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::settings::PerWindowMode;
 
+pub mod live;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -310,6 +312,10 @@ pub struct Manifest {
     /// BIOS and firmware files needed per console.
     #[serde(default)]
     pub bios: Vec<Bios>,
+    /// Oldest Romora version that reads this entry correctly, e.g. `0.2.0`, for an entry that
+    /// uses a field older apps would silently ignore. Older apps hide it after a catalog update.
+    #[serde(default)]
+    pub min_app: Option<String>,
 }
 
 impl Manifest {
@@ -339,6 +345,9 @@ impl Manifest {
             if self.art.is_some() {
                 return Err(format!("{}: `art` is only read from GitHub repositories", self.id));
             }
+        }
+        if let Some(v) = &self.min_app {
+            semver::Version::parse(v).map_err(|e| format!("{}: min_app `{v}` is not a version: {e}", self.id))?;
         }
         if let Some(art) = &self.art {
             art_path_ok(art).map_err(|e| format!("{}: art {e}", self.id))?;
@@ -407,6 +416,11 @@ impl Manifest {
     /// The build for a platform id such as `windows-x86_64` or `android`.
     ///
     /// A Mac also takes a build listed for plain `macos` (universal, or one Rosetta runs).
+    /// Whether an app of this version reads the entry correctly (see `min_app`).
+    pub fn readable_by(&self, app: &semver::Version) -> bool {
+        self.min_app.as_deref().and_then(|v| semver::Version::parse(v).ok()).is_none_or(|min| *app >= min)
+    }
+
     pub fn build_for(&self, platform: &str) -> Option<&Build> {
         platform_ids(platform).find_map(|p| self.builds.iter().find(|b| b.platform == p))
     }
@@ -442,7 +456,7 @@ fn art_path_ok(art: &str) -> Result<(), String> {
 /// Every file in catalog/, listed by build.rs.
 const BUNDLED_FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
 
-/// Manifests shipped inside the app. A remote, updatable catalog comes later.
+/// Manifests shipped inside the app: the catalog until a newer one is downloaded (`live`).
 /// Parsed once. A bad entry is logged and left out rather than crashing the app; the
 /// `every_bundled_file_parses` test keeps one from shipping.
 pub fn bundled() -> Vec<Manifest> {
@@ -455,6 +469,22 @@ pub fn bundled() -> Vec<Manifest> {
                 .collect()
         })
         .clone()
+}
+
+/// The downloaded catalog in use, once one is (see `live`).
+static CURRENT: std::sync::RwLock<Option<std::sync::Arc<Vec<Manifest>>>> = std::sync::RwLock::new(None);
+
+/// Every catalog entry the app knows: the latest downloaded catalog, else the bundled one.
+pub fn all() -> Vec<Manifest> {
+    match &*CURRENT.read().unwrap() {
+        Some(current) => current.as_ref().clone(),
+        None => bundled(),
+    }
+}
+
+/// Puts a verified, downloaded catalog in place of the current one.
+fn replace(manifests: Vec<Manifest>) {
+    *CURRENT.write().unwrap() = Some(std::sync::Arc::new(manifests));
 }
 
 /// Platform id of the running build, as used in `[[builds]]`.

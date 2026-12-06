@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Logo from "./Logo.svelte";
-  import { api, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
+  import { api, onCatalogChanged, type CatalogStatus, type ArtworkSettings, type BiosSource, type ConflictPolicy, type SaveTarget, type SetupState, type WindowMode } from "./api";
   import { artworkChanged } from "./artwork.svelte";
   import { focusFirst, onAction, pad } from "./gamepad.svelte";
   import { prefs, savePrefs, type ButtonLayout, type Theme, type HomeArtShape, type ArtFit } from "./prefs.svelte";
@@ -135,6 +135,38 @@
     }
   }
 
+  // Store: the catalog of ports and emulators, updated without reinstalling.
+  let catalog = $state<CatalogStatus | null>(null);
+  let catalogBusy = $state(false);
+  async function updateCatalog() {
+    catalogBusy = true;
+    try {
+      catalog = await api.updateCatalog();
+    } catch (error) {
+      if (catalog) catalog = { ...catalog, error: String(error) };
+    } finally {
+      catalogBusy = false;
+    }
+  }
+  async function toggleCatalogAuto() {
+    if (!catalog) return;
+    const on = !catalog.auto;
+    catalog = { ...catalog, auto: on };
+    try {
+      await api.setCatalogAuto(on);
+    } catch {
+      if (catalog.auto === on) catalog = { ...catalog, auto: !on };
+    }
+  }
+  function when(seconds: number) {
+    const d = new Date(seconds * 1000);
+    const ago = (Date.now() - d.getTime()) / 1000;
+    if (ago < 60) return "just now";
+    if (ago < 3600) return `${Math.round(ago / 60)} min ago`;
+    if (ago < 86_400 && d.getDate() === new Date().getDate()) return `today at ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+
   function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
     prefs[key] = value;
     savePrefs();
@@ -151,6 +183,8 @@
     if (platform.info.os !== "android" && platform.info.os !== "ios") api.windowMode().then((m) => (windowMode = m)).catch(() => {});
     if (setup.saves_sync_supported) api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     api.listSources().then((sources) => (hasRommSource = sources.some((source) => source.kind === "romm"))).catch(() => {});
+    api.catalogStatus().then((c) => (catalog = c)).catch(() => {});
+    const offCatalog = onCatalogChanged(() => api.catalogStatus().then((c) => (catalog = c)).catch(() => {}));
     api.artworkSettings().then((settings) => (artwork = settings)).catch((error) => (artworkError = String(error))).finally(() => (artworkLoaded = true));
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
@@ -170,6 +204,7 @@
     });
     return () => {
       phoneQuery.removeEventListener("change", onPhoneChange);
+      offCatalog();
       off();
       previous?.focus({ preventScroll: true });
     };
@@ -194,6 +229,7 @@
       { id: "artwork", label: "Artwork", group: "Working" },
       { id: "saves", label: "Saves", group: "Experimental" },
       { id: "library", label: "Library", group: "Working" },
+      { id: "store", label: "Store", group: "Working" },
       { id: "github", label: "GitHub" },
       { id: "achievements", label: "Achievements" },
       { id: "updates", label: "Updates" },
@@ -440,6 +476,34 @@
         canPick={setup.can_pick_folder}
         places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
       />
+    </section>
+    {:else if page === "store"}
+    <section>
+      <h3 class="section-title">Catalog</h3>
+      <p class="muted small">
+        The list of ports and emulators the Store offers. New ones arrive without reinstalling Romora: every entry is checked
+        before it is published, and Romora only uses a catalog signed by the project.
+      </p>
+      <div class="row">
+        <span>
+          {#if !catalog}Loading…
+          {:else if catalog.downloaded && catalog.generated}Updated {when(catalog.generated)}
+          {:else}Built into this version{/if}
+          <span class="muted sub">
+            {#if catalog}{catalog.entries} ports and emulators{#if catalog.checked_at}{` · checked ${when(catalog.checked_at)}`}{/if}{/if}
+          </span>
+        </span>
+        <button class="btn small-btn" onclick={updateCatalog} disabled={!catalog || catalogBusy}>
+          {catalogBusy ? "Updating…" : "Update catalog now"}
+        </button>
+      </div>
+      {#if catalog?.error}
+        <p class="muted small">Couldn't update: {catalog.error}. Romora keeps using the catalog it has.</p>
+      {/if}
+      <button class="toggle" role="switch" aria-checked={catalog?.auto ?? true} disabled={!catalog} onclick={toggleCatalogAuto}>
+        <span>Update the catalog automatically<span class="muted sub">When Romora starts, and every few hours while it is open</span></span>
+        <span class="knob" class:on={catalog?.auto ?? true}></span>
+      </button>
     </section>
     {:else if page === "github"}
     <section>
