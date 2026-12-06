@@ -12,7 +12,7 @@ export function appIconUrl(item: StoreItem): string | null {
   return `https://raw.githubusercontent.com/${repo}/HEAD/${path}`;
 }
 
-const THUMBNAILS = "https://thumbnails.libretro.com/";
+export const THUMBNAILS = "https://thumbnails.libretro.com/";
 const REGIONS = ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan, USA)", "(Japan)"];
 
 /**

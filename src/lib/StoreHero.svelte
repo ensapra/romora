@@ -3,7 +3,7 @@
   // itself, pauses while the player is on it, and is a native scroller, so a phone swipes it.
   import type { StoreItem } from "./api";
   import StoreArt from "./StoreArt.svelte";
-  import ConsoleArt from "./ConsoleArt.svelte";
+  import { famousCovers } from "./famousGames";
   import { lib } from "./state.svelte";
   import { gameCover, wantCovers } from "./gameCovers.svelte";
   import { appIconUrl } from "./storeArt";
@@ -71,21 +71,21 @@
           <!-- The whole slide opens the details; the download button installs straight away. -->
           <button class="open" data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
           {#if s.item.kind === "emulator"}
-            <!-- An emulator: its icon alone, no outline. -->
-            <!-- Its icon over a glow of its own colours, beside a fan of the player's games it plays
-                 (or the console's picture when they have none). -->
+            <!-- An emulator: a fan of the player's games it plays (or the console's best-known games)
+                 beside its icon over a glow of its own colours, centred where a port's picture sits. -->
             {@const icon = appIconUrl(s.item)}
-            {@const covers = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
+            {@const mine = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
+            {@const covers = mine.length ? mine.map((g) => gameCover(g) as string) : famousCovers(s.item.systems[0] ?? "")}
             <div class="art emu-art">
               {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" />{/if}
+              {#if covers.length}
+                <span class="fan" aria-hidden="true">
+                  {#each covers as src, n (src)}
+                    <img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" {src} alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+                  {/each}
+                </span>
+              {/if}
               <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
-              <span class="fan" aria-hidden="true">
-                {#if covers.length}
-                  {#each covers as g, n (g.id)}<img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" src={gameCover(g)} alt="" />{/each}
-                {:else if s.item.systems[0]}
-                  <span class="fan-card console" style="--n: 0"><ConsoleArt id={s.item.systems[0]} /></span>
-                {/if}
-              </span>
             </div>
           {:else}
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
@@ -144,6 +144,7 @@
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
   }
   .track::-webkit-scrollbar {
@@ -156,6 +157,7 @@
     height: 100%;
     scroll-snap-align: start;
     scroll-snap-stop: always;
+    overflow: hidden;
   }
   .art {
     position: absolute;
@@ -184,17 +186,19 @@
   .art :global(.store-art) {
     border-radius: 0;
   }
+  /* Same region as a port's picture: from the middle of the fade to the right edge. */
   .emu-art {
+    inset: 0 0 0 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7%;
+    gap: 6%;
   }
   .glow {
     position: absolute;
-    left: 35%;
+    left: 50%;
     top: 50%;
-    width: 40%;
+    width: 45%;
     aspect-ratio: 1;
     object-fit: contain;
     transform: translate(-50%, -50%) scale(1.8);
@@ -215,13 +219,8 @@
     object-fit: cover;
     border-radius: 10px;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-    transform-origin: 50% 120%;
+    transform-origin: 50% 110%;
     transform: translateX(calc(-50% + var(--n) * 18%)) rotate(calc(var(--n) * 12deg));
-  }
-  .fan-card.console {
-    overflow: hidden;
-    aspect-ratio: 1;
-    height: 80%;
   }
   .icon-box {
     position: relative;
