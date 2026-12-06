@@ -1,0 +1,26 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "glover-r"
+name = "Glover-R"
+kind = "port"
+method = "recomp"
+description = "Glover-R: a static recompilation of the N64 game for Windows and Linux, with widescreen, smoother frame rates, a launcher and in-game settings, from the author of DKR-R."
+tier = "A"
+homepage = "https://github.com/ThatGuyMcd/Glover-R"
+license = "GPL-3.0"
+requires = "Your own Glover ROM."
+
+[source]
+github = "ThatGuyMcd/Glover-R"
+
+[[games]]
+platform = "n64"
+title = "Glover"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

@@ -1,0 +1,22 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "point-blank-recompiled"
+name = "Point Blank PC Port"
+kind = "port"
+method = "recomp"
+description = "Namco's light-gun shooter, recompiled from the PlayStation version with PSXRecomp."
+tier = "A"
+homepage = "https://github.com/TekRantGaming/point-blank-recompiled"
+license = "GPL-3.0"
+requires = "Your own disc image of Point Blank (PlayStation, USA, SLUS-00481) as .cue and .bin, Windows 10 or 11 and an OpenGL 3.3 graphics card."
+
+[source]
+github = "TekRantGaming/point-blank-recompiled"
+
+[[games]]
+platform = "psx"
+title = "Point Blank"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'

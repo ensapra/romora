@@ -1,0 +1,26 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "simpsons-wrestling-recompiled"
+name = "The Simpsons Wrestling Recompiled"
+kind = "port"
+method = "recomp"
+description = "Recompiled from the PlayStation version with PSXRecomp."
+tier = "A"
+homepage = "https://github.com/TekRantGaming/simpsons-wrestling-recompiled"
+license = "GPL-3.0"
+requires = "Your own disc image of The Simpsons Wrestling (PlayStation, USA, SLUS-01227) as .cue and .bin, and an OpenGL 3.3 graphics card."
+
+[source]
+github = "TekRantGaming/simpsons-wrestling-recompiled"
+
+[[games]]
+platform = "psx"
+title = "The Simpsons Wrestling"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

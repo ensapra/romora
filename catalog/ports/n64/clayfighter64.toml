@@ -1,0 +1,26 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "clayfighter64"
+name = "ClayFighter 64"
+kind = "port"
+method = "recomp"
+description = "ClayFighter 64: a native Linux and Windows port that statically recompiles ClayFighter 63⅓ with N64Recomp, RSPRecomp and RT64, and brings in the four extra characters from Sculptor's Cut."
+tier = "A"
+homepage = "https://github.com/djultra64/ClayFighter64"
+license = "GPL-3.0"
+requires = "Your own ROMs of ClayFighter 63⅓ and ClayFighter: Sculptor's Cut."
+
+[source]
+github = "djultra64/ClayFighter64"
+
+[[games]]
+platform = "n64"
+title = "ClayFighter 63⅓"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-windows-x86_64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '-linux-x86_64\.tar\.gz$'

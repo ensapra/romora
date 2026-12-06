@@ -16,7 +16,6 @@ github = "xenophobentx/takedawn"
 platform = "xbox"
 title = "Burnout 3: Takedown"
 
-
 [[builds]]
 platform = "linux-x86_64"
 asset = '\.AppImage$'
@@ -24,3 +23,7 @@ asset = '\.AppImage$'
 [[builds]]
 platform = "macos-aarch64"
 asset = '-macos-arm64\.dmg$'
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64-setup\.exe$'

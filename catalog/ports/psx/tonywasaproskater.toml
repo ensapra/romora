@@ -1,0 +1,25 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "tonywasaproskater"
+name = "Tony Was A Pro Skater"
+kind = "port"
+method = "decomp"
+description = "Tony Was A Pro Skater: a decompilation-based port for Windows and Linux, fully playable through all nine levels of career mode."
+tier = "A"
+homepage = "https://github.com/LANCommander/TonyWasAProSkater"
+requires = "Your own copy of the PS1 game."
+
+[source]
+github = "LANCommander/TonyWasAProSkater"
+
+[[games]]
+platform = "psx"
+title = "Tony Hawk's Pro Skater"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '^thps-windows-x64-1\.4\.0\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '^thps-linux-x64-1\.4\.0\.tar\.gz$'

@@ -1,0 +1,26 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "vandalhearts-pcport"
+name = "Vandal Hearts PC"
+kind = "port"
+method = "decomp"
+description = "A native PC port built on a byte-exact matching decompilation, for Windows and Linux: the full game runs end to end, with an enemy threat overlay, an options and save-management overlay, and both…"
+tier = "A"
+homepage = "https://github.com/HalmyLyseas/VandalHearts-PcPort"
+license = "GPL-2.0"
+requires = "Your own disc."
+
+[source]
+github = "HalmyLyseas/VandalHearts-PcPort"
+
+[[games]]
+platform = "psx"
+title = "Vandal Hearts"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
+
+[[builds]]
+platform = "linux-x86_64"
+asset = '\.AppImage$'

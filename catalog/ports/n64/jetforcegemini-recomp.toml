@@ -1,0 +1,22 @@
+# Proposed by port discovery. Check the game title, console and `requires`
+# against the project's README before merging, then delete these two lines.
+id = "jetforcegemini-recomp"
+name = "Jet Force Gemini Recomp"
+kind = "port"
+method = "recomp"
+description = "A native Windows recompilation with modern mouse and keyboard or controller controls, high-refresh rendering and easy setup: a complete, fully playable release whose campaign plays start to finish."
+tier = "A"
+homepage = "https://github.com/TK22-26/JetForceGemini-Recomp"
+license = "MIT"
+requires = "Your own Jet Force Gemini ROM."
+
+[source]
+github = "TK22-26/JetForceGemini-Recomp"
+
+[[games]]
+platform = "n64"
+title = "Jet Force Gemini"
+
+[[builds]]
+platform = "windows-x86_64"
+asset = '-x64\.zip$'
