@@ -114,7 +114,9 @@ mod setup_tests {
 
     #[test]
     fn inherited_pipe_does_not_block_marker_completion() {
-        let (root, mut command, marker) = fixture("#!/bin/sh\n(sleep 0.3; echo helper-still-alive; printf done > \"$MARKER\") &\nexit 0\n", None);
+        // The helper writes the marker in one step (rename), so completion, which fires as soon
+        // as the marker appears, can't see it half written (seen on macOS CI as an empty read).
+        let (root, mut command, marker) = fixture("#!/bin/sh\n(sleep 0.3; echo helper-still-alive; printf done > \"$MARKER.tmp\"; mv \"$MARKER.tmp\" \"$MARKER\") &\nexit 0\n", None);
         command.completion = Some(crate::recomp::Completion { markers: vec![(marker.clone(), None)] });
         assert!(setup::run_setup_with_limits(&command, std::time::Duration::from_secs(2), std::time::Duration::from_millis(100)).is_ok());
         assert_eq!(std::fs::read(marker).unwrap(), b"done");
