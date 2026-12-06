@@ -1,7 +1,8 @@
 name: Catalog check
 
 # Makes sure every recomp and emulator in catalog/ still matches a file in its latest
-# GitHub release. Runs on changes to the catalog and every day; a scheduled failure
+# GitHub release, and that each Android APK's app id is the catalog's `package` (aapt2 from
+# the runner's Android SDK reads it). Runs on changes to the catalog and every day; a scheduled failure
 # opens (or updates) an issue listing what broke.
 
 on:
@@ -32,7 +33,7 @@ jobs:
         id: check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/check-catalog.mjs --markdown report.md
+        run: node scripts/check-catalog.mjs --apks --markdown report.md
       - name: Report on schedule
         if: failure() && github.event_name != 'pull_request'
         env:

@@ -48,6 +48,11 @@ pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidAp
     })
 }
 
+/// The app id inside a downloaded APK. `None` off Android or when Android can't read it.
+pub fn apk_package(app: &AppHandle, apk: &Path) -> Option<String> {
+    native::apk_package(app, apk).map_err(|e| log::warn!("Could not read the app id of {}: {e}", apk.display())).ok().flatten()
+}
+
 /// Opens Android's install screen for an APK the download queue fetched. Blocks until Android
 /// has opened it (or the player answered the "Install unknown apps" prompt), so call it off
 /// the async runtime.
@@ -116,6 +121,18 @@ mod native {
         Ok(found.installed)
     }
 
+    #[derive(Deserialize)]
+    struct ApkPackage {
+        package: Option<String>,
+    }
+
+    pub fn apk_package(app: &AppHandle, apk: &Path) -> Result<Option<String>, String> {
+        let read: ApkPackage = handle(app)?
+            .run_mobile_plugin("apkPackage", Apk { path: apk.to_string_lossy().into_owned() })
+            .map_err(|e| e.to_string())?;
+        Ok(read.package.filter(|p| !p.is_empty()))
+    }
+
     pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
         handle(app)?
             .run_mobile_plugin::<serde_json::Value>("installApk", Apk { path: apk.to_string_lossy().into_owned() })
@@ -141,6 +158,10 @@ mod native {
     use tauri::AppHandle;
 
     use super::AndroidApp;
+
+    pub fn apk_package(_app: &AppHandle, _apk: &Path) -> Result<Option<String>, String> {
+        Ok(None)
+    }
 
     pub fn installed_packages(_app: &AppHandle, _packages: &[String]) -> Result<Vec<AndroidApp>, String> {
         Ok(Vec::new())

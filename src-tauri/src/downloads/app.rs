@@ -144,11 +144,27 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     let _ = tokio::fs::remove_dir_all(&staging).await;
     let unblock = dir.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || extract::allow_to_run(&unblock)).await;
+    let path = dir.join(relative);
+    // Android: the app id comes from the APK itself, so detection never rests on the catalog.
+    let package = if applications::is_apk(&src.file) {
+        let (handle, apk) = (app.clone(), path.clone());
+        let read = tauri::async_runtime::spawn_blocking(move || applications::apk_package(&handle, &apk)).await.ok().flatten();
+        let listed = m.build_for("android").and_then(|b| b.android.as_ref()).map(|a| a.package.as_str());
+        if let (Some(read), Some(listed)) = (&read, listed) {
+            if read != listed {
+                log::warn!("{}: the APK's app id is {read}, the catalog says {listed}; using {read}", m.id);
+            }
+        }
+        read.unwrap_or_default()
+    } else {
+        String::new()
+    };
     let info = Installed {
         id: m.id.clone(),
         version: src.version.clone().unwrap_or_default(),
         file: src.file.clone(),
-        path: dir.join(relative).to_string_lossy().into_owned(),
+        path: path.to_string_lossy().into_owned(),
+        package,
     };
     apps::write_installed(&dir, &info).await?;
     if applications::is_apk(&src.file) {

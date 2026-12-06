@@ -35,7 +35,8 @@ class AppApkArgs {
  * Emulators on Android are apps of their own (see src/platform/applications.rs). Romora
  * downloads their APKs through its download queue; this tells which catalog apps are installed,
  * opens Android's install screen for a downloaded APK and its uninstall screen for Remove.
- * Android 11+ only shows packages listed in the manifest's <queries> (scripts/android-setup.mjs).
+ * Android 11+ hides other apps unless asked: the manifest asks to see all of them, so an app id
+ * read from a download is found even when the catalog names another (scripts/android-setup.mjs).
  */
 @TauriPlugin
 class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
@@ -53,6 +54,24 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
       })
     }
     invoke.resolve(JSObject().apply { put("installed", found) })
+  }
+
+  /** The app id inside an APK Romora downloaded, read from the file itself. */
+  @Command
+  fun apkPackage(invoke: Invoke) {
+    try {
+      val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+      val pm = activity.packageManager
+      @Suppress("DEPRECATION")
+      val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(0))
+      } else {
+        pm.getPackageArchiveInfo(apk.path, 0)
+      }
+      invoke.resolve(JSObject().apply { put("package", info?.packageName) })
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not read the APK")
+    }
   }
 
   /** Opens Android's install screen, first asking for "Install unknown apps" if needed. */
