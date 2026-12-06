@@ -11,7 +11,7 @@
 {#if !github.loaded}
   <p class="muted small">Checking...</p>
 {:else if !github.available}
-  <p class="muted small">Voting is not open in this version yet. Scores still rank the options.</p>
+  <p class="muted small">GitHub sign-in is not available in this build. Favourites still work on this device.</p>
 {:else if github.code}
   <div class="code-box">
     <p class="muted small">Enter this code on GitHub to sign in</p>
