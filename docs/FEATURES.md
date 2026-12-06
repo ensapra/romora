@@ -57,7 +57,10 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | ui | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | ui | Installs go through the download queue. Unpacks zip, 7z and tar; AppImages made executable |
-| Catalog updates without reinstalling: signed catalog from the `catalog-data` branch on launch and every 6 h, cached for offline; Settings > Store has Update catalog now and an automatic toggle | 🟡 | unit (signature, min_app), ui (settings) | Published by the Publish catalog workflow after Catalog check passes on main. Needs the first publish run on main ([docs/catalog-updates.md](catalog-updates.md)) |
+| Addons replace the catalog: Quiver, RecompLauncher, Retro Launcher and Romora profiles, on by default; fetched on launch and on their own interval, conditional requests, cached, last good list kept offline | 🟡 | unit (scripts against saved answers, failure isolation, sandbox), daily live check in CI | Live sources are only reached from GitHub Actions ([Addons live check](../.github/workflows/addons-live.yml)) ([docs/addons.md](addons.md)) |
+| Settings › Addons: turn on/off, order, refresh, update with rollback, remove (says what is lost), add by address or folder after a preview, browse the directory | ✅ | unit, ui (settings) | |
+| One project per repository across Addons, with every source shown, what Romora can do with each, and a choice of source to install from | ✅ | unit (merge), ui | Never merged by name; renames followed |
+| Side-by-side versions of an emulator or port, stable / pre-release / nightly channels, pre-releases opt-in | 🟡 | unit | Computers only; Android keeps one version |
 | Recomp and emulator updates install over their own folder, keeping what the program saved there; folders Romora didn't create are never written into | ✅ | unit (install folder) |  |
 | Store: console filter; emulators shown as console tiles (Romora-drawn art), greyed out until an emulator for that console is installed; opening one lists its emulators | ✅ | ui | An emulator for several consoles is listed under each |
 | Tab switch animation | ✅ | preview | |
@@ -102,12 +105,9 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Own catalog (TOML): ports (recomps, decomp ports, runtimes) and emulators | ✅ | unit (validation), daily catalog check | 33 emulators, 88 ports (sorted into one folder per console, RomM slugs), each with `method` and `requires` |
-| Port discovery: drafts new ports from RecompHaven, the Recompiled games list, Awesome Switch Recomp (Switch and Switch 2, Playable only) and GitHub topics into a pull request, and updates existing ports (missing builds, descriptions, RecompHaven tier). Runs when RecompHaven's RSS feeds change (checked every 3 hours), weekly at the latest | ✅ | dry run on pull requests | Turned-down ports go in `catalog/discovery-ignore.txt`; at most 20 new drafts per pull request |
-| Emulator watch: a weekly issue lists emulators that Scoop's emulators bucket or the Obtainium Emulation Pack carry and the catalog doesn't | ✅ | dry run on pull requests | Drafts nothing: emulator entries need a person to check launch and setup |
+| Integration data (setup, saves, BIOS, Android launch) for 34 emulators and 23 ports, as the Romora profiles Addon | ✅ | unit | ([fields](addon-entries.md)) |
 | Android ports: Peanuts Native (Switch) and Banana Native (Switch 2) run your own dumps natively on Android; their game lists follow each project's own list, refreshed by port discovery. Discovery also drafts Android builds (APK) of new ports | ✅ | contract | A drafted Android build needs its app id added by hand before merging |
-| RecompHaven quality tier ranks unvoted ways to play and shows in Ways to play | ✅ | unit (options ranking) | |
-| Downloads resolved live from GitHub Releases | ✅ | unit, ci (weekly catalog check) | |
+| Downloads resolved live from the Addon's releases or GitHub Releases, checked against the source's SHA-256 when it gives one | ✅ | unit | |
 | RecompLauncher `recomplauncher.json` support | 🟡 | unit, device | Desktop setup and launch for supported profiles. See [RecompLauncher support](recomplauncher-support.md) |
 | Every option shown per game, ranked | ✅ | unit | |
 | Store: ports (recomps, decomp ports, other PC ports) grouped by game, with port art distinct from ROM art | ✅ | ui | Ribbon says Recomp / Decomp port / Port |
@@ -128,17 +128,16 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Download picker button says what it fetches ("Download game" or "Download game + ares") | ✅ | preview | |
 | Settings: Library and saves on one page (source, saves sync, BIOS, all folders) | ✅ | preview | |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
-| User scores via GitHub Discussions, aggregated by an Action into JSON | 🟡 | unit, preview | One Discussion per entry per game, 👍/👎 reactions, hourly Action publishes `scores.json` to the `scores` branch. Needs Discussions on, a Scores category and the GitHub App ([docs/scores.md](scores.md)) |
-| Ways to play in the game info panel, with scores and voting | ✅ | ui | |
-| Favourites and votes without an account; own picks rank first | ✅ | unit, ui | Favourites and 👍 first, 👎 last. Signed in: votes uploaded, ★ synced via gist, starred repos count |
+| Ways to play in the game info panel, with the sources' ratings | ✅ | ui | |
+| Favourites without an account; own picks rank first | ✅ | unit, ui | Signed in: ★ synced via gist, starred repos count |
 | Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
-| GitHub sign-in to vote (device flow) | 🟡 | ui (mock), device | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Community scores |
+| GitHub sign-in for favourites and settings sync (device flow) | 🟡 | ui (mock), device | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › GitHub |
 
 ## Emulator auto-setup
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Emulator settings written before each game, from catalog data (`[setup]`) | ✅ | unit | INI and TOML, edited in place. Folders Romora owns are rewritten every time; other defaults only when missing, so the player's changes stay ([catalog format](catalog-format.md)) |
+| Emulator settings written before each game, from catalog data (`[setup]`) | ✅ | unit | INI and TOML, edited in place. Folders Romora owns are rewritten every time; other defaults only when missing, so the player's changes stay ([entry fields](addon-entries.md)) |
 | Portable mode on Windows, own config folders on Linux and macOS | ✅ | unit | Windows: marker file next to the program. Linux: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `<emulators>/.profiles/<id>`. macOS: `HOME` under the same profile (DuckStation, PCSX2) |
 | BIOS check per console, with a clear message and an "Open BIOS folder" button | ✅ | unit, preview | Files go in `<BIOS folder>/<console>` |
 | BIOS, firmware and keys downloaded from RomM's firmware (every file for the console, SHA-1 checked) | ✅ | unit (checksum, token scopes), live | Old sign-ins without `firmware.read` are detected and asked to sign in again. Checked against a real RomM in CI |
@@ -147,7 +146,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Saves straight into the game's synced save folder | ✅ | unit | DuckStation and PCSX2 memory cards, mGBA battery saves |
 | Controller mapped and a menu combo (Back + Start) to quit | ✅ | — | DuckStation, PCSX2 (first controller as a DualShock). mGBA maps controllers itself |
 | No first-run wizard or update prompts | ✅ | — | DuckStation, PCSX2, PPSSPP (Windows), xemu |
-| Game window setting: fullscreen, borderless or windowed (computers only) | 🟡 | unit, UI | Settings > Library and saves. 13 emulators via launch options or config, and 18 ports by editing just their window key ([list](catalog-format.md#game-window)); Flycast, Snes9x, libultraship ports on Linux and the other ports start as before. Needs a check on real hardware |
+| Game window setting: fullscreen, borderless or windowed (computers only) | 🟡 | unit, UI | Settings > Library and saves. 13 emulators via launch options or config, and 18 ports by editing just their window key ([list](addon-entries.md#game-window)); Flycast, Snes9x, libultraship ports on Linux and the other ports start as before. Needs a check on real hardware |
 | Set up so far | 🟡 | device | DuckStation, PCSX2, mGBA, PPSSPP (Windows, no save sync: its saves are folders), xemu (BIOS, flash and disk image; saves live on the disk image). Others start with their own defaults. Needs a check on real hardware |
 | Android: ROM handed to emulator apps as a `content://` link | 🟡 | unit (intent) | Romora's FileProvider shares only the one ROM, with read and write access, so ROMs can stay in Romora's folders. Azahar and Flycast have launch details. Needs a device check |
 

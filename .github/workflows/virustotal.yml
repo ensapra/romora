@@ -1,6 +1,6 @@
 name: VirusTotal
 
-# Looks up every catalog build's current release file on VirusTotal and publishes the results
+# Looks up the current release file of every build in the Romora profiles Addon on VirusTotal and publishes the results
 # as virustotal.json on the `virustotal` branch. The app downloads that file to show a result
 # in the Store and to refuse flagged files, so players need no API key of their own.
 # Needs the repo secret VIRUSTOTAL_API_KEY; without it the job does nothing. See docs/virustotal.md.
@@ -10,7 +10,7 @@ on:
     - cron: "23 5 * * *"
   push:
     branches: [main]
-    paths: ["catalog/**", "scripts/virustotal.mjs"]
+    paths: ["addons/romora-profiles/**", "scripts/virustotal.mjs"]
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,9 @@
+{"items":[
+{"assets":[
+{"architecture":"unknown","checksum":"sha256:99d456f32180deba126e7d9cf4acbb5489da7d95d6daf56ae4b365b62564f777","filename":"SplosionMan-Linux-v2.3.5.zip","os":"linux","size":57063969,"url":"https://github.com/thefixinhixon/SplosionManRecomp/releases/download/v2.3.5/SplosionMan-Linux-v2.3.5.zip"},
+{"architecture":"unknown","checksum":"sha256:fc535b1d9da116c37bb20f7ba7973ee83b5e725a6cb30c4148af917632a5d6bd","filename":"SplosionMan-Windows-v2.3.5.zip","os":"windows","size":46309904,"url":"https://github.com/thefixinhixon/SplosionManRecomp/releases/download/v2.3.5/SplosionMan-Windows-v2.3.5.zip"},
+{"architecture":"x64","checksum":"sha256:f9d207e21760dcbdc0149ddf0766483567fec64b31323a9dbbc12eaf960eb9e8","filename":"SplosionMan-x86_64-v2.3.5.AppImage","os":"linux","size":57661944,"url":"https://github.com/thefixinhixon/SplosionManRecomp/releases/download/v2.3.5/SplosionMan-x86_64-v2.3.5.AppImage"},
+{"architecture":"x64","filename":"unverified.zip","os":"windows","size":1,"url":"https://example.org/unverified.zip"}
+],"prerelease":false,"releasedAt":1794682030000,"version":"v2.3.5"},
+{"assets":[{"architecture":"x64","checksum":"sha256:3b9e2b8365e4cfc591c350276aa1e00b7f8c254d8bd9c81a1fbae06a2cd256e8","filename":"SplosionMan-x86_64-v2.4.0-beta.AppImage","os":"linux","size":57661944,"url":"https://github.com/thefixinhixon/SplosionManRecomp/releases/download/v2.4.0-beta/SplosionMan-x86_64-v2.4.0-beta.AppImage"}],"prerelease":true,"releasedAt":1794782030000,"version":"v2.4.0-beta"}
+]}

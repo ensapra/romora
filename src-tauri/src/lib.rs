@@ -1,4 +1,5 @@
 mod achievements;
+mod addons;
 mod apk_update;
 mod system_insets;
 mod apps;
@@ -30,7 +31,7 @@ mod romm;
 mod romm_live;
 mod saves;
 mod save_support;
-mod scores;
+mod favourites;
 mod secrets;
 mod settings;
 mod sources;
@@ -40,10 +41,10 @@ mod virustotal;
 
 use tauri::Manager;
 
-/// Every catalog entry: the latest downloaded catalog, else the one bundled with this build.
+/// Every entry the enabled Addons list, merged by project.
 #[tauri::command]
 fn list_catalog() -> Vec<catalog::Manifest> {
-    catalog::all()
+    catalog::all().as_ref().clone()
 }
 
 /// Operating system identity and the native features available to the UI.
@@ -52,47 +53,53 @@ fn platform_info() -> platform::PlatformInfo {
     platform::current()
 }
 
-/// A catalog entry as the Store shows it: the entry, and how many players liked it.
-#[derive(serde::Serialize)]
-struct StoreItem {
-    #[serde(flatten)]
-    manifest: catalog::Manifest,
-    /// Thumbs up over every game, from the community scores; ranks "Trending" and "Popular".
-    popularity: u32,
-}
-
-/// Every catalog entry that has a build for this device.
+/// Every entry with a build for this device, as the Store shows it: the entry, what Romora
+/// can do with it here (`support`), its app icon as `art` and a wide picture as `banner`
+/// (all its source's pictures stay in `pictures`). Entries Romora can't install here are
+/// listed too when a source has a build, marked so: the Store never hides what it can't do.
 #[tauri::command]
-async fn store_items(scores: tauri::State<'_, scores::Scores>) -> Result<Vec<StoreItem>, String> {
+fn store_items() -> Vec<serde_json::Value> {
     let platform = catalog::current_platform();
-    let tallies = scores.current().await.entries;
-    Ok(catalog::all()
-        .into_iter()
+    catalog::all()
+        .iter()
         .filter(|m| m.build_for(platform).is_some())
-        .map(|m| StoreItem { popularity: tallies.get(&m.id).map_or(0, |t| t.up), manifest: m })
-        .collect())
+        .filter_map(|m| {
+            let mut v = serde_json::to_value(m).ok()?;
+            let o = v.as_object_mut()?;
+            o.insert("pictures".into(), serde_json::to_value(&m.art).ok()?);
+            o.insert("art".into(), m.art.icon.clone().into());
+            o.insert("banner".into(), m.art.hero.clone().or_else(|| m.art.cover.clone()).into());
+            o.insert("support".into(), serde_json::to_value(m.support(platform)).ok()?);
+            Some(v)
+        })
+        .collect()
 }
 
-/// What installing a catalog entry would download, and VirusTotal's result for that file.
+/// What installing an entry would download, and VirusTotal's result for that file.
 #[derive(serde::Serialize)]
 struct Resolved {
     #[serde(flatten)]
-    download: github::Download,
+    download: addons::releases::Download,
     scan: virustotal::Scan,
     /// The file's SHA-256, passed back to `install_app` to install a flagged file anyway.
     sha256: Option<String>,
 }
 
-/// Where to download a catalog entry for this device, from its latest GitHub release.
+/// Where to download an entry for this device: the newest release in `channel` (stable
+/// unless asked), or `version`.
 #[tauri::command]
-async fn resolve_download(app: tauri::AppHandle, id: String) -> Result<Resolved, String> {
-    let manifest = catalog::all()
-        .into_iter()
-        .find(|m| m.id == id)
-        .ok_or_else(|| format!("{id} is not in the catalog"))?;
-    let download = github::resolve(&manifest, catalog::current_platform()).await?;
+async fn resolve_download(app: tauri::AppHandle, id: String, channel: Option<addons::releases::Channel>, version: Option<String>) -> Result<Resolved, String> {
+    let manifest = catalog::find(&id).ok_or_else(|| format!("{id} is no longer listed by any Addon"))?;
+    let download = addons::releases::resolve(&manifest, catalog::current_platform(), channel, version.as_deref()).await?;
     let check = app.state::<virustotal::VirusTotal>().check(&download).await;
     Ok(Resolved { download, scan: check.scan, sha256: check.sha256 })
+}
+
+/// Every release of an entry this device can install, newest first, for picking a version.
+#[tauri::command]
+async fn list_releases(id: String) -> Result<Vec<addons::releases::Release>, String> {
+    let manifest = catalog::find(&id).ok_or_else(|| format!("{id} is no longer listed by any Addon"))?;
+    addons::releases::list(&manifest).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -123,10 +130,10 @@ pub fn run() {
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
-            // The last downloaded catalog, then a look for a newer one in the background.
-            app.manage(catalog::live::LiveCatalog::new(app.handle()));
-            catalog::live::LiveCatalog::start(app.handle());
-            app.manage(scores::Scores::new(app.handle(), secrets));
+            // Each Addon's last good catalog straight away, then due refreshes in the background.
+            app.manage(addons::Addons::new(app.handle()));
+            addons::Addons::start(app.handle());
+            app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
@@ -155,12 +162,28 @@ pub fn run() {
 
     builder
         .invoke_handler(tauri::generate_handler![
-            catalog::live::catalog_status,
-            catalog::live::update_catalog,
-            catalog::live::set_catalog_auto,
+            addons::addons_list,
+            addons::addon_set_enabled,
+            addons::addon_move,
+            addons::addons_refresh,
+            addons::addon_preview,
+            addons::addon_install,
+            addons::addon_removal_impact,
+            addons::addon_remove,
+            addons::addons_check_updates,
+            addons::addon_update,
+            addons::addon_rollback,
+            addons::addon_directory,
+            addons::set_source_choice,
             list_catalog,
+            list_releases,
+            apps::app_updates,
+            apps::app_versions,
+            apps::install_app_version,
+            apps::use_app_version,
+            apps::remove_app_version,
             platform_info,
-            scores::play_options,
+            favourites::play_options,
             resolve_download,
             store_items,
             apk_update::download_apk_update,
@@ -196,6 +219,8 @@ pub fn run() {
             library::window_mode,
             system_insets::system_insets,
             library::set_window_mode,
+            library::prereleases,
+            library::set_prereleases,
             library::artwork_settings,
             library::set_artwork_settings,
             library::list_saves,
@@ -226,15 +251,13 @@ pub fn run() {
             imports::import_roms,
             imports::cancel_import,
             library::delete_local,
-            scores::github_account,
-            scores::github_sign_in_start,
-            scores::github_sign_in_poll,
-            scores::github_sign_out,
-            scores::set_favourite,
-            scores::favourite_choices,
-            scores::merge_favourite_choices,
-            scores::upload_votes,
-            scores::vote,
+            favourites::github_account,
+            favourites::github_sign_in_start,
+            favourites::github_sign_in_poll,
+            favourites::github_sign_out,
+            favourites::set_favourite,
+            favourites::favourite_choices,
+            favourites::merge_favourite_choices,
             launcher::play_game,
             launcher::prepare_game,
             launcher::setup_game,

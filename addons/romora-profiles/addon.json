@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "romora-profiles",
+  "name": "Romora profiles",
+  "version": "1.0.0",
+  "description": "How Romora sets up, launches and syncs saves for well-known emulators and ports: settings it writes, window modes, BIOS places, save folders and Android launch details. Builds come from each project's own releases.",
+  "author": "Romora",
+  "homepage": "https://github.com/ensapra/romora/tree/main/addons/romora-profiles",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog",
+    "profiles"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/romora-profiles/addon.json",
+  "files": {
+    "entries.json": "c72884b62e77c0cda539cb95349c47d4ff864b26ef71bd2f0cdf0a597be0e404"
+  },
+  "catalog": {
+    "refresh_hours": 168,
+    "data": "entries.json"
+  }
+}

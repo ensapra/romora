@@ -1,0 +1,264 @@
+//! The built-in Addons' own scripts, run on trimmed copies of what their sources really
+//! answer (gathered 2026-12-06), and the host's failure cases.
+
+use std::collections::BTreeMap;
+
+use serde_json::{json, Map, Value};
+
+use super::package::{self, Package};
+use super::{merge, read_catalog, releases};
+use crate::catalog::{Kind, Launch, Manifest};
+
+fn addon(id: &str) -> Package {
+    package::bundled().into_iter().find(|p| p.manifest.id == id).unwrap_or_else(|| panic!("no built-in Addon {id}"))
+}
+
+fn responses(v: Value) -> Map<String, Value> {
+    match v {
+        Value::Object(m) => m,
+        _ => panic!("responses must be an object"),
+    }
+}
+
+fn find<'a>(entries: &'a [Manifest], source_id: &str) -> &'a Manifest {
+    entries.iter().find(|e| e.source_id == source_id).unwrap_or_else(|| panic!("no entry {source_id}"))
+}
+
+fn recomplauncher() -> Vec<Manifest> {
+    let list: Value = serde_json::from_str(include_str!("testdata/recomplauncher.json")).unwrap();
+    let (entries, report) = read_catalog(&addon("recomplauncher"), responses(json!({ "list": list }))).unwrap();
+    assert_eq!(report.entries, entries.len());
+    entries
+}
+
+fn quiver() -> Vec<Manifest> {
+    let v: Value = serde_json::from_str(include_str!("testdata/quiver.json")).unwrap();
+    read_catalog(&addon("quiver"), responses(v)).unwrap().0
+}
+
+#[test]
+fn recomplauncher_lists_what_romora_can_and_cannot_install() {
+    let entries = recomplauncher();
+    // `soon` entries and entries without a repository are left out.
+    assert!(entries.iter().all(|e| e.source_id != "gow2-recomp" && e.source_id != "broken"));
+
+    let zelda = find(&entries, "zelda64recomp");
+    assert_eq!(zelda.id, "zelda64recomp--zelda64recomp");
+    assert_eq!(zelda.kind, Kind::Port);
+    assert_eq!(zelda.games[0].platform, "n64");
+    let win = zelda.build_for("windows-x86_64").unwrap();
+    assert_eq!(win.glob.as_deref(), Some("Zelda64Recompiled-*-Windows.zip"));
+    assert_eq!(win.executable.as_deref(), Some("Zelda64Recompiled.exe"));
+    assert_eq!(zelda.pins["Zelda64Recompiled-v1.2.2-macOS.zip"].len(), 64);
+    assert_eq!(zelda.added.as_deref(), Some("2026-10-26"));
+    assert!(zelda.support("windows-x86_64").install);
+
+    // A pack: the games come from its profile, with the ids the profile starts them by.
+    let athelas = find(&entries, "athelas");
+    let games: Vec<_> = athelas.games.iter().map(|g| (g.id.as_deref().unwrap(), g.platform.as_str())).collect();
+    assert_eq!(games, [("tt", "xbox"), ("fotr", "xbox")]);
+    assert!(athelas.games[1].cover.is_some(), "covers are matched by game name");
+    assert_eq!(athelas.build_for("windows-x86_64").unwrap().executable, None, "it starts its own launcher");
+    assert_eq!(athelas.support("windows-x86_64").launch, Launch::Direct, "the profile's start launches directly");
+    assert_eq!(athelas.added.as_deref(), Some("2026-10-27"));
+
+    // Installer-only: listed honestly, not installable, with the source's own steps.
+    let xerenge = find(&entries, "xerenge");
+    let support = xerenge.support("windows-x86_64");
+    assert!(!support.install);
+    assert!(support.notes[0].contains("setup program"));
+    assert_eq!(xerenge.manual_steps.len(), 2);
+
+    // GitLab: no releases Romora can read.
+    let engage = find(&entries, "engage-pc-recomp");
+    assert!(engage.source.gitlab);
+    assert!(!engage.support("windows-x86_64").install);
+
+    // Android: the app id comes along; a store-written profile is kept for releases without one.
+    let dusk = find(&entries, "dusklight");
+    assert_eq!(dusk.build_for("android").unwrap().android.as_ref().unwrap().package, "dev.twilitrealm.dusk");
+    assert!(dusk.profile.is_some());
+    assert_eq!(dusk.games[0].platform, "ngc", "consoles are named by RomM's slugs");
+    assert!(!dusk.support("macos-aarch64").install, "no build for this device");
+}
+
+#[test]
+fn quiver_joins_repositories_and_reads_ratings() {
+    let entries = quiver();
+    assert!(entries.iter().all(|e| e.source_id != "no-status"), "no repository, nothing to install from");
+    let sm = find(&entries, "splosion-man-splosion-man-recomp");
+    assert_eq!(sm.name, "'Splosion Man Recomp");
+    assert_eq!(sm.id, "thefixinhixon--splosionmanrecomp");
+    assert_eq!(sm.games[0].platform, "xbox360");
+    let rating = sm.rating.unwrap();
+    assert_eq!((rating.score, rating.count), (5.0, 2));
+    assert_eq!(sm.added.as_deref(), Some("2026-11-16"));
+    assert_eq!(sm.updated, Some(1_794_682_030));
+    assert_eq!(sm.build_for("linux-x86_64").unwrap().executable.as_deref(), Some("SplosionMan-x86_64-*.AppImage"));
+    assert_eq!(sm.art.cover.as_deref().map(|c| c.starts_with("https://cdn2.steamgriddb.com/")), Some(true));
+    assert!(sm.support("linux-x86_64").install, "Quiver lists its releases, so no pattern is needed");
+
+    let anka = find(&entries, "nintento-switch-2-emulator-anka");
+    assert_eq!(anka.kind, Kind::Emulator);
+    assert_eq!(anka.systems, ["switch-2", "switch"]);
+    assert_eq!(anka.builds.len(), 1, "`unknown` is no platform");
+}
+
+#[test]
+fn quiver_releases_keep_channels_checksums_and_platforms() {
+    let pkg = addon("quiver");
+    let spec = pkg.manifest.releases.as_ref().unwrap();
+    let script = String::from_utf8(pkg.files[&spec.script].clone()).unwrap();
+    let answer: Value = serde_json::from_str(include_str!("testdata/quiver-releases.json")).unwrap();
+    let out = super::script::call(&script, "releases", vec![answer, json!({}), json!({})]).unwrap();
+    let list = releases::from_script(out).unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[0].channel, releases::Channel::Stable);
+    assert_eq!(list[1].channel, releases::Channel::Prerelease);
+    assert!(list[0].assets.iter().all(|a| a.sha256.is_some()), "unverified files are left out");
+    assert_eq!(list[0].assets.len(), 3);
+
+    let entries = quiver();
+    let sm = find(&entries, "splosion-man-splosion-man-recomp");
+    // Linux: the x64 AppImage comes before the zip Quiver can't tell the architecture of.
+    let d = releases::pick(sm, &list[0], "linux-x86_64").unwrap();
+    assert_eq!(d.file, "SplosionMan-x86_64-v2.3.5.AppImage");
+    assert_eq!(d.digest.as_deref(), Some("sha256:f9d207e21760dcbdc0149ddf0766483567fec64b31323a9dbbc12eaf960eb9e8"));
+    // Stable stays stable even when a newer prerelease exists.
+    let sorted = {
+        let mut l = list.clone();
+        l.sort_by(|a, b| b.published.cmp(&a.published));
+        l
+    };
+    assert_eq!(releases::choose(&sorted, None, None).unwrap().version, "v2.3.5");
+    assert_eq!(releases::choose(&sorted, Some(releases::Channel::Prerelease), None).unwrap().version, "v2.4.0-beta");
+}
+
+#[test]
+fn retro_launcher_installs_only_ready_made_builds() {
+    let files = json!({
+        "index.json": {
+            "schema_version": 2,
+            "platform_defaults": { "psx": { "bios_identity": { "required": true, "filenames": ["SCPH1001.BIN"] } } },
+            "platforms": { "psx": { "dir": "titles/psx", "titles": ["dragon-valor-psx", "built-psx", "missing-psx"] } }
+        },
+        "titles/psx/dragon-valor-psx.json": {
+            "id": "dragon-valor-psx", "name": "Dragon Valor", "kind": "recomp", "platform": "psx",
+            "description": "Dragon Valor (USA) statically recompiled.",
+            "rom_identity": { "sha1": ["110e7239892f1b7fe0848eea46fa75325cf16111"] },
+            "rom_extensions": [".cue", ".bin"],
+            "release": { "github": "victor-takai/dragon-valor-recomp", "asset_glob": { "linux": "*-linux-x64.zip", "windows": "*-windows-x64.zip", "macos": "" } },
+            "launch": { "linux": "DragonValorRecompiled", "windows": "DragonValorRecompiled.exe", "macos": "" },
+            "bios_identity": null
+        },
+        "titles/psx/built-psx.json": {
+            "id": "built-psx", "name": "Built", "kind": "decomp", "platform": "psx",
+            "release": { "github": "someone/built", "asset_glob": { "linux": "", "windows": "", "macos": "" } },
+            "launch": { "linux": "", "windows": "", "macos": "" },
+            "build": { "enabled": true }
+        }
+    });
+    let (entries, report) = read_catalog(&addon("retro-launcher"), responses(json!({ "catalog": files }))).unwrap();
+    assert_eq!(report.skipped, 0);
+    assert_eq!(entries.len(), 2, "a title the index names without a file is left out");
+    let dv = find(&entries, "dragon-valor-psx");
+    assert_eq!(dv.games[0].sha1, ["110e7239892f1b7fe0848eea46fa75325cf16111"]);
+    assert_eq!(dv.builds.len(), 2, "no macOS build when it names none");
+    assert_eq!(dv.requires.as_deref(), Some("Your own Dragon Valor (.cue, .bin), and the console's BIOS"));
+    assert!(dv.support("windows-x86_64").install);
+    let built = find(&entries, "built-psx");
+    assert!(!built.support("windows-x86_64").install);
+    assert!(built.unsupported.as_deref().unwrap().contains("source"));
+}
+
+#[test]
+fn sources_merge_by_repository_and_fill_in_integration() {
+    let (rl, q) = (recomplauncher(), quiver());
+    let profiles = crate::catalog::tests::profiles();
+    let listed = [
+        merge::Listed { addon: "quiver", name: "Quiver", entries: &q },
+        merge::Listed { addon: "recomplauncher", name: "RecompLauncher", entries: &rl },
+        merge::Listed { addon: "romora-profiles", name: "Romora profiles", entries: &profiles },
+    ];
+    let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
+    // Zelda 64: Recompiled is in all three, under different ids and letter case: one entry.
+    let zelda: Vec<_> = all.iter().filter(|m| m.id == "zelda64recomp--zelda64recomp").collect();
+    assert_eq!(zelda.len(), 1);
+    let zelda = zelda[0];
+    let from: Vec<_> = zelda.sources.iter().map(|s| s.addon.as_str()).collect();
+    assert_eq!(from.len(), 3, "{from:?}");
+    assert!(zelda.setup.is_some(), "window settings come from Romora's profile");
+    // DuckStation from Quiver gets Romora's setup and save locations.
+    let duck = all.iter().find(|m| m.id == "stenzek--duckstation").unwrap();
+    assert!(duck.setup.is_some());
+    assert!(duck.sources.iter().any(|s| s.addon == "quiver"));
+
+    // The player's choice of source decides where builds come from.
+    let choices = BTreeMap::from([("zelda64recomp--zelda64recomp".to_string(), "recomplauncher".to_string())]);
+    let chosen = merge::merge(&listed, &choices, "windows-x86_64");
+    let zelda = chosen.iter().find(|m| m.id == "zelda64recomp--zelda64recomp").unwrap();
+    assert_eq!(zelda.addon, "recomplauncher");
+    assert_eq!(zelda.sources[0].addon, "recomplauncher", "the source in use comes first");
+}
+
+#[test]
+fn a_failing_addon_fails_alone() {
+    let mut pkg = addon("quiver");
+    // A source that changed shape: the script throws, and only this Addon reports it.
+    let err = read_catalog(&pkg, responses(json!({ "ports": 1, "emulators": [], "status": [] }))).unwrap_err();
+    assert!(err.starts_with("script catalog"), "{err}");
+    // A script that never ends is stopped.
+    pkg.files.insert(pkg.manifest.catalog.as_ref().unwrap().script.clone().unwrap(), b"fn catalog(r, c) { loop {} }".to_vec());
+    assert!(read_catalog(&pkg, Map::new()).is_err());
+    // Entries that break the rules are skipped and counted, the rest load.
+    pkg.files.insert(
+        "catalog.rhai".into(),
+        br#"fn catalog(r, c) { [#{ id: "ok", name: "Ok", kind: "emulator", systems: ["gba"], source: #{ repo: "a/ok" } }, #{ id: "bad", name: "Bad", kind: "emulator", source: #{ repo: "a/bad" } }, #{ id: "nope", name: "", kind: "port", source: #{ repo: "../x" } }] }"#.to_vec(),
+    );
+    let (entries, report) = read_catalog(&pkg, Map::new()).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(report.skipped, 2);
+    assert_eq!(report.problems.len(), 2);
+}
+
+#[test]
+fn addon_scripts_cannot_reach_out() {
+    // No file, network or process access exists to call; modules and eval are refused.
+    for src in [
+        r#"fn catalog(r, c) { import "fs" as fs; [] }"#,
+        r#"fn catalog(r, c) { eval("1"); [] }"#,
+    ] {
+        assert!(super::script::check(src).is_err(), "{src}");
+    }
+    let err = super::script::call(r#"fn catalog(r, c) { open_file("/etc/passwd") }"#, "catalog", vec![json!({}), json!({})]).unwrap_err();
+    assert!(err.contains("open_file"), "{err}");
+}
+
+/// Runs every built-in Addon against its real source, as the app does, and reports what each
+/// lists and what it skipped. Needs the network: `cargo test live_sources -- --ignored
+/// --nocapture` (CI runs it daily; cloud containers can't reach the sources).
+#[test]
+#[ignore]
+fn live_sources() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let cache = std::env::temp_dir().join(format!("romora-live-{}", std::process::id()));
+    let mut lists = Vec::new();
+    for pkg in package::bundled() {
+        let dir = cache.join(&pkg.manifest.id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (entries, report) = rt.block_on(super::run_catalog(&pkg, &dir)).unwrap_or_else(|e| panic!("{}: {e}", pkg.manifest.id));
+        let installable = entries.iter().filter(|e| e.support("windows-x86_64").install || e.support("linux-x86_64").install).count();
+        println!("{}: {} entries ({installable} installable on Windows or Linux), {} skipped", pkg.manifest.id, entries.len(), report.skipped);
+        for p in report.problems.iter().take(5) {
+            println!("  skipped: {p}");
+        }
+        assert!(!entries.is_empty(), "{} listed nothing", pkg.manifest.id);
+        assert!(report.skipped * 10 <= entries.len() + report.skipped, "{} skipped over a tenth of its entries", pkg.manifest.id);
+        lists.push((pkg.manifest.id.clone(), pkg.manifest.name.clone(), entries));
+    }
+    let listed: Vec<_> = lists.iter().map(|(id, name, e)| merge::Listed { addon: id, name, entries: e }).collect();
+    let merged = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
+    let shared = merged.iter().filter(|m| m.sources.len() > 1).count();
+    println!("merged: {} projects, {shared} listed by more than one Addon", merged.len());
+    std::fs::remove_dir_all(cache).ok();
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "retro-launcher",
+  "name": "Retro Launcher",
+  "version": "1.0.0",
+  "description": "Recompiled games from Retro Launcher's Retro-Catalog, with the ROM checksums each one accepts.",
+  "author": "Romora",
+  "homepage": "https://github.com/RetroPortingToolKit/Retro-Launcher",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog"
+  ],
+  "hosts": [
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/retro-launcher/addon.json",
+  "files": {
+    "catalog.rhai": "be64512c3848e3ee0de8906d72a62254dd3ee7b1a49072a28c45cdbf72706aea"
+  },
+  "catalog": {
+    "refresh_hours": 24,
+    "requests": [
+      {
+        "id": "catalog",
+        "urls": [
+          "https://github.com/RetroPortingToolKit/Retro-Catalog/releases/latest/download/catalog.zip"
+        ],
+        "format": "zip"
+      }
+    ],
+    "script": "catalog.rhai"
+  }
+}

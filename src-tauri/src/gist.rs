@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 
-use crate::scores::Scores;
+use crate::favourites::Favourites;
 
 /// Name of the file inside the gist; also how Romora finds its gist again.
 pub const FILE: &str = "romora-settings.json";
@@ -93,7 +93,7 @@ fn check(r: &reqwest::Response) -> Result<(), String> {
 
 /// The synced settings text, or nothing when this account has none yet.
 #[tauri::command]
-pub async fn settings_sync_pull(scores: State<'_, Scores>, sync: State<'_, GistSync>) -> Result<Option<String>, String> {
+pub async fn settings_sync_pull(scores: State<'_, Favourites>, sync: State<'_, GistSync>) -> Result<Option<String>, String> {
     let (login, token) = scores.account()?;
     let Some(id) = sync.find(&token, &login).await? else { return Ok(None) };
     let gist: Value = match get(&token, &format!("https://api.github.com/gists/{id}")).await {
@@ -114,7 +114,7 @@ pub async fn settings_sync_pull(scores: State<'_, Scores>, sync: State<'_, GistS
 /// Saves the settings text, creating a secret gist the first time.
 #[tauri::command]
 pub async fn settings_sync_push(
-    scores: State<'_, Scores>,
+    scores: State<'_, Favourites>,
     sync: State<'_, GistSync>,
     content: String,
 ) -> Result<(), String> {

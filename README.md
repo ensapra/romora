@@ -55,19 +55,18 @@ capability contract and the distinction between automated evidence and real-devi
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
-- **~90 PC ports and 30+ emulators**, including Switch and Switch 2, installed and updated from
-  their releases, each checked on [VirusTotal](docs/virustotal.md) before it downloads. On
-  Android, emulators download in Romora too and install through Android's own install screen, and
-  RetroArch's saves sync with RomM like on a computer. New ports
-  are found automatically, with [RecompHaven](https://recomphaven.com)'s help.
+- **Ports and emulators from Addons:** Quiver, RecompLauncher and Retro Launcher are built in
+  and kept fresh on their own, merged into one Store by repository, with each source's rating
+  and what Romora can do with it shown plainly. Install from the source you prefer, keep several
+  versions side by side, and opt in to pre-releases. Anyone can [build an Addon](docs/addons.md).
+  Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download
+  in Romora too and install through Android's own install screen, and RetroArch's saves sync with
+  RomM like on a computer.
 - **A Store to browse them:** a New and trending banner, a For you row built from the games
   you have, and a folder per console. Its sections can be hidden and reordered in Settings.
 - **Downloads like a game launcher:** live speed graph and time left, then the queue and what
   finished, resuming after you close Romora.
-- **Always-current catalog.** New ports and emulators show up when you open Romora, no
-  reinstall needed: the catalog is checked, signed and published from this repo, and the app
-  only uses a signed copy ([how](docs/catalog-updates.md)).
-- **Controller first** on every platform, with achievements and community scores built in.
+- **Controller first** on every platform, with achievements built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -79,18 +78,18 @@ Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md)
 | App shell | [Tauri 2](https://tauri.app) | One codebase for Windows, macOS, Linux and Android; small installers, low memory use |
 | Core | Rust (`src-tauri/`) | RomM API, downloads, save sync, GitHub releases, launching emulators |
 | UI | Svelte 5 + TypeScript (`src/`) | Fast, small UI designed for TV and controller navigation |
-| Catalog | TOML manifests (`catalog/`) | Recomps and emulators described as data, added by pull request, delivered to installed apps as a signed bundle |
+| Addons | JSON manifests + sandboxed [Rhai](https://rhai.rs) scripts (`addons/`) | Each source of ports and emulators is a separate package, added or updated without rebuilding the app |
 
 ## Repository layout
 
 ```
-.github/workflows/  CI, releases, catalog checks, port discovery, score tallies and VirusTotal lookups
-catalog/            Port and emulator manifests (one TOML file each): ports/, emulators/
-docs/               Catalog format, design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
+.github/workflows/  CI, releases, Addon live checks and VirusTotal lookups
+addons/             Built-in Addons (one folder each), the Addon directory and schema
+docs/               Addon guide, design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
 preview/            Web preview of the UI with sample data (`npm run build:preview`)
-scripts/            Release, catalog, VirusTotal and screenshot helpers (Node)
+scripts/            Release, Addon hashes, VirusTotal and screenshot helpers (Node)
 src/                Svelte UI
   lib/              Components, state and the API layer (`api.ts`, mock in `mock.ts`)
   lib/tabs/         One component per tab
@@ -100,11 +99,10 @@ static/             Files served as-is (favicon)
 
 ## Adding a port or emulator
 
-Add one TOML file to `catalog/ports/<console>/` (the RomM platform slug, e.g. `n64`) or
-`catalog/emulators/` and open a pull request.
-See [docs/catalog-format.md](docs/catalog-format.md) for the fields. If you'd rather not write
-the file yourself, [open an issue](https://github.com/ensapra/romora/issues/new) with a link to
-the project's releases.
+Romora lists what its Addons list, so a port added to Quiver, RecompLauncher or Retro Launcher
+shows up in Romora by itself. To add a whole new source, [build an Addon](docs/addons.md); to
+teach Romora how to set up an emulator or where a port keeps its saves, add it to the
+[Romora profiles](addons/romora-profiles/entries.json) Addon ([fields](docs/addon-entries.md)).
 
 ## Building from source
 
@@ -165,8 +163,8 @@ Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
 ## Permissions and privacy
 
 No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
-official download sites in its catalog, your RomM server, libretro-thumbnails and, if you sign
-in, RetroAchievements and the Romora GitHub App (scores, favourites and settings sync in a secret
+sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails and, if you sign
+in, RetroAchievements and the Romora GitHub App (favourites and settings sync in a secret
 gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
 credential store where there is one.
 

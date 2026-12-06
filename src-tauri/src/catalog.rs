@@ -1,4 +1,7 @@
-//! Recomp and emulator manifests from `catalog/`. See `docs/catalog-format.md`.
+//! The entries Romora installs and plays: ports and emulators, as Addons list them (see
+//! `addons/` and `docs/addons.md`). An Addon's script returns entries in this shape; the
+//! Addon host checks each one, gives it its project id and merges entries for the same
+//! project from different Addons into one.
 
 use std::collections::BTreeMap;
 
@@ -6,9 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::settings::PerWindowMode;
 
-pub mod live;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// A game made native for the player's device: a recompilation, a port built from a
@@ -46,17 +47,6 @@ pub enum Tier {
     D,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Source {
-    /// `owner/repo`, on GitHub unless `forge` names another server.
-    pub github: String,
-    /// Host name of the Forgejo or Gitea server the repository lives on instead of GitHub,
-    /// e.g. `git.eden-emu.dev`. Its releases API has the same shape as GitHub's.
-    #[serde(default)]
-    pub forge: Option<String>,
-    #[serde(default)]
-    pub prerelease: bool,
-}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Build {
@@ -64,15 +54,19 @@ pub struct Build {
     /// Regular expression matched against the release's file names.
     #[serde(default)]
     pub asset: String,
+    /// A file-name glob instead (`Game-*-Windows.zip`), as most catalogs give them.
+    #[serde(default)]
+    pub glob: Option<String>,
     /// A download outside the release's files, for projects that publish their builds on their
     /// own server: `{version}` is the latest release's tag without a leading `v`. Used instead
     /// of `asset`.
     #[serde(default)]
     pub url: Option<String>,
-    /// Other `owner/repo` for this platform, when a project publishes per-platform repos.
-    #[serde(default)]
-    pub github: Option<String>,
-    /// File to run, inside the download. Found automatically when left out.
+    /// Another repository on the same forge that publishes this platform's builds, e.g.
+    /// RPCS3's per-platform binary repositories.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// File to run, inside the download (`*` allowed). Found automatically when left out.
     #[serde(default)]
     pub executable: Option<String>,
     /// Launch arguments. `{rom}` is the ROM's path and `{saves}` the game's save folder.
@@ -141,7 +135,7 @@ pub enum ConfigFormat {
 }
 
 /// How Romora sets an emulator up before a game, so it runs without fiddling: BIOS folder,
-/// save folder, controller, fullscreen. See `docs/catalog-format.md`.
+/// save folder, controller, fullscreen. See `docs/addon-entries.md`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Setup {
     /// Format of the config file. Needed when `config` lists any file.
@@ -249,21 +243,156 @@ pub enum SaveMatching {
 }
 
 /// A game a recomp is built from. The player's ROM of this game is used to set it up.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Where a project lives: its repository, which is also its identity across Addons.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Source {
+    /// `owner/repo` (GitLab: `group/project`).
+    pub repo: String,
+    /// Host name of the Forgejo or Gitea server the repository lives on instead of GitHub,
+    /// e.g. `git.eden-emu.dev`. Its releases API has the same shape as GitHub's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forge: Option<String>,
+    /// On GitLab. Romora reads no GitLab releases itself, so such an entry installs only when
+    /// its Addon lists the releases.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gitlab: bool,
+    /// Earlier `owner/repo` names of a renamed or moved repository, so an install made under
+    /// the old name is still found.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub renamed_from: Vec<String>,
+}
+
+impl Source {
+    /// The project's identity: host and repository, lower case (GitHub and its kin treat
+    /// names case-blind), e.g. `github.com/zelda64recomp/zelda64recomp`.
+    pub fn key(&self) -> String {
+        key_of(self.host(), &self.repo)
+    }
+
+    pub fn host(&self) -> &str {
+        match (&self.forge, self.gitlab) {
+            (Some(h), _) => h,
+            (None, true) => "gitlab.com",
+            (None, false) => "github.com",
+        }
+    }
+
+    /// Identity keys of the names it had before.
+    pub fn old_keys(&self) -> impl Iterator<Item = String> + '_ {
+        self.renamed_from.iter().map(|r| key_of(self.host(), r))
+    }
+}
+
+pub fn key_of(host: &str, repo: &str) -> String {
+    format!("{}/{}", host.to_ascii_lowercase(), repo.trim_matches('/').trim_end_matches(".git").to_ascii_lowercase())
+}
+
+/// A game a port is built from, or one game of a multi-game pack. The player's ROM of this
+/// game is used to set it up.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct GameRef {
+    /// In a pack, the game's id in the release (`games[].id` of recomplauncher.json).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// RomM platform slug, e.g. `n64`.
     pub platform: String,
     pub title: String,
     /// Accepted ROM hashes (lowercase hex). Empty means any ROM of this title.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sha1: Vec<String>,
+    /// Pack games: arguments added when this game is played.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+    /// Picture of this game, https.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+}
+
+/// Pictures an Addon gives for an entry: https addresses, fetched when shown, never bundled.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Art {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hero: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+}
+
+impl Art {
+    fn urls(&self) -> impl Iterator<Item = &String> {
+        [&self.icon, &self.cover, &self.hero, &self.logo].into_iter().flatten()
+    }
+}
+
+/// A rating from the entry's source: `score` 0 to 5 from `count` reviews.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Rating {
+    pub score: f32,
+    pub count: u32,
+}
+
+/// What Romora can do with an entry on this device, worked out from what its Addon gives
+/// and what Romora supports. Shown on the Store page, so an incomplete integration is never
+/// presented as complete.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Support {
+    /// Romora can download and install it here.
+    pub install: bool,
+    /// How Play starts it.
+    pub launch: Launch,
+    /// Romora sets it up (settings files, BIOS, setup inputs) before it starts.
+    pub configure: bool,
+    /// Romora knows where its saves are, so they sync and back up.
+    pub saves: bool,
+    /// What is missing, for the player.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Launch {
+    /// Play starts the game itself, with the player's copy handed over.
+    Direct,
+    /// Play opens the program, whose own menu picks or sets up the game.
+    Program,
+    /// Romora can't start it.
+    #[default]
+    No,
+}
+
+/// One Addon's listing of a merged project: where it came from and what it offers.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SourceRef {
+    pub addon: String,
+    pub addon_name: String,
+    /// The entry's id in that Addon.
+    pub source_id: String,
+    pub support: Support,
+    /// Its page on the source's own site, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
+    /// Romora's id for the project, made by the Addon host from its repository (see `id_for`).
+    /// What an Addon script returns here is its own id, moved to `source_id`.
     pub id: String,
     pub name: String,
     pub kind: Kind,
+    /// The Addon this entry (its builds and releases) comes from.
+    #[serde(default)]
+    pub addon: String,
+    /// The entry's id in that Addon.
+    #[serde(default)]
+    pub source_id: String,
+    /// Every Addon listing this project, the one in use first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceRef>,
     /// Ports: how the port was made.
     #[serde(default)]
     pub method: Option<Method>,
@@ -275,25 +404,36 @@ pub struct Manifest {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub description: Option<String>,
-    /// Ports: RecompHaven's quality tier, when it lists the port. Emulators: set by hand,
-    /// e.g. `D` for an experimental one that should rank after a mature one.
+    /// Ranks options nobody has voted on yet, e.g. `D` for an experimental emulator.
     #[serde(default)]
     pub tier: Option<Tier>,
     #[serde(default)]
     pub homepage: Option<String>,
-    /// When the entry joined the catalog (YYYY-MM-DD), for the Store's "New" picks.
+    /// When the source first listed it (YYYY-MM-DD), for the Store's "New" picks.
     #[serde(default)]
     pub added: Option<String>,
-    /// A picture inside the entry's own repository (`source.github`): a port's or an emulator's
-    /// app icon, shown on its Store tile. A path in the repo, never a URL, so it can only come
-    /// from the project itself; fetched when shown, never bundled.
     #[serde(default)]
-    pub art: Option<String>,
+    pub art: Art,
     #[serde(default)]
     pub license: Option<String>,
     pub source: Source,
     #[serde(default)]
     pub builds: Vec<Build>,
+    /// SHA-256 of release files the source checked, by file name. A download with that name
+    /// must match.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pins: BTreeMap<String, String>,
+    /// The project's setup profile (recomplauncher.json, format 1) as the source keeps it, for
+    /// releases that don't carry their own. A release's own file always wins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<serde_json::Value>,
+    /// Why Romora can't install it, when the source lists something it can't use (built from
+    /// source on the player's computer, a setup program, a GitLab project, …).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unsupported: Option<String>,
+    /// Steps the player does by hand after installing, from the source.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manual_steps: Vec<String>,
     #[serde(default)]
     pub saves: Vec<SaveLocation>,
     /// The consoles it plays have no in-game saves, so there is nothing to sync.
@@ -303,7 +443,7 @@ pub struct Manifest {
     /// folder), shown to the player, e.g. "it keeps saves as folders per game.".
     #[serde(default)]
     pub saves_note: Option<String>,
-    /// Ports: the games this is a port of.
+    /// Ports: the games this is a port of. More than one for a pack.
     #[serde(default)]
     pub games: Vec<GameRef>,
     /// Emulators: RomM platform slugs this emulator runs.
@@ -315,124 +455,191 @@ pub struct Manifest {
     /// BIOS and firmware files needed per console.
     #[serde(default)]
     pub bios: Vec<Bios>,
-    /// Oldest Romora version that reads this entry correctly, e.g. `0.2.0`, for an entry that
-    /// uses a field older apps would silently ignore. Older apps hide it after a catalog update.
-    #[serde(default)]
-    pub min_app: Option<String>,
+    /// When the source last saw a new release, Unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated: Option<i64>,
+    /// How many players use it, by the source's own count, for ranking.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub popularity: Option<u64>,
+    /// The source's own rating, when it has one: players' reviews, not Romora's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating: Option<Rating>,
 }
 
 impl Manifest {
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let m: Manifest = toml::from_str(text).map_err(|e| e.to_string())?;
+    /// An entry as an Addon script returned it, checked. Its id becomes `source_id`, and the
+    /// project id is made from its repository.
+    pub fn from_addon(value: serde_json::Value, addon: &str) -> Result<Self, String> {
+        let mut m: Manifest = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        m.source_id = std::mem::take(&mut m.id);
+        m.addon = addon.to_string();
+        m.sources.clear();
+        m.id = id_for(&m.source);
+        // Sources name consoles their own way (`gc`, `x360`); Romora uses RomM's slugs.
+        let slug = |p: &mut String| {
+            if let Some(c) = crate::platforms::canonical(p) {
+                *p = c.to_string();
+            }
+        };
+        m.games.iter_mut().for_each(|g| slug(&mut g.platform));
+        m.systems.iter_mut().for_each(slug);
         m.validate()?;
         Ok(m)
     }
 
     fn validate(&self) -> Result<(), String> {
-        let id_ok = !self.id.is_empty()
-            && self
-                .id
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-        if !id_ok || self.id == "bios" {
-            return Err(format!("invalid id `{}`: use lowercase letters, digits and `-`", self.id));
+        let who = if self.source_id.is_empty() { &self.id } else { &self.source_id };
+        if self.source_id.is_empty() || self.source_id.len() > 200 {
+            return Err(format!("{who}: every entry needs an id"));
         }
-        crate::autosetup::validate(self).map_err(|e| format!("{}: {e}", self.id))?;
-        if !self.source.github.contains('/') {
-            return Err(format!("{}: source.github must be `owner/repo`", self.id));
+        if !id_ok(&self.id) || self.id == "bios" {
+            return Err(format!("{who}: no usable repository for its id"));
+        }
+        if self.name.trim().is_empty() {
+            return Err(format!("{who}: name is empty"));
+        }
+        crate::autosetup::validate(self).map_err(|e| format!("{who}: {e}"))?;
+        let parts: Vec<&str> = self.source.repo.split('/').collect();
+        if parts.len() < 2 || parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
+            return Err(format!("{who}: source.repo must be `owner/repo`"));
         }
         if let Some(host) = &self.source.forge {
             if !forge_host_ok(host) {
-                return Err(format!("{}: source.forge must be a host name such as `git.example.org`", self.id));
-            }
-            if self.art.is_some() {
-                return Err(format!("{}: `art` is only read from GitHub repositories", self.id));
+                return Err(format!("{who}: source.forge must be a host name such as `git.example.org`"));
             }
         }
-        if let Some(v) = &self.min_app {
-            semver::Version::parse(v).map_err(|e| format!("{}: min_app `{v}` is not a version: {e}", self.id))?;
-        }
-        if let Some(art) = &self.art {
-            art_path_ok(art).map_err(|e| format!("{}: art {e}", self.id))?;
+        for url in self.art.urls().chain(self.games.iter().filter_map(|g| g.cover.as_ref())) {
+            if !url.starts_with("https://") {
+                return Err(format!("{who}: pictures must be https addresses"));
+            }
         }
         for b in &self.builds {
             if !known_platform(&b.platform) {
-                return Err(format!("{}: unknown platform `{}`", self.id, b.platform));
+                return Err(format!("{who}: unknown platform `{}`", b.platform));
             }
-            // `[builds.android]` belongs to the `[[builds]]` table right above it, so it is easy to
-            // attach to the wrong build by putting it after another one.
+            if b.repo.as_ref().is_some_and(|r| r.split('/').count() != 2 || r.split('/').any(|p| p.is_empty() || p == "..")) {
+                return Err(format!("{who}: repo for {} must be `owner/repo`", b.platform));
+            }
             if b.android.is_some() && b.platform != "android" {
-                return Err(format!("{}: [builds.android] belongs right below the android build, not {}", self.id, b.platform));
+                return Err(format!("{who}: android launch belongs to the android build, not {}", b.platform));
             }
-            match &b.url {
-                Some(url) if !url.starts_with("https://") => {
-                    return Err(format!("{}: url for {} must start with https://", self.id, b.platform));
+            match (&b.url, &b.glob) {
+                (Some(url), _) if !url.starts_with("https://") => {
+                    return Err(format!("{who}: url for {} must start with https://", b.platform));
                 }
-                Some(_) if !b.asset.is_empty() => {
-                    return Err(format!("{}: give either asset or url for {}, not both", self.id, b.platform));
+                (Some(_), _) if !b.asset.is_empty() || b.glob.is_some() => {
+                    return Err(format!("{who}: give one of asset, glob or url for {}", b.platform));
                 }
-                Some(_) => {}
-                None => {
+                (Some(_), _) => {}
+                (None, Some(_)) if !b.asset.is_empty() => {
+                    return Err(format!("{who}: give one of asset, glob or url for {}", b.platform));
+                }
+                (None, Some(_)) => {}
+                (None, None) => {
                     regex_lite::Regex::new(&b.asset)
-                        .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
+                        .map_err(|e| format!("{who}: asset pattern for {} is not valid: {e}", b.platform))?;
                 }
             }
             if let Some(a) = &b.android {
                 if let Some(c) = &a.config {
                     if !c.file.starts_with("{shared}/") || c.file.contains("..") {
-                        return Err(format!("{}: [builds.android.config] file must be inside {{shared}}/", self.id));
+                        return Err(format!("{who}: android config file must be inside {{shared}}/"));
                     }
                 }
             }
         }
+        for (name, sha) in &self.pins {
+            if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(format!("{who}: pin for {name} is not a SHA-256"));
+            }
+        }
         match self.kind {
-            Kind::Port if self.games.is_empty() => {
-                Err(format!("{}: a port must list at least one [[games]] entry", self.id))
-            }
-            Kind::Emulator if self.systems.is_empty() => {
-                Err(format!("{}: an emulator must list its systems", self.id))
-            }
-            Kind::Emulator if self.method.is_some() => {
-                Err(format!("{}: `method` is only for ports", self.id))
-            }
+            Kind::Port if self.games.is_empty() => Err(format!("{who}: a port must list at least one game")),
+            Kind::Emulator if self.systems.is_empty() => Err(format!("{who}: an emulator must list its systems")),
+            Kind::Emulator if self.method.is_some() => Err(format!("{who}: `method` is only for ports")),
             _ => Ok(()),
         }
-    }
-
-    /// Where to fetch `art` from: the file in the port's repository, on its default branch.
-    pub fn art_url(&self) -> Option<reqwest::Url> {
-        if self.source.forge.is_some() {
-            return None;
-        }
-        let art = self.art.as_deref().filter(|a| art_path_ok(a).is_ok())?;
-        let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/").ok()?;
-        {
-            let mut path = url.path_segments_mut().ok()?;
-            path.pop_if_empty();
-            path.extend(self.source.github.split('/'));
-            path.push("HEAD");
-            path.extend(art.split('/'));
-        }
-        Some(url)
     }
 
     /// The build for a platform id such as `windows-x86_64` or `android`.
     ///
     /// A Mac also takes a build listed for plain `macos` (universal, or one Rosetta runs).
-    /// Whether an app of this version reads the entry correctly (see `min_app`).
-    pub fn readable_by(&self, app: &semver::Version) -> bool {
-        self.min_app.as_deref().and_then(|v| semver::Version::parse(v).ok()).is_none_or(|min| *app >= min)
-    }
-
     pub fn build_for(&self, platform: &str) -> Option<&Build> {
         platform_ids(platform).find_map(|p| self.builds.iter().find(|b| b.platform == p))
     }
+
+    /// The repository that publishes `platform`'s builds: the build's own, else the project's.
+    pub fn repo_for(&self, platform: &str) -> &str {
+        self.build_for(platform).and_then(|b| b.repo.as_deref()).unwrap_or(&self.source.repo)
+    }
+
+    /// What Romora can do with this entry on `platform`. Never more than the entry gives:
+    /// an install needs a build here, a direct launch a start program or launch arguments,
+    /// configuring a profile or setup, saves a known save location.
+    pub fn support(&self, platform: &str) -> Support {
+        let mut notes = Vec::new();
+        let build = self.build_for(platform);
+        let install = match (&self.unsupported, build) {
+            (Some(why), _) => {
+                notes.push(why.clone());
+                false
+            }
+            (None, None) => {
+                notes.push("No build for this device.".into());
+                false
+            }
+            (None, Some(_)) if self.source.gitlab && !self.lists_own_releases() => {
+                notes.push("It is on GitLab, whose releases Romora doesn't read yet.".into());
+                false
+            }
+            (None, Some(_)) => true,
+        };
+        let profile_start = self.profile.as_ref().is_some_and(|p| p.get("start").is_some());
+        let launch = match (self.kind, build) {
+            (_, None) => Launch::No,
+            (Kind::Emulator, Some(_)) => Launch::Direct,
+            (Kind::Port, Some(b)) if profile_start || b.args.as_ref().is_some_and(|a| a.iter().any(|x| x.contains("{rom}"))) || b.android.is_some() => Launch::Direct,
+            (Kind::Port, Some(_)) => Launch::Program,
+        };
+        if launch == Launch::Program && install {
+            notes.push("Play opens the program; pick your game in its own menu.".into());
+        }
+        if !self.manual_steps.is_empty() {
+            notes.push("Needs steps by hand after installing.".into());
+        }
+        let configure = self.setup.is_some() || !self.bios.is_empty() || self.profile.as_ref().is_some_and(|p| p.get("inputs").is_some() || p.get("game").is_some() || p.get("settings").is_some());
+        let saves = self.no_saves
+            || crate::save_support::of(self, platform).synced()
+            || self.profile.as_ref().is_some_and(|p| p.get("saves").is_some());
+        Support { install, launch, configure, saves, notes }
+    }
+
+    /// Whether its Addon lists releases itself (set by the Addon host).
+    fn lists_own_releases(&self) -> bool {
+        crate::addons::lists_releases(&self.addon)
+    }
 }
 
-/// Picture types an `art` path may name.
-pub const ART_TYPES: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
+/// Romora's id for a project: `owner--repo` on GitHub, `host--owner--repo` elsewhere, lower
+/// case, other characters as `-`. GitHub owners can't hold `--`, so ids don't collide.
+pub fn id_for(source: &Source) -> String {
+    let clean = |s: &str| -> String {
+        s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '_' { c.to_ascii_lowercase() } else { '-' }).collect()
+    };
+    let path = source.repo.trim_matches('/').trim_end_matches(".git").split('/').map(clean).collect::<Vec<_>>().join("--");
+    match source.host() {
+        "github.com" => path,
+        host => format!("{}--{path}", clean(host)),
+    }
+}
 
-/// An `art` path: relative, inside the repository, and a picture.
+fn id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 200
+        && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-._".contains(c))
+        && !id.starts_with(['.', '-'])
+}
+
 /// A bare host name: letters, digits, `-` and dots, with at least one dot.
 fn forge_host_ok(host: &str) -> bool {
     host.contains('.')
@@ -441,61 +648,30 @@ fn forge_host_ok(host: &str) -> bool {
         && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
 }
 
-fn art_path_ok(art: &str) -> Result<(), String> {
-    let ext = art.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    let inside = !art.is_empty()
-        && !art.starts_with('/')
-        && art.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
-        && art.chars().all(|c| c.is_ascii_alphanumeric() || "._-/@ ".contains(c));
-    if !inside {
-        return Err(format!("`{art}` must be a plain path inside the repository"));
-    }
-    if !ART_TYPES.contains(&ext.as_str()) {
-        return Err(format!("`{art}` must be one of {}", ART_TYPES.join(", ")));
-    }
-    Ok(())
+/// Every entry the enabled Addons list, merged by project.
+pub fn all() -> std::sync::Arc<Vec<Manifest>> {
+    crate::addons::entries()
 }
 
-/// Every file in catalog/, listed by build.rs.
-const BUNDLED_FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/catalog_files.rs"));
-
-/// Manifests shipped inside the app: the catalog until a newer one is downloaded (`live`).
-/// Parsed once. A bad entry is logged and left out rather than crashing the app; the
-/// `every_bundled_file_parses` test keeps one from shipping.
-pub fn bundled() -> Vec<Manifest> {
-    static PARSED: std::sync::OnceLock<Vec<Manifest>> = std::sync::OnceLock::new();
-    PARSED
-        .get_or_init(|| {
-            BUNDLED_FILES
-                .iter()
-                .filter_map(|t| Manifest::parse(t).map_err(|e| log::error!("Skipping a bad catalog entry: {e}")).ok())
-                .collect()
+/// The entry with project id `id`, also under an id it had before its repository was renamed.
+pub fn find(id: &str) -> Option<Manifest> {
+    let all = all();
+    all.iter()
+        .find(|m| m.id == id)
+        .or_else(|| {
+            all.iter().find(|m| {
+                m.source.renamed_from.iter().any(|old| id_for(&Source { repo: old.clone(), ..m.source.clone() }) == id)
+            })
         })
-        .clone()
+        .cloned()
 }
 
-/// The downloaded catalog in use, once one is (see `live`).
-static CURRENT: std::sync::RwLock<Option<std::sync::Arc<Vec<Manifest>>>> = std::sync::RwLock::new(None);
-
-/// Every catalog entry the app knows: the latest downloaded catalog, else the bundled one.
-pub fn all() -> Vec<Manifest> {
-    match &*CURRENT.read().unwrap() {
-        Some(current) => current.as_ref().clone(),
-        None => bundled(),
-    }
-}
-
-/// Puts a verified, downloaded catalog in place of the current one.
-fn replace(manifests: Vec<Manifest>) {
-    *CURRENT.write().unwrap() = Some(std::sync::Arc::new(manifests));
-}
-
-/// Platform id of the running build, as used in `[[builds]]`.
+/// Platform id of the running build, as used in builds.
 pub fn current_platform() -> &'static str {
     crate::platform::current().catalog_id
 }
 
-/// The ids a device's platform answers to in the catalog, most specific first: a Mac takes
+/// The ids a device's platform answers to, most specific first: a Mac takes
 /// `macos-aarch64` (or `macos-x86_64`) builds, then `macos` ones, which are universal.
 pub fn platform_ids(platform: &str) -> impl Iterator<Item = &str> {
     let family = platform.strip_prefix("macos-").map(|_| "macos");
@@ -507,7 +683,7 @@ fn lookup<'a, V>(table: &'a BTreeMap<String, V>, platform: &str) -> Option<&'a V
     platform_ids(platform).find_map(|p| table.get(p))
 }
 
-/// Whether `id` is a platform id manifests may use.
+/// Whether `id` is a platform id entries may use.
 pub fn known_platform(id: &str) -> bool {
     const KNOWN: &[&str] = &[
         "windows-x86_64", "linux-x86_64", "linux-aarch64", "android", "macos", "macos-aarch64", "macos-x86_64",
@@ -516,162 +692,98 @@ pub fn known_platform(id: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+    use serde_json::json;
+
+    /// An entry as a test Addon would return it.
+    pub fn entry(v: serde_json::Value) -> Manifest {
+        Manifest::from_addon(v, "test").unwrap()
+    }
+
+    /// An entry written in TOML, as the older catalog files were (`[source] github = …`).
+    pub fn toml_entry(text: &str) -> Manifest {
+        let v: toml::Value = toml::from_str(text).unwrap();
+        let mut j = serde_json::to_value(v).unwrap();
+        if let Some(repo) = j["source"].as_object_mut().and_then(|s| s.remove("github")) {
+            j["source"]["repo"] = repo;
+        }
+        entry(j)
+    }
+
+    /// Every entry of the built-in Romora profiles Addon.
+    pub fn profiles() -> Vec<Manifest> {
+        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "romora-profiles").unwrap();
+        let (entries, report) = crate::addons::read_catalog(&pkg, Default::default()).unwrap();
+        assert_eq!(report.skipped, 0, "{:?}", report.problems);
+        entries
+    }
+
+    /// An entry of the built-in Romora profiles Addon, by its id there (`duckstation`).
+    pub fn profile(id: &str) -> Manifest {
+        profiles().into_iter().find(|m| m.source_id == id).unwrap_or_else(|| panic!("no profile {id}"))
+    }
+
+    fn emu() -> serde_json::Value {
+        json!({ "id": "x", "name": "X", "kind": "emulator", "systems": ["psx"], "source": { "repo": "A/b" } })
+    }
+
+    #[test]
+    fn ids_come_from_the_repository() {
+        let m = entry(emu());
+        assert_eq!((m.id.as_str(), m.source_id.as_str(), m.addon.as_str()), ("a--b", "x", "test"));
+        assert_eq!(m.source.key(), "github.com/a/b");
+        let forge = Source { repo: "eden-emu/eden".into(), forge: Some("git.eden-emu.dev".into()), ..Default::default() };
+        assert_eq!(id_for(&forge), "git.eden-emu.dev--eden-emu--eden");
+        let lab = Source { repo: "g/sub/p".into(), gitlab: true, ..Default::default() };
+        assert_eq!(lab.key(), "gitlab.com/g/sub/p");
+    }
 
     #[test]
     fn macs_fall_back_to_universal_builds() {
-        let text = r#"
-            id = "x"
-            name = "X"
-            kind = "emulator"
-            systems = ["psx"]
-            [source]
-            github = "a/b"
-            [[builds]]
-            platform = "macos"
-            asset = 'universal'
-            [[builds]]
-            platform = "macos-x86_64"
-            asset = 'intel'
-        "#;
-        let m = Manifest::parse(text).unwrap();
+        let mut v = emu();
+        v["builds"] = json!([{ "platform": "macos", "asset": "universal" }, { "platform": "macos-x86_64", "glob": "*intel*" }]);
+        let m = entry(v);
         assert_eq!(m.build_for("macos-aarch64").unwrap().asset, "universal");
-        assert_eq!(m.build_for("macos-x86_64").unwrap().asset, "intel");
+        assert_eq!(m.build_for("macos-x86_64").unwrap().glob.as_deref(), Some("*intel*"));
         assert!(m.build_for("linux-x86_64").is_none());
-        assert_eq!(platform_ids("linux-x86_64").collect::<Vec<_>>(), ["linux-x86_64"]);
     }
 
     #[test]
-    fn rejects_unknown_platform() {
-        let text = r#"
-            id = "x"
-            name = "X"
-            kind = "emulator"
-            systems = ["psx"]
-            [source]
-            github = "a/b"
-            [[builds]]
-            platform = "mac"
-            asset = 'x'
-        "#;
-        assert!(Manifest::parse(text).is_err());
-    }
-
-    #[test]
-    fn android_launch_sits_below_the_android_build() {
-        let misplaced = r#"
-            id = "x"
-            name = "X"
-            kind = "emulator"
-            systems = ["gba"]
-            [source]
-            github = "a/b"
-            [[builds]]
-            platform = "android"
-            asset = 'x'
-            [[builds]]
-            platform = "macos"
-            asset = 'y'
-            [builds.android]
-            package = "a.b"
-        "#;
-        let e = Manifest::parse(misplaced).unwrap_err();
-        assert!(e.contains("[builds.android]"), "{e}");
-        let placed = misplaced.replace("[[builds]]\n            platform = \"macos\"\n            asset = 'y'\n", "") + "\n[[builds]]\nplatform = \"macos\"\nasset = 'y'\n";
-        let m = Manifest::parse(&placed).unwrap();
-        assert_eq!(m.build_for("android").unwrap().android.as_ref().unwrap().package, "a.b");
-        assert!(m.build_for("macos").unwrap().android.is_none());
-    }
-
-    #[test]
-    fn every_bundled_file_parses() {
-        for text in BUNDLED_FILES {
-            if let Err(e) = Manifest::parse(text) {
-                panic!("{e}\n{}", text.lines().take(3).collect::<Vec<_>>().join("\n"));
-            }
+    fn refuses_bad_entries() {
+        for (k, bad) in [
+            ("builds", json!([{ "platform": "mac", "asset": "x" }])),
+            ("builds", json!([{ "platform": "linux-x86_64", "asset": "x", "glob": "y" }])),
+            ("builds", json!([{ "platform": "macos", "asset": "x", "android": { "package": "a.b" } }])),
+            ("source", json!({ "repo": "nope" })),
+            ("source", json!({ "repo": "../x" })),
+            ("art", json!({ "icon": "http://x/a.png" })),
+            ("pins", json!({ "a.zip": "abc" })),
+            ("name", json!(" ")),
+        ] {
+            let mut v = emu();
+            v[k] = bad.clone();
+            assert!(Manifest::from_addon(v, "t").is_err(), "{k}: {bad}");
         }
+        let port = json!({ "id": "p", "name": "P", "kind": "port", "source": { "repo": "a/b" } });
+        assert!(Manifest::from_addon(port, "t").is_err(), "a port needs games");
     }
 
     #[test]
-    fn bundled_catalog_parses() {
-        let all = bundled();
-        assert!(all.iter().any(|m| m.kind == Kind::Port));
-        assert!(all.iter().filter(|m| m.kind == Kind::Port).all(|m| m.method.is_some()), "every port says its method");
-        assert!(all.iter().any(|m| m.kind == Kind::Emulator));
-    }
-
-    #[test]
-    fn old_recomp_kind_reads_as_port() {
-        let text = r#"
-            id = "x"
-            name = "X"
-            kind = "recomp"
-            method = "decomp"
-            requires = "Your own US ROM"
-            [source]
-            github = "a/b"
-            [[games]]
-            platform = "n64"
-            title = "X"
-        "#;
-        let m = Manifest::parse(text).unwrap();
-        assert_eq!(m.kind, Kind::Port);
-        assert_eq!(m.method, Some(Method::Decomp));
-    }
-
-    #[test]
-    fn aliases_are_optional_and_read_when_given() {
-        let all = bundled();
-        let soh = all.iter().find(|m| m.id == "shipwright").expect("shipwright in catalog");
-        assert!(soh.aliases.iter().any(|a| a == "SoH"));
-        let text = r#"
-            id = "x"
-            name = "X"
-            kind = "emulator"
-            systems = ["nes"]
-            [source]
-            github = "a/b"
-        "#;
-        assert!(Manifest::parse(text).unwrap().aliases.is_empty());
-    }
-
-    #[test]
-    fn art_is_a_picture_inside_the_port_repo() {
-        let with = |art: &str| {
-            Manifest::parse(&format!(
-                "id = \"x\"\nname = \"X\"\nkind = \"emulator\"\nsystems = [\"nes\"]\nart = \"{art}\"\n[source]\ngithub = \"a/b\"\n"
-            ))
-        };
-        let ok = with("icons/512 px.png").unwrap();
-        assert_eq!(ok.art_url().unwrap().as_str(), "https://raw.githubusercontent.com/a/b/HEAD/icons/512%20px.png");
-        for bad in ["../secret.png", "/abs.png", "https://evil.example/x.png", "icons/app.exe", "a//b.png", "icons/x?.png"] {
-            assert!(with(bad).is_err(), "{bad} should be refused");
-        }
-    }
-
-    #[test]
-    fn rejects_port_without_games() {
-        let text = r#"
-            id = "x"
-            name = "X"
-            kind = "recomp"
-            [source]
-            github = "a/b"
-        "#;
-        assert!(Manifest::parse(text).is_err());
-    }
-
-    #[test]
-    fn rejects_bad_id() {
-        let text = r#"
-            id = "Bad Id"
-            name = "X"
-            kind = "emulator"
-            systems = ["psx"]
-            [source]
-            github = "a/b"
-        "#;
-        assert!(Manifest::parse(text).is_err());
+    fn support_never_claims_more_than_the_entry_gives() {
+        let mut v = json!({ "id": "p", "name": "P", "kind": "port", "source": { "repo": "a/b" },
+            "games": [{ "platform": "n64", "title": "G" }],
+            "builds": [{ "platform": "windows-x86_64", "glob": "*.zip" }] });
+        let s = entry(v.clone()).support("windows-x86_64");
+        assert!(s.install && !s.configure && !s.saves);
+        assert_eq!(s.launch, Launch::Program);
+        assert!(!entry(v.clone()).support("linux-x86_64").install);
+        v["profile"] = json!({ "format": 1, "start": { "program": ["g.exe"], "args": ["{game}"] }, "game": { "label": "ROM" } });
+        let s = entry(v.clone()).support("windows-x86_64");
+        assert_eq!(s.launch, Launch::Direct);
+        assert!(s.configure);
+        v["unsupported"] = json!("Builds from source on your computer.");
+        let s = entry(v).support("windows-x86_64");
+        assert!(!s.install && s.notes[0].contains("source"));
     }
 }

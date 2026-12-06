@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::downloads::Digest;
-use crate::github::Download;
+use crate::addons::releases::Download;
 use crate::published::Published;
 
 const URL: &str = "https://raw.githubusercontent.com/ensapra/romora/virustotal/virustotal.json";
@@ -168,6 +168,7 @@ mod tests {
     fn download(digest: Option<&str>) -> Download {
         Download {
             version: "v1".into(),
+            channel: crate::addons::releases::Channel::Stable,
             file: "app.zip".into(),
             url: "https://github.com/o/r/releases/download/v1/app.zip".into(),
             size: 5,

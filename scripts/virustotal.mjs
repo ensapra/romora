@@ -1,4 +1,5 @@
-// Looks up every catalog build's current release file on VirusTotal and writes virustotal.json,
+// Looks up the current release file of every build in Romora's own Addon (Romora profiles) on
+// VirusTotal and writes virustotal.json,
 // which the app downloads to show a result in the Store and to refuse flagged files.
 // See docs/virustotal.md.
 //
@@ -16,9 +17,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { parse } from "smol-toml";
 import { buildAsset, release } from "./lib/github-releases.mjs";
-import { EMULATORS, PORTS, manifests } from "./lib/catalog.mjs";
+
+/** Entries of the Addon whose builds are scanned here. Quiver and RecompLauncher check their
+ * own files and give their SHA-256, which the app verifies downloads against. */
+const ENTRIES = join("addons", "romora-profiles", "entries.json");
 
 const RECHECK_DAYS = 7;
 /** Stays under the free key's 500 a day, with room for a manual run. */
@@ -123,12 +126,15 @@ async function fetchFile(url) {
   return { path, sha256: hash.digest("hex") };
 }
 
+/** A file-name glob as the app reads it: `*` and `?`, anchored. */
+const globRegex = (glob) => new RegExp("^" + glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".") + "$", "i");
+
 function catalogAssets() {
   const out = [];
-  for (const dir of [PORTS, EMULATORS]) {
-    for (const path of manifests(dir)) {
-      const m = parse(readFileSync(path, "utf8"));
-      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, forge: b.github ? undefined : m.source.forge, prerelease: !!m.source.prerelease, build: b });
+  for (const m of JSON.parse(readFileSync(ENTRIES, "utf8"))) {
+    for (const b of m.builds ?? []) {
+      const build = b.glob ? { ...b, asset: globRegex(b.glob).source } : b;
+      out.push({ id: m.id, platform: b.platform, repo: b.repo ?? m.source.repo, forge: b.repo ? undefined : m.source.forge, prerelease: false, build });
     }
   }
   return out;

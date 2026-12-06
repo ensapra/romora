@@ -235,6 +235,17 @@ pub fn set_window_mode(lib: State<'_, Library>, mode: crate::settings::WindowMod
     lib.update_config(|c| c.settings.window_mode = mode)
 }
 
+/// Whether stable installs are offered prereleases as updates.
+#[tauri::command]
+pub fn prereleases(lib: State<'_, Library>) -> bool {
+    lib.settings().prereleases
+}
+
+#[tauri::command]
+pub fn set_prereleases(lib: State<'_, Library>, on: bool) -> Result<(), String> {
+    lib.update_config(|c| c.settings.prereleases = on)
+}
+
 
 // ---------- Sources ----------
 

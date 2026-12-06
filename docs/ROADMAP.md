@@ -13,7 +13,7 @@ Asked for, not started yet.
 - [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
 - [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
 - [x] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source (new ports, updates and quality tiers)
-- [x] Load the catalog remotely, so new and updated ports and emulators reach players without an app update: CI signs the checked catalog and publishes it to the `catalog-data` branch; the app fetches it on launch, verifies and caches it, and falls back to the built-in copy. Settings > Store: update now + automatic toggle ([docs/catalog-updates.md](catalog-updates.md))
+- [x] ~~Load the catalog remotely~~ (replaced by Addons), so new and updated ports and emulators reach players without an app update: CI signs the checked catalog and publishes it to the `catalog-data` branch; the app fetches it on launch, verifies and caches it, and falls back to the built-in copy. Settings > Store: update now + automatic toggle
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source (several RomM servers and folders at once is done; WebDAV, Google Drive and user-defined are not)
 - [ ] Android handhelds: the on-screen keyboard covers the text field being typed in (seen on the Welcome screen). Scroll the focused field above the keyboard, or resize the page for it
 - [ ] Android layout: keep the top bars stuck to the top, and hide the system notification bar while Romora is open (immersive mode)
@@ -44,7 +44,7 @@ Decisions and account steps only Pau can do.
 - [x] Add "UI tests" back as a required check in the branch ruleset
 - [x] Allow auto-merge in the repository settings
 - [ ] GitHub App: Issues read and write, for in-app bug reports
-- [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable, Discussions on with a Scores category ([scores.md](scores.md))
+- [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable (for favourites and settings sync)
 - [x] Library by console: sticky console bar, a chip glides to its section, the bar follows the scroll
 - [x] Library console folders (games, ports, emulators) and a "Group by" setting: console, none, state, A–Z, last played
 
@@ -103,7 +103,8 @@ Planned, not started.
 - [x] Global search from any tab, with a controller keyboard
 - [x] Download queue: resumable, multi-step, pause, cancel, retry, SHA-256 checked
 - [x] Controller-first navigation, button layouts and glyphs, several controllers
-- [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases
+- [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases (replaced by Addons)
+- [x] Addons replace the catalog: Quiver, RecompLauncher, Retro Launcher and Romora profiles; merged by repository with source choice; Settings › Addons (enable, order, refresh, update, roll back, remove, add by address, directory); side-by-side versions and release channels; ratings from the sources instead of votes ([docs/addons.md](addons.md))
 - [x] Port discovery pull request (runs when RecompHaven's feeds change, weekly at the latest)
 - [x] Switch and Switch 2 ports from Awesome Switch Recomp in port discovery
 - [x] Switch and Switch 2 emulators (Eden, Eglantine, Lichii), Forgejo releases as a source

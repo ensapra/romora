@@ -8,7 +8,7 @@
 // content:// link through the FileProvider that Tauri's template declares. The template
 // only shares external storage and the cache; this lets it share any file Romora can read.
 // Nothing is shared until Romora grants a link for one file to the app starting the game.
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const res = join("src-tauri", "gen", "android", "app", "src", "main", "res");
@@ -35,12 +35,12 @@ writeFileSync(
 );
 console.log("Android FileProvider paths written.");
 
-// Romora installs its own updates and the catalog's emulators on Android: it downloads the APK
+// Romora installs its own updates and the emulators its Addons list on Android: it downloads the APK
 // and opens Android's install screen (the player still confirms each install), and Remove opens
 // Android's uninstall screen. Android 11+ only lets Romora see whether an app is installed when
 // it may see that app. Romora reads each emulator's app id from the APK it downloads, which can
-// differ from the catalog's, so it asks to see all apps (QUERY_ALL_PACKAGES; Romora is not on
-// Google Play, whose policy limits it). Every catalog package is also listed under <queries>.
+// differ from the Addon's, so it asks to see all apps (QUERY_ALL_PACKAGES; Romora is not on
+// Google Play, whose policy limits it). Every Romora profiles package is also listed under <queries>.
 const manifest = join("src-tauri", "gen", "android", "app", "src", "main", "AndroidManifest.xml");
 let manifestText = readFileSync(manifest, "utf8");
 const beforeApplication = (line) => {
@@ -59,21 +59,21 @@ for (const [permission, maxSdk] of [["MANAGE_EXTERNAL_STORAGE"], ["WRITE_EXTERNA
     beforeApplication(`<uses-permission android:name="android.permission.${permission}"${limit} />`);
   }
 }
-const packages = catalogPackages(join("catalog"));
+const packages = profilePackages(join("addons", "romora-profiles", "entries.json"));
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);
 }
 writeFileSync(manifest, manifestText);
-console.log(`Android install permissions and ${packages.length} catalog app queries added.`);
+console.log(`Android install permissions and ${packages.length} app queries added.`);
 
-/** Every `package = "..."` of an Android build in the catalog, sorted and without repeats. */
-function catalogPackages(dir) {
+/** Every Android build's package in the Romora profiles Addon, sorted and without repeats.
+ * Apps other Addons list are covered by QUERY_ALL_PACKAGES. */
+function profilePackages(file) {
   const found = new Set();
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) catalogPackages(path).forEach((p) => found.add(p));
-    else if (entry.name.endsWith(".toml")) {
-      for (const m of readFileSync(path, "utf8").matchAll(/^package\s*=\s*"([A-Za-z0-9_.]+)"/gm)) found.add(m[1]);
+  for (const entry of JSON.parse(readFileSync(file, "utf8"))) {
+    for (const build of entry.builds ?? []) {
+      const p = build.android?.package;
+      if (typeof p === "string" && /^[A-Za-z0-9_.]+$/.test(p)) found.add(p);
     }
   }
   return [...found].sort();

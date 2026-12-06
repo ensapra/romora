@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 fn main() {
-    bundle_catalog();
+    bundle_addons();
     install_android_plugins();
     tauri_build::build()
 }
@@ -41,31 +41,38 @@ fn find_main_activity_dir(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Lists every `catalog/**/*.toml` so the app ships the whole catalog without a hand-kept list.
-fn bundle_catalog() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog");
+/// Embeds the default Addons (`addons/<id>/…` of the repository) so a fresh install has them
+/// offline. Each is installed once and then updates on its own (see `src/addons/`).
+fn bundle_addons() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../addons");
     println!("cargo:rerun-if-changed={}", root.display());
     let mut files = Vec::new();
-    for kind in ["ports", "emulators"] {
-        let dir = root.join(kind);
-        collect_catalog(&dir, &mut files);
+    let mut addons: Vec<_> = std::fs::read_dir(&root).expect("addons directory exists").flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && e.path().join("addon.json").is_file())
+        .collect();
+    addons.sort_by_key(|e| e.path());
+    for addon in addons {
+        collect_addon(&addon.path(), &addon.path(), &addon.file_name().to_string_lossy(), &mut files);
     }
-    let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("catalog_files.rs");
-    std::fs::write(out, format!("&[{}]", files.join(",\n"))).expect("write catalog list");
+    let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("addon_files.rs");
+    std::fs::write(out, format!("&[{}]", files.join(",\n"))).expect("write addon list");
 }
 
-fn collect_catalog(dir: &Path, files: &mut Vec<String>) {
+fn collect_addon(base: &Path, dir: &Path, id: &str, files: &mut Vec<String>) {
     println!("cargo:rerun-if-changed={}", dir.display());
-    let mut entries: Vec<_> = std::fs::read_dir(dir).expect("catalog directory exists")
-        .map(|e| e.expect("read catalog entry")).collect();
+    let mut entries: Vec<_> = std::fs::read_dir(dir).expect("read addon folder").flatten().collect();
     entries.sort_by_key(|e| e.path());
     for entry in entries {
         let path = entry.path();
-        let kind = entry.file_type().expect("catalog entry type");
-        if kind.is_dir() {
-            collect_catalog(&path, files);
-        } else if kind.is_file() && path.extension().is_some_and(|e| e == "toml") {
-            files.push(format!("include_str!({:?})", path.to_string_lossy()));
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        if path.is_dir() {
+            collect_addon(base, &path, id, files);
+        } else {
+            let rel = path.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/");
+            println!("cargo:rerun-if-changed={}", path.display());
+            files.push(format!("({:?}, include_bytes!({:?}) as &[u8])", format!("{id}/{rel}"), path.to_string_lossy()));
         }
     }
 }

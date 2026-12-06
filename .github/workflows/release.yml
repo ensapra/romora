@@ -35,7 +35,7 @@ permissions:
   contents: write
 
 # Optional override of the built-in GitHub App client id (for forks with their own app).
-# Settings > Secrets and variables > Actions > Variables. See docs/scores.md.
+# Settings > Secrets and variables > Actions > Variables. See docs/settings-sync.md.
 env:
   ROMORA_GITHUB_CLIENT_ID: ${{ vars.ROMORA_GITHUB_CLIENT_ID }}
   # How many published releases to keep; older ones and their tags are deleted after each release.

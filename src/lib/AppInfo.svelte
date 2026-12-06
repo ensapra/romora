@@ -2,8 +2,7 @@
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
   import { onMount } from "svelte";
-  import { api, openUrl, type Scan, type StoreItem } from "./api";
-  import { appVersions, installAppVersion, removeAppVersion, useAppVersion, type AppVersion } from "./appVersions";
+  import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "./api";
   import { consoleName } from "./consoles";
   import { focusFirst } from "./gamepad.svelte";
   import { howMade, kindLabel, portType } from "./ports";
@@ -18,6 +17,22 @@
   }: { item: StoreItem; canInstall?: boolean; onClose: () => void } = $props();
 
   const port = $derived(item.kind !== "emulator");
+  // Never more than its Addons give: an entry Romora can't install here says why.
+  const support = $derived(item.support);
+  const installable = $derived(canInstall && support?.install !== false);
+  let chosen = $state<string | null>(null);
+  const source = $derived(chosen ?? item.addon ?? item.sources?.[0]?.addon ?? "");
+  async function chooseSource(addon: string) {
+    const before = chosen;
+    chosen = addon;
+    try {
+      await api.setSourceChoice(item.id, addon);
+      await refresh();
+    } catch (e) {
+      chosen = before;
+      error = String(e);
+    }
+  }
   const app = $derived(lib.apps.find((a) => a.id === item.id));
   const progress = $derived(lib.progress[`app:${item.id}`]);
   const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
@@ -32,7 +47,7 @@
 
   async function refresh() {
     try {
-      versions = await appVersions(item.id);
+      versions = await api.appVersions(item.id);
     } catch (e) {
       error = String(e);
       versions = [];
@@ -75,9 +90,9 @@
     busy = v.version;
     error = "";
     try {
-      if (what === "install") await installAppVersion(item.id, v.version);
-      else if (what === "use") await useAppVersion(item.id, v.version);
-      else await removeAppVersion(item.id, v.version);
+      if (what === "install") await api.installAppVersion(item.id, v.version);
+      else if (what === "use") await api.useAppVersion(item.id, v.version);
+      else await api.removeAppVersion(item.id, v.version);
       await refresh();
     } catch (e) {
       error = String(e);
@@ -104,7 +119,7 @@
   const when = (secs: number | null) =>
     secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
   const mb = (n: number | null) => (n ? `${Math.max(1, Math.round(n / 1024 / 1024))} MB` : "");
-  const repo = $derived(item.source?.github ? `https://${item.source.forge ?? "github.com"}/${item.source.github}` : null);
+  const repo = $derived(item.source?.repo && !item.source.gitlab ? `https://${item.source.forge ?? "github.com"}/${item.source.repo}` : null);
 </script>
 
 <div class="scrim" onclick={onClose} role="presentation"></div>
@@ -120,7 +135,7 @@
       <button class="star" class:on={favourite} aria-label="Favourite" aria-pressed={favourite} title="Favourite: always ranked first for you" onclick={toggleFavourite}>{favourite ? "★" : "☆"}</button>
       {#if progress !== undefined}
         <span class="pct" role="status">{Math.round(progress * 100)}%</span>
-      {:else if !app && canInstall}
+      {:else if !app && installable}
         <button class="btn primary play-icon" class:danger={confirmAnyway} data-primary onclick={install} aria-label={confirmAnyway ? "Install anyway" : `Install ${item.name}`} title={confirmAnyway ? "Flagged by VirusTotal: click again to install anyway" : "Install"}>
           <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
         </button>
@@ -141,6 +156,18 @@
         <h3 class="section-title">About</h3>
         <p class="desc">{item.description ?? ""}{#if port}{" "}{howMade[portType(item)]}{/if}</p>
         {#if item.requires}<p class="muted small">You need: {item.requires}</p>{/if}
+        {#if support}
+          <ul class="support" aria-label="What Romora does with it">
+            <li class:no={!support.install}>{support.install ? "Installs and updates here" : "Can't be installed here"}</li>
+            <li class:no={support.launch === "no"}>{support.launch === "direct" ? "Play starts the game" : support.launch === "program" ? "Play opens the program; pick your game there" : "Romora can't start it"}</li>
+            <li class:no={!support.configure}>{support.configure ? "Set up for you" : "No setup from Romora"}</li>
+            <li class:no={!support.saves}>{support.saves ? "Saves sync with RomM" : "Saves don't sync"}</li>
+          </ul>
+          {#each support.notes as note (note)}<p class="muted small">{note}</p>{/each}
+        {/if}
+        {#if item.manual_steps?.length}
+          <details class="small"><summary>Steps by hand after installing</summary><ol>{#each item.manual_steps as step (step)}<li>{step}</li>{/each}</ol></details>
+        {/if}
         <div class="tags">
           {#if port}
             {#each item.games as g (g.title + g.platform)}<span class="tag">{g.title}</span>{/each}
@@ -171,7 +198,7 @@
                 {:else if v.installed}
                   <button class="btn mini-btn" disabled={busy === v.version} onclick={() => run(v, "use")}>Use</button>
                   <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "remove")} aria-label="Remove {v.version}">Remove</button>
-                {:else if canInstall}
+                {:else if installable}
                   <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "install")}>Install</button>
                 {/if}
               </li>
@@ -189,7 +216,18 @@
               {#if scan.link}<button class="linkish vt {scan.status}" onclick={() => openUrl(scan!.link!)}>{scanLine(scan)}</button>{:else}<span class="vt {scan.status}">{scanLine(scan)}</span>{/if}
             </div>
           {/if}
-          {#if repo}<div><span class="muted">Repository</span><button class="linkish" onclick={() => openUrl(repo!)}>{item.source?.github}</button></div>{/if}
+          {#if (item.sources?.length ?? 0) > 1}
+            <div>
+              <span class="muted">Install from</span>
+              <select class="field source" value={source} onchange={(e) => chooseSource((e.currentTarget as HTMLSelectElement).value)} aria-label="Install from">
+                {#each item.sources ?? [] as s (s.addon)}<option value={s.addon}>{s.addon_name}{s.support.install ? "" : " (can't install here)"}</option>{/each}
+              </select>
+            </div>
+          {:else if item.sources?.length}
+            <div><span class="muted">Listed by</span><span>{item.sources[0].addon_name}</span></div>
+          {/if}
+          {#if item.rating?.score}<div><span class="muted">Players' rating</span><span>★ {item.rating.score.toFixed(1)}{item.rating.count ? ` (${item.rating.count})` : ""}</span></div>{/if}
+          {#if repo}<div><span class="muted">Repository</span><button class="linkish" onclick={() => openUrl(repo!)}>{item.source?.repo}</button></div>{/if}
           {#if item.homepage}<div><span class="muted">Website</span><button class="linkish" onclick={() => openUrl(item.homepage!)}>{item.homepage.replace(/^https?:\/\//, "").replace(/\/$/, "")}</button></div>{/if}
         </div>
       </section>
@@ -298,6 +336,11 @@
     gap: 8px;
   }
   h3 { margin: 0; }
+  .support { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
+  .support li::before { content: "✓ "; color: var(--accent); }
+  .support li.no { color: var(--muted); }
+  .support li.no::before { content: "– "; color: var(--muted); }
+  select.source { max-width: 220px; }
   .art {
     position: relative;
     aspect-ratio: 16 / 9;

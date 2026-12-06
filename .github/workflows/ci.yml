@@ -37,7 +37,7 @@ jobs:
           filters: |
             rust:
               - 'src-tauri/**'
-              - 'catalog/**'
+              - 'addons/**'
               - 'tests/romm/**'
               - '.github/workflows/ci.yml'
             cargo:
@@ -81,6 +81,9 @@ jobs:
         if: runner.os == 'Linux'
       - run: npm test
         if: runner.os == 'Linux'
+      - name: Addon file hashes are current
+        if: runner.os == 'Linux'
+        run: node scripts/addon-files.mjs --check addons/*/
       - run: npm run build
       - name: Rust tests
         if: steps.run.outputs.rust == 'true'
@@ -147,7 +150,7 @@ jobs:
           filters: |
             android:
               - 'src-tauri/**'
-              - 'catalog/**'
+              - 'addons/**'
               - 'scripts/android-setup.mjs'
               - 'package.json'
               - 'package-lock.json'
@@ -217,7 +220,7 @@ jobs:
           filters: |
             macos:
               - 'src-tauri/**'
-              - 'catalog/**'
+              - 'addons/**'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'

@@ -1,0 +1,15 @@
+{"ports":[
+{"addedAt":1794861960512,"artwork":"https://raw.githubusercontent.com/thefixinhixon/SplosionManRecomp/5c605ca2bc221e833e8735f1bfd89b52cb35e3c8/packaging/appimage/io.github.thefixinhixon.SplosionManRecomp.png","basedOn":{"console":"x360"},"consoles":["x360"],"description":"Splosion Man Recomp is a native Linux and Windows port of the Xbox 360 game.","games":[{"id":"k97","slug":"splosion-man","title":"'Splosion Man"}],"lastReleaseAt":1794682030000,"launcher":{"filesToAdd":[],"preferredExecutables":{"linux":["SplosionMan-x86_64-*.AppImage"]}},"libraryArt":{"capsule":"https://cdn2.steamgriddb.com/grid/ac37107a0d1cfa757c863143b080dcb7.png","hero":"https://cdn2.steamgriddb.com/hero/5c1e4de49d8575440b98077731e7a25f.png"},"name":"'Splosion Man","projectName":"'Splosion Man Recomp","projectType":"port","recommended":2,"reviewCount":2,"slug":"splosion-man-splosion-man-recomp","supportedOS":["android","linux","windows"],"tags":["recomp","x360"]},
+{"basedOn":{"console":"n64"},"consoles":["n64"],"games":[],"name":"Majora's Mask","projectName":"Zelda 64: Recompiled","projectType":"port","recommended":9,"reviewCount":10,"slug":"zelda64recomp","supportedOS":["windows","linux","macos"]},
+{"basedOn":{"console":"ps2"},"consoles":["ps2"],"games":[],"name":"No status","projectType":"port","slug":"no-status","supportedOS":["windows"]}
+],
+"emulators":[
+{"consoles":["switch2","switch"],"description":"Anka is a Nintendo Switch 2 emulator for Windows.","games":[],"name":"Anka","projectName":"Anka","projectType":"emulator","recommended":1,"reviewCount":2,"slug":"nintento-switch-2-emulator-anka","supportedOS":["unknown","windows"]},
+{"consoles":["psx"],"name":"DuckStation","projectType":"emulator","recommended":0,"reviewCount":0,"slug":"duckstation","supportedOS":["windows","linux","macos"]}
+],
+"status":[
+{"provider":"github","repository":"thefixinhixon/SplosionManRecomp","slug":"splosion-man-splosion-man-recomp"},
+{"provider":"github","repository":"zelda64recomp/zelda64recomp","slug":"zelda64recomp"},
+{"provider":"github","repository":"EddizEge/Anka","slug":"nintento-switch-2-emulator-anka"},
+{"provider":"github","repository":"stenzek/duckstation","slug":"duckstation"}
+]}

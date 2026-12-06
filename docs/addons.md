@@ -1,0 +1,179 @@
+# Building an Addon
+
+Romora has no catalog of its own. Everything the Store lists comes from **Addons**: small
+packages that read a source (a launcher's public list, an API, a JSON file) and turn it into
+entries Romora understands. Installing, checking downloads, launching, setting up emulators and
+syncing saves stay in the app; an Addon only describes things.
+
+Romora ships four Addons, all on by default and all in [`addons/`](../addons):
+
+| Addon | Reads | Capabilities |
+| --- | --- | --- |
+| [Quiver](../addons/quiver) | Quiver's public API (`api.quiverlauncher.com/api/v1`) | catalog, releases |
+| [RecompLauncher](../addons/recomplauncher) | `recomplauncher.com/pc-catalog.json` | catalog, profiles |
+| [Retro Launcher](../addons/retro-launcher) | RetroPortingToolKit's Retro-Catalog (`catalog.zip`) | catalog |
+| [Romora profiles](../addons/romora-profiles) | its own `entries.json` | catalog, profiles |
+
+Players manage them in **Settings › Addons**: turn them on and off, order them, refresh,
+update, roll back, remove, browse the [directory](../addons/directory.json) and add one by address.
+
+## Layout
+
+```text
+addons/my-addon/
+  addon.json      the manifest
+  catalog.rhai    optional: turns fetched data into entries
+  releases.rhai   optional: turns a project's releases into downloads
+  entries.json    optional: entries written by hand
+```
+
+One folder per Addon. Adding or removing one needs no rebuild: built-in Addons are bundled at
+build time, the rest are installed into the app's data folder at runtime.
+
+## `addon.json`
+
+```json
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "my-addon",
+  "name": "My Addon",
+  "version": "1.0.0",
+  "description": "What it lists, in one sentence.",
+  "author": "You",
+  "homepage": "https://example.org",
+  "license": "MIT",
+  "requires": { "romora": ">=0.1.0" },
+  "capabilities": ["catalog"],
+  "hosts": ["example.org"],
+  "update": "https://raw.githubusercontent.com/you/my-addon/main/addon.json",
+  "files": { "catalog.rhai": "<sha256>" },
+  "catalog": {
+    "refresh_hours": 12,
+    "requests": [{ "id": "list", "urls": ["https://example.org/list.json"] }],
+    "script": "catalog.rhai"
+  }
+}
+```
+
+The full schema is [`addons/schema/addon.schema.json`](../addons/schema/addon.schema.json).
+
+| Field | Description |
+| --- | --- |
+| `api` | Addon interface version. This Romora reads `1`; an Addon for another interface is refused with a message, not loaded half-way |
+| `id` | Lowercase, dash-separated, unique |
+| `version` | Semver. Updates are only offered for a higher version |
+| `requires.romora` | Semver range of Romora versions it works with. Out of range: listed with the reason, not run |
+| `capabilities` | `catalog` (lists entries), `releases` (gives a project's downloads), `profiles` (carries setup, saves, BIOS or launch data for entries other Addons list) |
+| `hosts` | Every host the Addon's requests may reach. Anything else is refused. `https` only |
+| `update` | Where a newer `addon.json` is published. Optional |
+| `files` | SHA-256 of every other file in the folder. A file that doesn't match is refused, at install and at load. Generate with `node scripts/addon-files.mjs addons/my-addon/` |
+
+### `catalog`
+
+| Field | Description |
+| --- | --- |
+| `refresh_hours` | How often Romora fetches again (default 24). Players can refresh any time |
+| `requests` | What to fetch: `id`, `urls` (the first that answers wins, later ones are mirrors), `format` (`json`, default, or `zip`: a zip of JSON files read as a map of path to content) and `pages` for paged APIs: `param` (query parameter to send the cursor in), `next` (field holding the next cursor), `items` (field holding the page's items), `max` (page limit) |
+| `data` | A file of entries in the Addon folder, used as is |
+| `script` | A script whose `catalog(responses, ctx)` returns the entries |
+
+### `releases`
+
+For sources that know a project's downloads better than its GitHub releases (verified files,
+checksums, their own mirrors). Without it Romora reads the project's GitHub or forge releases.
+
+| Field | Description |
+| --- | --- |
+| `urls` | Where to fetch, with `{source_id}` for the entry's id in this Addon and `{repo}` for `owner/repo` |
+| `script` | Its `releases(response, entry, ctx)` returns the releases |
+| `profile` | Optional URL of a `recomplauncher.json`-style profile for the entry |
+
+## Scripts
+
+Scripts are [Rhai](https://rhai.rs), run in a sandbox. A script only turns data into data: it
+can't read files, reach the network, load modules or `eval`, and its operations, sizes and time
+(20 s) are capped. Romora does the fetching, from the hosts the manifest lists.
+
+`ctx` is `{ app_version, addon_version, api }`. Helpers:
+
+| Function | Returns |
+| --- | --- |
+| `github_repo(url)` | `owner/repo` from a github.com or raw.githubusercontent.com address, else `""` |
+| `glob_regex(glob)` | A file-name pattern as a regular expression |
+| `iso_date(ms)` | `YYYY-MM-DD` from Unix milliseconds |
+
+`catalog(responses, ctx)` gets a map of request id to its JSON (paged requests come as one
+array) and returns an array of [entries](addon-entries.md). Leave out what you don't understand
+rather than guessing; an entry without `source.repo` is dropped.
+
+`releases(response, entry, ctx)` returns an array of
+`{ version, channel, published, assets: [{ name, url, size, sha256, platform }] }`, newest
+first. `channel` is `stable`, `prerelease` or `nightly`; `published` is Unix seconds; `platform`
+is a Romora platform id (`windows-x86_64`, `linux-x86_64`, `android`, `macos`, ...) when the
+source says. Files with a `sha256` are checked after download.
+
+`package` is a reserved word in Rhai: quote it in map literals (`#{ "package": p }`).
+
+## How entries become the Store
+
+- **One project per repo.** Entries from several Addons with the same `source.repo` (case
+  ignored, following `renamed_from`) are one project, never merged by name. Its id is
+  `owner--repo`, or `host--owner--repo` off GitHub. A game, a project and an installed build
+  are separate identities.
+- **Sources stay visible.** A project's page lists every Addon that has it and what each can
+  do. The player can pick which one to install from; otherwise the one with the most support
+  wins, then the Addon order in Settings.
+- **Gaps are filled.** Setup, saves, BIOS and launch data missing from the chosen source come
+  from another source of the same project, such as Romora profiles.
+- **Honest support.** Each source shows plainly whether Romora can install, launch, configure
+  and sync saves for it. `unsupported` entries are listed with the reason and `manual_steps`.
+
+## Fetching and failures
+
+Romora fetches each Addon on launch when its `refresh_hours` have passed, and when the player
+refreshes. It sends `If-None-Match` / `If-Modified-Since` where the server gave an ETag or
+Last-Modified, caches every answer, and keeps using the last good list when a fetch, the
+script or the data fails. The error shows on the Addon in Settings. One Addon failing never
+stops the others.
+
+## Installing, updating and removing
+
+Settings › Addons › Add an Addon takes:
+
+- an `addon.json` address (`https://.../addon.json`),
+- a GitHub repository or a folder in it (`owner/repo`, `owner/repo/path`, or its github.com address),
+- or a local folder.
+
+Romora shows the name, version, capabilities and the hosts it will read before adding it. Every
+file is checked against `files`.
+
+Updates come from the manifest's `update` address and are offered only for a higher version
+whose `requires.romora` matches. The previous version is kept: a failed update rolls back by
+itself, and **Back to <version>** returns to it by hand.
+
+Removing an Addon keeps installed games, ports, emulators and saves. Romora says first which
+projects only that Addon lists (they leave the Store and stop getting updates).
+
+## Publishing in the directory
+
+[`addons/directory.json`](../addons/directory.json) is the list Settings › Addons browses.
+Open a pull request adding `{ id, name, description, from, capabilities }`, where `from` is
+your `addon.json` address.
+
+## Testing
+
+- `node scripts/addon-files.mjs --check addons/*/` checks the file hashes (CI runs it).
+- `cargo test addons` runs the scripts against saved answers in `src-tauri/src/addons/testdata/`.
+- `cargo test live_sources -- --ignored` runs the built-in Addons against their real sources.
+  The [Addons live check](../.github/workflows/addons-live.yml) runs it daily and on pull
+  requests that touch `addons/`, and keeps an issue open while one fails.
+
+## Limits
+
+- GitLab projects are listed, but their releases are not read yet.
+- RecompLauncher's list is its launcher's own data, not a documented interface; the script
+  reads it defensively. Its documented `recomplauncher.json` is read from each release.
+- Most Retro Launcher titles build from source, so they are listed as not installable.
+- Quiver sends no ETag, so it is fetched in full on each refresh.
+- Android keeps one version of an app; side-by-side versions are for computers.

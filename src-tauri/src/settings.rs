@@ -115,9 +115,13 @@ pub struct Settings {
     pub window_mode: WindowMode,
     #[serde(default = "default_artwork_order")]
     pub artwork_order: Vec<ArtworkSource>,
-    /// Settings > Store: don't look for a newer catalog on launch (on unless turned off).
+    /// Which Addon each project installs from, by project id, when several list it.
     #[serde(default)]
-    pub catalog_updates_off: bool,
+    pub source_choices: std::collections::BTreeMap<String, String>,
+    /// Offer prerelease builds as updates. Installed prereleases and nightlies keep updating
+    /// in their own channel either way; Romora never switches a channel by itself.
+    #[serde(default)]
+    pub prereleases: bool,
 }
 
 impl Settings {

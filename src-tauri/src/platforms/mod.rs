@@ -37,6 +37,19 @@ const EXTRA_ALIASES: &[(&str, &str)] = &[
     ("saturn", "saturn"),
     ("32x", "sega32"),
     ("mame", "arcade"),
+    // Console ids the Addons' sources use (Quiver, RecompLauncher).
+    ("gc", "ngc"),
+    ("gcn", "ngc"),
+    ("x360", "xbox360"),
+    ("og-xbox", "xbox"),
+    ("xone", "xboxone"),
+    ("xseries", "series-x-s"),
+    ("xsx", "series-x-s"),
+    ("ds", "nds"),
+    ("s32x", "sega32"),
+    ("gen", "genesis"),
+    ("vb", "virtualboy"),
+    ("ami", "amiga"),
 ];
 
 /// Lowercase letters and digits only, so "Super_Nintendo", "super nintendo" and

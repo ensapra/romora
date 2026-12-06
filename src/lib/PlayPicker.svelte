@@ -90,7 +90,7 @@
             <span class="name">
               <strong>{o.name}</strong>
               <span class="muted">
-                {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
+                {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if installed(o.id)}{" · Installed"}{/if}
               </span>
               {#if saveWarning(o)}<span class="save-warning">{saveWarning(o)}</span>{/if}
             </span>

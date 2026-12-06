@@ -1,0 +1,292 @@
+# Addon entries
+
+An Addon's catalog is a list of **entries**, one per port or emulator. A `data` file
+(`entries.json`) holds them as written; a catalog script returns the same shape. This page lists
+the fields. How an Addon is packaged, fetched and updated is in [addons.md](addons.md).
+
+The fields are JSON. Where this page shows TOML-style headings, read them as JSON keys:
+`[[saves]]` is the entry's `saves` array, `[setup]` its `setup` object, `[builds.android]`
+a build's `android` object, and `[setup.achievements]` the `achievements` object inside `setup`.
+Examples in TOML translate one to one (`[setup.always.Main]` is `"setup": {"always": {"Main": {...}}}`).
+
+The [Romora profiles](../addons/romora-profiles/entries.json) Addon is the reference: it has
+emulators with setup, BIOS and saves, ports with save folders, and Android launch details.
+
+## Common fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `id` | yes | The Addon's own id for it (lowercase, unique within the Addon). Romora's project id comes from `source.repo`, not from this |
+| `name` | yes | Display name |
+| `kind` | yes | `port` or `emulator` |
+| `method` | ports | `recomp`, `decomp` or `runtime` |
+| `requires` | no | What the player supplies, e.g. `Your own US N64 ROM (.z64)`. Shown before install |
+| `aliases` | no | Other names people search for it by |
+| `description` | no | One or two sentences |
+| `tier` | no | `S` to `D`, ranks options nobody has picked yet |
+| `homepage` | no | The source's own page for it (shown as "open on <Addon>") |
+| `added` | no | `YYYY-MM-DD` it appeared in the source, for "New" rows |
+| `license` | no | SPDX id |
+| `art` | no | `{icon, cover, hero, logo}`: `https://` picture URLs, fetched when shown, never stored |
+| `rating` | no | `{score, count}` from the source's own reviews, score 0 to 5 |
+| `popularity` | no | Players or downloads the source counts, for sorting |
+| `unsupported` | no | Why Romora can't install it (installer only, builds from source, ...). The entry is still listed, honestly marked |
+| `manual_steps` | no | Steps the player does by hand, shown on its page |
+| `profile` | no | A RecompLauncher-style `recomplauncher.json` object, written into the install when the release carries none |
+| `pins` | no | File name to SHA-256 for downloads the source has checked |
+
+## `source`: where it comes from
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `repo` | yes | `owner/repo`. This is the project's identity: entries from different Addons with the same repo (case ignored) are one project. A project id is `owner--repo` |
+| `forge` | no | Host of a Forgejo or Gitea server the repo lives on, e.g. `git.eden-emu.dev`. The project id becomes `host--owner--repo` |
+| `gitlab` | no | `true` for a GitLab project (listed; releases are not read yet) |
+| `renamed_from` | no | Former `owner/repo` names, so a renamed project still merges with older lists and installs |
+
+## `builds`: one per platform
+
+When the Addon has the `releases` capability, its releases script gives the files and the builds
+only say how to run them. Otherwise Romora reads the repo's GitHub (or forge) releases and the
+build picks the file.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `android`, `macos` (universal or Intel via Rosetta), `macos-aarch64` or `macos-x86_64`. A Mac takes its own `macos-<arch>` build first, then `macos` |
+| `asset` | one of | Regular expression matched against release file names; must match exactly one file |
+| `glob` | one of | The same as a shell pattern, e.g. `*-win64.zip` |
+| `url` | one of | A download on the project's own server, `{version}` for the release tag without a leading `v` |
+| `repo` | no | A different `owner/repo` for this platform (RPCS3 publishes each platform from its own repo) |
+| `executable` | no | File to run, may be a glob. Romora picks the best match when left out or when the named one is missing |
+| `args` | no | Launch arguments: `{rom}`, `{saves}`, `{install}` and the `setup` placeholders, e.g. `{bios.<id>}`. Emulators get `["{rom}"]` when left out |
+| `window` | no | `{fullscreen, borderless, windowed}` argument lists for the player's game window setting, see [Game window](#game-window) |
+| `rom_beside_executable` | no | `true` copies the ROM next to the program first |
+| `android` | android only | How to hand a game to the app, below |
+
+### `android`: starting an Android emulator app
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `package` | yes | Application id, e.g. `org.ppsspp.ppsspp`. Romora reads the real id from each APK it downloads and uses that one, so this mostly matters for apps installed from a store. |
+| `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
+| `action` | no | Intent action. Default `android.intent.action.VIEW` |
+| `data` | no | Intent data. Default `{rom_uri}`; `""` for none |
+| `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/{package}/cores/{core}_libretro_android.so" }` |
+| `rom_path` | no | `true` for apps that open the game by file path (`{rom}`): Romora copies it into its shared folder first, `<storage>/Romora/games/<console>/`. Needs "All files access" |
+| `cores` | no | For apps that cover many consoles: a value per console (RomM platform slug) for `{core}`, e.g. `gba = "mgba"`. A console left out can't be played with the app |
+| `config` | no | A `key = "value"` settings file the app is told to use (RetroArch's format): `file` (inside `{shared}/`) and `values`, set before every game. Other lines in the file stay as the app saved them |
+
+Values may use `{shared}` (Romora's shared folder, `<storage>/Romora`, once the player allows
+"All files access"), `{package}` (the app being started) and `{core}`.
+
+`{rom_uri}` is a `content://` link to the ROM through Romora's FileProvider. The emulator app
+gets read and write access to that one file for as long as it runs, so ROMs can stay in
+Romora's own folders. `{rom}` is the plain path, for apps that can read shared storage
+themselves. Romora starts the app with a fresh task each time, so it opens the game rather
+than its last screen.
+
+
+## `[[saves]]`: where game saves live (optional)
+
+Where the emulator writes in-game saves, when it can't be told to use `{saves}`. Before a
+game starts Romora copies its synced saves there, and after it closes copies them back and
+syncs them with RomM. Files named `<ROM name>.<save extension>` (`.sav`, `.srm`, `.mcd`, …)
+(and ares' `.ram`, `.eeprom`, `.flash`) are moved; save states are not. Every emulator that
+writes in-game saves needs one of the two: `{saves}` in `[setup]`, or `[[saves]]`. Without
+either, its saves stay where Romora never looks and are never synced.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
+| `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder), `{rom_dir}` (the ROM's folder) and, on Android, `{shared}` (Romora's shared folder). `{data}` is not supported yet. An Android app's saves sync only with an `android` entry under `{shared}` |
+| `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back |
+
+### Saves must be declared
+
+Every emulator has to say what happens to its saves, on each platform it is built for, or
+the `every_emulator_declares_its_saves` test fails: point it at `{saves}` in `[setup]`, add
+`[[saves]]`, pass `{saves}` in `args`, or use one of these top-level fields:
+
+| Field | Description |
+| --- | --- |
+| `no_saves` | `true`: the consoles it plays have no in-game saves (Atari 2600) |
+| `saves_note` | Why Romora can't sync its saves on the platforms where nothing above applies, finishing the sentence "Saves from X are not synced with RomM: ...", e.g. `"PS3 saves are folders per game inside its dev_hdd0 folder."` |
+
+Players see "Saves from X are not synced with RomM: ..." on every way to play whose saves
+stay on the device, and again when the game starts. Android builds always get it: apps keep
+saves in their own storage. Ports are judged by their setup profile (`recomplauncher.json`
+saves or a `saves` folder) once installed, unless their entry uses the fields above.
+
+## `[[bios]]`: BIOS and firmware files (optional)
+
+BIOS, firmware and key files an emulator needs for a console. Romora keeps them in the BIOS
+folder (`<BIOS folder>/<console>`, chosen in the welcome flow and Settings). When the BIOS
+source is RomM, before a game every firmware file RomM has for the console that is not in the
+folder yet is downloaded there (checked against RomM's SHA-1). Then every required entry must
+have a file, or the game stops on the blue setup step with a dialog saying what is missing.
+A RomM sign-in from before Romora asked for the `firmware.read` scope is detected and the
+dialog asks the player to sign in again.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `system` | yes | RomM platform slug of the console, e.g. `psx` |
+| `name` | yes | What it is, as read in "DuckStation needs *a PlayStation BIOS*" |
+| `files` | yes | File name patterns; `*` matches anything and case is ignored. Any one match is enough |
+| `id` | no | Lets `[setup]` values use the file's path as `{bios.<id>}` |
+| `optional` | no | `true` when games start without it. Default `false` |
+| `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
+| `place` | no | Table of platform id (or `*`) → where the emulator wants the file, for emulators that cannot be pointed at the BIOS folder (keys files). Romora copies it there before each game. A path ending in `/` keeps the file's name. Must start with a folder placeholder |
+
+## `[setup]`: emulator auto-setup (optional)
+
+Settings Romora writes into the emulator's own config file before every game, so it starts
+fullscreen, finds its BIOS, writes saves where sync sees them and works with a controller,
+without the player opening its menus. Supporting a new emulator is only this table.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `format` | with `config` | `ini`, `toml` or `json`. JSON files keep every key Romora does not set, in their order |
+| `only_existing` | no | `true`: only edit the config file once the program has made it, never create it. For programs that would treat a file without their own version keys as an old one (libultraship ports) |
+| `config` | no | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out get no config written |
+| `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
+| `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
+| `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
+| `window` | no | Values for the player's game window setting, written before every game like `always`: `[setup.window.fullscreen]`, `[setup.window.borderless]`, `[setup.window.windowed]`. `borderless` uses `fullscreen`'s when left out. See [Game window](#game-window) |
+
+`always` and `defaults` are nested tables: for INI files the table name is the section
+(`[setup.always.BIOS]`, `[setup.defaults."ports.qt"]`), for TOML files the full table path
+(`[setup.defaults.display.window]`), for JSON files the object path. In JSON a part written
+`Name[Field=value,Other=value]` is the item of the `Name` list whose fields have those
+values (it is added when missing), e.g. BizHawk's
+`[setup.always.PathEntries."Paths[System=GBA,Type=Save RAM]"]`. Strings may use these
+placeholders:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `{saves}` | The game's own save folder, synced with RomM. Point the emulator's save or memory card folder here |
+| `{bios}` | The BIOS folder for the game's console |
+| `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
+| `{rom}`, `{rom_dir}` | The ROM and its folder |
+| `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
+| `{app_version}` | The installed release of the emulator (its tag without a leading `v`), for config files that record which version wrote them (BizHawk's `LastWrittenFrom`) |
+| `{home}`, `{app_data}`, `{local_app_data}` | Config paths only: the player's own folders, home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`, for ports that keep their settings there. The config is skipped when the system lacks the folder, or when a `portable.txt` beside the program means it reads its own folder instead |
+| `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
+| `{profile_home}` | macOS: the emulator's own home folder, `<emulators>/.profiles/<id>/home`. When the config path uses it, Romora starts the emulator with `HOME` set to it, for emulators that keep their settings under `$HOME/Library/Application Support` (DuckStation, PCSX2). App bundles are never written into, since that would break their signature |
+
+Unknown placeholders make the entry fail its check. Write booleans and numbers as TOML values
+(`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
+
+### Game window
+
+On computers the player picks Fullscreen, Borderless window or Windowed in Settings (it is
+hidden on Android). Romora asks for it with the `window` arguments of each `[[builds]]` entry and
+`[setup.window]` values; an entry with neither starts the way it always does. Prefer a command-line option
+when the program has one, and add a config value only for what it would otherwise remember
+from last time (mGBA's `fullscreen`). Check options against the project's own source.
+
+| Entry | Fullscreen | Borderless | Windowed |
+| --- | --- | --- | --- |
+| ares | `--fullscreen` | `--pseudofullscreen` | nothing added (ares does not remember fullscreen) |
+| Azahar | `--fullscreen` | as fullscreen | `--windowed` |
+| Cemu | `-f` | as fullscreen | `--fullscreen=false` (Cemu remembers fullscreen otherwise) |
+| DuckStation, PCSX2 | `-fullscreen` | as fullscreen | `-nofullscreen` |
+| melonDS, Vita3K | `--fullscreen` | as fullscreen | nothing added (neither remembers fullscreen) |
+| mGBA | `-f` | as fullscreen | config `fullscreen = 0` |
+| PPSSPP | `--fullscreen` | as fullscreen | `--windowed` |
+| RPCS3 | `--fullscreen` | as fullscreen | nothing added (unless "Start games in fullscreen mode" is on in RPCS3) |
+| shadPS4 | `--fullscreen true` | as fullscreen | `--fullscreen false` |
+| xemu | config, exclusive (replaces a choice made inside xemu) | config, not exclusive | config |
+| Xenia Canary | `--fullscreen=true` | as fullscreen | `--fullscreen=false` |
+
+Ports keep the window mode in their own settings file, so `[setup.window]` writes just that
+key and leaves the rest of the file alone:
+
+| Ports | File | Key |
+| --- | --- | --- |
+| N64Recomp ports (Zelda 64, Banjo, Goemon 64, Mario Kart 64, Blast Corps, Conker, DK64, Harvest Moon 64, Rush 2, Snowboard Kids 2, Star Fox 64, Wave Race 64) | `graphics.json` in `%LOCALAPPDATA%\<Program>` or `~/.config/<Program>` | `wm_option` = `Fullscreen` or `Windowed` |
+| libultraship ports (Ship of Harkinian, 2 Ship 2 Harkinian, Starship, SpaghettiKart, PaperBoat), Windows | their `.json` next to the program, once they have made it | `Window.Fullscreen.Enabled`, and `SdlWindowedFullscreen` (borderless) in `CVars` |
+| Unleashed Recompiled | `%APPDATA%\UnleashedRecomp\config.toml` | `[Video] Fullscreen` |
+
+Not supported yet, so they start as they always do: Flycast, Snes9x (it remembers
+fullscreen in its own file, so a flag alone would stick), libultraship ports on Linux, ports
+in portable mode (a `portable.txt` the player added), and every other port until its
+settings file has been checked.
+
+Example (DuckStation, shortened):
+
+```toml
+[setup]
+format = "ini"
+portable = ["portable.txt"]
+
+[setup.config]
+windows-x86_64 = "{program_dir}/settings.ini"
+linux-x86_64 = "{config_home}/duckstation/settings.ini"
+macos = "{profile_home}/Library/Application Support/DuckStation/settings.ini"
+
+[setup.always.BIOS]
+SearchDirectory = "{bios}"
+
+[setup.always.MemoryCards]
+Directory = "{saves}"
+
+[setup.defaults.Main]
+StartFullscreen = true
+```
+
+Find the keys in the emulator's source or in a config file it wrote, never by guessing:
+a wrong key is silently ignored by most emulators.
+
+## Port-only fields
+
+Ports only link to the project's own releases. Never list a port whose download contains game
+data (assets, music, textures) or a closed-source tool.
+
+### `games`
+
+Each port lists the game (or games) it is a port of. Romora uses this to show the port
+on that game's page next to the emulators that can run it, and to pick the player's ROM
+to set it up.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `platform` | yes | RomM platform slug, e.g. `n64` |
+| `title` | yes | Game title. Matched ignoring case and punctuation |
+| `sha1` | no | Accepted ROM hashes. When given, only matching ROMs qualify |
+| `id` | no | For multi-game packs: the id the pack's profile starts this game by. Each game is shown on its own; they share one install |
+| `args` | no | Extra launch arguments for this game of a pack |
+| `cover` | no | `https://` picture for this game |
+
+## Emulator-only fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `systems` | yes | RomM platform slugs this emulator runs, e.g. `["psx"]` |
+
+### `[setup.achievements]`: RetroAchievements sign-in (optional)
+
+When the player signs in to RetroAchievements in Romora (Settings › Achievements, with their
+password once), these values are written before every game, like `always`. When they are not
+signed in, nothing here is written or removed.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `values` | no | Nested table of values, like `always` |
+| `token_file` | no | A file that holds only the login token, for emulators that keep it outside their config, e.g. `{config_dir}/ppsspp_retroachievements.dat` |
+
+Besides the placeholders above (and `{config_dir}`, the config file's folder), these may use:
+
+| Placeholder | Meaning |
+| --- | --- |
+| `{ra.user}` | The RetroAchievements user name |
+| `{ra.token}` | The login token, as emulators keep it after signing in. Never the password |
+| `{ra.token_duckstation}` | The token sealed the way DuckStation stores it |
+| `{ra.login_time}` | Unix seconds of the sign-in |
+
+```toml
+[setup.achievements.values.Achievements]
+Enabled = true
+Username = "{ra.user}"
+Token = "{ra.token}"
+LoginTimestamp = "{ra.login_time}"
+```

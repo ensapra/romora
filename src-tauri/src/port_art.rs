@@ -2,8 +2,8 @@
 //!
 //! 1. The cover of the same game in the player's library (RomM or their folder), so a port of
 //!    a game they own shows that game's own box art.
-//! 2. The port's own picture from its repository (`art` in the catalog), such as its app icon,
-//!    fetched once and kept in the cover cache.
+//! 2. The port's own pictures from its Addon (`art`): its cover, else its icon, fetched once
+//!    and kept in the cover cache.
 //!
 //! With neither, the tile keeps its drawn placeholder.
 
@@ -38,16 +38,26 @@ pub struct PortArt {
 fn ports_with_art<'a>(catalog: &'a [Manifest], platform: &str, title: &str) -> impl Iterator<Item = &'a Manifest> {
     catalog.iter().filter(move |m| {
         m.kind != Kind::Emulator
-            && m.art.is_some()
+            && best_art(m).is_some()
             && m.games.iter().any(|g| platforms::same(&g.platform, platform) && same_title(&g.title, title))
     })
 }
 
+/// The port's own picture for a tile: its cover, else its icon.
+fn best_art(m: &Manifest) -> Option<(&str, ArtKind)> {
+    match (&m.art.cover, &m.art.icon) {
+        (Some(c), _) => Some((c, ArtKind::Cover)),
+        (None, Some(i)) => Some((i, ArtKind::Logo)),
+        _ => None,
+    }
+}
+
 /// Cache file for a port's own picture, keeping its type so the webview reads SVGs as SVG.
-/// Named after the picture's path too, so a catalog that points elsewhere fetches it again.
+/// Named after the picture's address too, so an Addon that points elsewhere fetches it again.
 fn art_file(lib: &Library, m: &Manifest) -> Option<PathBuf> {
-    let art = m.art.as_deref()?;
-    let ext = art.rsplit_once('.')?.1.to_ascii_lowercase();
+    let (art, _) = best_art(m)?;
+    let name = art.split(['?', '#']).next()?.rsplit('/').next()?;
+    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).filter(|e| matches!(e.as_str(), "png" | "jpg" | "jpeg" | "webp" | "svg" | "gif" | "ico")).unwrap_or_else(|| "png".into());
     let tag = sha1_smol::Sha1::from(art).digest().to_string();
     let tag = &tag[..8];
     Some(lib.covers_dir().join(format!("port-{}-{tag}.{ext}", m.id)))
@@ -82,14 +92,14 @@ async fn library_cover(lib: &Library, platform: &str, title: &str) -> Option<Pat
     }
 }
 
-async fn own_art(lib: &Library, m: &Manifest) -> Option<PathBuf> {
+async fn own_art(lib: &Library, m: &Manifest) -> Option<(PathBuf, ArtKind)> {
+    let (url, kind) = best_art(m)?;
     let file = art_file(lib, m)?;
-    if file.is_file() {
-        return Some(file);
+    if !file.is_file() {
+        let bytes = artwork::fetch_image(&crate::http::client(), reqwest::Url::parse(url).ok()?).await.ok()??;
+        artwork::store(&file, &bytes).await.ok()?;
     }
-    let bytes = artwork::fetch_image(&crate::http::client(), m.art_url()?).await.ok()??;
-    artwork::store(&file, &bytes).await.ok()?;
-    Some(file)
+    Some((file, kind))
 }
 
 /// The picture for a ported game's Store tile, if one can be found.
@@ -101,8 +111,8 @@ pub async fn port_art(lib: State<'_, Library>, platform: String, title: String) 
     }
     let catalog = catalog::all();
     for m in ports_with_art(&catalog, &platform, &title) {
-        if let Some(p) = own_art(&lib, m).await {
-            return Ok(Some(PortArt { path: as_string(p), kind: ArtKind::Logo }));
+        if let Some((p, kind)) = own_art(&lib, m).await {
+            return Ok(Some(PortArt { path: as_string(p), kind }));
         }
     }
     Ok(None)
@@ -114,13 +124,18 @@ mod tests {
 
     #[test]
     fn finds_ports_of_the_game_with_a_picture() {
-        let parse = |text: &str| Manifest::parse(text).unwrap();
+        use crate::catalog::tests::entry;
+        use serde_json::json;
+        let port = |repo: &str, title: &str, art: serde_json::Value| {
+            entry(json!({ "id": repo, "name": repo, "kind": "port", "source": { "repo": repo }, "art": art, "games": [{ "platform": "n64", "title": title }] }))
+        };
         let catalog = vec![
-            parse("id = \"a\"\nname = \"A\"\nkind = \"recomp\"\nart = \"icon.png\"\n[source]\ngithub = \"o/a\"\n[[games]]\nplatform = \"n64\"\ntitle = \"Star Fox 64\"\n"),
-            parse("id = \"b\"\nname = \"B\"\nkind = \"recomp\"\n[source]\ngithub = \"o/b\"\n[[games]]\nplatform = \"n64\"\ntitle = \"Star Fox 64\"\n"),
-            parse("id = \"c\"\nname = \"C\"\nkind = \"recomp\"\nart = \"icon.png\"\n[source]\ngithub = \"o/c\"\n[[games]]\nplatform = \"n64\"\ntitle = \"Banjo-Kazooie\"\n"),
+            port("o/a", "Star Fox 64", json!({ "icon": "https://x.org/a.png" })),
+            port("o/b", "Star Fox 64", json!({})),
+            port("o/c", "Banjo-Kazooie", json!({ "icon": "https://x.org/c.png" })),
         ];
-        let ids: Vec<_> = ports_with_art(&catalog, "n64", "star fox 64").map(|m| m.id.as_str()).collect();
-        assert_eq!(ids, ["a"]);
+        let ids: Vec<_> = ports_with_art(&catalog, "n64", "star fox 64").map(|m| m.source.repo.as_str()).collect();
+        assert_eq!(ids, ["o/a"]);
+        assert_eq!(best_art(&catalog[0]).map(|(_, k)| k), Some(ArtKind::Logo));
     }
 }
