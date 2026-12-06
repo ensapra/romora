@@ -8,7 +8,7 @@ export function appIconUrl(item: StoreItem): string | null {
   return item.art && /^https:\/\//.test(item.art) ? item.art : null;
 }
 
-const THUMBNAILS = "https://thumbnails.libretro.com/";
+export const THUMBNAILS = "https://thumbnails.libretro.com/";
 const REGIONS = ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan, USA)", "(Japan)"];
 
 /**
