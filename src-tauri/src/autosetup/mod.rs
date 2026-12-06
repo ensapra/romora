@@ -140,6 +140,9 @@ pub struct Launch<'a> {
     pub achievements: Option<&'a achievements::Login>,
     /// How the player wants the game window.
     pub window: WindowMode,
+    /// The installed release of the emulator (its tag, without a leading `v`), for config
+    /// files that record which version wrote them.
+    pub app_version: &'a str,
 }
 
 impl Launch<'_> {
@@ -160,6 +163,7 @@ impl Launch<'_> {
             .set("config_home", &profile.join("config"))
             .set("data_home", &profile.join("data"))
             .set("profile_home", &profile.join("home"));
+        v.set_text("app_version", self.app_version);
         // The player's own folders. Left unset where the system has none, so a path using
         // one fails to fill and that config is skipped.
         let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -424,6 +428,7 @@ mod tests {
         let bios = root.join("bios").join("psx");
         let l = Launch {
             manifest: &m,
+            app_version: "",
             platform: "windows-x86_64",
             system: "psx",
             program: &program,
@@ -466,6 +471,7 @@ mod tests {
         let program = install.join("DuckStation-x64.AppImage");
         let l = Launch {
             manifest: &m,
+            app_version: "",
             platform: "linux-x86_64",
             system: "psx",
             program: &program,
@@ -493,6 +499,7 @@ mod tests {
         let program = install.join("DuckStation.app/Contents/MacOS/DuckStation");
         let l = Launch {
             manifest: &m,
+            app_version: "",
             platform: "macos-aarch64",
             system: "psx",
             program: &program,
@@ -530,6 +537,7 @@ mod tests {
         let (m, program) = launch("duckstation", &install);
         let l = Launch {
             manifest: &m,
+            app_version: "",
             platform: "windows-x86_64",
             system: "psx",
             program: &program,
@@ -598,6 +606,7 @@ mod tests {
                 let bios = root.join("bios");
                 let l = Launch {
                     manifest: m, platform, system, program: &program, install: &install,
+                    app_version: "",
                     rom: &rom, saves: &saves, emulators: &emulators, bios_dir: &bios, achievements: None,
                     window: WindowMode::Fullscreen,
                 };
@@ -626,6 +635,7 @@ mod tests {
         let m = duckstation();
         let l = Launch {
             manifest: &m,
+            app_version: "",
             platform: "android",
             system: "psx",
             program: &root.join("x"),
@@ -652,6 +662,7 @@ mod tests {
         let (rom, saves, bios) = (root.join("oot.z64"), root.join("saves"), root.join("bios"));
         let launch = |window| Launch {
             manifest: &m,
+            app_version: "",
             platform: "windows-x86_64",
             system: "n64",
             program: &program,
@@ -697,6 +708,7 @@ mod tests {
             move |f: &dyn Fn(&Launch) -> Vec<String>| {
                 f(&Launch {
                     manifest: m,
+                    app_version: "",
                     platform: "windows-x86_64",
                     system,
                     program,
@@ -736,6 +748,7 @@ mod tests {
         let program = install.join("Cemu.exe");
         let l = Launch {
             manifest: &m,
+            app_version: "",
             platform: "windows-x86_64",
             system: "wiiu",
             program: &program,

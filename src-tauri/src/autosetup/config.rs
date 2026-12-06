@@ -102,6 +102,17 @@ fn apply_toml(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String
     Ok(doc.to_string())
 }
 
+/// A JSON path part naming one item of a list by its fields: `Paths[System=GB,Type=Save RAM]`
+/// is the object in the `Paths` list whose `System` is `GB` and `Type` is `Save RAM`. Romora
+/// adds the item when the list has none.
+fn array_item(part: &str) -> Option<(&str, Vec<(&str, &str)>)> {
+    let (name, rest) = part.split_once('[')?;
+    let fields = rest.strip_suffix(']')?;
+    let wanted: Option<Vec<_>> = fields.split(',').map(|f| f.split_once('=')).collect();
+    let wanted = wanted.filter(|w| !w.is_empty() && !name.is_empty())?;
+    Some((name, wanted))
+}
+
 /// Edits only the given keys of a JSON object, keeping every other key and its order. The
 /// text comes back unchanged when nothing needed changing.
 fn apply_json(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String, String> {
@@ -117,11 +128,28 @@ fn apply_json(text: &str, always: &[Entry], defaults: &[Entry]) -> Result<String
             let (key, parents) = e.path.split_last().expect("entries always have a key");
             let mut table = doc.as_object_mut().ok_or("the config file is not a JSON object")?;
             for part in parents {
-                table = table
-                    .entry(part.clone())
-                    .or_insert_with(|| Value::Object(Map::new()))
-                    .as_object_mut()
-                    .ok_or_else(|| format!("`{part}` in {} is not an object", e.path.join(".")))?;
+                let slot = match array_item(part) {
+                    Some((name, wanted)) => {
+                        let list = table
+                            .entry(name.to_string())
+                            .or_insert_with(|| Value::Array(Vec::new()))
+                            .as_array_mut()
+                            .ok_or_else(|| format!("`{name}` in {} is not a list", e.path.join(".")))?;
+                        let matches = |v: &Value| wanted.iter().all(|(k, want)| v.get(k).and_then(Value::as_str) == Some(want));
+                        let at = match list.iter().position(matches) {
+                            Some(i) => i,
+                            None => {
+                                let item = wanted.iter().map(|(k, v)| (k.to_string(), Value::String(v.to_string()))).collect();
+                                list.push(Value::Object(item));
+                                changed = true;
+                                list.len() - 1
+                            }
+                        };
+                        &mut list[at]
+                    }
+                    None => table.entry(part.clone()).or_insert_with(|| Value::Object(Map::new())),
+                };
+                table = slot.as_object_mut().ok_or_else(|| format!("`{part}` in {} is not an object", e.path.join(".")))?;
             }
             if matches!(e.value, toml::Value::Datetime(_)) {
                 return Err(format!("{} is a date, which JSON has no type for", e.path.join(".")));
@@ -245,5 +273,33 @@ mod tests {
         assert!(apply(ConfigFormat::Json, "{}", &date, &[]).is_err());
         assert!(apply(ConfigFormat::Json, "[1]", &wm, &[]).is_err());
         assert!(apply(ConfigFormat::Json, "{oops", &wm, &[]).is_err());
+    }
+
+    #[test]
+    fn json_list_items_are_picked_by_their_fields() {
+        let always = entries(&table("[PathEntries.\"Paths[System=GB_GBC_SGB,Type=Save RAM]\"]\nPath = \"{saves}\""), &values()).unwrap();
+        // A new file: the item is made with its fields.
+        let out = apply(ConfigFormat::Json, "", &always, &[]).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(doc["PathEntries"]["Paths"], serde_json::json!([{"System": "GB_GBC_SGB", "Type": "Save RAM", "Path": "/s/gba/Pokemon"}]));
+        // An existing list: only the matching item changes, the rest stays as it was.
+        let text = r#"{"PathEntries": {"Paths": [
+            {"Type": "Save RAM", "Path": "./SaveRAM", "System": "NES"},
+            {"Type": "Base", "Path": "./Gameboy", "System": "GB_GBC_SGB"},
+            {"Type": "Save RAM", "Path": "./SaveRAM", "System": "GB_GBC_SGB"}
+        ], "LastRomPath": "."}}"#;
+        let out = apply(ConfigFormat::Json, text, &always, &[]).unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let paths = doc["PathEntries"]["Paths"].as_array().unwrap();
+        assert_eq!(paths.len(), 3);
+        assert_eq!(paths[0]["Path"], "./SaveRAM");
+        assert_eq!(paths[1]["Path"], "./Gameboy");
+        assert_eq!(paths[2]["Path"], "/s/gba/Pokemon");
+        assert_eq!(doc["PathEntries"]["LastRomPath"], ".");
+        assert_eq!(apply(ConfigFormat::Json, &out, &always, &[]).unwrap(), out);
+        // Something other than a list in the way is an error, not a silent overwrite.
+        assert!(apply(ConfigFormat::Json, r#"{"PathEntries": {"Paths": 3}}"#, &always, &[]).is_err());
+        assert_eq!(array_item("Paths"), None);
+        assert_eq!(array_item("Paths[]"), None);
     }
 }

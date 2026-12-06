@@ -29,6 +29,8 @@ pub const KNOWN: &[&str] = &[
     "home",
     "app_data",
     "local_app_data",
+    // The installed release of the emulator, e.g. `2.10`, for configs that record it.
+    "app_version",
 ];
 
 /// The player's own folders: only config paths may use them, and a config whose folder this

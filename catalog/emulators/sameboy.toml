@@ -11,3 +11,9 @@ github = "LIJI32/SameBoy"
 [[builds]]
 platform = "windows-x86_64"
 asset = '^sameboy_winsdl_v[\d.]+\.zip$'
+
+# SameBoy writes battery saves next to the ROM as <ROM name>.sav.
+[[saves]]
+platform = "*"
+path = "{rom_dir}"
+

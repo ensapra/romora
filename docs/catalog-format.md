@@ -93,7 +93,9 @@ pull request. The same check runs on every pull request that touches `catalog/` 
 Where the emulator writes in-game saves, when it can't be told to use `{saves}`. Before a
 game starts Romora copies its synced saves there, and after it closes copies them back and
 syncs them with RomM. Files named `<ROM name>.<save extension>` (`.sav`, `.srm`, `.mcd`, …)
-are moved; save states are not.
+(and ares' `.ram`, `.eeprom`, `.flash`) are moved; save states are not. Every emulator that
+writes in-game saves needs one of the two: `{saves}` in `[setup]`, or `[[saves]]`. Without
+either, its saves stay where Romora never looks and are never synced.
 
 | Field | Required | Description |
 | --- | --- | --- |
@@ -138,7 +140,11 @@ without the player opening its menus. Supporting a new emulator is only this tab
 
 `always` and `defaults` are nested tables: for INI files the table name is the section
 (`[setup.always.BIOS]`, `[setup.defaults."ports.qt"]`), for TOML files the full table path
-(`[setup.defaults.display.window]`). Strings may use these placeholders:
+(`[setup.defaults.display.window]`), for JSON files the object path. In JSON a part written
+`Name[Field=value,Other=value]` is the item of the `Name` list whose fields have those
+values (it is added when missing), e.g. BizHawk's
+`[setup.always.PathEntries."Paths[System=GBA,Type=Save RAM]"]`. Strings may use these
+placeholders:
 
 | Placeholder | Meaning |
 | --- | --- |
@@ -147,6 +153,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `{bios.<id>}` | The file found for the `[[bios]]` entry with that `id` |
 | `{rom}`, `{rom_dir}` | The ROM and its folder |
 | `{install}`, `{program_dir}` | The install folder, and the folder of the program Romora starts |
+| `{app_version}` | The installed release of the emulator (its tag without a leading `v`), for config files that record which version wrote them (BizHawk's `LastWrittenFrom`) |
 | `{home}`, `{app_data}`, `{local_app_data}` | Config paths only: the player's own folders, home, and on Windows `%APPDATA%` and `%LOCALAPPDATA%`, for ports that keep their settings there. The config is skipped when the system lacks the folder, or when a `portable.txt` beside the program means it reads its own folder instead |
 | `{config_home}`, `{data_home}` | Linux: the emulator's own config and data folders. When the config path uses one, Romora starts the emulator with `XDG_CONFIG_HOME` and `XDG_DATA_HOME` set to them, so its settings live in `<emulators>/.profiles/<id>/` and survive updates |
 | `{profile_home}` | macOS: the emulator's own home folder, `<emulators>/.profiles/<id>/home`. When the config path uses it, Romora starts the emulator with `HOME` set to it, for emulators that keep their settings under `$HOME/Library/Application Support` (DuckStation, PCSX2). App bundles are never written into, since that would break their signature |
