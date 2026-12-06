@@ -1,5 +1,6 @@
-// How the Library groups games: by console folder (default), not at all, by state, by letter or
-// by when they were last played. Pure functions, so the rules are tested apart from the UI.
+// How the Library groups games: by console folder (default), by state, by when they were last
+// played, by letter, or not at all (last, so a grouping is always the first choice).
+// Pure functions, so the rules are tested apart from the UI.
 
 import type { Game, Installed, StoreItem } from "./api";
 import { consoleName, consoleRank } from "./consoles";
@@ -8,10 +9,10 @@ import { byRecentPlay } from "./order";
 export type LibraryGroup = "console" | "none" | "state" | "letter" | "played";
 export const libraryGroups: { id: LibraryGroup; label: string; hint: string }[] = [
   { id: "console", label: "Console", hint: "A folder per console: its games, then its ports, then its emulators." },
-  { id: "none", label: "None", hint: "Every game in one grid, most recently played first." },
   { id: "state", label: "State", hint: "Ready to play, needs a way to play, then not downloaded." },
-  { id: "letter", label: "A–Z", hint: "Alphabetical, split by first letter." },
   { id: "played", label: "Last played", hint: "This week, this month, earlier, then never played." },
+  { id: "letter", label: "A–Z", hint: "Alphabetical, split by first letter." },
+  { id: "none", label: "None", hint: "Every game in one grid, most recently played first." },
 ];
 
 /** Ready: the ROM plus an installed way to play. Setup: the ROM, but no way to play yet. */

@@ -116,3 +116,20 @@ test("artwork cache can be cleared from the Artwork settings", async ({ library:
   await page.getByRole("button", { name: "Clear artwork cache" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cleared 4.2 MB" })).toBeVisible();
 });
+
+test("on a phone, Settings opens on the section list and each section has a way back @phone", async ({ library: page }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) > 600, "phone layout only");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(sections.getByRole("group", { name: "Working" })).toBeVisible();
+  await sections.getByRole("button", { name: "Library", exact: true }).click();
+  await expect(sections).toBeHidden();
+  await expect(page.locator(".settings h2").last()).toHaveText("Library");
+  const group = page.getByRole("radiogroup", { name: "Group games by" });
+  await expect(group.getByRole("radio").first()).toHaveText("Console");
+  await expect(group.getByRole("radio").last()).toHaveText("None");
+  await page.getByRole("button", { name: "All settings" }).click();
+  await expect(sections).toBeVisible();
+  await sections.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".settings")).toHaveCount(0);
+});

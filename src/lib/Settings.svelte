@@ -154,13 +154,22 @@
     api.artworkSettings().then((settings) => (artwork = settings)).catch((error) => (artworkError = String(error))).finally(() => (artworkLoaded = true));
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
+    const phoneQuery = window.matchMedia(PHONE);
+    const onPhoneChange = () => (phone = phoneQuery.matches);
+    onPhoneChange();
+    phoneQuery.addEventListener("change", onPhoneChange);
     const off = onAction((a) => {
+      if (a === "back" && phone && showingPage) {
+        showingPage = false;
+        return true;
+      }
       if (a === "back" || a === "menu") {
         onClose();
         return true;
       }
     });
     return () => {
+      phoneQuery.removeEventListener("change", onPhoneChange);
       off();
       previous?.focus({ preventScroll: true });
     };
@@ -193,6 +202,14 @@
     ].map((p) => ({ group: p.group ?? "Experimental", ...p })),
   );
   let page = $state("appearance");
+  // Phones: Settings opens on the list of sections; a section takes the whole screen, with a way back.
+  const PHONE = "(max-width: 600px)";
+  let phone = $state(false);
+  let showingPage = $state(false);
+  function openPage(id: string) {
+    page = id;
+    showingPage = true;
+  }
   const rommAvailable = $derived(setup.saves_sync_supported);
   const isAndroid = $derived(platform.info.os === "android");
   let saveTarget = $state<SaveTarget>("romm");
@@ -220,17 +237,22 @@
 
 </script>
 
-<div class="settings" aria-label="Settings" data-nav-scope>
+<div class="settings" class:showing-page={showingPage} aria-label="Settings" data-nav-scope>
   <nav class="side" aria-label="Settings sections">
-    <h2>Settings</h2>
+    <header class="side-header">
+      <h2>Settings</h2>
+      <button class="btn ghost phone-only" onclick={onClose}>Done</button>
+    </header>
     <div class="pages">
       {#each ["Working", "Experimental"] as group}
-        <h3 class="group-label">{group}</h3>
-        {#each pages.filter((p) => p.group === group) as p (p.id)}
-        <button class="page" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => (page = p.id)}>
-          {p.label}
-        </button>
-        {/each}
+        <div class="group" role="group" aria-label={group}>
+          <h3 class="group-label">{group}</h3>
+          {#each pages.filter((p) => p.group === group) as p (p.id)}
+          <button class="page" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => openPage(p.id)}>
+            {p.label}<span class="chevron phone-only" aria-hidden="true">›</span>
+          </button>
+          {/each}
+        </div>
       {/each}
     </div>
     <span class="version muted">Romora {version}</span>
@@ -238,6 +260,7 @@
 
   <div class="content">
     <header>
+      <button class="btn ghost back phone-only" aria-label="All settings" onclick={() => (showingPage = false)}>‹</button>
       <h2>{pages.find((p) => p.id === page)?.label}</h2>
       <button class="btn ghost" onclick={onClose}>Done</button>
     </header>
@@ -483,7 +506,7 @@
       <div class="links">
         <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
         <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
-        <button class="btn ghost" onclick={() => (page = "report")}>Report a bug</button>
+        <button class="btn ghost" onclick={() => openPage("report")}>Report a bug</button>
       </div>
     </section>
     {:else if page === "report"}
@@ -499,14 +522,16 @@
 
 <style>
   .appearance-controls { gap: 10px; }
-  .appearance-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 240px); align-items: center; gap: 12px; }
+  .appearance-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 260px); align-items: center; gap: 12px; }
   .appearance-row .slider { width: 100%; margin: 0; }
   .appearance-row .segmented { margin: 0; }
 
   .settings {
     z-index: 11;
     position: fixed;
-    inset: var(--titlebar, 0px) 0 0 0;
+    /* Fixed, so the body's safe-area padding doesn't apply: keep clear of the status bar,
+       notches and the gesture bar here too. */
+    inset: calc(var(--titlebar, 0px) + var(--safe-top)) var(--safe-right) 0 var(--safe-left);
     background: var(--bg);
     display: grid;
     grid-template-columns: 230px minmax(0, 1fr);
@@ -520,8 +545,16 @@
     border-right: 1px solid var(--line);
     overflow-y: auto;
   }
-  .side h2 {
+  .side-header {
     padding: 0 12px;
+  }
+  .phone-only {
+    display: none;
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .pages {
     display: flex;
@@ -534,7 +567,7 @@
     letter-spacing: .08em;
     color: var(--muted);
   }
-  .group-label:first-child { margin-top: 0; }
+  .group:first-child .group-label { margin-top: 0; }
   .page {
     border: 0;
     background: transparent;
@@ -591,35 +624,116 @@
   }
   @media (max-width: 700px) {
     .settings {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-columns: 190px minmax(0, 1fr);
+    }
+    .content {
+      padding: 18px 20px 60px;
+    }
+  }
+  /* Phones: one screen at a time. The section list first, in big rows grouped like the
+     sidebar; a section then fills the screen with a back button. Labels sit above their
+     controls so nothing is squeezed, and every control is a comfortable touch target. */
+  @media (max-width: 600px) {
+    .settings {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings.showing-page .side,
+    .settings:not(.showing-page) .content {
+      display: none;
+    }
+    .phone-only {
+      display: inline-flex;
     }
     .side {
       border-right: 0;
-      border-bottom: 1px solid var(--line);
-      padding: 12px 14px 10px;
-      gap: 10px;
+      padding: 14px 16px calc(24px + var(--safe-bottom));
+      gap: 14px;
     }
-    .side h2,
-    .version {
-      display: none;
+    .side-header {
+      padding: 0 2px;
     }
     .pages {
-      flex-direction: row;
-      overflow-x: auto;
-      scrollbar-width: none;
+      gap: 18px;
+    }
+    .group {
+      gap: 0;
+      background: var(--surface);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .group-label,
+    .group:first-child .group-label {
+      margin: 12px 16px 6px;
     }
     .page {
-      white-space: nowrap;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 52px;
+      padding: 0 16px;
+      border-radius: 0;
+      color: var(--text);
+      border-top: 1px solid var(--line);
+    }
+    .chevron {
+      color: var(--muted);
+      font-size: 1.3rem;
+    }
+    .page.on {
+      background: transparent;
+    }
+    .version {
+      margin-top: 4px;
+      padding: 0 2px;
     }
     .content {
-      padding: 16px 16px 60px;
+      padding: 10px 16px calc(40px + var(--safe-bottom));
+    }
+    .content header {
+      position: sticky;
+      top: -10px;
+      z-index: 1;
+      margin: -10px -16px 14px;
+      padding: 10px 8px 10px 4px;
+      background: var(--bg);
+      justify-content: flex-start;
+      gap: 4px;
+    }
+    .content header h2 {
+      flex: 1;
+    }
+    .back {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      justify-content: center;
+      font-size: 1.6rem;
+      line-height: 1;
+    }
+    .pane {
+      gap: 22px;
+    }
+    .appearance-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .segmented button {
+      min-height: 44px;
+    }
+    .row {
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .toggle {
+      min-height: 52px;
+      gap: 12px;
     }
   }
   header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
   }
   h2 {
     margin: 0;
@@ -697,6 +811,10 @@
   @media (max-width: 600px) {
     .segmented.five {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    /* Four choices don't fit one phone row with readable labels: two by two. */
+    .segmented:not(.two):not(.three):not(.five) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   .segmented button {

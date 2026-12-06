@@ -1,5 +1,12 @@
 /* Romora theme: dark first. */
 :root {
+  /* Space kept clear of the status bar, notches and the navigation bar. Android's WebView
+     reports env(safe-area-inset-*) as 0 when the app draws edge to edge, so the app also
+     sets --inset-* from the real system insets (src/lib/insets.ts). */
+  --safe-top: max(env(safe-area-inset-top), var(--inset-top, 0px));
+  --safe-right: max(env(safe-area-inset-right), var(--inset-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom), var(--inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left), var(--inset-left, 0px));
   --bg: #0e1015;
   --surface: #161920;
   --surface-2: #1e222b;
@@ -59,7 +66,7 @@ body {
   margin: 0;
   min-height: 100vh;
   /* Phones: keep clear of notches and gesture bars in both orientations. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 button,

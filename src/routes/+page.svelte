@@ -11,6 +11,7 @@
   import { startInput } from "$lib/gamepad.svelte";
   import { applyTheme } from "$lib/prefs.svelte";
   import { lib, loadGames } from "$lib/state.svelte";
+  import { followSystemInsets } from "$lib/insets";
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);
@@ -40,10 +41,12 @@
 
   onMount(() => {
     applyTheme();
+    const stopInsets = followSystemInsets();
     const stopInput = startInput();
     void refreshSetup().catch(() => {});
     const stopUpdateChecks = startUpdateChecks();
     return () => {
+      stopInsets();
       stopInput();
       stopUpdateChecks();
     };
@@ -176,8 +179,8 @@
   }
   .notification-stack {
     position: fixed;
-    right: calc(16px + env(safe-area-inset-right));
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    right: calc(16px + var(--safe-right));
+    bottom: calc(16px + var(--safe-bottom));
     z-index: 1000;
     display: flex;
     flex-direction: column;
@@ -262,7 +265,7 @@
   @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   /* Phones: across the width, above the bottom tab bar. */
   @media (max-width: 600px) {
-    .notification-stack { left: 10px; right: 10px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .notification-stack { left: 10px; right: 10px; width: auto; bottom: calc(76px + var(--safe-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>
