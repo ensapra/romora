@@ -60,6 +60,29 @@ pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
     native::open_installer(app, apk)
 }
 
+/// Android's special permissions that Romora asks for up front. Always granted off Android.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Permissions {
+    /// "Install unknown apps": Romora may open Android's install screen.
+    pub install_apps: bool,
+    /// "All files access": Romora may use a shared folder that emulators can read.
+    pub all_files: bool,
+}
+
+#[tauri::command(async)]
+pub fn android_permissions(app: AppHandle) -> Result<Permissions, String> {
+    native::permissions(&app)
+}
+
+/// Opens Android's settings screen for `kind` (`install_apps` or `all_files`).
+#[tauri::command(async)]
+pub fn open_android_permission(app: AppHandle, kind: String) -> Result<(), String> {
+    if !matches!(kind.as_str(), "install_apps" | "all_files") {
+        return Err("Unknown permission".into());
+    }
+    native::open_permission(&app, &kind)
+}
+
 /// Opens Android's uninstall screen for an installed app.
 pub fn open_uninstaller(app: &AppHandle, package: &str) -> Result<(), String> {
     native::open_uninstaller(app, package)
@@ -140,6 +163,22 @@ mod native {
             .map_err(|e| e.to_string())
     }
 
+    pub fn permissions(app: &AppHandle) -> Result<super::Permissions, String> {
+        handle(app)?.run_mobile_plugin("permissions", ()).map_err(|e| e.to_string())
+    }
+
+    #[derive(Serialize)]
+    struct Permission<'a> {
+        kind: &'a str,
+    }
+
+    pub fn open_permission(app: &AppHandle, kind: &str) -> Result<(), String> {
+        handle(app)?
+            .run_mobile_plugin::<serde_json::Value>("openPermissionSettings", Permission { kind })
+            .map(drop)
+            .map_err(|e| e.to_string())
+    }
+
     pub fn open_uninstaller(app: &AppHandle, package: &str) -> Result<(), String> {
         handle(app)?
             .run_mobile_plugin::<serde_json::Value>("uninstallPackage", Package { package_name: package })
@@ -169,6 +208,14 @@ mod native {
 
     pub fn open_installer(_app: &AppHandle, _apk: &Path) -> Result<(), String> {
         Err("Installing APKs is only for Android.".into())
+    }
+
+    pub fn permissions(_app: &AppHandle) -> Result<super::Permissions, String> {
+        Ok(super::Permissions { install_apps: true, all_files: true })
+    }
+
+    pub fn open_permission(_app: &AppHandle, _kind: &str) -> Result<(), String> {
+        Err("These permissions are only for Android.".into())
     }
 
     pub fn open_uninstaller(_app: &AppHandle, _package: &str) -> Result<(), String> {

@@ -129,6 +129,8 @@ export type Folder = { place: Place; path: string; default_path: string; is_defa
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
+export type AndroidPermission = "install_apps" | "all_files";
+export type AndroidPermissions = Record<AndroidPermission, boolean>;
 export type Installed = { id: string; version: string; file: string; path: string; package?: string };
 /** VirusTotal's result for a release file, from the catalog's scheduled check (docs/virustotal.md). */
 export type Scan = {
@@ -377,6 +379,9 @@ export const api = {
   resumeAllDownloads: () => call<void>("resume_all_downloads"),
   clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
+  /** Android's "Install unknown apps" and "All files access"; both true off Android. */
+  androidPermissions: () => call<AndroidPermissions>("android_permissions"),
+  openAndroidPermission: (kind: AndroidPermission) => call<void>("open_android_permission", { kind }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   deleteLocal: (id: string) => call<void>("delete_local", { id }),

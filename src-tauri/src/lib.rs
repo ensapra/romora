@@ -199,6 +199,8 @@ pub fn run() {
             apps::installed_apps,
             downloads::install_app,
             apps::uninstall_app,
+            platform::applications::android_permissions,
+            platform::applications::open_android_permission,
             downloads::download_game,
             downloads::list_downloads,
             downloads::pause_download,
