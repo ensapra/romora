@@ -4,6 +4,7 @@ kind = "emulator"
 saves_note = "on macOS Romora does not move its saves yet."
 description = "Nintendo 64 emulator focused on accuracy, with netplay."
 homepage = "https://github.com/gopher64/gopher64"
+art = "data/icon/gopher64.png"
 systems = ["n64"]
 
 [source]

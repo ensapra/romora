@@ -1,58 +1,81 @@
 <script lang="ts" module>
-  import { api } from "./api";
-
-  /** One banner lookup per game for the whole session, shared by the hero, rows and cards. */
-  const banners = new Map<string, Promise<string | null>>();
-  export function bannerFor(platform: string, title: string): Promise<string | null> {
-    const key = `${platform}|${title}`;
-    if (!banners.has(key)) {
-      const ask = api.portBanner(platform, title).catch(() => null);
-      // Only a picture is kept: nothing yet (offline) is asked again next time.
-      ask.then((b) => b || banners.delete(key));
-      banners.set(key, ask);
-    }
-    return banners.get(key)!;
-  }
+  /** The banner that loaded for each game this session (null: none did), so later tiles skip the misses. */
+  const found = new Map<string, string | null>();
 </script>
 
 <script lang="ts">
-  // Wide art for a Store item. A port shows its game's title screen, found by the game's name,
-  // else its tile art. An emulator shows the console it plays (or the console the player is in).
+  // Art for a Store item. A port shows its game's title screen, found by the game's name; an
+  // emulator shows its own app icon. Both are fetched when shown, never kept by Romora; with
+  // nothing found, a port keeps its drawn tile and an emulator a letter.
   import type { StoreItem } from "./api";
-  import ConsoleArt from "./ConsoleArt.svelte";
   import RecompArt from "./RecompArt.svelte";
   import { consoleName } from "./consoles";
+  import { appIconUrl, bannerUrls } from "./storeArt";
 
   let { item, console: inConsole, ribbon = true }: { item: StoreItem; console?: string; ribbon?: boolean } = $props();
 
   const game = $derived(item.games.find((g) => !inConsole || g.platform === inConsole) ?? item.games[0]);
-  const system = $derived(inConsole && item.systems.includes(inConsole) ? inConsole : item.systems[0]);
-  let src = $state<string | null>(null);
-  let failed = $state(false);
-
-  $effect(() => {
-    src = null;
-    failed = false;
-    if (item.kind === "emulator" || !game) return;
-    let live = true;
-    bannerFor(game.platform, game.title).then((b) => live && (src = b));
-    return () => (live = false);
+  const key = $derived(game ? `${game.platform}|${game.title}` : "");
+  const tries = $derived.by(() => {
+    if (!game || found.get(key) === null) return [];
+    return found.has(key) ? [found.get(key)!] : bannerUrls(game.platform, game.title);
   });
+  let attempt = $state(0);
+  let loaded = $state(false);
+  $effect(() => {
+    void key;
+    attempt = 0;
+    loaded = false;
+  });
+  const banner = $derived(tries[attempt] ?? null);
+
+  const icon = $derived(appIconUrl(item));
+  let iconFailed = $state(false);
+  const hue = $derived([...item.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17));
+
+  function missed() {
+    if (attempt + 1 < tries.length) attempt++;
+    else {
+      found.set(key, null);
+      attempt = tries.length;
+    }
+  }
 </script>
 
-<div class="store-art">
-  {#if item.kind === "emulator"}
-    {#if system}<ConsoleArt id={system} fill />{/if}
-    <span class="emu-name">{item.name}</span>
-    {#if ribbon}<span class="ribbon emu">Emulator</span>{/if}
-  {:else if src && !failed}
-    <img class="back" {src} alt="" aria-hidden="true" />
-    <img class="shot" {src} alt="" onerror={() => (failed = true)} />
-    {#if ribbon}<span class="ribbon">Port</span>{/if}
-  {:else if game}
-    <RecompArt title={game.title} platform={game.platform} console={consoleName(game.platform)} label={ribbon ? "Port" : ""} />
-  {/if}
-</div>
+{#if item.kind === "emulator"}
+  <div class="store-art emu" style="--h: {hue}">
+    {#if icon && !iconFailed}
+      <img class="back on" src={icon} alt="" aria-hidden="true" />
+      <img class="icon" src={icon} alt="" onerror={() => (iconFailed = true)} />
+    {:else}
+      <span class="letter">{item.name.slice(0, 1)}</span>
+    {/if}
+    {#if ribbon}<span class="ribbon emu-ribbon">Emulator</span>{/if}
+  </div>
+{:else}
+  <div class="store-art">
+    {#if game && !loaded}
+      <RecompArt title={game.title} platform={game.platform} console={consoleName(game.platform)} label={ribbon ? "Port" : ""} />
+    {/if}
+    {#if banner}
+      {#key banner}
+        <img class="back" class:on={loaded} src={banner} alt="" aria-hidden="true" />
+        <img
+          class="shot"
+          class:on={loaded}
+          src={banner}
+          alt=""
+          onload={() => {
+            loaded = true;
+            found.set(key, banner);
+          }}
+          onerror={missed}
+        />
+      {/key}
+      {#if ribbon && loaded}<span class="ribbon">Port</span>{/if}
+    {/if}
+  </div>
+{/if}
 
 <style>
   .store-art {
@@ -63,14 +86,18 @@
     border-radius: inherit;
     background: var(--surface-2);
   }
-  /* The title screen is small and 4:3: a blurred copy fills the frame, the sharp one sits on it. */
+  .store-art > :global(.recomp-art) {
+    position: absolute;
+    inset: 0;
+  }
+  /* The picture is small: a blurred copy fills the frame, the sharp one sits on it. */
   .back {
     position: absolute;
-    inset: -10%;
-    width: 120%;
-    height: 120%;
+    inset: -12%;
+    width: 124%;
+    height: 124%;
     object-fit: cover;
-    filter: blur(18px) brightness(0.55) saturate(1.3);
+    filter: blur(20px) brightness(0.5) saturate(1.3);
   }
   .shot {
     position: absolute;
@@ -80,14 +107,34 @@
     object-fit: cover;
     image-rendering: pixelated;
   }
-  .emu-name {
-    position: absolute;
-    left: 12px;
-    bottom: 10px;
-    color: #fff;
-    font-weight: 700;
-    font-size: 0.95rem;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  .back,
+  .shot {
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .back.on,
+  .shot.on {
+    opacity: 1;
+  }
+  .emu {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(150deg, hsl(var(--h) 30% 24%), hsl(calc(var(--h) + 40) 35% 12%));
+  }
+  .emu .back.on {
+    opacity: 0.7;
+  }
+  .icon {
+    position: relative;
+    width: 54%;
+    height: 54%;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+  }
+  .letter {
+    font-size: 2.6rem;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.9);
   }
   .ribbon {
     position: absolute;
@@ -102,11 +149,10 @@
     text-transform: uppercase;
     padding: 2px 8px;
   }
-  .ribbon.emu {
+  .emu-ribbon {
     background: rgba(255, 255, 255, 0.9);
     color: #101217;
   }
-  /* RecompArt shows an empty ribbon when asked for none. */
   .store-art :global(.ribbon:empty) {
     display: none;
   }

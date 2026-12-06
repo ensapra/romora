@@ -3,6 +3,7 @@ name = "melonDS Android"
 kind = "emulator"
 description = "Nintendo DS emulator for Android, based on melonDS."
 homepage = "https://github.com/rafaelvcaetano/melonDS-android"
+art = "app/src/main/ic_launcher-web.png"
 systems = ["nds"]
 
 [source]

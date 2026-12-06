@@ -4,6 +4,7 @@ kind = "emulator"
 saves_note = "on macOS Romora does not point it at the save folder yet."
 description = "Sega Dreamcast, Naomi and Atomiswave emulator."
 homepage = "https://github.com/flyinghead/flycast"
+art = "shell/linux/flycast.png"
 systems = ["dc"]
 
 [source]

@@ -5,6 +5,7 @@ kind = "emulator"
 saves_note = "Xbox saves live inside the hard disk image."
 description = "Original Xbox emulator."
 homepage = "https://github.com/xemu-project/xemu"
+art = "ui/icons/xemu.svg"
 systems = ["xbox"]
 
 [source]

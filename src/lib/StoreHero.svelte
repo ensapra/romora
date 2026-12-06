@@ -1,0 +1,272 @@
+<script lang="ts">
+  // The Store's banner: new and trending ports and emulators, one slide at a time. It slides on by
+  // itself, pauses while the player is on it, and is a native scroller, so a phone swipes it.
+  import type { StoreItem } from "./api";
+  import StoreArt from "./StoreArt.svelte";
+  import { kindLabel } from "./ports";
+
+  let {
+    slides,
+    forLine,
+    installed,
+    canInstall,
+    onOpen,
+  }: {
+    slides: { item: StoreItem; tag: "New" | "Trending" }[];
+    forLine: (i: StoreItem) => string;
+    installed: (id: string) => boolean;
+    canInstall: boolean;
+    onOpen: (id: string) => void;
+  } = $props();
+
+  let track = $state<HTMLElement>();
+  let current = $state(0);
+  let held = $state(false);
+  const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function go(n: number) {
+    if (!track || !slides.length) return;
+    const i = (n + slides.length) % slides.length;
+    track.scrollTo({ left: i * track.clientWidth, behavior: reduced ? "auto" : "smooth" });
+  }
+  function onScroll() {
+    if (track) current = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+  }
+
+  $effect(() => {
+    if (slides.length < 2 || held || reduced) return;
+    const t = setInterval(() => go(current + 1), 6000);
+    return () => clearInterval(t);
+  });
+</script>
+
+{#if slides.length}
+  <section
+    class="hero"
+    aria-roledescription="carousel"
+    aria-label="New and trending"
+    onmouseenter={() => (held = true)}
+    onmouseleave={() => (held = false)}
+    onfocusin={() => (held = true)}
+    onfocusout={() => (held = false)}
+    ontouchstart={() => (held = true)}
+    ontouchend={() => setTimeout(() => (held = false), 4000)}
+  >
+    <div class="track" bind:this={track} onscroll={onScroll}>
+      {#each slides as s, n (s.item.id)}
+        <article class="slide" class:emu={s.item.kind === "emulator"} aria-roledescription="slide" aria-label="{n + 1} of {slides.length}: {s.item.name}" inert={n !== current}>
+          <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
+          <div class="shade"></div>
+          <div class="text">
+            <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
+            <h2>{s.item.name}</h2>
+            <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
+            {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
+            <div class="actions">
+              {#if installed(s.item.id)}
+                <span class="ok">Installed</span>
+              {:else if canInstall}
+                <button class="btn primary" onclick={() => onOpen(s.item.id)}>Get it</button>
+              {/if}
+              <button class="btn ghost" data-item={s.item.id} onclick={() => onOpen(s.item.id)}>Details</button>
+            </div>
+          </div>
+        </article>
+      {/each}
+    </div>
+    {#if slides.length > 1}
+      <div class="nav">
+        <button class="arrow" aria-label="Previous" onclick={() => go(current - 1)}>‹</button>
+        <div class="dots">
+          {#each slides as s, n (s.item.id)}
+            <button class="dot" class:on={n === current} aria-label="Show {s.item.name}" aria-current={n === current} onclick={() => go(n)}></button>
+          {/each}
+        </div>
+        <button class="arrow" aria-label="Next" onclick={() => go(current + 1)}>›</button>
+      </div>
+    {/if}
+  </section>
+{/if}
+
+<style>
+  /* One size for every slide, whatever its picture or text. */
+  .hero {
+    position: relative;
+    height: clamp(260px, 30vw, 380px);
+    border-radius: calc(var(--radius) + 4px);
+    overflow: hidden;
+    margin-bottom: 30px;
+    background: var(--surface);
+  }
+  .track {
+    display: flex;
+    height: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .track::-webkit-scrollbar {
+    display: none;
+  }
+  .slide {
+    position: relative;
+    flex: 0 0 100%;
+    min-width: 0;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .art {
+    position: absolute;
+    inset: 0 0 0 32%;
+  }
+  .art :global(.store-art) {
+    border-radius: 0;
+  }
+  /* Same fade as a game card's title: the picture runs dark under the words. */
+  .shade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, var(--surface) 32%, color-mix(in srgb, var(--surface) 55%, transparent) 50%, transparent 75%),
+      linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
+  }
+  .text {
+    position: absolute;
+    left: clamp(20px, 4vw, 44px);
+    top: 0;
+    bottom: 0;
+    width: min(44%, 440px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  .tag {
+    align-self: flex-start;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .tag.new {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  h2 {
+    margin: 0;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    line-height: 1.1;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .for {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .desc {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 0.92rem;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .ok {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .nav {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .arrow {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+  .dots {
+    display: flex;
+    gap: 6px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.45);
+    transition: width 0.25s, background 0.25s;
+  }
+  .dot.on {
+    width: 22px;
+    background: #fff;
+  }
+
+  /* Phones: the picture fills the slide and the words sit on its faded foot; swipe to change. */
+  @media (max-width: 600px) {
+    .hero {
+      height: 340px;
+    }
+    .art {
+      inset: 0;
+    }
+    .shade {
+      background: linear-gradient(to bottom, rgba(10, 12, 17, 0) 25%, rgba(10, 12, 17, 0.75) 55%, rgba(10, 12, 17, 0.95) 100%);
+    }
+    .text {
+      top: auto;
+      left: 16px;
+      right: 16px;
+      bottom: 44px;
+      width: auto;
+      justify-content: flex-end;
+      color: #fff;
+    }
+    .for {
+      color: #c9ced8;
+    }
+    .desc {
+      display: none;
+    }
+    .nav {
+      left: 0;
+      right: 0;
+      bottom: 12px;
+      justify-content: center;
+    }
+    .arrow {
+      display: none;
+    }
+  }
+</style>

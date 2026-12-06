@@ -3,6 +3,7 @@ name = "SkyEmu"
 kind = "emulator"
 description = "Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS emulator."
 homepage = "https://github.com/skylersaleh/SkyEmu"
+art = "src/resources/icons/icon.png"
 systems = ["gb", "gbc", "gba", "nds"]
 
 [source]

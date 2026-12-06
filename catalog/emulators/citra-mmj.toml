@@ -3,6 +3,7 @@ name = "Citra MMJ"
 kind = "emulator"
 description = "Nintendo 3DS emulator for Android, a fast fork of Citra."
 homepage = "https://github.com/weihuoya/citra"
+art = "dist/icon.png"
 systems = ["3ds"]
 
 [source]

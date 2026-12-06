@@ -5,6 +5,7 @@ kind = "emulator"
 saves_note = "Saturn saves share one backup memory file for every game."
 description = "Sega Saturn emulator."
 homepage = "https://github.com/StrikerX3/Ymir"
+art = "apps/ymir-sdl3/res/ymir.png"
 systems = ["saturn"]
 
 [source]

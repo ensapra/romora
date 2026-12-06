@@ -222,27 +222,17 @@ const storeItems: StoreItem[] = [
   { id: "sonic3air", method: "decomp", requires: null, name: "Sonic 3 A.I.R.", kind: "port", description: "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data.", homepage: null, systems: [], games: [{ platform: "genesis", title: "Sonic 3 & Knuckles" }], added: day(260), popularity: 5600 },
   { id: "dusklight", method: "decomp", requires: null, name: "Dusklight", kind: "port", description: "Twilight Princess on PC and mobile, with a variety of fixes and improvements.", homepage: null, systems: [], games: [{ platform: "ngc", title: "The Legend of Zelda: Twilight Princess" }], added: day(9), popularity: 4300 },
   { id: "unleashedrecomp", method: "recomp", requires: null, name: "Unleashed Recompiled", kind: "port", description: "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.", homepage: null, systems: [], games: [{ platform: "xbox360", title: "Sonic Unleashed" }], added: day(120), popularity: 6900 },
-  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [], added: day(400), popularity: 15200 },
-  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [], added: day(400), popularity: 13900 },
-  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [], added: day(400), popularity: 8700 },
-  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [], added: day(400), popularity: 6100 },
-  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [], added: day(400), popularity: 9900 },
-  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [], added: day(400), popularity: 7200 },
-  { id: "snes9x", name: "Snes9x", kind: "emulator", method: null, requires: null, description: "Super Nintendo emulator.", homepage: null, systems: ["snes"], games: [], added: day(400), popularity: 5200 },
-  { id: "gopher64", name: "Gopher64", kind: "emulator", method: null, requires: null, description: "Fast, easy Nintendo 64 emulator.", homepage: null, systems: ["n64"], games: [], added: day(6), popularity: 1400 },
-  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [], added: day(400), popularity: 3300 },
+  { id: "duckstation", name: "DuckStation", kind: "emulator", method: null, requires: null, description: "Fast, accurate PlayStation emulator.", homepage: null, systems: ["psx"], games: [], art: "scripts/appimage/org.duckstation.DuckStation.png", source: { github: "stenzek/duckstation" }, added: day(400), popularity: 15200 },
+  { id: "pcsx2", name: "PCSX2", kind: "emulator", method: null, requires: null, description: "PlayStation 2 emulator.", homepage: null, systems: ["ps2"], games: [], art: "bin/resources/icons/AppIconLarge.png", source: { github: "PCSX2/pcsx2" }, added: day(400), popularity: 13900 },
+  { id: "mgba", name: "mGBA", kind: "emulator", method: null, requires: null, description: "Game Boy Advance, Game Boy and Game Boy Color emulator.", homepage: null, systems: ["gba", "gb", "gbc"], games: [], art: "res/mgba-256.png", source: { github: "mgba-emu/mgba" }, added: day(400), popularity: 8700 },
+  { id: "melonds", name: "melonDS", kind: "emulator", method: null, requires: null, description: "Nintendo DS emulator.", homepage: null, systems: ["nds"], games: [], art: "res/icon/melon_192x192.png", source: { github: "melonDS-emu/melonDS" }, added: day(400), popularity: 6100 },
+  { id: "ppsspp", name: "PPSSPP", kind: "emulator", method: null, requires: null, description: "PlayStation Portable emulator.", homepage: null, systems: ["psp"], games: [], art: "icons/icon-512.svg", source: { github: "hrydgard/ppsspp" }, added: day(400), popularity: 9900 },
+  { id: "cemu", name: "Cemu", kind: "emulator", method: null, requires: null, description: "Wii U emulator.", homepage: null, systems: ["wiiu"], games: [], art: "src/resource/logo_icon.png", source: { github: "cemu-project/Cemu" }, added: day(400), popularity: 7200 },
+  { id: "snes9x", name: "Snes9x", kind: "emulator", method: null, requires: null, description: "Super Nintendo emulator.", homepage: null, systems: ["snes"], games: [], art: "gtk/data/snes9x.svg", source: { github: "snes9xgit/snes9x" }, added: day(400), popularity: 5200 },
+  { id: "gopher64", name: "Gopher64", kind: "emulator", method: null, requires: null, description: "Fast, easy Nintendo 64 emulator.", homepage: null, systems: ["n64"], games: [], art: "data/icon/gopher64.png", source: { github: "gopher64/gopher64" }, added: day(6), popularity: 1400 },
+  { id: "ares", name: "ares", kind: "emulator", method: null, requires: null, description: "Multi-system emulator focused on accuracy.", homepage: null, systems: ["n64", "snes", "nes", "genesis", "gb", "gba"], games: [], art: "ares/ares/resource/icon@2x.png", source: { github: "ares-emulator/ares" }, added: day(400), popularity: 3300 },
 ];
-/** libretro-thumbnails names of the sample ports' games, for their Store banners. */
-const bannerNames: Record<string, [string, string]> = {
-  "The Legend of Zelda: Majora's Mask": [N64, "Legend of Zelda, The - Majora's Mask (USA)"],
-  "The Legend of Zelda: Ocarina of Time": [N64, "Legend of Zelda, The - Ocarina of Time (USA)"],
-  "Star Fox 64": [N64, "Star Fox 64 (USA)"],
-  "Banjo-Kazooie": [N64, "Banjo-Kazooie (USA)"],
-  "Mario Kart 64": [N64, "Mario Kart 64 (USA)"],
-  "Perfect Dark": [N64, "Perfect Dark (USA)"],
-  "Sonic 3 & Knuckles": [MD, "Sonic The Hedgehog 3 (USA)"],
-  "The Legend of Zelda: Twilight Princess": ["Nintendo_-_GameCube", "Legend of Zelda, The - Twilight Princess (USA)"],
-};
+
 
 let picks = 0;
 // Community scores and GitHub voting, kept in memory for the preview.
@@ -724,11 +714,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         if (item) out[id] = { option, kind: item.kind, installed: installedApps.has(option) };
       }
       return out as T;
-    }
-    case "port_banner": {
-      const n = bannerNames[args.title];
-      if (!n || !realArt) return null as T;
-      return `https://raw.githubusercontent.com/libretro-thumbnails/${n[0]}/master/Named_Titles/${encodeURIComponent(n[1])}.png` as T;
     }
     case "port_art": {
       // The game's cover when it's in the library, as the app does.

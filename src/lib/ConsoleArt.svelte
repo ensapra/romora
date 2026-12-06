@@ -2,8 +2,7 @@
   // The console's picture (libretro's icons, linked, not shipped) on a colour. Romora's own drawn
   // device shape shows instead when there's no picture or it can't load (offline).
   import { consoleIcon } from "./consoles";
-  /** `fill`: cover a frame of any shape (Store banners) instead of keeping 4:3. */
-  let { id, fill = false }: { id: string; fill?: boolean } = $props();
+  let { id }: { id: string } = $props();
   const icon = $derived(consoleIcon(id));
   let failed = $state(false);
   let loaded = $state(false);
@@ -24,7 +23,7 @@
   const hue = $derived(hues[id] ?? [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
 </script>
 
-<svg class="art" viewBox="0 0 120 90" preserveAspectRatio={fill ? "xMidYMid slice" : "xMidYMid meet"} aria-hidden="true" style="--h: {hue}">
+<svg class="art" viewBox="0 0 120 90" aria-hidden="true" style="--h: {hue}">
   <defs>
     <linearGradient id="g-{id}" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="hsl({hue} 55% 46%)" />

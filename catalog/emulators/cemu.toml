@@ -5,6 +5,7 @@ kind = "emulator"
 saves_note = "Wii U saves are folders per game and user inside its mlc folder."
 description = "Wii U emulator."
 homepage = "https://github.com/cemu-project/Cemu"
+art = "src/resource/logo_icon.png"
 systems = ["wiiu"]
 
 [source]

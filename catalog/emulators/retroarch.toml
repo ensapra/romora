@@ -3,6 +3,7 @@ name = "RetroArch"
 kind = "emulator"
 description = "One app for many consoles, each through its own core. On Android, Romora syncs its saves."
 homepage = "https://www.retroarch.com"
+art = "media/com.libretro.RetroArch.svg"
 systems = ["gb", "gbc", "gba", "nes", "famicom", "snes", "n64", "genesis", "sms", "gamegear", "psx", "pce", "tg16", "atari2600", "ngp", "wonderswan", "wonderswan-color", "ws", "arcade"]
 
 # libretro publishes its Android builds on its own server; the GitHub release gives the version.

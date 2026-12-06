@@ -4,6 +4,7 @@ kind = "emulator"
 saves_note = "on macOS Romora does not point it at the save folder yet."
 description = "Super Nintendo emulator."
 homepage = "https://github.com/snes9xgit/snes9x"
+art = "gtk/data/snes9x.svg"
 systems = ["snes"]
 
 [source]

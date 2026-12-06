@@ -5,6 +5,7 @@ kind = "emulator"
 saves_note = "it keeps each game's saves as folders inside its memory stick folder."
 description = "PlayStation Portable emulator."
 homepage = "https://github.com/hrydgard/ppsspp"
+art = "icons/icon-512.svg"
 systems = ["psp"]
 
 [source]

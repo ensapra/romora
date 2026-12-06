@@ -5,6 +5,7 @@ kind = "emulator"
 saves_note = "PS Vita saves are folders per game inside its ux0 folder."
 description = "PlayStation Vita emulator."
 homepage = "https://github.com/Vita3K/Vita3K"
+art = "vita3k/org.vita3k.vita3k.svg"
 systems = ["psvita"]
 
 [source]

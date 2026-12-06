@@ -3,6 +3,7 @@ name = "PCSX2"
 kind = "emulator"
 description = "PlayStation 2 emulator."
 homepage = "https://github.com/PCSX2/pcsx2"
+art = "bin/resources/icons/AppIconLarge.png"
 systems = ["ps2"]
 
 [source]

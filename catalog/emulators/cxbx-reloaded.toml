@@ -5,6 +5,7 @@ kind = "emulator"
 saves_note = "Xbox saves live inside its emulated hard disk folder."
 description = "Original Xbox emulator for Windows."
 homepage = "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded"
+art = "src/gui/resource/Icon-License-CC4.svg"
 systems = ["xbox"]
 
 [source]

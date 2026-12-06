@@ -4,6 +4,7 @@
   import ConsoleArt from "../ConsoleArt.svelte";
   import FolderTile from "../FolderTile.svelte";
   import StoreArt from "../StoreArt.svelte";
+  import StoreHero from "../StoreHero.svelte";
   import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
@@ -93,16 +94,6 @@
   );
   const shownFolder = $derived(folder && !q ? consoles.find((c) => c.id === folder) : undefined);
   const shownItem = $derived(sheet ? items.find((i) => i.id === sheet) : undefined);
-
-  // The banner turns every few seconds, unless the pointer or focus is on it.
-  let slide = $state(0);
-  let held = $state(false);
-  $effect(() => {
-    if (featured.length < 2 || held) return;
-    const t = setInterval(() => (slide = (slide + 1) % featured.length), 7000);
-    return () => clearInterval(t);
-  });
-  const go = (n: number) => (slide = (n + featured.length) % featured.length);
 
   function openSheet(id: string) {
     sheet = id;
@@ -244,57 +235,14 @@
 {/snippet}
 
 {#snippet tile(i: StoreItem, why: string, inConsole?: string)}
-  <button class="tile" data-card data-item={i.id} onclick={() => openSheet(i.id)}>
-    <span class="tile-art"><StoreArt item={i} console={inConsole} /></span>
-    <span class="tile-name">{i.name}</span>
-    <span class="muted tile-why">{why}</span>
+  <button class="tile" class:square={i.kind === "emulator"} data-card data-item={i.id} onclick={() => openSheet(i.id)}>
+    <span class="tile-art"><StoreArt item={i} console={inConsole} ribbon={false} /></span>
+    <span class="tile-details">
+      <span class="tile-name">{i.name}</span>
+      <span class="tile-why">{why}</span>
+    </span>
+    {#if installed.has(i.id)}<span class="tile-tag">Installed</span>{/if}
   </button>
-{/snippet}
-
-{#snippet hero()}
-  {#if featured.length}
-    {@const f = featured[Math.min(slide, featured.length - 1)]}
-    {@const app = installed.get(f.item.id)}
-    <section
-      class="hero"
-      aria-roledescription="carousel"
-      aria-label="New and trending"
-      onmouseenter={() => (held = true)}
-      onmouseleave={() => (held = false)}
-      onfocusin={() => (held = true)}
-      onfocusout={() => (held = false)}
-    >
-      {#key f.item.id}
-        <div class="hero-art"><StoreArt item={f.item} ribbon={false} /></div>
-      {/key}
-      <div class="hero-shade"></div>
-      <div class="hero-text">
-        <span class="hero-tag" class:new={f.tag === "New"}>{f.tag}</span>
-        <h2>{f.item.name}</h2>
-        <p class="hero-for">{kindLabel(f.item)} · {forLine(f.item)}</p>
-        {#if f.item.description}<p class="hero-desc">{f.item.description}</p>{/if}
-        <div class="hero-actions">
-          {#if app}
-            <span class="ok">Installed</span>
-          {:else if !installUnavailable}
-            <button class="btn primary" onclick={() => openSheet(f.item.id)}>Get it</button>
-          {/if}
-          <button class="btn ghost" data-item={f.item.id} onclick={() => openSheet(f.item.id)}>Details</button>
-        </div>
-      </div>
-      {#if featured.length > 1}
-        <div class="hero-nav">
-          <button class="arrow" aria-label="Previous" onclick={() => go(slide - 1)}>‹</button>
-          <div class="dots" role="tablist" aria-label="Pick a banner">
-            {#each featured as x, n (x.item.id)}
-              <button role="tab" class="dot" class:on={n === slide} aria-selected={n === slide} aria-label={x.item.name} onclick={() => go(n)}></button>
-            {/each}
-          </div>
-          <button class="arrow" aria-label="Next" onclick={() => go(slide + 1)}>›</button>
-        </div>
-      {/if}
-    </section>
-  {/if}
 {/snippet}
 
 {#snippet row(title: string, list: { item: StoreItem; why: string; console?: string }[])}
@@ -328,25 +276,25 @@
   </header>
   {#if shownFolder.ports.length}
     <h3 class="section-title">Ports <span class="count">{shownFolder.ports.length}</span></h3>
-    <div class="grid">{#each shownFolder.ports as i (i.id)}{@render card(i, shownFolder.id)}{/each}</div>
+    <div class="tile-grid">{#each shownFolder.ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "), shownFolder.id)}{/each}</div>
   {/if}
   {#if shownFolder.emulators.length}
     <h3 class="section-title">Emulators <span class="count">{shownFolder.emulators.length}</span></h3>
-    <div class="grid">{#each shownFolder.emulators as i (i.id)}{@render card(i, shownFolder.id)}{/each}</div>
+    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, "Emulator", shownFolder.id)}{/each}</div>
   {/if}
 {:else}
   {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
     {#if section.id === "featured"}
-      {@render hero()}
+      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} />
     {:else if section.id === "forYou"}
       {@render row(
         "For you",
-        forYou.length ? forYou : byPopularity.filter((i) => !installed.has(i.id)).slice(0, 10).map((i) => ({ item: i, why: kindLabel(i) })),
+        forYou.length ? forYou : byPopularity.filter((i) => !installed.has(i.id)).slice(0, 10).map((i) => ({ item: i, why: forLine(i) })),
       )}
     {:else if section.id === "popular"}
-      {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i, why: `${kindLabel(i)} · ${forLine(i)}` })))}
+      {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i, why: forLine(i) })))}
     {:else if section.id === "new"}
-      {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i, why: `${kindLabel(i)} · ${forLine(i)}` })))}
+      {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i, why: forLine(i) })))}
     {:else if section.id === "consoles"}
       <section class="store-row" aria-label="Consoles">
         <h2 class="section-title">Consoles <span class="count">{consoles.length}</span></h2>
@@ -453,157 +401,57 @@
     padding-top: 18px;
   }
 
-  /* New and trending: one wide banner at a time. */
-  .hero {
-    position: relative;
-    height: clamp(240px, 34vw, 380px);
-    border-radius: calc(var(--radius) + 4px);
-    overflow: hidden;
-    margin-bottom: 30px;
-    background: var(--surface);
-  }
-  .hero-art {
-    position: absolute;
-    inset: 0 0 0 30%;
-    animation: fade 0.5s ease;
-  }
-  .hero-art :global(.store-art) {
-    border-radius: 0;
-  }
-  .hero-shade {
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(90deg, var(--surface) 30%, color-mix(in srgb, var(--surface) 60%, transparent) 55%, transparent 80%),
-      linear-gradient(0deg, rgba(0, 0, 0, 0.45), transparent 40%);
-  }
-  .hero-text {
-    position: absolute;
-    left: clamp(20px, 4vw, 44px);
-    top: 50%;
-    transform: translateY(-50%);
-    width: min(46%, 440px);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .hero-tag {
-    align-self: flex-start;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--text);
-  }
-  .hero-tag.new {
-    background: var(--accent);
-    color: var(--accent-ink);
-  }
-  .hero h2 {
-    margin: 0;
-    font-size: clamp(1.4rem, 3vw, 2.2rem);
-    line-height: 1.1;
-  }
-  .hero-for {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  .hero-desc {
-    margin: 0;
-    color: var(--text-2);
-    font-size: 0.92rem;
-    line-height: 1.45;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .hero-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .hero-nav {
-    position: absolute;
-    right: 16px;
-    bottom: 14px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .arrow {
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.45);
-    color: #fff;
-    font-size: 1.2rem;
-    line-height: 1;
-  }
-  .dots {
-    display: flex;
-    gap: 6px;
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.45);
-    transition: width 0.2s, background 0.2s;
-  }
-  .dot.on {
-    width: 22px;
-    background: #fff;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-
   /* Side-scrolling rows of small tiles. */
   .store-row {
     margin-bottom: 30px;
   }
+  /* Tiles: the picture with its name on a faded foot, like a game card. Ports are wide,
+     emulators square at the same height. */
   .tile {
-    flex: none;
-    width: 230px;
-    border: 0;
-    padding: 0;
-    background: transparent;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .tile-art {
+    --tile-h: 132px;
     position: relative;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--radius);
-    overflow: hidden;
+    flex: none;
+    width: calc(var(--tile-h) * 16 / 9);
+    height: var(--tile-h);
     border: 2px solid transparent;
-    margin-bottom: 4px;
+    border-radius: var(--radius);
+    padding: 0;
+    overflow: hidden;
+    background: var(--surface);
+    text-align: left;
     transition: transform 0.15s, border-color 0.15s;
   }
-  .tile:hover .tile-art,
-  .tile:focus-visible .tile-art {
+  .tile.square {
+    width: var(--tile-h);
+  }
+  .tile:hover,
+  .tile:focus-visible {
     transform: translateY(-2px);
     border-color: var(--accent);
-  }
-  .tile:focus-visible {
     outline: none;
+  }
+  .tile-art {
+    position: absolute;
+    inset: 0;
+  }
+  .tile-details {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 10px 8px;
+    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);
+    color: #fff;
   }
   .tile-name {
     font-weight: 600;
+    line-height: 1.25;
+  }
+  .tile-why {
+    font-size: 0.75rem;
+    color: #d3d7df;
   }
   .tile-name,
   .tile-why {
@@ -611,139 +459,48 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .tile-why {
-    font-size: 0.8rem;
+  .tile-tag {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 7px;
   }
-  .grid + .section-title {
+  .tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .tile-grid.square {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+  .tile-grid .tile {
+    width: auto;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .tile-grid .tile.square {
+    aspect-ratio: 1;
+  }
+  .tile-grid + .section-title {
     margin-top: 26px;
   }
 
   @media (max-width: 600px) {
-    .hero {
-      height: auto;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .hero-art {
-      position: relative;
-      inset: auto;
-      aspect-ratio: 16 / 9;
-    }
-    .hero-shade {
-      display: none;
-    }
-    .hero-text {
-      position: static;
-      transform: none;
-      width: auto;
-      padding: 14px 16px 52px;
-    }
     .tile {
-      width: 180px;
+      --tile-h: 112px;
     }
-  }
-  .kind {
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  h3 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-  .desc {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--text-2);
-    line-height: 1.45;
-  }
-  .for {
-    margin: 0;
-    font-size: 0.8rem;
-  }
-  .foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: auto;
-    padding-top: 12px;
-    min-height: 46px;
-  }
-  .small {
-    font-size: 0.82rem;
-  }
-  .btn.small {
-    padding: 7px 14px;
-  }
-  .anyway {
-    display: flex;
-    gap: 6px;
-  }
-  .btn.danger {
-    background: var(--danger);
-    color: var(--bg);
-  }
-  .vt {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: 0.78rem;
-    text-align: left;
-    color: var(--muted);
-  }
-  button.vt {
-    cursor: pointer;
-  }
-  button.vt:hover {
-    text-decoration: underline;
-  }
-  .vt.clean {
-    color: var(--accent);
-  }
-  .vt.caution {
-    color: var(--caution);
-  }
-  .vt.flagged {
-    color: var(--danger);
-  }
-  .ok {
-    color: var(--accent);
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-  .bar {
-    flex: 1;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-  .bar span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.2s linear;
-  }
-  .how {
-    color: var(--muted);
-  }
-  .removing {
-    gap: 6px;
-  }
-  .spin {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
+    .tile-grid {
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+    .tile-grid.square {
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
     }
   }
 </style>

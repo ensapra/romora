@@ -3,6 +3,7 @@ name = "SameBoy"
 kind = "emulator"
 description = "Accurate Game Boy and Game Boy Color emulator."
 homepage = "https://github.com/LIJI32/SameBoy"
+art = "iOS/AppIcon76x76@2x.png"
 systems = ["gb", "gbc"]
 
 [source]

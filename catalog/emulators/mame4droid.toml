@@ -3,6 +3,7 @@ name = "MAME4droid"
 kind = "emulator"
 description = "Arcade emulator for Android, based on current MAME."
 homepage = "https://github.com/seleuco/MAME4droid-current"
+art = "android-MAME4droid/app/src/main/res/drawable/icon.png"
 systems = ["arcade"]
 
 [source]

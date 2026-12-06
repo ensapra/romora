@@ -5,6 +5,7 @@ kind = "emulator"
 no_saves = true
 description = "Atari 2600 emulator."
 homepage = "https://github.com/stella-emu/stella"
+art = "src/common/stella.png"
 systems = ["atari2600"]
 
 [source]

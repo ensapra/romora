@@ -3,6 +3,7 @@ name = "DuckStation"
 kind = "emulator"
 description = "Fast, accurate PlayStation emulator."
 homepage = "https://github.com/stenzek/duckstation"
+art = "scripts/appimage/org.duckstation.DuckStation.png"
 systems = ["psx"]
 
 [source]
