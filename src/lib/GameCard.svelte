@@ -260,18 +260,32 @@
     aspect-ratio: var(--art-ratio, 3 / 4);
     width: 100%;
     padding: 0;
-    border: 2px solid transparent;
+    border: 0;
     border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
-    transition: border-color 0.15s, transform 0.18s ease-out, box-shadow 0.18s;
+    transition: transform 0.18s ease-out, box-shadow 0.18s;
+  }
+  /* The highlight ring is drawn on top of everything on the cover, the info and delete buttons
+     included, so they sit inside it. */
+  .card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    pointer-events: none;
+    transition: border-color 0.15s;
   }
   .art:hover,
   .art:focus-visible {
-    border-color: var(--accent);
     outline: none;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   }
+  .card:has(.art:hover)::after,
+  .card:has(.art:focus-visible)::after,
+  :global(body.pad) .card:has(.art:focus)::after { border-color: var(--accent); }
   /* The whole card lifts, so the info and delete buttons stay attached to the cover's corner. */
   .card { transition: transform 0.18s ease-out; }
   .card:has(.art:hover),
