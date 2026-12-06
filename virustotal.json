@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T09:02:08.576Z",
+ "updated": "2026-12-06T09:10:27.598Z",
  "files": {
   "a46664a01623ad5d7cc82d29a9889699f6a98c9501c7a959a089f34380c1f078": {
    "malicious": 1,
@@ -2123,8 +2123,11 @@
    "checked": "2026-12-06T03:33:35.378Z"
   },
   "a2726ff537e8d51ab22fb2ab79c7dabdbf32e372681ea1192b75bcce484eb96c": {
-   "pending": true,
-   "checked": "2026-12-06T09:02:08.576Z"
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 43,
+   "scanned": "2026-12-06T09:03:28.000Z",
+   "checked": "2026-12-06T09:10:27.598Z"
   },
   "cc2d325a21313c36addb348765ed34c8c4bf7483644f0ea3a664217294295c96": {
    "malicious": 2,
@@ -2134,12 +2137,39 @@
    "checked": "2026-12-06T09:02:08.576Z"
   },
   "1387e44943d414059b0deee05e12543f6054686a011759b4f4410c36904af674": {
-   "pending": true,
-   "checked": "2026-12-06T09:02:08.576Z"
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-06T09:04:28.000Z",
+   "checked": "2026-12-06T09:10:27.598Z"
   },
   "805b411e3a4b7757779f498da63684c07b9fa9244a6bcbb7be3a6d35095b58a6": {
-   "pending": true,
-   "checked": "2026-12-06T09:02:08.576Z"
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-06T09:05:14.000Z",
+   "checked": "2026-12-06T09:10:27.598Z"
+  },
+  "bfde3985365247f083ee47568b496eaf8a4a0845155a95802bc8f4a4871c60d5": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-28T14:37:53.000Z",
+   "checked": "2026-12-06T09:10:27.598Z"
+  },
+  "352380418f2376640825fe65b0ba085e12e7b792205cfa435a6caa0202e54b5c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-10-06T17:54:42.000Z",
+   "checked": "2026-12-06T09:10:27.598Z"
+  },
+  "c3c80f5d0b7bf4c2a21386ae573d70f57d84046aee00906814a88081923b8046": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-10-07T00:06:14.000Z",
+   "checked": "2026-12-06T09:10:27.598Z"
   }
  },
  "assets": {
