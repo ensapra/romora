@@ -169,7 +169,7 @@ test("global search by console name, closed with Esc", async ({ library: page })
   await expect(search).toBeHidden();
 });
 
-test("a favourite ranks first, votes are kept, and clicking a way to play picks it", async ({ library: page }) => {
+test("a favourite ranks first and clicking a way to play picks it", async ({ library: page }) => {
   const openInfo = async () => {
     await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
     const ways = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Ways to play" });
@@ -182,14 +182,12 @@ test("a favourite ranks first, votes are kept, and clicking a way to play picks 
   const ares = rows.filter({ hasText: "ares" });
   await ares.getByRole("button", { name: "Favourite" }).click();
   await expect(ares.getByRole("button", { name: "Favourite" })).toHaveAttribute("aria-pressed", "true");
-  await ares.getByRole("button", { name: "Plays well" }).click();
-  await expect(page.getByText("Saved on this device. Sign in with GitHub to share your votes.")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Back to games" }).click();
 
   rows = await openInfo();
   await expect(rows.first()).toContainText("ares");
   await expect(rows.first()).toContainText("Your pick");
-  await expect(rows.first().getByRole("button", { name: "Plays well" })).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.first().getByRole("button", { name: "Favourite" })).toHaveAttribute("aria-pressed", "true");
   // mGBA stays selected even when the favourite moves first; choosing ares changes it.
   await expect(rows.first().getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "false");
   await rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" }).click();

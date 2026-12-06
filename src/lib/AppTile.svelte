@@ -1,7 +1,7 @@
 <script lang="ts">
   // The one look for a port or an emulator anywhere in Romora (Store, Library, rows and grids).
   // A port: its game's title screen, wide, with its name on a faded foot like a game card.
-  // An emulator: its own app icon on a square, no backing, its name under it.
+  // An emulator: its own app icon in a square outline, no backing, its name on a faded foot.
   // Lay tiles out in a `.tile-grid` (or `.tile-grid.square` for emulators) or a ScrollRow.
   import type { StoreItem } from "./api";
   import StoreArt from "./StoreArt.svelte";
@@ -101,52 +101,26 @@
     padding: 2px 7px;
   }
 
-  /* Emulators: the icon alone, then its name; no card behind it. */
+  /* Emulators: a square outline with the icon inside and the name on a faded foot, like a game
+     card; nothing filled behind the icon. */
   .square {
     width: var(--tile-h);
-    background: transparent;
-    overflow: visible;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  /* The icon sits in a rounded outline, with nothing filled behind it. */
-  .square .art {
-    position: relative;
-    inset: auto;
-    flex: 1;
-    width: 100%;
-    min-height: 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
+    background: transparent;
+  }
+  .square .art {
+    bottom: 22px;
+  }
+  .square .details {
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 17, 0.55) 14px, rgba(10, 12, 17, 0.8));
   }
   button.square:hover,
   button.square:focus-visible {
-    border-color: transparent;
-  }
-  button.square:hover .art,
-  button.square:focus-visible .art {
     border-color: var(--accent);
   }
-  .square .details {
-    position: static;
-    width: 100%;
-    align-items: center;
-    padding: 4px 4px 2px;
-    background: none;
-    color: var(--text);
-    text-align: center;
-  }
-  .square .sub {
-    color: var(--muted);
-  }
-  .square .details > * {
-    max-width: 100%;
-  }
   .square .tag {
-    top: 4px;
-    right: 4px;
+    top: 6px;
+    right: 6px;
   }
 
   /* In a grid the tile takes the column's width. */
@@ -156,10 +130,6 @@
     aspect-ratio: 16 / 9;
   }
   :global(.tile-grid) > .app-tile.square {
-    aspect-ratio: auto;
-  }
-  :global(.tile-grid) > .app-tile.square .art {
-    flex: none;
     aspect-ratio: 1;
   }
   @media (max-width: 600px) {

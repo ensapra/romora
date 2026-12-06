@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ratingLine } from "./playOptions";
   import { kindLabel } from "./ports";
   import { saveWarning } from "./saves";
   import AppThumb from "./AppThumb.svelte";
@@ -56,11 +57,6 @@
     };
   });
 
-  function score(o: PlayOption) {
-    if (!o.score.votes) return "No votes yet";
-    return `${Math.round((o.score.average / 5) * 100)}% liked · ${o.score.votes} ${o.score.votes === 1 ? "vote" : "votes"}`;
-  }
-
   function pick(id: string) {
     // Selecting the option that is already selected confirms it (one press on a controller).
     if (chosen === id) onConfirm(id, options?.find((o) => o.id === id)?.name ?? null);
@@ -98,7 +94,7 @@
               </span>
               {#if saveWarning(o)}<span class="save-warning">{saveWarning(o)}</span>{/if}
             </span>
-            <span class="muted score">{score(o)}</span>
+            {#if ratingLine(o)}<span class="muted score">{ratingLine(o)}</span>{/if}
           </button>
         </li>
       {/each}

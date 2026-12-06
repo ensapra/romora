@@ -105,7 +105,7 @@
 
   // The speed graph: an area over the last few minutes, scaled to its peak.
   const W = 600;
-  const H = 120;
+  const H = 92;
   const peak = $derived(Math.max(1, ...speedHistory.samples));
   const graph = $derived.by(() => {
     const s = speedHistory.samples;
@@ -188,14 +188,9 @@
 {/snippet}
 
 <section class="now" aria-label="Downloading">
-  <div class="graph">
-    <div class="figures">
-      <div><span class="label">Speed</span><strong>{running.length ? `${bytes(speed)}/s` : "—"}</strong></div>
-      <div><span class="label">Peak</span><strong>{speedHistory.samples.length ? `${bytes(peak)}/s` : "—"}</strong></div>
-      <div><span class="label">Time left</span><strong>{running.length ? duration(overallEta) : "—"}</strong></div>
-      <div><span class="label">Left to download</span><strong>{remaining > 0 ? bytes(remaining) : "—"}</strong></div>
-    </div>
-    <svg role="img" aria-label="Download speed over the last few minutes" viewBox="0 0 {W} {H}" preserveAspectRatio="none">
+  <!-- One compact strip, like a game launcher: the speed graph, then the figures beside it. -->
+  <div class="strip">
+    <svg class="graph" role="img" aria-label="Download speed over the last few minutes" viewBox="0 0 {W} {H}" preserveAspectRatio="none">
       <defs>
         <linearGradient id="speed-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="var(--accent)" stop-opacity="0.45" />
@@ -204,6 +199,15 @@
       </defs>
       {#if graph}<path d={graph} fill="url(#speed-fill)" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" />{/if}
     </svg>
+    <div class="figures">
+      <strong class="state">{running.length ? "Downloading" : waiting.length ? "Paused" : "Idle"}</strong>
+      <div class="grid">
+        <div><strong>{running.length ? `${bytes(speed)}/s` : "—"}</strong><span class="label">Speed</span></div>
+        <div><strong>{speedHistory.samples.length ? `${bytes(peak)}/s` : "—"}</strong><span class="label">Peak</span></div>
+        <div><strong>{running.length ? duration(overallEta) : "—"}</strong><span class="label">Time left</span></div>
+        <div><strong>{remaining > 0 ? bytes(remaining) : "—"}</strong><span class="label">To download</span></div>
+      </div>
+    </div>
   </div>
   {#if current}
     <div class="current">
@@ -254,33 +258,55 @@
     overflow: hidden;
     margin-bottom: 8px;
   }
-  .graph {
+  .strip {
+    display: flex;
+    align-items: stretch;
+    min-height: 92px;
     background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 5%, transparent));
   }
-  .graph svg {
+  .graph {
+    flex: 1;
+    min-width: 0;
+    height: 92px;
     display: block;
-    width: 100%;
-    height: 110px;
+    border-right: 1px solid var(--line);
   }
   .figures {
-    position: relative;
-    display: flex;
-    gap: clamp(16px, 4vw, 40px);
-    padding: 14px 18px;
-    flex-wrap: wrap;
-  }
-  .figures div {
+    flex: none;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+  }
+  .state {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .figures .grid {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 4px 22px;
+  }
+  .figures .grid div {
+    display: flex;
+    flex-direction: column;
   }
   .label {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     color: var(--muted);
   }
-  .figures strong {
-    font-size: 1.15rem;
+  .figures .grid strong {
+    font-size: 0.95rem;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (max-width: 700px) {
+    .strip { flex-direction: column; }
+    .graph { height: 64px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .figures { padding: 10px 14px; }
+    .figures .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 10px; }
   }
   .current {
     border-top: 1px solid var(--line);
@@ -453,9 +479,6 @@
   @media (max-width: 600px) {
     .row {
       --thumb-w: 80px;
-    }
-    .graph svg {
-      height: 80px;
     }
     .row {
       grid-template-columns: auto minmax(0, 1fr);

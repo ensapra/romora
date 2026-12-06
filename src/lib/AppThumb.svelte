@@ -25,8 +25,9 @@
     aspect-ratio: 16 / 9;
     border-radius: 8px;
     background: var(--surface-2);
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
     flex: none;
   }
@@ -45,8 +46,8 @@
   }
   .cover {
     position: relative;
-    height: 100%;
-    width: auto;
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
   }
   .letter {

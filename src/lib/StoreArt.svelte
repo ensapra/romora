@@ -117,8 +117,9 @@
   }
   /* An emulator is its icon alone, on whatever is behind it. */
   .emu {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: none;
   }
   .icon {
