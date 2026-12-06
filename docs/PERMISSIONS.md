@@ -1,0 +1,83 @@
+# Permissions and privacy
+
+What Romora can access on your device, what it connects to, and why. The short version is in
+the [README](../README.md#permissions-and-privacy).
+
+**In short:** Romora has no telemetry, analytics, ads or crash reporting. It has no account or
+server of its own. It only talks to the services listed below, and only sends anything about you
+when you sign in to something or choose to send a bug report.
+
+## Android permissions
+
+| Permission | Shown as | Why Romora needs it |
+| --- | --- | --- |
+| `INTERNET` | (granted automatically) | Download ports, emulators, artwork and updates, and talk to your RomM server. |
+| `REQUEST_INSTALL_PACKAGES` | Install unknown apps | Install emulators from the catalog and Romora's own updates. Romora downloads the APK and opens Android's install screen; you confirm every install yourself. |
+| `REQUEST_DELETE_PACKAGES` | (no prompt) | Lets Remove open Android's uninstall screen for an emulator. You confirm every uninstall. |
+| `QUERY_ALL_PACKAGES` | (no prompt) | See which emulator apps are already installed, so Romora can launch them and offer updates. Emulators' app ids are read from the APK Romora downloads and can differ from the catalog's, so Romora asks to see all apps. It only checks for emulators; the list is never sent anywhere. |
+| `MANAGE_EXTERNAL_STORAGE` | All files access | Keep games and saves in a shared Romora folder that emulator apps such as RetroArch can open by path, and sync RetroArch's saves from there. Asked once in the welcome flow; you can turn it off in Android's settings. |
+| `READ_` / `WRITE_EXTERNAL_STORAGE` | Files and media | The same shared folder on older Android versions only (up to Android 10 and 12). |
+
+Folders you pick as a game source go through Android's own folder picker (Storage Access
+Framework); Romora only gets access to the folders you choose there.
+
+Romora is not distributed on Google Play. APKs come from this repository's
+[releases](https://github.com/ensapra/romora/releases) and are all signed with the same key.
+
+## Windows, macOS and Linux
+
+The desktop app asks for no special operating system permissions. It runs as your user and
+reads and writes only:
+
+- the folders you choose in the welcome flow and Settings (games, saves, BIOS, emulators, ports),
+- the config files of emulators and ports that Romora installs or sets up (to apply settings,
+  BIOS paths, controller and window options, and RetroAchievements sign-in),
+- its own app data folder (settings, cache, logs).
+
+It starts emulators and ports as normal programs when you press Play. Desktop builds update
+themselves from signed update bundles. On macOS the app is unsigned and not notarized, so macOS
+asks you to allow it under System Settings > Privacy & Security the first time.
+
+Romora never deletes or overwrites existing files in the folders you choose.
+
+## What Romora connects to
+
+| Service | When | What is sent |
+| --- | --- | --- |
+| GitHub (github.com, api.github.com, raw.githubusercontent.com) | Browsing and installing ports and emulators, checking for updates, catalog updates, VirusTotal results, community scores | Ordinary download and API requests. Nothing about you unless you sign in. |
+| Other official download sites (for example buildbot.libretro.com, git.eden-emu.dev) | Installing a catalog entry hosted there | Ordinary download requests. |
+| Your RomM server | Only if you add one | Your RomM user name and password when you sign in, then requests for your games, artwork and saves. Romora warns before sending a password over plain `http`. |
+| libretro-thumbnails (thumbnails.libretro.com) | Looking up box art, if that artwork source is on | The game's name. |
+| RetroAchievements (retroachievements.org) | Only if you sign in to RetroAchievements | Your user name and web API key, and game hashes to find achievement sets. |
+| Romora GitHub App | Only if you sign in with GitHub | See below. |
+
+Romora's VirusTotal results come from a file this repository publishes daily; the app itself
+never contacts VirusTotal and never uploads your files anywhere.
+
+## Optional GitHub sign-in
+
+Signing in with GitHub is optional. It uses GitHub's device flow (you enter a code on
+github.com) and gives Romora a token for the **Romora GitHub App**, which can only:
+
+- read and write Discussions on this repository (community score votes),
+- read your stars (to sync favourites),
+- read and write your gists (settings sync).
+
+It cannot touch your code or repositories. Settings sync keeps only harmless preferences, such as
+theme, layout options and favourites, in a **secret gist on your own account**, optionally encrypted with a
+passphrase. It never syncs passwords, tokens or folder paths. See [settings-sync.md](settings-sync.md).
+
+## Where your sign-ins are stored
+
+RomM and GitHub tokens are kept in your operating system's credential store (Windows Credential
+Manager, macOS Keychain, Linux Secret Service). Where there is none (Android, or Linux without a
+Secret Service), they go in a file in Romora's private app folder that only your user can read.
+The RetroAchievements sign-in is kept in its own file there, also readable only by your user.
+None of these leave your device except to sign in to the service they belong to.
+
+## Logs and bug reports
+
+Romora keeps a local log (up to about 3 MB) with tokens and passwords masked. Nothing is sent
+unless you use **Report a bug**: you see the exact text first, personal details are scrubbed,
+and it is filed as a GitHub issue on this repository (with your account if you are signed in,
+or by opening GitHub's new-issue page in your browser).
