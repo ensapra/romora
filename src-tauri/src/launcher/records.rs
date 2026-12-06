@@ -1,6 +1,7 @@
 //! What Romora remembers per game on this device: the chosen way to play and play time.
 //! Stored as `play.json` in the app's data folder.
 
+use crate::locks::MutexExt;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -87,18 +88,18 @@ impl Records {
     }
 
     pub fn get(&self, id: &str) -> Record {
-        self.games.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned().unwrap_or_default()
+        self.games.locked().get(id).cloned().unwrap_or_default()
     }
 
     /// Every game with a way to play picked, and that pick.
     pub fn choices(&self) -> Vec<(String, String)> {
-        let games = self.games.lock().unwrap_or_else(|e| e.into_inner());
+        let games = self.games.locked();
         games.iter().filter_map(|(id, r)| Some((id.clone(), r.choice.clone()?))).collect()
     }
 
     /// Changes one game's record and saves the file.
     pub fn update<T>(&self, id: &str, f: impl FnOnce(&mut Record) -> T) -> Result<T, String> {
-        let mut games = self.games.lock().unwrap_or_else(|e| e.into_inner());
+        let mut games = self.games.locked();
         let out = f(games.entry(id.to_string()).or_default());
         let text = serde_json::to_string_pretty(&*games).map_err(|e| e.to_string())?;
         if let Some(dir) = self.file.parent() {

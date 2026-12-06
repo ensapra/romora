@@ -6,6 +6,7 @@
 //! - `download-progress`: `{ id, received, total, speed, eta, step }`, a few times a second.
 //! - `download-finished`: `{ id, error, cancelled }` once a job is done, failed or cancelled.
 
+use crate::locks::MutexExt;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -81,7 +82,7 @@ impl Downloads {
 
     /// A panic in one job must not lock everyone else out.
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.locked()
     }
 
     pub fn list(&self) -> Vec<View> {

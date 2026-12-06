@@ -1,5 +1,6 @@
 //! Listing games, covers and the details panel.
 
+use crate::locks::MutexExt;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -50,7 +51,7 @@ pub async fn list_games(
     if from_saved {
         tauri::async_runtime::spawn(async move {
             let lib = app.state::<Library>();
-            let before = lib.roms.lock().unwrap().iter().map(|r| r.id).collect::<Vec<_>>();
+            let before = lib.roms.locked().iter().map(|r| r.id).collect::<Vec<_>>();
             if let Ok(now) = lib.fetch_roms().await {
                 if now.iter().map(|r| r.id).collect::<Vec<_>>() != before {
                     let _ = app.emit("games-changed", ());
@@ -101,7 +102,7 @@ pub fn artwork_options(lib: State<'_, Library>, id: String) -> Result<Vec<Artwor
     if has_custom {
         options.push(ArtworkOption { source: "custom".into(), label: "Custom artwork".into(), path: Some(custom.to_string_lossy().into_owned()), selected: true });
     }
-    let pin = lib.config.lock().unwrap().artwork_choices.get(&id).copied();
+    let pin = lib.config.locked().artwork_choices.get(&id).copied();
     let order = lib.settings().artwork().order;
     let selected = if has_custom {
         None

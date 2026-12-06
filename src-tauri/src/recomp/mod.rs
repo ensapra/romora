@@ -67,6 +67,26 @@ pub trait Host {
     fn game(&mut self, _games: &[profile::Subgame]) -> Result<usize, String> { Err("Choose which game in this release to set up".into()) }
 }
 
+/// Why a profile could not be loaded. Callers decide by the variant, never by the message.
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    /// This folder's recomplauncher.json can't be used (unreadable, invalid, too big,
+    /// outside its folder or for another repository); another location may still have one.
+    #[error("{0}")]
+    Unusable(String),
+    /// The profile is fine but setting it up failed.
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl From<String> for LoadError {
+    fn from(e: String) -> Self { LoadError::Failed(e) }
+}
+
+impl From<LoadError> for String {
+    fn from(e: LoadError) -> Self { e.to_string() }
+}
+
 pub struct Setup {
     pub profile: Profile,
     pub paths: Paths,
@@ -102,24 +122,24 @@ impl Setup {
     }
 
     pub fn load(install: &Path, game: &Path, repo: &str) -> Result<Option<Self>, String> {
-        Self::load_from(install, install, game, repo)
+        Self::load_from(install, install, game, repo).map_err(String::from)
     }
 
     /// Load a profile from one directory while using another directory as the
     /// executable and writable install root (used for unpacked AppImages).
-    pub fn load_from(profile_root: &Path, install: &Path, game: &Path, repo: &str) -> Result<Option<Self>, String> {
+    pub fn load_from(profile_root: &Path, install: &Path, game: &Path, repo: &str) -> Result<Option<Self>, LoadError> {
         let path = profile_root.join("recomplauncher.json");
         let metadata = match std::fs::metadata(&path) {
             Ok(m) => m,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(format!("Could not read recomplauncher.json: {e}")),
+            Err(e) => return Err(LoadError::Unusable(format!("Could not read recomplauncher.json: {e}"))),
         };
-        if !metadata.is_file() || metadata.len() > 1024 * 1024 { return Err("recomplauncher.json must be a file of at most 1 MiB".into()); }
-        paths::confined(profile_root, &path)?;
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let mut profile: Profile = serde_json::from_str(&text).map_err(|e| format!("Invalid recomplauncher.json: {e}"))?;
-        if profile.format != 1 { return Err(format!("Unsupported recomplauncher.json format {}", profile.format)); }
-        if profile.repo.as_ref().is_some_and(|r| !r.eq_ignore_ascii_case(repo)) { return Err("recomplauncher.json belongs to a different repository".into()); }
+        if !metadata.is_file() || metadata.len() > 1024 * 1024 { return Err(LoadError::Unusable("recomplauncher.json must be a file of at most 1 MiB".into())); }
+        paths::confined(profile_root, &path).map_err(LoadError::Unusable)?;
+        let text = std::fs::read_to_string(path).map_err(|e| LoadError::Unusable(format!("Could not read recomplauncher.json: {e}")))?;
+        let mut profile: Profile = serde_json::from_str(&text).map_err(|e| LoadError::Unusable(format!("Invalid recomplauncher.json: {e}")))?;
+        if profile.format != 1 { return Err(LoadError::Unusable(format!("Unsupported recomplauncher.json format {}", profile.format))); }
+        if profile.repo.as_ref().is_some_and(|r| !r.eq_ignore_ascii_case(repo)) { return Err(LoadError::Unusable("recomplauncher.json belongs to a different repository".into())); }
         inputs::normalize(&mut profile)?;
         let mut paths = Paths::new(install, game)?;
         paths.input_ids = profile.input_ids.clone();
@@ -127,7 +147,7 @@ impl Setup {
         let choices = match std::fs::read_to_string(&choice_file) {
             Ok(t) => serde_json::from_str(&t).map_err(|e| format!("Could not read the saved setup choices: {e}"))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Choices::default(),
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.to_string().into()),
         };
         let mut digest = Sha256::new(); digest.update(text.as_bytes());
         if let Ok(bytes) = std::fs::read(install.join("romora.json")) { digest.update(bytes); }

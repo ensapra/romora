@@ -575,6 +575,7 @@ pub fn set_conflict_policy(lib: State<'_, Library>, policy: ConflictPolicy) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::locks::MutexExt;
     use std::sync::Mutex;
 
     /// An in-memory RomM.
@@ -587,10 +588,10 @@ mod tests {
 
     impl Fake {
         fn put(&self, rom_id: i64, file: &str, bytes: &[u8]) -> RemoteSave {
-            let mut clock = self.clock.lock().unwrap();
+            let mut clock = self.clock.locked();
             *clock += 1;
             let updated_at = format!("2026-12-03T10:00:{:02}Z", *clock);
-            let mut saves = self.saves.lock().unwrap();
+            let mut saves = self.saves.locked();
             saves.retain(|(s, _)| !(s.rom_id == rom_id && s.file_name == file));
             let save = RemoteSave {
                 id: *clock,
@@ -606,17 +607,17 @@ mod tests {
             save
         }
         fn get(&self, file: &str) -> Option<Vec<u8>> {
-            self.saves.lock().unwrap().iter().find(|(s, _)| s.file_name == file).map(|(_, b)| b.clone())
+            self.saves.locked().iter().find(|(s, _)| s.file_name == file).map(|(_, b)| b.clone())
         }
     }
 
     impl Remote for Fake {
         async fn list(&self, rom_id: i64) -> Result<Vec<RemoteSave>, String> {
-            Ok(self.saves.lock().unwrap().iter().filter(|(s, _)| s.rom_id == rom_id).map(|(s, _)| s.clone()).collect())
+            Ok(self.saves.locked().iter().filter(|(s, _)| s.rom_id == rom_id).map(|(s, _)| s.clone()).collect())
         }
         async fn fetch(&self, save: &RemoteSave) -> Result<Vec<u8>, String> {
-            *self.fetches.lock().unwrap() += 1;
-            self.saves.lock().unwrap().iter().find(|(s, _)| s.id == save.id).map(|(_, b)| b.clone()).ok_or("gone".into())
+            *self.fetches.locked() += 1;
+            self.saves.locked().iter().find(|(s, _)| s.id == save.id).map(|(_, b)| b.clone()).ok_or("gone".into())
         }
         async fn store(&self, rom_id: i64, file: &str, bytes: Vec<u8>) -> Result<RemoteSave, String> {
             Ok(self.put(rom_id, file, &bytes))
@@ -677,10 +678,10 @@ mod tests {
         assert_eq!(fake.get("Zelda.srm").unwrap(), b"v1");
 
         // Nothing changed: no transfer and no download to compare.
-        let before = *fake.fetches.lock().unwrap();
+        let before = *fake.fetches.locked();
         let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
         assert!(r.uploaded.is_empty() && r.downloaded.is_empty());
-        assert_eq!(*fake.fetches.lock().unwrap(), before);
+        assert_eq!(*fake.fetches.locked(), before);
 
         // Another device uploads: this one downloads it and keeps a backup of v1.
         fake.put(7, "Zelda.srm", b"v2");

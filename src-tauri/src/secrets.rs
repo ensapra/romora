@@ -5,6 +5,7 @@
 //! or a Linux desktop without a Secret Service) secrets go to `secrets.json` in the app's
 //! private config folder, readable only by the current user.
 
+use crate::locks::MutexExt;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -134,19 +135,19 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 impl SecretStore for FileStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
-        let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let _g = self.lock.locked();
         Ok(self.read().get(key).cloned())
     }
 
     fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let _g = self.lock.locked();
         let mut all = self.read();
         all.insert(key.to_string(), value.to_string());
         self.write(&all)
     }
 
     fn delete(&self, key: &str) -> Result<(), String> {
-        let _g = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let _g = self.lock.locked();
         let mut all = self.read();
         if all.remove(key).is_some() {
             self.write(&all)?;
@@ -163,14 +164,14 @@ pub struct MemoryStore(Mutex<BTreeMap<String, String>>);
 #[cfg(test)]
 impl SecretStore for MemoryStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
-        Ok(self.0.lock().unwrap().get(key).cloned())
+        Ok(self.0.locked().get(key).cloned())
     }
     fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        self.0.lock().unwrap().insert(key.into(), value.into());
+        self.0.locked().insert(key.into(), value.into());
         Ok(())
     }
     fn delete(&self, key: &str) -> Result<(), String> {
-        self.0.lock().unwrap().remove(key);
+        self.0.locked().remove(key);
         Ok(())
     }
 }

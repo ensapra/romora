@@ -15,6 +15,7 @@ mod consoles;
 mod hash;
 mod matching;
 
+use crate::locks::MutexExt;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -80,7 +81,7 @@ impl Achievements {
     }
 
     fn account(&self) -> Option<Account> {
-        self.account.lock().unwrap().clone()
+        self.account.locked().clone()
     }
 
     fn save_account(&self, account: Option<Account>) -> Result<(), String> {
@@ -92,8 +93,8 @@ impl Achievements {
                 _ => {}
             },
         }
-        *self.account.lock().unwrap() = account;
-        self.progress.lock().unwrap().clear();
+        *self.account.locked() = account;
+        self.progress.locked().clear();
         Ok(())
     }
 
@@ -104,7 +105,7 @@ impl Achievements {
     }
 
     fn remember(&self, id: &str, m: Match) {
-        let mut all = self.matches.lock().unwrap();
+        let mut all = self.matches.locked();
         all.insert(id.to_string(), m);
         if let Ok(text) = serde_json::to_string(&*all) {
             let _ = std::fs::create_dir_all(&self.cache_dir);
@@ -140,7 +141,7 @@ impl Achievements {
             return Ok(Some((id, "romm".into())));
         }
         let stamp = file_stamp(&game.path);
-        if let Some(m) = self.matches.lock().unwrap().get(&game.id) {
+        if let Some(m) = self.matches.locked().get(&game.id) {
             let fresh = m.game.is_some() || crate::romm::now() - m.at < LIST_MAX_AGE;
             if m.stamp == stamp && fresh {
                 return Ok(m.game.map(|g| (g, m.by.clone())));
@@ -168,14 +169,14 @@ impl Achievements {
 
     async fn progress(&self, game: u64, account: &Account, refresh: bool) -> Result<Progress, String> {
         if !refresh {
-            if let Some((at, p)) = self.progress.lock().unwrap().get(&game) {
+            if let Some((at, p)) = self.progress.locked().get(&game) {
                 if at.elapsed() < PROGRESS_MAX_AGE {
                     return Ok(p.clone());
                 }
             }
         }
         let p = api::progress(game, &account.user, &account.api_key).await?;
-        self.progress.lock().unwrap().insert(game, (Instant::now(), p.clone()));
+        self.progress.locked().insert(game, (Instant::now(), p.clone()));
         Ok(p)
     }
 

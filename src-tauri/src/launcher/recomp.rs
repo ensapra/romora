@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::collections::BTreeMap;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use crate::recomp::{self, Host, Setup, profile::{Input, PrepareOption}};
+use crate::recomp::{self, Host, LoadError, Setup, profile::{Input, PrepareOption}};
 
 pub struct Prepared {
     pub command: Option<super::spec::Command>,
@@ -60,15 +60,6 @@ fn profile_locations(install: &Path) -> Result<ProfileDiscovery, String> {
     Ok(ProfileDiscovery { locations, appimage_root })
 }
 
-fn unusable_profile(error: &str) -> bool {
-    error.starts_with("Invalid recomplauncher.json:")
-        || error.starts_with("Could not read recomplauncher.json:")
-        || error.starts_with("Unsupported recomplauncher.json format")
-        || error.starts_with("Manifest path")
-        || error == "recomplauncher.json must be a file of at most 1 MiB"
-        || error == "recomplauncher.json belongs to a different repository"
-}
-
 struct Loaded { setup: Option<Setup>, appimage_root: Option<PathBuf> }
 
 fn load(install: &Path, game: &Path, repo: &str) -> Result<Loaded, String> {
@@ -77,8 +68,8 @@ fn load(install: &Path, game: &Path, repo: &str) -> Result<Loaded, String> {
         let loaded = match Setup::load_from(&location.source, &location.runtime, game, repo) {
             Ok(Some(setup)) => setup,
             Ok(None) => continue,
-            Err(error) if unusable_profile(&error) => continue,
-            Err(error) => return Err(error),
+            Err(LoadError::Unusable(_)) => continue,
+            Err(error) => return Err(error.into()),
         };
         let mut setup = loaded;
         let version = std::fs::read(location.metadata_root.join("romora.json")).unwrap_or_default();

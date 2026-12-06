@@ -1,6 +1,7 @@
 //! Cancellable ROM imports into a Romora-owned collection. Source files are copied; originals
 //! are never modified. SAF selections stay opaque until the Android bridge copies them.
 
+use crate::locks::MutexExt;
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -614,7 +615,7 @@ pub async fn import_roms(
     };
     let root = storage::import_root(&app, lib.imported_games_root()).await?;
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-    let mut active = jobs().lock().unwrap();
+    let mut active = jobs().locked();
     if active.contains_key(&job_id) {
         return Err("An import with this id is already running".into());
     }
@@ -623,14 +624,14 @@ pub async fn import_roms(
     drop(active);
     tauri::async_runtime::spawn(async move {
         run_import(app, root, job_id.clone(), items, platform, policy, cancel, job_id.clone()).await;
-        jobs().lock().unwrap().remove(&job_id);
+        jobs().locked().remove(&job_id);
     });
     Ok(())
 }
 
 #[tauri::command]
 pub fn cancel_import(app: AppHandle, job_id: String) {
-    if let Some(cancel) = jobs().lock().unwrap().get(&job_id) {
+    if let Some(cancel) = jobs().locked().get(&job_id) {
         cancel.store(true, Ordering::Relaxed);
     }
     storage::cancel_copy(&app, &job_id);
