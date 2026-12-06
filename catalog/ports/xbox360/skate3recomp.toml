@@ -1,6 +1,7 @@
 id = "skate3recomp"
 name = "Skate 3 Recomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "A native recompilation of Skate 3 for Windows, Linux, and macOS."
 tier = "B"

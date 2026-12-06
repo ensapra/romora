@@ -1,6 +1,7 @@
 id = "luigis-mansion-recompiled"
 name = "Luigi's Mansion Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Luigi's Mansion Recompiled: a PC port of Luigi's Mansion (GameCube) built from your own disc"
 homepage = "https://github.com/rob646464/luigis-mansion-recompiled"

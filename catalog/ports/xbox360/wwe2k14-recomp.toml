@@ -1,6 +1,7 @@
 id = "wwe2k14-recomp"
 name = "WWE 2K14 Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "A static recompilation of the Xbox 360 version for Windows and Linux, from the team behind WWE '13 Recomp and on the same ReXGlue fork."
 tier = "A"

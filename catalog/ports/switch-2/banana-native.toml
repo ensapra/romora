@@ -1,6 +1,7 @@
 id = "banana-native"
 name = "Banana Native"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "Android app that runs Switch 2 games you dumped natively on the phone, like Wine: no emulation. Experimental; an Android port of nxnative."
 homepage = "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative"

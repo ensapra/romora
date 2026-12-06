@@ -116,6 +116,13 @@ export type StoreItem = {
   homepage: string | null;
   systems: string[];
   games: { platform: string; title: string }[];
+  /** Its app icon: a path inside its own repository (`source.github`), fetched when shown. */
+  art?: string | null;
+  source?: { github: string; forge?: string | null };
+  /** When the entry joined the catalog (ISO date), for the Store's "New" picks. */
+  added?: string | null;
+  /** How many players have it, for the Store's "Trending" picks and popular row. */
+  popularity?: number;
 };
 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */

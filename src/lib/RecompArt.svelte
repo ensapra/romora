@@ -24,7 +24,8 @@
     platform,
     console: consoleName,
     label = "PC port",
-  }: { title: string; platform: string; console: string; label?: string } = $props();
+    bare = false,
+  }: { title: string; platform: string; console: string; label?: string; /** Picture only: the tile around it writes the name. */ bare?: boolean } = $props();
   const hue = $derived([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 11));
 
   let el: HTMLElement;
@@ -59,14 +60,16 @@
   {#if art && !failed && art.kind === "cover"}
     <img class="cover-img" src={art.src} alt="" onerror={() => (failed = true)} />
   {/if}
-  <span class="ribbon">{label}</span>
+  {#if label}<span class="ribbon">{label}</span>{/if}
   {#if art && !failed && art.kind === "logo"}
     <img class="logo" src={art.src} alt="" onerror={() => (failed = true)} />
   {:else if !art || failed}
     <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16" /></svg>
   {/if}
-  <span class="title">{title}</span>
-  <span class="from">PC port · from {consoleName}</span>
+  {#if !bare}
+    <span class="title">{title}</span>
+    <span class="from">PC port · from {consoleName}</span>
+  {/if}
 </div>
 
 <style>

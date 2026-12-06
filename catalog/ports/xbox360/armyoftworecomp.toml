@@ -1,6 +1,7 @@
 id = "armyoftworecomp"
 name = "Army of Two Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "A static recompilation of the 2008 co-op shooter to native Windows and Linux builds on the ReXGlue SDK."
 tier = "A"

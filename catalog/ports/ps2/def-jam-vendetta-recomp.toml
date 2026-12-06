@@ -1,6 +1,7 @@
 id = "def-jam-vendetta-recomp"
 name = "Def Jam Vendetta Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Def Jam Vendetta (PS2) recompiled for PC with PS2Recomp — source only, build from your own disc"
 tier = "B"

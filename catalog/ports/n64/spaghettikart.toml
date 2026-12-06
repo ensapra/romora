@@ -1,6 +1,7 @@
 id = "spaghettikart"
 name = "SpaghettiKart"
 kind = "port"
+added = "2026-12-03"
 method = "decomp"
 requires = "Your own US N64 ROM (.z64)"
 aliases = ["MK64"]

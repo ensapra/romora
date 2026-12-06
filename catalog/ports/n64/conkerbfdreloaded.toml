@@ -1,6 +1,7 @@
 id = "conkerbfdreloaded"
 name = "Conker's Bad Fur Day: Reloaded"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Conker's Bad Fur Day running natively on PC: an N64 recompilation with a Classic mode true to the N64 and a Modern mode (widescreen, smooth frame rate, free camera)."
 tier = "A"

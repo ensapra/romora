@@ -35,6 +35,7 @@
   import SavesTab from "./tabs/SavesTab.svelte";
   import StoreTab from "./tabs/StoreTab.svelte";
   import DownloadsTab from "./tabs/DownloadsTab.svelte";
+  import { catalog } from "./catalog.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
 
@@ -155,7 +156,7 @@
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
-    const loadStore = () => api.storeItems().then((s) => (storeItems = s)).catch(() => {});
+    const loadStore = () => api.storeItems().then((s) => ((catalog.items = s), (storeItems = s))).catch(() => {});
     loadStore();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
     const offCatalog = onCatalogChanged(loadStore);

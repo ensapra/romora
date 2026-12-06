@@ -1,6 +1,7 @@
 id = "twistedmetal4recomp"
 name = "Twisted Metal 4 Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Made with PSXrecomp, a Sony PlayStation game static recompiler ecosystem · Part of the R.A.I.D. community"
 homepage = "https://github.com/TechnicallyComputers/TwistedMetal4Recomp"

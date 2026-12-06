@@ -1,6 +1,7 @@
 id = "psydoom"
 name = "PsyDoom"
 kind = "port"
+added = "2026-12-05"
 method = "decomp"
 description = "PsyDoom: a backport of PlayStation Doom and Final Doom to PC by reverse engineering, its code derived directly from the original PlayStation machine code, running natively on Windows, Linux and…"
 tier = "S"

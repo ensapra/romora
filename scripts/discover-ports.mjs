@@ -192,6 +192,7 @@ function draft(entry, repo, info, release, builds) {
     `id = ${tomlString(entry.id)}`,
     `name = ${tomlString(entry.name)}`,
     'kind = "port"',
+    `added = ${tomlString(new Date().toISOString().slice(0, 10))}`,
     `method = ${tomlString(entry.method)}`,
   ];
   const description = entry.description || info.description?.trim().slice(0, 200);

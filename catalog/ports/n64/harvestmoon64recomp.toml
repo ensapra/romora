@@ -1,6 +1,7 @@
 id = "harvestmoon64recomp"
 name = "Harvest Moon 64: Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "PC Port of Harvest Moon 64 made using N64: Recompiled (Windows/Linux/Mac)"
 tier = "A"

@@ -1,6 +1,7 @@
 id = "birdman64"
 name = "Birdman64"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Pilotwings 64 as a native PC game for Windows and Linux: widescreen, 144+ FPS, gamepads, multiplayer! Bring your own ROM, no emulator."
 tier = "A"

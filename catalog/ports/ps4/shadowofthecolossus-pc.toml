@@ -1,6 +1,7 @@
 id = "shadowofthecolossus-pc"
 name = "Shadow of the Colossus PC"
 kind = "port"
+added = "2026-12-04"
 method = "runtime"
 description = "Native Windows port of Shadow of the Colossus (PS4, CUSA08809) - bring your own game dump. Port nativo para PC."
 homepage = "https://github.com/AjncSystem/ShadowOfTheColossus-PC"

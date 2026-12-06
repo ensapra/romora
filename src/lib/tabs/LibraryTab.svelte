@@ -1,8 +1,3 @@
-<script lang="ts" module>
-  /** The console folder that's open; kept while switching tabs. */
-  const view = $state({ console: null as string | null });
-</script>
-
 <script lang="ts">
   import GridSkeleton from "../GridSkeleton.svelte";
   import { centerSelected } from "../focusMotion";
@@ -10,13 +5,13 @@
   import GameGrid from "../GameGrid.svelte";
   import FolderTile from "../FolderTile.svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
-  import RecompArt from "../RecompArt.svelte";
+  import AppTile from "../AppTile.svelte";
   import { gameState, lib, loadGames } from "../state.svelte";
   import { prefs } from "../prefs.svelte";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { edgeFade } from "../edgeFade";
   import { byLastPlayed, byLetter, byState, consoleFolders, matching, readyFirst, type Section } from "../libraryGroups";
-  import { onMount, tick, type Snippet } from "svelte";
+  import { onMount, tick } from "svelte";
 
   let {
     query,
@@ -45,6 +40,8 @@
 
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
   const found = $derived(matching(lib.games, query));
+  /** The console folder that's open. Leaving the tab closes it, so the Library opens on its consoles. */
+  const view = $state({ console: null as string | null });
   const byConsole = $derived(consoleFolders(lib.games, lib.apps, items));
   const folder = $derived(prefs.libraryGroup === "console" ? byConsole.folders.find((f) => f.id === view.console) : undefined);
 
@@ -93,14 +90,23 @@
     const apps = f.ports.length + f.emulators.length;
     return [plural(f.games.length, "game"), ready ? `${ready} ready` : "", apps ? plural(apps, "app") : ""].filter(Boolean).join(" · ");
   }
+  /** The catalog entry of an installed app; one no longer in the catalog still gets a tile. */
+  const itemFor = (a: Installed): StoreItem =>
+    items.find((i) => i.id === a.id) ?? {
+      id: a.id, name: storeNames[a.id] ?? a.id, kind: "emulator", description: null, homepage: null, systems: [], games: [],
+    };
   const inUse = (f: (typeof byConsole.folders)[number]) => f.games.some((g) => g.downloaded) || f.ports.length > 0;
 </script>
 
-{#snippet appCard(app: Installed, name: string, kind: string, art: Snippet)}
-  <div class="app-card">
-    <span class="thumb">{@render art()}</span>
-    <span class="app-text"><strong>{name}</strong><span class="muted">{kind} · {app.version}</span></span>
-  </div>
+{#snippet appTiles(list: { app: Installed; item: StoreItem; sub: string }[])}
+  {@const ports = list.filter((x) => x.item.kind !== "emulator")}
+  {@const emulators = list.filter((x) => x.item.kind === "emulator")}
+  {#if ports.length}
+    <div class="tile-grid">{#each ports as x (x.app.id)}<AppTile item={x.item} sub={x.sub} />{/each}</div>
+  {/if}
+  {#if emulators.length}
+    <div class="tile-grid square">{#each emulators as x (x.app.id)}<AppTile item={x.item} sub={x.sub} />{/each}</div>
+  {/if}
 {/snippet}
 
 {#snippet installedList(apps: Installed[], title: string)}
@@ -109,17 +115,11 @@
       <h3 class="section-title">{title} <span class="count">{apps.length}</span></h3>
       <button class="btn ghost small" onclick={onStore}>Store</button>
     </div>
-    <div class="apps-card">
-      {#if apps.length === 0}
-        <p class="muted">None yet. Install them from the Store, or Romora will when a game needs one.</p>
-      {:else}
-        <div class="app-row">
-          {#each apps as a (a.id)}
-            <span class="app"><strong>{storeNames[a.id] ?? a.id}</strong><span class="muted">{a.version}</span></span>
-          {/each}
-        </div>
-      {/if}
-    </div>
+    {#if apps.length === 0}
+      <div class="apps-card"><p class="muted">None yet. Install them from the Store, or Romora will when a game needs one.</p></div>
+    {:else}
+      {@render appTiles(apps.map((a) => ({ app: a, item: itemFor(a), sub: a.version })))}
+    {/if}
   </section>
 {/snippet}
 
@@ -159,12 +159,7 @@
   <section class="apps focus-hide" aria-label="Ports">
     <div class="apps-head"><h3 class="section-title">Ports <span class="count">{folder.ports.length}</span></h3></div>
     {#if folder.ports.length}
-      <div class="app-grid">
-        {#each folder.ports as p (p.app.id)}
-          {#snippet art()}<RecompArt title={p.title} platform={folder.id} console={folder.name} label="Port" />{/snippet}
-          {@render appCard(p.app, p.item.name, p.title, art)}
-        {/each}
-      </div>
+      {@render appTiles(folder.ports.map((p) => ({ app: p.app, item: p.item, sub: p.title })))}
     {/if}
     {#if folder.morePorts}
       <button class="more" onclick={onStore}>{plural(folder.morePorts, "more port")} for {folder.name} in the Store</button>
@@ -174,12 +169,7 @@
   <section class="apps focus-hide" aria-label="Emulators">
     <div class="apps-head"><h3 class="section-title">Emulators <span class="count">{folder.emulators.length}</span></h3></div>
     {#if folder.emulators.length}
-      <div class="app-grid">
-        {#each folder.emulators as e (e.app.id)}
-          {#snippet art()}<span class="badge">{e.item.name.slice(0, 1)}</span>{/snippet}
-          {@render appCard(e.app, e.item.name, "Emulator", art)}
-        {/each}
-      </div>
+      {@render appTiles(folder.emulators.map((e) => ({ app: e.app, item: e.item, sub: e.app.version })))}
     {:else}
       <button class="more" onclick={onStore}>No emulator installed. Romora gets one when a game needs it, or pick one in the Store</button>
     {/if}
@@ -233,104 +223,6 @@
     margin: 0;
     font-size: 0.9rem;
   }
-  .app-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .app {
-    display: inline-flex;
-    gap: 8px;
-    align-items: baseline;
-    background: var(--surface-2);
-    border-radius: 999px;
-    padding: 6px 12px;
-    font-size: 0.88rem;
-  }
-  .app .muted {
-    font-size: 0.78rem;
-  }
-  .folder-head {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 22px;
-  }
-  .folder-head h2 {
-    margin: 0;
-    font-size: 1.3rem;
-  }
-  .folder-head p {
-    margin: 2px 0 0;
-    font-size: 0.85rem;
-  }
-  .back {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-  }
-  .back svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .head-art {
-    position: relative;
-    width: 72px;
-    aspect-ratio: 4 / 3;
-    border-radius: 10px;
-    overflow: hidden;
-    flex: none;
-  }
-  .app-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 12px;
-  }
-  .app-card {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 10px;
-  }
-  .thumb {
-    position: relative;
-    flex: none;
-    width: 64px;
-    aspect-ratio: 4 / 3;
-    border-radius: 8px;
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    background: var(--surface-2);
-  }
-  .badge {
-    font-weight: 700;
-    font-size: 1.1rem;
-    color: #7aa7ff;
-  }
-  .app-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .app-text > * {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .app-text .muted {
-    font-size: 0.8rem;
-  }
   .more {
     margin-top: 10px;
     border: 1px dashed var(--line);
@@ -348,7 +240,7 @@
     border-color: var(--accent);
     outline: none;
   }
-  .app-grid + .more {
+  .tile-grid + .more {
     margin-top: 12px;
   }
   .empty {

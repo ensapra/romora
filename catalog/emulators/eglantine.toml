@@ -1,10 +1,12 @@
 id = "eglantine"
 name = "Eglantine"
 kind = "emulator"
+added = "2026-12-05"
 # Why saves are not synced, shown to players.
 saves_note = "Switch saves are folders per game and user inside its NAND folder."
 description = "Nintendo Switch 2 emulator, forked from Eden. Experimental."
 homepage = "https://github.com/Eglantine-Community/Eglantine"
+art = "dist/Eglantine.png"
 systems = ["switch-2"]
 # Experimental: ranked after Eden when both can run a game.
 tier = "D"

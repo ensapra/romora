@@ -1,5 +1,8 @@
 <script lang="ts">
   import { api, type DownloadJob, type Step } from "../api";
+  import AppThumb from "../AppThumb.svelte";
+  import { catalogItem } from "../catalog.svelte";
+  import { speedHistory } from "../downloadGraph.svelte";
   import { art, coverSrc } from "../artwork.svelte";
   import { cancelDownload, lib, pauseDownload, resumeDownload } from "../state.svelte";
 
@@ -14,11 +17,14 @@
     extract: "Unpack",
     install: "Install",
   };
-  const kindLabel = { game: "Game", emulator: "Emulator", recomp: "Recomp" } as const;
+  const kindLabel = { game: "Game", emulator: "Emulator", recomp: "Port" } as const;
 
   const q = $derived(query.trim().toLowerCase());
   const matches = (j: DownloadJob) => !q || j.title.toLowerCase().includes(q) || j.subtitle.toLowerCase().includes(q);
   const active = $derived(lib.jobs.filter((j) => j.status !== "done" && matches(j)));
+  /** Steam style: what downloads now sits on top, the rest waits in the queue below. */
+  const current = $derived(active.find((j) => j.status === "running") ?? null);
+  const queue = $derived(active.filter((j) => j !== current));
   const finished = $derived(
     lib.jobs.filter((j) => j.status === "done" && matches(j)).sort((a, b) => (b.finished ?? 0) - (a.finished ?? 0)),
   );
@@ -94,6 +100,21 @@
     }
   });
 
+  /** The catalog entry of a port or emulator job ("app:<id>"), for its picture. */
+  const itemOf = (j: DownloadJob) => (j.kind === "game" ? undefined : catalogItem(j.id.replace(/^app:/, "")));
+
+  // The speed graph: an area over the last few minutes, scaled to its peak.
+  const W = 600;
+  const H = 120;
+  const peak = $derived(Math.max(1, ...speedHistory.samples));
+  const graph = $derived.by(() => {
+    const s = speedHistory.samples;
+    if (s.length < 2) return "";
+    const x = (i: number) => (i / (s.length - 1)) * W;
+    const y = (v: number) => H - (v / peak) * (H - 8);
+    return `M0 ${H} ` + s.map((v, i) => `L${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ") + ` L${W} ${H} Z`;
+  });
+
   function cover(j: DownloadJob) {
     return coverSrc(lib.games.find((g) => g.id === j.id)?.cover ?? null) ?? covers[j.id] ?? null;
   }
@@ -114,150 +135,174 @@
   };
 </script>
 
-<div class="summary">
-  <div class="stat">
-    <span class="label">Speed</span>
-    <strong>{running.length ? `${bytes(speed)}/s` : "—"}</strong>
-    <span class="muted">{running.length ? `${running.length} downloading` : "Nothing downloading"}</span>
+{#snippet thumb(j: DownloadJob)}
+  <span class="thumb"><AppThumb item={itemOf(j)} cover={cover(j)} name={j.title} /></span>
+{/snippet}
+
+{#snippet buttons(j: DownloadJob)}
+  <div class="buttons">
+    {#if j.status === "failed"}
+      <button class="btn small primary" onclick={() => resumeDownload(j.id)}>Retry</button>
+    {:else if j.status === "paused"}
+      <button class="btn small primary" onclick={() => resumeDownload(j.id)}>Resume</button>
+    {:else}
+      <button class="btn small" onclick={() => pauseDownload(j.id)} disabled={j.status === "running" && j.step !== "download"}>Pause</button>
+    {/if}
+    <button
+      class="btn small"
+      class:danger={confirming === j.id}
+      onclick={() => cancel(j)}
+      onblur={() => confirming === j.id && (confirming = null)}
+    >
+      {confirming === j.id ? "Delete download?" : "Cancel"}
+    </button>
   </div>
-  <div class="stat">
-    <span class="label">Time left</span>
-    <strong>{running.length ? duration(overallEta) : "—"}</strong>
-    <span class="muted">{running.length ? finishAt(overallEta) : ""}</span>
+{/snippet}
+
+{#snippet row(j: DownloadJob)}
+  <div class="row" class:failed={j.status === "failed"} class:paused={j.status === "paused"} class:waiting={j.status !== "running" && j.status !== "done"} class:done={j.status === "done"}>
+    {@render thumb(j)}
+    <div class="body">
+      <div class="head">
+        <strong class="title">{j.title}</strong>
+        <span class="muted sub">{kindLabel[j.kind]}{j.subtitle ? ` · ${j.subtitle}` : ""}</span>
+      </div>
+      <div class="track" role="progressbar" aria-label="{j.title} progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((j.status === "done" ? 1 : pct(j)) * 100)}>
+        <span style="width: {(j.status === 'done' ? 1 : pct(j)) * 100}%"></span>
+      </div>
+      <div class="foot">
+        {#if j.status === "done"}
+          <span class="detail muted"><span class="ok">{j.kind === "game" ? "Downloaded" : "Installed"}</span> · {bytes(j.total)} · {ago(j.finished)}</span>
+        {:else}
+          <span class="detail" class:error={j.status === "failed"}>{detail(j)}</span>
+          {#if j.steps.length > 1}
+            <ol class="steps" aria-label="Steps">
+              {#each j.steps as s (s)}<li class={stepState(j, s)}>{stepLabel[s]}</li>{/each}
+            </ol>
+          {/if}
+        {/if}
+      </div>
+    </div>
+    {#if j.status !== "done"}{@render buttons(j)}{/if}
   </div>
-  <div class="stat">
-    <span class="label">Left to download</span>
-    <strong>{remaining > 0 ? bytes(remaining) : "—"}</strong>
-    <span class="muted">{waiting.length ? `${waiting.length} waiting or paused` : "Queue is empty"}</span>
+{/snippet}
+
+<section class="now" aria-label="Downloading">
+  <div class="graph">
+    <div class="figures">
+      <div><span class="label">Speed</span><strong>{running.length ? `${bytes(speed)}/s` : "—"}</strong></div>
+      <div><span class="label">Peak</span><strong>{speedHistory.samples.length ? `${bytes(peak)}/s` : "—"}</strong></div>
+      <div><span class="label">Time left</span><strong>{running.length ? duration(overallEta) : "—"}</strong></div>
+      <div><span class="label">Left to download</span><strong>{remaining > 0 ? bytes(remaining) : "—"}</strong></div>
+    </div>
+    <svg role="img" aria-label="Download speed over the last few minutes" viewBox="0 0 {W} {H}" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="speed-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--accent)" stop-opacity="0.45" />
+          <stop offset="1" stop-color="var(--accent)" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      {#if graph}<path d={graph} fill="url(#speed-fill)" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" />{/if}
+    </svg>
   </div>
-  <div class="stat actions">
-    <button class="btn" disabled={!canPause} onclick={() => api.pauseAllDownloads()}>Pause all</button>
-    <button class="btn" disabled={!canResume} onclick={() => api.resumeAllDownloads()}>Resume all</button>
-  </div>
-</div>
+  {#if current}
+    <div class="current">
+      {@render row(current)}
+      <span class="muted when">{finishAt(overallEta)}</span>
+    </div>
+  {:else}
+    <p class="muted idle">{waiting.length ? `Nothing downloading · ${waiting.length} waiting or paused` : "Nothing downloading"}</p>
+  {/if}
+</section>
 
 {#if active.length === 0 && finished.length === 0}
   <div class="empty">
     <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
     <p><strong>{q ? `Nothing matches “${query}”` : "No downloads"}</strong></p>
-    <p class="muted">Games from your Library and recomps or emulators from the Store show up here. Closing Romora mid download is fine: it carries on next time.</p>
+    <p class="muted">Games from your Library and ports or emulators from the Store show up here. Closing Romora mid download is fine: it carries on next time.</p>
   </div>
 {/if}
 
-{#if active.length}
-  <h3 class="section-title">In progress <span class="count">{active.length}</span></h3>
+{#if queue.length}
+  <div class="section-bar">
+    <h3 class="section-title">Queue <span class="count">{queue.length}</span></h3>
+    <span class="bar-buttons">
+      <button class="btn small ghost" disabled={!canPause} onclick={() => api.pauseAllDownloads()}>Pause all</button>
+      <button class="btn small ghost" disabled={!canResume} onclick={() => api.resumeAllDownloads()}>Resume all</button>
+    </span>
+  </div>
   <div class="rows">
-    {#each active as j (j.id)}
-      {@const art = cover(j)}
-      <div class="row" class:failed={j.status === "failed"} class:paused={j.status === "paused"}>
-        <span class="thumb" class:app={j.kind !== "game"}>
-          {#if art}<img src={art} alt="" />{:else}{j.title.slice(0, 1)}{/if}
-        </span>
-        <div class="body">
-          <div class="head">
-            <strong class="title">{j.title}</strong>
-            <span class="muted sub">{kindLabel[j.kind]}{j.subtitle ? ` · ${j.subtitle}` : ""}</span>
-          </div>
-          <div class="track" role="progressbar" aria-label="{j.title} progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct(j) * 100)}>
-            <span style="width: {pct(j) * 100}%"></span>
-          </div>
-          <div class="foot">
-            <span class="detail" class:error={j.status === "failed"}>{detail(j)}</span>
-            {#if j.steps.length > 1}
-              <ol class="steps" aria-label="Steps">
-                {#each j.steps as s (s)}
-                  <li class={stepState(j, s)}>{stepLabel[s]}</li>
-                {/each}
-              </ol>
-            {/if}
-          </div>
-        </div>
-        <div class="buttons">
-          {#if j.status === "failed"}
-            <button class="btn small primary" onclick={() => resumeDownload(j.id)}>Retry</button>
-          {:else if j.status === "paused"}
-            <button class="btn small primary" onclick={() => resumeDownload(j.id)}>Resume</button>
-          {:else}
-            <button class="btn small" onclick={() => pauseDownload(j.id)} disabled={j.status === "running" && j.step !== "download"}>Pause</button>
-          {/if}
-          <button
-            class="btn small"
-            class:danger={confirming === j.id}
-            onclick={() => cancel(j)}
-            onblur={() => confirming === j.id && (confirming = null)}
-          >
-            {confirming === j.id ? "Delete download?" : "Cancel"}
-          </button>
-        </div>
-      </div>
-    {/each}
+    {#each queue as j (j.id)}{@render row(j)}{/each}
   </div>
 {/if}
 
 {#if finished.length}
   <div class="section-bar">
-    <h3 class="section-title">Finished <span class="count">{finished.length}</span></h3>
+    <h3 class="section-title">Completed <span class="count">{finished.length}</span></h3>
     <button class="btn small ghost" onclick={() => api.clearFinishedDownloads()}>Clear</button>
   </div>
   <div class="rows">
-    {#each finished as j (j.id)}
-      {@const art = cover(j)}
-      <div class="row done">
-        <span class="thumb" class:app={j.kind !== "game"}>
-          {#if art}<img src={art} alt="" />{:else}{j.title.slice(0, 1)}{/if}
-        </span>
-        <div class="body">
-          <div class="head">
-            <strong class="title">{j.title}</strong>
-            <span class="muted sub">{kindLabel[j.kind]}{j.subtitle ? ` · ${j.subtitle}` : ""}</span>
-          </div>
-          <span class="detail muted">
-            <span class="ok">{j.kind === "game" ? "Downloaded" : "Installed"}</span> · {bytes(j.total)} · {ago(j.finished)}
-          </span>
-        </div>
-      </div>
-    {/each}
+    {#each finished as j (j.id)}{@render row(j)}{/each}
   </div>
 {/if}
 
 <style>
-  .summary {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-  @media (max-width: 760px) {
-    .summary {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .stat {
+  /* Top: the speed graph with its figures, then what is downloading now. */
+  .now {
     background: var(--surface);
     border-radius: var(--radius);
-    padding: 14px 16px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .graph {
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 5%, transparent));
+  }
+  .graph svg {
+    display: block;
+    width: 100%;
+    height: 110px;
+  }
+  .figures {
+    position: relative;
+    display: flex;
+    gap: clamp(16px, 4vw, 40px);
+    padding: 14px 18px;
+    flex-wrap: wrap;
+  }
+  .figures div {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .stat.actions {
-    justify-content: center;
-    gap: 8px;
+    gap: 2px;
   }
   .label {
     font-size: 0.75rem;
     color: var(--muted);
   }
-  .stat strong {
+  .figures strong {
     font-size: 1.15rem;
     font-variant-numeric: tabular-nums;
   }
-  .stat .muted {
+  .current {
+    border-top: 1px solid var(--line);
+  }
+  .current .row {
+    background: transparent;
+    border-radius: 0;
+  }
+  .when {
+    display: block;
+    padding: 0 16px 12px;
     font-size: 0.8rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .idle {
+    margin: 0;
+    padding: 14px 18px;
+    border-top: 1px solid var(--line);
+    font-size: 0.9rem;
+  }
+  .bar-buttons {
+    display: flex;
+    gap: 4px;
   }
   h3 {
     margin: 24px 0 10px;
@@ -274,6 +319,7 @@
   }
   .row {
     display: grid;
+    min-width: 0;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 16px;
     align-items: center;
@@ -282,24 +328,15 @@
     padding: 12px 16px;
   }
   .thumb {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    color: var(--muted);
-    overflow: hidden;
-    flex: none;
+    display: contents;
   }
-  .thumb.app {
-    color: var(--accent);
+  /* Waiting in the queue: black and white until its turn. */
+  .waiting :global(.app-thumb) {
+    filter: grayscale(1);
+    opacity: 0.75;
   }
-  .thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+  .waiting .track span {
+    background: var(--faint);
   }
   .body {
     display: flex;
@@ -414,6 +451,12 @@
     margin: 8px 0;
   }
   @media (max-width: 600px) {
+    .row {
+      --thumb-w: 80px;
+    }
+    .graph svg {
+      height: 80px;
+    }
     .row {
       grid-template-columns: auto minmax(0, 1fr);
     }

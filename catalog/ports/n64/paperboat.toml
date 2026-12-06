@@ -1,6 +1,7 @@
 id = "paperboat"
 name = "PaperBoat"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Paper Mario 64 port based on the Paper Mario DX decompilation"
 tier = "A"

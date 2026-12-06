@@ -1,6 +1,7 @@
 id = "shipwright"
 name = "Ship of Harkinian"
 kind = "port"
+added = "2026-12-03"
 method = "decomp"
 requires = "Your own N64 ROM of Ocarina of Time (.z64)"
 aliases = ["SoH"]

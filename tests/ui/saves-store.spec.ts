@@ -39,35 +39,31 @@ test("Saves: a backup can be restored", async ({ library: page }) => {
   await expect(row.getByRole("button", { name: "Restore" })).toBeEnabled({ timeout: 5_000 });
 });
 
-test("Store: ports by game, emulators by console, install and remove @phone", async ({ library: page }) => {
+test("Store: banner, For you and console folders; install and remove @phone", async ({ library: page }) => {
   await tab(page, "Store").click();
+  await expect(page.getByRole("region", { name: "New and trending" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "For you" })).toBeVisible();
 
-  await page.getByRole("radio", { name: "Ports" }).click();
-  await expect(storeTile(page, "Star Fox 64")).toBeVisible();
-  await expect(storeTile(page, "PlayStation")).toHaveCount(0);
-  // A port's own icon sits on its tile when the library has no cover for the game.
-  await expect(storeTile(page, "Star Fox 64").locator("img")).toBeVisible();
-
-  await page.getByRole("radio", { name: "Emulators" }).click();
-  await expect(storeTile(page, "Star Fox 64")).toHaveCount(0);
-  // Greyed out until an emulator for that console is installed.
+  // A console folder counts its ports and emulators, and what is installed.
+  await expect(storeTile(page, "Nintendo 64")).toContainText("ports");
   await expect(storeTile(page, "Game Boy Advance")).toContainText("1 installed");
   await expect(storeTile(page, "PlayStation")).toContainText("1 installed");
+  await storeTile(page, "Nintendo 64").click();
+  await expect(storeTile(page, "Starship")).toBeVisible();
+  await expect(page.locator("main .tile-grid.square .app-tile")).not.toHaveCount(0);
+  await page.getByRole("button", { name: "Back to the Store" }).click();
 
   const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
   await mgba.getByRole("button", { name: "Remove" }).click();
   await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
-  await expect(storeTile(page, "Game Boy Advance")).toContainText("None installed");
   await mgba.getByRole("button", { name: "Install" }).click();
   await expect(mgba).toContainText("Installed", { timeout: 10_000 });
   await mgba.getByRole("button", { name: "Remove" }).click();
-  await expect(storeTile(page, "Game Boy Advance")).toContainText("None installed");
-  const openSheet = page.getByRole("dialog", { name: "Game Boy Advance emulators" });
-  if (await openSheet.isVisible()) await openSheet.getByRole("button", { name: "Close" }).click();
-  const removedMgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
-  await expect(removedMgba.getByRole("button", { name: "Install" })).toBeVisible();
+  await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "Back to the Store" }).click();
+  await expect(storeTile(page, "Game Boy Advance")).not.toContainText("installed");
 });
 
 test("Store: search finds a port by name and shows it in the Store", async ({ library: page }) => {
@@ -77,8 +73,8 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
   await search.getByRole("button", { name: /Starship/ }).click();
   await expect(tab(page, "Store")).toHaveAttribute("aria-current", "page");
   await expect(page.locator("main [data-card]")).toHaveCount(1);
-  await storeTile(page, "Star Fox 64").click();
-  await expect(page.getByRole("dialog", { name: "Ports of Star Fox 64" }).getByRole("heading", { name: "Starship" })).toBeVisible();
+  await storeTile(page, "Starship").click();
+  await expect(page.getByRole("dialog", { name: "Starship" }).getByRole("heading", { name: "Starship" }).first()).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   // The search shows in the header and clears back to the whole Store.
   await page.getByRole("button", { name: "Clear search" }).click();
@@ -86,8 +82,6 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
 });
 
 test("Store: a file VirusTotal flags installs only after Install anyway is confirmed", async ({ library: page }) => {
-  await tab(page, "Store").click();
-  await page.getByRole("radio", { name: "Emulators" }).click();
   const melon = await storeEmulator(page, "Nintendo DS", "melonDS");
   await melon.hover();
   await expect(melon.getByRole("button", { name: /VirusTotal: 4 of 70 engines flag it/ })).toBeVisible();

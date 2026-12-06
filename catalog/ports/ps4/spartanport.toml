@@ -1,6 +1,7 @@
 id = "spartanport"
 name = "SpartanPort"
 kind = "port"
+added = "2026-12-04"
 method = "runtime"
 description = "SpartanPort: unofficial PC port of God of War III Remastered (PS4) for Windows and Linux (AppImage). Original x86-64 code runs directly on the CPU with a custom runtime; graphics use shadPS4's Vulkan "
 homepage = "https://github.com/FelipePrado0/SpartanPort"

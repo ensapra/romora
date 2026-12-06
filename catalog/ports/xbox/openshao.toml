@@ -1,6 +1,7 @@
 id = "openshao"
 name = "OpenShao"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Unofficial native port of Mortal Kombat: Shaolin Monks (Xbox) through static recompilation."
 homepage = "https://github.com/OAleex/OpenShao"

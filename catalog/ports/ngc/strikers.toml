@@ -1,6 +1,7 @@
 id = "strikers"
 name = "Strikers"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Super Mario Strikers for PC, Mac, Linux & Nintendo Switch. Ported from decompiled code. Not a recompilation."
 tier = "A"

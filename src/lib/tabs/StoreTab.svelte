@@ -2,8 +2,10 @@
   import ScrollRow from "../ScrollRow.svelte";
   import { onMount } from "svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
-  import RecompArt from "../RecompArt.svelte";
   import FolderTile from "../FolderTile.svelte";
+  import StoreArt from "../StoreArt.svelte";
+  import AppTile from "../AppTile.svelte";
+  import StoreHero from "../StoreHero.svelte";
   import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
@@ -14,9 +16,9 @@
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
-  let kind = $state<"all" | "port" | "emulator">("all");
-  let console_ = $state("all");
-  /** Open sheet: a console id, or a ported game key. */
+  /** The console folder that is open, like the Library's. */
+  let folder = $state<string | null>(null);
+  /** The item whose details sheet is open. */
   let sheet = $state<string | null>(null);
   let sizes = $state<Record<string, string>>({});
   let scans = $state<Record<string, Scan>>({});
@@ -27,70 +29,114 @@
 
   const name = consoleName;
   const rank = consoleRank;
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
 
   const consolesOf = (i: StoreItem) => (i.kind !== "emulator" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
   const matches = (i: StoreItem) =>
-    (i.name + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" ")).toLowerCase().includes(q);
+    (i.name + " " + (i.aliases ?? []).join(" ") + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" "))
+      .toLowerCase()
+      .includes(q);
+  const results = $derived(q ? items.filter(matches) : []);
 
-  const consoles = $derived(
-    [...new Set(items.filter((i) => kind === "all" || i.kind === kind).flatMap(consolesOf))].sort((a, b) => rank(a) - rank(b)),
-  );
-  const inConsole = (i: StoreItem) => console_ === "all" || consolesOf(i).includes(console_);
-
-  const recomps = $derived(items.filter((i) => i.kind !== "emulator" && inConsole(i) && matches(i)));
-  const emulators = $derived(items.filter((i) => i.kind === "emulator" && inConsole(i) && matches(i)));
-  /** Each console with every emulator that plays it; an emulator for several consoles appears under each. */
-  const byConsole = $derived(
-    [...new Set(emulators.flatMap((e) => e.systems))]
-      .filter((s) => console_ === "all" || s === console_)
-      .sort((a, b) => rank(a) - rank(b))
-      .map((s) => ({ id: s, list: emulators.filter((e) => e.systems.includes(s)) })),
-  );
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
   const installUnavailable = $derived(inApp && !platform.info.capabilities.managed_app_installation);
-  /** Every port is just a "Port" on its tile; how it was made is in its description. */
-  const ribbon = (_list: StoreItem[]) => "Port";
+  const popularity = (i: StoreItem) => i.popularity ?? 0;
+  const addedAt = (i: StoreItem) => (i.added ? Date.parse(i.added) : 0);
+  const byPopularity = $derived([...items].sort((a, b) => popularity(b) - popularity(a)));
+  const byNewest = $derived([...items].filter((i) => i.added).sort((a, b) => addedAt(b) - addedAt(a)));
 
-  /** Each game with every port of it. */
-  const byGame = $derived.by(() => {
-    const groups = new Map<string, { key: string; title: string; platform: string; list: StoreItem[] }>();
-    for (const r of recomps) {
-      for (const g of r.games) {
-        if (console_ !== "all" && g.platform !== console_) continue;
-        const key = `${g.platform}|${g.title}`;
-        if (!groups.has(key)) groups.set(key, { key, title: g.title, platform: g.platform, list: [] });
-        groups.get(key)!.list.push(r);
+  /** The banner: the newest few (last 30 days) and the most popular, taking turns. */
+  const featured = $derived.by(() => {
+    const month = Date.now() - 30 * 86_400_000;
+    const fresh = byNewest.filter((i) => addedAt(i) >= month).slice(0, 3);
+    const hot = byPopularity.filter((i) => !fresh.includes(i)).slice(0, 3);
+    const out: { item: StoreItem; tag: "New" | "Trending" }[] = [];
+    for (let n = 0; n < Math.max(fresh.length, hot.length); n++) {
+      if (fresh[n]) out.push({ item: fresh[n], tag: "New" });
+      if (hot[n]) out.push({ item: hot[n], tag: "Trending" });
+    }
+    return out;
+  });
+
+  /** Ports of games the player has, and emulators for consoles they have games for but nothing to play them with. */
+  const forYou = $derived.by(() => {
+    const mine = new Set(lib.games.map((g) => `${g.platform}|${norm(g.name)}`));
+    const perConsole = new Map<string, number>();
+    for (const g of lib.games) perConsole.set(g.platform, (perConsole.get(g.platform) ?? 0) + 1);
+    const covered = new Set(items.filter((i) => i.kind === "emulator" && installed.has(i.id)).flatMap((i) => i.systems));
+    const out: { item: StoreItem; why: string; console?: string }[] = [];
+    for (const i of byPopularity) {
+      if (installed.has(i.id)) continue;
+      if (i.kind !== "emulator") {
+        const g = i.games.find((g) => mine.has(`${g.platform}|${norm(g.title)}`));
+        if (g) out.push({ item: i, why: `You have ${g.title}`, console: g.platform });
+      } else {
+        const c = i.systems.find((s) => perConsole.has(s) && !covered.has(s));
+        if (c && !out.some((o) => o.item.kind === "emulator" && o.console === c)) {
+          const n = perConsole.get(c)!;
+          out.push({ item: i, why: `For your ${n} ${name(c)} game${n === 1 ? "" : "s"}`, console: c });
+        }
       }
     }
-    return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
+    return out;
   });
-  const shownConsole = $derived(sheet ? byConsole.find((c) => c.id === sheet) : undefined);
-  const shownGame = $derived(sheet ? byGame.find((g) => g.key === sheet) : undefined);
+
+  /** Every console with its ports and emulators; an emulator for several consoles is in each. */
+  const consoles = $derived(
+    [...new Set(items.flatMap(consolesOf))]
+      .sort((a, b) => rank(a) - rank(b))
+      .map((id) => {
+        const ports = items.filter((i) => i.kind !== "emulator" && i.games.some((g) => g.platform === id));
+        const emulators = items.filter((i) => i.kind === "emulator" && i.systems.includes(id));
+        const have = [...ports, ...emulators].filter((i) => installed.has(i.id)).length;
+        return { id, ports, emulators, have };
+      }),
+  );
+  const shownFolder = $derived(folder && !q ? consoles.find((c) => c.id === folder) : undefined);
+  const shownItem = $derived(sheet ? items.find((i) => i.id === sheet) : undefined);
 
   function openSheet(id: string) {
     sheet = id;
+    peek(id);
     queueMicrotask(() => focusFirst());
   }
-
   function closeSheet() {
     const id = sheet;
     sheet = null;
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id ?? "")}"]`)?.focus());
+  }
+  function openFolder(id: string) {
+    folder = id;
+    queueMicrotask(() => focusFirst());
+  }
+  function closeFolder() {
+    const id = folder;
+    folder = null;
     queueMicrotask(() => document.querySelector<HTMLElement>(`.folder[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
   }
 
   onMount(() =>
     onAction((a) => {
-      if (a === "back" && sheet) {
+      if (a !== "back") return;
+      if (sheet) {
         closeSheet();
+        return true;
+      }
+      if (folder) {
+        closeFolder();
         return true;
       }
     }),
   );
 
-  function setKind(k: typeof kind) {
-    kind = k;
-    if (console_ !== "all" && !items.some((i) => (k === "all" || i.kind === k) && consolesOf(i).includes(console_))) console_ = "all";
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  function folderLine(c: (typeof consoles)[number]) {
+    const parts = [];
+    if (c.ports.length) parts.push(plural(c.ports.length, "port"));
+    if (c.emulators.length) parts.push(plural(c.emulators.length, "emulator"));
+    if (c.have) parts.push(`${c.have} installed`);
+    return parts.join(" · ");
   }
 
   function forLine(i: StoreItem) {
@@ -134,29 +180,15 @@
   }
 </script>
 
-<div class="filters">
-  <div class="filter" role="radiogroup" aria-label="Show">
-    {#each [["all", "All"], ["port", "Ports"], ["emulator", "Emulators"]] as [id, label] (id)}
-      <button role="radio" aria-checked={kind === id} class:on={kind === id} onclick={() => setKind(id as typeof kind)}>{label}</button>
-    {/each}
-  </div>
-  <div class="chips"><ScrollRow label="Consoles">
-    <button class="chip" class:on={console_ === "all"} onclick={() => (console_ = "all")}>All consoles</button>
-    {#each consoles as c (c)}
-      <button class="chip" class:on={console_ === c} onclick={() => (console_ = c)}>{name(c)}</button>
-    {/each}
-  </ScrollRow></div>
-</div>
-
-{#snippet card(i: StoreItem)}
+{#snippet card(i: StoreItem, inConsole?: string)}
   {@const app = installed.get(i.id)}
   {@const p = lib.progress[`app:${i.id}`]}
   <article class="item" onmouseenter={() => peek(i.id)} onfocusin={() => peek(i.id)}>
+    <div class="item-art"><StoreArt item={i} console={inConsole} /></div>
     <div class="top">
-      <span class="badge" class:recomp={i.kind !== "emulator"}>{i.name.slice(0, 1)}</span>
+      <h3>{i.name}</h3>
       <span class="kind">{kindLabel(i)}</span>
     </div>
-    <h3>{i.name}</h3>
     <p class="desc">{i.description ?? ""}{#if i.kind !== "emulator"}{" "}<span class="how">{howMade[portType(i)]}</span>{/if}</p>
     <p class="for muted">{forLine(i)}</p>
     {#if installUnavailable}<p class="muted small">Romora cannot install catalog apps on this device.</p>{/if}
@@ -203,120 +235,98 @@
   </article>
 {/snippet}
 
-{#if kind !== "emulator" && byGame.length}
-  {#if kind === "all"}<h2 class="section section-title">Ports <span class="count">{byGame.length} games</span></h2>{/if}
-  <div class="folder-grid" style="--per-row: {prefs.perRow}">
-    {#each byGame as g (g.key)}
-      {@const count = g.list.filter((r) => installed.has(r.id)).length}
-      <FolderTile
-        id={g.key}
-        name={g.title}
-        off={count === 0}
-        sub="{count ? `${count} installed` : 'None installed'} · {g.list.length} port{g.list.length === 1 ? '' : 's'}"
-        onclick={() => openSheet(g.key)}
-      >
-        {#snippet art()}<RecompArt title={g.title} platform={g.platform} console={name(g.platform)} label={ribbon(g.list)} />{/snippet}
-      </FolderTile>
-    {/each}
-  </div>
+{#snippet tile(i: StoreItem, why: string, inConsole?: string)}
+  <AppTile item={i} console={inConsole} sub={why} installed={installed.has(i.id)} onclick={() => openSheet(i.id)} />
+{/snippet}
+
+{#snippet row(title: string, list: { item: StoreItem; why: string; console?: string }[])}
+  {#if list.length}
+    <section class="store-row" aria-label={title}>
+      <h2 class="section-title">{title} <span class="count">{list.length}</span></h2>
+      <ScrollRow label={title}>
+        {#each list as x (x.item.id)}{@render tile(x.item, title === "For you" ? "" : x.why, x.console)}{/each}
+      </ScrollRow>
+    </section>
+  {/if}
+{/snippet}
+
+{#if q}
+  {#if results.length}
+    {@const ports = results.filter((i) => i.kind !== "emulator")}
+    {@const emulators = results.filter((i) => i.kind === "emulator")}
+    {#if ports.length}
+      <h2 class="section-title">Ports <span class="count">{ports.length}</span></h2>
+      <div class="tile-grid">{#each ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "))}{/each}</div>
+    {/if}
+    {#if emulators.length}
+      <h2 class="section-title">Emulators <span class="count">{emulators.length}</span></h2>
+      <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i, "")}{/each}</div>
+    {/if}
+  {:else}
+    <p class="muted none">Nothing matches “{query.trim()}”.</p>
+  {/if}
+{:else if shownFolder}
+  <header class="folder-head">
+    <button class="btn ghost back" onclick={closeFolder} aria-label="Back to the Store">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <span class="head-art"><ConsoleArt id={shownFolder.id} /></span>
+    <div>
+      <h2>{name(shownFolder.id)}</h2>
+      <p class="muted">{folderLine(shownFolder)}</p>
+    </div>
+  </header>
+  {#if shownFolder.ports.length}
+    <h3 class="section-title">Ports <span class="count">{shownFolder.ports.length}</span></h3>
+    <div class="tile-grid">{#each shownFolder.ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "), shownFolder.id)}{/each}</div>
+  {/if}
+  {#if shownFolder.emulators.length}
+    <h3 class="section-title">Emulators <span class="count">{shownFolder.emulators.length}</span></h3>
+    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, "", shownFolder.id)}{/each}</div>
+  {/if}
+{:else}
+  {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
+    {#if section.id === "featured"}
+      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} onInstall={(i) => (scans[i.id]?.status === "flagged" ? openSheet(i.id) : installFromStore(i))} />
+    {:else if section.id === "forYou"}
+      {@render row(
+        "For you",
+        forYou.length ? forYou : byPopularity.filter((i) => !installed.has(i.id)).slice(0, 10).map((i) => ({ item: i, why: forLine(i) })),
+      )}
+    {:else if section.id === "popular"}
+      {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i, why: forLine(i) })))}
+    {:else if section.id === "new"}
+      {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i, why: forLine(i) })))}
+    {:else if section.id === "consoles"}
+      <section class="store-row" aria-label="Consoles">
+        <h2 class="section-title">Consoles <span class="count">{consoles.length}</span></h2>
+        <div class="folder-grid" style="--per-row: {prefs.perRow}">
+          {#each consoles as c (c.id)}
+            <FolderTile id={c.id} name={name(c.id)} sub={folderLine(c)} onclick={() => openFolder(c.id)}>
+              {#snippet art()}<ConsoleArt id={c.id} />{/snippet}
+            </FolderTile>
+          {/each}
+        </div>
+      </section>
+    {/if}
+  {/each}
+  {#if !prefs.storeSections.some((s) => s.on)}
+    <p class="muted none">Every Store section is hidden. Turn some on in Settings › Store.</p>
+  {/if}
 {/if}
 
-{#if kind !== "port" && byConsole.length}
-  {#if kind === "all"}<h2 class="section section-title">Emulators <span class="count">{byConsole.length} consoles</span></h2>{/if}
-  <div class="folder-grid" style="--per-row: {prefs.perRow}">
-    {#each byConsole as c (c.id)}
-      {@const count = c.list.filter((e) => installed.has(e.id)).length}
-      <FolderTile
-        id={c.id}
-        name={name(c.id)}
-        off={count === 0}
-        sub="{count ? `${count} installed` : 'None installed'} · {c.list.length} available"
-        onclick={() => openSheet(c.id)}
-      >
-        {#snippet art()}<ConsoleArt id={c.id} />{/snippet}
-      </FolderTile>
-    {/each}
-  </div>
-{/if}
-
-{#if shownConsole}
+{#if shownItem}
   <div class="scrim" onclick={closeSheet} role="presentation"></div>
-  <div class="sheet" role="dialog" aria-label="{name(shownConsole.id)} emulators" data-nav-scope>
+  <div class="sheet" role="dialog" aria-label={shownItem.name} data-nav-scope>
     <header>
-      <span class="sheet-art"><ConsoleArt id={shownConsole.id} /></span>
-      <div>
-        <h2>{name(shownConsole.id)}</h2>
-        <p class="muted small">Emulators that play {name(shownConsole.id)} games</p>
-      </div>
+      <h2>{shownItem.name}</h2>
       <button class="btn ghost" onclick={closeSheet}>Close</button>
     </header>
-    <div class="grid">
-      {#each shownConsole.list as i (i.id)}{@render card(i)}{/each}
-    </div>
+    {@render card(shownItem)}
   </div>
-{:else if shownGame}
-  <div class="scrim" onclick={closeSheet} role="presentation"></div>
-  <div class="sheet" role="dialog" aria-label="Ports of {shownGame.title}" data-nav-scope>
-    <header>
-      <span class="sheet-art"><RecompArt title={shownGame.title} platform={shownGame.platform} console={name(shownGame.platform)} label={ribbon(shownGame.list)} /></span>
-      <div>
-        <h2>{shownGame.title}</h2>
-        <p class="muted small">
-          Native PC versions of the {name(shownGame.platform)} game: recompilations, decompilation ports and other
-          ports. Most need your own copy of the game to build from.
-        </p>
-      </div>
-      <button class="btn ghost" onclick={closeSheet}>Close</button>
-    </header>
-    <div class="grid">
-      {#each shownGame.list as i (i.id)}{@render card(i)}{/each}
-    </div>
-  </div>
-{/if}
-
-{#if !byGame.length && !byConsole.length}
-  <p class="muted none">Nothing matches{q ? ` “${query.trim()}”` : ""}{console_ !== "all" ? ` for ${name(console_)}` : ""}.</p>
 {/if}
 
 <style>
-  .filters {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-bottom: 22px;
-  }
-  .filter {
-    align-self: flex-start;
-    display: inline-grid;
-    grid-auto-flow: column;
-    gap: 4px;
-    padding: 4px;
-    background: var(--surface);
-    border-radius: 12px;
-  }
-  .chips {
-    min-width: 0;
-  }
-  .chip {
-    border: 0;
-    border-radius: 999px;
-    padding: 7px 14px;
-    background: var(--surface);
-    color: var(--muted);
-    white-space: nowrap;
-    font-size: 0.88rem;
-    font-weight: 500;
-  }
-  .chip.on {
-    background: var(--text);
-    color: var(--bg);
-  }
-  .section {
-    margin: 8px 0 14px;
-  }
-  .folder-grid + .section {
-    margin-top: 34px;
-  }
   .scrim {
     position: fixed;
     inset: 0;
@@ -325,11 +335,12 @@
   }
   .sheet {
     position: fixed;
+    --sheet-w: 560px;
     z-index: 21;
     left: 50%;
     top: calc(var(--titlebar, 0px) + 40px);
     transform: translateX(-50%);
-    width: min(900px, calc(100% - 32px));
+    width: min(var(--sheet-w), calc(100% - 32px));
     max-height: calc(100vh - var(--titlebar, 0px) - 80px);
     overflow-y: auto;
     background: var(--bg);
@@ -341,16 +352,10 @@
     gap: 18px;
   }
   .sheet header {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) auto;
-    gap: 14px;
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-  }
-  .sheet-art {
-    position: relative;
-    aspect-ratio: 4 / 3;
-    border-radius: 10px;
-    overflow: hidden;
+    gap: 14px;
   }
   .sheet h2 {
     margin: 0;
@@ -362,19 +367,6 @@
   .none {
     padding: 40px 0;
     text-align: center;
-  }
-  .filter button {
-    border: 0;
-    background: transparent;
-    border-radius: 9px;
-    padding: 8px 16px;
-    font-weight: 600;
-    font-size: 0.88rem;
-    color: var(--muted);
-  }
-  .filter button.on {
-    background: var(--surface-2);
-    color: var(--text);
   }
   .grid {
     display: grid;
@@ -396,123 +388,27 @@
   .top {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-  .badge {
-    width: 40px;
-    height: 40px;
-    border-radius: 11px;
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    background: var(--surface-2);
-    color: #7aa7ff;
-  }
-  .badge.recomp {
-    color: var(--accent);
-  }
-  .kind {
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  h3 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-  .desc {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--text-2);
-    line-height: 1.45;
-  }
-  .for {
-    margin: 0;
-    font-size: 0.8rem;
-  }
-  .foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    align-items: baseline;
     gap: 10px;
-    margin-top: auto;
-    padding-top: 12px;
-    min-height: 46px;
+    margin-top: 6px;
   }
-  .small {
-    font-size: 0.82rem;
-  }
-  .btn.small {
-    padding: 7px 14px;
-  }
-  .anyway {
-    display: flex;
-    gap: 6px;
-  }
-  .btn.danger {
-    background: var(--danger);
-    color: var(--bg);
-  }
-  .vt {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: 0.78rem;
-    text-align: left;
-    color: var(--muted);
-  }
-  button.vt {
-    cursor: pointer;
-  }
-  button.vt:hover {
-    text-decoration: underline;
-  }
-  .vt.clean {
-    color: var(--accent);
-  }
-  .vt.caution {
-    color: var(--caution);
-  }
-  .vt.flagged {
-    color: var(--danger);
-  }
-  .ok {
-    color: var(--accent);
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-  .bar {
-    flex: 1;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--surface-2);
+  .item-art {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    margin: -18px -18px 4px;
+    border-radius: var(--radius) var(--radius) 0 0;
     overflow: hidden;
   }
-  .bar span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.2s linear;
+  .sheet .item {
+    padding-top: 18px;
   }
-  .how {
-    color: var(--muted);
+
+  /* Side-scrolling rows of small tiles. */
+  .store-row {
+    margin-bottom: 30px;
   }
-  .removing {
-    gap: 6px;
+  .tile-grid + .section-title {
+    margin-top: 26px;
   }
-  .spin {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+
 </style>

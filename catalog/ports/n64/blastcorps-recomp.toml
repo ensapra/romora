@@ -1,6 +1,7 @@
 id = "blastcorps-recomp"
 name = "Blast Corps: Recompiled"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "BlastCorps for PC (Windows/Linux/MacOS)"
 homepage = "https://github.com/SlaveOfIDO/blastcorps-recomp"

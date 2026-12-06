@@ -1,6 +1,7 @@
 id = "bizhawk"
 name = "BizHawk"
 kind = "emulator"
+added = "2026-12-04"
 description = "Multi-system emulator with tools for speedrunning and tool-assisted play."
 homepage = "https://github.com/TASEmulators/BizHawk"
 systems = ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "genesis", "sms", "gamegear", "psx", "saturn", "tg16", "atari2600"]

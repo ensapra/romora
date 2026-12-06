@@ -1,6 +1,7 @@
 id = "ghostship"
 name = "Ghostship"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Ghostship: the Harbour Masters' port of Super Mario 64, built on the decompilation and libultraship, for Windows, Linux, macOS and Android with DirectX 11, OpenGL, Metal or Vulkan, mods and saves…"
 tier = "A"

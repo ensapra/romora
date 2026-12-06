@@ -1,6 +1,7 @@
 id = "peanuts-native"
 name = "Peanuts Native"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "Android app that turns a Switch game you dumped into a native Android build on the phone: no emulation. Pick the game, tap Build (5 to 40 minutes), then play."
 homepage = "https://github.com/igawa6/peanuts-native"

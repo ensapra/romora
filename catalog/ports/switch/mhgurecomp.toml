@@ -1,6 +1,7 @@
 id = "mhgurecomp"
 name = "MHGURecomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "A native PC port of Monster Hunter Generations Ultimate. Requires the game's files to play or build."
 homepage = "https://github.com/morerokk/MHGURecomp"

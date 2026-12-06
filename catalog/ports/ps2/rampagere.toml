@@ -1,6 +1,7 @@
 id = "rampagere"
 name = "RampageRE"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "A native PC / Android / Linux / Switch / Steam Deck port of Rampage: Total Destruction (PS2)"
 tier = "B"

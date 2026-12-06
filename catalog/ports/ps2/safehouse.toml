@@ -1,6 +1,7 @@
 id = "safehouse"
 name = "SafeHouse"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "SafeHouse is a launcher and PC port project for all the Sly Cooper games."
 homepage = "https://github.com/FridiNaTor1/SafeHouse"

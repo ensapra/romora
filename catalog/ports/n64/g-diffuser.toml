@@ -1,6 +1,7 @@
 id = "g-diffuser"
 name = "G-Diffuser"
 kind = "port"
+added = "2026-12-05"
 method = "decomp"
 description = "G-Diffuser: a native PC port of F-Zero X built on inspectredc's decompilation and libultraship, with the 64DD Expansion Kit."
 tier = "A"

@@ -1,6 +1,7 @@
 id = "takedawn"
 name = "Takedawn"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Unofficial native PC/handheld port of Burnout 3: Takedown (static recompilation). Bring your own disc."
 tier = "B"

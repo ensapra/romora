@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, openUrl, type GameAchievements } from "./api";
+  import { prefs } from "./prefs.svelte";
 
   let { gameId, compact = false }: { gameId: string; compact?: boolean } = $props();
 
@@ -27,8 +28,14 @@
   }
 </script>
 
-<!-- Only games that have achievements get this section. -->
-{#if progress && progress.total > 0}
+<!-- Only games that have achievements get this section. Signed out, a short note says so
+     (the player can turn it off in Settings > Achievements). -->
+{#if ra?.status === "signed_out" && prefs.raSignedOutNote}
+  <section class="ra" class:compact aria-label="Achievements">
+    <h3 class="section-title">Achievements</h3>
+    <p class="card muted small signed-out">Not signed in to RetroAchievements. Sign in under Settings › Achievements.</p>
+  </section>
+{:else if progress && progress.total > 0}
   <section class="ra" class:compact aria-label="Achievements">
     <h3 class="section-title">
       Achievements
@@ -89,6 +96,7 @@
 
 <style>
   .compact h3 { font-size: 0.9rem; }
+  .signed-out { margin: 0; }
   .compact .card { padding: 10px; gap: 8px; }
   .compact .summary { font-size: 0.8rem; flex-wrap: wrap; gap: 4px; }
   .compact li { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }

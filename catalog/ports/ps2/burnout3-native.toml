@@ -1,6 +1,7 @@
 id = "burnout3-native"
 name = "Burnout 3 Native"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Burnout 3: Takedown, native on every platform"
 homepage = "https://github.com/u0rhs/burnout3-native"

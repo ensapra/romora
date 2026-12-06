@@ -1,8 +1,10 @@
 id = "mgba"
 name = "mGBA"
 kind = "emulator"
+added = "2026-12-03"
 description = "Game Boy Advance, Game Boy and Game Boy Color emulator."
 homepage = "https://github.com/mgba-emu/mgba"
+art = "res/mgba-256.png"
 systems = ["gba", "gb", "gbc"]
 
 [source]

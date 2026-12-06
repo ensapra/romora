@@ -1,6 +1,7 @@
 id = "fable-2-recomp"
 name = "Fable II Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "Recompilation of Fable II on the ReXGlue SDK: the PowerPC code is translated to C++ at build time."
 tier = "A"

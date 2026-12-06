@@ -1,6 +1,7 @@
 id = "f-zeroforever"
 name = "F-Zero Forever"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "Native build of the SNES F-Zero."
 tier = "A"

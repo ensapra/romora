@@ -1,6 +1,7 @@
 id = "tip-recomp"
 name = "ReTiP"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "A Recompilation of Viva Pinata: Trouble In Paradise"
 tier = "A"

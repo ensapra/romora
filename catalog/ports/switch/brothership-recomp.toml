@@ -1,6 +1,7 @@
 id = "brothership-recomp"
 name = "Brothership Recomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "A native recompilation of Mario & Luigi: Brothership"
 homepage = "https://github.com/Coaltergeist/Brothership-Recomp"

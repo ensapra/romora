@@ -1,8 +1,10 @@
 id = "armsx2"
 name = "ARMSX2"
 kind = "emulator"
+added = "2026-12-04"
 description = "PlayStation 2 emulator for Android, based on PCSX2."
 homepage = "https://github.com/ARMSX2/ARMSX2"
+art = "bin/resources/icons/AppIconLarge.png"
 systems = ["ps2"]
 
 [source]

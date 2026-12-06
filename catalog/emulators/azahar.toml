@@ -1,11 +1,13 @@
 id = "azahar"
 name = "Azahar"
 kind = "emulator"
+added = "2026-12-03"
 # Why saves are not synced, shown to players.
 saves_note = "3DS saves are folders per game inside its SD card folder."
 aliases = ["Citra", "Lime3DS"]
 description = "Nintendo 3DS emulator."
 homepage = "https://github.com/azahar-emu/azahar"
+art = "dist/azahar.png"
 systems = ["3ds"]
 
 [source]

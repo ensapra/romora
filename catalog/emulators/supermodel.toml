@@ -1,6 +1,7 @@
 id = "supermodel"
 name = "Supermodel"
 kind = "emulator"
+added = "2026-12-04"
 saves_note = "on Linux and macOS Romora does not move its saves yet."
 description = "Sega Model 3 arcade emulator."
 homepage = "https://github.com/trzy/Supermodel"

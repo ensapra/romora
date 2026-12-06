@@ -9,6 +9,35 @@ export type ArtShape = "tall" | "square" | "wide";
 export type Theme = "dark" | "light";
 export type RevealMode = "never" | "hover" | "always";
 export type HomeArtShape = "portrait" | "square";
+/** The Store's sections, in the order the player put them; `on: false` hides one. */
+export type StoreSectionId = "featured" | "forYou" | "popular" | "new" | "consoles";
+export type StoreSection = { id: StoreSectionId; on: boolean };
+export const storeSectionInfo: Record<StoreSectionId, { label: string; hint: string }> = {
+  featured: { label: "New and trending", hint: "Big banner at the top" },
+  forYou: { label: "For you", hint: "Ports and emulators for the games you have" },
+  popular: { label: "Popular", hint: "What most players install" },
+  new: { label: "Recently added", hint: "The newest in the catalog" },
+  consoles: { label: "Consoles", hint: "Every port and emulator, by console" },
+};
+const defaultStoreSections: StoreSection[] = [
+  { id: "featured", on: true },
+  { id: "forYou", on: true },
+  { id: "popular", on: false },
+  { id: "new", on: false },
+  { id: "consoles", on: true },
+];
+/** Keeps the saved order, drops unknown ids and adds any new section at the end, hidden. */
+export function cleanStoreSections(raw: unknown): StoreSection[] {
+  const known = Object.keys(storeSectionInfo) as StoreSectionId[];
+  const out: StoreSection[] = [];
+  if (Array.isArray(raw))
+    for (const s of raw)
+      if (s && known.includes(s.id) && !out.some((o) => o.id === s.id)) out.push({ id: s.id, on: s.on !== false });
+  if (!out.length) return defaultStoreSections.map((s) => ({ ...s }));
+  for (const id of known) if (!out.some((o) => o.id === id)) out.push({ id, on: false });
+  return out;
+}
+
 /** When box art doesn't match the card: crop it, letterbox it, or let the card take its shape. */
 export type ArtFit = "crop" | "frame" | "adapt";
 
@@ -30,6 +59,9 @@ type Prefs = {
   homeActionsMode: RevealMode;
   /** How the Library groups games. */
   libraryGroup: LibraryGroup;
+  storeSections: StoreSection[];
+  /** Show "Not signed in to RetroAchievements" in game info instead of hiding the section. */
+  raSignedOutNote: boolean;
   /** Look for new versions at start and every few hours. */
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
@@ -45,13 +77,15 @@ const defaults: Prefs = {
   perRow: narrow ? 3 : 6,
   showName: true,
   showPlatform: true,
-  homeArtShape: "portrait",
-  artFit: "crop",
+  homeArtShape: "square",
+  artFit: "frame",
   homeTitleMode: "always",
   homeConsoleMode: "hover",
   homeTagMode: "hover",
   homeActionsMode: "hover",
   libraryGroup: "console",
+  storeSections: defaultStoreSections,
+  raSignedOutNote: true,
   autoCheck: true,
   autoInstall: false,
 };
@@ -61,7 +95,7 @@ function load(): Prefs {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const p = { ...defaults, ...raw };
     // Preserve older card preferences when upgrading to the shared grid controls.
-    if (!("homeArtShape" in raw)) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
+    if (!("homeArtShape" in raw) && "artShape" in raw) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
     if (!("homeTitleMode" in raw) && raw.showName === false) p.homeTitleMode = "never";
     if (!("homeConsoleMode" in raw) && raw.showPlatform === false) p.homeConsoleMode = "never";
     p.perRow = Math.min(10, Math.max(2, Math.round(Number(p.perRow) || defaults.perRow)));
@@ -70,14 +104,15 @@ function load(): Prefs {
     if (!["tall", "square", "wide"].includes(p.artShape)) p.artShape = defaults.artShape;
     if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
     if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
+    p.storeSections = cleanStoreSections(p.storeSections);
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
-    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall"] as const)
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "raSignedOutNote"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {
-    return { ...defaults };
+    return { ...defaults, storeSections: cleanStoreSections(null) };
   }
 }
 

@@ -1,6 +1,7 @@
 id = "jak-project"
 name = "OpenGOAL"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Reviving the language that brought us the Jak & Daxter Series"
 tier = "S"

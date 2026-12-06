@@ -1,6 +1,7 @@
 id = "earthworm-jim-hd-recompiled"
 name = "Earthworm Jim HD PC Port"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "The Xbox Live Arcade remake, recompiled with the ReXGlue SDK."
 tier = "A"

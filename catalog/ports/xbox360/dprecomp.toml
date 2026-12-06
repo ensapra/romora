@@ -1,6 +1,7 @@
 id = "dprecomp"
 name = "Deadly Premonition Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "0 and updated often. 0 added an optional native renderer, later versions fixed crashes deep into the story, and every texture can be dumped and replaced for mods."
 tier = "A"

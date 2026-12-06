@@ -1,8 +1,10 @@
 id = "duckstation"
 name = "DuckStation"
 kind = "emulator"
+added = "2026-12-03"
 description = "Fast, accurate PlayStation emulator."
 homepage = "https://github.com/stenzek/duckstation"
+art = "scripts/appimage/org.duckstation.DuckStation.png"
 systems = ["psx"]
 
 [source]

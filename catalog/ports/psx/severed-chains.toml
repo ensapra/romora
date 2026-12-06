@@ -1,6 +1,7 @@
 id = "severed-chains"
 name = "Severed Chains"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Legend of Dragoon decompiled, reverse engineered, and ported to PC/Mac/Linux/Steam Deck"
 tier = "S"

@@ -1,6 +1,7 @@
 id = "tootawersrecomp"
 name = "Two Towers Recomp"
 kind = "port"
+added = "2026-12-05"
 method = "recomp"
 description = "The Two Towers Recompiled: a native port of the US Xbox game by static recompilation, for Windows, Linux and macOS."
 tier = "A"

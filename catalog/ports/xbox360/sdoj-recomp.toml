@@ -1,6 +1,7 @@
 id = "sdoj-recomp"
 name = "SDOJ-Recomp"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Recompilation of DoDonPachi SaiDaiOuJou using ReXGlue. It supports both the disc release and the Games on Demand release."
 tier = "A"

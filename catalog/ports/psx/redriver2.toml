@@ -1,6 +1,7 @@
 id = "redriver2"
 name = "REDRIVER2"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "Driver 2 Playstation game reverse engineering effort"
 tier = "S"

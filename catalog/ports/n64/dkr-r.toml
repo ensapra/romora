@@ -1,6 +1,7 @@
 id = "dkr-r"
 name = "DKR-R"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Diddy Kong Racing - Recompiled (By ThatGuyMcd)"
 tier = "A"

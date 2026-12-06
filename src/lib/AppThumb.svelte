@@ -1,0 +1,56 @@
+<script lang="ts">
+  // A small 16:9 picture for a row: a port's banner, an emulator's icon (both as on their tiles),
+  // or a game's cover on a blurred copy of itself. A letter when there is nothing to show.
+  import type { StoreItem } from "./api";
+  import StoreArt from "./StoreArt.svelte";
+
+  let { item, cover = null, name }: { item?: StoreItem; cover?: string | null; name: string } = $props();
+</script>
+
+<span class="app-thumb">
+  {#if item}
+    <StoreArt {item} ribbon={false} />
+  {:else if cover}
+    <img class="blur" src={cover} alt="" aria-hidden="true" />
+    <img class="cover" src={cover} alt="" />
+  {:else}
+    <span class="letter">{name.slice(0, 1)}</span>
+  {/if}
+</span>
+
+<style>
+  .app-thumb {
+    position: relative;
+    width: var(--thumb-w, 112px);
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    background: var(--surface-2);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    flex: none;
+  }
+  .app-thumb > :global(.store-art) {
+    position: absolute;
+    inset: 0;
+    background: none;
+  }
+  .blur {
+    position: absolute;
+    inset: -10%;
+    width: 120%;
+    height: 120%;
+    object-fit: cover;
+    filter: blur(12px) brightness(0.55);
+  }
+  .cover {
+    position: relative;
+    height: 100%;
+    width: auto;
+    object-fit: contain;
+  }
+  .letter {
+    font-weight: 700;
+    color: var(--muted);
+  }
+</style>

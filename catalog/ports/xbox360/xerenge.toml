@@ -1,6 +1,7 @@
 id = "xerenge"
 name = "Xerenge"
 kind = "port"
+added = "2026-12-04"
 method = "recomp"
 description = "Burnout Revenge recompilation based on RexGlue + standalone Plume render"
 homepage = "https://github.com/shipa-2/Xerenge"

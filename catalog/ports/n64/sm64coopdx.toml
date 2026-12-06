@@ -1,6 +1,7 @@
 id = "sm64coopdx"
 name = "sm64coopdx"
 kind = "port"
+added = "2026-12-04"
 method = "decomp"
 description = "An official continuation of https://github.com/djoslin0/sm64ex-coop on sm64coopdx for the enhancements and progress it already has."
 tier = "A"
