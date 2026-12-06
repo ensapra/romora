@@ -27,7 +27,8 @@ games you care about.
 
 - **Windows, Linux and Android** are the main platforms and are tested on every change.
 - **macOS is very experimental.** The app is unsigned and not notarized by Apple, has had little
-  testing on real Macs. Expect things to break, and expect fixes for it to come after the other platforms.
+  testing on real Macs. A failed macOS build doesn't hold back a release, so some releases may
+  have no macOS download. Expect things to break.
 - **iOS** is not supported.
 
 ## Games, ROMs and BIOS files

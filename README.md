@@ -121,6 +121,7 @@ npm run tauri build          # release build for the current OS
 Releases are batched, not one per commit. Every Monday at 06:00 UTC, if the app changed since
 the last release, the Release workflow builds Windows and Linux installers, a universal macOS app (Apple silicon and Intel) and an Android APK,
 and publishes them as a GitHub release whose notes list the commits since the previous one.
+macOS is very experimental: if its build fails, the release goes out without macOS files.
 The version is the previous release's patch number plus one. Only the newest 3 releases are
 kept; older releases and their tags are deleted.
 
