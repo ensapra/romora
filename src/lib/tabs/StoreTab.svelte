@@ -4,6 +4,7 @@
   import ConsoleArt from "../ConsoleArt.svelte";
   import FolderTile from "../FolderTile.svelte";
   import StoreArt from "../StoreArt.svelte";
+  import AppTile from "../AppTile.svelte";
   import StoreHero from "../StoreHero.svelte";
   import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
@@ -235,14 +236,7 @@
 {/snippet}
 
 {#snippet tile(i: StoreItem, why: string, inConsole?: string)}
-  <button class="tile" class:square={i.kind === "emulator"} data-card data-item={i.id} onclick={() => openSheet(i.id)}>
-    <span class="tile-art"><StoreArt item={i} console={inConsole} ribbon={false} /></span>
-    <span class="tile-details">
-      <span class="tile-name">{i.name}</span>
-      <span class="tile-why">{why}</span>
-    </span>
-    {#if installed.has(i.id)}<span class="tile-tag">Installed</span>{/if}
-  </button>
+  <AppTile item={i} console={inConsole} sub={why} installed={installed.has(i.id)} onclick={() => openSheet(i.id)} />
 {/snippet}
 
 {#snippet row(title: string, list: { item: StoreItem; why: string; console?: string }[])}
@@ -280,12 +274,12 @@
   {/if}
   {#if shownFolder.emulators.length}
     <h3 class="section-title">Emulators <span class="count">{shownFolder.emulators.length}</span></h3>
-    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, "Emulator", shownFolder.id)}{/each}</div>
+    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, "", shownFolder.id)}{/each}</div>
   {/if}
 {:else}
   {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
     {#if section.id === "featured"}
-      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} />
+      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} onInstall={(i) => (scans[i.id]?.status === "flagged" ? openSheet(i.id) : installFromStore(i))} />
     {:else if section.id === "forYou"}
       {@render row(
         "For you",
@@ -405,102 +399,8 @@
   .store-row {
     margin-bottom: 30px;
   }
-  /* Tiles: the picture with its name on a faded foot, like a game card. Ports are wide,
-     emulators square at the same height. */
-  .tile {
-    --tile-h: 132px;
-    position: relative;
-    flex: none;
-    width: calc(var(--tile-h) * 16 / 9);
-    height: var(--tile-h);
-    border: 2px solid transparent;
-    border-radius: var(--radius);
-    padding: 0;
-    overflow: hidden;
-    background: var(--surface);
-    text-align: left;
-    transition: transform 0.15s, border-color 0.15s;
-  }
-  .tile.square {
-    width: var(--tile-h);
-  }
-  .tile:hover,
-  .tile:focus-visible {
-    transform: translateY(-2px);
-    border-color: var(--accent);
-    outline: none;
-  }
-  .tile-art {
-    position: absolute;
-    inset: 0;
-  }
-  .tile-details {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: flex;
-    flex-direction: column;
-    padding: 16px 10px 8px;
-    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);
-    color: #fff;
-  }
-  .tile-name {
-    font-weight: 600;
-    line-height: 1.25;
-  }
-  .tile-why {
-    font-size: 0.75rem;
-    color: #d3d7df;
-  }
-  .tile-name,
-  .tile-why {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .tile-tag {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 2px 7px;
-  }
-  .tile-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 14px;
-  }
-  .tile-grid.square {
-    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  }
-  .tile-grid .tile {
-    width: auto;
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
-  .tile-grid .tile.square {
-    aspect-ratio: 1;
-  }
   .tile-grid + .section-title {
     margin-top: 26px;
   }
 
-  @media (max-width: 600px) {
-    .tile {
-      --tile-h: 112px;
-    }
-    .tile-grid {
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    }
-    .tile-grid.square {
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    }
-  }
 </style>

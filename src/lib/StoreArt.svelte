@@ -45,7 +45,6 @@
 {#if item.kind === "emulator"}
   <div class="store-art emu" style="--h: {hue}">
     {#if icon && !iconFailed}
-      <img class="back on" src={icon} alt="" aria-hidden="true" />
       <img class="icon" src={icon} alt="" onerror={() => (iconFailed = true)} />
     {:else}
       <span class="letter">{item.name.slice(0, 1)}</span>
@@ -116,23 +115,27 @@
   .shot.on {
     opacity: 1;
   }
+  /* An emulator is its icon alone, on whatever is behind it. */
   .emu {
     display: grid;
     place-items: center;
-    background: linear-gradient(150deg, hsl(var(--h) 30% 24%), hsl(calc(var(--h) + 40) 35% 12%));
-  }
-  .emu .back.on {
-    opacity: 0.7;
+    background: none;
   }
   .icon {
-    position: relative;
-    width: 54%;
-    height: 54%;
+    width: 78%;
+    height: 78%;
     object-fit: contain;
-    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
   }
+  /* No icon: the first letter on a rounded square, the icon's size. */
   .letter {
-    font-size: 2.6rem;
+    width: 70%;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 22%;
+    background: linear-gradient(150deg, hsl(var(--h) 30% 30%), hsl(calc(var(--h) + 40) 35% 16%));
+    font-size: 2.4rem;
     font-weight: 800;
     color: rgba(255, 255, 255, 0.9);
   }

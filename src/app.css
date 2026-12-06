@@ -278,6 +278,27 @@ html::-webkit-scrollbar-track {
   flex: none;
 }
 
+/* Grids of port and emulator tiles (AppTile.svelte): ports wide, emulators in a `.square` grid. */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.tile-grid.square {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+.tile-grid + .tile-grid {
+  margin-top: 14px;
+}
+@media (max-width: 600px) {
+  .tile-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .tile-grid.square {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  }
+}
+
 /* Folder tiles (FolderTile.svelte): consoles and ports in the Store, consoles in the Library. */
 .folder-grid {
   display: grid;

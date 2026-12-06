@@ -11,12 +11,14 @@
     installed,
     canInstall,
     onOpen,
+    onInstall,
   }: {
     slides: { item: StoreItem; tag: "New" | "Trending" }[];
     forLine: (i: StoreItem) => string;
     installed: (id: string) => boolean;
     canInstall: boolean;
     onOpen: (id: string) => void;
+    onInstall: (item: StoreItem) => void;
   } = $props();
 
   let track = $state<HTMLElement>();
@@ -54,22 +56,25 @@
   >
     <div class="track" bind:this={track} onscroll={onScroll}>
       {#each slides as s, n (s.item.id)}
-        <article class="slide" class:emu={s.item.kind === "emulator"} aria-roledescription="slide" aria-label="{n + 1} of {slides.length}: {s.item.name}" inert={n !== current}>
+        <article class="slide" aria-roledescription="slide" aria-label="{n + 1} of {slides.length}: {s.item.name}" inert={n !== current}>
+          <!-- The whole slide opens the details; the download button installs straight away. -->
+          <button class="open" data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
           <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           <div class="shade"></div>
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
-            <h2>{s.item.name}</h2>
-            <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
-            {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
-            <div class="actions">
+            <div class="title-row">
+              <h2>{s.item.name}</h2>
               {#if installed(s.item.id)}
                 <span class="ok">Installed</span>
               {:else if canInstall}
-                <button class="btn primary" onclick={() => onOpen(s.item.id)}>Get it</button>
+                <button class="get" aria-label="Install {s.item.name}" title="Install" onclick={() => onInstall(s.item)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+                </button>
               {/if}
-              <button class="btn ghost" data-item={s.item.id} onclick={() => onOpen(s.item.id)}>Details</button>
             </div>
+            <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
+            {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
           </div>
         </article>
       {/each}
@@ -92,7 +97,7 @@
   /* One size for every slide, whatever its picture or text. */
   .hero {
     position: relative;
-    height: clamp(260px, 30vw, 380px);
+    height: clamp(220px, 26vw, 320px);
     border-radius: calc(var(--radius) + 4px);
     overflow: hidden;
     margin-bottom: 30px;
@@ -120,6 +125,24 @@
   .art {
     position: absolute;
     inset: 0 0 0 32%;
+    pointer-events: none;
+  }
+  .shade {
+    pointer-events: none;
+  }
+  .open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: inherit;
   }
   .art :global(.store-art) {
     border-radius: 0;
@@ -141,7 +164,42 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .get {
+    position: relative;
+    z-index: 2;
+    pointer-events: auto;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .get:hover,
+  .get:focus-visible {
+    filter: brightness(1.1);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .get svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .tag {
     align-self: flex-start;
@@ -159,6 +217,8 @@
     color: var(--accent-ink);
   }
   h2 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: clamp(1.4rem, 3vw, 2.2rem);
     line-height: 1.1;
@@ -187,18 +247,15 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-  }
   .ok {
+    flex: none;
     color: var(--accent);
     font-weight: 600;
+    font-size: 0.85rem;
   }
   .nav {
     position: absolute;
+    z-index: 2;
     right: 16px;
     bottom: 14px;
     display: flex;
@@ -236,7 +293,7 @@
   /* Phones: the picture fills the slide and the words sit on its faded foot; swipe to change. */
   @media (max-width: 600px) {
     .hero {
-      height: 340px;
+      height: 300px;
     }
     .art {
       inset: 0;
@@ -248,7 +305,7 @@
       top: auto;
       left: 16px;
       right: 16px;
-      bottom: 44px;
+      bottom: 40px;
       width: auto;
       justify-content: flex-end;
       color: #fff;
