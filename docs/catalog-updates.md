@@ -12,7 +12,7 @@ one, so new and updated ports and emulators reach players without a new release.
    catalog file into one JSON bundle (`schema`, `generated` = commit time of the last
    catalog change, `entries` = each file's TOML), `tauri signer sign` signs it with the
    updater key (`TAURI_SIGNING_PRIVATE_KEY` secret), and the signed file goes to
-   `catalog.signed.json` on the `catalog` branch. It is skipped when nothing changed or when
+   `catalog.signed.json` on the `catalog-data` branch. It is skipped when nothing changed or when
    the commit is older than what is published.
 3. To publish by hand: Actions > Publish catalog > Run workflow (on main).
 
