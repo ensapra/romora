@@ -36,9 +36,6 @@
   let current = $state(0);
   let held = $state(false);
 
-  // A port's game logo from its source stands in for its name once it loads.
-  let logoOk = $state<Record<string, boolean>>({});
-  const logoOf = (i: StoreItem) => (i.kind === "emulator" ? null : (i.pictures?.logo ?? null));
   const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function go(n: number) {
@@ -92,25 +89,18 @@
               <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
             </div>
           {:else if s.item.pictures?.hero}
-            <!-- Its source's hero picture fills the slide. -->
+            <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
             <img class="art hero-bg" src={s.item.pictures.hero} alt="" aria-hidden="true" />
+            {#if s.item.pictures.logo}
+              <img class="logo" src={s.item.pictures.logo} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+            {/if}
           {:else}
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           {/if}
           <div class="shade" class:full={s.item.kind !== "emulator" && !!s.item.pictures?.hero}></div>
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
-            {#if logoOf(s.item)}
-              <img
-                class="logo"
-                class:shown={logoOk[s.item.id]}
-                src={logoOf(s.item)}
-                alt=""
-                aria-hidden="true"
-                onload={() => (logoOk[s.item.id] = true)}
-              />
-            {/if}
-            <h2 class:sr-only={logoOf(s.item) && logoOk[s.item.id]}>{s.item.name}</h2>
+            <h2>{s.item.name}</h2>
             {#if s.item.kind === "emulator"}
               {@const n = yours(s.item).length}
               <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
@@ -268,25 +258,18 @@
       linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 65%, transparent) 40%, transparent 72%),
       linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
   }
+  /* Centred in the same region as a port's picture: from the middle of the fade to the right edge. */
   .logo {
-    display: none;
-    height: clamp(48px, 30%, 110px);
-    width: auto;
-    max-width: min(100%, 380px);
-    object-fit: contain;
-    object-position: left center;
-    align-self: flex-start;
-    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.6));
-  }
-  .sr-only {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .logo.shown {
-    display: block;
+    left: 75%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    height: 45%;
+    width: auto;
+    max-width: 38%;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.7));
   }
   .text {
     position: absolute;
@@ -418,6 +401,12 @@
 
   /* Phones: the picture fills the slide and the words sit on its faded foot; swipe to change. */
   @media (max-width: 600px) {
+    .logo {
+      left: 50%;
+      top: 28%;
+      height: 32%;
+      max-width: 70%;
+    }
     .hero {
       height: 300px;
     }
