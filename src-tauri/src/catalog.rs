@@ -322,6 +322,11 @@ impl Manifest {
             if !known_platform(&b.platform) {
                 return Err(format!("{}: unknown platform `{}`", self.id, b.platform));
             }
+            // `[builds.android]` belongs to the `[[builds]]` table right above it, so it is easy to
+            // attach to the wrong build by putting it after another one.
+            if b.android.is_some() && b.platform != "android" {
+                return Err(format!("{}: [builds.android] belongs right below the android build, not {}", self.id, b.platform));
+            }
             regex_lite::Regex::new(&b.asset)
                 .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
         }
@@ -475,6 +480,32 @@ mod tests {
             asset = 'x'
         "#;
         assert!(Manifest::parse(text).is_err());
+    }
+
+    #[test]
+    fn android_launch_sits_below_the_android_build() {
+        let misplaced = r#"
+            id = "x"
+            name = "X"
+            kind = "emulator"
+            systems = ["gba"]
+            [source]
+            github = "a/b"
+            [[builds]]
+            platform = "android"
+            asset = 'x'
+            [[builds]]
+            platform = "macos"
+            asset = 'y'
+            [builds.android]
+            package = "a.b"
+        "#;
+        let e = Manifest::parse(misplaced).unwrap_err();
+        assert!(e.contains("[builds.android]"), "{e}");
+        let placed = misplaced.replace("[[builds]]\n            platform = \"macos\"\n            asset = 'y'\n", "") + "\n[[builds]]\nplatform = \"macos\"\nasset = 'y'\n";
+        let m = Manifest::parse(&placed).unwrap();
+        assert_eq!(m.build_for("android").unwrap().android.as_ref().unwrap().package, "a.b");
+        assert!(m.build_for("macos").unwrap().android.is_none());
     }
 
     #[test]

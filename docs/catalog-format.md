@@ -66,7 +66,7 @@ pins versions.
 | `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. On computers they may also use the `[setup]` placeholders below except `{config_dir}`, e.g. `{bios.<id>}` for an emulator told where its BIOS is on the command line (ares). Emulators get `["{rom}"]` when left out, ports get none |
 | `window` | no | Computers: arguments for the player's game window setting, put before `args`. A table with `fullscreen`, `borderless` and `windowed` lists, e.g. `window = { fullscreen = ["-fullscreen"], windowed = ["-nofullscreen"] }`. `borderless` uses `fullscreen`'s when left out (most emulators' fullscreen is a borderless window already); a mode left out adds nothing. See [Game window](#game-window) |
 | `rom_beside_executable` | no | `true` copies the player's ROM next to the program before launch, for ports that look for it there |
-| `[builds.android]` | android only | How to hand a game to the emulator app, see below |
+| `[builds.android]` | android only | How to hand a game to the emulator app, see below. Put it right below the `platform = "android"` build: TOML attaches it to the `[[builds]]` above it, and the catalog check rejects it on any other build. Romora also uses its `package` to tell whether the app is installed |
 
 ### `[builds.android]`: starting an Android emulator app
 

@@ -20,13 +20,13 @@ asset = '-Linux\.zip$'
 platform = "android"
 asset = '-Android\.apk$'
 
-[[builds]]
-platform = "macos"
-asset = '-macOS\.dmg$'
-
 [builds.android]
 package = "com.sky.SkyEmu"
 activity = ".EnhancedNativeActivity"
+
+[[builds]]
+platform = "macos"
+asset = '-macOS\.dmg$'
 
 # SkyEmu writes battery saves next to the ROM as <ROM name>.sav, unless it was told to keep
 # them in its own folder.

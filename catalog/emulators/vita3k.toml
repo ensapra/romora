@@ -20,9 +20,8 @@ platform = "linux-x86_64"
 asset = '^Vita3K-x86_64\.AppImage$'
 window = { fullscreen = ["--fullscreen"] }
 
-[[builds]]
-platform = "android"
-asset = '^android-latest\.apk$'
+# No Android build: Vita3K on Android starts installed games by title ID, not from a game
+# file, so Romora can't hand it a game yet.
 
 [[builds]]
 platform = "macos-aarch64"
