@@ -1,8 +1,9 @@
-//! Installing a recomp or emulator from its latest GitHub release into the emulators or
-//! recomps folder, one subfolder per catalog id. Work happens in a hidden `.<id>.download/`
-//! next to it, which is then laid over the install folder: the release's files replace the
-//! old version's and whatever the program saved there stays. A failed or paused install
-//! never touches the copy already installed.
+//! Installing a recomp or emulator from a release its Addon (or its forge) lists into the
+//! emulators or recomps folder, one subfolder per catalog id. Work happens in a hidden
+//! `.<id>.download/` next to it. When it is ready, the version in use moves to the install's
+//! `.versions/` folder (see `apps`) and the new release's files are laid over the install
+//! folder, so whatever the program saved there stays. A failed or paused install never
+//! touches the copy already installed.
 
 use std::path::{Path, PathBuf};
 
@@ -15,6 +16,7 @@ use super::job::{Job, Kind, Step};
 use super::recipe::{Source, Spec, StepReporter};
 use super::verify::Digest;
 use crate::apps::{self, Installed};
+use crate::addons::releases::{self, Channel};
 use crate::catalog::{self, Manifest};
 use crate::library::{Library, sanitize};
 use crate::platform::applications;
@@ -22,20 +24,27 @@ use crate::storage::Place;
 use crate::virustotal::VirusTotal;
 
 fn manifest(id: &str) -> Result<Manifest, Error> {
-    catalog::all()
-        .into_iter()
-        .find(|m| m.id == id)
-        .ok_or_else(|| Error::Source(format!("{id} is not in the catalog")))
+    catalog::find(id).ok_or_else(|| Error::Source(format!("{id} is not in any enabled Addon")))
 }
 
-/// A new job for catalog entry `id`; `accepted` as in `Spec::App`.
-pub fn job(id: &str, accepted: Option<String>, now: i64) -> Result<Job, Error> {
+/// A new job for catalog entry `id`; `accepted` and `version` as in `Spec::App`.
+pub fn job(id: &str, accepted: Option<String>, version: Option<String>, now: i64) -> Result<Job, Error> {
     let m = manifest(id)?;
+    if !m.support(catalog::current_platform()).install {
+        return Err(Error::Source(m.support(catalog::current_platform()).notes.join(" ")));
+    }
     let kind = match m.kind {
         catalog::Kind::Emulator => Kind::Emulator,
         catalog::Kind::Port => Kind::Recomp,
     };
-    Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string(), accepted }, now) })
+    Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string(), accepted, version }, now) })
+}
+
+/// The release channel an install of `id` follows: what is installed keeps its channel, so
+/// an update never switches it; a new install starts on the default.
+fn channel_of(app: &AppHandle, id: &str) -> Option<Channel> {
+    let lib = app.state::<Library>();
+    apps::installed_in(&apps::app_dirs(&lib)).into_iter().find(|(_, i)| i.id == id).map(|(_, i)| i.channel)
 }
 
 fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
@@ -76,9 +85,9 @@ fn staging(dir: &Path) -> PathBuf {
     dir.with_file_name(format!(".{}.download", dir.file_name().unwrap_or_default().to_string_lossy()))
 }
 
-pub async fn source(app: &AppHandle, id: &str, accepted: Option<&str>) -> Result<Source, Error> {
+pub async fn source(app: &AppHandle, id: &str, accepted: Option<&str>, version: Option<&str>) -> Result<Source, Error> {
     let m = manifest(id)?;
-    let d = crate::github::resolve(&m, catalog::current_platform()).await?;
+    let d = releases::resolve(&m, catalog::current_platform(), channel_of(app, id), version).await.map_err(Error::Source)?;
     // Checked before a byte is downloaded; its SHA-256 also checks files GitHub has no digest for.
     let scan = app.state::<VirusTotal>().check(&d).await;
     scan.allowed(accepted).map_err(Error::Flagged)?;
@@ -111,6 +120,7 @@ pub async fn source(app: &AppHandle, id: &str, accepted: Option<&str>) -> Result
         steps,
         version: Some(d.version),
         size_hint: d.size,
+        channel: Some(d.channel),
     })
 }
 
@@ -121,26 +131,29 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     let file_path = staging.join(&src.file);
     tokio::fs::rename(&src.part, &file_path).await?;
 
-    let path = if extract::is_archive(&src.file) {
+    if extract::is_archive(&src.file) {
         steps.step(Step::Extract);
-        let (zip, out) = (file_path.clone(), staging.join("app"));
-        tauri::async_runtime::spawn_blocking(move || extract::unpack(&zip, &out))
-            .await
-            .map_err(|e| Error::Extract(e.to_string()))??
-    } else {
-        if src.file.to_lowercase().ends_with(".appimage") {
-            extract::make_executable(&file_path);
-        }
-        file_path
-    };
-
+    }
+    let (file, stage) = (file_path.clone(), staging.clone());
+    let path = tauri::async_runtime::spawn_blocking(move || unpack_download(&file, &stage))
+        .await
+        .map_err(|e| Error::Extract(e.to_string()))??;
     steps.step(Step::Install);
     let relative = path.strip_prefix(&staging).unwrap_or(&path).to_path_buf();
+    let files = apps::list_files(&staging);
+    let previous = apps::installed_in(&apps::app_dirs(&app.state::<Library>())).into_iter().find(|(_, i)| i.id == m.id).map(|(_, i)| i);
     let (from, to) = (staging.clone(), dir.clone());
-    tauri::async_runtime::spawn_blocking(move || crate::storage::overlay(&from, &to))
-        .await
-        .map_err(|e| Error::Source(e.to_string()))?
-        .map_err(Error::Source)?;
+    let android = applications::is_apk(&src.file);
+    tauri::async_runtime::spawn_blocking(move || {
+        // The version in use is kept (except on Android, where the app is one version).
+        if let Some(old) = previous.filter(|_| !android) {
+            apps::stash(&to, &old)?;
+        }
+        crate::storage::overlay(&from, &to)
+    })
+    .await
+    .map_err(|e| Error::Source(e.to_string()))?
+    .map_err(Error::Source)?;
     let _ = tokio::fs::remove_dir_all(&staging).await;
     let unblock = dir.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || extract::allow_to_run(&unblock)).await;
@@ -160,13 +173,23 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
         String::new()
     };
     let info = Installed {
-        id: m.id.clone(),
-        version: src.version.clone().unwrap_or_default(),
         file: src.file.clone(),
         path: path.to_string_lossy().into_owned(),
         package,
+        addon: m.addon.clone(),
+        source_id: m.source_id.clone(),
+        channel: src.channel.unwrap_or_default(),
+        files,
+        ..Installed::new(&m.id, &src.version.clone().unwrap_or_default())
     };
     apps::write_installed(&dir, &info).await?;
+    // The same version again is not kept twice, and old versions don't pile up.
+    let _ = apps::drop_version(&dir, &info.version);
+    apps::prune(&dir, apps::KEEP_VERSIONS);
+    // A port whose release doesn't carry its setup profile gets the one its Addon keeps.
+    if m.kind == catalog::Kind::Port {
+        write_profile(&m, &dir).await;
+    }
     if applications::is_apk(&src.file) {
         // Android: the emulator is an app of its own. Its install screen opens now; the player
         // confirms there, and Romora sees it as installed once Android has it.
@@ -177,6 +200,66 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
             .map_err(Error::Source)?;
     }
     Ok(())
+}
+
+/// Unpacks a download in `staging`: an archive into `staging/app` (and an archive that is
+/// the only thing inside it too), an AppImage made executable. Returns what to record as
+/// the install's path.
+pub fn unpack_download(file: &Path, staging: &Path) -> Result<PathBuf, Error> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    if extract::is_archive(&name) {
+        let out = extract::unpack(file, &staging.join("app"))?;
+        // Some projects zip up their tarball (the N64Recomp ports' `.zip` holds one `.tar.gz`,
+        // so its programs keep their execute bits): unpack that too.
+        if let Some(inner) = only_archive_in(&out) {
+            crate::archive::unpack(&inner, &out).map_err(Error::Extract)?;
+            std::fs::remove_file(&inner).ok();
+        }
+        return Ok(out);
+    }
+    if name.to_lowercase().ends_with(".appimage") {
+        extract::make_executable(file);
+    }
+    Ok(file.to_path_buf())
+}
+
+/// The archive that is the only thing in `dir`, if so.
+fn only_archive_in(dir: &Path) -> Option<PathBuf> {
+    let mut entries = std::fs::read_dir(dir).ok()?.flatten();
+    let only = entries.next()?;
+    let name = only.file_name().to_string_lossy().into_owned();
+    (entries.next().is_none() && only.file_type().ok()?.is_file() && extract::is_archive(&name)).then(|| only.path())
+}
+
+const PROFILE_FILE: &str = "recomplauncher.json";
+
+fn has_own_profile(dir: &Path, depth: usize) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else { return false };
+    entries.flatten().any(|e| {
+        let name = e.file_name();
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            depth < 3 && name != apps::VERSIONS_DIR && has_own_profile(&e.path(), depth + 1)
+        } else {
+            depth > 0 && name == PROFILE_FILE
+        }
+    })
+}
+
+/// Writes the Addon's copy of the setup profile as `recomplauncher.json` when the release
+/// has none of its own. A release's own profile always wins.
+async fn write_profile(m: &Manifest, dir: &Path) {
+    if has_own_profile(dir, 0) {
+        return;
+    }
+    let profile = match crate::addons::addon_profile(m).await {
+        Some(p) => Some(p),
+        None => m.profile.clone(),
+    };
+    if let Some(p) = profile.filter(|p| p.is_object()) {
+        if let Ok(text) = serde_json::to_string_pretty(&p) {
+            let _ = tokio::fs::write(dir.join(PROFILE_FILE), text).await;
+        }
+    }
 }
 
 pub async fn discard(app: &AppHandle, id: &str) {
@@ -219,7 +302,7 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
         let recomps = root.join("recomps");
         let dirs = vec![recomps.clone()];
-        let port = catalog::all().into_iter().find(|m| m.id == "zelda64recomp").unwrap();
+        let port = catalog::tests::profile("zelda64recomp");
         let preferred = preferred_dir(&recomps, &port);
         assert_eq!(preferred, recomps.join("n64"));
         assert_eq!(install_dir(&dirs, &preferred, "zelda64recomp"), recomps.join("n64").join("zelda64recomp"));
@@ -228,7 +311,7 @@ mod tests {
         std::fs::write(recomps.join("zelda64recomp").join(apps::INSTALLED_FILE), RECORD.replace("ID", "zelda64recomp")).unwrap();
         assert_eq!(install_dir(&dirs, &preferred, "zelda64recomp"), recomps.join("zelda64recomp"));
         // Emulators stay flat.
-        let emu = catalog::all().into_iter().find(|m| m.kind == catalog::Kind::Emulator).unwrap();
+        let emu = catalog::tests::profile("duckstation");
         assert_eq!(preferred_dir(&root, &emu), root);
         std::fs::remove_dir_all(root).ok();
     }

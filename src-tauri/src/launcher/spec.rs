@@ -171,13 +171,59 @@ pub fn list_programs(root: &Path) -> Vec<PathBuf> {
 #[cfg(unix)]
 fn executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
+    // Zips made on Windows, and some tarballs, lose the execute bit; these names are programs
+    // anyway, and `ensure_executable` sets the bit before they start.
     path.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
-        || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage"))
+        || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage") || e.eq_ignore_ascii_case("x86_64"))
+}
+
+/// Gives a program its execute bit back if unpacking lost it. Unix only; best effort.
+pub fn ensure_executable(program: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = program.metadata() {
+            let mode = meta.permissions().mode();
+            if mode & 0o111 == 0 {
+                let _ = std::fs::set_permissions(program, std::fs::Permissions::from_mode(mode | 0o755));
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = program;
 }
 
 #[cfg(not(unix))]
 fn executable(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+}
+
+/// The file `exe` names inside an install: a path, or a glob such as `Game-*.AppImage`
+/// matched against paths and file names a few levels deep.
+fn named_program(installed: &Path, exe: &str) -> Option<PathBuf> {
+    if !exe.contains(['*', '?']) {
+        let path = installed.join(exe);
+        return path.exists().then_some(path);
+    }
+    let re = regex_lite::Regex::new(&crate::addons::script::glob_regex(exe)).ok()?;
+    fn walk(root: &Path, dir: &Path, depth: usize, re: &regex_lite::Regex, found: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            let path = e.path();
+            let rel = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+            let file = e.file_name().to_string_lossy().into_owned();
+            if re.is_match(&rel) || re.is_match(&file) {
+                found.push(path.clone());
+            }
+            if e.file_type().is_ok_and(|t| t.is_dir()) && depth < 5 && !file.ends_with(".app") {
+                walk(root, &path, depth + 1, re, found);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(installed, installed, 0, &re, &mut found);
+    found.sort_by_key(|p| (p.components().count(), p.clone()));
+    found.into_iter().next()
 }
 
 /// The program for an installed recomp or emulator. `installed` is the install's recorded
@@ -190,18 +236,17 @@ pub fn resolve_program(installed: &Path, build: &Build, id: &str, name: &str) ->
         }
         return Ok(installed.to_path_buf());
     }
-    if let Some(exe) = &build.executable {
-        let path = installed.join(exe);
-        // The manifest is trusted, but keep it inside the install.
-        if exe.contains("..") || !path.exists() {
-            return Err(format!("{name} is installed, but {exe} is missing. Reinstall it from the Store."));
+    if let Some(exe) = build.executable.as_deref().filter(|e| !e.contains("..")) {
+        match named_program(installed, exe) {
+            // macOS: `executable` may name the app bundle to start.
+            Some(path) if path.is_dir() => {
+                return super::bundle::resolve(&path, id, name)
+                    .unwrap_or_else(|| Err(format!("{name} is installed, but {exe} is not an app. Reinstall it from the Store.")));
+            }
+            Some(path) => return Ok(path),
+            // Sources name programs as they were in some release; look for one ourselves.
+            None => log::warn!("{id}: {exe} is not in the install; looking for the program"),
         }
-        // macOS: `executable` may name the app bundle to start.
-        if path.is_dir() {
-            return super::bundle::resolve(&path, id, name)
-                .unwrap_or_else(|| Err(format!("{name} is installed, but {exe} is not an app. Reinstall it from the Store.")));
-        }
-        return Ok(path);
     }
     if cfg!(target_os = "macos") {
         if let Some(found) = super::bundle::resolve(installed, id, name) {
@@ -227,6 +272,19 @@ mod tests {
             package: None,
             core: None,
         }
+    }
+
+    #[test]
+    fn finds_programs_named_by_glob() {
+        let root = std::env::temp_dir().join(format!("romora-glob-exe-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::create_dir_all(root.join("bin")).unwrap();
+        std::fs::write(root.join("bin").join("Game-x86_64-1.2.AppImage"), b"x").unwrap();
+        std::fs::write(root.join("Game.exe"), b"x").unwrap();
+        assert_eq!(named_program(&root, "Game-x86_64-*.AppImage"), Some(root.join("bin").join("Game-x86_64-1.2.AppImage")));
+        assert_eq!(named_program(&root, "Game.exe"), Some(root.join("Game.exe")));
+        assert_eq!(named_program(&root, "Missing.exe"), None);
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]

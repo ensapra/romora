@@ -37,7 +37,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::catalog::{self, Kind, Manifest};
 use crate::config::BiosSource;
 use crate::library::{GameFile, Library};
-use crate::{autosetup, options, romm, save_support, saves, scores};
+use crate::{autosetup, favourites, options, romm, save_support, saves};
 use status::{emit, emit_failure, emit_setup_status, Failure, Stage, Status};
 use lifecycle::{android_focus_changed, SessionCompletion};
 
@@ -70,13 +70,13 @@ impl Launcher {
 }
 
 fn manifest(id: &str) -> Result<Manifest, String> {
-    catalog::all().into_iter().find(|m| m.id == id).ok_or_else(|| format!("{id} is not in the catalog"))
+    catalog::find(id).ok_or_else(|| format!("{id} is not in any enabled Addon"))
 }
 
 /// The player's choice for this game when it can still play it here, else the top option.
 async fn choose(app: &AppHandle, game: &GameFile, requested: Option<String>) -> Result<Manifest, String> {
-    let ranked = scores::ranked(
-        &app.state::<scores::Scores>(),
+    let ranked = favourites::ranked(
+        &app.state::<favourites::Favourites>(),
         options::Game { platform: game.platform.clone(), title: game.title.clone(), sha1: game.sha1.clone() },
     )
     .await;
@@ -198,7 +198,7 @@ async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, rec
             if m.kind != Kind::Port { return Err("This game does not use a port setup profile".into()); }
             let dir = install_dir_of(&app, &m.id).ok_or_else(|| format!("{} is not installed", m.name))?;
             if !recomp::has_profile(&dir).await? { return Err("This installed port has no recomplauncher.json setup profile".into()); }
-            let repo = m.build_for(catalog::current_platform()).and_then(|b| b.github.as_deref()).unwrap_or(&m.source.github).to_string();
+            let repo = m.repo_for(catalog::current_platform()).to_string();
             let begun = recomp::begin(&app, &dir, &game, &m, &repo, pad.as_deref(), reconfigure).await?;
             let needs_original = begun.needs_original;
             let Some(pending) = begun.pending else { return Err("The installed port setup profile could not be loaded".into()) };

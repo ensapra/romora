@@ -1,0 +1,133 @@
+//! Sandboxed Addon scripts, in Rhai (https://rhai.rs). A script only turns data into data:
+//! it gets what Romora fetched for it and returns entries or releases. It can't open files,
+//! reach the network, load modules or `eval` code, and its operations, sizes, nesting and
+//! running time are capped, so a broken or hostile script fails alone.
+
+use std::time::{Duration, Instant};
+
+use rhai::{Dynamic, Engine, Scope};
+use serde_json::Value;
+
+/// Far above what reading a few thousand catalog entries takes.
+const MAX_OPERATIONS: u64 = 200_000_000;
+const MAX_TIME: Duration = Duration::from_secs(20);
+
+fn engine(started: Instant) -> Engine {
+    let mut e = Engine::new();
+    e.set_max_operations(MAX_OPERATIONS)
+        .set_max_call_levels(48)
+        .set_max_expr_depths(96, 48)
+        .set_max_string_size(8 * 1024 * 1024)
+        .set_max_array_size(200_000)
+        .set_max_map_size(50_000)
+        .set_strict_variables(true);
+    e.disable_symbol("eval");
+    e.on_print(|s| log::debug!("addon script: {s}"));
+    e.on_debug(|s, _, _| log::debug!("addon script: {s}"));
+    e.on_progress(move |_| (started.elapsed() > MAX_TIME).then(|| Dynamic::from("took too long")));
+    e.register_fn("github_repo", github_repo);
+    e.register_fn("glob_regex", glob_regex);
+    e.register_fn("iso_date", iso_date);
+    e
+}
+
+/// Compiles a script without running it, to refuse a broken Addon before it is installed.
+pub fn check(source: &str) -> Result<(), String> {
+    engine(Instant::now()).compile(source).map(|_| ()).map_err(|e| format!("script: {e}"))
+}
+
+/// Calls `function(args…)` in `source` and returns what it returns, as JSON.
+pub fn call(source: &str, function: &str, args: Vec<Value>) -> Result<Value, String> {
+    let engine = engine(Instant::now());
+    let ast = engine.compile(source).map_err(|e| format!("script: {e}"))?;
+    let args: Vec<Dynamic> = args
+        .into_iter()
+        .map(|a| rhai::serde::to_dynamic(a).map_err(|e| e.to_string()))
+        .collect::<Result<_, _>>()?;
+    let out: Dynamic = engine
+        .call_fn(&mut Scope::new(), &ast, function, args)
+        .map_err(|e| format!("script {function}: {e}"))?;
+    rhai::serde::from_dynamic::<Value>(&out).map_err(|e| format!("script {function} returned {e}"))
+}
+
+/// `owner/repo` from a GitHub address (`https://github.com/o/r/...`), else "".
+fn github_repo(url: &str) -> String {
+    let rest = url
+        .strip_prefix("https://github.com/")
+        .or_else(|| url.strip_prefix("https://raw.githubusercontent.com/"));
+    let Some(rest) = rest else { return String::new() };
+    let mut parts = rest.split('/');
+    match (parts.next(), parts.next()) {
+        (Some(o), Some(r)) if !o.is_empty() && !r.is_empty() => format!("{o}/{}", r.trim_end_matches(".git")),
+        _ => String::new(),
+    }
+}
+
+/// `YYYY-MM-DD` (UTC) of a time in Unix milliseconds, as catalogs give dates.
+fn iso_date(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// A file-name glob (`Game-*-Windows.zip`, `*` and `?`) as an anchored, case-blind regex.
+pub fn glob_regex(glob: &str) -> String {
+    let mut re = String::from("(?i)^");
+    for c in glob.chars() {
+        match c {
+            '*' => re.push_str(".*"),
+            '?' => re.push('.'),
+            c if c.is_alphanumeric() || c == '_' || c == '-' || c == ' ' => re.push(c),
+            c => {
+                re.push('\\');
+                re.push(c);
+            }
+        }
+    }
+    re.push('$');
+    re
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn turns_data_into_data() {
+        let src = r#"fn catalog(r, ctx) { let out = []; for a in r.list { out.push(#{ id: a.slug, name: a.title + "!", n: ctx.n }); } out }"#;
+        let v = call(src, "catalog", vec![json!({"list":[{"slug":"a","title":"A"}]}), json!({"n": 2})]).unwrap();
+        assert_eq!(v, json!([{ "id": "a", "name": "A!", "n": 2 }]));
+    }
+
+    #[test]
+    fn runaway_scripts_stop() {
+        let e = call("fn catalog() { loop { } }", "catalog", vec![]).unwrap_err();
+        assert!(e.contains("catalog"), "{e}");
+    }
+
+    #[test]
+    fn has_no_eval_or_modules() {
+        assert!(check(r#"fn f() { eval("1") }"#).is_err());
+        assert!(check(r#"import "x" as y; fn f() { 1 }"#).is_err());
+    }
+
+    #[test]
+    fn helpers() {
+        assert_eq!(iso_date(1_794_861_960_512), "2026-11-16");
+        assert_eq!(iso_date(0), "1970-01-01");
+        assert_eq!(github_repo("https://github.com/mgba-emu/mgba/releases/download/1/x.zip"), "mgba-emu/mgba");
+        assert_eq!(github_repo("https://example.org/a/b"), "");
+        let re = regex_lite::Regex::new(&glob_regex("Zelda64Recompiled-*-Windows.zip")).unwrap();
+        assert!(re.is_match("Zelda64Recompiled-v1.2.2-windows.zip"));
+        assert!(!re.is_match("Zelda64Recompiled-v1.2.2-Windows.zip.sig"));
+    }
+}

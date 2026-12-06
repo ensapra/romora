@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "recomplauncher",
+  "name": "RecompLauncher",
+  "version": "1.0.0",
+  "description": "Recompilations and native ports from RecompLauncher's catalog, with its setup profiles (recomplauncher.json) and checked file hashes.",
+  "author": "Romora",
+  "homepage": "https://recomplauncher.com",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog",
+    "profiles"
+  ],
+  "hosts": [
+    "recomplauncher.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/recomplauncher/addon.json",
+  "files": {
+    "catalog.rhai": "0ce63945555dabb0fcc7d12f36e1cd91b4f138e0caeed8eaa94eb679e0d75262"
+  },
+  "catalog": {
+    "refresh_hours": 6,
+    "requests": [
+      {
+        "id": "list",
+        "urls": [
+          "https://recomplauncher.com/pc-catalog.json"
+        ]
+      }
+    ],
+    "script": "catalog.rhai"
+  }
+}

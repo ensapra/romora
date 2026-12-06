@@ -58,6 +58,11 @@ thiserror = "2"
 # Romora's log file and the system details in bug reports.
 log = { version = "0.4", features = ["std"] }
 os_info = { version = "3", default-features = false }
+# Addons: release file names in catalogs are often globs (`Game-*-Windows.zip`).
+glob-match = "0.2"
+# Addons: sandboxed scripts that turn a source's own catalog into Romora entries. No file,
+# network or module access; operations, sizes and depth are capped (see addons/script.rs).
+rhai = { version = "1", default-features = false, features = ["std", "sync", "serde", "no_module"] }
 
 
 [dev-dependencies]
