@@ -138,11 +138,14 @@
   :global(.home-focused) .group,
   :global(.home-focused :is(.grid, .between) + .group) { margin-top: 14px; }
   :global(.home-focused) .grid ~ .section + .grid { margin-top: 14px; }
+  /* The rail's column is a card plus the selected card's extra width. Other cards sit on its right
+     edge, next to the panel; the selected one fills it. */
   :global(.home-focused .home-grid) {
-    grid-template-columns: var(--home-card-width);
+    grid-template-columns: calc(var(--home-card-width) + 18px);
     gap: 14px;
-    width: var(--home-card-width);
+    width: calc(var(--home-card-width) + 18px);
     align-content: start;
+    justify-items: end;
   }
   /* The rail scrolls without a scrollbar: cut-off cards fade out at whichever end has more. */
   :global(.home-focused .home-collection) {
@@ -160,8 +163,16 @@
   :global(.home-focused .home-collection[data-more-below]) { --fade-below: 72px; }
   :global(.home-focused .home-card) { transition: opacity 220ms ease; }
   /* Use the gap beside the rail for emphasis; the details panel keeps its geometry. */
-  :global(.home-focused .home-card.selected) { width: calc(var(--home-card-width) + 20px); }
-  :global(.home-focused .home-collection) { width: calc(100% + 22px); padding-right: 22px; box-sizing: border-box; }
+  :global(.home-focused .home-card) { width: var(--home-card-width); }
+  :global(.home-focused .home-card.selected) { width: 100%; }
+  /* Room on every side, so a card growing on hover or selection is never cut off; the rail ends
+     where the panel starts. */
+  :global(.home-focused .home-collection) {
+    margin-left: -18px;
+    width: calc(100% + 54px);
+    padding: 14px 18px;
+    box-sizing: border-box;
+  }
   /* Narrow screens: one sideways strip of games above the options, fading at the cut-off ends. */
   @media (max-width: 800px) {
     :global(.home-focused .home-collection) {
@@ -171,6 +182,7 @@
       min-height: 0 !important;
       max-height: none;
       width: 100%;
+      margin-left: 0;
       padding: 4px 0 12px;
       overflow-x: auto;
       overflow-y: hidden;

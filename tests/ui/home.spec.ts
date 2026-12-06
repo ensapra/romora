@@ -47,9 +47,10 @@ test("Home options open below the strip of games and restore its position and fo
   await page.waitForTimeout(450); // allow the focus layout transition to settle before measuring.
   const card = await selected.boundingBox();
   const panel = await dialog.boundingBox();
-  // Narrow screens: one strip of games on top, options below. Wider: a column beside the options.
+  // Narrow screens: one strip of games on top, options below (bottoms line up). Wider: a column
+  // beside the options, every game lined up on the edge next to the panel.
   const narrow = (page.viewportSize()?.width ?? 1280) <= 800;
-  const railEdges = await homeCards(page).evaluateAll((els, n) => els.map((el) => Math.round(n ? el.getBoundingClientRect().bottom : el.getBoundingClientRect().x)), narrow);
+  const railEdges = await homeCards(page).evaluateAll((els, n) => els.map((el) => Math.round(n ? el.getBoundingClientRect().bottom : el.getBoundingClientRect().right)), narrow);
   expect(before && card && panel).toBeTruthy();
   if (!narrow && before && card) expect(card.width).toBeGreaterThan(before.width);
   if (card && panel) {

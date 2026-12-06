@@ -324,7 +324,6 @@
   .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: 0; margin-left: 0; margin-right: 0; }
   .home-focused .view { width: 100%; }
   .home-focused :global(.home-collection) { min-height: 60vh; }
-  .home-focused :global(.home-grid .home-card) { transform-origin: left center; }
   /* Narrow screens: header steps aside, games become a strip on top, options fill the rest. */
   @media (max-width: 800px) {
     .shell.home-focused { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 0; }
