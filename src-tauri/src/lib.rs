@@ -244,6 +244,7 @@ pub fn run() {
             port_art::port_art,
             launcher::running_game,
             launcher::open_bios_folder,
+            launcher::open_game_folder,
             library::bios_setup,
             library::set_bios_source,
             library::romm_sign_in_again,

@@ -3,15 +3,14 @@
   import { onMount } from "svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
   import FolderTile from "../FolderTile.svelte";
-  import StoreArt from "../StoreArt.svelte";
+  import AppInfo from "../AppInfo.svelte";
   import AppTile from "../AppTile.svelte";
   import StoreHero from "../StoreHero.svelte";
-  import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
-  import { api, inApp, openUrl, type Scan, type StoreItem } from "../api";
+  import { api, inApp, type StoreItem } from "../api";
   import { consoleName, consoleRank } from "../consoles";
-  import { installApp, lib, uninstallApp } from "../state.svelte";
+  import { installApp, lib } from "../state.svelte";
   import { platform } from "../platform.svelte";
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
@@ -20,12 +19,6 @@
   let folder = $state<string | null>(null);
   /** The item whose details sheet is open. */
   let sheet = $state<string | null>(null);
-  let sizes = $state<Record<string, string>>({});
-  let scans = $state<Record<string, Scan>>({});
-  /** SHA-256 of each item's release file, for "Install anyway". */
-  let hashes = $state<Record<string, string | null>>({});
-  /** The flagged item whose "Install anyway" is waiting for a second click. */
-  let confirming = $state<string | null>(null);
 
   const name = consoleName;
   const rank = consoleRank;
@@ -98,7 +91,6 @@
 
   function openSheet(id: string) {
     sheet = id;
-    peek(id);
     queueMicrotask(() => focusFirst());
   }
   function closeSheet() {
@@ -144,99 +136,17 @@
     return i.systems.map(name).join(" · ");
   }
 
-  /** One line on VirusTotal's result for the file Install would download. */
-  function scanLine(s: Scan): string {
-    const of = `${s.flagged} of ${s.engines} engines`;
-    switch (s.status) {
-      case "clean":
-        return `VirusTotal: clean (${s.engines} engines)`;
-      case "caution":
-        return `VirusTotal: ${of} flag it, often a false positive`;
-      case "flagged":
-        return `VirusTotal: ${of} flag it as malicious`;
-      case "pending":
-        return "VirusTotal: scan in progress";
-      default:
-        return "VirusTotal: not checked yet";
-    }
-  }
-
-  async function installFromStore(i: StoreItem, accepted: string | null = null) {
-    confirming = null;
-    await installApp(i.id, i.name, accepted);
-  }
-
-  async function peek(id: string) {
-    if (sizes[id]) return;
-    sizes[id] = "…";
-    try {
-      const d = await api.resolveDownload(id);
-      sizes[id] = `${d.version} · ${Math.max(1, Math.round(d.size / 1024 / 1024))} MB`;
-      scans[id] = d.scan;
-      hashes[id] = d.sha256;
-    } catch {
-      sizes[id] = "";
-    }
+  /** Banner download: straight away, unless VirusTotal flags the file; then the details say why. */
+  async function installFromBanner(i: StoreItem) {
+    const d = await api.resolveDownload(i.id).catch(() => null);
+    if (d?.scan.status === "flagged") openSheet(i.id);
+    else await installApp(i.id, i.name);
   }
 </script>
 
-{#snippet card(i: StoreItem, inConsole?: string)}
-  {@const app = installed.get(i.id)}
-  {@const p = lib.progress[`app:${i.id}`]}
-  <article class="item" onmouseenter={() => peek(i.id)} onfocusin={() => peek(i.id)}>
-    <div class="item-art"><StoreArt item={i} console={inConsole} /></div>
-    <div class="top">
-      <h3>{i.name}</h3>
-      <span class="kind">{kindLabel(i)}</span>
-    </div>
-    <p class="desc">{i.description ?? ""}{#if i.kind !== "emulator"}{" "}<span class="how">{howMade[portType(i)]}</span>{/if}</p>
-    <p class="for muted">{forLine(i)}</p>
-    {#if installUnavailable}<p class="muted small">Romora cannot install catalog apps on this device.</p>{/if}
-    {#if scans[i.id] && !app}
-      {@const s = scans[i.id]}
-      {#if s.link}
-        <button class="vt {s.status}" title="Open the VirusTotal report" onclick={() => openUrl(s.link!)}>{scanLine(s)}</button>
-      {:else}
-        <span class="vt {s.status}">{scanLine(s)}</span>
-      {/if}
-    {/if}
-    <div class="foot">
-      {#if p !== undefined}
-        <div class="bar"><span style="width: {Math.round(p * 100)}%"></span></div>
-        <span class="muted small">{Math.round(p * 100)}%</span>
-      {:else if app}
-        <span class="ok">Installed{app.version ? ` · ${app.version}` : ""}</span>
-        <button
-          class="btn small ghost"
-          class:removing={lib.removing[i.id]}
-          disabled={lib.removing[i.id]}
-          onclick={() => uninstallApp(i.id, i.name)}
-        >
-          {#if lib.removing[i.id]}<span class="spin" aria-hidden="true"></span>Removing…{:else}Remove{/if}
-        </button>
-      {:else}
-        <span class="muted small">{sizes[i.id] ?? ""}</span>
-        {#if installUnavailable}
-          <span class="muted small">Unavailable</span>
-        {:else if scans[i.id]?.status !== "flagged"}
-          <button class="btn small primary" onclick={() => installFromStore(i)}>Install</button>
-        {:else if confirming === i.id}
-          <span class="anyway">
-            <button class="btn small danger" onclick={() => installFromStore(i, hashes[i.id])}
-              >Yes, install</button
-            >
-            <button class="btn small ghost" aria-label="Don't install" onclick={() => (confirming = null)}>✕</button>
-          </span>
-        {:else}
-          <button class="btn small ghost" onclick={() => (confirming = i.id)}>Install anyway</button>
-        {/if}
-      {/if}
-    </div>
-  </article>
-{/snippet}
-
 {#snippet tile(i: StoreItem, why: string, inConsole?: string)}
-  <AppTile item={i} console={inConsole} sub={why} installed={installed.has(i.id)} onclick={() => openSheet(i.id)} />
+  <!-- An emulator always says which consoles it plays. -->
+  <AppTile item={i} console={inConsole} sub={i.kind === "emulator" ? i.systems.map(name).join(", ") : why} installed={installed.has(i.id)} onclick={() => openSheet(i.id)} />
 {/snippet}
 
 {#snippet row(title: string, list: { item: StoreItem; why: string; console?: string }[])}
@@ -287,7 +197,7 @@
 {:else}
   {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
     {#if section.id === "featured"}
-      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} onInstall={(i) => (scans[i.id]?.status === "flagged" ? openSheet(i.id) : installFromStore(i))} />
+      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} onInstall={installFromBanner} />
     {:else if section.id === "forYou"}
       {@render row(
         "For you",
@@ -316,91 +226,13 @@
 {/if}
 
 {#if shownItem}
-  <div class="scrim" onclick={closeSheet} role="presentation"></div>
-  <div class="sheet" role="dialog" aria-label={shownItem.name} data-nav-scope>
-    <header>
-      <h2>{shownItem.name}</h2>
-      <button class="btn ghost" onclick={closeSheet}>Close</button>
-    </header>
-    {@render card(shownItem)}
-  </div>
+  <AppInfo item={shownItem} canInstall={!installUnavailable} onClose={closeSheet} />
 {/if}
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 7, 10, 0.72);
-    z-index: 20;
-  }
-  .sheet {
-    position: fixed;
-    --sheet-w: 560px;
-    z-index: 21;
-    left: 50%;
-    top: calc(var(--titlebar, 0px) + 40px);
-    transform: translateX(-50%);
-    width: min(var(--sheet-w), calc(100% - 32px));
-    max-height: calc(100vh - var(--titlebar, 0px) - 80px);
-    overflow-y: auto;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-  .sheet header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 14px;
-  }
-  .sheet h2 {
-    margin: 0;
-    font-size: 1.2rem;
-  }
-  .sheet p {
-    margin: 2px 0 0;
-  }
   .none {
     padding: 40px 0;
     text-align: center;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 14px;
-  }
-  .item {
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    border: 2px solid transparent;
-  }
-  .item:focus-within {
-    border-color: var(--line);
-  }
-  .top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    margin-top: 6px;
-  }
-  .item-art {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    margin: -18px -18px 4px;
-    border-radius: var(--radius) var(--radius) 0 0;
-    overflow: hidden;
-  }
-  .sheet .item {
-    padding-top: 18px;
   }
 
   /* Side-scrolling rows of small tiles. */

@@ -54,12 +54,15 @@ test("Store: banner, For you and console folders; install and remove @phone", as
   await page.getByRole("button", { name: "Back to the Store" }).click();
 
   const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
-  await mgba.getByRole("button", { name: "Remove" }).click();
-  await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
-  await mgba.getByRole("button", { name: "Install" }).click();
+  const remove = async () => {
+    await mgba.getByRole("button", { name: "Remove from device" }).click();
+    await mgba.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(mgba.getByRole("button", { name: "Install mGBA" })).toBeVisible();
+  };
+  await remove();
+  await mgba.getByRole("button", { name: "Install mGBA" }).click();
   await expect(mgba).toContainText("Installed", { timeout: 10_000 });
-  await mgba.getByRole("button", { name: "Remove" }).click();
-  await expect(mgba.getByRole("button", { name: "Install" })).toBeVisible();
+  await remove();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Back to the Store" }).click();
@@ -83,12 +86,11 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
 
 test("Store: a file VirusTotal flags installs only after Install anyway is confirmed", async ({ library: page }) => {
   const melon = await storeEmulator(page, "Nintendo DS", "melonDS");
-  await melon.hover();
-  await expect(melon.getByRole("button", { name: /VirusTotal: 4 of 70 engines flag it/ })).toBeVisible();
-  await expect(melon.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
+  await expect(melon.getByRole("button", { name: /4 of 70 engines flag it/ })).toBeVisible();
+  // The first press only warns; the second installs.
+  await melon.getByRole("button", { name: "Install melonDS" }).click();
+  await expect(melon.getByText("VirusTotal flags this file")).toBeVisible();
+  await expect(melon).not.toContainText("Installed");
   await melon.getByRole("button", { name: "Install anyway" }).click();
-  await melon.getByRole("button", { name: "Don't install" }).click();
-  await melon.getByRole("button", { name: "Install anyway" }).click();
-  await melon.getByRole("button", { name: "Yes, install" }).click();
   await expect(melon).toContainText("Installed", { timeout: 10_000 });
 });

@@ -737,6 +737,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "running_game":
       return running as T;
     case "open_bios_folder":
+    case "open_game_folder":
       return undefined as T;
     case "play_game": {
       const g = games.find((x) => x.id === args.id)!;

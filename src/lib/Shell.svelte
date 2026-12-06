@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { api, onCatalogChanged, type Game, type SetupState, type StoreItem } from "./api";
   import { coverSrc } from "./artwork.svelte";
@@ -146,7 +146,9 @@
   }
 
   $effect(() => {
-    if (lib.savesGameToSync) go("saves");
+    // Only when a game asks for its saves: reading the tab inside go() must not pull the player
+    // back to Saves every time they move on.
+    if (lib.savesGameToSync) untrack(() => go("saves"));
   });
 
   onMount(() => {

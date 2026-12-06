@@ -33,9 +33,9 @@ export async function storeEmulator(page: Page, console: string, emulator: strin
   if (await back.isVisible()) await back.click();
   await page.locator("main .folder").filter({ has: page.locator(".cname", { hasText: new RegExp(`^${console}$`) }) }).click();
   await page.locator("main .tile-grid.square").locator(".app-tile").filter({ has: page.locator(".name", { hasText: new RegExp(`^${emulator}$`) }) }).click();
-  const sheet = page.getByRole("dialog", { name: emulator });
-  await expect(sheet).toBeVisible();
-  return sheet.locator("article");
+  const info = page.getByRole("dialog", { name: emulator });
+  await expect(info).toBeVisible();
+  return info;
 }
 
 export type Group = "console" | "none" | "state" | "letter" | "played";

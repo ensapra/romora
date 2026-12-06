@@ -2,7 +2,7 @@
   import { api, type DownloadJob, type Step } from "../api";
   import AppThumb from "../AppThumb.svelte";
   import { catalogItem } from "../catalog.svelte";
-  import { speedHistory } from "../downloadGraph.svelte";
+  import { GRAPH_SECONDS, speedHistory } from "../downloadGraph.svelte";
   import { art, coverSrc } from "../artwork.svelte";
   import { cancelDownload, lib, pauseDownload, resumeDownload } from "../state.svelte";
 
@@ -77,8 +77,10 @@
     const size = j.total > 0 ? `${bytes(j.received)} of ${bytes(j.total)}` : bytes(j.received);
     if (j.status === "queued") return `Waiting · ${size}`;
     if (j.status === "paused") return `Paused · ${size}`;
-    if (j.step !== "download") return `${stepLabel[j.step]}ing…`;
-    return j.speed > 0 ? `${size} · ${bytes(j.speed)}/s · ${duration(j.eta)} left` : `${size} · starting…`;
+    // Several steps (download, then install): say which one, in words.
+    const of = j.steps.length > 1 ? ` · step ${j.steps.indexOf(j.step) + 1} of ${j.steps.length}` : "";
+    if (j.step !== "download") return `${stepLabel[j.step]}ing…${of}`;
+    return (j.speed > 0 ? `${size} · ${bytes(j.speed)}/s · ${duration(j.eta)} left` : `${size} · starting…`) + of;
   }
 
   /** Artwork fetched for games whose cover was not cached yet. */
@@ -103,16 +105,18 @@
   /** The catalog entry of a port or emulator job ("app:<id>"), for its picture. */
   const itemOf = (j: DownloadJob) => (j.kind === "game" ? undefined : catalogItem(j.id.replace(/^app:/, "")));
 
-  // The speed graph: an area over the last few minutes, scaled to its peak.
+  // The speed graph: the last few minutes at a fixed second per step, so new data slides in on
+  // the right and old data leaves on the left at a steady pace; scaled to its peak.
   const W = 600;
   const H = 92;
   const peak = $derived(Math.max(1, ...speedHistory.samples));
   const graph = $derived.by(() => {
     const s = speedHistory.samples;
     if (s.length < 2) return "";
-    const x = (i: number) => (i / (s.length - 1)) * W;
+    const step = W / (GRAPH_SECONDS - 1);
+    const x = (i: number) => W - (s.length - 1 - i) * step;
     const y = (v: number) => H - (v / peak) * (H - 8);
-    return `M0 ${H} ` + s.map((v, i) => `L${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ") + ` L${W} ${H} Z`;
+    return `M${x(0).toFixed(1)} ${H} ` + s.map((v, i) => `L${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ") + ` L${W} ${H} Z`;
   });
 
   function cover(j: DownloadJob) {
@@ -128,11 +132,6 @@
     cancelDownload(j.id);
   }
 
-  const stepState = (j: DownloadJob, s: Step) => {
-    const at = j.steps.indexOf(j.step);
-    const i = j.steps.indexOf(s);
-    return i < at ? "done" : i === at && j.status === "running" ? "now" : "";
-  };
 </script>
 
 {#snippet thumb(j: DownloadJob)}
@@ -175,11 +174,6 @@
           <span class="detail muted"><span class="ok">{j.kind === "game" ? "Downloaded" : "Installed"}</span> · {bytes(j.total)} · {ago(j.finished)}</span>
         {:else}
           <span class="detail" class:error={j.status === "failed"}>{detail(j)}</span>
-          {#if j.steps.length > 1}
-            <ol class="steps" aria-label="Steps">
-              {#each j.steps as s (s)}<li class={stepState(j, s)}>{stepLabel[s]}</li>{/each}
-            </ol>
-          {/if}
         {/if}
       </div>
     </div>
@@ -416,32 +410,6 @@
     gap: 12px;
     min-width: 0;
   }
-  .steps {
-    display: flex;
-    gap: 4px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    flex: none;
-  }
-  .steps li {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--faint);
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--surface-2);
-  }
-  .steps li.done {
-    color: var(--muted);
-  }
-  .steps li.done::before {
-    content: "✓ ";
-  }
-  .steps li.now {
-    color: var(--accent-ink);
-    background: var(--accent);
-  }
   .buttons {
     display: flex;
     gap: 6px;
@@ -486,9 +454,6 @@
     .buttons {
       grid-column: 1 / -1;
       justify-content: flex-end;
-    }
-    .steps {
-      display: none;
     }
   }
 </style>
