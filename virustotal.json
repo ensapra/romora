@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T09:10:27.598Z",
+ "updated": "2026-12-06T09:30:58.282Z",
  "files": {
   "a46664a01623ad5d7cc82d29a9889699f6a98c9501c7a959a089f34380c1f078": {
    "malicious": 1,
@@ -2170,6 +2170,13 @@
    "engines": 65,
    "scanned": "2026-10-07T00:06:14.000Z",
    "checked": "2026-12-06T09:10:27.598Z"
+  },
+  "7bd5d208dfe93cc8e2ea6c04608948ce1a045980f160a58ca2d0993aa20ad213": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-12-05T12:58:39.000Z",
+   "checked": "2026-12-06T09:30:58.282Z"
   }
  },
  "assets": {
@@ -2264,6 +2271,10 @@
   "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative/releases/download/v0.3.54/banana-native-v0.3.54.apk": {
    "sha256": "462157f548bbbd12fb632720333985899afcfc89e667e44beace58e508116ebc",
    "size": 100129402
+  },
+  "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk": {
+   "sha256": "7bd5d208dfe93cc8e2ea6c04608948ce1a045980f160a58ca2d0993aa20ad213",
+   "size": 183956821
   }
  }
 }
