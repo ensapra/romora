@@ -31,6 +31,8 @@ fn engine(started: Instant) -> Engine {
     e.register_fn("github_repo", github_repo);
     e.register_fn("glob_regex", glob_regex);
     e.register_fn("iso_date", iso_date);
+    // Sources written in JavaScript send times as floats.
+    e.register_fn("iso_date", |ms: f64| iso_date(ms as i64));
     e
 }
 
@@ -139,5 +141,11 @@ mod tests {
         let status: Vec<_> = (0..60_000).map(|i| json!({"slug": format!("app-{i}"), "repository": "o/r"})).collect();
         let src = r#"fn catalog(r, c) { let m = #{}; for s in r.status { m[s.slug] = s.repository; } m.len() }"#;
         assert_eq!(call(src, "catalog", vec![json!({"status": status}), json!({})]).unwrap(), json!(60_000));
+    }
+
+    #[test]
+    fn iso_date_takes_floats() {
+        let v = call(r#"fn catalog(r, c) { [iso_date(r.a), iso_date(r.b)] }"#, "catalog", vec![json!({"a": 1733443200000.5_f64, "b": 1733443200000_i64}), json!({})]).unwrap();
+        assert_eq!(v, json!(["2024-12-06", "2024-12-06"]));
     }
 }
