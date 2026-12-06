@@ -80,6 +80,8 @@ pub struct PlayOption {
     pub recommended: bool,
     pub favourite: bool,
     pub my_vote: Vote,
+    /// Whether its in-game saves sync with RomM on this device, and why not.
+    pub saves: crate::save_support::SaveSupport,
 }
 
 pub fn same_title(a: &str, b: &str) -> bool {
@@ -170,6 +172,7 @@ pub fn for_game(
             recommended: i == 0,
             favourite: mine.favourites.contains(&m.id),
             my_vote: mine.votes.get(&m.id).copied().unwrap_or_default(),
+            saves: crate::save_support::of(m, platform),
         })
         .collect()
 }

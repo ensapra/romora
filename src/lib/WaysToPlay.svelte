@@ -3,6 +3,7 @@
   import { api, type Game, type PlayOption, type Vote } from "./api";
   import { github, loadGithub } from "./github.svelte";
   import GithubAccount from "./GithubAccount.svelte";
+  import { saveWarning } from "./saves";
 
   let {
     game,
@@ -117,6 +118,7 @@
               {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}
             </span>
             <span class="muted score">{score(o)}</span>
+            {#if saveWarning(o)}<span class="save-warning" title={saveWarning(o)}>{saveWarning(o)}</span>{/if}
           </svelte:element>
           <div class="thumbs">
             <button

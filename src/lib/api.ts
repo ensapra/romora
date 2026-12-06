@@ -148,7 +148,15 @@ export type PlayOption = {
   recommended: boolean;
   favourite: boolean;
   my_vote: Vote;
+  /** Whether its in-game saves sync with RomM on this device. Ports decide it with their
+   * setup profile once installed (`from_profile`). */
+  saves?: SaveSupport;
 };
+export type SaveSupport =
+  | { state: "synced" }
+  | { state: "no_saves" }
+  | { state: "from_profile" }
+  | { state: "not_synced"; reason: string };
 export type Vote = "up" | "down" | "none";
 /** RecompHaven's quality tiers, best first. */
 export type Tier = "S" | "A" | "B" | "C" | "D";

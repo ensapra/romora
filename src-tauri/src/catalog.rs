@@ -203,6 +203,22 @@ impl Bios {
 pub struct SaveLocation {
     pub platform: String,
     pub path: String,
+    /// Which files in that folder are this game's.
+    #[serde(default)]
+    pub matching: SaveMatching,
+}
+
+/// How the files of one game are told apart in an emulator's save folder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SaveMatching {
+    /// `<ROM name>.<save extension>`.
+    #[default]
+    Rom,
+    /// Files the emulator wrote while the game ran, for emulators that name saves after
+    /// something else (the game's internal title, a hash). The game's synced files are put
+    /// in the folder before it starts.
+    Changed,
 }
 
 /// A game a recomp is built from. The player's ROM of this game is used to set it up.
@@ -250,6 +266,13 @@ pub struct Manifest {
     pub builds: Vec<Build>,
     #[serde(default)]
     pub saves: Vec<SaveLocation>,
+    /// The consoles it plays have no in-game saves, so there is nothing to sync.
+    #[serde(default)]
+    pub no_saves: bool,
+    /// Why Romora can't sync its saves (on the platforms where nothing points it at the save
+    /// folder), shown to the player, e.g. "it keeps saves as folders per game.".
+    #[serde(default)]
+    pub saves_note: Option<String>,
     /// Ports: the games this is a port of.
     #[serde(default)]
     pub games: Vec<GameRef>,

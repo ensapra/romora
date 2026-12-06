@@ -32,6 +32,8 @@ portable = ["portable.ini"]
 [setup.config]
 windows-x86_64 = "{program_dir}/config.ini"
 linux-x86_64 = "{config_home}/mgba/config.ini"
+# macOS reads $HOME/.config/mgba like Linux.
+macos = "{profile_home}/.config/mgba/config.ini"
 
 [setup.always."ports.qt"]
 savegamePath = "{saves}"

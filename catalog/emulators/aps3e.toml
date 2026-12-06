@@ -1,6 +1,8 @@
 id = "aps3e"
 name = "aPS3e"
 kind = "emulator"
+# Why saves are not synced, shown to players.
+saves_note = "on Android it keeps saves in its own app storage, which Romora can't reach."
 description = "PlayStation 3 emulator for Android, based on RPCS3."
 homepage = "https://github.com/aenu1/aps3e"
 systems = ["ps3"]

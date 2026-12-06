@@ -1,6 +1,7 @@
 id = "supermodel"
 name = "Supermodel"
 kind = "emulator"
+saves_note = "on Linux and macOS Romora does not move its saves yet."
 description = "Sega Model 3 arcade emulator."
 homepage = "https://github.com/trzy/Supermodel"
 systems = ["arcade"]
@@ -19,3 +20,8 @@ asset = '-linux\.tar\.gz$'
 [[builds]]
 platform = "macos"
 asset = '-macos\.tar\.gz$'
+
+# Windows: NVRAM/<ROM set>.nv in its working folder, the program's own folder.
+[[saves]]
+platform = "windows-x86_64"
+path = "{program_dir}/NVRAM"

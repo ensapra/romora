@@ -1,6 +1,8 @@
 id = "rpcs3"
 name = "RPCS3"
 kind = "emulator"
+# Why saves are not synced, shown to players.
+saves_note = "PS3 saves are folders per game inside its dev_hdd0 folder."
 description = "PlayStation 3 emulator."
 homepage = "https://github.com/RPCS3/rpcs3-binaries-win"
 systems = ["ps3"]

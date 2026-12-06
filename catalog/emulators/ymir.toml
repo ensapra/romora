@@ -1,6 +1,8 @@
 id = "ymir"
 name = "Ymir"
 kind = "emulator"
+# Why saves are not synced, shown to players.
+saves_note = "Saturn saves share one backup memory file for every game."
 description = "Sega Saturn emulator."
 homepage = "https://github.com/StrikerX3/Ymir"
 systems = ["saturn"]

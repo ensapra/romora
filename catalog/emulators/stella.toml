@@ -1,6 +1,8 @@
 id = "stella"
 name = "Stella"
 kind = "emulator"
+# Atari 2600 games have no battery saves.
+no_saves = true
 description = "Atari 2600 emulator."
 homepage = "https://github.com/stella-emu/stella"
 systems = ["atari2600"]

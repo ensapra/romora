@@ -1,6 +1,8 @@
 id = "lichii"
 name = "Lichii"
 kind = "emulator"
+# Why saves are not synced, shown to players.
+saves_note = "Switch saves are folders per game and user inside its NAND folder."
 description = "Nintendo Switch 2 and Switch emulator, forked from Eglantine. Experimental."
 homepage = "https://github.com/zortos293/Lichii"
 systems = ["switch-2", "switch"]

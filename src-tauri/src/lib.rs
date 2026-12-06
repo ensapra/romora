@@ -28,6 +28,7 @@ mod romm;
 #[cfg(test)]
 mod romm_live;
 mod saves;
+mod save_support;
 mod scores;
 mod secrets;
 mod settings;
