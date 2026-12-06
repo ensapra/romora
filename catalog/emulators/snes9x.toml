@@ -1,6 +1,7 @@
 id = "snes9x"
 name = "Snes9x"
 kind = "emulator"
+saves_note = "on macOS Romora does not point it at the save folder yet."
 description = "Super Nintendo emulator."
 homepage = "https://github.com/snes9xgit/snes9x"
 systems = ["snes"]
@@ -24,3 +25,13 @@ asset = '^Snes9x-[\d.]+-Mac\.zip$'
 [[saves]]
 platform = "windows-x86_64"
 path = "{install}/Saves"
+
+# Linux: the GTK build keeps battery saves where SRAMDirectory says.
+[setup]
+format = "ini"
+
+[setup.config]
+linux-x86_64 = "{config_home}/snes9x/snes9x.conf"
+
+[setup.always.Files]
+SRAMDirectory = "{saves}"

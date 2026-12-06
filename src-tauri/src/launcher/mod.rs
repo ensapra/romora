@@ -35,7 +35,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::catalog::{self, Kind, Manifest};
 use crate::config::BiosSource;
 use crate::library::{GameFile, Library};
-use crate::{autosetup, options, romm, saves, scores};
+use crate::{autosetup, options, romm, save_support, saves, scores};
 use status::{emit, emit_failure, emit_setup_status, Failure, Stage, Status};
 use lifecycle::{android_focus_changed, SessionCompletion};
 
@@ -361,7 +361,7 @@ async fn finish(
     app: &AppHandle,
     game: &GameFile,
     m: &Manifest,
-    emulator_saves: Option<&Path>,
+    emulator_saves: Option<&bridge::Bridge>,
     seconds: u64,
     ended: i64,
     failure: Option<String>,
@@ -383,7 +383,9 @@ async fn finish(
         return;
     }
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
-    let collected = emulator_saves.map_or(Ok(0), |dir| bridge::collect(dir, &game.save_dir, &game.path));
+    // Files written from a little before the session started are this game's.
+    let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
+    let collected = emulator_saves.map_or(Ok(0), |b| bridge::collect(b, &game.save_dir, &game.path, since));
     match collected {
         Ok(_) => notes.extend(session::after_play(saves::sync_game(app, &game.id).await)),
         // Uploading the old copy after collection failed could replace the newer save.
@@ -419,12 +421,12 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
             return;
         };
         let rom = game.path.clone();
-        let emulator_saves = bridge::folder(&m.saves, catalog::current_platform(), &bridge::Where { install: Path::new(""), rom: &rom });
+        let emulator_saves = bridge::folder(&m.saves, catalog::current_platform(), &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &rom });
         finish(
             &app,
             &game,
             &m,
-            emulator_saves.as_deref(),
+            emulator_saves.as_ref(),
             returned.elapsed_seconds,
             crate::romm::now(),
             None,

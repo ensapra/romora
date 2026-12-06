@@ -148,6 +148,15 @@ button:disabled {
   padding-left: 10px;
 }
 
+/* A way to play whose saves stay on this device: said wherever it is offered. */
+.save-warning {
+  display: block;
+  color: var(--caution);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+
 /* Controller in use: make focus obvious from the couch. */
 body.pad :focus {
   outline: 2px solid var(--accent);

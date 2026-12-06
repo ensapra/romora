@@ -100,7 +100,24 @@ either, its saves stay where Romora never looks and are never synced.
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
-| `path` | yes | Folder holding the saves. May use `{install}` (install folder) and `{rom_dir}` (the ROM's folder). `{data}` is not supported yet |
+| `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder) and `{rom_dir}` (the ROM's folder). `{data}` is not supported yet |
+| `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back |
+
+### Saves must be declared
+
+Every emulator has to say what happens to its saves, on each platform it is built for, or
+the `every_emulator_declares_its_saves` test fails: point it at `{saves}` in `[setup]`, add
+`[[saves]]`, pass `{saves}` in `args`, or use one of these top-level fields:
+
+| Field | Description |
+| --- | --- |
+| `no_saves` | `true`: the consoles it plays have no in-game saves (Atari 2600) |
+| `saves_note` | Why Romora can't sync its saves on the platforms where nothing above applies, finishing the sentence "Saves from X are not synced with RomM: ...", e.g. `"PS3 saves are folders per game inside its dev_hdd0 folder."` |
+
+Players see "Saves from X are not synced with RomM: ..." on every way to play whose saves
+stay on the device, and again when the game starts. Android builds always get it: apps keep
+saves in their own storage. Ports are judged by their setup profile (`recomplauncher.json`
+saves or a `saves` folder) once installed, unless their entry uses the fields above.
 
 ## `[[bios]]`: BIOS and firmware files (optional)
 

@@ -104,20 +104,14 @@ pub(super) async fn run(
             false
         }
     };
-    let emulator_saves = if native_owns_saves {
-        None
+    // Saves that will stay where the program keeps them: say so, never lose them silently.
+    let support = if m.kind == Kind::Port {
+        save_support::for_port(&m, platform, manifest_setup.then_some(native_owns_saves))
     } else {
-        bridge::folder(
-            &m.saves,
-            platform,
-            &bridge::Where {
-                install: &install_dir,
-                rom: &game.path,
-            },
-        )
+        save_support::of(&m, platform)
     };
-    if let Some(dir) = &emulator_saves {
-        bridge::put_in_place(&game.save_dir, dir, &game.path)?;
+    if lib.saves_on_romm() {
+        notes.extend(support.note(&m.name));
     }
 
     let values = spec::Placeholders {
@@ -166,7 +160,7 @@ pub(super) async fn run(
         );
         // Returning to Romora is the only observable completion signal on Android. The
         // external game may still be alive, so report that limitation in the final status.
-        let _ = (emulator_saves, args);
+        let _ = (native_owns_saves, args);
         Ok(())
     }
 
@@ -218,6 +212,18 @@ pub(super) async fn run(
             .await?
         };
         let cwd = program.parent().unwrap_or(&install_dir).to_path_buf();
+        let emulator_saves = if native_owns_saves {
+            None
+        } else {
+            bridge::folder(
+                &m.saves,
+                platform,
+                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path },
+            )
+        };
+        if let Some(bridge) = &emulator_saves {
+            bridge::put_in_place(&game.save_dir, bridge, &game.path)?;
+        }
         let cmd = native_command.unwrap_or(spec::Command {
             program,
             args,
@@ -281,7 +287,7 @@ pub(super) async fn run(
             app,
             &game,
             &m,
-            emulator_saves.as_deref(),
+            emulator_saves.as_ref(),
             seconds,
             started_unix + seconds as i64,
             failure,

@@ -1,6 +1,7 @@
 id = "flycast"
 name = "Flycast"
 kind = "emulator"
+saves_note = "on macOS Romora does not point it at the save folder yet."
 description = "Sega Dreamcast, Naomi and Atomiswave emulator."
 homepage = "https://github.com/flyinghead/flycast"
 systems = ["dc"]
@@ -30,6 +31,18 @@ package = "com.flycast.emulator"
 activity = "com.flycast.emulator.MainActivity"
 
 # Flycast runs without a BIOS, but uses the real one when it is there.
+
+# VMU saves (one per game, named after it) and arcade saves go to the game's own save folder.
+[setup]
+format = "ini"
+
+[setup.config]
+windows-x86_64 = "{program_dir}/emu.cfg"
+linux-x86_64 = "{config_home}/flycast/emu.cfg"
+
+[setup.always.config]
+"Dreamcast.VMUPath" = "{saves}"
+"Dreamcast.SavePath" = "{saves}"
 [[bios]]
 system = "dc"
 name = "the Dreamcast boot ROM"
