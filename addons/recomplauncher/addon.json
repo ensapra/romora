@@ -20,7 +20,7 @@
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/recomplauncher/addon.json",
   "files": {
-    "catalog.rhai": "0ce63945555dabb0fcc7d12f36e1cd91b4f138e0caeed8eaa94eb679e0d75262"
+    "catalog.rhai": "bf41a819f0a18ca82e4eafa8cd453d2ea905ece18b8eeafd5796db54acee82eb"
   },
   "catalog": {
     "refresh_hours": 6,
