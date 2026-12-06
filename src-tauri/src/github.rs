@@ -66,10 +66,15 @@ async fn latest(repo: &str, forge: Option<&str>, prerelease: bool) -> Result<Rel
 
 fn pick(release: Release, build: &Build) -> Result<Download, String> {
     let re = regex_lite::Regex::new(&build.asset).map_err(|e| e.to_string())?;
-    let mut hits = release.assets.into_iter().filter(|a| re.is_match(&a.name));
-    let asset = hits
-        .next()
-        .ok_or_else(|| format!("No file in release {} matches `{}`", release.tag_name, build.asset))?;
+    pick_by(release, |name| re.is_match(name), &build.asset)
+}
+
+fn pick_by(release: Release, wanted: impl Fn(&str) -> bool, what: &str) -> Result<Download, String> {
+    let asset = release
+        .assets
+        .into_iter()
+        .find(|a| wanted(&a.name))
+        .ok_or_else(|| format!("No file in release {} matches `{what}`", release.tag_name))?;
     Ok(Download {
         version: release.tag_name,
         file: asset.name,
@@ -77,6 +82,11 @@ fn pick(release: Release, build: &Build) -> Result<Download, String> {
         size: asset.size,
         digest: asset.digest,
     })
+}
+
+/// The first file of `repo`'s newest GitHub release whose name ends with `suffix`.
+pub async fn latest_asset(repo: &str, suffix: &str) -> Result<Download, String> {
+    pick_by(latest(repo, None, false).await?, |name| name.ends_with(suffix), suffix)
 }
 
 /// The newest download of `manifest` for `platform`.

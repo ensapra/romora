@@ -93,9 +93,13 @@
         <div class="body">
           {#if updates.status === "ready"}
             <strong>Update ready</strong>
-            <span class="text">Romora {updates.available} is installed. Restart to finish.</span>
+            {#if platform.info.capabilities.app_updates === "apk"}
+              <span class="text">Romora {updates.available} is downloaded. Install it to finish.</span>
+            {:else}
+              <span class="text">Romora {updates.available} is installed. Restart to finish.</span>
+            {/if}
             <div class="actions">
-              <button class="btn primary" onclick={restart}>Restart now</button>
+              <button class="btn primary" onclick={restart}>{platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart now"}</button>
               <button class="btn ghost" onclick={() => (dismissed = updates.available ?? "")}>Later</button>
             </div>
           {:else if updates.status === "downloading"}
@@ -106,7 +110,7 @@
             <strong>Update available</strong>
             <span class="text">Romora {updates.available} is out.</span>
             <div class="actions">
-              <button class="btn primary" onclick={download}>{platform.info.capabilities.app_updates === "external" ? "Download" : "Update"}</button>
+              <button class="btn primary" onclick={() => download()}>Update</button>
               <button class="btn ghost" onclick={() => (dismissed = updates.available ?? "")}>Later</button>
             </div>
           {/if}

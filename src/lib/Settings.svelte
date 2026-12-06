@@ -431,16 +431,16 @@
       <span class="muted small">
         {#if updates.status === "checking"}Checking…
         {:else if updates.status === "downloading"}Downloading {updates.available}… {Math.round(updates.progress * 100)}%
-        {:else if updates.status === "ready"}{updates.available} is ready. Restart to finish.
-        {:else if updates.status === "error"}Couldn't check: {updates.error}
+        {:else if updates.status === "ready"}{updates.available} is ready. {platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart"} to finish.
+        {:else if updates.status === "error"}{updates.available ? "Couldn't update" : "Couldn't check"}: {updates.error}
         {:else if updates.available}{updates.available} is available
         {:else if updates.lastChecked}Up to date
         {:else}Not checked yet{/if}
       </span>
       {#if updates.status === "ready"}
-        <button class="btn primary small-btn" onclick={restart}>Restart now</button>
+        <button class="btn primary small-btn" onclick={restart}>{platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart now"}</button>
       {:else if updates.available && updates.status !== "downloading"}
-        <button class="btn primary small-btn" onclick={download}>{platform.info.capabilities.app_updates === "external" ? "Download" : "Update"}</button>
+        <button class="btn primary small-btn" onclick={() => download()}>Update</button>
       {:else}
         <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
       {/if}
@@ -448,12 +448,12 @@
     <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
       <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
     </button>
-      {#if platform.info.capabilities.app_updates === "in_app"}
+      {#if platform.info.capabilities.app_updates !== "unavailable"}
       <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
-        <span>Download updates automatically<span class="muted sub">Installed the next time you restart Romora</span></span>
+        <span>Download updates automatically<span class="muted sub">{platform.info.capabilities.app_updates === "apk" ? "Then tap Install; Android asks you to confirm" : "Installed the next time you restart Romora"}</span></span>
         <span class="knob" class:on={prefs.autoInstall}></span>
       </button>
-      {:else if platform.info.capabilities.app_updates === "unavailable"}
+      {:else}
         <p class="muted small">App updates are unavailable on this device.</p>
     {/if}
 

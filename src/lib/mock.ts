@@ -420,6 +420,9 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return null as T;
     case "android_pick_files":
       return [] as T;
+    case "download_apk_update":
+    case "install_apk_update":
+      throw new Error("App updates are unavailable in the preview.");
     case "artwork_settings": {
       try { artworkSettings = JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? "null") ?? artworkSettings; } catch {}
       return artworkSettings as T;

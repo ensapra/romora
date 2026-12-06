@@ -15,7 +15,8 @@ pub enum HostOs {
 #[serde(rename_all = "snake_case")]
 pub enum AppUpdates {
     InApp,
-    External,
+    /// Romora downloads its own APK and opens Android's installer (see apk_update.rs).
+    Apk,
     Unavailable,
 }
 
@@ -81,7 +82,7 @@ pub fn from_os_arch(os: &str, arch: &str) -> PlatformInfo {
         },
         HostOs::Android => Capabilities {
             window_controls: false,
-            app_updates: AppUpdates::External,
+            app_updates: AppUpdates::Apk,
             storage_folder_selection: false,
             library_folder_selection: true,
             managed_app_installation: false,
@@ -113,7 +114,7 @@ mod tests {
         let info = from_os_arch("android", "aarch64");
         assert_eq!(info.os, HostOs::Android);
         assert_eq!(info.catalog_id, "android");
-        assert_eq!(info.capabilities.app_updates, AppUpdates::External);
+        assert_eq!(info.capabilities.app_updates, AppUpdates::Apk);
         assert_eq!(info.capabilities.session_completion, SessionCompletion::ReturnToApp);
         assert!(!info.capabilities.managed_app_installation);
         assert!(!info.capabilities.storage_folder_selection);

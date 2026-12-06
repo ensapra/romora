@@ -8,7 +8,7 @@
 // content:// link through the FileProvider that Tauri's template declares. The template
 // only shares external storage and the cache; this lets it share any file Romora can read.
 // Nothing is shared until Romora grants a link for one file to the app starting the game.
-import { cpSync, existsSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const res = join("src-tauri", "gen", "android", "app", "src", "main", "res");
@@ -34,3 +34,47 @@ writeFileSync(
 `,
 );
 console.log("Android FileProvider paths written.");
+
+// Romora updates itself on Android: it downloads the new APK and opens Android's installer,
+// which needs this permission (the player still confirms each install).
+const manifest = join("src-tauri", "gen", "android", "app", "src", "main", "AndroidManifest.xml");
+const installPermission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />';
+let manifestText = readFileSync(manifest, "utf8");
+if (!manifestText.includes("REQUEST_INSTALL_PACKAGES")) {
+  manifestText = manifestText.replace(/(\s*)<application/, `$1${installPermission}$1<application`);
+  writeFileSync(manifest, manifestText);
+}
+console.log("Android install permission added.");
+
+// Android only installs an update over the app when both are signed with the same key. When the
+// release workflow provides Romora's key, every build type signs with it. The passwords are read
+// from the environment at build time and never written into the project.
+if (process.env.ROMORA_ANDROID_KEYSTORE) {
+  const gradle = join("src-tauri", "gen", "android", "app", "build.gradle.kts");
+  const text = readFileSync(gradle, "utf8");
+  if (!text.includes('create("romora")')) {
+    writeFileSync(
+      gradle,
+      `${text}
+// Added by scripts/android-setup.mjs: one signing key for every Romora release.
+android {
+    signingConfigs {
+        create("romora") {
+            storeFile = file(System.getenv("ROMORA_ANDROID_KEYSTORE"))
+            storePassword = System.getenv("ROMORA_ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ROMORA_ANDROID_KEY_ALIAS") ?: "romora"
+            keyPassword = System.getenv("ROMORA_ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("romora") }
+        getByName("release") { signingConfig = signingConfigs.getByName("romora") }
+    }
+}
+`,
+    );
+  }
+  console.log("Android release signing key set up.");
+} else {
+  console.log("No Android signing key given: the APK gets a one-off debug key.");
+}

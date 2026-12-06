@@ -5,7 +5,7 @@ export type PlatformInfo = {
   catalog_id: string;
   capabilities: {
     window_controls: boolean;
-    app_updates: "in_app" | "external" | "unavailable";
+    app_updates: "in_app" | "apk" | "unavailable";
     storage_folder_selection: boolean;
     library_folder_selection: boolean;
     managed_app_installation: boolean;
