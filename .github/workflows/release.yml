@@ -224,14 +224,16 @@ jobs:
           fi
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
-          npm run tauri android build -- --apk --target aarch64 --debug
+          # A release build: the Rust library is optimized and stripped (the debug build was ~270 MB).
+          npm run tauri android build -- --apk --target aarch64
           rm -f "$RUNNER_TEMP/romora.keystore"
       - name: Attach APK to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
+          test -n "$apk" || { echo "No release APK was built"; exit 1; }
           cp "$apk" "Romora_${VERSION}_android_arm64.apk"
           gh release upload "v$VERSION" "Romora_${VERSION}_android_arm64.apk" --clobber -R ${{ github.repository }}
 
