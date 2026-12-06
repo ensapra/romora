@@ -123,7 +123,7 @@ class AppUpdatePlugin(private val activity: Activity) : Plugin(activity) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       val current = installed.signingInfo?.apkContentsSigners?.toSet() ?: return null
       val info = update.signingInfo ?: return null
-      val accepted = (info.apkContentsSigners.orEmpty() + info.signingCertificateHistory.orEmpty()).toSet()
+      val accepted = (info.apkContentsSigners?.toList().orEmpty() + info.signingCertificateHistory?.toList().orEmpty()).toSet()
       if (current.isEmpty() || accepted.isEmpty()) return null
       return accepted.containsAll(current)
     }
