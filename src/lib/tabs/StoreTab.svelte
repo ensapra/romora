@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
   import FolderTile from "../FolderTile.svelte";
+  import FolderHead from "../FolderHead.svelte";
   import AppInfo from "../AppInfo.svelte";
   import AppTile from "../AppTile.svelte";
   import StoreHero from "../StoreHero.svelte";
@@ -176,16 +177,7 @@
     <p class="muted none">Nothing matches “{query.trim()}”.</p>
   {/if}
 {:else if shownFolder}
-  <header class="folder-head">
-    <button class="btn ghost back" onclick={closeFolder} aria-label="Back to the Store">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </button>
-    <span class="head-art"><ConsoleArt id={shownFolder.id} /></span>
-    <div>
-      <h2>{name(shownFolder.id)}</h2>
-      <p class="muted">{folderLine(shownFolder)}</p>
-    </div>
-  </header>
+  <FolderHead id={shownFolder.id} name={name(shownFolder.id)} line={folderLine(shownFolder)} backLabel="Back to the Store" onBack={closeFolder} />
   {#if shownFolder.ports.length}
     <h3 class="section-title">Ports <span class="count">{shownFolder.ports.length}</span></h3>
     <div class="tile-grid">{#each shownFolder.ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "), shownFolder.id)}{/each}</div>

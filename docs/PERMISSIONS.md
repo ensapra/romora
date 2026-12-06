@@ -44,7 +44,7 @@ Romora never deletes or overwrites existing files in the folders you choose.
 
 | Service | When | What is sent |
 | --- | --- | --- |
-| GitHub (github.com, api.github.com, raw.githubusercontent.com) | Browsing and installing ports and emulators, checking for updates, catalog updates, VirusTotal results, community scores | Ordinary download and API requests. Nothing about you unless you sign in. |
+| GitHub (github.com, api.github.com, raw.githubusercontent.com) | Browsing and installing ports and emulators, checking for updates, Addon sources, VirusTotal results | Ordinary download and API requests. Nothing about you unless you sign in. |
 | Other official download sites (for example buildbot.libretro.com, git.eden-emu.dev) | Installing a catalog entry hosted there | Ordinary download requests. |
 | Your RomM server | Only if you add one | Your RomM user name and password when you sign in, then requests for your games, artwork and saves. Romora warns before sending a password over plain `http`. |
 | libretro-thumbnails (thumbnails.libretro.com) | Looking up box art, if that artwork source is on | The game's name. |

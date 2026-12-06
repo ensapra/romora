@@ -4,6 +4,7 @@
   import type { Game, Installed, StoreItem } from "../api";
   import GameGrid from "../GameGrid.svelte";
   import FolderTile from "../FolderTile.svelte";
+  import FolderHead from "../FolderHead.svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
   import AppTile from "../AppTile.svelte";
   import { gameState, lib, loadGames } from "../state.svelte";
@@ -136,16 +137,7 @@
     <p class="muted">No games found{source === "romm" ? " on your RomM server" : " in your folder"}.</p>
   </div>
 {:else if folder}
-  <header class="folder-head focus-hide">
-    <button class="btn ghost back" onclick={closeFolder} aria-label="Back to consoles">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-    </button>
-    <span class="head-art"><ConsoleArt id={folder.id} /></span>
-    <div>
-      <h2>{folder.name}</h2>
-      <p class="muted">{folderLine(folder)}</p>
-    </div>
-  </header>
+  <FolderHead class="focus-hide" id={folder.id} name={folder.name} line={folderLine(folder)} backLabel="Back to consoles" onBack={closeFolder} />
   <div class="home-collection library-collection" use:edgeFade>
     <GameGrid
       games={folder.games}

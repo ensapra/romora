@@ -54,8 +54,8 @@
   }
 </script>
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<div class="panel" data-nav-scope role="dialog" aria-label="BIOS needed for {game}">
+<div class="modal-scrim" onclick={onClose} role="presentation"></div>
+<div class="panel modal" data-nav-scope role="dialog" aria-label="BIOS needed for {game}">
   <p class="kicker">BIOS needed</p>
   <h2>{game} needs a BIOS to play with {m.emulator}</h2>
   <p class="muted lead">{m.message}</p>
@@ -98,29 +98,11 @@
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 7, 10, 0.72);
-    backdrop-filter: blur(6px);
-    z-index: 20;
-  }
   .panel {
-    position: fixed;
-    z-index: 21;
-    inset: 0;
-    margin: auto;
-    width: min(560px, calc(100% - 32px));
-    height: fit-content;
-    max-height: calc(100% - 48px);
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 12px;
     padding: 26px;
-    background: var(--surface);
-    border-radius: 20px;
-    animation: rise 0.2s ease-out;
   }
   .kicker {
     margin: 0;

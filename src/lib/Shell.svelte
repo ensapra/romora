@@ -78,7 +78,8 @@
   let query = $state("");
   let info = $state<{ id: string; cover: string | null } | null>(null);
   let homeCardWidth = $state(180);
-  let storeItems = $state<StoreItem[]>([]);
+  // The Store's entries live in one shared place (catalog.svelte.ts), so every list shows the same pictures.
+  const storeItems = $derived(catalog.items);
 
   const infoGame = $derived(info ? lib.games.find((g) => g.id === info!.id) : undefined);
   const storeNames = $derived(Object.fromEntries(storeItems.map((i) => [i.id, i.name])));
@@ -158,7 +159,12 @@
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
-    const loadStore = () => api.storeItems().then((s) => ((catalog.items = s), (storeItems = s))).catch(() => {});
+    const loadStore = () => api
+        .storeItems()
+        .then((s) => {
+          catalog.items = s;
+        })
+        .catch(() => {});
     loadStore();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
     const offCatalog = onCatalogChanged(loadStore);

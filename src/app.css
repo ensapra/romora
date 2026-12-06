@@ -329,3 +329,38 @@ html::-webkit-scrollbar-track {
 .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
 .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
 .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Every dialog: a blurred scrim, then a centred panel over it. Components only add what differs
+   (width, layout, padding, z-index). */
+.modal-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 7, 10, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 20;
+  animation: fade 0.15s ease-out;
+}
+.modal {
+  position: fixed;
+  z-index: 21;
+  inset: 0;
+  margin: auto;
+  width: min(560px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 20px;
+  animation: rise 0.2s ease-out;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

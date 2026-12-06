@@ -15,7 +15,7 @@
     "screenshots": "npm run build:preview && node scripts/screenshots.mjs",
     "test": "vitest run && npm run test:contract",
     "test:unit": "vitest run",
-    "test:contract": "node --test tests/contract.test.mjs tests/catalog-layout.test.mjs",
+    "test:contract": "node --test tests/contract.test.mjs",
     "test:ui": "playwright test",
     "test:romm": "node tests/romm/seed.mjs && cargo test --manifest-path src-tauri/Cargo.toml romm_live -- --ignored --test-threads=1"
   },

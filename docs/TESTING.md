@@ -10,7 +10,7 @@ device checks below.
 | Suite | What it covers | Run it | In CI |
 | --- | --- | --- | --- |
 | Vitest | UI logic such as search matching | `npm run test:unit` | Windows, Linux |
-| Rust unit tests | Catalog, ranking, save sync logic (fake RomM), launcher arguments, storage moves, settings | `cargo test --manifest-path src-tauri/Cargo.toml` | Windows, Linux |
+| Rust unit tests | Addons, ranking, save sync logic (fake RomM), launcher arguments, storage moves, settings | `cargo test --manifest-path src-tauri/Cargo.toml` | Windows, Linux |
 | Command contract | Every command the UI calls exists in Rust, gets the argument names Rust expects, and has a mock | `npm run test:contract` | Windows, Linux |
 | UI tests (Playwright) | The real UI in Chromium with the preview's mock backend: welcome, library, download picker, cancel, play, game info, ways to play, saves (sync, conflicts, backups), store, settings, GitHub sign-in, global search (Ctrl+K, typos, console names), controller (fake gamepad: Xbox and Switch layouts, focus, bumpers, Start, ignored while a game is in front, Android key copies), keyboard, phone layout | `npm run test:ui` (`-- --headed` to watch, `-- --ui` to debug) | Linux |
 | RomM live tests | Romora's RomM client and two-way save sync against a real RomM 5.4.1 in Docker: probe, sign-in, wrong password, token refresh, game list, details, exact ROM bytes, resumable downloads (HTTP Range), save upload / overwrite / download, full sync both ways with backups, BIOS fetched from RomM firmware and checksum-checked | `npm run test:romm` (needs Docker), then `node tests/romm/seed.mjs --down` | Linux |

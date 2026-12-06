@@ -19,7 +19,7 @@ Asked for, not started yet.
 - [ ] Android layout: keep the top bars stuck to the top, and hide the system notification bar while Romora is open (immersive mode)
 - [ ] Bug (Android): after the ROM downloads, the game stays red at 0% with no info (maybe the emulator is downloading). Show what is downloading or being set up, with progress, and find out why it sticks at 0%
 - [ ] Gear icon for Settings
-- [ ] Search results show the game's cover art instead of the letter placeholder icon
+- [x] Search results show the game's cover art (and the port's or emulator's picture) instead of the letter placeholder icon
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
 
 ## In progress
@@ -35,11 +35,11 @@ Decisions and account steps only Pau can do.
 
 - [x] Name: keeping "Romora" for now
 - [x] Android release signing: keystore made (project files, android-signing/)
-- [ ] Android release signing: add the 2 repo secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, keep a private backup of the keystore
+- [x] Android release signing: add the 2 repo secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, keep a private backup of the keystore
 - [ ] macOS notarization with an Apple Developer account
 - [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
 - [x] VirusTotal: add the repo secret `VIRUSTOTAL_API_KEY` (free key from virustotal.com) so the daily check runs
-- [ ] Updater signing key: repo secrets confirmed set
+- [x] Updater signing key: repo secrets confirmed set
 - [x] Check that GitHub starring works
 - [x] Add "UI tests" back as a required check in the branch ruleset
 - [x] Allow auto-merge in the repository settings
@@ -60,7 +60,6 @@ Built, but needs finishing or a check on real hardware ([TESTING.md](TESTING.md)
 - [ ] Game window setting (fullscreen, borderless, windowed) for the remaining emulators and ports
 - [ ] RetroAchievements sign-in for more emulators than DuckStation, PCSX2 and PPSSPP
 - [ ] Preferred recomps vs emulators: toggle in Settings (ranking is done)
-- [ ] Community scores live (needs the GitHub setup above)
 - [x] Android update downloads and opens the installer inside Romora
 - [ ] Android update installs over the current app, checked on a device across two signed releases
 - [ ] Android portrait and landscape, back gesture and controller, checked on a device

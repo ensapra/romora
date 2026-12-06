@@ -16,7 +16,7 @@ export const storeSectionInfo: Record<StoreSectionId, { label: string; hint: str
   featured: { label: "New and trending", hint: "Big banner at the top" },
   forYou: { label: "For you", hint: "Ports and emulators for the games you have" },
   popular: { label: "Popular", hint: "What most players install" },
-  new: { label: "Recently added", hint: "The newest in the catalog" },
+  new: { label: "Recently added", hint: "The newest from your Addons" },
   consoles: { label: "Consoles", hint: "Every port and emulator, by console" },
 };
 const defaultStoreSections: StoreSection[] = [
