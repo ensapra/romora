@@ -117,7 +117,7 @@ Planned, not started.
 - [x] Emulator settings, portable mode and saves written before each game
 - [x] RetroAchievements: sign-in, game matching, progress and unlocks
 - [x] Two-way save sync with RomM, conflict policy, backups
-- [x] Weekly or manual releases, one file per platform, update checks, desktop auto update
+- [x] Manual releases, one file per platform, update checks, desktop auto update
 - [x] CI: Windows, Linux, Android build, UI tests, live RomM tests
 - [x] Logo, README banner, UI preview page
 - [x] Faster CI: skip Rust and Android work a PR doesn't need ([#35](https://github.com/ensapra/romora/pull/35))

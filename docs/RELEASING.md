@@ -1,14 +1,12 @@
 # Releasing
 
-Releases are batched, not one per commit. Every Monday at 06:00 UTC, if the app changed since
-the last release, the Release workflow builds Windows and Linux installers, a universal macOS app (Apple silicon and Intel) and an Android APK,
+Releases only happen by hand: run the Release workflow from the Actions tab (Actions >
+Release > Run workflow, with a patch, minor or major bump). It builds Windows and Linux installers, a universal macOS app (Apple silicon and Intel) and an Android APK,
 and publishes them as a GitHub release whose notes list the commits since the previous one.
 macOS is very experimental: if its build fails, the release goes out without macOS files.
-The version is the previous release's patch number plus one. Only the newest 3 releases are
+The version is the previous release's number with the chosen part bumped. Only the newest 3 releases are
 kept; older releases and their tags are deleted.
 
-- To release right away, run the Release workflow by hand from the Actions tab (pick a minor or
-  major bump there if needed).
 - Installed copies of Romora on desktop see the new version on their next start and offer
   "Update and restart". On Android, Romora downloads the new APK itself and opens Android's
   install screen.
