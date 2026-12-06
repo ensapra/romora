@@ -14,6 +14,7 @@
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
   import GameAchievements from "./GameAchievements.svelte";
+  import RemoveFromDevice from "./RemoveFromDevice.svelte";
 
   let {
     game,
@@ -55,7 +56,6 @@
     if (o) void prepareGame(game, o.id, o.name);
   }
   const canRemove = $derived(game.downloaded && game.deletable && !downloading);
-  let confirmRemove = $state(false);
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
@@ -289,22 +289,22 @@
           <div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>
         </dl>
       {/if}
+      <!-- Where the game's files are, in the file manager. -->
+      <div class="folders">
+        {#if game.downloaded}
+          <button class="btn ghost mini-btn" onclick={() => api.openGameFolder(game.id, "rom").catch((e) => (error = String(e)))}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+            Game folder
+          </button>
+        {/if}
+        <button class="btn ghost mini-btn" onclick={() => api.openGameFolder(game.id, "saves").catch((e) => (error = String(e)))}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
+          Saves folder
+        </button>
+      </div>
       {#if canRemove}
-        <!-- Removing frees space only; saves stay. It always asks first. -->
-        <div class="remove-row" class:asking={confirmRemove}>
-          {#if confirmRemove}
-            <span class="small">Remove {game.name} from this device? Your saves stay.</span>
-            <div class="remove-actions">
-              <button class="btn mini-btn" onclick={() => (confirmRemove = false)}>Keep</button>
-              <button class="btn mini-btn remove-device" onclick={() => ((confirmRemove = false), onDelete())}>Remove</button>
-            </div>
-          {:else}
-            <button class="btn ghost mini-btn remove-ask" onclick={() => (confirmRemove = true)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-              Remove from device
-            </button>
-          {/if}
-        </div>
+        <!-- Removing frees space only; saves stay. -->
+        <RemoveFromDevice name={game.name} note="Your saves stay." onRemove={onDelete} />
       {/if}
       <GameAchievements gameId={game.id} compact />
     </aside>
@@ -367,9 +367,6 @@
     backdrop-filter: blur(22px) saturate(1.2);
     box-shadow: -24px 0 80px rgba(0,0,0,.28);
   }
-  .back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
-  .back-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .back-arrow:hover { color: var(--accent); }
   .art.focus-hidden { display: none; }
   @keyframes focus-in {
     from { opacity: 0; transform: translateX(20px) scale(.985); }
@@ -416,9 +413,6 @@
   .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .options-primary, .game-activity { display: flex; flex-direction: column; gap: 16px; min-width: 0; align-self: start; }
   .options-primary .actions { align-self: stretch; }
-  .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
-  .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
-  .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
   .status-row .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
@@ -452,21 +446,15 @@
   }
   .about { display: flex; flex-direction: column; gap: 10px; }
   .about .section-title, .game-activity .section-title { margin: 0; }
-  .remove-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; }
-  .remove-row.asking { justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 12%, var(--surface-2)); }
-  .remove-actions { display: flex; gap: 8px; margin-left: auto; }
-  .mini-btn { padding: 6px 12px; font-size: 0.85rem; }
-  .remove-ask { gap: 6px; color: var(--muted); }
-  .remove-ask:hover { color: var(--danger); }
-  .remove-ask svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
-  .remove-device:hover { filter: brightness(1.12); }
   /* One compact card: a line per figure. */
   .game-activity .stats { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 2px 12px; border-radius: 12px; background: var(--surface-2); }
   .game-activity .stats div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; background: none; border-radius: 0; }
   .game-activity .stats div + div { border-top: 1px solid var(--line); }
   .game-activity dt { font-size: 0.8rem; }
   .game-activity dd { margin: 0; font-size: 0.9rem; }
+  .folders { display: flex; flex-wrap: wrap; gap: 6px; }
+  .folders .mini-btn { gap: 6px; padding: 6px 12px; font-size: 0.85rem; }
+  .folders svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   @container (min-width: 560px) {
     .options-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   }

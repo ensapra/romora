@@ -423,6 +423,8 @@ export const api = {
   raGameProgress: (id: string, refresh = false) => call<GameAchievements>("ra_game_progress", { id, refresh }),
   /** Opens (creating) the BIOS folder for a console. */
   openBiosFolder: (system: string) => call<void>("open_bios_folder", { system }),
+  /** Opens the folder with a game's ROM or its saves in the file manager. */
+  openGameFolder: (id: string, which: "rom" | "saves") => call<void>("open_game_folder", { id, which }),
   biosSetup: () => call<BiosSetup>("bios_setup"),
   setBiosSource: (source: BiosSource) => call<void>("set_bios_source", { source }),
   /** Gets BIOS files and writes the emulator's settings without starting the game. */

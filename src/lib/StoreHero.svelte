@@ -66,20 +66,18 @@
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           {/if}
           <div class="shade"></div>
+          <!-- Install sits in the top corner, out of the text's way, like a card's corner buttons. -->
+          {#if installed(s.item.id)}
+            <span class="action ok">Installed</span>
+          {:else if canInstall}
+            <button class="action get" aria-label="Install {s.item.name}" title="Install" onclick={() => onInstall(s.item)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+            </button>
+          {/if}
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
-            <!-- The download button follows the name, right where the eye ends. -->
-            <div class="title-row">
-              <h2>{s.item.name}</h2>
-              {#if installed(s.item.id)}
-                <span class="ok">Installed</span>
-              {:else if canInstall}
-                <button class="get" aria-label="Install {s.item.name}" title="Install" onclick={() => onInstall(s.item)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
-                </button>
-              {/if}
-            </div>
-            <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
+            <h2>{s.item.name}</h2>
+            <p class="for">{s.item.kind === "emulator" ? `${forLine(s.item).replaceAll(" · ", ", ")} emulator` : `${kindLabel(s.item)} · ${forLine(s.item)}`}</p>
             {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
           </div>
         </article>
@@ -189,8 +187,6 @@
     pointer-events: none;
   }
   .get {
-    position: relative;
-    z-index: 2;
     pointer-events: auto;
     flex: none;
     width: 40px;
@@ -232,14 +228,13 @@
     background: var(--accent);
     color: var(--accent-ink);
   }
-  .title-row {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+  .action {
+    position: absolute;
+    z-index: 2;
+    top: 16px;
+    right: 16px;
   }
   h2 {
-    flex: 0 1 auto;
-    min-width: 0;
     margin: 0;
     font-size: clamp(1.4rem, 3vw, 2.2rem);
     line-height: 1.15;
@@ -265,7 +260,9 @@
     overflow: hidden;
   }
   .ok {
-    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(10, 12, 17, 0.6);
     color: var(--accent);
     font-weight: 600;
     font-size: 0.85rem;

@@ -1,0 +1,392 @@
+<script lang="ts">
+  // The info window for a port or an emulator, laid out like a game's: a header that stays put
+  // (back, name, favourite, install), then what it is, its versions and where it comes from.
+  import { onMount } from "svelte";
+  import { api, openUrl, type Scan, type StoreItem } from "./api";
+  import { appVersions, installAppVersion, removeAppVersion, useAppVersion, type AppVersion } from "./appVersions";
+  import { consoleName } from "./consoles";
+  import { focusFirst } from "./gamepad.svelte";
+  import { howMade, kindLabel, portType } from "./ports";
+  import { installApp, lib, uninstallApp } from "./state.svelte";
+  import StoreArt from "./StoreArt.svelte";
+  import RemoveFromDevice from "./RemoveFromDevice.svelte";
+
+  let {
+    item,
+    canInstall = true,
+    onClose,
+  }: { item: StoreItem; canInstall?: boolean; onClose: () => void } = $props();
+
+  const port = $derived(item.kind !== "emulator");
+  const app = $derived(lib.apps.find((a) => a.id === item.id));
+  const progress = $derived(lib.progress[`app:${item.id}`]);
+  const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
+
+  let versions = $state<AppVersion[] | null>(null);
+  let scan = $state<Scan | null>(null);
+  let sha = $state<string | null>(null);
+  let favourite = $state(false);
+  let confirmAnyway = $state(false);
+  let busy = $state<string | null>(null);
+  let error = $state("");
+
+  async function refresh() {
+    try {
+      versions = await appVersions(item.id);
+    } catch (e) {
+      error = String(e);
+      versions = [];
+    }
+  }
+
+  onMount(() => {
+    refresh();
+    api.resolveDownload(item.id).then((d) => ((scan = d.scan), (sha = d.sha256))).catch(() => {});
+    api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
+    queueMicrotask(() => focusFirst());
+  });
+  // A finished install shows up in the list.
+  $effect(() => {
+    void app?.version;
+    refresh();
+  });
+
+  async function toggleFavourite() {
+    favourite = !favourite;
+    try {
+      await api.setFavourite(item.id, favourite);
+      window.dispatchEvent(new Event("romora-prefs")); // settings sync picks it up
+    } catch (e) {
+      favourite = !favourite;
+      error = String(e);
+    }
+  }
+
+  async function install() {
+    if (scan?.status === "flagged" && !confirmAnyway) {
+      confirmAnyway = true;
+      return;
+    }
+    confirmAnyway = false;
+    await installApp(item.id, item.name, scan?.status === "flagged" ? sha : null);
+  }
+
+  async function run(v: AppVersion, what: "install" | "use" | "remove") {
+    busy = v.version;
+    error = "";
+    try {
+      if (what === "install") await installAppVersion(item.id, v.version);
+      else if (what === "use") await useAppVersion(item.id, v.version);
+      else await removeAppVersion(item.id, v.version);
+      await refresh();
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+
+  function scanLine(s: Scan): string {
+    const of = `${s.flagged} of ${s.engines} engines`;
+    switch (s.status) {
+      case "clean":
+        return `Clean on VirusTotal (${s.engines} engines)`;
+      case "caution":
+        return `${of} flag it on VirusTotal, often a false positive`;
+      case "flagged":
+        return `${of} flag it as malicious on VirusTotal`;
+      case "pending":
+        return "VirusTotal scan in progress";
+      default:
+        return "Not checked on VirusTotal yet";
+    }
+  }
+  const when = (secs: number | null) =>
+    secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  const mb = (n: number | null) => (n ? `${Math.max(1, Math.round(n / 1024 / 1024))} MB` : "");
+  const repo = $derived(item.source?.github ? `https://${item.source.forge ?? "github.com"}/${item.source.github}` : null);
+</script>
+
+<div class="scrim" onclick={onClose} role="presentation"></div>
+<div class="panel" role="dialog" aria-label={item.name} data-nav-scope>
+  <header class="head">
+    <div class="title-row">
+      <button class="back-arrow" onclick={onClose} aria-label="Close" title="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+      </button>
+      <h2>{item.name}</h2>
+      <button class="star" class:on={favourite} aria-label="Favourite" aria-pressed={favourite} title="Favourite: always ranked first for you" onclick={toggleFavourite}>{favourite ? "★" : "☆"}</button>
+      {#if progress !== undefined}
+        <span class="pct" role="status">{Math.round(progress * 100)}%</span>
+      {:else if !app && canInstall}
+        <button class="btn primary play-icon" class:danger={confirmAnyway} data-primary onclick={install} aria-label={confirmAnyway ? "Install anyway" : `Install ${item.name}`} title={confirmAnyway ? "Flagged by VirusTotal: click again to install anyway" : "Install"}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+        </button>
+      {/if}
+    </div>
+    <div class="meta">
+      <p class="muted">{kindLabel(item)} · {consoles.map(consoleName).join(", ")}</p>
+      {#if app}<span class="ok">Installed · {app.version}</span>{/if}
+    </div>
+    {#if confirmAnyway}<p class="warn small">VirusTotal flags this file. Press install again to install it anyway.</p>{/if}
+    {#if progress !== undefined}<div class="bar"><span style="width: {Math.round(progress * 100)}%"></span></div>{/if}
+  </header>
+
+  <div class="layout">
+    <div class="col">
+      <div class="art" class:square={!port}><StoreArt {item} ribbon={false} /></div>
+      <section aria-label="About">
+        <h3 class="section-title">About</h3>
+        <p class="desc">{item.description ?? ""}{#if port}{" "}{howMade[portType(item)]}{/if}</p>
+        {#if item.requires}<p class="muted small">You need: {item.requires}</p>{/if}
+        <div class="tags">
+          {#if port}
+            {#each item.games as g (g.title + g.platform)}<span class="tag">{g.title}</span>{/each}
+          {:else}
+            {#each item.systems as s (s)}<span class="tag">{consoleName(s)}</span>{/each}
+          {/if}
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section aria-label="Versions">
+        <h3 class="section-title">Versions</h3>
+        {#if versions === null}
+          <div class="loading"><span></span><span></span><span></span></div>
+        {:else}
+          <ul class="versions">
+            {#each versions as v (v.version)}
+              <li class:current={v.current}>
+                <div class="v-name">
+                  <strong>{v.version}</strong>
+                  <span class="muted small">
+                    {#if v.channel !== "stable"}<span class="channel">{v.channel === "nightly" ? "Nightly" : "Pre-release"}</span>{/if}
+                    {[when(v.published), mb(v.size)].filter(Boolean).join(" · ")}
+                  </span>
+                </div>
+                {#if v.current}
+                  <span class="ok small">In use</span>
+                {:else if v.installed}
+                  <button class="btn mini-btn" disabled={busy === v.version} onclick={() => run(v, "use")}>Use</button>
+                  <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "remove")} aria-label="Remove {v.version}">Remove</button>
+                {:else if canInstall}
+                  <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "install")}>Install</button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if error}<p class="error small">{error}</p>{/if}
+      </section>
+      <section aria-label="Source">
+        <h3 class="section-title">Source</h3>
+        <div class="facts">
+          {#if scan}
+            <div>
+              <span class="muted">Safety</span>
+              {#if scan.link}<button class="linkish vt {scan.status}" onclick={() => openUrl(scan!.link!)}>{scanLine(scan)}</button>{:else}<span class="vt {scan.status}">{scanLine(scan)}</span>{/if}
+            </div>
+          {/if}
+          {#if repo}<div><span class="muted">Releases</span><button class="linkish" onclick={() => openUrl(repo!)}>{item.source?.github}</button></div>{/if}
+          {#if item.homepage}<div><span class="muted">Website</span><button class="linkish" onclick={() => openUrl(item.homepage!)}>{item.homepage.replace(/^https?:\/\//, "").replace(/\/$/, "")}</button></div>{/if}
+        </div>
+      </section>
+      {#if app}
+        <RemoveFromDevice name={item.name} note="Your games and saves stay." busy={lib.removing[item.id]} onRemove={() => uninstallApp(item.id, item.name)} />
+      {/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 7, 10, 0.72);
+    backdrop-filter: blur(6px);
+    z-index: 30; /* over the phone tab bar */
+  }
+  .panel {
+    --pad: 24px;
+    position: fixed;
+    z-index: 31;
+    inset: 0;
+    margin: auto;
+    width: min(860px, calc(100% - 32px));
+    height: fit-content;
+    max-height: calc(100% - var(--titlebar, 0px) - 48px);
+    overflow-y: auto;
+    padding: 0 var(--pad) var(--pad);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    container-type: inline-size;
+  }
+  /* Like a game's info: the header stays while the rest scrolls under it. */
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: 0 calc(-1 * var(--pad));
+    padding: var(--pad) var(--pad) 14px;
+    background: var(--surface);
+    box-shadow: 0 1px 0 var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  h2 {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .star {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font-size: 1.2rem;
+  }
+  .star:hover { background: var(--surface-2); }
+  .star.on { color: #f5c542; }
+  .pct {
+    margin-left: auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .play-icon.danger { background: var(--danger); border-color: var(--danger); }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .meta p { margin: 0; }
+  .ok { color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+  .warn { margin: 0; color: var(--danger); }
+  .bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-top: 20px;
+  }
+  @container (min-width: 620px) {
+    .layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  h3 { margin: 0; }
+  .art {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  /* An emulator keeps its usual look: its icon in a rounded outline. */
+  .art.square {
+    width: 140px;
+    aspect-ratio: 1;
+    background: transparent;
+    border: 1px solid var(--line);
+  }
+  .desc { margin: 0; line-height: 1.5; }
+  .small { font-size: 0.85rem; margin: 0; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* Same chips as a game's genres. */
+  .tag { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; color: var(--muted); }
+
+  .versions {
+    list-style: none;
+    margin: 0;
+    padding: 2px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .versions li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 0;
+  }
+  .versions li + li { border-top: 1px solid var(--line); }
+  .v-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .v-name strong { font-size: 0.92rem; overflow-wrap: anywhere; }
+  .channel {
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .mini-btn { padding: 6px 12px; font-size: 0.85rem; }
+
+  .facts {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .facts div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    font-size: 0.85rem;
+  }
+  .facts div + div { border-top: 1px solid var(--line); }
+  .linkish {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    font: inherit;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .vt.caution { color: #f5c542; }
+  .vt.flagged { color: var(--danger); }
+
+  .loading { display: flex; gap: 6px; padding: 12px; }
+  .loading span { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
+
+  @media (max-width: 600px) {
+    .panel {
+      --pad: 16px;
+      inset: var(--safe-top, 0px) 0 0;
+      width: 100%;
+      height: auto;
+      max-height: none;
+      border-radius: 0;
+      border: 0;
+    }
+  }
+</style>
