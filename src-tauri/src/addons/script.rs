@@ -11,6 +11,9 @@ use serde_json::Value;
 /// Far above what reading a few thousand catalog entries takes.
 const MAX_OPERATIONS: u64 = 200_000_000;
 const MAX_TIME: Duration = Duration::from_secs(20);
+/// Items in one array or map. Quiver's release status alone has well over 50,000; answers are
+/// already capped at 48 MB when fetched.
+const MAX_ITEMS: usize = 2_000_000;
 
 fn engine(started: Instant) -> Engine {
     let mut e = Engine::new();
@@ -18,8 +21,8 @@ fn engine(started: Instant) -> Engine {
         .set_max_call_levels(48)
         .set_max_expr_depths(96, 48)
         .set_max_string_size(8 * 1024 * 1024)
-        .set_max_array_size(200_000)
-        .set_max_map_size(50_000)
+        .set_max_array_size(MAX_ITEMS)
+        .set_max_map_size(MAX_ITEMS)
         .set_strict_variables(true);
     e.disable_symbol("eval");
     e.on_print(|s| log::debug!("addon script: {s}"));
@@ -129,5 +132,12 @@ mod tests {
         let re = regex_lite::Regex::new(&glob_regex("Zelda64Recompiled-*-Windows.zip")).unwrap();
         assert!(re.is_match("Zelda64Recompiled-v1.2.2-windows.zip"));
         assert!(!re.is_match("Zelda64Recompiled-v1.2.2-Windows.zip.sig"));
+    }
+
+    #[test]
+    fn large_sources_fit() {
+        let status: Vec<_> = (0..60_000).map(|i| json!({"slug": format!("app-{i}"), "repository": "o/r"})).collect();
+        let src = r#"fn catalog(r, c) { let m = #{}; for s in r.status { m[s.slug] = s.repository; } m.len() }"#;
+        assert_eq!(call(src, "catalog", vec![json!({"status": status}), json!({})]).unwrap(), json!(60_000));
     }
 }
