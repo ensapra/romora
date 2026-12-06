@@ -9,6 +9,8 @@
 //! - `process`: starts the program or the Android intent
 
 mod bridge;
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod shared;
 #[cfg(target_os = "android")]
 mod android;
 mod bundle;
@@ -421,7 +423,12 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
             return;
         };
         let rom = game.path.clone();
-        let emulator_saves = bridge::folder(&m.saves, catalog::current_platform(), &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &rom });
+        let shared = crate::platform::applications::shared_root(&app);
+        let emulator_saves = bridge::folder(
+            &m.saves,
+            catalog::current_platform(),
+            &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &rom, shared: shared.as_deref() },
+        );
         finish(
             &app,
             &game,

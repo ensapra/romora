@@ -72,6 +72,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve(JSObject().apply {
       put("install_apps", ApkInstall.mayInstall(activity))
       put("all_files", allFiles())
+      put("storage", Environment.getExternalStorageDirectory().absolutePath)
     })
   }
 

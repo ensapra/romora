@@ -17,6 +17,8 @@ pub struct Where<'a> {
     /// The folder of the program Romora starts (its working folder).
     pub program_dir: &'a Path,
     pub rom: &'a Path,
+    /// Android: Romora's shared folder, for `{shared}`.
+    pub shared: Option<&'a Path>,
 }
 
 /// Where an emulator keeps this game's saves, and how to tell them apart.
@@ -37,6 +39,10 @@ pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<
         .replace("{install}", &at.install.to_string_lossy())
         .replace("{program_dir}", &at.program_dir.to_string_lossy())
         .replace("{rom_dir}", &rom_dir.to_string_lossy());
+    let path = match at.shared {
+        Some(shared) => path.replace("{shared}", &shared.to_string_lossy()),
+        None => path,
+    };
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.
     (!path.contains('{') && !path.contains("..")).then(|| Bridge { dir: PathBuf::from(path), matching: loc.matching })
 }
@@ -154,7 +160,7 @@ mod tests {
 
     #[test]
     fn resolves_save_folders() {
-        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc") };
+        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), shared: None };
         let locs = [loc("windows-x86_64", "{install}/Saves"), loc("*", "{rom_dir}")];
         let dir = |p: &str| Some(Bridge { dir: PathBuf::from(p), matching: SaveMatching::Rom });
         assert_eq!(folder(&locs, "windows-x86_64", &at), dir("/emu/snes9x/Saves"));

@@ -60,7 +60,13 @@ pub struct Source {
 pub struct Build {
     pub platform: String,
     /// Regular expression matched against the release's file names.
+    #[serde(default)]
     pub asset: String,
+    /// A download outside the release's files, for projects that publish their builds on their
+    /// own server: `{version}` is the latest release's tag without a leading `v`. Used instead
+    /// of `asset`.
+    #[serde(default)]
+    pub url: Option<String>,
     /// Other `owner/repo` for this platform, when a project publishes per-platform repos.
     #[serde(default)]
     pub github: Option<String>,
@@ -102,6 +108,25 @@ pub struct AndroidLaunch {
     /// String extras, with the same `{rom}` and `{saves}` placeholders.
     #[serde(default)]
     pub extras: BTreeMap<String, String>,
+    /// The app opens the game by file path (`{rom}`), so Romora puts it in its shared folder
+    /// first (needs "All files access").
+    #[serde(default)]
+    pub rom_path: bool,
+    /// Core (or other per-console value) for `{core}`, by console, for multi-console apps.
+    #[serde(default)]
+    pub cores: BTreeMap<String, String>,
+    /// A `key = "value"` settings file the app is told to use, kept up to date before each game.
+    #[serde(default)]
+    pub config: Option<AndroidConfig>,
+}
+
+/// Settings Romora writes for an Android app before each game (RetroArch's format). Only these
+/// keys are set; whatever else the app saved in the file stays.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AndroidConfig {
+    /// Where the file goes, under `{shared}` (Romora's shared folder).
+    pub file: String,
+    pub values: BTreeMap<String, String>,
 }
 
 /// The format of an emulator's config file.
@@ -327,8 +352,26 @@ impl Manifest {
             if b.android.is_some() && b.platform != "android" {
                 return Err(format!("{}: [builds.android] belongs right below the android build, not {}", self.id, b.platform));
             }
-            regex_lite::Regex::new(&b.asset)
-                .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
+            match &b.url {
+                Some(url) if !url.starts_with("https://") => {
+                    return Err(format!("{}: url for {} must start with https://", self.id, b.platform));
+                }
+                Some(_) if !b.asset.is_empty() => {
+                    return Err(format!("{}: give either asset or url for {}, not both", self.id, b.platform));
+                }
+                Some(_) => {}
+                None => {
+                    regex_lite::Regex::new(&b.asset)
+                        .map_err(|e| format!("{}: asset pattern for {} is not valid: {e}", self.id, b.platform))?;
+                }
+            }
+            if let Some(a) = &b.android {
+                if let Some(c) = &a.config {
+                    if !c.file.starts_with("{shared}/") || c.file.contains("..") {
+                        return Err(format!("{}: [builds.android.config] file must be inside {{shared}}/", self.id));
+                    }
+                }
+            }
         }
         match self.kind {
             Kind::Port if self.games.is_empty() => {

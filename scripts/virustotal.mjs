@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { parse } from "smol-toml";
-import { release } from "./lib/github-releases.mjs";
+import { buildAsset, release } from "./lib/github-releases.mjs";
 import { EMULATORS, PORTS, manifests } from "./lib/catalog.mjs";
 
 const RECHECK_DAYS = 7;
@@ -128,7 +128,7 @@ function catalogAssets() {
   for (const dir of [PORTS, EMULATORS]) {
     for (const path of manifests(dir)) {
       const m = parse(readFileSync(path, "utf8"));
-      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, forge: b.github ? undefined : m.source.forge, prerelease: !!m.source.prerelease, asset: b.asset });
+      for (const b of m.builds ?? []) out.push({ id: m.id, platform: b.platform, repo: b.github ?? m.source.github, forge: b.github ? undefined : m.source.forge, prerelease: !!m.source.prerelease, build: b });
     }
   }
   return out;
@@ -153,8 +153,7 @@ for (const b of catalogAssets()) {
   let asset;
   try {
     const rel = await release(b.repo, b.prerelease, b.forge);
-    asset = rel.assets.find((a) => new RegExp(b.asset).test(a.name));
-    if (!asset) throw new Error("no matching file (see the Catalog check)");
+    asset = await buildAsset(rel, b.build);
   } catch (e) {
     log(`skip ${b.id} ${b.platform}: ${e.message}`);
     continue;
