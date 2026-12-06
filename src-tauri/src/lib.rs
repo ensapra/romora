@@ -53,24 +53,25 @@ fn platform_info() -> platform::PlatformInfo {
     platform::current()
 }
 
-/// An entry as the Store shows it: what Romora can do with it on this device, and how many
-/// players its source counts (ranks "Trending" and "Popular").
-#[derive(serde::Serialize)]
-struct StoreItem {
-    #[serde(flatten)]
-    manifest: catalog::Manifest,
-    support: catalog::Support,
-}
-
-/// Every entry with a build for this device. Entries Romora can't install here are listed
-/// too when a source has them, marked so, so the Store never hides what it can't do.
+/// Every entry with a build for this device, as the Store shows it: the entry, what Romora
+/// can do with it here (`support`), its app icon as `art` and a wide picture as `banner`
+/// (all its source's pictures stay in `pictures`). Entries Romora can't install here are
+/// listed too when a source has a build, marked so: the Store never hides what it can't do.
 #[tauri::command]
-fn store_items() -> Vec<StoreItem> {
+fn store_items() -> Vec<serde_json::Value> {
     let platform = catalog::current_platform();
     catalog::all()
         .iter()
         .filter(|m| m.build_for(platform).is_some())
-        .map(|m| StoreItem { support: m.support(platform), manifest: m.clone() })
+        .filter_map(|m| {
+            let mut v = serde_json::to_value(m).ok()?;
+            let o = v.as_object_mut()?;
+            o.insert("pictures".into(), serde_json::to_value(&m.art).ok()?);
+            o.insert("art".into(), m.art.icon.clone().into());
+            o.insert("banner".into(), m.art.hero.clone().or_else(|| m.art.cover.clone()).into());
+            o.insert("support".into(), serde_json::to_value(m.support(platform)).ok()?);
+            Some(v)
+        })
         .collect()
 }
 
