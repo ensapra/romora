@@ -54,8 +54,7 @@ pub(super) fn run_setup_with_limits(
         use std::os::windows::process::CommandExt;
         process.creation_flags(0x08000000);
     }
-    let mut child = process
-        .spawn()
+    let mut child = spawn_retrying_busy(&mut process)
         .map_err(|e| format!("Could not start preparation: {e}"))?;
     let process_group = child.id();
     let mut cpu_tracker = super::cpu::CpuTracker::new(&child, process_group);
@@ -223,6 +222,23 @@ pub(super) fn run_setup_with_limits(
                 "Preparation made no progress for {} seconds; stop it and try again",
                 inactivity_limit.as_secs()
             ));
+        }
+    }
+}
+
+/// A program written moments ago (just unpacked, or a test script) can briefly fail with
+/// "Text file busy" (ETXTBSY) while another thread's forked child still holds the write handle
+/// until it execs. That clears within milliseconds, so try again a few times.
+fn spawn_retrying_busy(process: &mut std::process::Command) -> std::io::Result<std::process::Child> {
+    const ETXTBSY: i32 = 26;
+    let mut attempt = 0;
+    loop {
+        match process.spawn() {
+            Err(e) if cfg!(unix) && e.raw_os_error() == Some(ETXTBSY) && attempt < 10 => {
+                attempt += 1;
+                std::thread::sleep(std::time::Duration::from_millis(20 * attempt));
+            }
+            result => return result,
         }
     }
 }
