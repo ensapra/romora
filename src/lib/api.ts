@@ -72,6 +72,9 @@ export type SyncReport = {
   downloaded: string[];
   conflicts: SaveConflict[];
   errors: string[];
+  /** Older copies of a game's save in another emulator's format, moved to the backups so each
+   * game keeps one save. Optional so older reports still type-check. */
+  superseded?: string[];
   /** Games with a newer save on RomM that this device hasn't downloaded yet. Optional: only the
    * preview sends it so far. */
   not_downloaded?: { game_id: string }[];

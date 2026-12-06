@@ -115,6 +115,40 @@ fn newest_by_name(remote: Vec<RemoteSave>) -> BTreeMap<String, RemoteSave> {
     out
 }
 
+// ---------- One save per game ----------
+
+/// Battery-save file types that hold the same in-game save, written by different emulators
+/// (mGBA `.sav`, RetroArch `.srm`, BizHawk `.SaveRAM`, DeSmuME `.dsv`). Two of these for one
+/// game are two copies of one save, so only one is kept. Types that sit next to each other
+/// on purpose (`.rtc` clocks, N64 `.eep` + `.mpk`) are left out.
+const SAVE_FORMATS: &[&str] = &["sav", "srm", "saveram", "dsv"];
+
+/// Which save a file is a copy of: its lower-case name without the extension, when it is a
+/// battery save. Files with the same slot are the same save in different formats.
+pub(crate) fn save_slot(name: &str) -> Option<String> {
+    let (stem, ext) = name.rsplit_once('.')?;
+    (!stem.is_empty() && SAVE_FORMATS.contains(&ext.to_ascii_lowercase().as_str())).then(|| stem.to_lowercase())
+}
+
+/// File names that lost to a newer copy of the same save in another format, on the device or
+/// on RomM. Within a slot, the most recently changed file wins; on a tie, one on this device.
+fn superseded(local: &BTreeMap<String, PathBuf>, remote: &BTreeMap<String, RemoteSave>) -> BTreeSet<String> {
+    let mut slots: BTreeMap<String, Vec<(i64, bool, &String)>> = BTreeMap::new();
+    for name in local.keys().chain(remote.keys()).collect::<BTreeSet<_>>() {
+        let Some(slot) = save_slot(name) else { continue };
+        let device = local.get(name).and_then(|p| std::fs::metadata(p).ok()).map(|m| mtime(&m));
+        let romm = remote.get(name).and_then(|r| romm::parse_time(&r.updated_at));
+        let time = device.into_iter().chain(romm).max().unwrap_or(0);
+        slots.entry(slot).or_default().push((time, device.is_some(), name));
+    }
+    let mut out = BTreeSet::new();
+    for mut files in slots.into_values().filter(|f| f.len() > 1) {
+        files.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(b.2)));
+        out.extend(files.into_iter().skip(1).map(|(_, _, n)| n.clone()));
+    }
+    out
+}
+
 /// True while a save sync is running, so the saves folder is not moved under it.
 pub fn syncing() -> bool {
     SYNC_LOCK.try_lock().is_err()
@@ -200,6 +234,9 @@ pub struct Report {
     pub conflicts: Vec<Conflict>,
     /// Games whose sync failed, with the reason.
     pub errors: Vec<String>,
+    /// Older copies of a save in another emulator's format, moved to the backups so each game
+    /// keeps a single save.
+    pub superseded: Vec<String>,
 }
 
 impl Report {
@@ -208,6 +245,7 @@ impl Report {
         self.downloaded.extend(other.downloaded);
         self.conflicts.extend(other.conflicts);
         self.errors.extend(other.errors);
+        self.superseded.extend(other.superseded);
     }
 }
 
@@ -245,10 +283,21 @@ pub async fn sync_rom(
     let dir = game_dir(saves_root, rom);
     let game_id = format!("romm:{}", rom.id);
     let game = rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| rom.fs_name.clone());
-    let local = local_files(&dir);
-    let remote_saves = newest_by_name(remote.list(rom.id).await?);
+    let mut local = local_files(&dir);
+    let mut remote_saves = newest_by_name(remote.list(rom.id).await?);
     let mut records = load_records(saves_root);
     let mut report = Report::default();
+
+    // One save per game: an older copy in another emulator's format is set aside (into the
+    // backups, never just deleted) and is not synced, so it can't come back as a second save.
+    for name in superseded(&local, &remote_saves) {
+        remote_saves.remove(&name);
+        let Some(path) = local.remove(&name) else { continue };
+        let bytes = std::fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+        backup(saves_root, rom.id, &name, Origin::Device, &bytes)?;
+        std::fs::remove_file(&path).map_err(|e| format!("Could not move {} to backups: {e}", path.display()))?;
+        report.superseded.push(format!("{game}: {name}"));
+    }
 
     let names: BTreeSet<&String> = local.keys().chain(remote_saves.keys()).collect();
     for name in names {
@@ -757,6 +806,63 @@ mod tests {
         let r = block(sync_rom(&fake, &root, &rom(), ConflictPolicy::Ask, &overrides)).unwrap();
         assert_eq!(r.downloaded.len(), 1);
         assert_eq!(std::fs::read(dir.join("Zelda.srm")).unwrap(), b"theirs");
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    /// RomM's time for the fake's saves, in Unix seconds (2026-12-03T10:00:00Z).
+    const FAKE_EPOCH: i64 = 1_796_292_000;
+
+    #[test]
+    fn tells_save_formats_of_one_game_apart() {
+        assert_eq!(save_slot("Wario Land 4 (USA, Europe).SaveRAM").as_deref(), Some("wario land 4 (usa, europe)"));
+        assert_eq!(save_slot("Wario Land 4 (USA, Europe).sav").as_deref(), Some("wario land 4 (usa, europe)"));
+        assert_eq!(save_slot("Pokemon.rtc"), None, "clock files go with the save, not instead of it");
+        assert_eq!(save_slot("Mario.eep"), None);
+        assert_eq!(save_slot(".sav"), None);
+    }
+
+    #[test]
+    fn keeps_one_save_per_game_and_backs_up_the_older_format() {
+        let root = tmp("one-save");
+        let fake = Fake::default();
+        let dir = game_dir(&root, &rom());
+        std::fs::create_dir_all(&dir).unwrap();
+        // Two emulators wrote their own copy; both reached RomM.
+        fake.put(7, "Zelda.sav", b"mgba");
+        fake.put(7, "Zelda.SaveRAM", b"bizhawk");
+        std::fs::write(dir.join("Zelda.sav"), b"mgba-played").unwrap();
+        set_mtime(&dir.join("Zelda.sav"), FAKE_EPOCH + 600);
+        std::fs::write(dir.join("Zelda.SaveRAM"), b"bizhawk").unwrap();
+        set_mtime(&dir.join("Zelda.SaveRAM"), FAKE_EPOCH - 600);
+
+        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        assert_eq!(r.superseded, ["Zelda: Zelda.SaveRAM"]);
+        assert_eq!(r.uploaded, ["Zelda: Zelda.sav"]);
+        assert!(!dir.join("Zelda.SaveRAM").exists());
+        // Nothing is lost: the older copy is in the backups, and RomM's copy is left alone.
+        let backups = list_backup_entries(&root, &[rom()]);
+        let older = backups.iter().find(|b| b.file_name == "Zelda.SaveRAM").expect("older format backed up");
+        assert_eq!(older.origin, Origin::Device);
+        assert_eq!(std::fs::read(backup_path(&root, &older.id).unwrap()).unwrap(), b"bizhawk");
+        assert_eq!(fake.get("Zelda.SaveRAM").unwrap(), b"bizhawk");
+
+        // The next sync has nothing more to do.
+        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        assert!(r.superseded.is_empty() && r.uploaded.is_empty() && r.downloaded.is_empty());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn a_new_device_downloads_only_the_newest_format() {
+        let root = tmp("one-save-fresh");
+        let fake = Fake::default();
+        fake.put(7, "Zelda.sav", b"old");
+        fake.put(7, "Zelda.SaveRAM", b"new");
+        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        assert_eq!(r.downloaded, ["Zelda: Zelda.SaveRAM"]);
+        let dir = game_dir(&root, &rom());
+        assert!(dir.join("Zelda.SaveRAM").is_file());
+        assert!(!dir.join("Zelda.sav").exists());
         std::fs::remove_dir_all(root).ok();
     }
 

@@ -53,6 +53,8 @@
     const parts = [];
     if (r.uploaded.length) parts.push(`${r.uploaded.length} sent to RomM`);
     if (r.downloaded.length) parts.push(`${r.downloaded.length} brought to this device`);
+    const older = r.superseded?.length ?? 0;
+    if (older) parts.push(`${older} older ${older === 1 ? "copy" : "copies"} moved to backups`);
     if (r.errors.length) parts.push(`${r.errors.length} failed: ${r.errors[0]}`);
     notice = parts.length ? parts.join(" · ") : moved === 0 && !r.conflicts.length ? "Everything is in sync" : "";
   }
