@@ -25,6 +25,9 @@ pub enum Spec {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         accepted: Option<String>,
+        /// A release the player picked; else the newest in the channel it follows.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        version: Option<String>,
     },
 }
 
@@ -42,6 +45,8 @@ pub struct Source {
     pub version: Option<String>,
     /// Expected size before the server says.
     pub size_hint: u64,
+    /// Apps: the release channel of what is being installed.
+    pub channel: Option<crate::addons::releases::Channel>,
 }
 
 /// Lets an install report which step it is on.
@@ -53,7 +58,7 @@ impl Spec {
     pub async fn source(&self, app: &AppHandle) -> Result<Source, Error> {
         match self {
             Spec::Game { rom } => game::source(app, rom).await,
-            Spec::App { id, accepted } => app::source(app, id, accepted.as_deref()).await,
+            Spec::App { id, accepted, version } => app::source(app, id, accepted.as_deref(), version.as_deref()).await,
         }
     }
 
@@ -94,9 +99,9 @@ mod tests {
 
     #[test]
     fn spec_round_trips() {
-        let s = Spec::App { id: "ares".into(), accepted: None };
+        let s = Spec::App { id: "ares".into(), accepted: None, version: None };
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(json, r#"{"type":"app","id":"ares"}"#);
-        assert!(matches!(serde_json::from_str::<Spec>(&json).unwrap(), Spec::App { id, accepted: None } if id == "ares"));
+        assert!(matches!(serde_json::from_str::<Spec>(&json).unwrap(), Spec::App { id, accepted: None, .. } if id == "ares"));
     }
 }

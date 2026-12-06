@@ -32,6 +32,7 @@ pub async fn source(app: &AppHandle, rom: &Rom) -> Result<Source, Error> {
         steps: vec![Step::Download, Step::Install],
         version: None,
         size_hint: rom.fs_size_bytes,
+        channel: None,
     })
 }
 

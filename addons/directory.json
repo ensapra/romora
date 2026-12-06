@@ -1,0 +1,43 @@
+{
+  "addons": [
+    {
+      "id": "quiver",
+      "name": "Quiver",
+      "description": "Ports and emulators from Quiver's public catalog, with the releases Quiver has verified and their checksums.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json",
+      "capabilities": [
+        "catalog",
+        "releases"
+      ]
+    },
+    {
+      "id": "recomplauncher",
+      "name": "RecompLauncher",
+      "description": "Recompilations and native ports from RecompLauncher's catalog, with its setup profiles (recomplauncher.json) and checked file hashes.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/recomplauncher/addon.json",
+      "capabilities": [
+        "catalog",
+        "profiles"
+      ]
+    },
+    {
+      "id": "retro-launcher",
+      "name": "Retro Launcher",
+      "description": "Recompiled games from Retro Launcher's Retro-Catalog, with the ROM checksums each one accepts.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/retro-launcher/addon.json",
+      "capabilities": [
+        "catalog"
+      ]
+    },
+    {
+      "id": "romora-profiles",
+      "name": "Romora profiles",
+      "description": "How Romora sets up, launches and syncs saves for well-known emulators and ports: settings it writes, window modes, BIOS places, save folders and Android launch details. Builds come from each project's own releases.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/romora-profiles/addon.json",
+      "capabilities": [
+        "catalog",
+        "profiles"
+      ]
+    }
+  ]
+}

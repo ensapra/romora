@@ -1,2 +1,0 @@
-# Repos the weekly port discovery should never propose, one `owner/repo` per line.
-# Add a line here when you turn a port down, with a short reason.

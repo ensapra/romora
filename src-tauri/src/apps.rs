@@ -3,12 +3,18 @@
 //! ports in `<recomps>/<console>/<id>/` (RomM platform slug, like the catalog). Older flat
 //! `<recomps>/<id>/` installs are still found and updated in place.
 //! Installing goes through the download queue (`downloads::install_app`).
+//!
+//! Versions: the install folder holds the version in use. Other versions the player keeps sit
+//! in its hidden `.versions/<version>/` folder, holding only that release's own files, so
+//! switching moves release files in and out and never touches what the program saved
+//! (settings, portable data). On Android an emulator is an app of its own: one version.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::addons::releases::Channel;
 use crate::library::Library;
 use crate::platform::applications::{self, AndroidApp};
 use crate::storage::Place;
@@ -27,6 +33,167 @@ pub struct Installed {
     /// this app, so a wrong `package` in the catalog cannot hide an installed emulator.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub package: String,
+    /// The Addon it was installed from, and the entry's id there.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub addon: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source_id: String,
+    /// The release channel it follows: updates stay in it.
+    #[serde(default)]
+    pub channel: Channel,
+    /// The release's own files, relative to the install folder. Moved out when another version
+    /// is put in use; anything else in the folder is the program's own and stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+}
+
+impl Installed {
+    pub fn new(id: &str, version: &str) -> Self {
+        Installed {
+            id: id.into(),
+            version: version.into(),
+            file: String::new(),
+            path: String::new(),
+            package: String::new(),
+            addon: String::new(),
+            source_id: String::new(),
+            channel: Channel::Stable,
+            files: Vec::new(),
+        }
+    }
+}
+
+/// Hidden folder of an install that keeps its other versions.
+pub const VERSIONS_DIR: &str = ".versions";
+
+/// Versions kept besides the one in use, oldest dropped first after an update.
+pub const KEEP_VERSIONS: usize = 3;
+
+fn version_dir(dir: &Path, version: &str) -> PathBuf {
+    dir.join(VERSIONS_DIR).join(crate::library::sanitize(version))
+}
+
+/// The versions kept in an install's `.versions` folder.
+pub fn kept_versions(dir: &Path) -> Vec<Installed> {
+    let Ok(entries) = std::fs::read_dir(dir.join(VERSIONS_DIR)) else { return Vec::new() };
+    let mut out: Vec<(std::time::SystemTime, Installed)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let info = read_installed(&e.path())?;
+            Some((e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), info))
+        })
+        .collect();
+    out.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    out.into_iter().map(|(_, i)| i).collect()
+}
+
+/// Moves the release files of the version in use (`info`) into `.versions/<version>/`.
+/// An install without a file list (or on Android) has nothing to keep.
+pub fn stash(dir: &Path, info: &Installed) -> Result<(), String> {
+    if info.files.is_empty() {
+        return Ok(());
+    }
+    let to = version_dir(dir, &info.version);
+    if to.exists() {
+        std::fs::remove_dir_all(&to).map_err(|e| e.to_string())?;
+    }
+    move_files(dir, &to, &info.files)?;
+    let mut kept = info.clone();
+    kept.path = rebase(&info.path, dir, &to);
+    std::fs::write(to.join(INSTALLED_FILE), serde_json::to_string_pretty(&kept).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Puts a kept version back in use: the opposite of `stash`. Returns its record.
+pub fn unstash(dir: &Path, version: &str) -> Result<Installed, String> {
+    let from = version_dir(dir, version);
+    let mut info = read_installed(&from).ok_or_else(|| format!("Version {version} is not kept here"))?;
+    move_files(&from, dir, &info.files)?;
+    info.path = rebase(&info.path, &from, dir);
+    std::fs::remove_dir_all(&from).map_err(|e| e.to_string())?;
+    Ok(info)
+}
+
+/// Drops kept versions past the newest `keep`.
+pub fn prune(dir: &Path, keep: usize) {
+    for old in kept_versions(dir).into_iter().skip(keep) {
+        let _ = std::fs::remove_dir_all(version_dir(dir, &old.version));
+    }
+}
+
+/// Removes one kept version.
+pub fn drop_version(dir: &Path, version: &str) -> Result<(), String> {
+    let path = version_dir(dir, version);
+    if !path.join(INSTALLED_FILE).is_file() {
+        return Err(format!("Version {version} is not kept here"));
+    }
+    std::fs::remove_dir_all(path).map_err(|e| e.to_string())
+}
+
+fn rebase(path: &str, from: &Path, to: &Path) -> String {
+    Path::new(path).strip_prefix(from).map(|rel| to.join(rel).to_string_lossy().into_owned()).unwrap_or_else(|_| path.to_string())
+}
+
+fn move_files(from: &Path, to: &Path, files: &[String]) -> Result<(), String> {
+    for rel in files {
+        if rel.split(['/', '\\']).any(|p| p == ".." || p.is_empty()) {
+            continue;
+        }
+        let (src, dst) = (from.join(rel), to.join(rel));
+        if std::fs::symlink_metadata(&src).is_err() {
+            continue;
+        }
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        if std::fs::symlink_metadata(&dst).is_ok_and(|m| m.is_dir()) {
+            std::fs::remove_dir_all(&dst).map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(&src, &dst).map_err(|e| format!("Could not move {rel}: {e}"))?;
+    }
+    remove_empty_dirs(from);
+    Ok(())
+}
+
+/// Folders a version's files left empty, bottom up; never `.versions` or the root itself.
+fn remove_empty_dirs(dir: &Path) {
+    fn visit(dir: &Path) -> bool {
+        let Ok(entries) = std::fs::read_dir(dir) else { return false };
+        let mut empty = true;
+        for e in entries.flatten() {
+            let path = e.path();
+            if e.file_type().is_ok_and(|t| t.is_dir()) && e.file_name() != VERSIONS_DIR && visit(&path) {
+                let _ = std::fs::remove_dir(&path);
+            } else {
+                empty = false;
+            }
+        }
+        empty
+    }
+    visit(dir);
+}
+
+/// Every file under `root`, relative and with `/`, for an install's file list.
+pub fn list_files(root: &Path) -> Vec<String> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            let path = e.path();
+            match e.file_type() {
+                Ok(t) if t.is_dir() && !t.is_symlink() => walk(root, &path, out),
+                Ok(_) => {
+                    if let Ok(rel) = path.strip_prefix(root) {
+                        out.push(rel.to_string_lossy().replace('\\', "/"));
+                    }
+                }
+                Err(_) => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, root, &mut out);
+    out.sort();
+    out
 }
 
 /// Every folder that may hold installed apps, including the pre-0.2 location.
@@ -96,10 +263,10 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
 /// Each catalog entry with an Android build, as `(catalog id, package the catalog names)`.
 fn android_packages() -> Vec<(String, Option<String>)> {
     crate::catalog::all()
-        .into_iter()
+        .iter()
         .filter_map(|m| {
             let package = m.build_for("android")?.android.as_ref().map(|a| a.package.clone());
-            Some((m.id, package))
+            Some((m.id.clone(), package))
         })
         .collect()
 }
@@ -120,7 +287,7 @@ fn on_android(recorded: Vec<Installed>, catalog: &[(String, Option<String>)], in
                     package: app.package.clone(),
                     ..r.clone()
                 },
-                None => Installed { id: id.clone(), version: app.version.clone(), file: String::new(), path: String::new(), package: app.package.clone() },
+                None => Installed { package: app.package.clone(), ..Installed::new(id, &app.version) },
             })
         })
         .collect()
@@ -134,7 +301,7 @@ pub fn android_package(app: &AppHandle, id: &str) -> Option<String> {
 
 #[tauri::command]
 pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
-    if id.is_empty() || id.contains(['/', '\\', '.']) {
+    if !id_ok(&id) {
         return Err("invalid id".into());
     }
     if cfg!(target_os = "android") {
@@ -154,13 +321,157 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
+/// A catalog id as a folder name: no path separators, nothing hidden or relative.
+fn id_ok(id: &str) -> bool {
+    !id.is_empty() && !id.contains(['/', '\\']) && !id.starts_with('.')
+}
+
+/// The folder and record of an installed catalog entry.
+fn install_of(app: &AppHandle, id: &str) -> Option<(PathBuf, Installed)> {
+    installed_in(&app_dirs(&app.state::<Library>())).into_iter().find(|(_, i)| i.id == id)
+}
+
+/// One release of a project, for the versions list of its details window.
+#[derive(Debug, Clone, Serialize)]
+pub struct AppVersion {
+    pub version: String,
+    pub channel: Channel,
+    /// Unix seconds.
+    pub published: Option<i64>,
+    /// Bytes of this device's file, when known.
+    pub size: Option<u64>,
+    /// On this device: in use, or kept to switch back to.
+    pub installed: bool,
+    /// The version Play starts.
+    pub current: bool,
+}
+
+/// Every version of `id`: its releases (newest first) and the versions kept on this device.
+/// Offline, only the ones on this device.
+#[tauri::command]
+pub async fn app_versions(app: AppHandle, id: String) -> Result<Vec<AppVersion>, String> {
+    let m = crate::catalog::find(&id).ok_or_else(|| format!("{id} is not in any enabled Addon"))?;
+    let platform = crate::catalog::current_platform();
+    let local = install_of(&app, &id);
+    let current = local.as_ref().map(|(_, i)| i.clone());
+    let kept = local.as_ref().map(|(dir, _)| kept_versions(dir)).unwrap_or_default();
+    let mut out: Vec<AppVersion> = match crate::addons::releases::list(&crate::addons::releases::for_platform(&m, platform)).await {
+        Ok(list) => list
+            .iter()
+            .map(|r| AppVersion {
+                version: r.version.clone(),
+                channel: r.channel,
+                published: r.published,
+                size: crate::addons::releases::pick(&m, r, platform).ok().map(|d| d.size).filter(|s| *s > 0),
+                installed: false,
+                current: false,
+            })
+            .collect(),
+        Err(e) => {
+            log::warn!("{id}: no release list ({e}); showing versions on this device");
+            Vec::new()
+        }
+    };
+    for local in current.iter().chain(kept.iter()) {
+        let is_current = current.as_ref().is_some_and(|c| c.version == local.version);
+        match out.iter_mut().find(|v| v.version == local.version) {
+            Some(v) => {
+                v.installed = true;
+                v.current |= is_current;
+            }
+            None => out.push(AppVersion { version: local.version.clone(), channel: local.channel, published: None, size: None, installed: true, current: is_current }),
+        }
+    }
+    Ok(out)
+}
+
+/// Installs release `version` of `id` beside the others; it becomes the one in use.
+#[tauri::command]
+pub fn install_app_version(app: AppHandle, id: String, version: String) -> Result<(), String> {
+    if let Some((dir, info)) = install_of(&app, &id) {
+        if info.version == version {
+            return Ok(());
+        }
+        if kept_versions(&dir).iter().any(|k| k.version == version) {
+            return switch_to(&dir, &info, &version);
+        }
+    }
+    crate::downloads::queue_app_version(&app, &id, None, Some(version)).map(drop)
+}
+
+/// Puts a kept version of `id` in use. Settings and saves stay: they live outside the
+/// release's files.
+#[tauri::command]
+pub fn use_app_version(app: AppHandle, id: String, version: String) -> Result<(), String> {
+    let (dir, info) = install_of(&app, &id).ok_or_else(|| format!("{id} is not installed"))?;
+    if info.version == version {
+        return Ok(());
+    }
+    switch_to(&dir, &info, &version)
+}
+
+fn switch_to(dir: &Path, info: &Installed, version: &str) -> Result<(), String> {
+    if cfg!(target_os = "android") {
+        return Err("On Android an emulator is one app; install the version you want instead".into());
+    }
+    if !kept_versions(dir).iter().any(|k| k.version == version) {
+        return Err(format!("Version {version} is not on this device"));
+    }
+    stash(dir, info)?;
+    let back = unstash(dir, version)?;
+    std::fs::write(dir.join(INSTALLED_FILE), serde_json::to_string_pretty(&back).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+/// Removes a kept version of `id`. The one in use is removed with `uninstall_app`.
+#[tauri::command]
+pub fn remove_app_version(app: AppHandle, id: String, version: String) -> Result<(), String> {
+    let (dir, info) = install_of(&app, &id).ok_or_else(|| format!("{id} is not installed"))?;
+    if info.version == version {
+        return Err("That version is in use; pick another one first, or uninstall".into());
+    }
+    drop_version(&dir, &version)
+}
+
+/// A newer release in the channel an install follows.
+#[derive(Debug, Clone, Serialize)]
+pub struct AppUpdate {
+    pub id: String,
+    pub current: String,
+    pub latest: String,
+    pub channel: Channel,
+}
+
+/// Installed ports and emulators with a newer release in their channel. A stable install
+/// also gets prereleases when the player turned that on in Settings; nothing else ever
+/// moves an install to another channel.
+#[tauri::command]
+pub async fn app_updates(app: AppHandle) -> Result<Vec<AppUpdate>, String> {
+    let prereleases = app.state::<Library>().settings().prereleases;
+    let platform = crate::catalog::current_platform();
+    let installed: Vec<Installed> = installed_in(&app_dirs(&app.state::<Library>())).into_iter().map(|(_, i)| i).collect();
+    let checks = installed.into_iter().filter_map(|i| Some((crate::catalog::find(&i.id)?, i))).map(|(m, i)| async move {
+        let list = crate::addons::releases::list(&crate::addons::releases::for_platform(&m, platform)).await.ok()?;
+        let newest = newest_for(&list, i.channel, prereleases)?;
+        let installed_at = list.iter().find(|r| r.version == i.version).and_then(|r| r.published);
+        let newer = newest.version != i.version && (installed_at.is_none() || newest.published > installed_at);
+        let usable = crate::addons::releases::pick(&m, newest, platform).is_ok() || m.build_for(platform).is_some_and(|b| b.url.is_some());
+        (newer && usable).then(|| AppUpdate { id: i.id.clone(), current: i.version.clone(), latest: newest.version.clone(), channel: newest.channel })
+    });
+    Ok(futures_util::future::join_all(checks).await.into_iter().flatten().collect())
+}
+
+/// The newest release an install on `channel` may update to.
+fn newest_for(list: &[crate::addons::releases::Release], channel: Channel, prereleases: bool) -> Option<&crate::addons::releases::Release> {
+    list.iter().find(|r| r.channel == channel || (prereleases && channel == Channel::Stable && r.channel == Channel::Prerelease))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn record(dir: &Path, id: &str) {
         std::fs::create_dir_all(dir).unwrap();
-        let info = Installed { id: id.into(), version: "1".into(), file: "a.zip".into(), path: dir.to_string_lossy().into(), package: String::new() };
+        let info = Installed { file: "a.zip".into(), path: dir.to_string_lossy().into(), ..Installed::new(id, "1") };
         std::fs::write(dir.join(INSTALLED_FILE), serde_json::to_string(&info).unwrap()).unwrap();
     }
 
@@ -168,9 +479,9 @@ mod tests {
     fn android_counts_apps_android_has_installed() {
         let catalog = [("melonds".to_string(), Some("me.magnum.melonds".to_string())), ("azahar".to_string(), Some("org.azahar_emu.azahar".to_string())), ("ppsspp".to_string(), Some("org.ppsspp.ppsspp".to_string()))];
         let recorded = vec![
-            Installed { id: "melonds".into(), version: "1.0".into(), file: "m.apk".into(), path: "/e/melonds/m.apk".into(), package: String::new() },
+            Installed { file: "m.apk".into(), path: "/e/melonds/m.apk".into(), ..Installed::new("melonds", "1.0") },
             // Downloaded but never installed: not counted.
-            Installed { id: "azahar".into(), version: "2".into(), file: "a.apk".into(), path: "/e/azahar/a.apk".into(), package: "org.azahar_emu.azahar".into() },
+            Installed { file: "a.apk".into(), path: "/e/azahar/a.apk".into(), package: "org.azahar_emu.azahar".into(), ..Installed::new("azahar", "2") },
         ];
         let installed = [
             AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into() },
@@ -187,8 +498,8 @@ mod tests {
         // The catalog names the wrong app (or none): the id read from the APK still finds it.
         let catalog = [("skyemu".to_string(), Some("com.wrong.id".to_string())), ("newemu".to_string(), None)];
         let recorded = vec![
-            Installed { id: "skyemu".into(), version: "3".into(), file: "s.apk".into(), path: "/e/skyemu/s.apk".into(), package: "com.sky.SkyEmu".into() },
-            Installed { id: "newemu".into(), version: "1".into(), file: "n.apk".into(), path: "/e/newemu/n.apk".into(), package: "org.new.emu".into() },
+            Installed { file: "s.apk".into(), path: "/e/skyemu/s.apk".into(), package: "com.sky.SkyEmu".into(), ..Installed::new("skyemu", "3") },
+            Installed { file: "n.apk".into(), path: "/e/newemu/n.apk".into(), package: "org.new.emu".into(), ..Installed::new("newemu", "1") },
         ];
         let installed = [AndroidApp { package: "com.sky.SkyEmu".into(), version: "3.1".into() }, AndroidApp { package: "org.new.emu".into(), version: "".into() }];
         let apps = on_android(recorded, &catalog, &installed);

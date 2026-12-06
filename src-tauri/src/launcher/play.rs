@@ -36,7 +36,7 @@ pub(super) async fn run(
                 &install_dir,
                 &game,
                 &m,
-                build.github.as_deref().unwrap_or(&m.source.github),
+                m.repo_for(&build.platform),
                 pad.as_deref(),
                 false,
             )

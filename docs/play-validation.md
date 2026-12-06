@@ -81,8 +81,10 @@ launch argument/executable selection, save bridging, conflict handling, and emul
 configuration. The configuration regression checks mGBA, DuckStation and PCSX2 save paths
 when switching games, including paths with spaces and preserved player preferences.
 
-To check upstream release asset names as well, run `node scripts/check-catalog.mjs` with
-network access. This resolves metadata; it does not install or play the projects.
+To check that the built-in Addons still read their sources, run
+`cargo test --manifest-path src-tauri/Cargo.toml live_sources -- --ignored --nocapture` with
+network access (the "Addons live check" workflow does this daily). This reads catalogs; it
+does not install or play the projects.
 
 ## Expanding coverage
 

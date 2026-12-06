@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::config::{LibrarySource, SaveTarget};
 use crate::library::Library;
-use crate::scores::{OWNER, REPO, Scores};
+use crate::favourites::{OWNER, REPO, Favourites};
 use crate::storage::Place;
 
 /// Label put on every in-app report; also set by `.github/ISSUE_TEMPLATE/in-app-report.md`
@@ -212,7 +212,7 @@ fn scrubber(app: &AppHandle) -> Scrubber {
         if let Some(LibrarySource::Local { path }) = &cfg.source {
             s = s.folder(path, "<games folder>");
         }
-        if let Some((_, token)) = app.state::<Scores>().account().ok() {
+        if let Some((_, token)) = app.state::<Favourites>().account().ok() {
             s = s.known(&token, "<github token>");
         }
     }
@@ -440,7 +440,7 @@ pub struct Preview {
 #[tauri::command]
 pub fn bug_report_preview(
     app: AppHandle,
-    scores: State<'_, Scores>,
+    scores: State<'_, Favourites>,
     title: String,
     description: String,
     steps: String,
@@ -476,7 +476,7 @@ pub struct Sent {
 /// scrubbed again, which leaves an already scrubbed preview unchanged.
 #[tauri::command]
 pub async fn bug_report_send(app: AppHandle, title: String, body: String) -> Result<Sent, String> {
-    let (_, token) = app.state::<Scores>().account()?;
+    let (_, token) = app.state::<Favourites>().account()?;
     let s = scrubber(&app);
     let (title, body) = (s.scrub(&title), s.scrub(&body));
     let url = format!("https://api.github.com/repos/{OWNER}/{REPO}/issues");
@@ -527,7 +527,7 @@ pub fn bug_report_fallback(app: AppHandle, title: String, body: String) -> Resul
     let (title, body) = (s.scrub(&title), s.scrub(&body));
     let dir = reports_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
-    let stamp = crate::logging::timestamp(crate::scores::now_ms());
+    let stamp = crate::logging::timestamp(crate::favourites::now_ms());
     let name = format!("romora-bug-report-{}.txt", stamp[..19].replace([':', 'T'], "-"));
     let path = dir.join(&name);
     std::fs::write(&path, format!("{title}\n\n{body}")).map_err(|e| format!("Could not save the report: {e}"))?;

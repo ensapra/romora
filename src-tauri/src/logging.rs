@@ -85,7 +85,7 @@ impl Log for FileLog {
         if !self.enabled(record.metadata()) {
             return;
         }
-        let line = format_line(crate::scores::now_ms(), record.level(), record.target(), &record.args().to_string());
+        let line = format_line(crate::favourites::now_ms(), record.level(), record.target(), &record.args().to_string());
         if cfg!(debug_assertions) {
             eprint!("{line}");
         }

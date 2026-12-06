@@ -1,10 +1,10 @@
 //! Every way to play a game (recomps and emulators), ranked for the player.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-use crate::catalog::{Kind, Manifest, Method, Tier};
+use crate::catalog::{Kind, Manifest, Method, Rating, Tier};
 use crate::platforms;
 use crate::settings::{PreferredKind, Settings};
 
@@ -18,52 +18,19 @@ pub struct Game {
     pub sha1: Option<String>,
 }
 
-/// Community rating of a catalog entry.
-#[derive(Debug, Clone, Copy, Default, Serialize)]
-pub struct Score {
-    /// Average rating, 0.0 to 5.0.
-    pub average: f32,
-    pub votes: u32,
-}
-
-impl Score {
-    /// Bayesian average so a single 5-star vote does not beat many 4.5s.
-    fn weighted(self) -> f32 {
-        const PRIOR_MEAN: f32 = 3.0;
-        const PRIOR_VOTES: f32 = 5.0;
-        let v = self.votes as f32;
-        (self.average * v + PRIOR_MEAN * PRIOR_VOTES) / (v + PRIOR_VOTES)
-    }
-}
-
-/// A player's vote on one way to play one game.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Vote {
-    Up,
-    Down,
-    #[default]
-    None,
-}
-
-/// The player's own picks, which rank ahead of community scores.
+/// The player's own picks, which rank ahead of the sources' ratings.
 #[derive(Debug, Clone, Default)]
 pub struct Mine {
-    /// Catalog ids marked as favourite (on this device or starred on GitHub).
+    /// Project ids marked as favourite (on this device or starred on GitHub).
     pub favourites: HashSet<String>,
-    /// The player's votes for this game, by catalog id.
-    pub votes: HashMap<String, Vote>,
 }
 
-impl Mine {
-    fn rank(&self, id: &str) -> u8 {
-        match self.votes.get(id).copied().unwrap_or_default() {
-            Vote::Down => 2,
-            _ if self.favourites.contains(id) => 0,
-            Vote::Up => 0,
-            Vote::None => 1,
-        }
-    }
+/// A source rating as a Bayesian average, so one 5-star review doesn't beat many 4.5s.
+fn weighted(r: Option<Rating>) -> f32 {
+    const PRIOR_MEAN: f32 = 3.0;
+    const PRIOR_COUNT: f32 = 5.0;
+    let (score, count) = r.map_or((0.0, 0.0), |r| (r.score.clamp(0.0, 5.0), r.count as f32));
+    (score * count + PRIOR_MEAN * PRIOR_COUNT) / (count + PRIOR_COUNT)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -73,15 +40,18 @@ pub struct PlayOption {
     pub kind: Kind,
     /// Ports: recomp, decomp or runtime.
     pub method: Option<Method>,
-    pub score: Score,
-    /// Ports: RecompHaven's quality tier, when it lists the port.
+    /// The source's own rating, when it has one.
+    pub rating: Option<Rating>,
     pub tier: Option<Tier>,
     /// True for the top option, which "Play" uses.
     pub recommended: bool,
     pub favourite: bool,
-    pub my_vote: Vote,
     /// Whether its in-game saves sync with RomM on this device, and why not.
     pub saves: crate::save_support::SaveSupport,
+    /// What Romora can do with it here.
+    pub support: crate::catalog::Support,
+    /// The Addon it installs from.
+    pub addon: String,
 }
 
 pub fn same_title(a: &str, b: &str) -> bool {
@@ -107,32 +77,14 @@ fn plays(manifest: &Manifest, game: &Game) -> bool {
     }
 }
 
-/// All catalog entries that can play `game` on `platform`, best first.
+/// All entries that can play `game` on `platform`, best first.
 ///
-/// Order: the player's preferred ids, then their own picks (favourites and 👍 first,
-/// 👎 last), then the preferred kind, then community score, then RecompHaven's quality tier
-/// (so options nobody has rated yet are not just alphabetical).
-pub fn for_game(
-    game: &Game,
-    catalog: &[Manifest],
-    scores: &HashMap<String, Score>,
-    mine: &Mine,
-    settings: &Settings,
-    platform: &str,
-) -> Vec<PlayOption> {
-    let mut found: Vec<(&Manifest, Score)> = catalog
-        .iter()
-        .filter(|m| m.build_for(platform).is_some() && plays(m, game))
-        .map(|m| (m, scores.get(&m.id).copied().unwrap_or_default()))
-        .collect();
-
-    let pinned = |id: &str| {
-        settings
-            .preferred_ids
-            .iter()
-            .position(|p| p == id)
-            .unwrap_or(usize::MAX)
-    };
+/// Order: the player's preferred ids, then favourites, then the preferred kind, then the
+/// sources' ratings, then the tier (so unrated options are not just alphabetical), then
+/// how many players the source counts.
+pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Settings, platform: &str) -> Vec<PlayOption> {
+    let mut found: Vec<&Manifest> = catalog.iter().filter(|m| m.build_for(platform).is_some() && plays(m, game)).collect();
+    let pinned = |id: &str| settings.preferred_ids.iter().position(|p| p == id).unwrap_or(usize::MAX);
     // Unrated options sit between Playable (B) and Rough (C): an emulator is a safer bet than
     // a rough port, but not than a complete one.
     let tier_rank = |t: Option<Tier>| match t {
@@ -148,31 +100,32 @@ pub fn for_game(
         (PreferredKind::BestRated, _) => 0,
         _ => 1,
     };
-
-    found.sort_by(|(a, sa), (b, sb)| {
+    let fav = |id: &str| !mine.favourites.contains(id);
+    found.sort_by(|a, b| {
         pinned(&a.id)
             .cmp(&pinned(&b.id))
-            .then(mine.rank(&a.id).cmp(&mine.rank(&b.id)))
+            .then(fav(&a.id).cmp(&fav(&b.id)))
             .then(kind_rank(a.kind).cmp(&kind_rank(b.kind)))
-            .then(sb.weighted().total_cmp(&sa.weighted()))
+            .then(weighted(b.rating).total_cmp(&weighted(a.rating)))
             .then(tier_rank(a.tier).cmp(&tier_rank(b.tier)))
+            .then(b.popularity.unwrap_or(0).cmp(&a.popularity.unwrap_or(0)))
             .then(a.name.cmp(&b.name))
     });
-
     found
         .into_iter()
         .enumerate()
-        .map(|(i, (m, score))| PlayOption {
+        .map(|(i, m)| PlayOption {
             id: m.id.clone(),
             name: m.name.clone(),
             kind: m.kind,
             method: m.method,
-            score,
+            rating: m.rating,
             tier: m.tier,
             recommended: i == 0,
             favourite: mine.favourites.contains(&m.id),
-            my_vote: mine.votes.get(&m.id).copied().unwrap_or_default(),
             saves: crate::save_support::of(m, platform),
+            support: m.support(platform),
+            addon: m.addon.clone(),
         })
         .collect()
 }
@@ -180,147 +133,75 @@ pub fn for_game(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn manifest(text: &str) -> Manifest {
-        Manifest::parse(text).unwrap()
-    }
+    use crate::catalog::tests::entry;
+    use serde_json::json;
 
     fn catalog() -> Vec<Manifest> {
+        let build = json!([{ "platform": "windows-x86_64", "asset": "\\.zip$" }]);
         vec![
-            manifest(
-                r#"
-                id = "mm-recomp"
-                name = "MM Recomp"
-                kind = "recomp"
-                [source]
-                github = "a/mm"
-                [[games]]
-                platform = "n64"
-                title = "The Legend of Zelda: Majora's Mask"
-                [[builds]]
-                platform = "windows-x86_64"
-                asset = '\.zip$'
-                "#,
-            ),
-            manifest(
-                r#"
-                id = "n64-emu"
-                name = "N64 Emu"
-                kind = "emulator"
-                systems = ["n64"]
-                [source]
-                github = "a/emu"
-                [[builds]]
-                platform = "windows-x86_64"
-                asset = '\.zip$'
-                "#,
-            ),
-            manifest(
-                r#"
-                id = "psx-emu"
-                name = "PSX Emu"
-                kind = "emulator"
-                systems = ["psx"]
-                [source]
-                github = "a/psx"
-                [[builds]]
-                platform = "windows-x86_64"
-                asset = '\.zip$'
-                "#,
-            ),
+            entry(json!({ "id": "mm", "name": "MM Recomp", "kind": "port", "source": { "repo": "a/mm" },
+                "games": [{ "platform": "n64", "title": "The Legend of Zelda: Majora's Mask" }], "builds": build })),
+            entry(json!({ "id": "n64", "name": "N64 Emu", "kind": "emulator", "systems": ["n64"], "source": { "repo": "a/emu" }, "builds": build })),
+            entry(json!({ "id": "psx", "name": "PSX Emu", "kind": "emulator", "systems": ["psx"], "source": { "repo": "a/psx" }, "builds": build })),
         ]
     }
 
     fn mm() -> Game {
-        Game {
-            platform: "n64".into(),
-            title: "Legend of Zelda, The: Majora's Mask".into(),
-            sha1: None,
-        }
+        Game { platform: "n64".into(), title: "Legend of Zelda, The: Majora's Mask".into(), sha1: None }
     }
 
     fn ids(opts: &[PlayOption]) -> Vec<&str> {
         opts.iter().map(|o| o.id.as_str()).collect()
     }
 
-    #[test]
-    fn lists_recomps_and_emulators_for_the_game() {
+    fn run(cat: &[Manifest], mine: &Mine, settings: &Settings) -> Vec<PlayOption> {
         let mut game = mm();
-        game.title = "the legend of zelda majoras mask".into();
-        let opts = for_game(&game, &catalog(), &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
-        let mut got = ids(&opts);
-        got.sort();
-        assert_eq!(got, ["mm-recomp", "n64-emu"]);
+        game.title = "The Legend of Zelda: Majora's Mask".into();
+        for_game(&game, cat, mine, settings, "windows-x86_64")
     }
 
     #[test]
-    fn higher_score_wins_by_default() {
-        let scores = HashMap::from([
-            ("mm-recomp".to_string(), Score { average: 4.8, votes: 200 }),
-            ("n64-emu".to_string(), Score { average: 3.9, votes: 500 }),
-        ]);
+    fn lists_ports_and_emulators_for_the_game() {
         let mut game = mm();
-        game.title = "The Legend of Zelda: Majora's Mask".into();
-        let opts = for_game(&game, &catalog(), &scores, &Mine::default(), &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["mm-recomp", "n64-emu"]);
+        game.title = "the legend of zelda majoras mask".into();
+        let mut got = ids(&for_game(&game, &catalog(), &Mine::default(), &Settings::default(), "windows-x86_64")).into_iter().map(String::from).collect::<Vec<_>>();
+        got.sort();
+        assert_eq!(got, ["a--emu", "a--mm"]);
+    }
+
+    #[test]
+    fn the_sources_rating_wins_by_default() {
+        let mut cat = catalog();
+        cat[0].rating = Some(Rating { score: 3.0, count: 200 });
+        cat[1].rating = Some(Rating { score: 4.6, count: 80 });
+        let opts = run(&cat, &Mine::default(), &Settings::default());
+        assert_eq!(ids(&opts), ["a--emu", "a--mm"]);
         assert!(opts[0].recommended);
     }
 
     #[test]
-    fn preferred_kind_beats_score() {
-        let scores = HashMap::from([("mm-recomp".to_string(), Score { average: 5.0, votes: 900 })]);
-        let settings = Settings { preferred_kind: PreferredKind::Emulators, ..Default::default() };
-        let mut game = mm();
-        game.title = "The Legend of Zelda: Majora's Mask".into();
-        let opts = for_game(&game, &catalog(), &scores, &Mine::default(), &settings, "windows-x86_64");
-        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
-    }
-
-    #[test]
-    fn own_picks_beat_community_scores() {
-        let scores = HashMap::from([("mm-recomp".to_string(), Score { average: 5.0, votes: 900 })]);
-        let mut game = mm();
-        game.title = "The Legend of Zelda: Majora's Mask".into();
-        let fav = Mine { favourites: HashSet::from(["n64-emu".to_string()]), ..Default::default() };
-        let opts = for_game(&game, &catalog(), &scores, &fav, &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
-        assert!(opts[0].favourite);
-
-        let liked = Mine { votes: HashMap::from([("n64-emu".to_string(), Vote::Up)]), ..Default::default() };
-        let opts = for_game(&game, &catalog(), &scores, &liked, &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
-        assert_eq!(opts[0].my_vote, Vote::Up);
-
-        // A 👎 sinks an option even when it is a favourite.
-        let disliked = Mine {
-            favourites: HashSet::from(["mm-recomp".to_string()]),
-            votes: HashMap::from([("mm-recomp".to_string(), Vote::Down)]),
-        };
-        let opts = for_game(&game, &catalog(), &scores, &disliked, &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
-    }
-
-    #[test]
-    fn recomphaven_tier_breaks_ties_between_unrated_options() {
+    fn preferred_kind_and_favourites_beat_ratings() {
         let mut cat = catalog();
-        let mut game = mm();
-        game.title = "the legend of zelda majoras mask".into();
-        // Alphabetically "MM Recomp" sorts before "N64 Emu"; a rough tier puts it after.
+        cat[0].rating = Some(Rating { score: 5.0, count: 900 });
+        let settings = Settings { preferred_kind: PreferredKind::Emulators, ..Default::default() };
+        assert_eq!(ids(&run(&cat, &Mine::default(), &settings)), ["a--emu", "a--mm"]);
+        let fav = Mine { favourites: HashSet::from(["a--emu".to_string()]) };
+        let opts = run(&cat, &fav, &Settings::default());
+        assert_eq!(ids(&opts), ["a--emu", "a--mm"]);
+        assert!(opts[0].favourite);
+    }
+
+    #[test]
+    fn tier_breaks_ties_between_unrated_options() {
+        let mut cat = catalog();
         cat[0].tier = Some(Tier::C);
-        let opts = for_game(&game, &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
+        assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--emu", "a--mm"]);
         cat[0].tier = Some(Tier::A);
-        let opts = for_game(&game, &cat, &HashMap::new(), &Mine::default(), &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["mm-recomp", "n64-emu"]);
-        // Votes still count first.
-        let scores = HashMap::from([("n64-emu".to_string(), Score { average: 4.8, votes: 50 })]);
-        let opts = for_game(&game, &cat, &scores, &Mine::default(), &Settings::default(), "windows-x86_64");
-        assert_eq!(ids(&opts), ["n64-emu", "mm-recomp"]);
+        assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--mm", "a--emu"]);
     }
 
     #[test]
     fn missing_build_for_platform_is_skipped() {
-        let opts = for_game(&mm(), &catalog(), &HashMap::new(), &Mine::default(), &Settings::default(), "android");
-        assert!(opts.is_empty());
+        assert!(for_game(&mm(), &catalog(), &Mine::default(), &Settings::default(), "android").is_empty());
     }
 }

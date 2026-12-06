@@ -1,0 +1,4082 @@
+[
+  {
+    "id": "aps3e",
+    "name": "aPS3e",
+    "kind": "emulator",
+    "source": {
+      "repo": "aenu1/aps3e"
+    },
+    "added": "2026-12-04",
+    "saves_note": "on Android it keeps saves in its own app storage, which Romora can't reach.",
+    "description": "PlayStation 3 emulator for Android, based on RPCS3.",
+    "homepage": "https://github.com/aenu1/aps3e",
+    "systems": [
+      "ps3"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "^[\\d.]+\\.apk$",
+        "android": {
+          "package": "aenu.aps3e",
+          "activity": "aenu.aps3e.EmulatorActivity",
+          "action": "aenu.intent.action.APS3E",
+          "data": "",
+          "extras": {
+            "iso_uri": "{rom_uri}"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "ares",
+    "name": "ares",
+    "kind": "emulator",
+    "source": {
+      "repo": "ares-emulator/ares"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/ares-emulator/ares/HEAD/ares/ares/resource/icon@2x.png"
+    },
+    "added": "2026-12-03",
+    "aliases": [
+      "higan"
+    ],
+    "description": "Multi-system emulator focused on accuracy.",
+    "homepage": "https://github.com/ares-emulator/ares",
+    "systems": [
+      "n64",
+      "snes",
+      "nes",
+      "genesis",
+      "sms",
+      "gb",
+      "gbc",
+      "gba",
+      "pce",
+      "ngp",
+      "ws"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^ares-windows-x64\\.zip$",
+        "args": [
+          "--setting",
+          "GameBoyAdvance/Firmware/BIOS.World={bios.gba}",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "borderless": [
+            "--pseudofullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^ares-macos-universal\\.zip$",
+        "args": [
+          "--setting",
+          "GameBoyAdvance/Firmware/BIOS.World={bios.gba}",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "borderless": [
+            "--pseudofullscreen"
+          ]
+        }
+      }
+    ],
+    "saves": [
+      {
+        "platform": "*",
+        "path": "{rom_dir}"
+      }
+    ],
+    "bios": [
+      {
+        "system": "gba",
+        "name": "a Game Boy Advance BIOS",
+        "id": "gba",
+        "files": [
+          "gba_bios.bin",
+          "gba.bin",
+          "bios.rom",
+          "*.bin"
+        ],
+        "hint": "gba_bios.bin"
+      }
+    ]
+  },
+  {
+    "id": "armsx2",
+    "name": "ARMSX2",
+    "kind": "emulator",
+    "source": {
+      "repo": "ARMSX2/ARMSX2"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/ARMSX2/ARMSX2/HEAD/bin/resources/icons/AppIconLarge.png"
+    },
+    "added": "2026-12-04",
+    "description": "PlayStation 2 emulator for Android, based on PCSX2.",
+    "homepage": "https://github.com/ARMSX2/ARMSX2",
+    "systems": [
+      "ps2"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "-a11-armv8\\.2-sdk30\\.apk$",
+        "android": {
+          "package": "com.armsx2",
+          "activity": "com.armsx2.MainActivity"
+        }
+      }
+    ]
+  },
+  {
+    "id": "azahar",
+    "name": "Azahar",
+    "kind": "emulator",
+    "source": {
+      "repo": "azahar-emu/azahar"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/azahar-emu/azahar/HEAD/dist/azahar.png"
+    },
+    "added": "2026-12-03",
+    "saves_note": "3DS saves are folders per game inside its SD card folder.",
+    "aliases": [
+      "Citra",
+      "Lime3DS"
+    ],
+    "description": "Nintendo 3DS emulator.",
+    "homepage": "https://github.com/azahar-emu/azahar",
+    "systems": [
+      "3ds"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^azahar-windows-msvc-[\\d.]+\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "windowed": [
+            "--windowed"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^azahar\\.AppImage$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "windowed": [
+            "--windowed"
+          ]
+        }
+      },
+      {
+        "platform": "android",
+        "asset": "^azahar-android-vanilla-[\\d.]+\\.apk$",
+        "android": {
+          "package": "org.azahar_emu.azahar",
+          "activity": "org.citra.citra_emu.activities.EmulationActivity"
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^azahar-macos-universal-[\\d.]+\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "windowed": [
+            "--windowed"
+          ]
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "3ds",
+        "name": "the 3DS AES keys (aes_keys.txt)",
+        "files": [
+          "aes_keys.txt"
+        ],
+        "optional": true,
+        "place": {
+          "windows-x86_64": "{program_dir}/user/sysdata/aes_keys.txt",
+          "linux-x86_64": "{data_home}/azahar-emu/sysdata/aes_keys.txt"
+        }
+      }
+    ],
+    "setup": {
+      "portable": [
+        "user/"
+      ]
+    }
+  },
+  {
+    "id": "bizhawk",
+    "name": "BizHawk",
+    "kind": "emulator",
+    "source": {
+      "repo": "TASEmulators/BizHawk"
+    },
+    "added": "2026-12-04",
+    "description": "Multi-system emulator with tools for speedrunning and tool-assisted play.",
+    "homepage": "https://github.com/TASEmulators/BizHawk",
+    "systems": [
+      "nes",
+      "snes",
+      "n64",
+      "gb",
+      "gbc",
+      "gba",
+      "nds",
+      "genesis",
+      "sms",
+      "gamegear",
+      "psx",
+      "saturn",
+      "tg16",
+      "atari2600"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-win-x64\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-linux-x64\\.tar\\.gz$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{program_dir}/config.ini",
+        "linux-x86_64": "{program_dir}/config.ini"
+      },
+      "defaults": {
+        "LastWrittenFrom": "{app_version}"
+      },
+      "always": {
+        "PathEntries": {
+          "Paths[System=NES,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=SNES,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=N64,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=GB_GBC_SGB,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=GBA,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=NDS,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=GEN,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=SMS,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=GG,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=PSX,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=SAT,Type=Save RAM]": {
+            "Path": "{saves}"
+          },
+          "Paths[System=PCE_PCECD_SGX_SGXCD,Type=Save RAM]": {
+            "Path": "{saves}"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "cemu",
+    "name": "Cemu",
+    "kind": "emulator",
+    "source": {
+      "repo": "cemu-project/Cemu"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/cemu-project/Cemu/HEAD/src/resource/logo_icon.png"
+    },
+    "added": "2026-12-03",
+    "saves_note": "Wii U saves are folders per game and user inside its mlc folder.",
+    "description": "Wii U emulator.",
+    "homepage": "https://github.com/cemu-project/Cemu",
+    "systems": [
+      "wiiu"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^cemu-[\\d.]+-windows-x64\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ],
+          "windowed": [
+            "--fullscreen=false"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^Cemu-[\\d.]+-x86_64\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ],
+          "windowed": [
+            "--fullscreen=false"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^cemu-[\\d.]+-macos-12-x64\\.dmg$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ],
+          "windowed": [
+            "--fullscreen=false"
+          ]
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "wiiu",
+        "name": "the Wii U keys (keys.txt)",
+        "files": [
+          "keys.txt"
+        ],
+        "optional": true,
+        "place": {
+          "windows-x86_64": "{program_dir}/portable/keys.txt",
+          "linux-x86_64": "{data_home}/Cemu/keys.txt"
+        }
+      }
+    ],
+    "setup": {
+      "portable": [
+        "portable/"
+      ]
+    }
+  },
+  {
+    "id": "citra-mmj",
+    "name": "Citra MMJ",
+    "kind": "emulator",
+    "source": {
+      "repo": "weihuoya/citra"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/weihuoya/citra/HEAD/dist/icon.png"
+    },
+    "added": "2026-12-04",
+    "description": "Nintendo 3DS emulator for Android, a fast fork of Citra.",
+    "homepage": "https://github.com/weihuoya/citra",
+    "systems": [
+      "3ds"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "^Citra_MMJ_\\d+\\.apk$",
+        "android": {
+          "package": "org.citra.emu",
+          "activity": ".ui.EmulationActivity",
+          "data": "",
+          "extras": {
+            "GamePath": "{rom}"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "cxbx-reloaded",
+    "name": "Cxbx-Reloaded",
+    "kind": "emulator",
+    "source": {
+      "repo": "Cxbx-Reloaded/Cxbx-Reloaded"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Cxbx-Reloaded/Cxbx-Reloaded/HEAD/src/gui/resource/Icon-License-CC4.svg"
+    },
+    "added": "2026-12-04",
+    "saves_note": "Xbox saves live inside its emulated hard disk folder.",
+    "description": "Original Xbox emulator for Windows.",
+    "homepage": "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded",
+    "systems": [
+      "xbox"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^CxbxReloaded-Release\\.zip$"
+      }
+    ]
+  },
+  {
+    "id": "duckstation",
+    "name": "DuckStation",
+    "kind": "emulator",
+    "source": {
+      "repo": "stenzek/duckstation"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/stenzek/duckstation/HEAD/scripts/appimage/org.duckstation.DuckStation.png"
+    },
+    "added": "2026-12-03",
+    "description": "Fast, accurate PlayStation emulator.",
+    "homepage": "https://github.com/stenzek/duckstation",
+    "systems": [
+      "psx"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^duckstation-windows-x64-release\\.zip$",
+        "args": [
+          "-batch",
+          "--",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-fullscreen"
+          ],
+          "windowed": [
+            "-nofullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^DuckStation-x64\\.AppImage$",
+        "args": [
+          "-batch",
+          "--",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-fullscreen"
+          ],
+          "windowed": [
+            "-nofullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^duckstation-mac-release\\.zip$",
+        "args": [
+          "-batch",
+          "--",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-fullscreen"
+          ],
+          "windowed": [
+            "-nofullscreen"
+          ]
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "psx",
+        "name": "a PlayStation BIOS",
+        "files": [
+          "*.bin"
+        ],
+        "hint": "for example scph5501.bin for US games, scph5502.bin for European or scph5500.bin for Japanese"
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "portable": [
+        "portable.txt"
+      ],
+      "config": {
+        "windows-x86_64": "{program_dir}/settings.ini",
+        "linux-x86_64": "{config_home}/duckstation/settings.ini",
+        "macos": "{profile_home}/Library/Application Support/DuckStation/settings.ini"
+      },
+      "always": {
+        "BIOS": {
+          "SearchDirectory": "{bios}"
+        },
+        "MemoryCards": {
+          "Directory": "{saves}"
+        }
+      },
+      "defaults": {
+        "Main": {
+          "SetupWizardIncomplete": false,
+          "StartFullscreen": true,
+          "ConfirmPowerOff": false
+        },
+        "AutoUpdater": {
+          "CheckAtStartup": false
+        },
+        "MemoryCards": {
+          "Card1Type": "PerGameTitle"
+        },
+        "Hotkeys": {
+          "TogglePauseMenu": "SDL-0/Back & SDL-0/Start"
+        },
+        "Pad1": {
+          "Type": "AnalogController",
+          "Up": "SDL-0/DPadUp",
+          "Down": "SDL-0/DPadDown",
+          "Left": "SDL-0/DPadLeft",
+          "Right": "SDL-0/DPadRight",
+          "Cross": "SDL-0/A",
+          "Circle": "SDL-0/B",
+          "Square": "SDL-0/X",
+          "Triangle": "SDL-0/Y",
+          "Select": "SDL-0/Back",
+          "Start": "SDL-0/Start",
+          "L1": "SDL-0/LeftShoulder",
+          "R1": "SDL-0/RightShoulder",
+          "L2": "SDL-0/+LeftTrigger",
+          "R2": "SDL-0/+RightTrigger",
+          "L3": "SDL-0/LeftStick",
+          "R3": "SDL-0/RightStick",
+          "LLeft": "SDL-0/-LeftX",
+          "LRight": "SDL-0/+LeftX",
+          "LUp": "SDL-0/-LeftY",
+          "LDown": "SDL-0/+LeftY",
+          "RLeft": "SDL-0/-RightX",
+          "RRight": "SDL-0/+RightX",
+          "RUp": "SDL-0/-RightY",
+          "RDown": "SDL-0/+RightY",
+          "Analog": "SDL-0/Guide",
+          "SmallMotor": "SDL-0/SmallMotor",
+          "LargeMotor": "SDL-0/LargeMotor"
+        }
+      },
+      "achievements": {
+        "values": {
+          "Cheevos": {
+            "Enabled": true,
+            "Username": "{ra.user}",
+            "Token": "{ra.token_duckstation}",
+            "LoginTimestamp": "{ra.login_time}"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "eden",
+    "name": "Eden",
+    "kind": "emulator",
+    "source": {
+      "repo": "eden-emu/eden",
+      "forge": "git.eden-emu.dev"
+    },
+    "added": "2026-12-05",
+    "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+    "aliases": [
+      "yuzu"
+    ],
+    "description": "Nintendo Switch emulator.",
+    "homepage": "https://eden-emu.dev",
+    "systems": [
+      "switch"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^Eden-Windows-v[\\d.]+-amd64-clang-pgo\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^Eden-Linux-v[\\d.]+-amd64-clang-pgo\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-aarch64",
+        "asset": "^Eden-Linux-v[\\d.]+-aarch64-clang-pgo\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^Eden-macOS-v[\\d.]+\\.dmg$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "android",
+        "asset": "^Eden-Android-v[\\d.]+-standard\\.apk$",
+        "android": {
+          "package": "dev.eden.eden_emulator",
+          "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+          "action": "android.nfc.action.TECH_DISCOVERED"
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "switch",
+        "name": "the Switch keys (prod.keys)",
+        "files": [
+          "prod.keys"
+        ],
+        "optional": true,
+        "hint": "prod.keys, dumped from your own Switch",
+        "place": {
+          "windows-x86_64": "{program_dir}/user/keys/",
+          "linux-x86_64": "{data_home}/eden/keys/",
+          "linux-aarch64": "{data_home}/eden/keys/"
+        }
+      },
+      {
+        "system": "switch",
+        "name": "the Switch title keys (title.keys)",
+        "files": [
+          "title.keys"
+        ],
+        "optional": true,
+        "place": {
+          "windows-x86_64": "{program_dir}/user/keys/",
+          "linux-x86_64": "{data_home}/eden/keys/",
+          "linux-aarch64": "{data_home}/eden/keys/"
+        }
+      }
+    ],
+    "setup": {
+      "portable": [
+        "user/"
+      ]
+    }
+  },
+  {
+    "id": "eglantine",
+    "name": "Eglantine",
+    "kind": "emulator",
+    "source": {
+      "repo": "Eglantine-Community/Eglantine"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Eglantine-Community/Eglantine/HEAD/dist/Eglantine.png"
+    },
+    "added": "2026-12-05",
+    "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+    "description": "Nintendo Switch 2 emulator, forked from Eden. Experimental.",
+    "homepage": "https://github.com/Eglantine-Community/Eglantine",
+    "systems": [
+      "switch-2"
+    ],
+    "tier": "D",
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^eglantine-windows-x86_64-pgo\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^eglantine-linux-x86_64-pgo\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-aarch64",
+        "asset": "^eglantine-linux-aarch64\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^eglantine-macos-arm64\\.dmg$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "switch-2",
+        "name": "the Switch keys (prod.keys)",
+        "files": [
+          "prod.keys"
+        ],
+        "optional": true,
+        "hint": "prod.keys, dumped from your own console",
+        "place": {
+          "windows-x86_64": "{program_dir}/user/keys/",
+          "linux-x86_64": "{data_home}/eglantine/keys/",
+          "linux-aarch64": "{data_home}/eglantine/keys/"
+        }
+      }
+    ],
+    "setup": {
+      "portable": [
+        "user/"
+      ]
+    }
+  },
+  {
+    "id": "flycast",
+    "name": "Flycast",
+    "kind": "emulator",
+    "source": {
+      "repo": "flyinghead/flycast"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/flyinghead/flycast/HEAD/shell/linux/flycast.png"
+    },
+    "added": "2026-12-03",
+    "saves_note": "on macOS Romora does not point it at the save folder yet.",
+    "description": "Sega Dreamcast, Naomi and Atomiswave emulator.",
+    "homepage": "https://github.com/flyinghead/flycast",
+    "systems": [
+      "dc"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^flycast-win64-[\\d.]+\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^flycast-x86_64-[\\d.]+\\.AppImage$"
+      },
+      {
+        "platform": "android",
+        "asset": "^flycast-[\\d.]+\\.apk$",
+        "android": {
+          "package": "com.flycast.emulator",
+          "activity": "com.flycast.emulator.MainActivity"
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^flycast-macOS-[\\d.]+\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "config": {
+        "windows-x86_64": "{program_dir}/emu.cfg",
+        "linux-x86_64": "{config_home}/flycast/emu.cfg"
+      },
+      "always": {
+        "config": {
+          "Dreamcast.VMUPath": "{saves}",
+          "Dreamcast.SavePath": "{saves}"
+        }
+      }
+    },
+    "bios": [
+      {
+        "system": "dc",
+        "name": "the Dreamcast boot ROM",
+        "files": [
+          "dc_boot.bin"
+        ],
+        "optional": true,
+        "place": {
+          "windows-x86_64": "{program_dir}/data/",
+          "linux-x86_64": "{data_home}/flycast/"
+        }
+      },
+      {
+        "system": "dc",
+        "name": "the Dreamcast flash ROM",
+        "files": [
+          "dc_flash.bin"
+        ],
+        "optional": true,
+        "place": {
+          "windows-x86_64": "{program_dir}/data/",
+          "linux-x86_64": "{data_home}/flycast/"
+        }
+      }
+    ]
+  },
+  {
+    "id": "gopher64",
+    "name": "Gopher64",
+    "kind": "emulator",
+    "source": {
+      "repo": "gopher64/gopher64"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/gopher64/gopher64/HEAD/data/icon/gopher64.png"
+    },
+    "added": "2026-12-04",
+    "saves_note": "on macOS Romora does not move its saves yet.",
+    "description": "Nintendo 64 emulator focused on accuracy, with netplay.",
+    "homepage": "https://github.com/gopher64/gopher64",
+    "systems": [
+      "n64"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^gopher64-windows-x86_64\\.exe$"
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^gopher64-macos-aarch64\\.zip$"
+      }
+    ],
+    "setup": {
+      "portable": [
+        "portable.txt"
+      ]
+    },
+    "saves": [
+      {
+        "platform": "windows-x86_64",
+        "path": "{program_dir}/portable_data/data/saves",
+        "matching": "changed"
+      }
+    ]
+  },
+  {
+    "id": "lichii",
+    "name": "Lichii",
+    "kind": "emulator",
+    "source": {
+      "repo": "zortos293/Lichii"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/zortos293/Lichii/HEAD/dist/branding/lichii_icon.png"
+    },
+    "added": "2026-12-05",
+    "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+    "description": "Nintendo Switch 2 and Switch emulator, forked from Eglantine. Experimental.",
+    "homepage": "https://github.com/zortos293/Lichii",
+    "systems": [
+      "switch-2",
+      "switch"
+    ],
+    "tier": "D",
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^lichii-windows-x86_64-pgo\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^lichii-linux-x86_64-pgo\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-aarch64",
+        "asset": "^lichii-linux-aarch64\\.AppImage$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^lichii-macos-arm64\\.dmg$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "switch-2",
+        "name": "the Switch keys (prod.keys)",
+        "files": [
+          "prod.keys"
+        ],
+        "optional": true,
+        "hint": "prod.keys, dumped from your own console",
+        "place": {
+          "windows-x86_64": "{program_dir}/user/keys/",
+          "linux-x86_64": "{data_home}/lichii/keys/",
+          "linux-aarch64": "{data_home}/lichii/keys/"
+        }
+      },
+      {
+        "system": "switch",
+        "name": "the Switch keys (prod.keys)",
+        "files": [
+          "prod.keys"
+        ],
+        "optional": true,
+        "hint": "prod.keys, dumped from your own console",
+        "place": {
+          "windows-x86_64": "{program_dir}/user/keys/",
+          "linux-x86_64": "{data_home}/lichii/keys/",
+          "linux-aarch64": "{data_home}/lichii/keys/"
+        }
+      }
+    ],
+    "setup": {
+      "portable": [
+        "user/"
+      ]
+    }
+  },
+  {
+    "id": "mame4droid",
+    "name": "MAME4droid",
+    "kind": "emulator",
+    "source": {
+      "repo": "seleuco/MAME4droid-current"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/seleuco/MAME4droid-current/HEAD/android-MAME4droid/app/src/main/res/drawable/icon.png"
+    },
+    "added": "2026-12-04",
+    "description": "Arcade emulator for Android, based on current MAME.",
+    "homepage": "https://github.com/seleuco/MAME4droid-current",
+    "systems": [
+      "arcade"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "^MAME4droid\\..*-release\\.apk$",
+        "android": {
+          "package": "com.seleuco.mame4d2024",
+          "activity": "com.seleuco.mame4droid.MAME4droid"
+        }
+      }
+    ]
+  },
+  {
+    "id": "melonds-android",
+    "name": "melonDS Android",
+    "kind": "emulator",
+    "source": {
+      "repo": "rafaelvcaetano/melonDS-android"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/rafaelvcaetano/melonDS-android/HEAD/app/src/main/ic_launcher-web.png"
+    },
+    "added": "2026-12-04",
+    "description": "Nintendo DS emulator for Android, based on melonDS.",
+    "homepage": "https://github.com/rafaelvcaetano/melonDS-android",
+    "systems": [
+      "nds"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "^app-gitHub-prod-release\\.apk$",
+        "android": {
+          "package": "me.magnum.melonds",
+          "activity": ".ui.emulator.EmulatorActivity",
+          "action": "me.magnum.melonds.LAUNCH_ROM",
+          "data": "",
+          "extras": {
+            "uri": "{rom_uri}"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "melonds",
+    "name": "melonDS",
+    "kind": "emulator",
+    "source": {
+      "repo": "melonDS-emu/melonDS"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/melonDS-emu/melonDS/HEAD/res/icon/melon_192x192.png"
+    },
+    "added": "2026-12-03",
+    "description": "Nintendo DS emulator.",
+    "homepage": "https://github.com/melonDS-emu/melonDS",
+    "systems": [
+      "nds"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^melonDS-[\\d.]+-windows-x86_64\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^melonDS-[\\d.]+-appimage-x86_64\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^melonDS-[\\d.]+-macOS-universal\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      }
+    ],
+    "saves": [
+      {
+        "platform": "*",
+        "path": "{rom_dir}"
+      }
+    ]
+  },
+  {
+    "id": "mesen2",
+    "name": "Mesen",
+    "kind": "emulator",
+    "source": {
+      "repo": "SourMesen/Mesen2"
+    },
+    "added": "2026-12-04",
+    "saves_note": "on macOS Romora does not point it at the save folder yet.",
+    "description": "Accurate multi-system emulator for NES, SNES, Game Boy, Game Boy Advance, PC Engine, Master System, Game Gear and WonderSwan.",
+    "homepage": "https://github.com/SourMesen/Mesen2",
+    "systems": [
+      "nes",
+      "famicom",
+      "snes",
+      "gb",
+      "gbc",
+      "gba",
+      "tg16",
+      "sms",
+      "gamegear",
+      "wonderswan",
+      "wonderswan-color"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^Mesen_[\\d.]+_Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^Mesen_[\\d.]+_Linux_x64\\.zip$"
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "_macOS_ARM64_AppleSilicon\\.zip$"
+      },
+      {
+        "platform": "macos-x86_64",
+        "asset": "_macOS_x64_Intel\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{program_dir}/settings.json",
+        "linux-x86_64": "{program_dir}/settings.json"
+      },
+      "defaults": {
+        "ConfigUpgrade": 1
+      },
+      "always": {
+        "Preferences": {
+          "OverrideSaveDataFolder": true,
+          "SaveDataFolder": "{saves}"
+        }
+      }
+    }
+  },
+  {
+    "id": "mgba",
+    "name": "mGBA",
+    "kind": "emulator",
+    "source": {
+      "repo": "mgba-emu/mgba"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/mgba-emu/mgba/HEAD/res/mgba-256.png"
+    },
+    "added": "2026-12-03",
+    "description": "Game Boy Advance, Game Boy and Game Boy Color emulator.",
+    "homepage": "https://github.com/mgba-emu/mgba",
+    "systems": [
+      "gba",
+      "gb",
+      "gbc"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^mGBA-[\\d.]+-win64\\.7z$",
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^mGBA-[\\d.]+-appimage-x64\\.appimage$",
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^mGBA-[\\d.]+-macos\\.dmg$",
+        "window": {
+          "fullscreen": [
+            "-f"
+          ]
+        }
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "portable": [
+        "portable.ini"
+      ],
+      "config": {
+        "windows-x86_64": "{program_dir}/config.ini",
+        "linux-x86_64": "{config_home}/mgba/config.ini",
+        "macos": "{profile_home}/.config/mgba/config.ini"
+      },
+      "always": {
+        "ports.qt": {
+          "savegamePath": "{saves}"
+        }
+      },
+      "window": {
+        "windowed": {
+          "ports.qt": {
+            "fullscreen": 0
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "pcsx2",
+    "name": "PCSX2",
+    "kind": "emulator",
+    "source": {
+      "repo": "PCSX2/pcsx2"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/PCSX2/pcsx2/HEAD/bin/resources/icons/AppIconLarge.png"
+    },
+    "added": "2026-12-03",
+    "description": "PlayStation 2 emulator.",
+    "homepage": "https://github.com/PCSX2/pcsx2",
+    "systems": [
+      "ps2"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^pcsx2-v[\\d.]+-windows-x64-Qt\\.7z$",
+        "args": [
+          "-batch",
+          "--",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-fullscreen"
+          ],
+          "windowed": [
+            "-nofullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^pcsx2-v[\\d.]+-linux-appimage-x64-Qt\\.AppImage$",
+        "args": [
+          "-batch",
+          "--",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-fullscreen"
+          ],
+          "windowed": [
+            "-nofullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^pcsx2-v[\\d.]+-macos-Qt\\.tar\\.xz$",
+        "args": [
+          "-batch",
+          "--",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "-fullscreen"
+          ],
+          "windowed": [
+            "-nofullscreen"
+          ]
+        }
+      }
+    ],
+    "bios": [
+      {
+        "system": "ps2",
+        "name": "a PlayStation 2 BIOS",
+        "files": [
+          "*.bin",
+          "*.rom0"
+        ],
+        "hint": "for example SCPH-70012.bin, dumped from your own console"
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "portable": [
+        "portable.txt"
+      ],
+      "config": {
+        "windows-x86_64": "{program_dir}/inis/PCSX2.ini",
+        "linux-x86_64": "{config_home}/PCSX2/inis/PCSX2.ini",
+        "macos": "{profile_home}/Library/Application Support/PCSX2/inis/PCSX2.ini"
+      },
+      "always": {
+        "Folders": {
+          "Bios": "{bios}",
+          "MemoryCards": "{saves}"
+        },
+        "UI": {
+          "SettingsVersion": 1
+        }
+      },
+      "defaults": {
+        "UI": {
+          "SetupWizardIncomplete": false,
+          "StartFullscreen": true,
+          "ConfirmShutdown": false
+        },
+        "MemoryCards": {
+          "Slot1_Enable": true,
+          "Slot1_Filename": "Mcd001.ps2"
+        },
+        "Hotkeys": {
+          "OpenPauseMenu": "SDL-0/Back & SDL-0/Start"
+        },
+        "Pad1": {
+          "Type": "DualShock2",
+          "Up": "SDL-0/DPadUp",
+          "Down": "SDL-0/DPadDown",
+          "Left": "SDL-0/DPadLeft",
+          "Right": "SDL-0/DPadRight",
+          "Cross": "SDL-0/A",
+          "Circle": "SDL-0/B",
+          "Square": "SDL-0/X",
+          "Triangle": "SDL-0/Y",
+          "Select": "SDL-0/Back",
+          "Start": "SDL-0/Start",
+          "L1": "SDL-0/LeftShoulder",
+          "R1": "SDL-0/RightShoulder",
+          "L2": "SDL-0/+LeftTrigger",
+          "R2": "SDL-0/+RightTrigger",
+          "L3": "SDL-0/LeftStick",
+          "R3": "SDL-0/RightStick",
+          "LLeft": "SDL-0/-LeftX",
+          "LRight": "SDL-0/+LeftX",
+          "LUp": "SDL-0/-LeftY",
+          "LDown": "SDL-0/+LeftY",
+          "RLeft": "SDL-0/-RightX",
+          "RRight": "SDL-0/+RightX",
+          "RUp": "SDL-0/-RightY",
+          "RDown": "SDL-0/+RightY",
+          "Analog": "SDL-0/Guide",
+          "SmallMotor": "SDL-0/SmallMotor",
+          "LargeMotor": "SDL-0/LargeMotor"
+        }
+      },
+      "achievements": {
+        "values": {
+          "Achievements": {
+            "Enabled": true,
+            "Username": "{ra.user}",
+            "Token": "{ra.token}",
+            "LoginTimestamp": "{ra.login_time}"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "ppsspp",
+    "name": "PPSSPP",
+    "kind": "emulator",
+    "source": {
+      "repo": "hrydgard/ppsspp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/hrydgard/ppsspp/HEAD/icons/icon-512.svg"
+    },
+    "added": "2026-12-03",
+    "saves_note": "it keeps each game's saves as folders inside its memory stick folder.",
+    "description": "PlayStation Portable emulator.",
+    "homepage": "https://github.com/hrydgard/ppsspp",
+    "systems": [
+      "psp"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^PPSSPP-v[\\d.]+-Windows-x64\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "windowed": [
+            "--windowed"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^PPSSPP-v[\\d.]+-anylinux-x86_64\\.AppImage$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "windowed": [
+            "--windowed"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^PPSSPPSDL-macOS-v[\\d.]+\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ],
+          "windowed": [
+            "--windowed"
+          ]
+        }
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "config": {
+        "windows-x86_64": "{program_dir}/memstick/PSP/SYSTEM/ppsspp.ini"
+      },
+      "defaults": {
+        "General": {
+          "FirstRun": false,
+          "CheckForNewVersion": false
+        },
+        "Graphics": {
+          "FullScreen": true
+        }
+      },
+      "achievements": {
+        "token_file": "{config_dir}/ppsspp_retroachievements.dat",
+        "values": {
+          "Achievements": {
+            "AchievementsEnable": true,
+            "AchievementsUserName": "{ra.user}"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "retroarch",
+    "name": "RetroArch",
+    "kind": "emulator",
+    "source": {
+      "repo": "libretro/RetroArch"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/libretro/RetroArch/HEAD/media/com.libretro.RetroArch.svg"
+    },
+    "added": "2026-12-06",
+    "description": "One app for many consoles, each through its own core. On Android, Romora syncs its saves.",
+    "homepage": "https://www.retroarch.com",
+    "systems": [
+      "gb",
+      "gbc",
+      "gba",
+      "nes",
+      "famicom",
+      "snes",
+      "n64",
+      "genesis",
+      "sms",
+      "gamegear",
+      "psx",
+      "pce",
+      "tg16",
+      "atari2600",
+      "ngp",
+      "wonderswan",
+      "wonderswan-color",
+      "ws",
+      "arcade"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "url": "https://buildbot.libretro.com/stable/{version}/android/RetroArch_aarch64.apk",
+        "android": {
+          "package": "com.retroarch.aarch64",
+          "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
+          "action": "android.intent.action.MAIN",
+          "data": "",
+          "rom_path": true,
+          "extras": {
+            "ROM": "{rom}",
+            "LIBRETRO": "/data/data/{package}/cores/{core}_libretro_android.so",
+            "CONFIGFILE": "{shared}/retroarch/retroarch.cfg"
+          },
+          "cores": {
+            "gb": "gambatte",
+            "gbc": "gambatte",
+            "gba": "mgba",
+            "nes": "fceumm",
+            "famicom": "fceumm",
+            "snes": "snes9x",
+            "n64": "mupen64plus_next_gles3",
+            "genesis": "genesis_plus_gx",
+            "sms": "genesis_plus_gx",
+            "gamegear": "genesis_plus_gx",
+            "psx": "pcsx_rearmed",
+            "pce": "mednafen_pce_fast",
+            "tg16": "mednafen_pce_fast",
+            "atari2600": "stella",
+            "ngp": "mednafen_ngp",
+            "wonderswan": "mednafen_wswan",
+            "wonderswan-color": "mednafen_wswan",
+            "ws": "mednafen_wswan",
+            "arcade": "fbneo"
+          },
+          "config": {
+            "file": "{shared}/retroarch/retroarch.cfg",
+            "values": {
+              "savefile_directory": "{shared}/retroarch/saves",
+              "savefiles_in_content_dir": "false",
+              "sort_savefiles_enable": "false",
+              "sort_savefiles_by_content_enable": "false"
+            }
+          }
+        }
+      }
+    ],
+    "saves": [
+      {
+        "platform": "android",
+        "path": "{shared}/retroarch/saves"
+      }
+    ]
+  },
+  {
+    "id": "rmg",
+    "name": "Rosalie's Mupen GUI",
+    "kind": "emulator",
+    "source": {
+      "repo": "Rosalie241/RMG"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Rosalie241/RMG/HEAD/Artwork/RMG.svg"
+    },
+    "added": "2026-12-04",
+    "saves_note": "on Linux Romora does not point it at the save folder yet.",
+    "description": "Nintendo 64 emulator built on mupen64plus, with a simple interface.",
+    "homepage": "https://github.com/Rosalie241/RMG",
+    "systems": [
+      "n64"
+    ],
+    "aliases": [
+      "RMG"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^RMG-Portable-Windows64-v[\\d.]+\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^RMG-Portable-Linux64-v[\\d.]+\\.AppImage$"
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "config": {
+        "windows-x86_64": "{program_dir}/Config/mupen64plus.cfg"
+      },
+      "always": {
+        "Core": {
+          "SaveSRAMPath": "\"{saves}\""
+        }
+      }
+    }
+  },
+  {
+    "id": "rpcs3",
+    "name": "RPCS3",
+    "kind": "emulator",
+    "source": {
+      "repo": "RPCS3/rpcs3-binaries-win"
+    },
+    "added": "2026-12-03",
+    "saves_note": "PS3 saves are folders per game inside its dev_hdd0 folder.",
+    "description": "PlayStation 3 emulator.",
+    "homepage": "https://github.com/RPCS3/rpcs3-binaries-win",
+    "systems": [
+      "ps3"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "_win64_msvc\\.7z$",
+        "args": [
+          "--no-gui",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "_linux64\\.AppImage$",
+        "args": [
+          "--no-gui",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        },
+        "repo": "RPCS3/rpcs3-binaries-linux"
+      }
+    ]
+  },
+  {
+    "id": "sameboy",
+    "name": "SameBoy",
+    "kind": "emulator",
+    "source": {
+      "repo": "LIJI32/SameBoy"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/LIJI32/SameBoy/HEAD/iOS/AppIcon76x76@2x.png"
+    },
+    "added": "2026-12-04",
+    "description": "Accurate Game Boy and Game Boy Color emulator.",
+    "homepage": "https://github.com/LIJI32/SameBoy",
+    "systems": [
+      "gb",
+      "gbc"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^sameboy_winsdl_v[\\d.]+\\.zip$"
+      }
+    ],
+    "saves": [
+      {
+        "platform": "*",
+        "path": "{rom_dir}"
+      }
+    ]
+  },
+  {
+    "id": "shadps4",
+    "name": "shadPS4",
+    "kind": "emulator",
+    "source": {
+      "repo": "shadps4-emu/shadPS4"
+    },
+    "added": "2026-12-03",
+    "saves_note": "PS4 saves are folders per game inside its user folder.",
+    "description": "PlayStation 4 emulator.",
+    "homepage": "https://github.com/shadps4-emu/shadPS4",
+    "systems": [
+      "ps4"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^shadps4-win64-sdl-[\\d.]+\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen",
+            "true"
+          ],
+          "windowed": [
+            "--fullscreen",
+            "false"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^shadps4-linux-sdl-[\\d.]+\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen",
+            "true"
+          ],
+          "windowed": [
+            "--fullscreen",
+            "false"
+          ]
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "^shadps4-macos-sdl-[\\d.]+\\.zip$",
+        "args": [
+          "-g",
+          "{rom}"
+        ],
+        "window": {
+          "fullscreen": [
+            "--fullscreen",
+            "true"
+          ],
+          "windowed": [
+            "--fullscreen",
+            "false"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "skyemu",
+    "name": "SkyEmu",
+    "kind": "emulator",
+    "source": {
+      "repo": "skylersaleh/SkyEmu"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/skylersaleh/SkyEmu/HEAD/src/resources/icons/icon.png"
+    },
+    "added": "2026-12-04",
+    "description": "Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS emulator.",
+    "homepage": "https://github.com/skylersaleh/SkyEmu",
+    "systems": [
+      "gb",
+      "gbc",
+      "gba",
+      "nds"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.exe$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux\\.zip$"
+      },
+      {
+        "platform": "android",
+        "asset": "-Android\\.apk$",
+        "android": {
+          "package": "com.sky.SkyEmu",
+          "activity": ".EnhancedNativeActivity"
+        }
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.dmg$"
+      }
+    ],
+    "saves": [
+      {
+        "platform": "*",
+        "path": "{rom_dir}"
+      }
+    ]
+  },
+  {
+    "id": "snes9x",
+    "name": "Snes9x",
+    "kind": "emulator",
+    "source": {
+      "repo": "snes9xgit/snes9x"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/snes9xgit/snes9x/HEAD/gtk/data/snes9x.svg"
+    },
+    "added": "2026-12-03",
+    "saves_note": "on macOS Romora does not point it at the save folder yet.",
+    "description": "Super Nintendo emulator.",
+    "homepage": "https://github.com/snes9xgit/snes9x",
+    "systems": [
+      "snes"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^snes9x-[\\d.]+-win32-x64\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^Snes9x-[\\d.]+-x86_64\\.AppImage$"
+      },
+      {
+        "platform": "macos",
+        "asset": "^Snes9x-[\\d.]+-Mac\\.zip$"
+      }
+    ],
+    "saves": [
+      {
+        "platform": "windows-x86_64",
+        "path": "{install}/Saves"
+      }
+    ],
+    "setup": {
+      "format": "ini",
+      "config": {
+        "linux-x86_64": "{config_home}/snes9x/snes9x.conf"
+      },
+      "always": {
+        "Files": {
+          "SRAMDirectory": "{saves}"
+        }
+      }
+    }
+  },
+  {
+    "id": "stella",
+    "name": "Stella",
+    "kind": "emulator",
+    "source": {
+      "repo": "stella-emu/stella"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/stella-emu/stella/HEAD/src/common/stella.png"
+    },
+    "added": "2026-12-04",
+    "no_saves": true,
+    "description": "Atari 2600 emulator.",
+    "homepage": "https://github.com/stella-emu/stella",
+    "systems": [
+      "atari2600"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-windows\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macos\\.dmg$"
+      }
+    ]
+  },
+  {
+    "id": "supermodel",
+    "name": "Supermodel",
+    "kind": "emulator",
+    "source": {
+      "repo": "trzy/Supermodel"
+    },
+    "added": "2026-12-04",
+    "saves_note": "on Linux and macOS Romora does not move its saves yet.",
+    "description": "Sega Model 3 arcade emulator.",
+    "homepage": "https://github.com/trzy/Supermodel",
+    "systems": [
+      "arcade"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-linux\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macos\\.tar\\.gz$"
+      }
+    ],
+    "saves": [
+      {
+        "platform": "windows-x86_64",
+        "path": "{program_dir}/NVRAM"
+      }
+    ]
+  },
+  {
+    "id": "vita3k",
+    "name": "Vita3K",
+    "kind": "emulator",
+    "source": {
+      "repo": "Vita3K/Vita3K"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/HEAD/vita3k/org.vita3k.vita3k.svg"
+    },
+    "added": "2026-12-03",
+    "saves_note": "PS Vita saves are folders per game inside its ux0 folder.",
+    "description": "PlayStation Vita emulator.",
+    "homepage": "https://github.com/Vita3K/Vita3K",
+    "systems": [
+      "psvita"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^windows-latest\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^Vita3K-x86_64\\.AppImage$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^macos-arm64-latest\\.dmg$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      },
+      {
+        "platform": "macos-x86_64",
+        "asset": "^macos-latest\\.dmg$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "xemu",
+    "name": "xemu",
+    "kind": "emulator",
+    "source": {
+      "repo": "xemu-project/xemu"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/xemu-project/xemu/HEAD/ui/icons/xemu.svg"
+    },
+    "added": "2026-12-03",
+    "saves_note": "Xbox saves live inside the hard disk image.",
+    "description": "Original Xbox emulator.",
+    "homepage": "https://github.com/xemu-project/xemu",
+    "systems": [
+      "xbox"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^xemu-[\\d.]+-windows-x86_64\\.zip$",
+        "args": [
+          "-dvd_path",
+          "{rom}"
+        ]
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^xemu-[\\d.]+-x86_64\\.AppImage$",
+        "args": [
+          "-dvd_path",
+          "{rom}"
+        ]
+      },
+      {
+        "platform": "macos",
+        "asset": "^xemu-[\\d.]+-macos-universal\\.zip$",
+        "args": [
+          "-dvd_path",
+          "{rom}"
+        ]
+      }
+    ],
+    "bios": [
+      {
+        "system": "xbox",
+        "id": "mcpx",
+        "name": "the MCPX boot ROM",
+        "files": [
+          "mcpx_1.0.bin",
+          "mcpx*.bin"
+        ]
+      },
+      {
+        "system": "xbox",
+        "id": "flash",
+        "name": "an Xbox flash ROM",
+        "files": [
+          "complex_4627*.bin",
+          "*4627*.bin",
+          "*flash*.bin"
+        ]
+      },
+      {
+        "system": "xbox",
+        "id": "hdd",
+        "name": "an Xbox hard disk image",
+        "files": [
+          "*.qcow2"
+        ],
+        "hint": "xbox_hdd.qcow2, the ready-made image linked from xemu's site works"
+      }
+    ],
+    "setup": {
+      "format": "toml",
+      "config": {
+        "windows-x86_64": "{program_dir}/xemu.toml",
+        "linux-x86_64": "{data_home}/xemu/xemu/xemu.toml"
+      },
+      "always": {
+        "sys": {
+          "files": {
+            "bootrom_path": "{bios.mcpx}",
+            "flashrom_path": "{bios.flash}",
+            "hdd_path": "{bios.hdd}",
+            "eeprom_path": "{bios}/eeprom.bin"
+          }
+        }
+      },
+      "defaults": {
+        "general": {
+          "show_welcome": false,
+          "updates": {
+            "check": false
+          }
+        }
+      },
+      "window": {
+        "fullscreen": {
+          "display": {
+            "window": {
+              "fullscreen_on_startup": true,
+              "fullscreen_exclusive": true
+            }
+          }
+        },
+        "borderless": {
+          "display": {
+            "window": {
+              "fullscreen_on_startup": true,
+              "fullscreen_exclusive": false
+            }
+          }
+        },
+        "windowed": {
+          "display": {
+            "window": {
+              "fullscreen_on_startup": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "xenia-canary",
+    "name": "Xenia Canary",
+    "kind": "emulator",
+    "source": {
+      "repo": "xenia-canary/xenia-canary-releases"
+    },
+    "added": "2026-12-03",
+    "saves_note": "Xbox 360 saves are folders per game inside its content folder.",
+    "aliases": [
+      "Xenia"
+    ],
+    "description": "Xbox 360 emulator.",
+    "homepage": "https://github.com/xenia-canary/xenia-canary-releases",
+    "systems": [
+      "xbox360"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^xenia_canary_windows_?\\.zip$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen=true"
+          ],
+          "windowed": [
+            "--fullscreen=false"
+          ]
+        }
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^xenia_canary_linux\\.tar_?\\.xz$",
+        "window": {
+          "fullscreen": [
+            "--fullscreen=true"
+          ],
+          "windowed": [
+            "--fullscreen=false"
+          ]
+        },
+        "executable": "build/bin/Linux/Release/xenia_canary"
+      }
+    ]
+  },
+  {
+    "id": "ymir",
+    "name": "Ymir",
+    "kind": "emulator",
+    "source": {
+      "repo": "StrikerX3/Ymir"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/StrikerX3/Ymir/HEAD/apps/ymir-sdl3/res/ymir.png"
+    },
+    "added": "2026-12-04",
+    "saves_note": "Saturn saves share one backup memory file for every game.",
+    "description": "Sega Saturn emulator.",
+    "homepage": "https://github.com/StrikerX3/Ymir",
+    "systems": [
+      "saturn"
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^ymir-windows-x86_64-SSE2-v[\\d.]+\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^ymir-linux-x86_64-SSE2-v[\\d.]+\\.tar\\.xz$"
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^ymir-macos-arm64-v[\\d.]+\\.zip$"
+      },
+      {
+        "platform": "macos-x86_64",
+        "asset": "^ymir-macos-x64-v[\\d.]+\\.zip$"
+      }
+    ]
+  },
+  {
+    "id": "sonic3air",
+    "name": "Sonic 3 A.I.R.",
+    "kind": "port",
+    "source": {
+      "repo": "Eukaryot/sonic3air"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Eukaryot/sonic3air/HEAD/Oxygen/sonic3air/___internal/icon/app-no-border.png"
+    },
+    "added": "2026-12-04",
+    "method": "decomp",
+    "description": "Widescreen remaster of Sonic 3 & Knuckles, running on its own engine with the original game's data.",
+    "homepage": "https://github.com/Eukaryot/sonic3air",
+    "requires": "Your own Sonic 3 & Knuckles ROM (Genesis) or the Steam version",
+    "aliases": [
+      "Sonic 3 AIR"
+    ],
+    "games": [
+      {
+        "platform": "genesis",
+        "title": "Sonic & Knuckles + Sonic the Hedgehog 3"
+      },
+      {
+        "platform": "genesis",
+        "title": "Sonic 3 & Knuckles"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^sonic3air_game_64bit\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^sonic3air_game\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos",
+        "asset": "_mac_\\d+\\.dmg$"
+      }
+    ]
+  },
+  {
+    "id": "2ship2harkinian",
+    "name": "2 Ship 2 Harkinian",
+    "kind": "port",
+    "source": {
+      "repo": "2ship2harkinian/2ship2harkinian"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/2ship2harkinian/2ship2harkinian/HEAD/mm/linux/2s2hIcon.png"
+    },
+    "added": "2026-12-03",
+    "method": "decomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "aliases": [
+      "2S2H"
+    ],
+    "description": "Native PC port of Majora's Mask, built from the decompilation.",
+    "tier": "S",
+    "homepage": "https://github.com/2ship2harkinian/2ship2harkinian",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "The Legend of Zelda: Majora's Mask"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Win64\\.zip$",
+        "rom_beside_executable": true
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-Mac\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "only_existing": true,
+      "config": {
+        "windows-x86_64": "{program_dir}/2ship2harkinian.json"
+      },
+      "window": {
+        "fullscreen": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSettings": {
+              "SdlWindowedFullscreen": 0
+            }
+          }
+        },
+        "borderless": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSettings": {
+              "SdlWindowedFullscreen": 1
+            }
+          }
+        },
+        "windowed": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "banjorecomp",
+    "name": "Banjo: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "BanjoRecomp/BanjoRecomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/BanjoRecomp/BanjoRecomp/HEAD/icons/app.png"
+    },
+    "added": "2026-12-03",
+    "method": "recomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "description": "Banjo-Kazooie as a native PC game, built by static recompilation.",
+    "tier": "S",
+    "homepage": "https://github.com/BanjoRecomp/BanjoRecomp",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Banjo-Kazooie"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/BanjoRecompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/BanjoRecompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "blastcorps-recomp",
+    "name": "Blast Corps: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "SlaveOfIDO/blastcorps-recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/SlaveOfIDO/blastcorps-recomp/HEAD/icons/512.png"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "BlastCorps for PC (Windows/Linux/MacOS)",
+    "homepage": "https://github.com/SlaveOfIDO/blastcorps-recomp",
+    "license": "GPL-3.0",
+    "requires": "Your own copy of Blast Corps (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Blast Corps"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows-RelWithDebInfo\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS-Release\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/BlastCorpsRecompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "cbfd-recompiled",
+    "name": "Conker's Bad Fur Day: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "sciaschi/CBFD-Recompiled"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "Conker's Bad Fur Day Recompiled",
+    "tier": "B",
+    "homepage": "https://github.com/sciaschi/CBFD-Recompiled",
+    "license": "MIT",
+    "requires": "Your own copy of Conker's Bad Fur Day (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Conker's Bad Fur Day"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/ConkerRecompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/ConkerRecompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "donkey-kong-64-recompiled",
+    "name": "Donkey Kong 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "Rainchus/Donkey-Kong-64-Recompiled"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Rainchus/Donkey-Kong-64-Recompiled/HEAD/icons/app.png"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "Native port of Rare's collect-a-thon, built with N64Recomp. 0 in August 2026, and ships builds that include an official Linux ARM64 one.",
+    "tier": "A",
+    "homepage": "https://github.com/Rainchus/Donkey-Kong-64-Recompiled",
+    "license": "GPL-3.0",
+    "requires": "Your own copy of Donkey Kong 64 (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Donkey Kong 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows-Release-[\\d-]+\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64-Release-[\\d-]+\\.zip$"
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "-macOS-ARM64-Release-[\\d-]+\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/DK64Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/DK64Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "goemon64recomp",
+    "name": "Goemon 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "klorfmorf/Goemon64Recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/klorfmorf/Goemon64Recomp/HEAD/icons/512.png"
+    },
+    "added": "2026-12-03",
+    "method": "recomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "description": "Mystical Ninja Starring Goemon as a native PC game, built by static recompilation.",
+    "tier": "B",
+    "homepage": "https://github.com/klorfmorf/Goemon64Recomp",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Mystical Ninja Starring Goemon"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows-RelWithDebInfo\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-AppImage-X64-Release\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS-Release\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/Goemon64Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/Goemon64Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "harvestmoon64recomp",
+    "name": "Harvest Moon 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "HarvestMoon64Recomp/HarvestMoon64Recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/HarvestMoon64Recomp/HarvestMoon64Recomp/HEAD/icons/app.png"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "PC Port of Harvest Moon 64 made using N64: Recompiled (Windows/Linux/Mac)",
+    "tier": "A",
+    "homepage": "https://github.com/HarvestMoon64Recomp/HarvestMoon64Recomp",
+    "license": "GPL-3.0",
+    "requires": "Your own copy of Harvest Moon 64 (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Harvest Moon 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/HarvestMoon64Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/HarvestMoon64Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "mariokart64recomp",
+    "name": "Mario Kart 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "sonicdcer/MarioKart64Recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/sonicdcer/MarioKart64Recomp/HEAD/icons/512.png"
+    },
+    "added": "2026-12-03",
+    "method": "recomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "aliases": [
+      "MK64 Recomp"
+    ],
+    "description": "Mario Kart 64 as a native PC game, built by static recompilation.",
+    "tier": "B",
+    "homepage": "https://github.com/sonicdcer/MarioKart64Recomp",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Mario Kart 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows-RelWithDebInfo\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64-Release\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS-Release\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/MarioKart64Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/MarioKart64Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "paperboat",
+    "name": "PaperBoat",
+    "kind": "port",
+    "source": {
+      "repo": "HarbourMasters/PaperBoat"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/HarbourMasters/PaperBoat/HEAD/ios/Icon.png"
+    },
+    "added": "2026-12-04",
+    "method": "decomp",
+    "description": "Paper Mario 64 port based on the Paper Mario DX decompilation",
+    "tier": "A",
+    "homepage": "https://github.com/HarbourMasters/PaperBoat",
+    "license": "CC0-1.0",
+    "requires": "Your own copy of Paper Mario (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Paper Mario"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Win64\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-Mac\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "only_existing": true,
+      "config": {
+        "windows-x86_64": "{program_dir}/paperboat.cfg.json"
+      },
+      "window": {
+        "fullscreen": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSettings": {
+              "SdlWindowedFullscreen": 0
+            }
+          }
+        },
+        "borderless": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSettings": {
+              "SdlWindowedFullscreen": 1
+            }
+          }
+        },
+        "windowed": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "rush2recompiled",
+    "name": "Rush 2 Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "bryantmh/rush2recompiled"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "A recompilation of the N64 Classic: Rush 2",
+    "tier": "A",
+    "homepage": "https://github.com/bryantmh/rush2recompiled",
+    "requires": "Your own copy of Rush 2: Extreme Racing USA (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Rush 2: Extreme Racing USA"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "linux-x86_64",
+        "asset": "\\.AppImage$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.dmg$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "linux-x86_64": "{home}/.config/Rush2Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "shipwright",
+    "name": "Ship of Harkinian",
+    "kind": "port",
+    "source": {
+      "repo": "HarbourMasters/Shipwright"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/HarbourMasters/Shipwright/HEAD/soh/macosx/sohIcon.png"
+    },
+    "added": "2026-12-03",
+    "method": "decomp",
+    "requires": "Your own N64 ROM of Ocarina of Time (.z64)",
+    "aliases": [
+      "SoH"
+    ],
+    "description": "Native PC port of Ocarina of Time, built from the decompilation.",
+    "tier": "S",
+    "homepage": "https://github.com/HarbourMasters/Shipwright",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "The Legend of Zelda: Ocarina of Time"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Win64\\.zip$",
+        "rom_beside_executable": true
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "\\.appimage$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-Mac\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "only_existing": true,
+      "config": {
+        "windows-x86_64": "{program_dir}/shipofharkinian.json"
+      },
+      "window": {
+        "fullscreen": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSettings": {
+              "SdlWindowedFullscreen": 0
+            }
+          }
+        },
+        "borderless": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSettings": {
+              "SdlWindowedFullscreen": 1
+            }
+          }
+        },
+        "windowed": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "snowboardkids2-recomp",
+    "name": "Snowboard Kids 2: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "cdlewis/snowboardkids2-recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/cdlewis/snowboardkids2-recomp/HEAD/icons/512.png"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "Snowboard Kids 2 for PC (Windows/Linux/MacOS)",
+    "tier": "A",
+    "homepage": "https://github.com/cdlewis/snowboardkids2-recomp",
+    "license": "GPL-3.0",
+    "requires": "Your own copy of Snowboard Kids 2 (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Snowboard Kids 2"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/SnowboardKids2Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/SnowboardKids2Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "spaghettikart",
+    "name": "SpaghettiKart",
+    "kind": "port",
+    "source": {
+      "repo": "HarbourMasters/SpaghettiKart"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/HarbourMasters/SpaghettiKart/HEAD/icon.png"
+    },
+    "added": "2026-12-03",
+    "method": "decomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "aliases": [
+      "MK64"
+    ],
+    "description": "Native PC port of Mario Kart 64.",
+    "tier": "S",
+    "homepage": "https://github.com/HarbourMasters/SpaghettiKart",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Mario Kart 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^spaghetti-windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^spaghetti-linux\\.zip$"
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^spaghetti-mac-arm64\\.zip$"
+      },
+      {
+        "platform": "macos-x86_64",
+        "asset": "^spaghetti-mac-intel-x64\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "only_existing": true,
+      "config": {
+        "windows-x86_64": "{program_dir}/spaghettify.cfg.json"
+      },
+      "window": {
+        "fullscreen": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSdlWindowedFullscreen": 0
+          }
+        },
+        "borderless": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSdlWindowedFullscreen": 1
+          }
+        },
+        "windowed": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "starfox64recomp",
+    "name": "Starfox 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "sonicdcer/Starfox64Recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/sonicdcer/Starfox64Recomp/HEAD/icons/512.png"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "Starfox 64 for PC (Windows/Linux/MacOS)",
+    "tier": "S",
+    "homepage": "https://github.com/sonicdcer/Starfox64Recomp",
+    "license": "GPL-3.0",
+    "requires": "Your own copy of Star Fox 64 (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Star Fox 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows-RelWithDebInfo\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64-Release\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS-Release\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/Starfox64Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/Starfox64Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "starship",
+    "name": "Starship",
+    "kind": "port",
+    "source": {
+      "repo": "HarbourMasters/Starship"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/HarbourMasters/Starship/HEAD/logo.png"
+    },
+    "added": "2026-12-03",
+    "method": "decomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "aliases": [
+      "SF64"
+    ],
+    "description": "Native PC port of Star Fox 64.",
+    "tier": "A",
+    "homepage": "https://github.com/HarbourMasters/Starship",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Star Fox 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "only_existing": true,
+      "config": {
+        "windows-x86_64": "{program_dir}/starship.cfg.json"
+      },
+      "window": {
+        "fullscreen": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSdlWindowedFullscreen": 0
+          }
+        },
+        "borderless": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": true
+            }
+          },
+          "CVars": {
+            "gSdlWindowedFullscreen": 1
+          }
+        },
+        "windowed": {
+          "Window": {
+            "Fullscreen": {
+              "Enabled": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "wave-race-64-recomp",
+    "name": "Wave Race 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "danielgomesvieira2000/wave-race-64-recomp"
+    },
+    "added": "2026-12-04",
+    "method": "recomp",
+    "description": "An AI-coded PC port of the Nintendo 64 game 'Wave Race 64'.",
+    "tier": "A",
+    "homepage": "https://github.com/danielgomesvieira2000/wave-race-64-recomp",
+    "requires": "Your own copy of Wave Race 64 (N64)",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "Wave Race 64"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-windows-x64\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-linux-x86_64\\.tar\\.gz$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/WaveRace64Recomp/graphics.json",
+        "linux-x86_64": "{home}/.config/WaveRace64Recomp/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "zelda64recomp",
+    "name": "Zelda 64: Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "Zelda64Recomp/Zelda64Recomp"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/Zelda64Recomp/Zelda64Recomp/HEAD/icons/512.png"
+    },
+    "added": "2026-12-03",
+    "method": "recomp",
+    "requires": "Your own US N64 ROM (.z64)",
+    "aliases": [
+      "Z64 Recomp",
+      "MM Recomp"
+    ],
+    "description": "Majora's Mask as a native PC game, built by static recompilation.",
+    "tier": "S",
+    "homepage": "https://github.com/Zelda64Recomp/Zelda64Recomp",
+    "games": [
+      {
+        "platform": "n64",
+        "title": "The Legend of Zelda: Majora's Mask"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "-Linux-X64\\.zip$"
+      },
+      {
+        "platform": "macos",
+        "asset": "-macOS\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "json",
+      "config": {
+        "windows-x86_64": "{local_app_data}/Zelda64Recompiled/graphics.json",
+        "linux-x86_64": "{home}/.config/Zelda64Recompiled/graphics.json"
+      },
+      "window": {
+        "fullscreen": {
+          "wm_option": "Fullscreen"
+        },
+        "windowed": {
+          "wm_option": "Windowed"
+        }
+      }
+    }
+  },
+  {
+    "id": "jak-project",
+    "name": "OpenGOAL",
+    "kind": "port",
+    "source": {
+      "repo": "open-goal/jak-project"
+    },
+    "art": {
+      "icon": "https://raw.githubusercontent.com/open-goal/jak-project/HEAD/docs/img/logo-text-colored-new.png"
+    },
+    "added": "2026-12-04",
+    "method": "decomp",
+    "description": "Reviving the language that brought us the Jak & Daxter Series",
+    "tier": "S",
+    "homepage": "https://github.com/open-goal/jak-project",
+    "license": "ISC",
+    "requires": "Your own disc image (ISO) of Jak and Daxter, Jak II or Jak 3 (PS2)",
+    "games": [
+      {
+        "platform": "ps2",
+        "title": "Jak and Daxter: The Precursor Legacy"
+      },
+      {
+        "platform": "ps2",
+        "title": "Jak II"
+      },
+      {
+        "platform": "ps2",
+        "title": "Jak 3"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "^opengoal-windows-v\\d+\\.\\d+\\.\\d+\\.zip$"
+      },
+      {
+        "platform": "linux-x86_64",
+        "asset": "^opengoal-linux-v\\d+\\.\\d+\\.\\d+\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos-aarch64",
+        "asset": "^opengoal-macos-arm-v[\\d.]+\\.tar\\.gz$"
+      },
+      {
+        "platform": "macos-x86_64",
+        "asset": "^opengoal-macos-intel-v[\\d.]+\\.tar\\.gz$"
+      }
+    ]
+  },
+  {
+    "id": "banana-native",
+    "name": "Banana Native",
+    "kind": "port",
+    "source": {
+      "repo": "Wick3dPhant0m/BananaNative",
+      "forge": "git.eden-emu.dev"
+    },
+    "added": "2026-12-05",
+    "method": "recomp",
+    "description": "Android app that runs Switch 2 games you dumped natively on the phone, like Wine: no emulation. Experimental; an Android port of nxnative.",
+    "homepage": "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative",
+    "requires": "Your own dump of the game, plus keys and firmware from your own console, added in the app",
+    "tier": "D",
+    "games": [
+      {
+        "platform": "switch-2",
+        "title": "Donkey Kong Bananza"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Fast Fusion"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Fire Emblem Fortune's Weave"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Hyrule Warriors: Age of Imprisonment"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Mario Kart World"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Mario Tennis Fever"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Orbitals"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Pokémon Pokopia"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Splatoon Raiders"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Star Fox"
+      },
+      {
+        "platform": "switch-2",
+        "title": "Super Mario Bros. Wonder - Nintendo Switch 2 Edition"
+      },
+      {
+        "platform": "switch-2",
+        "title": "The Legend of Zelda: Ocarina of Time"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "^banana-native-v[\\d.]+\\.apk$",
+        "android": {
+          "package": "dev.bananative.android",
+          "activity": "dev.bananative.android.Launch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "peanuts-native",
+    "name": "Peanuts Native",
+    "kind": "port",
+    "source": {
+      "repo": "igawa6/peanuts-native"
+    },
+    "added": "2026-12-05",
+    "method": "recomp",
+    "description": "Android app that turns a Switch game you dumped into a native Android build on the phone: no emulation. Pick the game, tap Build (5 to 40 minutes), then play.",
+    "homepage": "https://github.com/igawa6/peanuts-native",
+    "license": "GPL-3.0-or-later",
+    "requires": "Your own dump of the game, plus prod.keys and firmware from your own Switch, added in the app",
+    "games": [
+      {
+        "platform": "switch",
+        "title": "13 Sentinels: Aegis Rim"
+      },
+      {
+        "platform": "switch",
+        "title": "Advance Wars 1+2: Re-Boot Camp"
+      },
+      {
+        "platform": "switch",
+        "title": "AI: THE SOMNIUM FILES - nirvanA Initiative"
+      },
+      {
+        "platform": "switch",
+        "title": "Animal Crossing: New Horizons"
+      },
+      {
+        "platform": "switch",
+        "title": "ASTLIBRA Revision"
+      },
+      {
+        "platform": "switch",
+        "title": "Astral Chain"
+      },
+      {
+        "platform": "switch",
+        "title": "BALL x PIT"
+      },
+      {
+        "platform": "switch",
+        "title": "Batman: Arkham Knight"
+      },
+      {
+        "platform": "switch",
+        "title": "Battle Brothers"
+      },
+      {
+        "platform": "switch",
+        "title": "Bayonetta"
+      },
+      {
+        "platform": "switch",
+        "title": "Bayonetta 2"
+      },
+      {
+        "platform": "switch",
+        "title": "Bayonetta 3"
+      },
+      {
+        "platform": "switch",
+        "title": "Bluey: The Videogame"
+      },
+      {
+        "platform": "switch",
+        "title": "Broforce"
+      },
+      {
+        "platform": "switch",
+        "title": "Captain Toad: Treasure Tracker"
+      },
+      {
+        "platform": "switch",
+        "title": "Captain Tsubasa 2: World Fighters"
+      },
+      {
+        "platform": "switch",
+        "title": "Captain Tsubasa: Rise of New Champions"
+      },
+      {
+        "platform": "switch",
+        "title": "Castlevania: Belmont's Curse"
+      },
+      {
+        "platform": "switch",
+        "title": "Chained Echoes"
+      },
+      {
+        "platform": "switch",
+        "title": "Crash Bandicoot N. Sane Trilogy"
+      },
+      {
+        "platform": "switch",
+        "title": "Crash Team Racing Nitro-Fueled"
+      },
+      {
+        "platform": "switch",
+        "title": "CRISIS CORE –FINAL FANTASY VII– REUNION"
+      },
+      {
+        "platform": "switch",
+        "title": "Cult of the Lamb"
+      },
+      {
+        "platform": "switch",
+        "title": "DAVE THE DIVER"
+      },
+      {
+        "platform": "switch",
+        "title": "Dead Cells"
+      },
+      {
+        "platform": "switch",
+        "title": "DEAD OR ALIVE Xtreme 3 Scarlet"
+      },
+      {
+        "platform": "switch",
+        "title": "Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2"
+      },
+      {
+        "platform": "switch",
+        "title": "Diablo III: Eternal Collection"
+      },
+      {
+        "platform": "switch",
+        "title": "Digimon Story Time Stranger"
+      },
+      {
+        "platform": "switch",
+        "title": "Dispatch"
+      },
+      {
+        "platform": "switch",
+        "title": "Donkey Kong Country Returns HD"
+      },
+      {
+        "platform": "switch",
+        "title": "Double Dragon Revive"
+      },
+      {
+        "platform": "switch",
+        "title": "DRAGON BALL FIGHTERZ"
+      },
+      {
+        "platform": "switch",
+        "title": "DRAGON BALL Z: KAKAROT + A NEW POWER AWAKENS SET"
+      },
+      {
+        "platform": "switch",
+        "title": "DRAGON BALL: Sparking! ZERO"
+      },
+      {
+        "platform": "switch",
+        "title": "DRAGON QUEST III HD-2D Remake"
+      },
+      {
+        "platform": "switch",
+        "title": "DRAGON QUEST VII Reimagined"
+      },
+      {
+        "platform": "switch",
+        "title": "DRAGON QUEST XI S"
+      },
+      {
+        "platform": "switch",
+        "title": "EA Sports FC 27"
+      },
+      {
+        "platform": "switch",
+        "title": "Europa"
+      },
+      {
+        "platform": "switch",
+        "title": "FANTASIAN Neo Dimension"
+      },
+      {
+        "platform": "switch",
+        "title": "FANTASY LIFE i: The Girl Who Steals Time"
+      },
+      {
+        "platform": "switch",
+        "title": "FINAL FANTASY (Pixel Remaster)"
+      },
+      {
+        "platform": "switch",
+        "title": "FINAL FANTASY RESONANCE"
+      },
+      {
+        "platform": "switch",
+        "title": "FINAL FANTASY RESONANCE (Asian release)"
+      },
+      {
+        "platform": "switch",
+        "title": "FINAL FANTASY XII THE ZODIAC AGE"
+      },
+      {
+        "platform": "switch",
+        "title": "Fire Emblem Engage"
+      },
+      {
+        "platform": "switch",
+        "title": "Fire Emblem: Three Houses"
+      },
+      {
+        "platform": "switch",
+        "title": "GrimGrimoire OnceMore"
+      },
+      {
+        "platform": "switch",
+        "title": "Hades"
+      },
+      {
+        "platform": "switch",
+        "title": "Hades II"
+      },
+      {
+        "platform": "switch",
+        "title": "Hogwarts Legacy"
+      },
+      {
+        "platform": "switch",
+        "title": "Hollow Knight"
+      },
+      {
+        "platform": "switch",
+        "title": "Hollow Knight: Silksong"
+      },
+      {
+        "platform": "switch",
+        "title": "Hyrule Warriors: Age of Calamity"
+      },
+      {
+        "platform": "switch",
+        "title": "K-Pop Rising - Dream to Shine"
+      },
+      {
+        "platform": "switch",
+        "title": "Kirby and the Forgotten Land"
+      },
+      {
+        "platform": "switch",
+        "title": "Kirby Star Allies"
+      },
+      {
+        "platform": "switch",
+        "title": "Kirby's Return to Dream Land Deluxe"
+      },
+      {
+        "platform": "switch",
+        "title": "LEGO 2K Drive"
+      },
+      {
+        "platform": "switch",
+        "title": "LEGO CITY UNDERCOVER"
+      },
+      {
+        "platform": "switch",
+        "title": "LEGO MARVEL Super Heroes"
+      },
+      {
+        "platform": "switch",
+        "title": "Luigi's Mansion 3"
+      },
+      {
+        "platform": "switch",
+        "title": "Mario & Luigi: Brothership"
+      },
+      {
+        "platform": "switch",
+        "title": "Mario Kart 8 Deluxe"
+      },
+      {
+        "platform": "switch",
+        "title": "Master Detective Archives: RAIN CODE"
+      },
+      {
+        "platform": "switch",
+        "title": "Mega Man 11"
+      },
+      {
+        "platform": "switch",
+        "title": "Mega Man Star Force Legacy Collection"
+      },
+      {
+        "platform": "switch",
+        "title": "Metroid Dread"
+      },
+      {
+        "platform": "switch",
+        "title": "Metroid Prime Remastered"
+      },
+      {
+        "platform": "switch",
+        "title": "Mighty Morphin Power Rangers: Rita's Rewind"
+      },
+      {
+        "platform": "switch",
+        "title": "Mina the Hollower"
+      },
+      {
+        "platform": "switch",
+        "title": "Minecraft Dungeons II"
+      },
+      {
+        "platform": "switch",
+        "title": "Monster Sanctuary"
+      },
+      {
+        "platform": "switch",
+        "title": "MotoGP 25"
+      },
+      {
+        "platform": "switch",
+        "title": "My Time at Sandrock"
+      },
+      {
+        "platform": "switch",
+        "title": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS"
+      },
+      {
+        "platform": "switch",
+        "title": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release)"
+      },
+      {
+        "platform": "switch",
+        "title": "New Pokémon Snap"
+      },
+      {
+        "platform": "switch",
+        "title": "NieR:Automata The End of YoRHa Edition (Asian release)"
+      },
+      {
+        "platform": "switch",
+        "title": "No More Heroes 3"
+      },
+      {
+        "platform": "switch",
+        "title": "OCTOPATH TRAVELER"
+      },
+      {
+        "platform": "switch",
+        "title": "OCTOPATH TRAVELER 0"
+      },
+      {
+        "platform": "switch",
+        "title": "OCTOPATH TRAVELER II"
+      },
+      {
+        "platform": "switch",
+        "title": "Ōkami HD"
+      },
+      {
+        "platform": "switch",
+        "title": "One Piece Odyssey Deluxe Edition"
+      },
+      {
+        "platform": "switch",
+        "title": "One Piece: Pirate Warriors 4"
+      },
+      {
+        "platform": "switch",
+        "title": "Ori and the Will of the Wisps"
+      },
+      {
+        "platform": "switch",
+        "title": "Paper Mario: The Thousand-Year Door"
+      },
+      {
+        "platform": "switch",
+        "title": "Pepper Grinder"
+      },
+      {
+        "platform": "switch",
+        "title": "Persona 5 Royal"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S GENESIS & Master System edition"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S2"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S3"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S4"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S5"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S6"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S7"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S8"
+      },
+      {
+        "platform": "switch",
+        "title": "PICROSS S9"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Brilliant Diamond"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Legends: Arceus"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Legends: Z-A"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Mystery Dungeon: Rescue Team DX"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Scarlet"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Shield"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Shining Pearl"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Sword"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon Violet"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon: Let's Go, Eevee!"
+      },
+      {
+        "platform": "switch",
+        "title": "Pokémon: Let's Go, Pikachu!"
+      },
+      {
+        "platform": "switch",
+        "title": "Resident Evil 4"
+      },
+      {
+        "platform": "switch",
+        "title": "Resident Evil 6"
+      },
+      {
+        "platform": "switch",
+        "title": "Sea of Stars"
+      },
+      {
+        "platform": "switch",
+        "title": "SHIN MEGAMI TENSEI V: Vengeance"
+      },
+      {
+        "platform": "switch",
+        "title": "SPY×ANYA: Operation Memories"
+      },
+      {
+        "platform": "switch",
+        "title": "Star Ocean The Second Story R"
+      },
+      {
+        "platform": "switch",
+        "title": "STEINS;GATE RE:BOOT"
+      },
+      {
+        "platform": "switch",
+        "title": "STORY OF SEASONS: Grand Bazaar"
+      },
+      {
+        "platform": "switch",
+        "title": "Stray"
+      },
+      {
+        "platform": "switch",
+        "title": "Super Mario 3D World + Bowser's Fury"
+      },
+      {
+        "platform": "switch",
+        "title": "Super Mario Bros. Wonder"
+      },
+      {
+        "platform": "switch",
+        "title": "Super Mario Odyssey"
+      },
+      {
+        "platform": "switch",
+        "title": "Super Mario RPG"
+      },
+      {
+        "platform": "switch",
+        "title": "Super Smash Bros. Ultimate"
+      },
+      {
+        "platform": "switch",
+        "title": "Tetris Effect: Connected"
+      },
+      {
+        "platform": "switch",
+        "title": "The Binding of Isaac: Afterbirth+"
+      },
+      {
+        "platform": "switch",
+        "title": "THE HOUSE OF THE DEAD 2: Remake"
+      },
+      {
+        "platform": "switch",
+        "title": "THE HOUSE OF THE DEAD: Remake"
+      },
+      {
+        "platform": "switch",
+        "title": "The Hundred Line -Last Defense Academy-"
+      },
+      {
+        "platform": "switch",
+        "title": "The Legend of Heroes: Trails through Daybreak II"
+      },
+      {
+        "platform": "switch",
+        "title": "The Legend of Zelda: Breath of the Wild"
+      },
+      {
+        "platform": "switch",
+        "title": "The Legend of Zelda: Echoes of Wisdom"
+      },
+      {
+        "platform": "switch",
+        "title": "The Legend of Zelda: Link's Awakening"
+      },
+      {
+        "platform": "switch",
+        "title": "The Legend of Zelda: Skyward Sword HD"
+      },
+      {
+        "platform": "switch",
+        "title": "The Legend of Zelda: Tears of the Kingdom"
+      },
+      {
+        "platform": "switch",
+        "title": "The Witcher 3: Wild Hunt — Complete Edition"
+      },
+      {
+        "platform": "switch",
+        "title": "Tiebreak: Official Game of the ATP and WTA"
+      },
+      {
+        "platform": "switch",
+        "title": "Tomodachi Life: Living the Dream"
+      },
+      {
+        "platform": "switch",
+        "title": "Trails in the Sky 1st Chapter"
+      },
+      {
+        "platform": "switch",
+        "title": "Trails in the Sky 2nd Chapter"
+      },
+      {
+        "platform": "switch",
+        "title": "TRIANGLE STRATEGY"
+      },
+      {
+        "platform": "switch",
+        "title": "Unicorn Overlord"
+      },
+      {
+        "platform": "switch",
+        "title": "Untitled Goose Game"
+      },
+      {
+        "platform": "switch",
+        "title": "Viewfinder"
+      },
+      {
+        "platform": "switch",
+        "title": "WarioWare: Get It Together!"
+      },
+      {
+        "platform": "switch",
+        "title": "Xenoblade Chronicles 2"
+      },
+      {
+        "platform": "switch",
+        "title": "Xenoblade Chronicles 3"
+      },
+      {
+        "platform": "switch",
+        "title": "Xenoblade Chronicles X: Definitive Edition"
+      },
+      {
+        "platform": "switch",
+        "title": "Xenoblade Chronicles: Definitive Edition"
+      },
+      {
+        "platform": "switch",
+        "title": "Yoru, Tomosu"
+      },
+      {
+        "platform": "switch",
+        "title": "Yoshi's Crafted World"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "asset": "^PeanutsNative-[\\d.]+\\.apk$",
+        "android": {
+          "package": "dev.nxnative.android.peanuts",
+          "activity": "dev.peanuts.launch.LaunchActivity"
+        }
+      }
+    ]
+  },
+  {
+    "id": "unleashedrecomp",
+    "name": "Unleashed Recompiled",
+    "kind": "port",
+    "source": {
+      "repo": "hedge-dev/UnleashedRecomp"
+    },
+    "added": "2026-12-03",
+    "method": "recomp",
+    "requires": "Your own Xbox 360 game files and title update",
+    "description": "Sonic Unleashed as a native PC game, recompiled from the Xbox 360 version.",
+    "tier": "S",
+    "homepage": "https://github.com/hedge-dev/UnleashedRecomp",
+    "games": [
+      {
+        "platform": "xbox360",
+        "title": "Sonic Unleashed"
+      }
+    ],
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "asset": "-Windows\\.zip$"
+      }
+    ],
+    "setup": {
+      "format": "toml",
+      "config": {
+        "windows-x86_64": "{app_data}/UnleashedRecomp/config.toml"
+      },
+      "window": {
+        "fullscreen": {
+          "Video": {
+            "Fullscreen": true
+          }
+        },
+        "windowed": {
+          "Video": {
+            "Fullscreen": false
+          }
+        }
+      }
+    }
+  }
+]

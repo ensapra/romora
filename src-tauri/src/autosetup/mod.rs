@@ -386,15 +386,14 @@ mod tests {
     }
 
     fn duckstation() -> Manifest {
-        catalog::all().into_iter().find(|m| m.id == "duckstation").unwrap()
+        catalog::tests::profile("duckstation")
     }
 
     #[test]
     fn bundled_entries_are_valid() {
-        // `bundled()` panics on an invalid entry; also check setups exist where promised.
-        let all = catalog::all();
+        // `profile()` panics on an invalid entry; also check setups exist where promised.
         for id in ["duckstation", "pcsx2", "mgba", "ppsspp", "xemu"] {
-            let m = all.iter().find(|m| m.id == id).unwrap();
+            let m = catalog::tests::profile(id);
             assert_eq!(m.kind, Kind::Emulator);
             assert!(m.setup.is_some(), "{id} has no [setup]");
         }
@@ -484,7 +483,7 @@ mod tests {
             window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
-        let profile = root.join("emulators").join(".profiles").join("duckstation");
+        let profile = root.join("emulators").join(".profiles").join(&duckstation().id);
         assert_eq!(env[0], ("XDG_CONFIG_HOME".to_string(), profile.join("config").to_string_lossy().into_owned()));
         assert!(profile.join("config/duckstation/settings.ini").is_file());
         assert!(!install.join("portable.txt").exists());
@@ -512,7 +511,7 @@ mod tests {
             window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
-        let home = root.join("emulators").join(".profiles").join("duckstation").join("home");
+        let home = root.join("emulators").join(".profiles").join(&duckstation().id).join("home");
         assert_eq!(env, [("HOME".to_string(), home.to_string_lossy().into_owned())]);
         assert!(home.join("Library/Application Support/DuckStation/settings.ini").is_file());
         // Nothing is written inside the signed app bundle.
@@ -523,10 +522,9 @@ mod tests {
     #[test]
     fn signed_in_players_are_signed_in_to_emulators() {
         let root = tmp("ra");
-        let all = catalog::all();
         let login = achievements::Login { user: "player".into(), token: "abcdefghijklmnop".into(), login_time: 1700000000 };
         let launch = |id: &str, install: &Path| {
-            let m = all.iter().find(|m| m.id == id).unwrap().clone();
+            let m = catalog::tests::profile(id);
             let program = install.join("emu.exe");
             std::fs::create_dir_all(install).unwrap();
             (m, program)
@@ -588,7 +586,6 @@ mod tests {
 
     #[test]
     fn switching_games_updates_save_paths_and_keeps_player_settings() {
-        let all = catalog::all();
         for (id, system, section, key) in [
             ("mgba", "gba", "ports.qt", "savegamePath"),
             ("duckstation", "psx", "MemoryCards", "Directory"),
@@ -596,7 +593,7 @@ mod tests {
         ] {
             for platform in ["windows-x86_64", "linux-x86_64"] {
                 let root = tmp(&format!("switch-{id}-{platform}"));
-                let m = all.iter().find(|m| m.id == id).unwrap();
+                let m = &catalog::tests::profile(id);
                 let install = root.join("emulators with spaces").join(id);
                 std::fs::create_dir_all(&install).unwrap();
                 let program = install.join("emulator.exe");
@@ -655,7 +652,7 @@ mod tests {
     #[test]
     fn ports_get_only_their_window_key_and_only_in_files_they_made() {
         let root = tmp("port-window");
-        let m = catalog::all().into_iter().find(|m| m.id == "shipwright").unwrap();
+        let m = catalog::tests::profile("shipwright");
         let install = root.join("soh");
         std::fs::create_dir_all(&install).unwrap();
         let program = install.join("soh.exe");
@@ -698,7 +695,7 @@ mod tests {
     #[test]
     fn launch_arguments_can_point_at_a_bios() {
         let root = tmp("args");
-        let m = catalog::all().into_iter().find(|m| m.id == "ares").unwrap();
+        let m = catalog::tests::profile("ares");
         let build = m.build_for("windows-x86_64").unwrap();
         let templates = crate::launcher::arg_templates(build, m.kind, WindowMode::Fullscreen);
         assert_eq!(templates[0], "--fullscreen");
@@ -739,7 +736,7 @@ mod tests {
     #[test]
     fn copies_keys_where_the_emulator_wants_them() {
         let root = tmp("place");
-        let m = catalog::all().into_iter().find(|m| m.id == "cemu").unwrap();
+        let m = catalog::tests::profile("cemu");
         let install = root.join("emulators/cemu/app");
         std::fs::create_dir_all(&install).unwrap();
         let bios = root.join("bios/wiiu");
@@ -766,7 +763,7 @@ mod tests {
 
         let linux = Launch { platform: "linux-x86_64", ..l };
         let env = configure(&linux).unwrap();
-        let data = root.join("emulators").join(".profiles").join("cemu").join("data");
+        let data = root.join("emulators").join(".profiles").join(&m.id).join("data");
         assert_eq!(env[1], ("XDG_DATA_HOME".to_string(), data.to_string_lossy().into_owned()));
         assert_eq!(std::fs::read(data.join("Cemu/keys.txt")).unwrap(), b"abc");
         std::fs::remove_dir_all(root).ok();

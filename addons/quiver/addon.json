@@ -1,0 +1,77 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "quiver",
+  "name": "Quiver",
+  "version": "1.0.0",
+  "description": "Ports and emulators from Quiver's public catalog, with the releases Quiver has verified and their checksums.",
+  "author": "Romora",
+  "homepage": "https://quiverlauncher.com",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog",
+    "releases"
+  ],
+  "hosts": [
+    "api.quiverlauncher.com",
+    "famous-wildebeest-660.convex.site"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json",
+  "files": {
+    "catalog.rhai": "c14c3172312ea8ef2538c3a1a8e767b703ec4da226da8a809a5608d152739e42",
+    "releases.rhai": "d50f3fd513d3ec95855e297b2b0a92d014a93e03820cc6e1bf4a1e7eeea2367d"
+  },
+  "catalog": {
+    "refresh_hours": 12,
+    "requests": [
+      {
+        "id": "ports",
+        "urls": [
+          "https://api.quiverlauncher.com/api/v1/apps?projectType=port&limit=100",
+          "https://famous-wildebeest-660.convex.site/api/v1/apps?projectType=port&limit=100"
+        ],
+        "pages": {
+          "param": "cursor",
+          "next": "nextCursor",
+          "items": "items"
+        }
+      },
+      {
+        "id": "emulators",
+        "urls": [
+          "https://api.quiverlauncher.com/api/v1/apps?projectType=emulator&limit=100",
+          "https://famous-wildebeest-660.convex.site/api/v1/apps?projectType=emulator&limit=100"
+        ],
+        "pages": {
+          "param": "cursor",
+          "next": "nextCursor",
+          "items": "items"
+        }
+      },
+      {
+        "id": "status",
+        "urls": [
+          "https://api.quiverlauncher.com/api/v1/release-status?limit=100",
+          "https://famous-wildebeest-660.convex.site/api/v1/release-status?limit=100"
+        ],
+        "pages": {
+          "param": "cursor",
+          "next": "nextCursor",
+          "items": "items"
+        }
+      }
+    ],
+    "script": "catalog.rhai"
+  },
+  "releases": {
+    "urls": [
+      "https://api.quiverlauncher.com/api/v1/apps/{source_id}/releases?limit=20&prereleases=include",
+      "https://famous-wildebeest-660.convex.site/api/v1/apps/{source_id}/releases?limit=20&prereleases=include"
+    ],
+    "script": "releases.rhai",
+    "profile": "https://api.quiverlauncher.com/api/v1/apps/{source_id}/setup-file"
+  }
+}

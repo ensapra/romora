@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/addon.schema.json",
+  "title": "Romora Addon manifest (addon.json), interface 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["api", "id", "name", "version", "capabilities"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "api": { "const": 1, "description": "Addon interface version." },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,39}$" },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "description": "Semantic version of the Addon." },
+    "description": { "type": "string" },
+    "author": { "type": "string" },
+    "homepage": { "type": "string", "format": "uri" },
+    "license": { "type": "string" },
+    "requires": {
+      "type": "object",
+      "description": "Semantic version requirements per app, e.g. {\"romora\": \">=0.2.0\"}.",
+      "additionalProperties": { "type": "string" }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["catalog", "releases", "profiles"] }
+    },
+    "hosts": {
+      "type": "array",
+      "description": "The only hosts its requests (and their redirects) may reach.",
+      "items": { "type": "string" }
+    },
+    "update": { "type": "string", "pattern": "^https://", "description": "Where the newest addon.json is published." },
+    "files": {
+      "type": "object",
+      "description": "SHA-256 of every other file, by path inside the Addon folder.",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "refresh_hours": { "type": "integer", "minimum": 1, "maximum": 168 },
+        "requests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "urls"],
+            "properties": {
+              "id": { "type": "string" },
+              "urls": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^https://" } },
+              "format": { "enum": ["json", "zip"] },
+              "pages": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["param", "next", "items"],
+                "properties": {
+                  "param": { "type": "string" },
+                  "next": { "type": "string" },
+                  "items": { "type": "string" },
+                  "max": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
+        "data": { "type": "string" },
+        "script": { "type": "string" }
+      }
+    },
+    "releases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["urls", "script"],
+      "properties": {
+        "urls": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^https://" } },
+        "script": { "type": "string" },
+        "profile": { "type": "string", "pattern": "^https://" }
+      }
+    }
+  }
+}

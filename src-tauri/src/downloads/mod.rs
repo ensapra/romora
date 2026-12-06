@@ -47,10 +47,15 @@ pub fn queue_app(app: &AppHandle, id: &str) -> Result<String, String> {
 
 /// `queue_app`, also installing a file VirusTotal flags if its SHA-256 is `accepted`.
 fn queue_app_accepting(app: &AppHandle, id: &str, accepted: Option<String>) -> Result<String, String> {
+    queue_app_version(app, id, accepted, None)
+}
+
+/// Queues release `version` of a catalog entry (else the newest in its channel).
+pub fn queue_app_version(app: &AppHandle, id: &str, accepted: Option<String>, version: Option<String>) -> Result<String, String> {
     if Installation::current() != Installation::Managed {
         return Err("Managed app installation is unavailable on this device".into());
     }
-    let job = app::job(id, accepted, crate::romm::now()).map_err(|e| e.to_string())?;
+    let job = app::job(id, accepted, version, crate::romm::now()).map_err(|e| e.to_string())?;
     let job_id = job.id.clone();
     app.state::<Downloads>().enqueue(job);
     Ok(job_id)
