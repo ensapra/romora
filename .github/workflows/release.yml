@@ -164,6 +164,9 @@ jobs:
             args: --target universal-apple-darwin
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
+    # macOS is very experimental: a failed Mac build must not hold back the other platforms.
+    # The release then simply has no macOS files (see "Drop a half-finished macOS build" below).
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -258,6 +261,16 @@ jobs:
           TAG: v${{ needs.prepare.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
+          # Drop a half-finished macOS build: if the Mac job failed, latest.json has no darwin
+          # entry, so any .dmg or .app.tar.gz it managed to upload would never be offered.
+          gh release download "$TAG" -R "$REPO" -p latest.json -O latest.json
+          if ! jq -e '.platforms | keys | any(startswith("darwin"))' latest.json > /dev/null; then
+            echo "::warning::No macOS build in this release (the macOS job failed or was skipped)."
+            for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name | select(endswith(".dmg") or endswith(".app.tar.gz"))'); do
+              gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
+            done
+          fi
+          rm latest.json
           # Signatures are embedded in latest.json; the .sig files are redundant. macOS keeps two
           # files: the .dmg to install and the .app.tar.gz the in-app updater downloads.
           for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name | select(endswith(".sig"))'); do

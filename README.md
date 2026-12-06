@@ -12,6 +12,8 @@ Search your games, PC ports (recomps and decomp ports) and emulators, pick one, 
 drops you back where you left off.
 
 > Status: early development. Expect rough edges and breaking changes between releases.
+> **macOS support is very experimental**: unsigned, not notarized, with little testing on real Macs.
+> Romora is built largely with AI assistance; see the [disclaimer](#disclaimer).
 
 <p align="center">
   <img src="docs/screenshots/library.webp" alt="Library: games ready to play, storage use and installed emulators" width="100%">
@@ -119,6 +121,7 @@ npm run tauri build          # release build for the current OS
 Releases are batched, not one per commit. Every Monday at 06:00 UTC, if the app changed since
 the last release, the Release workflow builds Windows and Linux installers, a universal macOS app (Apple silicon and Intel) and an Android APK,
 and publishes them as a GitHub release whose notes list the commits since the previous one.
+macOS is very experimental: if its build fails, the release goes out without macOS files.
 The version is the previous release's patch number plus one. Only the newest 3 releases are
 kept; older releases and their tags are deleted.
 
@@ -140,6 +143,36 @@ key is in `src-tauri/tauri.conf.json`.
 Android APKs must all be signed with the same key, or Android refuses to install an update over
 the app. The workflow reads it from `ANDROID_KEYSTORE_BASE64` (the keystore, base64) and
 `ANDROID_KEYSTORE_PASSWORD` (key alias `romora`). Without them the APK gets a one-off debug key.
+
+## Disclaimer
+
+- **Built with AI.** Romora is developed largely with AI assistance: most of its code, tests and
+  docs are written by Anthropic's Claude under the maintainer's direction, then tested and
+  released by the maintainer. It can still have bugs that tests miss.
+- **No warranty.** Romora is provided as is, under the MIT License. Use it at your own risk and
+  keep backups of saves you care about.
+- **No games included.** Romora does not provide ROMs, BIOS or firmware files, or any game data.
+  It only uses files you supply, and you are responsible for having the right to use them.
+- **Third-party software.** Ports and emulators come from their own projects' official releases,
+  under their own licenses. Romora is not affiliated with them or with any console maker.
+
+Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
+
+## Permissions and privacy
+
+No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
+official download sites in its catalog, your RomM server, libretro-thumbnails and, if you sign
+in, RetroAchievements and the Romora GitHub App (scores, favourites and settings sync in a secret
+gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
+credential store where there is one.
+
+On Android, Romora asks for **Install unknown apps** (to install emulators and its own updates;
+you confirm each one) and **All files access** (a shared games and saves folder that emulators
+like RetroArch can open), and can see which apps are installed so it can find your emulators.
+Desktop builds need no special permissions.
+
+Every permission, connection and stored sign-in is listed in
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md).
 
 ## License
 
