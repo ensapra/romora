@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlatformInfo } from "./platform.svelte";
 import { initializePlatform, platform } from "./platform.svelte";
 
-vi.mock("./api", () => ({ inApp: true }));
+vi.mock("./api", () => ({
+  inApp: true,
+  downloadApkUpdate: vi.fn(async () => "1.1.0"),
+  installApkUpdate: vi.fn(async () => {}),
+  onApkUpdateProgress: vi.fn(() => () => {}),
+}));
 vi.mock("./prefs.svelte", () => ({ prefs: { autoInstall: false } }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { downloadApkUpdate, installApkUpdate } from "./api";
 import { checkNow, download, updates } from "./updater.svelte";
 
 function setPlatform(os: PlatformInfo["os"]) {
@@ -17,7 +21,7 @@ function setPlatform(os: PlatformInfo["os"]) {
     catalog_id: "test",
     capabilities: {
       window_controls: false,
-      app_updates: "external",
+      app_updates: "apk",
       storage_folder_selection: false,
       library_folder_selection: false,
       managed_app_installation: false,
@@ -28,9 +32,10 @@ function setPlatform(os: PlatformInfo["os"]) {
   platform.error = null;
 }
 
-describe("external updater", () => {
+describe("Android APK updater", () => {
   beforeEach(() => {
-    vi.mocked(openUrl).mockClear();
+    vi.mocked(downloadApkUpdate).mockClear();
+    vi.mocked(installApkUpdate).mockClear();
     updates.current = "1.0.0";
     updates.available = null;
     updates.notes = "";
@@ -48,64 +53,55 @@ describe("external updater", () => {
     expect(updates.error).toContain("bridge unavailable");
   });
 
-  it("offers and opens an APK only on Android", async () => {
+  it("downloads the APK in the app and opens Android's installer", async () => {
     setPlatform("android");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        tag_name: "v1.1.0",
-        body: "Release notes",
-        html_url: "https://github.com/ensapra/romora/releases/tag/v1.1.0",
-        assets: [{ name: "romora.apk", browser_download_url: "https://example.test/romora.apk" }],
-      }),
-    }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(release("v1.1.0")));
 
     await checkNow();
+    expect(updates.available).toBe("1.1.0");
     await download();
 
-    expect(updates.available).toBe("1.1.0");
-    expect(openUrl).toHaveBeenCalledWith("https://example.test/romora.apk");
+    expect(downloadApkUpdate).toHaveBeenCalledTimes(1);
+    expect(installApkUpdate).toHaveBeenCalledWith("1.1.0");
+    expect(updates.status).toBe("ready");
+
+    // Reopening the installer does not download again.
+    await download();
+    expect(downloadApkUpdate).toHaveBeenCalledTimes(1);
+    expect(installApkUpdate).toHaveBeenCalledTimes(2);
   });
 
-  it("clears a stale Android APK offer when no update is available", async () => {
+  it("does not offer an update when no newer APK is published", async () => {
     setPlatform("android");
-    const release = (tag_name: string) => ({
-      ok: true,
-      json: async () => ({
-        tag_name,
-        body: "Release notes",
-        html_url: "https://github.com/ensapra/romora/releases/latest",
-        assets: [{ name: "romora.apk", browser_download_url: "https://example.test/romora.apk" }],
-      }),
-    });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(release("v1.1.0")).mockResolvedValueOnce(release("v1.0.0")));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(release("v1.0.0")));
 
-    await checkNow();
-    await download();
-    vi.mocked(openUrl).mockClear();
     await checkNow();
     await download();
 
     expect(updates.available).toBeNull();
-    expect(openUrl).not.toHaveBeenCalled();
+    expect(downloadApkUpdate).not.toHaveBeenCalled();
   });
 
-  it("opens the release page for external updates on other platforms", async () => {
-    setPlatform("linux");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        tag_name: "v1.1.0",
-        body: "Release notes",
-        html_url: "https://github.com/ensapra/romora/releases/tag/v1.1.0",
-        assets: [{ name: "romora.apk", browser_download_url: "https://example.test/romora.apk" }],
-      }),
-    }));
+  it("keeps the downloaded update when Android's installer can't open", async () => {
+    setPlatform("android");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(release("v1.2.0")));
+    vi.mocked(downloadApkUpdate).mockResolvedValueOnce("1.2.0");
+    vi.mocked(installApkUpdate).mockRejectedValueOnce("Allow Romora to install unknown apps");
 
     await checkNow();
     await download();
 
-    expect(updates.available).toBe("1.1.0");
-    expect(openUrl).toHaveBeenCalledWith("https://github.com/ensapra/romora/releases/tag/v1.1.0");
+    expect(updates.status).toBe("error");
+    expect(updates.error).toContain("unknown apps");
+    await download();
+    expect(downloadApkUpdate).toHaveBeenCalledTimes(1);
+    expect(installApkUpdate).toHaveBeenLastCalledWith("1.2.0");
   });
 });
+
+function release(tag_name: string) {
+  return {
+    ok: true,
+    json: async () => ({ tag_name, body: "Release notes", assets: [{ name: `Romora_${tag_name.slice(1)}_android_arm64.apk` }] }),
+  };
+}

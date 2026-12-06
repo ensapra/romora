@@ -1,5 +1,5 @@
 const REPO = "ensapra/romora";
-type Release = { tag_name: string; body?: string | null; html_url?: string; assets: { name: string; browser_download_url: string }[] };
+type Release = { tag_name: string; body?: string | null; assets: { name: string }[] };
 
 function newer(a: string, b: string): boolean {
   const pa = a.replace(/^v/, "").split(/[.-]/).map(Number);
@@ -8,13 +8,11 @@ function newer(a: string, b: string): boolean {
   return false;
 }
 
-/** Android uses the APK asset directly; other external-update hosts link to the release page. */
-export async function externalUpdate(current: string, android: boolean): Promise<{ version: string; notes: string; url: string } | null> {
+/** Android: the newest release, when it is newer than `current` and has an APK. */
+export async function latestApk(current: string): Promise<{ version: string; notes: string } | null> {
   const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const release = await response.json() as Release;
-  const asset = android ? release.assets.find((item) => item.name.endsWith(".apk")) : null;
-  const url = android ? asset?.browser_download_url : release.html_url;
-  if (!url || !newer(release.tag_name, current)) return null;
-  return { version: release.tag_name.replace(/^v/, ""), notes: release.body ?? "", url };
+  if (!release.assets.some((item) => item.name.endsWith(".apk")) || !newer(release.tag_name, current)) return null;
+  return { version: release.tag_name.replace(/^v/, ""), notes: release.body ?? "" };
 }

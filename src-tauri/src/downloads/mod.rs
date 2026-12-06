@@ -5,8 +5,10 @@
 //! - `job`, `queue`: the saved list of jobs and which run next
 //! - `recipe`, `game`, `app`: what each kind of job fetches and how it is installed
 //! - `manager`: runs it all and talks to the UI
+//! - `direct`: one verified file fetched right away, outside the queue (Romora's own update)
 
 mod app;
+mod direct;
 mod error;
 mod extract;
 mod fetch;
@@ -19,6 +21,7 @@ mod speed;
 mod stop;
 mod verify;
 
+pub use direct::download_verified;
 pub use job::View;
 pub use manager::Downloads;
 pub use verify::Digest;

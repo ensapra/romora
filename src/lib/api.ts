@@ -269,6 +269,17 @@ export type Finished = { id: string; error: string | null; cancelled: boolean };
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformInfo = () => call<PlatformInfo>("platform_info");
 
+/** Android: Romora downloads its newest APK (checksum and signature checked) and returns its version. */
+export const downloadApkUpdate = () => call<string>("download_apk_update");
+/** Android: opens the system install screen for an update `downloadApkUpdate` fetched. */
+export const installApkUpdate = (version: string) => call<void>("install_apk_update", { version });
+export type ApkUpdateProgress = { received: number; total: number | null };
+export function onApkUpdateProgress(cb: (p: ApkUpdateProgress) => void): () => void {
+  if (!inApp) return () => {};
+  const un = listen<ApkUpdateProgress>("apk-update-progress", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
 const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   inApp
     ? invoke<T>(cmd, args).catch((e) => {

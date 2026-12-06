@@ -1,4 +1,5 @@
 mod achievements;
+mod apk_update;
 mod apps;
 mod archive;
 mod autosetup;
@@ -110,6 +111,8 @@ pub fn run() {
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
+            #[cfg(target_os = "android")]
+            apk_update::clean_installed(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -119,7 +122,7 @@ pub fn run() {
         });
 
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(android_storage::plugin());
+    let builder = builder.plugin(android_storage::plugin()).plugin(apk_update::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]
@@ -134,6 +137,8 @@ pub fn run() {
             scores::play_options,
             resolve_download,
             store_items,
+            apk_update::download_apk_update,
+            apk_update::install_apk_update,
             android_storage::android_pick_tree,
             android_storage::android_pick_files,
             android_storage::android_pick_image,

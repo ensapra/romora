@@ -219,14 +219,26 @@ jobs:
       - run: npm ci
       - run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
 
-      # Until a release keystore is set up, Android builds are debug-signed (installable by
-      # sideloading; switching to a release-signed build later needs one reinstall).
+      # Every APK must carry the same signature, or Android refuses to install an update over the
+      # app (Romora installs its own updates, see src-tauri/src/apk_update.rs). The key comes from
+      # the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (key alias "romora").
+      # Without them the APK gets a one-off debug key, so it can't update an earlier install.
       - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ROMORA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ROMORA_ANDROID_KEYSTORE="$RUNNER_TEMP/romora.keystore"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$ROMORA_ANDROID_KEYSTORE"
+          else
+            echo "::warning::No Android signing key secret: this APK can't update an earlier install."
+          fi
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
           npm run tauri android build -- --apk --target aarch64 --debug
+          rm -f "$RUNNER_TEMP/romora.keystore"
       - name: Attach APK to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

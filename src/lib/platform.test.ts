@@ -5,7 +5,7 @@ describe("platform facade", () => {
   it("shares concurrent initialization and allows retry after a failure", async () => {
     const info = {
       os: "android" as const, arch: "aarch64", catalog_id: "android-aarch64",
-      capabilities: { window_controls: false, app_updates: "external" as const, storage_folder_selection: false, library_folder_selection: true, managed_app_installation: false, session_completion: "return_to_app" as const },
+      capabilities: { window_controls: false, app_updates: "apk" as const, storage_folder_selection: false, library_folder_selection: true, managed_app_installation: false, session_completion: "return_to_app" as const },
     };
     await expect(initializePlatform(async () => { throw new Error("bridge unavailable"); })).rejects.toThrow("bridge unavailable");
     expect(platform.ready).toBe(false);

@@ -2,15 +2,15 @@
 //
 // Desktop (Windows, Linux): the Tauri updater reads latest.json from the newest GitHub
 // release, checks the signature inside it, installs and restarts.
-// Android: checks the newest GitHub release and downloads its APK. Android then shows its own
-// install screen. Installing over the current app only works once every APK is signed with the
-// same release key (see docs/FEATURES.md).
+// Android: Romora downloads the newest release's APK itself (checksum and signing key checked in
+// Rust, src-tauri/src/apk_update.rs) and opens Android's install screen, where the player taps
+// Update. Android only accepts it when every release is signed with the same key.
 
 import type { Update } from "@tauri-apps/plugin-updater";
-import { inApp } from "./api";
+import { downloadApkUpdate, inApp, installApkUpdate, onApkUpdateProgress } from "./api";
 import { prefs } from "./prefs.svelte";
-import { isAndroid, platform, platformReady } from "./platform.svelte";
-import { externalUpdate } from "./platform/updaterProvider";
+import { platform, platformReady } from "./platform.svelte";
+import { latestApk } from "./platform/updaterProvider";
 
 const EVERY = 6 * 60 * 60 * 1000;
 
@@ -19,7 +19,7 @@ type State = {
   /** Newer version found, if any. */
   available: string | null;
   notes: string;
-  /** checking, downloading, ready (desktop: installed on restart), error, or idle. */
+  /** checking, downloading, ready (desktop: installed on restart; Android: APK downloaded), error, or idle. */
   status: "idle" | "checking" | "downloading" | "ready" | "error";
   progress: number;
   error: string;
@@ -37,7 +37,8 @@ export const updates = $state<State>({
 });
 
 let desktopUpdate: Update | null = null;
-let externalUpdateUrl = "";
+/** Android: the version whose APK is downloaded and waiting for Android's installer. */
+let apkReady = "";
 
 export async function checkNow(): Promise<void> {
   try {
@@ -48,14 +49,12 @@ export async function checkNow(): Promise<void> {
     updates.error = "";
     updates.available = null;
     updates.notes = "";
-    externalUpdateUrl = "";
     if (!updates.current) updates.current = await (await import("@tauri-apps/api/app")).getVersion();
-    if (platform.info.capabilities.app_updates === "external") {
-      const release = await externalUpdate(updates.current, isAndroid());
+    if (platform.info.capabilities.app_updates === "apk") {
+      const release = await latestApk(updates.current);
       if (release) {
         updates.available = release.version;
         updates.notes = release.notes;
-        externalUpdateUrl = release.url;
       }
     } else {
       const { check } = await import("@tauri-apps/plugin-updater");
@@ -65,23 +64,39 @@ export async function checkNow(): Promise<void> {
         updates.notes = desktopUpdate.body ?? "";
       }
     }
-    updates.status = "idle";
+    updates.status = updates.available && updates.available === apkReady ? "ready" : "idle";
     updates.lastChecked = Date.now();
-    if (updates.available && prefs.autoInstall && platform.info.capabilities.app_updates === "in_app") await download();
+    // In the background Android's install screen is not opened; the player taps Install.
+    if (updates.available && prefs.autoInstall && updates.status === "idle") await download({ install: false });
   } catch (e) {
     updates.status = "error";
     updates.error = String(e);
   }
 }
 
-/** Desktop: download in the background, installed by restart(). Android: fetch the APK. */
-export async function download(): Promise<void> {
+/**
+ * Desktop: download in the background, installed by restart(). Android: download the APK, then
+ * (unless `install` is false) open Android's install screen right away.
+ */
+export async function download({ install = true }: { install?: boolean } = {}): Promise<void> {
   try {
     await platformReady();
-    if (platform.info.capabilities.app_updates === "external") {
-      if (!externalUpdateUrl) return;
-      const { openUrl } = await import("@tauri-apps/plugin-opener");
-      await openUrl(externalUpdateUrl);
+    if (platform.info.capabilities.app_updates === "apk") {
+      if (!updates.available || updates.status === "downloading") return;
+      if (apkReady !== updates.available) {
+        updates.status = "downloading";
+        updates.progress = 0;
+        const stop = onApkUpdateProgress((p) => { updates.progress = p.total ? p.received / p.total : 0; });
+        try {
+          apkReady = await downloadApkUpdate();
+        } finally {
+          stop();
+        }
+        updates.available = apkReady;
+      }
+      updates.status = "ready";
+      updates.error = "";
+      if (install) await installApkUpdate(apkReady);
       return;
     }
     if (!desktopUpdate || updates.status === "downloading" || updates.status === "ready") return;
@@ -104,8 +119,10 @@ export async function download(): Promise<void> {
   }
 }
 
+/** Desktop: install and restart. Android: open the install screen for the downloaded APK. */
 export async function restart(): Promise<void> {
   await platformReady();
+  if (platform.info.capabilities.app_updates === "apk") return download();
   if (desktopUpdate && updates.status === "ready") await desktopUpdate.install();
   if (platform.info.capabilities.session_completion !== "process_exit") return;
   const { relaunch } = await import("@tauri-apps/plugin-process");

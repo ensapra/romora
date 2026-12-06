@@ -34,7 +34,8 @@ Open pull requests.
 Decisions and account steps only Pau can do.
 
 - [x] Name: keeping "Romora" for now
-- [ ] Android release signing: release keystore, 4 repo secrets, keystore backup (unblocks Android in-app updates)
+- [x] Android release signing: keystore made (project files, android-signing/)
+- [ ] Android release signing: add the 2 repo secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, keep a private backup of the keystore
 - [ ] macOS notarization with an Apple Developer account
 - [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
 - [x] VirusTotal: add the repo secret `VIRUSTOTAL_API_KEY` (free key from virustotal.com) so the daily check runs
@@ -59,7 +60,8 @@ Built, but needs finishing or a check on real hardware ([TESTING.md](TESTING.md)
 - [ ] RetroAchievements sign-in for more emulators than DuckStation, PCSX2 and PPSSPP
 - [ ] Preferred recomps vs emulators: toggle in Settings (ranking is done)
 - [ ] Community scores live (needs the GitHub setup above)
-- [ ] Android update installs over the current app (needs release signing)
+- [x] Android update downloads and opens the installer inside Romora
+- [ ] Android update installs over the current app, checked on a device across two signed releases
 - [ ] Android portrait and landscape, back gesture and controller, checked on a device
 - [ ] Desktop auto update checked end to end across two versions
 
