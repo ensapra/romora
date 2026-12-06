@@ -48,7 +48,8 @@ capability contract and the distinction between automated evidence and real-devi
   extraction, first build) and saves handled the same way.
 - **Your library, from several sources:** [RomM](https://github.com/rommapp/romm) servers and
   local folders in RomM's layout (only ever read), side by side. Games come in only through
-  sources; on Android, folders come from the system folder picker.
+  sources; on Android, folders come from the system folder picker. The Library opens on a folder
+  per console (its games, then its ports, then its emulators), or groups by state, A–Z or last played.
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.

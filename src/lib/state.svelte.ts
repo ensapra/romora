@@ -18,6 +18,7 @@ import {
 } from "./api";
 import { family } from "./gamepad.svelte";
 import { platform } from "./platform.svelte";
+import type { GameState } from "./libraryGroups";
 
 export const lib = $state({
   games: [] as Game[],
@@ -86,6 +87,14 @@ export type Stage = {
   /** Stopped: something the player has to add, such as a BIOS. */
   problem?: boolean;
 };
+
+/** Ready: the ROM and an installed way to play, nothing still installing. Setup: the ROM but no
+ * way to play yet (or still setting up). Missing: not on this device. */
+export function gameState(g: Game): GameState {
+  if (!g.downloaded) return "missing";
+  const playable = !!lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined);
+  return playable ? "ready" : "setup";
+}
 
 export function installStage(id: string): Stage | null {
   const save = lib.pullingSave[id];

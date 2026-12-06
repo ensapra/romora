@@ -21,6 +21,7 @@
   import SourceManager from "./SourceManager.svelte";
   import { moveItem } from "./sources";
   import RevealModeControl from "./RevealModeControl.svelte";
+  import { libraryGroups } from "./libraryGroups";
 
   const layouts: { id: ButtonLayout; label: string }[] = [
     { id: "auto", label: "Auto" },
@@ -357,6 +358,15 @@
     </section>
     {:else if page === "library"}
     <section>
+      <h3 class="section-title">Group games by</h3>
+      <div class="segmented five" role="radiogroup" aria-label="Group games by">
+        {#each libraryGroups as g (g.id)}
+          <button role="radio" title={g.hint} aria-checked={prefs.libraryGroup === g.id} class:on={prefs.libraryGroup === g.id} onclick={() => set("libraryGroup", g.id)}>{g.label}</button>
+        {/each}
+      </div>
+      <p class="muted small">{libraryGroups.find((g) => g.id === prefs.libraryGroup)?.hint}</p>
+    </section>
+    <section>
       <h3 class="section-title">Sources</h3>
       <p class="muted small">Connected RomM servers and local game folders. A folder source shows its full path.</p>
       <SourceManager allowFolder={setup.can_pick_folder} onChange={sourceListChanged} />
@@ -680,6 +690,14 @@
   }
   .segmented.three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .segmented.five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  @media (max-width: 600px) {
+    .segmented.five {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
   .segmented button {
     display: inline-flex;

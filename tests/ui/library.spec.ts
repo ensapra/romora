@@ -1,6 +1,9 @@
 import { test, expect, tab, art, storeEmulator, openLibrary } from "./fixtures";
 
-// Library, downloads with the way-to-play picker, game info and playing.
+// Library, downloads with the way-to-play picker, game info and playing. These look at every game
+// at once, so the Library groups by state here; library-groups.spec.ts covers the console folders.
+
+test.use({ group: "state" });
 
 test("opens on Play with only the games on this device @phone", async ({ library: page }) => {
   await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
@@ -192,30 +195,33 @@ test("a favourite ranks first, votes are kept, and clicking a way to play picks 
   await expect(rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("console chips glide the Library to each console and follow the scroll", async ({ library: page }) => {
-  await tab(page, "Library").click();
-  const bar = page.getByRole("navigation", { name: "Consoles" });
-  const chip = (name: string) => bar.getByRole("button", { name: new RegExp(`^${name}`) });
-  const section = (name: string) => page.getByRole("region", { name });
+test.describe("alphabetical", () => {
+  test.use({ group: "letter" });
+  test("letter chips glide the Library to each letter and follow the scroll", async ({ library: page }) => {
+    await tab(page, "Library").click();
+    const bar = page.getByRole("navigation", { name: "Letters" });
+    const chip = (name: string) => bar.getByRole("button", { name: new RegExp(`^${name}`) });
+    const section = (name: string) => page.getByRole("region", { name, exact: true });
 
-  await chip("Sega Genesis").click();
-  await expect(chip("Sega Genesis")).toHaveClass(/\bon\b/);
-  // The section lands just below the sticky bar, not under it.
-  await expect
-    .poll(async () => {
-      const s = await section("Sega Genesis").boundingBox();
-      const b = await bar.boundingBox();
-      return s && b ? Math.round(s.y - (b.y + b.height)) : null;
-    })
-    .toBeGreaterThanOrEqual(0);
-  await expect(bar).toBeInViewport();
+    await chip("S").click();
+    await expect(chip("S")).toHaveClass(/\bon\b/);
+    // The section lands just below the sticky bar, not under it.
+    await expect
+      .poll(async () => {
+        const s = await section("S").boundingBox();
+        const b = await bar.boundingBox();
+        return s && b ? Math.round(s.y - (b.y + b.height)) : null;
+      })
+      .toBeGreaterThanOrEqual(0);
+    await expect(bar).toBeInViewport();
 
-  await chip("Nintendo 64").click();
-  await expect(chip("Nintendo 64")).toHaveClass(/\bon\b/);
-  await expect(section("Nintendo 64")).toBeInViewport();
+    await chip("C").click();
+    await expect(chip("C")).toHaveClass(/\bon\b/);
+    await expect(section("C")).toBeInViewport();
 
-  await page.getByRole("button", { name: "Back to top" }).click();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.getByRole("button", { name: "Back to top" }).click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
 });
 
 test("the controller brings a console chip past the faded edge into view", async ({ library: page }) => {

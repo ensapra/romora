@@ -34,7 +34,19 @@ export async function storeEmulator(page: Page, console: string, emulator: strin
   return sheet.locator("article").filter({ has: page.getByRole("heading", { name: emulator, exact: true }) });
 }
 
-export const test = base.extend<{ library: Page; noErrors: void }>({
+export type Group = "console" | "none" | "state" | "letter" | "played";
+
+export const test = base.extend<{ library: Page; noErrors: void; group: Group | undefined }>({
+  /** How the Library groups games; unset keeps the default (console folders). */
+  group: [undefined, { option: true }],
+  page: async ({ page, group }, use) => {
+    if (group)
+      await page.addInitScript((g) => {
+        const prefs = JSON.parse(localStorage.getItem("romora-prefs") ?? "{}");
+        localStorage.setItem("romora-prefs", JSON.stringify({ ...prefs, libraryGroup: g }));
+      }, group);
+    await use(page);
+  },
   // Every test fails on an uncaught error or a console error in the page.
   noErrors: [
     async ({ page }, use) => {

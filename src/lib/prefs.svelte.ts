@@ -1,5 +1,9 @@
 // Small UI preferences kept on this device.
 
+import { libraryGroups, type LibraryGroup } from "./libraryGroups";
+
+const libraryGroupIds: string[] = libraryGroups.map((g) => g.id);
+
 export type ButtonLayout = "auto" | "xbox" | "playstation" | "switch";
 export type ArtShape = "tall" | "square" | "wide";
 export type Theme = "dark" | "light";
@@ -24,6 +28,8 @@ type Prefs = {
   homeTagMode: RevealMode;
   /** The info and delete buttons in the cover's corner. */
   homeActionsMode: RevealMode;
+  /** How the Library groups games. */
+  libraryGroup: LibraryGroup;
   /** Look for new versions at start and every few hours. */
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
@@ -45,6 +51,7 @@ const defaults: Prefs = {
   homeConsoleMode: "hover",
   homeTagMode: "hover",
   homeActionsMode: "hover",
+  libraryGroup: "console",
   autoCheck: true,
   autoInstall: false,
 };
@@ -63,6 +70,7 @@ function load(): Prefs {
     if (!["tall", "square", "wide"].includes(p.artShape)) p.artShape = defaults.artShape;
     if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
     if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
+    if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
     for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall"] as const)

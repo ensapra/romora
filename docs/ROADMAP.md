@@ -46,6 +46,7 @@ Decisions and account steps only Pau can do.
 - [ ] GitHub App: Issues read and write, for in-app bug reports
 - [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable, Discussions on with a Scores category ([scores.md](scores.md))
 - [x] Library by console: sticky console bar, a chip glides to its section, the bar follows the scroll
+- [x] Library console folders (games, ports, emulators) and a "Group by" setting: console, none, state, A–Z, last played
 
 ## Partly done
 

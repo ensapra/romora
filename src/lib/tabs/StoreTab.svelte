@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import ConsoleArt from "../ConsoleArt.svelte";
   import RecompArt from "../RecompArt.svelte";
+  import FolderTile from "../FolderTile.svelte";
   import { howMade, kindLabel, portType } from "../ports";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { prefs } from "../prefs.svelte";
@@ -75,7 +76,7 @@
   function closeSheet() {
     const id = sheet;
     sheet = null;
-    queueMicrotask(() => document.querySelector<HTMLElement>(`.console[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
+    queueMicrotask(() => document.querySelector<HTMLElement>(`.folder[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
   }
 
   onMount(() =>
@@ -204,32 +205,36 @@
 
 {#if kind !== "emulator" && byGame.length}
   {#if kind === "all"}<h2 class="section section-title">Ports <span class="count">{byGame.length} games</span></h2>{/if}
-  <div class="consoles" style="--per-row: {prefs.perRow}">
+  <div class="folder-grid" style="--per-row: {prefs.perRow}">
     {#each byGame as g (g.key)}
       {@const count = g.list.filter((r) => installed.has(r.id)).length}
-      <button class="console" class:off={count === 0} data-card data-id={g.key} onclick={() => openSheet(g.key)}>
-        <span class="art"><RecompArt title={g.title} platform={g.platform} console={name(g.platform)} label={ribbon(g.list)} /></span>
-        <span class="cname">{g.title}</span>
-        <span class="muted small">
-          {count ? `${count} installed` : "None installed"} · {g.list.length} port{g.list.length === 1 ? "" : "s"}
-        </span>
-      </button>
+      <FolderTile
+        id={g.key}
+        name={g.title}
+        off={count === 0}
+        sub="{count ? `${count} installed` : 'None installed'} · {g.list.length} port{g.list.length === 1 ? '' : 's'}"
+        onclick={() => openSheet(g.key)}
+      >
+        {#snippet art()}<RecompArt title={g.title} platform={g.platform} console={name(g.platform)} label={ribbon(g.list)} />{/snippet}
+      </FolderTile>
     {/each}
   </div>
 {/if}
 
 {#if kind !== "port" && byConsole.length}
   {#if kind === "all"}<h2 class="section section-title">Emulators <span class="count">{byConsole.length} consoles</span></h2>{/if}
-  <div class="consoles" style="--per-row: {prefs.perRow}">
+  <div class="folder-grid" style="--per-row: {prefs.perRow}">
     {#each byConsole as c (c.id)}
       {@const count = c.list.filter((e) => installed.has(e.id)).length}
-      <button class="console" class:off={count === 0} data-card data-id={c.id} onclick={() => openSheet(c.id)}>
-        <span class="art"><ConsoleArt id={c.id} /></span>
-        <span class="cname">{name(c.id)}</span>
-        <span class="muted small">
-          {count ? `${count} installed` : "None installed"} · {c.list.length} available
-        </span>
-      </button>
+      <FolderTile
+        id={c.id}
+        name={name(c.id)}
+        off={count === 0}
+        sub="{count ? `${count} installed` : 'None installed'} · {c.list.length} available"
+        onclick={() => openSheet(c.id)}
+      >
+        {#snippet art()}<ConsoleArt id={c.id} />{/snippet}
+      </FolderTile>
     {/each}
   </div>
 {/if}
@@ -309,61 +314,8 @@
   .section {
     margin: 8px 0 14px;
   }
-  .consoles + .section {
+  .folder-grid + .section {
     margin-top: 34px;
-  }
-  .consoles {
-    display: grid;
-    grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
-    gap: 22px 18px;
-  }
-  @media (max-width: 600px) {
-    .consoles {
-      grid-template-columns: repeat(min(var(--per-row, 3), 3), minmax(0, 1fr));
-      gap: 16px 12px;
-    }
-  }
-  .console {
-    border: 0;
-    background: transparent;
-    padding: 0;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .console .art {
-    position: relative;
-    aspect-ratio: 4 / 3;
-    border-radius: var(--radius);
-    overflow: hidden;
-    border: 2px solid transparent;
-    transition: transform 0.15s, border-color 0.15s, filter 0.2s;
-  }
-  .console:hover .art,
-  .console:focus-visible .art {
-    transform: translateY(-2px);
-    border-color: var(--accent);
-  }
-  .console:focus-visible {
-    outline: none;
-  }
-  /* Same as a game that isn't downloaded: grey until an emulator for it is installed. */
-  .console.off .art {
-    filter: grayscale(1) brightness(0.6);
-  }
-  .cname {
-    font-weight: 600;
-    margin-top: 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .console .small {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .scrim {
     position: fixed;
