@@ -280,8 +280,12 @@
       {#if details}
         <dl class="stats">
           <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
-          <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
-          <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
+          <!-- Playing writes a save, so one line covers both; the save only shows when never played here. -->
+          {#if details.last_played || !details.latest_save}
+            <div><dt>Last played</dt><dd>{when(details.last_played)}</dd></div>
+          {:else}
+            <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
+          {/if}
           <div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>
         </dl>
       {/if}
@@ -457,9 +461,12 @@
   .remove-ask svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
   .remove-device:hover { filter: brightness(1.12); }
-  .game-activity .stats { grid-template-columns: minmax(0, 1fr); margin: 0; }
-  .game-activity .stats div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
-  .game-activity dd { margin: 0; }
+  /* One compact card: a line per figure. */
+  .game-activity .stats { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 2px 12px; border-radius: 12px; background: var(--surface-2); }
+  .game-activity .stats div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; background: none; border-radius: 0; }
+  .game-activity .stats div + div { border-top: 1px solid var(--line); }
+  .game-activity dt { font-size: 0.8rem; }
+  .game-activity dd { margin: 0; font-size: 0.9rem; }
   @container (min-width: 560px) {
     .options-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
   }

@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api, type Game, type PlayOption, type Vote } from "./api";
-  import { github, loadGithub } from "./github.svelte";
-  import GithubAccount from "./GithubAccount.svelte";
+  import { api, type Game, type PlayOption } from "./api";
   import { saveWarning } from "./saves";
+  import { ratingLine } from "./playOptions";
   import AppThumb from "./AppThumb.svelte";
   import { catalogItem } from "./catalog.svelte";
 
@@ -18,44 +16,23 @@
     onChoose?: (id: string) => void;
   } = $props();
 
-
   let options = $state<PlayOption[] | null>(null);
   // Play uses the player's pick when it is still offered, else the top option.
   const inUse = $derived(options?.find((o) => o.id === choice)?.id ?? options?.[0]?.id ?? null);
-  let votes = $state<Record<string, Vote>>({});
-  let busy = $state("");
   let error = $state("");
-  let askSignIn = $state(false);
-
   let favourites = $state<Record<string, boolean>>({});
 
-  function load() {
+  $effect(() => {
     api
       .playOptions(game.platform, game.name)
       .then((o) => {
         options = o;
-        votes = Object.fromEntries(o.map((x) => [x.id, x.my_vote]));
         favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
       })
       .catch((e) => (error = String(e)));
-  }
-
-  onMount(() => {
-    load();
-    if (!github.loaded) loadGithub();
   });
 
-  // Signing in brings the player's votes and starred repos; reload to show them.
-  let seenLogin: string | null | undefined;
-  $effect(() => {
-    const login = github.login;
-    if (seenLogin !== undefined && login !== seenLogin) {
-      askSignIn = false;
-      load();
-    }
-    seenLogin = login;
-  });
-
+  /** Favourites are the only thing kept: always ranked first for you. */
   async function toggleFavourite(o: PlayOption) {
     const next = !favourites[o.id];
     favourites[o.id] = next;
@@ -65,38 +42,6 @@
     } catch (e) {
       favourites[o.id] = !next;
       error = String(e);
-    }
-  }
-
-  const TIERS = { S: "Definitive", A: "Complete", B: "Playable", C: "Rough", D: "Experimental" } as const;
-
-  function score(o: PlayOption) {
-    const tier = o.tier ? `RecompHaven: ${TIERS[o.tier]}` : "";
-    if (!o.score.votes) return tier || "No votes yet";
-    const pct = Math.round((o.score.average / 5) * 100);
-    return [`${pct}% liked · ${o.score.votes} ${o.score.votes === 1 ? "vote" : "votes"}`, tier].filter(Boolean).join(" · ");
-  }
-
-  let note = $state("");
-
-  async function cast(o: PlayOption, v: "up" | "down") {
-    const next: Vote = votes[o.id] === v ? "none" : v;
-    const before = votes[o.id] ?? "none";
-    busy = o.id;
-    error = "";
-    votes[o.id] = next;
-    try {
-      const shared = await api.vote(game.platform, game.name, o.id, next);
-      note = shared
-        ? "Your vote counts for everyone within the hour."
-        : github.login
-          ? "Saved. It goes to GitHub as soon as it can."
-          : "Saved on this device. Sign in with GitHub to share your votes.";
-    } catch (e) {
-      votes[o.id] = before;
-      error = String(e);
-    } finally {
-      busy = "";
     }
   }
 </script>
@@ -117,48 +62,23 @@
             onclick={onChoose ? () => inUse !== o.id && onChoose(o.id) : undefined}
           >
             <strong>{o.name}</strong>
-            <span class="muted">
-              {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite || o.my_vote === "up" ? "Your pick" : "Recommended"}</em>{/if}
+            <span class="muted line">
+              {o.kind === "port" ? "Port" : "Emulator"}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
             </span>
-            <span class="muted score">{score(o)}</span>
             {#if saveWarning(o)}<span class="save-warning" title={saveWarning(o)}>{saveWarning(o)}</span>{/if}
           </svelte:element>
-          <div class="thumbs">
-            <button
-              class="thumb star"
-              aria-label="Favourite"
-              aria-pressed={!!favourites[o.id]}
-              class:on={favourites[o.id]}
-              title="Favourite: always ranked first for you"
-              onclick={() => toggleFavourite(o)}>{favourites[o.id] ? "★" : "☆"}</button
-            >
-              <button
-                class="thumb"
-                aria-label="Plays well"
-                aria-pressed={votes[o.id] === "up"}
-                class:on={votes[o.id] === "up"}
-                disabled={busy === o.id}
-                onclick={() => cast(o, "up")}>👍</button
-              >
-              <button
-                class="thumb"
-                aria-label="Plays badly"
-                aria-pressed={votes[o.id] === "down"}
-                class:on={votes[o.id] === "down"}
-                disabled={busy === o.id}
-                onclick={() => cast(o, "down")}>👎</button
-              >
-          </div>
+          <button
+            class="star"
+            aria-label="Favourite"
+            aria-pressed={!!favourites[o.id]}
+            class:on={favourites[o.id]}
+            title="Favourite: always ranked first for you"
+            onclick={() => toggleFavourite(o)}>{favourites[o.id] ? "★" : "☆"}</button
+          >
         </li>
       {/each}
     </ul>
-    {#if askSignIn && !github.login}
-      <GithubAccount />
-    {/if}
     {#if error}<p class="error small">{error}</p>{/if}
-    {#if note}
-      <p class="muted small">{note}</p>
-    {/if}
   </section>
 {:else if error}
   <p class="error small">{error}</p>
@@ -183,11 +103,11 @@
     gap: 6px;
   }
   li {
-    --thumb-w: 72px;
+    --thumb-w: 64px;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     border-radius: 12px;
     background: var(--surface-2);
     /* The way Play uses is outlined; the others are one click away. */
@@ -225,48 +145,37 @@
     color: var(--accent);
     font-weight: 600;
   }
-  .thumbs {
-    display: flex;
-    gap: 6px;
-  }
-  .thumb {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    font-size: 1.05rem;
-    filter: grayscale(1);
-    opacity: 0.7;
-  }
-  .thumb.on {
-    filter: none;
-    opacity: 1;
-    border-color: var(--accent);
+  .line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .star {
-    filter: none;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
     color: var(--muted);
+    font-size: 1.15rem;
+  }
+  .star:hover {
+    background: var(--surface);
   }
   .star.on {
     color: #f5c542;
   }
-  /* Narrow, as under the cover: name on its own line, the buttons below it. */
-  @container (max-width: 420px) {
-    li {
-      flex-wrap: wrap;
-      row-gap: 8px;
-    }
-    .name {
-      flex-basis: 100%;
-    }
-    .thumbs {
-      margin-left: auto;
-    }
-  }
-  .thumb:focus-visible {
+  .star:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  @container (max-width: 420px) {
+    li {
+      --thumb-w: 56px;
+      gap: 10px;
+      padding: 8px 10px;
+    }
   }
   .small {
     font-size: 0.85rem;

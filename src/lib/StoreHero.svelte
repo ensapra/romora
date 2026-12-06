@@ -68,6 +68,7 @@
           <div class="shade"></div>
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
+            <!-- The download button follows the name, right where the eye ends. -->
             <div class="title-row">
               <h2>{s.item.name}</h2>
               {#if installed(s.item.id)}
@@ -180,17 +181,12 @@
     left: clamp(20px, 4vw, 44px);
     top: 0;
     bottom: 0;
-    width: min(44%, 440px);
+    width: min(50%, 560px);
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 6px;
     pointer-events: none;
-  }
-  .title-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
   }
   .get {
     position: relative;
@@ -236,17 +232,18 @@
     background: var(--accent);
     color: var(--accent-ink);
   }
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
   h2 {
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
     margin: 0;
     font-size: clamp(1.4rem, 3vw, 2.2rem);
-    line-height: 1.1;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
   }
   .for {
     margin: 0;
