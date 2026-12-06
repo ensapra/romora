@@ -1,5 +1,6 @@
 //! The saves list from RomM.
 
+use crate::locks::MutexExt;
 use serde::Serialize;
 use tauri::State;
 
@@ -21,7 +22,7 @@ pub struct SaveEntry {
 /// Every save on RomM for this account, newest first.
 #[tauri::command]
 pub async fn list_saves(lib: State<'_, Library>) -> Result<Vec<SaveEntry>, String> {
-    if !matches!(lib.config.lock().unwrap().source, Some(LibrarySource::Romm(_))) {
+    if !matches!(lib.config.locked().source, Some(LibrarySource::Romm(_))) {
         return Ok(Vec::new());
     }
     let auth = lib.romm_auth().await?;
@@ -30,11 +31,11 @@ pub async fn list_saves(lib: State<'_, Library>) -> Result<Vec<SaveEntry>, Strin
         .json()
         .await
         .map_err(|e| e.to_string())?;
-    if lib.roms.lock().unwrap().is_empty() {
+    if lib.roms.locked().is_empty() {
         let roms = romm::list_roms(&auth).await?;
-        *lib.roms.lock().unwrap() = roms;
+        *lib.roms.locked() = roms;
     }
-    let roms = lib.roms.lock().unwrap().clone();
+    let roms = lib.roms.locked().clone();
     let mut out: Vec<SaveEntry> = saves
         .iter()
         .filter_map(|s| {

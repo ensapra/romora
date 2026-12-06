@@ -15,6 +15,7 @@ pub mod package;
 pub mod releases;
 pub mod script;
 
+use crate::locks::{MutexExt, RwLockExt};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
@@ -54,15 +55,15 @@ static MERGED: RwLock<Option<Arc<Vec<Entry>>>> = RwLock::new(None);
 static RELEASE_ADDONS: RwLock<Option<HashMap<String, Manifest>>> = RwLock::new(None);
 
 pub fn entries() -> Arc<Vec<Entry>> {
-    MERGED.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
+    MERGED.read_locked().clone().unwrap_or_default()
 }
 
 pub fn lists_releases(addon: &str) -> bool {
-    RELEASE_ADDONS.read().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|m| m.contains_key(addon))
+    RELEASE_ADDONS.read_locked().as_ref().is_some_and(|m| m.contains_key(addon))
 }
 
 fn release_addon(addon: &str) -> Option<Manifest> {
-    RELEASE_ADDONS.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(addon).cloned()
+    RELEASE_ADDONS.read_locked().as_ref()?.get(addon).cloned()
 }
 
 fn fill(template: &str, m: &Entry) -> String {
@@ -115,7 +116,7 @@ pub async fn addon_profile(m: &Entry) -> Option<Value> {
 static ROOT: RwLock<Option<PathBuf>> = RwLock::new(None);
 
 fn script_text(addon: &str, file: &str) -> Result<String, String> {
-    let root = ROOT.read().unwrap_or_else(|e| e.into_inner()).clone().ok_or("Addons are not loaded")?;
+    let root = ROOT.read_locked().clone().ok_or("Addons are not loaded")?;
     std::fs::read_to_string(root.join(addon).join(file)).map_err(|e| format!("{addon}/{file}: {e}"))
 }
 
@@ -209,7 +210,7 @@ impl Addons {
 
     fn open(app: AppHandle, root: PathBuf, cache: PathBuf) -> Self {
         std::fs::create_dir_all(&root).ok();
-        *ROOT.write().unwrap_or_else(|e| e.into_inner()) = Some(root.clone());
+        *ROOT.write_locked() = Some(root.clone());
         let mut prefs: Prefs = fetch::read_json(&root.join("prefs.json")).unwrap_or_default();
         let defaults = package::bundled();
         // Default Addons: installed once, and brought up to the built-in version when that is
@@ -274,7 +275,7 @@ impl Addons {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, (Vec<Loaded>, Prefs)> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.locked()
     }
 
     fn save_prefs(&self, prefs: &Prefs) {
@@ -302,8 +303,8 @@ impl Addons {
                 .collect();
             (merged, rel)
         };
-        *RELEASE_ADDONS.write().unwrap_or_else(|e| e.into_inner()) = Some(release_addons);
-        *MERGED.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(merged));
+        *RELEASE_ADDONS.write_locked() = Some(release_addons);
+        *MERGED.write_locked() = Some(Arc::new(merged));
         self.app.emit(CHANGED_EVENT, ()).ok();
     }
 

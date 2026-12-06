@@ -1,5 +1,6 @@
 //! Setup: choosing RomM or a folder, signing in, the BIOS source and preferences.
 
+use crate::locks::MutexExt;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -34,7 +35,7 @@ pub struct SetupState {
 #[tauri::command]
 pub fn setup_state(lib: State<'_, Library>) -> SetupState {
     let download_dir = lib.download_dir().to_string_lossy().into_owned();
-    let cfg = lib.config.lock().unwrap();
+    let cfg = lib.config.locked();
     let (source, romm_url, username, local_path) = match &cfg.source {
         Some(LibrarySource::Romm(a)) => (Some("romm"), Some(a.url.clone()), Some(a.username.clone()), None),
         Some(LibrarySource::Local { path }) => (Some("local"), None, None, Some(path.to_string_lossy().into_owned())),
@@ -97,7 +98,7 @@ pub fn set_save_target(lib: State<'_, Library>, target: SaveTarget) -> Result<()
 #[tauri::command]
 pub async fn romm_sign_in_again(lib: State<'_, Library>, password: String) -> Result<(), String> {
     let current = {
-        let cfg = lib.config.lock().unwrap();
+        let cfg = lib.config.locked();
         match (&cfg.source, &cfg.romm) {
             (Some(LibrarySource::Romm(a)), _) => a.clone(),
             (_, Some(a)) => a.clone(),
@@ -127,7 +128,7 @@ pub struct RommAccount {
 
 #[tauri::command]
 pub fn romm_account(lib: State<'_, Library>) -> Option<RommAccount> {
-    let cfg = lib.config.lock().unwrap();
+    let cfg = lib.config.locked();
     let a = match (&cfg.source, &cfg.romm) {
         (Some(LibrarySource::Romm(a)), _) => a,
         (_, Some(a)) => a,
@@ -147,7 +148,7 @@ pub struct BiosSetup {
 
 #[tauri::command]
 pub fn bios_setup(lib: State<'_, Library>) -> BiosSetup {
-    let cfg = lib.config.lock().unwrap();
+    let cfg = lib.config.locked();
     let romm_available = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
     let source = cfg.bios_source;
     drop(cfg);
@@ -167,7 +168,7 @@ impl Library {
     }
 
     pub fn bios_source(&self) -> BiosSource {
-        self.config.lock().unwrap().bios_source
+        self.config.locked().bios_source
     }
 }
 
@@ -201,7 +202,7 @@ pub async fn set_local_folder(lib: State<'_, Library>, path: serde_json::Value) 
 #[tauri::command]
 pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
     lib.forget_roms();
-    let added: Vec<String> = lib.config.lock().unwrap().sources.iter().map(|s| s.id.clone()).collect();
+    let added: Vec<String> = lib.config.locked().sources.iter().map(|s| s.id.clone()).collect();
     for id in &added {
         lib.forget_source_roms(id);
     }
@@ -286,7 +287,7 @@ pub fn list_source_types() -> Vec<crate::sources::registry::SourceTypeInfo> {
 /// Every source with whether it can be reached now.
 #[tauri::command]
 pub async fn list_sources(lib: State<'_, Library>) -> Result<Vec<SourceInfo>, String> {
-    let sources = lib.config.lock().unwrap().all_sources();
+    let sources = lib.config.locked().all_sources();
     let mut result = Vec::new();
     for source in sources {
         let (connected, error) = match &source.source {
@@ -326,7 +327,7 @@ fn source_name(name: Option<String>, fallback: String) -> String {
 /// Adds a source. With none set up yet it becomes the first source (plain game ids, used
 /// for save sync); otherwise it is added next to the others.
 fn add_source_config(lib: &Library, source: LibrarySource, name: String) -> Result<SourceInfo, String> {
-    let first = lib.config.lock().unwrap().source.is_none() && lib.config.lock().unwrap().sources.is_empty();
+    let first = lib.config.locked().source.is_none() && lib.config.locked().sources.is_empty();
     if first {
         lib.forget_roms();
         lib.update_config(|c| c.source = Some(source))?;
@@ -344,8 +345,7 @@ pub(crate) fn register_imported_folder_source(lib: &Library, root: PathBuf, name
     std::fs::create_dir_all(&root).map_err(|e| format!("Could not create the imported games folder: {e}"))?;
     let existing = lib
         .config
-        .lock()
-        .unwrap()
+        .locked()
         .all_sources()
         .into_iter()
         .find(|entry| matches!(&entry.source, LibrarySource::Local { path } if path == &root));

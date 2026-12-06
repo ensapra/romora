@@ -2,6 +2,7 @@
 //! and `virustotal.json`. Reading needs no account. Each is used from memory while fresh,
 //! else downloaded, else the last copy on disk, else empty, so callers work offline.
 
+use crate::locks::MutexExt;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -23,7 +24,7 @@ impl<T: DeserializeOwned + Clone + Default> Published<T> {
 
     /// The file, and whether it was just downloaded. Never fails.
     pub async fn get(&self) -> (T, bool) {
-        if let Some((at, file)) = &*self.state.lock().unwrap() {
+        if let Some((at, file)) = &*self.state.locked() {
             if at.elapsed() < self.fresh_for {
                 return (file.clone(), false);
             }
@@ -38,7 +39,7 @@ impl<T: DeserializeOwned + Clone + Default> Published<T> {
             }
             Err(_) => (read(&self.cache).unwrap_or_default(), false),
         };
-        *self.state.lock().unwrap() = Some((Instant::now(), file.clone()));
+        *self.state.locked() = Some((Instant::now(), file.clone()));
         (file, fresh)
     }
 }

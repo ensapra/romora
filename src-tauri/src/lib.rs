@@ -14,6 +14,7 @@ mod github;
 mod http;
 mod launcher;
 mod library;
+mod locks;
 mod imports;
 #[cfg(desktop)]
 mod migrate;

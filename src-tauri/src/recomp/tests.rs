@@ -538,3 +538,16 @@ fn cartridge_ids_work_in_all_three_n64_byte_orders() {
         std::fs::write(&path, variant).unwrap(); assert_eq!(super::identity::ids(&path).unwrap(), ["NZSE"]);
     }
 }
+
+#[test]
+fn a_broken_or_foreign_profile_is_unusable_so_other_locations_are_tried() {
+    let f = Fixture::new();
+    let install = f.0.join("install");
+    let load = || Setup::load_from(&install, &install, &f.0.join("game.rom"), "owner/game");
+    std::fs::write(install.join("recomplauncher.json"), b"{ not json").unwrap();
+    assert!(matches!(load(), Err(LoadError::Unusable(_))));
+    std::fs::write(install.join("recomplauncher.json"), br#"{"format": 2}"#).unwrap();
+    assert!(matches!(load(), Err(LoadError::Unusable(_))));
+    std::fs::write(install.join("recomplauncher.json"), br#"{"format": 1, "repo": "someone/else"}"#).unwrap();
+    assert!(matches!(load(), Err(LoadError::Unusable(_))));
+}

@@ -165,6 +165,7 @@ fn parse_unsatisfied_total(v: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::locks::MutexExt;
     use crate::downloads::stop::Reason;
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -221,7 +222,7 @@ mod tests {
                         head.lines().find_map(|l| l.strip_prefix(&format!("{name}: ")).map(|v| v.trim().to_string()))
                     };
                     let range = header("range");
-                    seen.lock().unwrap().push(range.clone().unwrap_or_default());
+                    seen.locked().push(range.clone().unwrap_or_default());
                     let if_range_ok = header("if-range").is_none_or(|v| v == etag);
                     let start = match (mode, range, if_range_ok) {
                         (Mode::Ranges, Some(r), true) => {
@@ -288,7 +289,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(std::fs::read(&part).unwrap(), body());
-        assert_eq!(seen.lock().unwrap()[0], "bytes=30000-");
+        assert_eq!(seen.locked()[0], "bytes=30000-");
     }
 
     #[tokio::test]

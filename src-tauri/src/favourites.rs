@@ -2,6 +2,7 @@
 //! choices sync through the settings gist (`gist.rs`) and starring a project's repository on
 //! GitHub counts too (read only). Ratings come from the Addons' sources, not from Romora.
 
+use crate::locks::MutexExt;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -75,8 +76,7 @@ impl Favourites {
     /// The signed-in GitHub login and token.
     pub fn account(&self) -> Result<(String, String), String> {
         self.auth
-            .lock()
-            .unwrap()
+            .locked()
             .as_ref()
             .map(|a| (a.login.clone(), a.token.clone()))
             .ok_or_else(|| "Sign in with GitHub first".to_string())
@@ -84,8 +84,7 @@ impl Favourites {
 
     fn token(&self) -> Result<String, String> {
         self.auth
-            .lock()
-            .unwrap()
+            .locked()
             .as_ref()
             .map(|a| a.token.clone())
             .ok_or_else(|| "Sign in with GitHub first".to_string())
@@ -105,8 +104,8 @@ impl Favourites {
                 self.secrets.delete(GITHUB_SECRET)?;
             }
         }
-        *self.auth.lock().unwrap() = auth;
-        *self.starred.lock().unwrap() = None;
+        *self.auth.locked() = auth;
+        *self.starred.locked() = None;
         Ok(())
     }
 
@@ -121,7 +120,7 @@ impl Favourites {
     /// Catalog entries whose repo the player starred on GitHub. Empty when signed out or
     /// when GitHub refuses (for example, the app was not granted Starring).
     async fn starred(&self, catalog: &[Manifest]) -> HashSet<String> {
-        if let Some((at, set)) = &*self.starred.lock().unwrap() {
+        if let Some((at, set)) = &*self.starred.locked() {
             if at.elapsed() < FRESH_FOR {
                 return set.clone();
             }
@@ -140,14 +139,14 @@ impl Favourites {
             }
         }
         let set: HashSet<String> = catalog.iter().filter(|m| repos.contains(&m.source.key())).map(|m| m.id.clone()).collect();
-        *self.starred.lock().unwrap() = Some((Instant::now(), set.clone()));
+        *self.starred.locked() = Some((Instant::now(), set.clone()));
         set
     }
 
     /// Favourites on this device plus starred repos.
     async fn favourites(&self, catalog: &[Manifest]) -> HashSet<String> {
         let starred = self.starred(catalog).await;
-        effective_favourites(&starred, &self.picks.lock().unwrap().favourites)
+        effective_favourites(&starred, &self.picks.locked().favourites)
     }
 }
 
@@ -232,7 +231,7 @@ pub struct Account {
 pub fn github_account(favourites: State<'_, Favourites>) -> Account {
     Account {
         sign_in_available: !CLIENT_ID.is_empty(),
-        login: favourites.auth.lock().unwrap().as_ref().map(|a| a.login.clone()),
+        login: favourites.auth.locked().as_ref().map(|a| a.login.clone()),
     }
 }
 
@@ -368,7 +367,7 @@ pub fn set_favourite(favourites: State<'_, Favourites>, id: String, favourite: b
     if !crate::catalog::all().iter().any(|m| m.id == id) {
         return Err(format!("{id} is not in the catalog"));
     }
-    let mut picks = favourites.picks.lock().unwrap();
+    let mut picks = favourites.picks.locked();
     picks.favourites.insert(id, Choice { on: favourite, at: now_ms() });
     favourites.save_picks(&picks)
 }
@@ -376,7 +375,7 @@ pub fn set_favourite(favourites: State<'_, Favourites>, id: String, favourite: b
 /// The player's ★ choices, for settings sync.
 #[tauri::command]
 pub fn favourite_choices(favourites: State<'_, Favourites>) -> BTreeMap<String, Choice> {
-    favourites.picks.lock().unwrap().favourites.clone()
+    favourites.picks.locked().favourites.clone()
 }
 
 /// Merges ★ choices synced from other devices into this one (newest choice per entry wins)
@@ -386,7 +385,7 @@ pub fn merge_favourite_choices(
     favourites: State<'_, Favourites>,
     choices: BTreeMap<String, Choice>,
 ) -> Result<BTreeMap<String, Choice>, String> {
-    let mut picks = favourites.picks.lock().unwrap();
+    let mut picks = favourites.picks.locked();
     picks.favourites = merge_choices(&picks.favourites, &choices);
     favourites.save_picks(&picks)?;
     Ok(picks.favourites.clone())
