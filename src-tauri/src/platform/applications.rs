@@ -61,12 +61,23 @@ pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
 }
 
 /// Android's special permissions that Romora asks for up front. Always granted off Android.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Permissions {
     /// "Install unknown apps": Romora may open Android's install screen.
     pub install_apps: bool,
     /// "All files access": Romora may use a shared folder that emulators can read.
     pub all_files: bool,
+    /// Android: the device's shared storage, e.g. `/storage/emulated/0`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<String>,
+}
+
+/// Romora's folder in shared storage (`Romora/`), which emulator apps open by path. `None`
+/// off Android or until the player allows "All files access".
+pub fn shared_root(app: &AppHandle) -> Option<std::path::PathBuf> {
+    let p = native::permissions(app).map_err(|e| log::warn!("Could not read Android's permissions: {e}")).ok()?;
+    let storage = p.storage.filter(|s| !s.is_empty())?;
+    p.all_files.then(|| Path::new(&storage).join("Romora"))
 }
 
 #[tauri::command(async)]
@@ -211,7 +222,7 @@ mod native {
     }
 
     pub fn permissions(_app: &AppHandle) -> Result<super::Permissions, String> {
-        Ok(super::Permissions { install_apps: true, all_files: true })
+        Ok(super::Permissions { install_apps: true, all_files: true, storage: None })
     }
 
     pub fn open_permission(_app: &AppHandle, _kind: &str) -> Result<(), String> {

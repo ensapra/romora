@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { parse } from "smol-toml";
-import { release } from "./lib/github-releases.mjs";
+import { buildAsset, release } from "./lib/github-releases.mjs";
 import { EMULATORS, PORTS, consoleOf, manifests, portPath } from "./lib/catalog.mjs";
 
 const dirs = [PORTS, EMULATORS];
@@ -59,21 +59,12 @@ for (const dir of dirs) {
       const forge = b.github ? undefined : m.source.forge;
       try {
         const rel = await release(repo, !!m.source.prerelease, forge);
-        const re = new RegExp(b.asset);
-        const hits = rel.assets.filter((a) => re.test(a.name));
-        if (hits.length === 1) {
-          rows.push({ id: m.id, platform: b.platform, status: "ok", detail: `${rel.tag_name}: ${hits[0].name}` });
-          if (checkApks && b.platform === "android") {
-            const row = await checkApkPackage(m, b, hits[0]);
-            rows.push(row);
-            if (row.status === "FAIL") failures++;
-          }
-        } else {
-          failures++;
-          const what = hits.length
-            ? `matches ${hits.length} files: ${hits.map((h) => h.name).join(", ")}`
-            : `matches no file (files: ${rel.assets.map((a) => a.name).join(", ") || "none"})`;
-          rows.push({ id: m.id, platform: b.platform, status: "FAIL", detail: `${rel.tag_name}: \`${b.asset}\` ${what}` });
+        const asset = await buildAsset(rel, b);
+        rows.push({ id: m.id, platform: b.platform, status: "ok", detail: `${rel.tag_name}: ${asset.name}` });
+        if (checkApks && b.platform === "android") {
+          const row = await checkApkPackage(m, b, asset);
+          rows.push(row);
+          if (row.status === "FAIL") failures++;
         }
       } catch (e) {
         failures++;

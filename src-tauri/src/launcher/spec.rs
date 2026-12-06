@@ -14,6 +14,12 @@ pub struct Placeholders {
     pub install: PathBuf,
     /// Android: a `content://` link to the ROM that the emulator app is allowed to read.
     pub rom_uri: Option<String>,
+    /// Android: Romora's shared folder, which other apps open by path.
+    pub shared: Option<PathBuf>,
+    /// Android: the app that is started.
+    pub package: Option<String>,
+    /// Android: the `cores` value for the game's console.
+    pub core: Option<String>,
 }
 
 impl Placeholders {
@@ -22,10 +28,20 @@ impl Placeholders {
             .replace("{rom}", &self.rom.to_string_lossy())
             .replace("{saves}", &self.saves.to_string_lossy())
             .replace("{install}", &self.install.to_string_lossy());
-        match &self.rom_uri {
+        let mut filled = match &self.rom_uri {
             Some(uri) => filled.replace("{rom_uri}", uri),
             None => filled,
+        };
+        if let Some(shared) = &self.shared {
+            filled = filled.replace("{shared}", &shared.to_string_lossy());
         }
+        if let Some(package) = &self.package {
+            filled = filled.replace("{package}", package);
+        }
+        if let Some(core) = &self.core {
+            filled = filled.replace("{core}", core);
+        }
+        filled
     }
 }
 
@@ -207,6 +223,9 @@ mod tests {
             saves: "/s/n64/Zelda".into(),
             install: "/e/x".into(),
             rom_uri: Some("content://app.romora.fileprovider/roms/n64/Zelda.z64".into()),
+            shared: None,
+            package: None,
+            core: None,
         }
     }
 
@@ -239,6 +258,35 @@ mod tests {
         assert_eq!(args(&Build::default(), Kind::Emulator, WindowMode::Windowed, &values()), ["/g/n64/Zelda.z64"]);
     }
 
+    fn plain_launch(package: &str) -> AndroidLaunch {
+        AndroidLaunch {
+            package: package.into(),
+            activity: None,
+            action: None,
+            data: None,
+            extras: Default::default(),
+            rom_path: false,
+            cores: Default::default(),
+            config: None,
+        }
+    }
+
+    #[test]
+    fn fills_android_shared_folder_core_and_package() {
+        let a = AndroidLaunch {
+            extras: [("LIBRETRO".to_string(), "/data/data/{package}/cores/{core}_libretro_android.so".to_string()), ("CONFIGFILE".to_string(), "{shared}/retroarch/retroarch.cfg".to_string())].into(),
+            ..plain_launch("com.retroarch.aarch64")
+        };
+        let v = Placeholders { shared: Some("/storage/emulated/0/Romora".into()), package: Some("com.retroarch.aarch64".into()), core: Some("mgba".into()), ..values() };
+        assert_eq!(
+            intent(&a, &v).extras,
+            [
+                ("CONFIGFILE".to_string(), "/storage/emulated/0/Romora/retroarch/retroarch.cfg".to_string()),
+                ("LIBRETRO".to_string(), "/data/data/com.retroarch.aarch64/cores/mgba_libretro_android.so".to_string())
+            ]
+        );
+    }
+
     #[test]
     fn builds_android_intents() {
         let a = AndroidLaunch {
@@ -247,13 +295,14 @@ mod tests {
             action: None,
             data: Some(String::new()),
             extras: [("ROM".to_string(), "{rom}".to_string())].into(),
+            ..plain_launch("com.retroarch")
         };
         let i = intent(&a, &values());
         assert_eq!(i.action, "android.intent.action.VIEW");
         assert_eq!(i.data, None);
         assert_eq!(i.extras, [("ROM".to_string(), "/g/n64/Zelda.z64".to_string())]);
 
-        let plain = AndroidLaunch { package: "org.ppsspp.ppsspp".into(), activity: None, action: None, data: None, extras: Default::default() };
+        let plain = plain_launch("org.ppsspp.ppsspp");
         // Apps get a content:// link by default: they cannot read Romora's folders directly.
         assert_eq!(intent(&plain, &values()).data.as_deref(), Some("content://app.romora.fileprovider/roms/n64/Zelda.z64"));
     }

@@ -60,7 +60,8 @@ pins versions.
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | `windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `android`, `macos` (universal, or Intel-only that Apple silicon runs through Rosetta), `macos-aarch64` or `macos-x86_64`. A Mac takes its own `macos-<arch>` build first, then the `macos` one. The same fallback applies to `[setup.config]`, `[[bios]] place` and `[[saves]]` |
-| `asset` | yes | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
+| `asset` | yes, unless `url` | Regular expression matched against the release's file names. It must match exactly one file. Write it in single quotes, e.g. `'^app-[\d.]+-windows-x64\.zip$'` |
+| `url` | no | For projects that publish builds on their own server: the download, with `{version}` for the latest release's tag without a leading `v`, e.g. `'https://buildbot.libretro.com/stable/{version}/android/RetroArch_aarch64.apk'`. Use it instead of `asset`; the release still gives the version |
 | `github` | no | A different `owner/repo` for this platform, when the project publishes each platform from its own repo |
 | `executable` | no | File to run inside the download. Romora finds it when left out (the program whose name best matches the id and name, skipping uninstallers and updaters). On macOS it finds the best matching `.app` and starts the program its `Info.plist` names; `executable` may name the `.app`. Disk images (`.dmg`), also inside a zip, are opened and their apps copied out |
 | `args` | no | Launch arguments. `{rom}` is the ROM path, `{saves}` the game's save folder (synced with RomM) and `{install}` the install folder. On computers they may also use the `[setup]` placeholders below except `{config_dir}`, e.g. `{bios.<id>}` for an emulator told where its BIOS is on the command line (ares). Emulators get `["{rom}"]` when left out, ports get none |
@@ -76,7 +77,13 @@ pins versions.
 | `activity` | no | Activity to open, e.g. `.PpssppActivity`. Android picks the app's handler when left out |
 | `action` | no | Intent action. Default `android.intent.action.VIEW` |
 | `data` | no | Intent data. Default `{rom_uri}`; `""` for none |
-| `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/com.retroarch/cores/x_libretro_android.so" }` |
+| `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/{package}/cores/{core}_libretro_android.so" }` |
+| `rom_path` | no | `true` for apps that open the game by file path (`{rom}`): Romora copies it into its shared folder first, `<storage>/Romora/games/<console>/`. Needs "All files access" |
+| `[builds.android.cores]` | no | For apps that cover many consoles: a value per console (RomM platform slug) for `{core}`, e.g. `gba = "mgba"`. A console left out can't be played with the app |
+| `[builds.android.config]` | no | A `key = "value"` settings file the app is told to use (RetroArch's format): `file` (inside `{shared}/`) and `values`, set before every game. Other lines in the file stay as the app saved them |
+
+Values may use `{shared}` (Romora's shared folder, `<storage>/Romora`, once the player allows
+"All files access"), `{package}` (the app being started) and `{core}`.
 
 `{rom_uri}` is a `content://` link to the ROM through Romora's FileProvider. The emulator app
 gets read and write access to that one file for as long as it runs, so ROMs can stay in
@@ -100,7 +107,7 @@ either, its saves stay where Romora never looks and are never synced.
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
-| `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder) and `{rom_dir}` (the ROM's folder). `{data}` is not supported yet |
+| `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder), `{rom_dir}` (the ROM's folder) and, on Android, `{shared}` (Romora's shared folder). `{data}` is not supported yet. An Android app's saves sync only with an `android` entry under `{shared}` |
 | `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back |
 
 ### Saves must be declared

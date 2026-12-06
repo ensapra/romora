@@ -119,6 +119,9 @@ pub(super) async fn run(
         saves: game.save_dir.clone(),
         install: install_dir.clone(),
         rom_uri: None,
+        shared: None,
+        package: None,
+        core: None,
     };
     let window = lib.settings().window_mode;
     let args = spec::args(&build, m.kind, window, &values);
@@ -143,12 +146,68 @@ pub(super) async fn run(
         let android = match (build.android.clone(), package) {
             (Some(launch), Some(package)) => catalog::AndroidLaunch { package, ..launch },
             (Some(launch), None) => launch,
-            (None, Some(package)) => catalog::AndroidLaunch { package, activity: None, action: None, data: None, extras: Default::default() },
+            (None, Some(package)) => catalog::AndroidLaunch {
+                package,
+                activity: None,
+                action: None,
+                data: None,
+                extras: Default::default(),
+                rom_path: false,
+                cores: Default::default(),
+                config: None,
+            },
             (None, None) => return Err(format!("Romora does not know how to start {} on Android yet", m.name).into()),
         };
         let android = &android;
         let mut values = values;
         values.rom_uri = Some(android::content_uri(&game.path)?);
+        values.package = Some(android.package.clone());
+        if !android.cores.is_empty() {
+            let core = android.cores.get(&game.platform).ok_or_else(|| {
+                format!("{} has no core for this console in Romora yet. Pick another way to play.", m.name)
+            })?;
+            values.core = Some(core.clone());
+            if app.state::<Launcher>().records.get(id).sessions == 0 {
+                notes.push(format!(
+                    "The first time, {} may ask for its \"{core}\" core: get it in its Main Menu > Online Updater > Core Downloader.",
+                    m.name
+                ));
+            }
+        }
+        // Apps that open games by path, and their settings file, use Romora's shared folder.
+        let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
+        let shared = if needs_shared {
+            let Some(shared) = crate::platform::applications::shared_root(app) else {
+                let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
+                return Err(format!(
+                    "{} needs Romora's shared folder. Allow \"All files access\" for Romora, then press Play again.",
+                    m.name
+                )
+                .into());
+            };
+            values.shared = Some(shared.clone());
+            Some(shared)
+        } else {
+            None
+        };
+        if let (true, Some(shared)) = (android.rom_path, &shared) {
+            let to = shared.join("games").join(crate::library::sanitize(&game.platform));
+            values.rom = self::shared::copy_game(&game.path, &to)?;
+        }
+        if let Some(config) = &android.config {
+            let file = PathBuf::from(values.fill(&config.file));
+            let filled: BTreeMap<String, String> = config.values.iter().map(|(k, v)| (k.clone(), values.fill(v))).collect();
+            self::shared::write_config(&file, &filled)?;
+        }
+        // Saves the app keeps in the shared folder go there before the game, and come back on return.
+        let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.path.contains("{shared}")).cloned().collect();
+        if let Some(bridge) = bridge::folder(
+            &shared_saves,
+            platform,
+            &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, shared: shared.as_deref() },
+        ) {
+            bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+        }
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds.
         start_session(app);
@@ -221,7 +280,7 @@ pub(super) async fn run(
             bridge::folder(
                 &m.saves,
                 platform,
-                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path },
+                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, shared: None },
             )
         };
         if let Some(bridge) = &emulator_saves {

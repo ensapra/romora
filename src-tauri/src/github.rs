@@ -99,7 +99,28 @@ pub async fn resolve(manifest: &Manifest, platform: &str) -> Result<Download, St
         Some(repo) => (repo, None),
         None => (manifest.source.github.as_str(), manifest.source.forge.as_deref()),
     };
-    pick(latest(repo, forge, manifest.source.prerelease).await?, build)
+    let release = latest(repo, forge, manifest.source.prerelease).await?;
+    match &build.url {
+        Some(template) => from_url(release, template).await,
+        None => pick(release, build),
+    }
+}
+
+/// A build published outside the release (`url`): the release only gives the version.
+async fn from_url(release: Release, template: &str) -> Result<Download, String> {
+    let url = fill_url(template, &release.tag_name);
+    let file = url.rsplit('/').next().filter(|f| !f.is_empty()).ok_or_else(|| format!("{url} names no file"))?.to_string();
+    let r = crate::romm::http().head(&url).send().await.map_err(|e| format!("Could not reach {url}: {e}"))?;
+    if !r.status().is_success() {
+        return Err(format!("{url} answered {}", r.status()));
+    }
+    let size = r.content_length().unwrap_or(0);
+    Ok(Download { version: release.tag_name, file, url, size, digest: None })
+}
+
+/// `{version}` in a build's `url`: the release tag without a leading `v`.
+fn fill_url(template: &str, tag: &str) -> String {
+    template.replace("{version}", tag.strip_prefix('v').unwrap_or(tag))
 }
 
 #[cfg(test)]
@@ -114,6 +135,15 @@ mod tests {
             "https://git.eden-emu.dev/api/v1/repos/eden-emu/eden/releases/latest"
         );
         assert_eq!(releases_url("o/r", Some("x.org"), true), "https://x.org/api/v1/repos/o/r/releases?limit=10");
+    }
+
+    #[test]
+    fn url_builds_use_the_release_version() {
+        assert_eq!(
+            fill_url("https://buildbot.libretro.com/stable/{version}/android/RetroArch_aarch64.apk", "v1.22.2"),
+            "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk"
+        );
+        assert_eq!(fill_url("https://x/{version}/a.apk", "2.0"), "https://x/2.0/a.apk");
     }
 
     #[test]

@@ -30,3 +30,26 @@ export function release(repo, prerelease, forge) {
   }
   return cache.get(key);
 }
+
+/**
+ * The file a catalog build downloads from `rel`, shaped like a GitHub release asset: the one
+ * file `asset` matches, or for a build with `url` (published outside the release) that URL with
+ * `{version}` filled in, its size read with a HEAD request. Throws when there is no such file.
+ */
+export async function buildAsset(rel, build) {
+  if (build.url) {
+    const url = build.url.replaceAll("{version}", rel.tag_name.replace(/^v/, ""));
+    const r = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(30_000) });
+    if (!r.ok) throw new Error(`${url} answered ${r.status}`);
+    return { name: url.split("/").pop(), browser_download_url: url, size: Number(r.headers.get("content-length") ?? 0) };
+  }
+  const re = new RegExp(build.asset);
+  const hits = rel.assets.filter((a) => re.test(a.name));
+  if (hits.length !== 1) {
+    const what = hits.length
+      ? `matches ${hits.length} files: ${hits.map((h) => h.name).join(", ")}`
+      : `matches no file (files: ${rel.assets.map((a) => a.name).join(", ") || "none"})`;
+    throw new Error(`${rel.tag_name}: \`${build.asset}\` ${what}`);
+  }
+  return hits[0];
+}
