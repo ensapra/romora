@@ -35,6 +35,10 @@
   let track = $state<HTMLElement>();
   let current = $state(0);
   let held = $state(false);
+
+  // A port's game logo from its source stands in for its name once it loads.
+  let logoOk = $state<Record<string, boolean>>({});
+  const logoOf = (i: StoreItem) => (i.kind === "emulator" ? null : (i.pictures?.logo ?? null));
   const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function go(n: number) {
@@ -87,13 +91,26 @@
               {/if}
               <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
             </div>
+          {:else if s.item.pictures?.hero}
+            <!-- Its source's hero picture fills the slide. -->
+            <img class="art hero-bg" src={s.item.pictures.hero} alt="" aria-hidden="true" />
           {:else}
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           {/if}
-          <div class="shade"></div>
+          <div class="shade" class:full={s.item.kind !== "emulator" && !!s.item.pictures?.hero}></div>
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
-            <h2>{s.item.name}</h2>
+            {#if logoOf(s.item)}
+              <img
+                class="logo"
+                class:shown={logoOk[s.item.id]}
+                src={logoOf(s.item)}
+                alt=""
+                aria-hidden="true"
+                onload={() => (logoOk[s.item.id] = true)}
+              />
+            {/if}
+            <h2 class:sr-only={logoOf(s.item) && logoOk[s.item.id]}>{s.item.name}</h2>
             {#if s.item.kind === "emulator"}
               {@const n = yours(s.item).length}
               <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
@@ -239,6 +256,37 @@
     background:
       linear-gradient(90deg, var(--surface) 32%, color-mix(in srgb, var(--surface) 55%, transparent) 50%, transparent 75%),
       linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
+  }
+  .hero-bg {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .shade.full {
+    background:
+      linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 65%, transparent) 40%, transparent 72%),
+      linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
+  }
+  .logo {
+    display: none;
+    height: clamp(48px, 30%, 110px);
+    width: auto;
+    max-width: min(100%, 380px);
+    object-fit: contain;
+    object-position: left center;
+    align-self: flex-start;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.6));
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .logo.shown {
+    display: block;
   }
   .text {
     position: absolute;
