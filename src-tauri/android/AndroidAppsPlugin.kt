@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -24,6 +26,11 @@ class PackagesArgs {
 @InvokeArg
 class PackageArgs {
   lateinit var packageName: String
+}
+
+@InvokeArg
+class PermissionArgs {
+  lateinit var kind: String
 }
 
 @InvokeArg
@@ -55,6 +62,45 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     }
     invoke.resolve(JSObject().apply { put("installed", found) })
   }
+
+  /**
+   * The special permissions Romora asks for in its welcome flow: "Install unknown apps" (for
+   * emulators and its own updates) and "All files access" (games and saves shared with emulators).
+   */
+  @Command
+  fun permissions(invoke: Invoke) {
+    invoke.resolve(JSObject().apply {
+      put("install_apps", ApkInstall.mayInstall(activity))
+      put("all_files", allFiles())
+    })
+  }
+
+  /** Opens Android's settings screen for one of those permissions; the player allows it there. */
+  @Command
+  fun openPermissionSettings(invoke: Invoke) {
+    try {
+      val intent = when (invoke.parseArgs(PermissionArgs::class.java).kind) {
+        "install_apps" -> ApkInstall.permissionIntent(activity)
+        "all_files" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+          Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}"))
+        } else {
+          Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+        }
+        else -> throw IllegalArgumentException("Unknown permission")
+      }
+      activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      invoke.resolve()
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not open Android's settings")
+    }
+  }
+
+  private fun allFiles(): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      Environment.isExternalStorageManager()
+    } else {
+      activity.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
 
   /** The app id inside an APK Romora downloaded, read from the file itself. */
   @Command

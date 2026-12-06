@@ -2,7 +2,8 @@
   import Logo from "./Logo.svelte";
   import FolderList from "./FolderList.svelte";
   import SourceManager from "./SourceManager.svelte";
-  import { api, pickLibraryFolder, type FolderScan, type ServerInfo } from "./api";
+  import { api, pickLibraryFolder, type AndroidPermission, type AndroidPermissions, type FolderScan, type ServerInfo } from "./api";
+  import { platform } from "./platform.svelte";
 
   import { onMount } from "svelte";
   import { focusFirst, onAction } from "./gamepad.svelte";
@@ -12,7 +13,8 @@
 
   // 1. Games: a RomM server or a folder.  2. Saves: a folder, or synced with RomM.
   // 3. BIOS: from RomM, or only a folder.  4. Ports and emulators folders (computers only).
-  type Step = "games" | "romm-address" | "romm-signin" | "games-folder" | "local-folder" | "saves" | "bios" | "apps";
+  // Android instead ends with the permissions emulators need, asked up front.
+  type Step = "games" | "romm-address" | "romm-signin" | "games-folder" | "local-folder" | "saves" | "bios" | "apps" | "permissions";
   let step = $state<Step>("games");
   let history = $state<Step[]>([]);
   let busy = $state(false);
@@ -35,7 +37,8 @@
   let scan = $state<FolderScan | null>(null);
   let sourceCount = $state(0);
 
-  const stages = $derived(["Library", "Saves", ...(canPickFolder ? ["BIOS", "Ports and emulators"] : [])]);
+  const android = $derived(platform.info.os === "android");
+  const stages = $derived(["Library", "Saves", ...(canPickFolder ? ["BIOS", "Ports and emulators"] : []), ...(android ? ["Permissions"] : [])]);
   const stage = $derived(
     step === "saves" || (purpose === "saves" && step.startsWith("romm"))
       ? 1
@@ -43,8 +46,18 @@
         ? 2
         : step === "apps"
           ? 3
-          : 0,
+          : step === "permissions"
+            ? stages.length - 1
+            : 0,
   );
+
+  /** Android: what the player has allowed so far. Re-read when they come back from settings. */
+  let permissions = $state<AndroidPermissions | null>(null);
+  const permissionRows: { kind: AndroidPermission; label: string; why: string }[] = [
+    { kind: "install_apps", label: "Install apps", why: "Romora installs emulators and its own updates. You still confirm each install." },
+    { kind: "all_files", label: "All files access", why: "Games and saves go in a shared Romora folder, so emulators can open them and saves sync." },
+  ];
+  const refreshPermissions = () => api.androidPermissions().then((p) => (permissions = p)).catch(() => {});
   /** Signed in to RomM in an earlier step (games or saves), so BIOS files can come from it. */
   const rommReady = $derived(gamesFrom === "romm" || savesSignedIn || savesTo === "romm");
 
@@ -65,12 +78,20 @@
 
   onMount(() => {
     focusFirst();
-    return onAction((a) => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && step === "permissions") void refreshPermissions();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const stopActions = onAction((a) => {
       if (a !== "back" || busy || !history.length) return;
       if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
       back();
       return true;
     });
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      stopActions();
+    };
   });
 
   async function run(task: () => Promise<void>) {
@@ -138,8 +159,20 @@
     if (canPickFolder) {
       biosFrom = rommReady ? "romm" : "folder";
       go("bios");
-    } else onDone();
+    } else finishSetup();
   }
+
+  /** Android asks for its permissions last, and skips the step when both are allowed. */
+  function finishSetup() {
+    if (!android) return onDone();
+    void run(async () => {
+      permissions = await api.androidPermissions();
+      if (permissions.install_apps && permissions.all_files) onDone();
+      else go("permissions");
+    });
+  }
+
+  const allow = (kind: AndroidPermission) => run(() => api.openAndroidPermission(kind));
 
   /** BIOS step: RomM needs a sign-in when neither games nor saves use it. */
   const confirmBios = () =>
@@ -312,7 +345,32 @@
       <FolderList canPick={canPickFolder} places={["recomps", "emulators"]} ask={false} />
       <div class="actions">
         <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={onDone}>Finish</button>
+        <button class="btn primary" onclick={finishSetup}>Finish</button>
+      </div>
+    {/if}
+
+    {#if step === "permissions"}
+      <h1>Allow what emulators need</h1>
+      <p class="muted">Android asks for these once. Allow them now so games don't stop on them later.</p>
+      <ul class="permissions">
+        {#each permissionRows as row (row.kind)}
+          <li>
+            <div>
+              <span class="label">{row.label}</span>
+              <span class="muted small">{row.why}</span>
+            </div>
+            {#if permissions?.[row.kind]}
+              <span class="allowed" aria-label="{row.label} allowed">Allowed</span>
+            {:else}
+              <button class="btn" onclick={() => allow(row.kind)} disabled={busy}>Allow</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if error}<p class="error">{error}</p>{/if}
+      <div class="actions">
+        <button class="btn ghost" onclick={back}>Back</button>
+        <button class="btn primary" onclick={onDone}>{permissions?.install_apps && permissions?.all_files ? "Finish" : "Skip for now"}</button>
       </div>
     {/if}
   </div>
@@ -381,6 +439,37 @@
   .label {
     font-weight: 600;
     font-size: 1.05rem;
+  }
+  .permissions {
+    list-style: none;
+    margin: 18px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .permissions li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-radius: var(--radius);
+  }
+  .permissions li div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .permissions .btn {
+    flex: none;
+  }
+  .allowed {
+    flex: none;
+    color: var(--accent);
+    font-weight: 600;
   }
   .steps {
     display: flex;
