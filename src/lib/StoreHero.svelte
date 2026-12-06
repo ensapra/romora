@@ -3,6 +3,17 @@
   // itself, pauses while the player is on it, and is a native scroller, so a phone swipes it.
   import type { StoreItem } from "./api";
   import StoreArt from "./StoreArt.svelte";
+  import ConsoleArt from "./ConsoleArt.svelte";
+  import { lib } from "./state.svelte";
+  import { gameCover, wantCovers } from "./gameCovers.svelte";
+  import { appIconUrl } from "./storeArt";
+  import { consoleName } from "./consoles";
+
+  /** The player's games an emulator plays, for its slide. */
+  const yours = (i: StoreItem) => lib.games.filter((g) => i.systems.includes(g.platform));
+  $effect(() => {
+    wantCovers(slides.filter((s) => s.item.kind === "emulator").flatMap((s) => yours(s.item).slice(0, 6)));
+  });
   import { kindLabel } from "./ports";
 
   let {
@@ -61,7 +72,21 @@
           <button class="open" data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
           {#if s.item.kind === "emulator"}
             <!-- An emulator: its icon alone, no outline. -->
-            <div class="art emu-art"><span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span></div>
+            <!-- Its icon over a glow of its own colours, beside a fan of the player's games it plays
+                 (or the console's picture when they have none). -->
+            {@const icon = appIconUrl(s.item)}
+            {@const covers = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
+            <div class="art emu-art">
+              {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" />{/if}
+              <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
+              <span class="fan" aria-hidden="true">
+                {#if covers.length}
+                  {#each covers as g, n (g.id)}<img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" src={gameCover(g)} alt="" />{/each}
+                {:else if s.item.systems[0]}
+                  <span class="fan-card console" style="--n: 0"><ConsoleArt id={s.item.systems[0]} /></span>
+                {/if}
+              </span>
+            </div>
           {:else}
             <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
           {/if}
@@ -69,7 +94,12 @@
           <div class="text">
             <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
             <h2>{s.item.name}</h2>
-            <p class="for">{s.item.kind === "emulator" ? `${forLine(s.item).replaceAll(" · ", ", ")} emulator` : `${kindLabel(s.item)} · ${forLine(s.item)}`}</p>
+            {#if s.item.kind === "emulator"}
+              {@const n = yours(s.item).length}
+              <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
+            {:else}
+              <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
+            {/if}
             {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
             <!-- Download right under the name and what it is. -->
             {#if installed(s.item.id)}
@@ -131,6 +161,8 @@
     position: absolute;
     inset: 0 0 0 32%;
     pointer-events: none;
+    /* Centre the picture between the middle of the fade (half way across) and the right edge. */
+    --shot-left: 26.5%;
   }
   .shade {
     pointer-events: none;
@@ -153,8 +185,43 @@
     border-radius: 0;
   }
   .emu-art {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7%;
+  }
+  .glow {
+    position: absolute;
+    left: 35%;
+    top: 50%;
+    width: 40%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    transform: translate(-50%, -50%) scale(1.8);
+    filter: blur(60px) saturate(1.8);
+    opacity: 0.4;
+  }
+  .fan {
+    position: relative;
+    height: 62%;
+    aspect-ratio: 1.15;
+  }
+  .fan-card {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    height: 88%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 10px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    transform-origin: 50% 120%;
+    transform: translateX(calc(-50% + var(--n) * 18%)) rotate(calc(var(--n) * 12deg));
+  }
+  .fan-card.console {
+    overflow: hidden;
+    aspect-ratio: 1;
+    height: 80%;
   }
   .icon-box {
     position: relative;
@@ -309,12 +376,16 @@
     }
     .art {
       inset: 0;
+      --shot-left: 0%;
     }
     .emu-art {
       inset: 0 0 45% 0;
     }
     .icon-box {
       height: 78%;
+    }
+    .fan {
+      display: none;
     }
     .shade {
       background: linear-gradient(to bottom, rgba(10, 12, 17, 0) 25%, rgba(10, 12, 17, 0.75) 55%, rgba(10, 12, 17, 0.95) 100%);
