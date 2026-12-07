@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
-  import { api, onCatalogChanged, type Game, type SetupState, type StoreItem } from "./api";
+  import { api, inApp, onCatalogChanged, type Game, type SetupState, type StoreItem } from "./api";
   import { coverSrc } from "./artwork.svelte";
+  import { registerConsoleNames } from "./consoles";
   import Logo from "./Logo.svelte";
   import TabIcon from "./TabIcon.svelte";
   import GameInfo from "./GameInfo.svelte";
@@ -35,7 +36,8 @@
   import SavesTab from "./tabs/SavesTab.svelte";
   import StoreTab from "./tabs/StoreTab.svelte";
   import DownloadsTab from "./tabs/DownloadsTab.svelte";
-  import { catalog } from "./catalog.svelte";
+  import { appSheet, catalog, catalogItem, closeApp, setCatalog } from "./catalog.svelte";
+  import AppInfo from "./AppInfo.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
 
@@ -159,11 +161,11 @@
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
-    const loadStore = () => api
-        .storeItems()
-        .then((s) => {
-          catalog.items = s;
-        })
+    // Console names first, so the Store's folders never show a bare slug.
+    const names = api.consoleNames().then(registerConsoleNames).catch(() => {});
+    const loadStore = () =>
+      Promise.all([api.storeItems(), names])
+        .then(([s]) => setCatalog(s))
         .catch(() => {});
     loadStore();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
@@ -290,6 +292,13 @@
     {/key}
   {/if}
 </div>
+
+{#if appSheet.id}
+  {@const sheetItem = catalogItem(appSheet.id) ?? appSheet.item}
+  {#if sheetItem}
+    {#key sheetItem.id}<AppInfo item={sheetItem} canInstall={!(inApp && !platform.info.capabilities.managed_app_installation)} onClose={closeApp} />{/key}
+  {/if}
+{/if}
 
 {#if lib.biosHelp}
   {@const help = lib.biosHelp}

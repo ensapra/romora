@@ -19,7 +19,9 @@ pub enum Capability {
     Catalog,
     /// Lists an entry's releases itself (`releases`), instead of Romora reading its forge.
     Releases,
-    /// Brings integration instructions (setup, BIOS, saves, launch profiles) for entries.
+    /// Brings integration instructions (setup, BIOS, saves, launch details, firmware lists) for
+    /// entries. Without `catalog` as well, its entries only add to projects other Addons list:
+    /// they never show up on their own.
     Profiles,
 }
 
@@ -106,6 +108,10 @@ pub enum Format {
     Json,
     /// A zip of JSON files: the script gets `{ "<path>": <json>, … }`.
     Zip,
+    /// XML, as nested `{ tag, attrs, text, children }` maps.
+    Xml,
+    /// Plain text, as one string.
+    Text,
 }
 
 /// Cursor paging: the answer's `next` field names the next page, passed back as `param`.
@@ -156,6 +162,11 @@ impl Manifest {
         self.capabilities.contains(&c)
     }
 
+    /// Whether its entries show up on their own; profiles-only Addons only add to others'.
+    pub fn lists(&self) -> bool {
+        self.has(Capability::Catalog)
+    }
+
     fn validate(&self) -> Result<(), String> {
         if self.api != API {
             return Err(format!("{} is written for Addon interface {}, this Romora reads {API}", self.id, self.api));
@@ -193,7 +204,7 @@ impl Manifest {
             Some(f) if !self.files.contains_key(f) => Err(format!("{}: {what} `{f}` is not listed in files", self.id)),
             _ => Ok(()),
         };
-        match (&self.catalog, self.has(Capability::Catalog)) {
+        match (&self.catalog, self.has(Capability::Catalog) || self.has(Capability::Profiles)) {
             (Some(c), true) => {
                 if !(1..=168).contains(&c.refresh_hours) {
                     return Err(format!("{}: catalog.refresh_hours must be 1 to 168", self.id));
@@ -212,8 +223,8 @@ impl Manifest {
                     }
                 }
             }
-            (None, true) => return Err(format!("{}: the catalog capability needs a catalog section", self.id)),
-            (Some(_), false) => return Err(format!("{}: a catalog section needs the catalog capability", self.id)),
+            (None, true) => return Err(format!("{}: the catalog and profiles capabilities need a catalog section", self.id)),
+            (Some(_), false) => return Err(format!("{}: a catalog section needs the catalog or profiles capability", self.id)),
             (None, false) => {}
         }
         match (&self.releases, self.has(Capability::Releases)) {

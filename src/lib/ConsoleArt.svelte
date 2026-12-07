@@ -7,8 +7,10 @@
   let failed = $state(false);
   let loaded = $state(false);
 
-  type Shape = "pad" | "portrait" | "landscape" | "dual" | "disc";
+  type Shape = "pad" | "portrait" | "landscape" | "dual" | "disc" | "pc" | "phone";
   const shapes: Record<string, Shape> = {
+    win: "pc", dos: "pc", linux: "pc", mac: "pc", browser: "pc",
+    mobile: "phone", android: "phone", ios: "phone",
     gb: "portrait", gbc: "portrait",
     gba: "landscape", psp: "landscape", psvita: "landscape", ngp: "landscape", ws: "landscape",
     nds: "dual", "3ds": "dual",
@@ -50,6 +52,12 @@
       <path d="M29 42v10M24 47h10" />
       <circle cx="89" cy="44" r="2.2" fill="rgba(255,255,255,0.92)" />
       <circle cx="94" cy="50" r="2.2" fill="rgba(255,255,255,0.92)" />
+    {:else if shape === "pc"}
+      <rect x="26" y="16" width="68" height="44" rx="4" />
+      <path d="M52 60l-4 12h24l-4-12M42 74h36" />
+    {:else if shape === "phone"}
+      <rect x="44" y="12" width="32" height="66" rx="6" />
+      <path d="M55 70h10" />
     {:else if shape === "dual"}
       <rect x="36" y="12" width="48" height="32" rx="4" />
       <rect x="44" y="18" width="32" height="20" rx="1.5" />

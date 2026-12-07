@@ -7,7 +7,7 @@
   import { catalogItem } from "./catalog.svelte";
   import { ratingLine } from "./playOptions";
   import { kindLabel } from "./ports";
-  import { compatNote, saveWarning } from "./saves";
+  import { compatNote, saveWarning, saveWarningDetail } from "./saves";
 
   let {
     option: o,
@@ -33,7 +33,7 @@
   {/snippet}
   {#snippet note()}
     {#if compatNote(compat)}<span class="save-compat" class:ok={compat === "works"} title={saveFile ?? undefined}>{compatNote(compat)}</span>{/if}
-    {#if saveWarning(o)}<span class="save-warning" title={saveWarning(o)}>{saveWarning(o)}</span>{/if}
+    {#if saveWarning(o)}<span class="save-warning" title={saveWarningDetail(o)}>{saveWarning(o)}</span>{/if}
   {/snippet}
   {@render children?.()}
 </AppRow>

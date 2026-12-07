@@ -33,6 +33,7 @@ fn engine(started: Instant) -> Engine {
     e.register_fn("github_repo", github_repo);
     e.register_fn("glob_regex", glob_regex);
     e.register_fn("iso_date", iso_date);
+    e.register_fn("console_slug", console_slug);
     // Sources written in JavaScript send times as floats.
     e.register_fn("iso_date", |ms: f64| iso_date(ms as i64));
     e
@@ -55,6 +56,13 @@ pub fn call(source: &str, function: &str, args: Vec<Value>) -> Result<Value, Str
         .call_fn(&mut Scope::new(), &ast, function, args)
         .map_err(|e| format!("script {function}: {e}"))?;
     rhai::serde::from_dynamic::<Value>(&out).map_err(|e| format!("script {function} returned {e}"))
+}
+
+/// Romora's slug (RomM's) for a console name as sources write it ("psx", "PlayStation",
+/// "Sony - PlayStation", "n3ds"), or "" when unknown.
+fn console_slug(name: &str) -> String {
+    let tail = name.rsplit(" - ").next().unwrap_or(name);
+    crate::platforms::canonical(name).or_else(|| crate::platforms::canonical(tail)).unwrap_or_default().to_string()
 }
 
 /// `owner/repo` from a GitHub address (`https://github.com/o/r/...`), else "".
@@ -149,5 +157,12 @@ mod tests {
     fn iso_date_takes_floats() {
         let v = call(r#"fn catalog(r, c) { [iso_date(r.a), iso_date(r.b)] }"#, "catalog", vec![json!({"a": 1733443200000.5_f64, "b": 1733443200000_i64}), json!({})]).unwrap();
         assert_eq!(v, json!(["2024-12-06", "2024-12-06"]));
+    }
+
+    #[test]
+    fn console_names_become_slugs() {
+        for (name, slug) in [("psx", "psx"), ("Sony - PlayStation", "psx"), ("Nintendo - Game Boy Advance", "gba"), ("Sega - Dreamcast", "dc"), ("n3ds", "3ds"), ("gc", "ngc"), ("Nothing like this", "")] {
+            assert_eq!(console_slug(name), slug, "{name}");
+        }
     }
 }

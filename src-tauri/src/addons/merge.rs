@@ -5,16 +5,25 @@
 //! releases; integration instructions the chosen source lacks (setup, BIOS, saves, a launch
 //! profile, pictures) are taken from the others. Every source is kept, so the player can
 //! switch.
+//!
+//! Profiles-only Addons (`lists == false`) never make a project appear: their entries only
+//! fill in what the listing sources leave out, down to a build's launch details, and their
+//! firmware lists tell BIOS checks which dumps are good.
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::catalog::{GameRef, Kind, Launch, Manifest, SourceRef, Support};
+use crate::catalog::{Build, GameRef, Kind, Launch, Manifest, SourceRef, Support};
+
+use super::Firmware;
 
 /// One enabled Addon's entries, in the player's Addon order.
 pub struct Listed<'a> {
     pub addon: &'a str,
     pub name: &'a str,
     pub entries: &'a [Manifest],
+    /// Its entries show up on their own (a catalog), rather than only adding to others'.
+    pub lists: bool,
+    pub firmware: &'a Firmware,
 }
 
 /// Merges every Addon's entries. `choices` is the player's source per project id.
@@ -56,13 +65,27 @@ pub fn merge(listed: &[Listed], choices: &BTreeMap<String, String>, platform: &s
             }
         }
     }
+    // A project shows up only when an Addon that lists things has it.
+    let listing = |rank: &usize| listed.get(*rank).is_some_and(|l| l.lists);
+    order.retain(|key| groups.get(key).is_some_and(|g| g.iter().any(|(rank, _)| listing(rank))));
     let kinds_of = |key: &str| order.iter().filter(|(k, _)| k == key).count();
+    let firmware = firmware_by_console(listed);
 
     order
         .iter()
         .map(|key| {
             let group = groups.remove(key).unwrap_or_default();
-            let mut merged = merge_group(&key.0, group, listed, choices, platform);
+            let (sources, profiles): (Vec<_>, Vec<_>) = group.into_iter().partition(|(rank, _)| listing(rank));
+            let mut merged = merge_group(&key.0, sources, listed, choices, platform);
+            for (_, p) in &profiles {
+                fill_gaps(&mut merged, p);
+                fill_builds(&mut merged, p);
+            }
+            for b in &mut merged.bios {
+                if b.known.is_empty() {
+                    b.known = firmware.get(&b.system).cloned().unwrap_or_default();
+                }
+            }
             // The same repository listed as a port by one Addon and an emulator by another
             // stays two entries; the second gets its kind in its id.
             if kinds_of(&key.0) > 1 && order.iter().position(|k| k.0 == key.0) != order.iter().position(|k| k == key) {
@@ -141,6 +164,60 @@ fn merge_group(key: &str, group: Vec<(usize, Manifest)>, listed: &[Listed], choi
         })
         .collect();
     merged
+}
+
+/// Every Addon's firmware lists, one per console; an earlier Addon's entry for a file name wins.
+fn firmware_by_console(listed: &[Listed]) -> Firmware {
+    let mut out = Firmware::new();
+    for l in listed {
+        for (console, files) in l.firmware {
+            let have = out.entry(console.clone()).or_default();
+            for f in files {
+                if !have.iter().any(|h| h.name.eq_ignore_ascii_case(&f.name)) {
+                    have.push(f.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Launch details a profile has for a platform the project's builds leave out (how to start
+/// it, window options, Android intent), filled into that platform's build. A profile never
+/// adds a build: what to download comes only from the listing sources.
+fn fill_builds(into: &mut Manifest, profile: &Manifest) {
+    for b in &mut into.builds {
+        let Some(p) = profile.builds.iter().find(|p| p.platform == b.platform) else { continue };
+        fill_build(b, p);
+    }
+}
+
+fn fill_build(b: &mut Build, p: &Build) {
+    if b.executable.is_none() {
+        b.executable = p.executable.clone();
+    }
+    if b.args.is_none() {
+        b.args = p.args.clone();
+    }
+    if b.window.all().next().is_none() {
+        b.window = p.window.clone();
+    }
+    b.rom_beside_executable |= p.rom_beside_executable;
+    match (&mut b.android, &p.android) {
+        (None, Some(a)) => b.android = Some(a.clone()),
+        (Some(mine), Some(theirs)) => {
+            if mine.activity.is_none() {
+                mine.activity = theirs.activity.clone();
+            }
+            for (k, v) in &theirs.cores {
+                mine.cores.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+            if mine.config.is_none() {
+                mine.config = theirs.config.clone();
+            }
+        }
+        _ => {}
+    }
 }
 
 /// What the chosen source leaves out, taken from another source of the same project.
@@ -230,7 +307,8 @@ mod tests {
 
     fn run(a: Vec<Manifest>, b: Vec<Manifest>, choices: &[(&str, &str)]) -> Vec<Manifest> {
         let choices = choices.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        merge(&[Listed { addon: "a", name: "A", entries: &a }, Listed { addon: "b", name: "B", entries: &b }], &choices, "windows-x86_64")
+        let none = Firmware::new();
+        merge(&[Listed { addon: "a", name: "A", entries: &a, lists: true, firmware: &none }, Listed { addon: "b", name: "B", entries: &b, lists: true, firmware: &none }], &choices, "windows-x86_64")
     }
 
     #[test]
@@ -286,5 +364,37 @@ mod tests {
         let b = vec![entry(json!({ "id": "x", "name": "X emu", "kind": "emulator", "systems": ["n64"], "source": { "repo": "o/x" } }))];
         let out = run(a, b, &[]);
         assert_eq!(out.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["o--x", "o--x--emulator"]);
+    }
+
+    #[test]
+    fn profiles_only_fill_in_and_never_list() {
+        let mut listing = vec![entry(json!({ "id": "duck", "name": "DuckStation", "kind": "emulator", "systems": ["psx"], "source": { "repo": "stenzek/duckstation" },
+            "builds": [{ "platform": "windows-x86_64", "glob": "*.zip" }, { "platform": "android", "glob": "*.apk" }] }))];
+        let profiles = vec![
+            entry(json!({ "id": "duckstation", "name": "DuckStation", "kind": "emulator", "systems": ["psx"], "source": { "repo": "Stenzek/DuckStation" },
+                "bios": [{ "system": "psx", "name": "a PlayStation BIOS", "files": ["*.bin"] }],
+                "builds": [{ "platform": "windows-x86_64", "args": ["-batch", "{rom}"], "window": { "fullscreen": ["-fullscreen"] } },
+                           { "platform": "android", "android": { "package": "com.github.stenzek.duckstation", "activity": ".EmulationActivity" } },
+                           { "platform": "linux-x86_64", "args": ["{rom}"] }] })),
+            entry(json!({ "id": "only-here", "name": "Only here", "kind": "emulator", "systems": ["psx"], "source": { "repo": "o/only-here" } })),
+        ];
+        listing[0].addon = "quiver".into();
+        let none = Firmware::new();
+        let firmware = Firmware::from([("psx".to_string(), vec![crate::catalog::KnownFile { name: "scph5501.bin".into(), size: 524288, md5: Some("490f666e1afb15b7362b406ed1cea246".into()) }])]);
+        let out = merge(
+            &[Listed { addon: "emulator-setup", name: "P", entries: &profiles, lists: false, firmware: &firmware },
+              Listed { addon: "quiver", name: "Q", entries: &listing, lists: true, firmware: &none }],
+            &BTreeMap::new(), "windows-x86_64");
+        assert_eq!(out.len(), 1, "a profile alone lists nothing");
+        let m = &out[0];
+        assert_eq!(m.addon, "quiver");
+        assert_eq!(m.sources.len(), 1, "a profile is not a source to install from");
+        let win = m.builds.iter().find(|b| b.platform == "windows-x86_64").unwrap();
+        assert_eq!(win.args.as_deref(), Some(&["-batch".to_string(), "{rom}".to_string()][..]));
+        assert!(win.window.fullscreen.is_some());
+        let android = m.builds.iter().find(|b| b.platform == "android").unwrap();
+        assert_eq!(android.android.as_ref().unwrap().package, "com.github.stenzek.duckstation");
+        assert!(!m.builds.iter().any(|b| b.platform == "linux-x86_64"), "a profile adds no downloads");
+        assert_eq!(m.bios[0].known[0].name, "scph5501.bin");
     }
 }

@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "emulator-setup",
+  "name": "Emulator setup",
+  "version": "2.0.0",
+  "description": "How Romora sets up emulators and ports other Addons list: settings it writes, window options, BIOS places and save folders. Lists nothing on its own.",
+  "author": "Romora",
+  "homepage": "https://github.com/ensapra/romora/tree/main/addons/emulator-setup",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "profiles"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/emulator-setup/addon.json",
+  "files": {
+    "entries.json": "77d7d5eabf87a4be2f3ae47dab0171ca3998b7c8b834cc1947c5dd2a3dedcd7a"
+  },
+  "catalog": {
+    "refresh_hours": 168,
+    "data": "entries.json"
+  }
+}

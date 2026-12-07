@@ -1,0 +1,65 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "es-de",
+  "name": "ES-DE launch rules",
+  "version": "1.0.0",
+  "description": "How to start emulators on Windows, Linux, macOS and Android, read from ES-DE's open systems and find rules (MIT). Lists nothing on its own.",
+  "author": "Romora",
+  "homepage": "https://gitlab.com/es-de/emulationstation-de/-/tree/master/resources/systems",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "profiles"
+  ],
+  "hosts": [
+    "gitlab.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/es-de/addon.json",
+  "files": {
+    "catalog.rhai": "d56efedfaf57398ede3ec802ec50fd4edaa4bcf799fd181c48182decee02e1f1"
+  },
+  "catalog": {
+    "refresh_hours": 168,
+    "requests": [
+      {
+        "id": "android_rules",
+        "urls": [
+          "https://gitlab.com/es-de/emulationstation-de/-/raw/master/resources/systems/android/es_find_rules.xml"
+        ],
+        "format": "xml"
+      },
+      {
+        "id": "android_systems",
+        "urls": [
+          "https://gitlab.com/es-de/emulationstation-de/-/raw/master/resources/systems/android/es_systems.xml"
+        ],
+        "format": "xml"
+      },
+      {
+        "id": "windows_systems",
+        "urls": [
+          "https://gitlab.com/es-de/emulationstation-de/-/raw/master/resources/systems/windows/es_systems.xml"
+        ],
+        "format": "xml"
+      },
+      {
+        "id": "linux_systems",
+        "urls": [
+          "https://gitlab.com/es-de/emulationstation-de/-/raw/master/resources/systems/linux/es_systems.xml"
+        ],
+        "format": "xml"
+      },
+      {
+        "id": "macos_systems",
+        "urls": [
+          "https://gitlab.com/es-de/emulationstation-de/-/raw/master/resources/systems/macos/es_systems.xml"
+        ],
+        "format": "xml"
+      }
+    ],
+    "script": "catalog.rhai"
+  }
+}

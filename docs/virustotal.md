@@ -5,11 +5,11 @@ before a byte is downloaded, and the Store shows the result.
 
 ## How it works
 
-- **The VirusTotal workflow** (`.github/workflows/virustotal.yml`) runs every day, and when
-  the Romora profiles Addon changes on `main`. `scripts/virustotal.mjs` finds the current
-  release file of each build listed in `addons/romora-profiles/entries.json` (the same way the
-  app does) and looks it up on VirusTotal by its SHA-256. Entries that only come from another
-  Addon (Quiver, RecompLauncher, Retro Launcher) are not looked up yet and show "not checked yet".
+- **The VirusTotal workflow** (`.github/workflows/virustotal.yml`) runs every day.
+  `scripts/virustotal.mjs` reads RecompLauncher's list (the one its Addon reads), finds the
+  current release file of each build it names (the same way the app does) and looks it up on
+  VirusTotal by its SHA-256. Quiver checks its own files and gives their SHA-256, which the app
+  verifies; projects only Quiver lists show "not checked yet" here.
   Nothing is downloaded for that when GitHub publishes the file's `digest`.
 - **Files without a GitHub digest** (uploaded before GitHub added them) are downloaded in the
   workflow and hashed. The hash is published too, so the app can verify those downloads.

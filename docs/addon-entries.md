@@ -9,8 +9,8 @@ The fields are JSON. Where this page shows TOML-style headings, read them as JSO
 a build's `android` object, and `[setup.achievements]` the `achievements` object inside `setup`.
 Examples in TOML translate one to one (`[setup.always.Main]` is `"setup": {"always": {"Main": {...}}}`).
 
-The [Romora profiles](../addons/romora-profiles/entries.json) Addon is the reference: it has
-emulators with setup, BIOS and saves, ports with save folders, and Android launch details.
+The [Emulator setup](../addons/emulator-setup/entries.json) Addon is the reference: it has
+emulators with setup, BIOS and saves, and ports with save folders.
 
 ## Common fields
 
@@ -151,6 +151,10 @@ dialog asks the player to sign in again.
 | `optional` | no | `true` when games start without it. Default `false` |
 | `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
 | `place` | no | Table of platform id (or `*`) → where the emulator wants the file, for emulators that cannot be pointed at the BIOS folder (keys files). Romora copies it there before each game. A path ending in `/` keeps the file's name. Must start with a folder placeholder |
+
+Romora also knows the good dumps for each console (name, size and MD5, from libretro's
+`System.dat` through the libretro firmware Addon). When several files match, a known dump wins,
+and the missing-file dialog names the known files when the entry has no `hint`.
 
 ## `[setup]`: emulator auto-setup (optional)
 

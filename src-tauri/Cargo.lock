@@ -3758,6 +3758,7 @@ dependencies = [
  "minisign-verify",
  "ndk-context",
  "os_info",
+ "quick-xml",
  "regex-lite",
  "reqwest 0.12.28",
  "rhai",

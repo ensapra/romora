@@ -158,10 +158,14 @@ pub struct Report {
     pub error: Option<String>,
 }
 
+/// Known BIOS and firmware dumps by console (RomM slug).
+pub type Firmware = BTreeMap<String, Vec<crate::catalog::KnownFile>>;
+
 struct Loaded {
     pkg: Package,
     default: bool,
     entries: Vec<Entry>,
+    firmware: Firmware,
     report: Report,
     /// Why it isn't running: incompatible, broken files, a failed update.
     problem: Option<String>,
@@ -248,6 +252,7 @@ impl Addons {
                     loaded.push(Loaded {
                         default: defaults.iter().any(|d| d.manifest.id == id),
                         entries: if problem.is_none() { cached_entries(&cache_dir, &id) } else { Vec::new() },
+                        firmware: if problem.is_none() { fetch::read_json(&cache_dir.join("firmware.json")).unwrap_or_default() } else { Firmware::new() },
                         report: fetch::read_json(&cache_dir.join("report.json")).unwrap_or_default(),
                         problem,
                         pkg,
@@ -293,7 +298,7 @@ impl Addons {
             active.sort_by_key(|l| prefs.order.iter().position(|o| *o == l.pkg.manifest.id).unwrap_or(usize::MAX));
             let listed: Vec<merge::Listed> = active
                 .iter()
-                .map(|l| merge::Listed { addon: &l.pkg.manifest.id, name: &l.pkg.manifest.name, entries: &l.entries })
+                .map(|l| merge::Listed { addon: &l.pkg.manifest.id, name: &l.pkg.manifest.name, entries: &l.entries, lists: l.pkg.manifest.lists(), firmware: &l.firmware })
                 .collect();
             let merged = merge::merge(&listed, &choices, platform);
             let rel: HashMap<String, Manifest> = active
@@ -344,9 +349,11 @@ impl Addons {
                 let Some(l) = guard.0.iter_mut().find(|l| l.pkg.manifest.id == id) else { continue };
                 let cache = self.cache.join(&id);
                 match out {
-                    Ok((entries, report)) => {
+                    Ok((entries, firmware, report)) => {
                         fetch::write_json(&cache.join("entries.json"), &entries);
+                        fetch::write_json(&cache.join("firmware.json"), &firmware);
                         l.entries = entries;
+                        l.firmware = firmware;
                         l.report = report;
                     }
                     Err(e) => {
@@ -365,6 +372,9 @@ impl Addons {
         let (loaded, prefs) = &*guard;
         let mut views: Vec<View> = loaded
             .iter()
+            // Built-in profiles only add setup data to what the other Addons list; they are part
+            // of Romora rather than a source the player manages.
+            .filter(|l| !(l.default && !l.pkg.manifest.lists()))
             .map(|l| {
                 let m = &l.pkg.manifest;
                 View {
@@ -435,27 +445,28 @@ impl Addons {
         package::put(&self.root, &pkg)?;
         let had = self.lock().0.iter().any(|l| l.pkg.manifest.id == id);
         let result = if pkg.manifest.catalog.is_some() { run_catalog(&pkg, &cache).await.map(Some) } else { Ok(None) };
-        let (entries, report) = match result {
-            Ok(Some((e, r))) => (e, r),
-            Ok(None) => (Vec::new(), Report::default()),
+        let (entries, firmware, report) = match result {
+            Ok(Some(out)) => out,
+            Ok(None) => (Vec::new(), Firmware::new(), Report::default()),
             Err(e) if had => {
                 package::rollback(&self.root, &id);
                 return Err(format!("{} {} could not read its catalog, so the version you had stays: {e}", pkg.manifest.name, pkg.manifest.version));
             }
             Err(e) => {
                 // A new Addon whose source is down still installs; its catalog comes later.
-                (Vec::new(), Report { error: Some(e), ..Report::default() })
+                (Vec::new(), Firmware::new(), Report { error: Some(e), ..Report::default() })
             }
         };
         package::commit(&self.root, &id);
         fetch::write_json(&cache.join("entries.json"), &entries);
+        fetch::write_json(&cache.join("firmware.json"), &firmware);
         fetch::write_json(&cache.join("report.json"), &report);
         {
             let mut guard = self.lock();
             let (loaded, prefs) = &mut *guard;
             let default = package::bundled().iter().any(|d| d.manifest.id == id);
             loaded.retain(|l| l.pkg.manifest.id != id);
-            loaded.push(Loaded { pkg, default, entries, report, problem: None });
+            loaded.push(Loaded { pkg, default, entries, firmware, report, problem: None });
             if !prefs.order.contains(&id) {
                 prefs.order.push(id.clone());
             }
@@ -538,18 +549,22 @@ impl Addons {
         let pkg = package::restore_before(&self.root, id)?;
         pkg.manifest.compatible(&app_version())?;
         let cache = self.cache.join(id);
-        let (entries, report) = match &pkg.manifest.catalog {
-            Some(_) => run_catalog(&pkg, &cache).await.unwrap_or_else(|e| (cached_entries(&cache, id), Report { error: Some(e), ..Report::default() })),
-            None => (Vec::new(), Report::default()),
+        let (entries, firmware, report) = match &pkg.manifest.catalog {
+            Some(_) => run_catalog(&pkg, &cache).await.unwrap_or_else(|e| {
+                let firmware = fetch::read_json(&cache.join("firmware.json")).unwrap_or_default();
+                (cached_entries(&cache, id), firmware, Report { error: Some(e), ..Report::default() })
+            }),
+            None => (Vec::new(), Firmware::new(), Report::default()),
         };
         fetch::write_json(&cache.join("entries.json"), &entries);
+        fetch::write_json(&cache.join("firmware.json"), &firmware);
         fetch::write_json(&cache.join("report.json"), &report);
         {
             let mut guard = self.lock();
             let (loaded, _) = &mut *guard;
             let default = package::bundled().iter().any(|d| d.manifest.id == id);
             loaded.retain(|l| l.pkg.manifest.id != id);
-            loaded.push(Loaded { pkg, default, entries, report, problem: None });
+            loaded.push(Loaded { pkg, default, entries, firmware, report, problem: None });
         }
         self.publish();
         self.views().into_iter().find(|v| v.id == id).ok_or_else(|| "rolled back, but not loaded".into())
@@ -586,7 +601,7 @@ fn cached_entries(cache: &Path, addon: &str) -> Vec<Entry> {
 }
 
 /// Runs an Addon's catalog: fetch, script, check every entry.
-async fn run_catalog(pkg: &Package, cache: &Path) -> Result<(Vec<Entry>, Report), String> {
+async fn run_catalog(pkg: &Package, cache: &Path) -> Result<(Vec<Entry>, Firmware, Report), String> {
     let m = &pkg.manifest;
     let spec = m.catalog.as_ref().ok_or("has no catalog")?;
     let http = fetch::client(m);
@@ -602,16 +617,22 @@ async fn run_catalog(pkg: &Package, cache: &Path) -> Result<(Vec<Entry>, Report)
         responses.insert(req.id.clone(), f.value);
     }
     let source = pkg.clone();
-    let (entries, mut report) = tauri::async_runtime::spawn_blocking(move || read_catalog(&source, responses))
+    let (entries, firmware, mut report) = tauri::async_runtime::spawn_blocking(move || read_catalog_full(&source, responses))
         .await
         .map_err(|e| format!("script: {e}"))??;
     report.offline = offline;
     report.error = fetch_error.filter(|_| offline);
-    Ok((entries, report))
+    Ok((entries, firmware, report))
 }
 
 /// Turns an Addon's fetched responses (by request id) into checked entries.
-pub fn read_catalog(pkg: &Package, mut responses: serde_json::Map<String, Value>) -> Result<(Vec<Entry>, Report), String> {
+pub fn read_catalog(pkg: &Package, responses: serde_json::Map<String, Value>) -> Result<(Vec<Entry>, Report), String> {
+    read_catalog_full(pkg, responses).map(|(entries, _, report)| (entries, report))
+}
+
+/// Entries, plus the firmware lists a profiles Addon may give: the script returns either an
+/// array of entries or `{ entries, firmware: { <console>: [{ name, size, md5 }] } }`.
+pub fn read_catalog_full(pkg: &Package, mut responses: serde_json::Map<String, Value>) -> Result<(Vec<Entry>, Firmware, Report), String> {
     let m = &pkg.manifest;
     let spec = m.catalog.as_ref().ok_or("has no catalog")?;
     if let Some(data) = &spec.data {
@@ -626,7 +647,18 @@ pub fn read_catalog(pkg: &Package, mut responses: serde_json::Map<String, Value>
         None if responses.len() == 1 => responses.into_iter().next().map(|(_, v)| v).unwrap_or_default(),
         None => return Err("several responses need a script to combine them".into()),
     };
-    let Value::Array(items) = out else { return Err("the catalog must be an array of entries".into()) };
+    let (items, firmware) = match out {
+        Value::Array(items) => (items, Firmware::new()),
+        Value::Object(mut o) => {
+            let items = match o.remove("entries") {
+                Some(Value::Array(a)) => a,
+                None | Some(Value::Null) => Vec::new(),
+                Some(_) => return Err("`entries` must be an array".into()),
+            };
+            (items, firmware_from(o.remove("firmware").unwrap_or(Value::Null))?)
+        }
+        _ => return Err("the catalog must be an array of entries".into()),
+    };
     let mut report = Report { refreshed_at: Some(now()), ..Report::default() };
     let mut entries = Vec::with_capacity(items.len());
     for item in items {
@@ -640,8 +672,29 @@ pub fn read_catalog(pkg: &Package, mut responses: serde_json::Map<String, Value>
             }
         }
     }
-    report.entries = entries.len();
-    Ok((entries, report))
+    report.entries = entries.len() + firmware.values().map(Vec::len).sum::<usize>();
+    Ok((entries, firmware, report))
+}
+
+/// Checks a firmware list: console names become RomM slugs, names must be plain file names and
+/// checksums hex.
+fn firmware_from(v: Value) -> Result<Firmware, String> {
+    let Value::Object(by_console) = v else {
+        return if v.is_null() { Ok(Firmware::new()) } else { Err("`firmware` must map consoles to lists".into()) };
+    };
+    let mut out = Firmware::new();
+    for (console, files) in by_console {
+        let slug = crate::platforms::slug_for_folder(&console);
+        let files: Vec<crate::catalog::KnownFile> = serde_json::from_value(files).map_err(|e| format!("firmware.{console}: {e}"))?;
+        for f in files {
+            let plain = !f.name.is_empty() && f.name.len() <= 200 && !f.name.contains(['/', '\\']) && f.name != "..";
+            let md5_ok = f.md5.as_ref().is_none_or(|m| m.len() == 32 && m.chars().all(|c| c.is_ascii_hexdigit()));
+            if plain && md5_ok {
+                out.entry(slug.clone()).or_default().push(crate::catalog::KnownFile { md5: f.md5.map(|m| m.to_ascii_lowercase()), ..f });
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn source_choices(app: &AppHandle) -> BTreeMap<String, String> {

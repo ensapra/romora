@@ -1,5 +1,5 @@
-// Looks up the current release file of every build in Romora's own Addon (Romora profiles) on
-// VirusTotal and writes virustotal.json,
+// Looks up the current release file of every build RecompLauncher's list names on VirusTotal
+// and writes virustotal.json,
 // which the app downloads to show a result in the Store and to refuse flagged files.
 // See docs/virustotal.md.
 //
@@ -19,9 +19,10 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { buildAsset, release } from "./lib/github-releases.mjs";
 
-/** Entries of the Addon whose builds are scanned here. Quiver and RecompLauncher check their
- * own files and give their SHA-256, which the app verifies downloads against. */
-const ENTRIES = join("addons", "romora-profiles", "entries.json");
+/** The list whose builds are scanned here (the one the RecompLauncher Addon reads). Quiver
+ * checks its own files and gives their SHA-256, which the app verifies downloads against. */
+const LIST = process.env.VT_LIST || "https://recomplauncher.com/pc-catalog.json";
+const PLATFORMS = { windows: "windows-x86_64", linux: "linux-x86_64", macos: "macos" };
 
 const RECHECK_DAYS = 7;
 /** Stays under the free key's 500 a day, with room for a manual run. */
@@ -129,12 +130,16 @@ async function fetchFile(url) {
 /** A file-name glob as the app reads it: `*` and `?`, anchored. */
 const globRegex = (glob) => new RegExp("^" + glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".") + "$", "i");
 
-function catalogAssets() {
+async function catalogAssets() {
+  const res = await fetch(LIST);
+  if (!res.ok) throw new Error(`${LIST} answered ${res.status}`);
   const out = [];
-  for (const m of JSON.parse(readFileSync(ENTRIES, "utf8"))) {
-    for (const b of m.builds ?? []) {
-      const build = b.glob ? { ...b, asset: globRegex(b.glob).source } : b;
-      out.push({ id: m.id, platform: b.platform, repo: b.repo ?? m.source.repo, forge: b.repo ? undefined : m.source.forge, prerelease: false, build });
+  for (const a of (await res.json()).apps ?? []) {
+    if (a.soon || !a.repo || a.host === "gitlab" || !a.assets || Array.isArray(a.assets)) continue;
+    for (const [os, glob] of Object.entries(a.assets)) {
+      const platform = PLATFORMS[os];
+      if (!platform || typeof glob !== "string" || !glob) continue;
+      out.push({ id: a.id, platform, repo: a.repo, prerelease: false, build: { platform, asset: globRegex(glob).source } });
     }
   }
   return out;
@@ -155,7 +160,7 @@ function save() {
   writeFileSync(outPath, JSON.stringify(json, null, 1) + "\n");
 }
 
-for (const b of catalogAssets()) {
+for (const b of await catalogAssets()) {
   let asset;
   try {
     const rel = await release(b.repo, b.prerelease, b.forge);

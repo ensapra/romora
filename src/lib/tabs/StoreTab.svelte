@@ -4,7 +4,6 @@
   import ConsoleArt from "../ConsoleArt.svelte";
   import FolderTile from "../FolderTile.svelte";
   import FolderHead from "../FolderHead.svelte";
-  import AppInfo from "../AppInfo.svelte";
   import AppTile from "../AppTile.svelte";
   import StoreHero from "../StoreHero.svelte";
   import { focusFirst, onAction } from "../gamepad.svelte";
@@ -13,107 +12,112 @@
   import { consoleName, consoleRank } from "../consoles";
   import { installApp, lib } from "../state.svelte";
   import { platform } from "../platform.svelte";
+  import { openApp } from "../catalog.svelte";
+  import { featured as pickFeatured, gameKey, rank, stackByGame, type GameStack, type Mine } from "../storeRank";
+  import { PAGE, revealMore } from "../reveal";
 
   let { query, items }: { query: string; items: StoreItem[] } = $props();
 
-  /** The console folder that is open, like the Library's. */
+  /** The console folder that is open, like the Library's, and the game whose ports are open in it. */
   let folder = $state<string | null>(null);
-  /** The item whose details sheet is open. */
-  let sheet = $state<string | null>(null);
+  let stackKey = $state<string | null>(null);
+  /** Tiles shown in the open grid; more come as the player scrolls. */
+  let shown = $state(PAGE);
 
   const name = consoleName;
-  const rank = consoleRank;
-  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
 
   const consolesOf = (i: StoreItem) => (i.kind !== "emulator" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
-  const matches = (i: StoreItem) =>
-    (i.name + " " + (i.aliases ?? []).join(" ") + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" "))
-      .toLowerCase()
-      .includes(q);
-  const results = $derived(q ? items.filter(matches) : []);
+  /** What each entry is searched by, worked out once per catalog rather than on every key press. */
+  const haystacks = $derived(
+    new Map(items.map((i) => [i.id, (i.name + " " + (i.aliases ?? []).join(" ") + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" ")).toLowerCase()])),
+  );
 
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
   const installUnavailable = $derived(inApp && !platform.info.capabilities.managed_app_installation);
-  const popularity = (i: StoreItem) => i.popularity ?? 0;
-  const addedAt = (i: StoreItem) => (i.added ? Date.parse(i.added) : 0);
-  const byPopularity = $derived([...items].sort((a, b) => popularity(b) - popularity(a)));
-  const byNewest = $derived([...items].filter((i) => i.added).sort((a, b) => addedAt(b) - addedAt(a)));
 
-  /** The banner: the newest few (last 30 days) and the most popular, taking turns. */
-  const featured = $derived.by(() => {
-    const month = Date.now() - 30 * 86_400_000;
-    const fresh = byNewest.filter((i) => addedAt(i) >= month).slice(0, 3);
-    const hot = byPopularity.filter((i) => !fresh.includes(i)).slice(0, 3);
-    const out: { item: StoreItem; tag: "New" | "Trending" }[] = [];
-    for (let n = 0; n < Math.max(fresh.length, hot.length); n++) {
-      if (fresh[n]) out.push({ item: fresh[n], tag: "New" });
-      if (hot[n]) out.push({ item: hot[n], tag: "Trending" });
-    }
-    return out;
+  const mine = $derived.by((): Mine => {
+    const perConsole = new Map<string, number>();
+    for (const g of lib.games) perConsole.set(g.platform, (perConsole.get(g.platform) ?? 0) + 1);
+    return { games: new Set(lib.games.map((g) => gameKey(g.platform, g.name))), perConsole };
   });
+  /** Every entry, most relevant first: what every list below is ordered by. */
+  const ranked = $derived(rank(items, mine));
+  const byRelevance = $derived(ranked.map((r) => r.item));
+  const results = $derived(q ? byRelevance.filter((i) => haystacks.get(i.id)?.includes(q)) : []);
+
+  const featured = $derived(pickFeatured(ranked));
+  const addedAt = (i: StoreItem) => (i.added ? Date.parse(i.added) : 0);
+  const byPopularity = $derived([...items].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)));
+  /** Newest first, but only the relevant half, so new entries nobody plays don't fill the row. */
+  const byNewest = $derived(ranked.slice(0, Math.ceil(ranked.length / 2)).map((r) => r.item).filter((i) => i.added).sort((a, b) => addedAt(b) - addedAt(a)));
 
   /** Ports of games the player has, and emulators for consoles they have games for but nothing to play them with. */
   const forYou = $derived.by(() => {
-    const mine = new Set(lib.games.map((g) => `${g.platform}|${norm(g.name)}`));
-    const perConsole = new Map<string, number>();
-    for (const g of lib.games) perConsole.set(g.platform, (perConsole.get(g.platform) ?? 0) + 1);
     const covered = new Set(items.filter((i) => i.kind === "emulator" && installed.has(i.id)).flatMap((i) => i.systems));
     const out: { item: StoreItem; why: string; console?: string }[] = [];
-    for (const i of byPopularity) {
-      if (installed.has(i.id)) continue;
+    for (const i of byRelevance) {
+      if (installed.has(i.id) || i.support?.install === false) continue;
       if (i.kind !== "emulator") {
-        const g = i.games.find((g) => mine.has(`${g.platform}|${norm(g.title)}`));
+        const g = i.games.find((g) => mine.games.has(gameKey(g.platform, g.title)));
         if (g) out.push({ item: i, why: `You have ${g.title}`, console: g.platform });
       } else {
-        const c = i.systems.find((s) => perConsole.has(s) && !covered.has(s));
-        if (c && !out.some((o) => o.item.kind === "emulator" && o.console === c)) {
-          const n = perConsole.get(c)!;
-          out.push({ item: i, why: `For your ${n} ${name(c)} game${n === 1 ? "" : "s"}`, console: c });
-        }
+        const c = i.systems.find((s) => mine.perConsole.has(s) && !covered.has(s));
+        if (c && !out.some((o) => o.item.kind === "emulator" && o.console === c)) out.push({ item: i, why: "", console: c });
       }
     }
     return out;
   });
 
-  /** Every console with its ports and emulators; an emulator for several consoles is in each. */
-  const consoles = $derived(
-    [...new Set(items.flatMap(consolesOf))]
-      .sort((a, b) => rank(a) - rank(b))
-      .map((id) => {
-        const ports = items.filter((i) => i.kind !== "emulator" && i.games.some((g) => g.platform === id));
-        const emulators = items.filter((i) => i.kind === "emulator" && i.systems.includes(id));
-        const have = [...ports, ...emulators].filter((i) => installed.has(i.id)).length;
-        return { id, ports, emulators, have };
-      }),
-  );
+  /** Every console with its ports and emulators (most relevant first); an emulator for several consoles is in each. */
+  const consoles = $derived.by(() => {
+    const by = new Map<string, { id: string; ports: StoreItem[]; emulators: StoreItem[]; have: number }>();
+    const of = (id: string) => by.get(id) ?? by.set(id, { id, ports: [], emulators: [], have: 0 }).get(id)!;
+    for (const i of byRelevance) {
+      for (const c of consolesOf(i)) {
+        const f = of(c);
+        (i.kind === "emulator" ? f.emulators : f.ports).push(i);
+        if (installed.has(i.id)) f.have++;
+      }
+    }
+    return [...by.values()].sort((a, b) => consoleRank(a.id) - consoleRank(b.id) || name(a.id).localeCompare(name(b.id)));
+  });
   const shownFolder = $derived(folder && !q ? consoles.find((c) => c.id === folder) : undefined);
-  const shownItem = $derived(sheet ? items.find((i) => i.id === sheet) : undefined);
+  const stacks = $derived(shownFolder ? stackByGame(shownFolder.ports, shownFolder.id) : []);
+  const shownStack = $derived(stackKey ? stacks.find((s) => s.key === stackKey) : undefined);
 
-  function openSheet(id: string) {
-    sheet = id;
-    queueMicrotask(() => focusFirst());
-  }
-  function closeSheet() {
-    const id = sheet;
-    sheet = null;
-    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id ?? "")}"]`)?.focus());
-  }
   function openFolder(id: string) {
     folder = id;
-    queueMicrotask(() => focusFirst());
+    stackKey = null;
+    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst()));
   }
   function closeFolder() {
     const id = folder;
     folder = null;
+    stackKey = null;
     queueMicrotask(() => document.querySelector<HTMLElement>(`.folder[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
   }
+  function openStack(s: GameStack) {
+    stackKey = s.key;
+    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst()));
+  }
+  function closeStack() {
+    const first = shownStack?.ports[0]?.id;
+    stackKey = null;
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(first ?? "")}"]`)?.focus());
+  }
+  // A new search or folder starts from the first page again.
+  $effect(() => {
+    void q;
+    void folder;
+    shown = PAGE;
+  });
 
   onMount(() =>
     onAction((a) => {
       if (a !== "back") return;
-      if (sheet) {
-        closeSheet();
+      if (stackKey) {
+        closeStack();
         return true;
       }
       if (folder) {
@@ -140,22 +144,26 @@
   /** Banner download: straight away, unless VirusTotal flags the file; then the details say why. */
   async function installFromBanner(i: StoreItem) {
     const d = await api.resolveDownload(i.id).catch(() => null);
-    if (d?.scan.status === "flagged") openSheet(i.id);
+    if (!d || d.scan.status === "flagged") openApp(i.id);
     else await installApp(i.id, i.name);
   }
 </script>
 
-{#snippet tile(i: StoreItem, why: string, inConsole?: string)}
-  <!-- An emulator always says which consoles it plays. -->
-  <AppTile item={i} console={inConsole} sub={i.kind === "emulator" ? i.systems.map(name).join(", ") : why} installed={installed.has(i.id)} onclick={() => openSheet(i.id)} />
+{#snippet tile(i: StoreItem, inConsole?: string)}
+  <!-- An emulator always says which consoles it plays; a port, its game. -->
+  <AppTile item={i} console={inConsole} sub={i.kind === "emulator" ? i.systems.map(name).join(", ") : ""} installed={installed.has(i.id)} onclick={() => openApp(i.id)} />
 {/snippet}
 
-{#snippet row(title: string, list: { item: StoreItem; why: string; console?: string }[])}
+{#snippet more(total: number)}
+  {#if total > shown}<div class="more-sentinel" use:revealMore={() => (shown += PAGE)} aria-hidden="true"></div>{/if}
+{/snippet}
+
+{#snippet row(title: string, list: { item: StoreItem; console?: string }[])}
   {#if list.length}
     <section class="store-row" aria-label={title}>
       <h2 class="section-title">{title} <span class="count">{list.length}</span></h2>
       <ScrollRow label={title}>
-        {#each list as x (x.item.id)}{@render tile(x.item, title === "For you" ? "" : x.why, x.console)}{/each}
+        {#each list as x (x.item.id)}{@render tile(x.item, x.console)}{/each}
       </ScrollRow>
     </section>
   {/if}
@@ -167,38 +175,49 @@
     {@const emulators = results.filter((i) => i.kind === "emulator")}
     {#if ports.length}
       <h2 class="section-title">Ports <span class="count">{ports.length}</span></h2>
-      <div class="tile-grid">{#each ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "))}{/each}</div>
+      <div class="tile-grid">{#each ports.slice(0, shown) as i (i.id)}{@render tile(i)}{/each}</div>
+      {@render more(ports.length)}
     {/if}
     {#if emulators.length}
       <h2 class="section-title">Emulators <span class="count">{emulators.length}</span></h2>
-      <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i, "")}{/each}</div>
+      <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i)}{/each}</div>
     {/if}
   {:else}
     <p class="muted none">Nothing matches “{query.trim()}”.</p>
   {/if}
+{:else if shownFolder && shownStack}
+  <FolderHead id={shownFolder.id} name={shownStack.title} line={`${plural(shownStack.ports.length, "port")} · ${name(shownFolder.id)}`} backLabel={`Back to ${name(shownFolder.id)}`} onBack={closeStack} />
+  <div class="tile-grid">{#each shownStack.ports as i (i.id)}{@render tile(i, shownFolder.id)}{/each}</div>
 {:else if shownFolder}
   <FolderHead id={shownFolder.id} name={name(shownFolder.id)} line={folderLine(shownFolder)} backLabel="Back to the Store" onBack={closeFolder} />
-  {#if shownFolder.ports.length}
+  {#if stacks.length}
     <h3 class="section-title">Ports <span class="count">{shownFolder.ports.length}</span></h3>
-    <div class="tile-grid">{#each shownFolder.ports as i (i.id)}{@render tile(i, i.games.map((g) => g.title).join(", "), shownFolder.id)}{/each}</div>
+    <div class="tile-grid">
+      {#each stacks.slice(0, shown) as st (st.key)}
+        {#if st.ports.length === 1}
+          {@render tile(st.ports[0], shownFolder.id)}
+        {:else}
+          <!-- Several ports of one game: one stack, opened to pick. -->
+          <AppTile item={st.ports[0]} console={shownFolder.id} title={st.title} stack={st.ports.length} installed={st.ports.some((p) => installed.has(p.id))} onclick={() => openStack(st)} />
+        {/if}
+      {/each}
+    </div>
+    {@render more(stacks.length)}
   {/if}
   {#if shownFolder.emulators.length}
     <h3 class="section-title">Emulators <span class="count">{shownFolder.emulators.length}</span></h3>
-    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, "", shownFolder.id)}{/each}</div>
+    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, shownFolder.id)}{/each}</div>
   {/if}
 {:else}
   {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
     {#if section.id === "featured"}
-      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={openSheet} onInstall={installFromBanner} />
+      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={(id) => openApp(id)} onInstall={installFromBanner} />
     {:else if section.id === "forYou"}
-      {@render row(
-        "For you",
-        forYou.length ? forYou : byPopularity.filter((i) => !installed.has(i.id)).slice(0, 10).map((i) => ({ item: i, why: forLine(i) })),
-      )}
+      {@render row("For you", forYou.length ? forYou : byRelevance.filter((i) => !installed.has(i.id)).slice(0, 12).map((i) => ({ item: i })))}
     {:else if section.id === "popular"}
-      {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i, why: forLine(i) })))}
+      {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i })))}
     {:else if section.id === "new"}
-      {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i, why: forLine(i) })))}
+      {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i })))}
     {:else if section.id === "consoles"}
       <section class="store-row" aria-label="Consoles">
         <h2 class="section-title">Consoles <span class="count">{consoles.length}</span></h2>
@@ -217,10 +236,6 @@
   {/if}
 {/if}
 
-{#if shownItem}
-  <AppInfo item={shownItem} canInstall={!installUnavailable} onClose={closeSheet} />
-{/if}
-
 <style>
   .none {
     padding: 40px 0;
@@ -231,8 +246,12 @@
   .store-row {
     margin-bottom: 30px;
   }
-  .tile-grid + .section-title {
+  .tile-grid + .section-title,
+  .more-sentinel + .section-title {
     margin-top: 26px;
+  }
+  .more-sentinel {
+    height: 1px;
   }
 
 </style>

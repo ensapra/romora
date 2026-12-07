@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<ruleList>
+    <emulator name="RETROARCH">
+        <rule type="androidpackage">
+            <!-- 64-bit and 32-bit releases from the retroarch.com website -->
+            <entry>com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture</entry>
+            <entry>com.retroarch.ra32/com.retroarch.browser.retroactivity.RetroActivityFuture</entry>
+            <!-- All other releases -->
+            <entry>com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture</entry>
+        </rule>
+    </emulator>
+    <emulator name="DUCKSTATION">
+        <!-- Sony PlayStation 1 emulator DuckStation -->
+        <rule type="androidpackage">
+            <entry>com.github.stenzek.duckstation/.EmulationActivity</entry>
+        </rule>
+    </emulator>
+    <emulator name="MELONDS">
+        <!-- Nintendo DS and DSi emulator melonDS -->
+        <rule type="androidpackage">
+            <entry>me.magnum.melonds/.ui.emulator.EmulatorActivity</entry>
+            <entry>me.magnum.melondualds/me.magnum.melonds.ui.emulator.EmulatorActivity</entry>
+        </rule>
+    </emulator>
+</ruleList>

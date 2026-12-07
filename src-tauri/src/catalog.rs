@@ -211,6 +211,22 @@ pub struct Bios {
     /// ending in `/` keeps the file's own name.
     #[serde(default)]
     pub place: BTreeMap<String, String>,
+    /// Known good dumps for the console, from a firmware list such as libretro's System.dat
+    /// (filled in when the Addons are merged). A file with one of these names counts, and among
+    /// several candidates one whose checksum matches is picked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub known: Vec<KnownFile>,
+}
+
+/// One known BIOS or firmware dump.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KnownFile {
+    pub name: String,
+    #[serde(default)]
+    pub size: u64,
+    /// Lowercase hex.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub md5: Option<String>,
 }
 
 impl Bios {
@@ -734,15 +750,15 @@ pub mod tests {
         entry(j)
     }
 
-    /// Every entry of the built-in Romora profiles Addon.
+    /// Every entry of the built-in Emulator setup Addon.
     pub fn profiles() -> Vec<Manifest> {
-        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "romora-profiles").unwrap();
+        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "emulator-setup").unwrap();
         let (entries, report) = crate::addons::read_catalog(&pkg, Default::default()).unwrap();
         assert_eq!(report.skipped, 0, "{:?}", report.problems);
         entries
     }
 
-    /// An entry of the built-in Romora profiles Addon, by its id there (`duckstation`).
+    /// An entry of the built-in Emulator setup Addon, by its id there (`duckstation`).
     pub fn profile(id: &str) -> Manifest {
         profiles().into_iter().find(|m| m.source_id == id).unwrap_or_else(|| panic!("no profile {id}"))
     }

@@ -18,13 +18,13 @@ test("theme and grid settings apply at once and survive a restart @phone", async
   await expect(hideTitle).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Library" }).click();
-  await expect(page.locator("main .name")).toHaveCount(0);
+  await expect(page.locator("main .name").and(page.locator(":not(.app-tile *)"))).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Library" }).click();
   await expect(page.locator("main [data-card]").first()).toBeVisible();
-  await expect(page.locator("main .name")).toHaveCount(0);
+  await expect(page.locator("main .name").and(page.locator(":not(.app-tile *)"))).toHaveCount(0);
 });
 
 test("Home customization choices persist", async ({ library: page }) => {
@@ -136,13 +136,13 @@ test("on a phone, Settings opens on the section list and each section has a way 
 
 test("Settings lists Addons, adds one after a check and explains removing one @phone", async ({ library: page }) => {
   await openSettings(page, "Addons");
-  for (const name of ["Quiver", "RecompLauncher", "Retro Launcher", "Romora profiles"]) {
+  for (const name of ["Quiver", "RecompLauncher"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
   // A source that couldn't be reached keeps its last list and says so.
-  await expect(page.getByText(/Last refresh failed: github.com could not be reached/)).toBeVisible();
+  await expect(page.getByText(/Last refresh failed: recomplauncher.com could not be reached/)).toBeVisible();
   // Turning one off.
-  const use = page.getByRole("switch", { name: "Use Retro Launcher" });
+  const use = page.getByRole("switch", { name: "Use RecompLauncher" });
   await use.click();
   await expect(use).toHaveAttribute("aria-checked", "false");
   // Updating and going back.

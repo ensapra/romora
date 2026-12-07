@@ -26,3 +26,23 @@ export const howMade: Record<PortType, string> = {
 export function kindLabel(item: { kind: string }): string {
   return item.kind === "emulator" ? "Emulator" : "Port";
 }
+
+/** A title compared loosely: letters and digits only, lowercase. */
+export const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** The player's own games that a port plays (same console and title), the way Romora matches
+ * ways to play to games. */
+export function portGames<G extends { platform: string; name: string }>(
+  item: { kind: string; games: { platform: string; title: string }[] },
+  games: G[],
+): G[] {
+  if (item.kind === "emulator") return [];
+  return games.filter((g) => item.games.some((ref) => sameGame(ref, g)));
+}
+
+/** Whether a port's game and one of the player's games are the same: console and title. */
+export const sameGame = (ref: { platform: string; title: string }, g: { platform: string; name: string }) =>
+  ref.platform === g.platform && titleKey(ref.title) === titleKey(g.name);
+
+/** The short badge on a port's tile, so it never passes for the original game. */
+export const portBadge: Record<PortType, string> = { recomp: "Recomp", decomp: "Decomp", port: "Port" };
