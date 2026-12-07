@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A small 16:9 picture for a row: a port's banner, an emulator's icon (both as on their tiles),
+  // A small square picture for a row: a port's box art, an emulator's icon (both as on their tiles),
   // or a game's cover on a blurred copy of itself. A letter when there is nothing to show.
   import type { StoreItem } from "./api";
   import StoreArt from "./StoreArt.svelte";
@@ -9,7 +9,7 @@
 
 <span class="app-thumb">
   {#if item}
-    <StoreArt {item} ribbon={false} />
+    <StoreArt {item} ribbon={false} tall={item.kind !== "emulator"} />
   {:else if cover}
     <img class="blur" src={cover} alt="" aria-hidden="true" />
     <img class="cover" src={cover} alt="" />
@@ -21,8 +21,8 @@
 <style>
   .app-thumb {
     position: relative;
-    width: var(--thumb-w, 112px);
-    aspect-ratio: 16 / 9;
+    width: var(--thumb-w, 48px);
+    aspect-ratio: 1;
     border-radius: 8px;
     background: var(--surface-2);
     display: flex;

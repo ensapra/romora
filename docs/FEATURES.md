@@ -112,7 +112,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Every option shown per game, ranked | ✅ | unit | |
 | Store: ports (recomps, decomps and other native ports, all just "Port") grouped by game, with port art distinct from ROM art | ✅ | ui | One "Port" badge; how it was made isn't shown |
 | Store, search, ways to play and the Library's "more ports in the Store" counts list only what this device can have: a build for its OS and architecture that Romora installs (or already installed). Fully supported entries (install, Play starts the game, setup, saves sync) rank first | ✅ | unit (options), ui | A phone only sees ports and emulators with an Android release |
-| App details: Versions tagged Latest / Pre-release / Nightly; page clears the phone's navigation bar | ✅ | preview | |
+| Rows (ways to play, picker, search, Downloads) use a small square thumbnail. App details: Versions tagged Latest / Pre-release / Nightly; page clears the phone's navigation bar | ✅ | preview | |
 | Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | ui | |
 | Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
 | ~~Library sections jump bar~~ | Removed | | Pau 2026-12-07: lists just scroll, no letter or console chips |

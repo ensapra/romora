@@ -312,7 +312,7 @@
     padding: 0;
   }
   .result {
-    --thumb-w: 64px;
+    --thumb-w: 40px;
     width: 100%;
     display: flex;
     align-items: center;
