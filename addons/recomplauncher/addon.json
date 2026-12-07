@@ -3,7 +3,7 @@
   "api": 1,
   "id": "recomplauncher",
   "name": "RecompLauncher",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Recompilations and native ports from RecompLauncher's catalog, with its setup profiles (recomplauncher.json) and checked file hashes.",
   "author": "Romora",
   "homepage": "https://recomplauncher.com",
@@ -20,7 +20,7 @@
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/recomplauncher/addon.json",
   "files": {
-    "catalog.rhai": "bf41a819f0a18ca82e4eafa8cd453d2ea905ece18b8eeafd5796db54acee82eb"
+    "catalog.rhai": "3a87bdd00a3e2ceb5c5f4f8a7bd42c49f779198bcd6dd7f88c48ffbc2e3c262d"
   },
   "catalog": {
     "refresh_hours": 6,

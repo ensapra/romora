@@ -184,8 +184,12 @@ pub(super) async fn run(
             }
         }
         // Apps that open games by path, and their settings file, use Romora's shared folder.
+        // Saves in shared storage alone don't block Play: without "All files access" they
+        // just stay on this device.
         let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
-        let shared = if needs_shared {
+        let shared = if !needs_shared && m.saves.iter().any(|s| s.path.contains("{storage}")) {
+            crate::platform::applications::shared_root(app)
+        } else if needs_shared {
             let Some(shared) = crate::platform::applications::shared_root(app) else {
                 let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
                 return Err(format!(
@@ -209,7 +213,7 @@ pub(super) async fn run(
             self::shared::write_config(&file, &filled)?;
         }
         // Saves the app keeps in the shared folder go there before the game, and come back on return.
-        let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.path.contains("{shared}")).cloned().collect();
+        let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.path.contains("{shared}") || s.path.contains("{storage}")).cloned().collect();
         if let Some(bridge) = bridge::folder(
             &shared_saves,
             platform,

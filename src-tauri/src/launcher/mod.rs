@@ -24,6 +24,7 @@ mod recomp;
 pub mod records;
 mod session;
 mod spec;
+mod tree_saves;
 mod status;
 
 use crate::locks::MutexExt;

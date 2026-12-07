@@ -98,8 +98,8 @@ either, its saves stay where Romora never looks and are never synced.
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
-| `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder), `{rom_dir}` (the ROM's folder) and, on Android, `{shared}` (Romora's shared folder). `{data}` is not supported yet. An Android app's saves sync only with an `android` entry under `{shared}` |
-| `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back |
+| `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder), `{rom_dir}` (the ROM's folder) and, on Android, `{shared}` (Romora's shared folder) or `{storage}` (the root of shared storage, read with "All files access"). `{data}` is not supported yet. An Android app's saves sync only with an `android` entry under `{shared}` or `{storage}` |
+| `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back. `tree`: the folder, sub-folders included, is this game's alone (a port's own save folder); it syncs as one archive in the game's save folder |
 
 ### Saves must be declared
 
