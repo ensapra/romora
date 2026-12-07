@@ -117,7 +117,7 @@
   }
   @container (max-width: 420px) {
     li {
-      --thumb-w: 56px;
+      --thumb-w: 40px;
       gap: 10px;
       padding: 8px 10px;
     }

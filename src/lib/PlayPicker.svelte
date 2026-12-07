@@ -134,7 +134,7 @@
     gap: 6px;
   }
   li button {
-    --thumb-w: 72px;
+    --thumb-w: 44px;
     width: 100%;
     display: flex;
     align-items: center;

@@ -1,26 +1,15 @@
-// "Ports" covers every native PC version of a console game: static recompilations,
-// decompilation ports and other native ports. The catalog's `method` (recomp, decomp, runtime)
-// says which; without it the type is worked out from known entries.
+// "Ports" covers every native version of a console game: static recompilations, decompilation
+// ports and other native ports. The player never sees which: they are all just ports.
+import type { Support } from "./api";
 
-export type PortType = "recomp" | "decomp" | "port";
+/** How much Romora does with an entry here, higher first: installs, Play starts the game, sets
+ * it up, syncs its saves (the same weights as the core's `Support::score`). */
+export const supportScore = (s?: Support | null) =>
+  s ? (s.install ? 8 : 0) + (s.launch === "direct" ? 4 : 0) + (s.configure ? 2 : 0) + (s.saves ? 1 : 0) : 0;
 
-const DECOMP = new Set(["shipwright", "2ship2harkinian", "starship", "spaghettikart"]);
-
-export function portType(item: { id: string; method?: string | null }): PortType {
-  const t = item.method?.toLowerCase();
-  if (t === "recomp" || t === "decomp") return t;
-  if (t === "native" || t === "port" || t === "runtime") return "port";
-  if (DECOMP.has(item.id)) return "decomp";
-  return /recomp/i.test(item.id) ? "recomp" : "port";
-}
-
-
-/** How a port was made, said in its description rather than on its tile. */
-export const howMade: Record<PortType, string> = {
-  recomp: "Made by static recompilation of the original game.",
-  decomp: "Built from a decompilation of the original game's code.",
-  port: "A native PC port.",
-};
+/** Whether an entry can be had on this device: it's installed, or it has a build here Romora
+ * can install. The Store, the Library's "more in the Store" counts and ways to play all use it. */
+export const availableHere = (item: { support?: Support | null }, installed: boolean) => installed || item.support?.install !== false;
 
 /** Label for a catalog entry of either kind: ports are all just "Port". */
 export function kindLabel(item: { kind: string }): string {
@@ -43,6 +32,3 @@ export function portGames<G extends { platform: string; name: string }>(
 /** Whether a port's game and one of the player's games are the same: console and title. */
 export const sameGame = (ref: { platform: string; title: string }, g: { platform: string; name: string }) =>
   ref.platform === g.platform && titleKey(ref.title) === titleKey(g.name);
-
-/** The short badge on a port's tile, so it never passes for the original game. */
-export const portBadge: Record<PortType, string> = { recomp: "Recomp", decomp: "Decomp", port: "Port" };

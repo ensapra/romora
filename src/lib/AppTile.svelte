@@ -1,13 +1,12 @@
 <script lang="ts">
   // The one look for a port or an emulator anywhere in Romora (Store, Library, rows and grids).
   // A port: upright like a game's box, its own picture, its name over the game's name and a
-  // badge saying what it is (recomp, decomp, port), so it never passes for the game itself.
+  // "Port" badge, so it never passes for the game itself.
   // A stack of ports for one game is the same tile with the game's name and a count.
   // An emulator: its own app icon in a square outline, no backing, its name on a faded foot.
   // Lay tiles out in a `.tile-grid` (or `.tile-grid.square` for emulators) or a ScrollRow.
   import type { StoreItem } from "./api";
   import StoreArt from "./StoreArt.svelte";
-  import { portBadge, portType } from "./ports";
 
   let {
     item,
@@ -37,7 +36,7 @@
   });
   const name = $derived(title ?? item.name);
   const line = $derived(!port ? sub : stack > 1 ? `${stack} ways to play` : games);
-  const badge = $derived(port ? (stack > 1 ? `${stack} ports` : portBadge[portType(item)]) : "");
+  const badge = $derived(port ? (stack > 1 ? `${stack} ports` : "Port") : "");
 </script>
 
 <svelte:element

@@ -177,7 +177,7 @@ button:disabled {
   gap: 6px;
 }
 .choices > li {
-  --thumb-w: 64px;
+  --thumb-w: 44px;
   display: flex;
   align-items: center;
   gap: 12px;

@@ -1,7 +1,7 @@
 // How the Store picks and orders what it shows: relevance for the banner and For you, and ports
 // stacked by game in a console's folder. Pure functions, tested in storeRank.test.ts.
 import type { StoreItem } from "./api";
-import { titleKey } from "./ports";
+import { supportScore, titleKey } from "./ports";
 
 /** What the player has, as the Store weighs it. */
 export type Mine = {
@@ -20,7 +20,7 @@ export const hasOwnArt = (i: StoreItem) =>
 /**
  * How relevant an entry is, higher first: players' rating (trusted more with more reviews),
  * how many players it has, whether it plays something the player owns, and whether it has its
- * own pictures. Entries that can't be installed here sink.
+ * own pictures. What Romora fully supports (setup, saves, starting the game) rises.
  */
 export function relevance(i: StoreItem, mine: Mine, maxPopularity: number): number {
   let r = 0;
@@ -28,7 +28,8 @@ export function relevance(i: StoreItem, mine: Mine, maxPopularity: number): numb
   if (i.popularity) r += (2 * Math.log10(i.popularity + 1)) / Math.log10(Math.max(maxPopularity, 9) + 1);
   if (i.kind === "emulator" ? i.systems.some((s) => mine.perConsole.has(s)) : i.games.some((g) => mine.games.has(gameKey(g.platform, g.title)))) r += 3;
   if (hasOwnArt(i)) r += 0.5;
-  if (i.support?.install === false) r -= 3;
+  // Fully supported first: installs, Play starts the game, Romora sets it up and syncs saves.
+  r += supportScore(i.support) * 0.2;
   return r;
 }
 

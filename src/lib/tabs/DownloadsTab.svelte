@@ -475,7 +475,7 @@
   }
   @media (max-width: 600px) {
     .row {
-      --thumb-w: 80px;
+      --thumb-w: 48px;
     }
     .row {
       grid-template-columns: auto minmax(0, 1fr);

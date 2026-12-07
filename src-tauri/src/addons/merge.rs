@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::catalog::{Build, GameRef, Kind, Launch, Manifest, SourceRef, Support};
+use crate::catalog::{Build, GameRef, Kind, Manifest, SourceRef, Support};
 
 use super::Firmware;
 
@@ -125,12 +125,6 @@ fn same_game(a: &GameRef, b: &GameRef) -> bool {
     }
 }
 
-/// How much Romora can do with a source here: install first, then a direct launch, then
-/// setup and saves.
-fn score(s: &Support) -> u8 {
-    (s.install as u8) * 8 + (s.launch == Launch::Direct) as u8 * 4 + (s.configure as u8) * 2 + s.saves as u8
-}
-
 fn merge_group(key: &str, group: Vec<(usize, Manifest)>, listed: &[Listed], rank: &dyn Fn(usize) -> usize, choices: &BTreeMap<String, String>, platform: &str) -> Manifest {
     // The id of the repository's current name, even when an Addon still lists the old one.
     let id = group.iter().find(|(_, m)| m.source.key() == key).unwrap_or(&group[0]).1.id.clone();
@@ -144,7 +138,7 @@ fn merge_group(key: &str, group: Vec<(usize, Manifest)>, listed: &[Listed], rank
         .collect();
     ranked.sort_by(|(ra, a, sa), (rb, b, sb)| {
         let picked = |m: &Manifest| chosen.is_some_and(|c| *c == m.addon);
-        picked(b).cmp(&picked(a)).then(score(sb).cmp(&score(sa))).then(rank(*ra).cmp(&rank(*rb)))
+        picked(b).cmp(&picked(a)).then(sb.score().cmp(&sa.score())).then(rank(*ra).cmp(&rank(*rb)))
     });
 
     let mut merged = ranked[0].1.clone();
