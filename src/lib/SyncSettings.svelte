@@ -27,12 +27,12 @@
         bind:value={passphrase}
         onkeydown={(e) => e.key === "Enter" && save()}
       />
-      <div class="actions">
+      <div class="action-row">
         <button class="btn primary" onclick={save}>{passphrase ? "Use passphrase" : "No passphrase"}</button>
         {#if sync.status !== "locked"}<button class="btn ghost" onclick={() => (editing = false)}>Cancel</button>{/if}
       </div>
     {:else}
-      <div class="actions">
+      <div class="action-row">
         <button class="btn" onclick={() => (editing = true)}>
           {sync.hasPassphrase ? "Change passphrase" : "Encrypt with a passphrase"}
         </button>
@@ -53,10 +53,5 @@
   .small {
     font-size: 0.85rem;
     margin: 0;
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
   }
 </style>

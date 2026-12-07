@@ -16,7 +16,7 @@
   }
 </script>
 
-<button class="btn ghost small-btn confirm-btn" class:armed {disabled} aria-label={armed ? confirmLabel : (ariaLabel ?? label)} onclick={tap} onblur={() => (armed = false)}>
+<button class="btn ghost compact-btn confirm-btn" class:armed {disabled} aria-label={armed ? confirmLabel : (ariaLabel ?? label)} onclick={tap} onblur={() => (armed = false)}>
   {armed ? confirmLabel : label}
 </button>
 

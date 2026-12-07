@@ -55,8 +55,8 @@
 </script>
 
 <div class="modal-scrim" onclick={onClose} role="presentation"></div>
-<div class="panel modal" data-nav-scope role="dialog" aria-label="BIOS needed for {game}">
-  <p class="kicker">BIOS needed</p>
+<div class="panel modal dialog-content" data-nav-scope role="dialog" aria-label="BIOS needed for {game}">
+  <p class="kicker danger-text">BIOS needed</p>
   <h2>{game} needs a BIOS to play with {m.emulator}</h2>
   <p class="muted lead">{m.message}</p>
 
@@ -77,7 +77,7 @@
       Your RomM server may have it, but Romora's sign-in is from before it could read firmware. Sign in again to let
       it look.
     </p>
-    <input type="password" placeholder="RomM password" bind:value={password} autocomplete="current-password" />
+    <input class="field" type="password" placeholder="RomM password" bind:value={password} autocomplete="current-password" />
   {:else}
     <p class="muted small">
       Put it in <code class="path">{m.folder}</code>, or add it to your RomM server's firmware for this console.
@@ -86,7 +86,7 @@
 
   {#if error}<p class="error">{error}</p>{/if}
 
-  <div class="actions">
+  <div class="dialog-actions">
     <button class="btn primary" data-primary onclick={retry} disabled={busy}>
       {busy ? "Checking…" : m.sign_in ? "Sign in and check" : "Check again"}
     </button>
@@ -98,29 +98,6 @@
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
-  .panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 26px;
-  }
-  .kicker {
-    margin: 0;
-    color: var(--danger);
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  h2 {
-    margin: -4px 0 0;
-    font-size: 1.3rem;
-    line-height: 1.25;
-  }
-  .lead {
-    margin: 0;
-    font-size: 0.9rem;
-  }
   .small {
     margin: 0;
     font-size: 0.85rem;
@@ -158,24 +135,9 @@
   .path {
     word-break: break-all;
   }
-  input {
-    padding: 11px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    background: var(--bg);
-  }
   .error {
     margin: 0;
     color: var(--danger);
     font-size: 0.88rem;
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .actions .ghost {
-    margin-left: auto;
   }
 </style>

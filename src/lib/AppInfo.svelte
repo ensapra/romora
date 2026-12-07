@@ -247,10 +247,10 @@
                 {#if v.current}
                   <span class="ok small in-use">In use</span>
                 {:else if v.installed}
-                  <button class="btn mini-btn" disabled={busy === v.version} onclick={() => run(v, "use")}>Use</button>
-                  <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "remove")} aria-label="Remove {v.version}">Remove</button>
+                  <button class="btn compact-btn" disabled={busy === v.version} onclick={() => run(v, "use")}>Use</button>
+                  <button class="btn ghost compact-btn" disabled={busy === v.version} onclick={() => run(v, "remove")} aria-label="Remove {v.version}">Remove</button>
                 {:else if installable}
-                  <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "install")}>Install</button>
+                  <button class="btn ghost compact-btn" disabled={busy === v.version} onclick={() => run(v, "install")}>Install</button>
                 {/if}
               </li>
             {/each}
@@ -437,7 +437,6 @@
     font-size: 0.7rem;
     font-weight: 600;
   }
-  .mini-btn { padding: 6px 12px; font-size: 0.85rem; }
   /* Sits where the Install button would, so the column lines up. */
   .in-use { padding: 6px 12px; }
   .more { align-self: flex-start; }

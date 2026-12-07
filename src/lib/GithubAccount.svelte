@@ -16,7 +16,7 @@
   <div class="code-box">
     <p class="muted small">Enter this code on GitHub to sign in</p>
     <strong class="code">{github.code.user_code}</strong>
-    <div class="actions">
+    <div class="action-row">
       <button class="btn primary" onclick={() => github.code && openUrl(github.code.verification_uri)}>Open GitHub</button>
       <button class="btn ghost" onclick={cancelSignIn}>Cancel</button>
     </div>
@@ -51,10 +51,6 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
   }
   .small {
     font-size: 0.85rem;

@@ -1,3 +1,5 @@
+@import "./lib/ui/controls.css";
+
 /* Romora theme: dark first. */
 :root {
   /* Space kept clear of the status bar, notches and the navigation bar. Android's WebView
@@ -19,6 +21,18 @@
   --caution: #f2b84b;
   --text-2: #c9cdd6;
   --faint: #4b5263;
+  /* Shared sizing and rhythm. Specialized artwork/layout can use its own dimensions. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --font-small: 0.85rem;
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-dialog: 20px;
+  --control-height: 48px;
+  --duration-fast: 0.15s;
   --radius: 14px;
   color-scheme: dark;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -70,7 +84,9 @@ body {
 }
 
 button,
-input {
+input,
+textarea,
+select {
   font: inherit;
   color: inherit;
 }
@@ -90,7 +106,7 @@ button:disabled {
   justify-content: center;
   gap: 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   padding: 11px 18px;
   background: var(--surface-2);
   font-weight: 600;
@@ -107,7 +123,7 @@ button:disabled {
 }
 
 .btn.primary:hover:not(:disabled) {
-  background: #5ce69a;
+  background: color-mix(in srgb, var(--accent) 85%, var(--text));
 }
 
 .btn.ghost {
@@ -124,10 +140,15 @@ button:disabled {
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   padding: 12px 14px;
   outline: none;
   transition: border-color 0.15s;
+}
+
+textarea.field {
+  resize: vertical;
+  min-height: 3lh;
 }
 
 .field:focus {
@@ -182,7 +203,7 @@ button:disabled {
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface-2);
   /* The way Play uses is outlined; the others are one click away. */
   outline: 2px solid transparent;
@@ -346,7 +367,7 @@ html::-webkit-scrollbar-track {
   position: relative;
   width: 72px;
   aspect-ratio: 4 / 3;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   overflow: hidden;
   flex: none;
 }
@@ -423,7 +444,7 @@ html::-webkit-scrollbar-track {
   max-height: calc(100% - 48px);
   overflow-y: auto;
   background: var(--surface);
-  border-radius: 20px;
+  border-radius: var(--radius-dialog);
   animation: rise 0.2s ease-out;
 }
 @keyframes fade {

@@ -304,12 +304,12 @@
       <!-- Where the game's files are, in the file manager. -->
       <div class="folders">
         {#if game.downloaded}
-          <button class="btn ghost mini-btn" onclick={() => api.openGameFolder(game.id, "rom").catch((e) => (error = String(e)))}>
+          <button class="btn ghost compact-btn" onclick={() => api.openGameFolder(game.id, "rom").catch((e) => (error = String(e)))}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
             Game folder
           </button>
         {/if}
-        <button class="btn ghost mini-btn" onclick={() => api.openGameFolder(game.id, "saves").catch((e) => (error = String(e)))}>
+        <button class="btn ghost compact-btn" onclick={() => api.openGameFolder(game.id, "saves").catch((e) => (error = String(e)))}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
           Saves folder
         </button>
@@ -470,7 +470,7 @@
   .game-activity dt { font-size: 0.8rem; }
   .game-activity dd { margin: 0; font-size: 0.9rem; }
   .folders { display: flex; flex-wrap: wrap; gap: 6px; }
-  .folders .mini-btn { gap: 6px; padding: 6px 12px; font-size: 0.85rem; }
+  .folders .compact-btn { gap: 6px; }
   .folders svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   @container (min-width: 560px) {
     .options-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }

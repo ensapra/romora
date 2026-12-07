@@ -144,7 +144,7 @@
             </label>
           {/each}
           {#if error}<p class="error">{error}</p>{/if}
-          <div class="actions">
+          <div class="action-row end">
             <button type="button" class="btn ghost" disabled={busy} onclick={() => (adding = false)}>Cancel</button>
             <button class="btn primary" disabled={busy || !descriptor || !sourceFieldsValid(descriptor.fields, values)}>{busy ? "Adding…" : "Add source"}</button>
           </div>
@@ -172,8 +172,7 @@
   .field-label { display: flex; flex-direction: column; gap: 6px; font-size: .84rem; }
   .directory-field { display: flex; gap: 8px; }
   .directory-field .field { flex: 1; min-width: 0; }
-  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-  .actions button:first-child { margin-right: auto; }
+  .action-row button:first-child { margin-right: auto; }
   .small { font-size: .82rem; }
   @media (max-width: 520px) { .kind { display: none; } .sources li { flex-wrap: wrap; } }
 </style>
