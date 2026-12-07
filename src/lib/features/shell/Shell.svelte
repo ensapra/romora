@@ -12,7 +12,7 @@
   import HintBar from "$lib/ui/HintBar.svelte";
   import Search from "./Search.svelte";
   import type { Result, ResultKind } from "$lib/utils/search";
-  import { focusCard, morphFocus } from "$lib/state/focus.svelte";
+  import { fadeSwap, focusCard, morphFocus } from "$lib/state/focus.svelte";
   import { focusFirst, onAction, pad } from "$lib/state/gamepad.svelte";
   import { loadGithub } from "$lib/state/github.svelte";
   import { platform } from "$lib/platform/platform.svelte";
@@ -36,7 +36,7 @@
   import LibraryTab from "$lib/features/library/LibraryTab.svelte";
   import StoreTab from "$lib/features/store/StoreTab.svelte";
   import DownloadsTab from "$lib/features/downloads/DownloadsTab.svelte";
-  import { appSheet, catalog, catalogItem, closeApp, nav, openApp, setCatalog } from "$lib/state/catalog.svelte";
+  import { appSheet, catalog, catalogItem, closeApp, hideApp, nav, setCatalog, showApp } from "$lib/state/catalog.svelte";
   import AppInfo from "$lib/features/info/AppInfo.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
@@ -116,9 +116,12 @@
     const r = returnTo;
     returnTo = null;
     if (!r) return;
-    go(r.tab);
-    query = r.query;
-    void openApp(r.id, undefined, r.rail ?? undefined, false);
+    // A fade, like the hop there: another screen, not the same list gliding.
+    void fadeSwap(() => {
+      go(r.tab);
+      query = r.query;
+      showApp(r.id, undefined, r.rail ?? undefined);
+    });
   }
   const installedIds = $derived(new Set(lib.apps.map((a) => a.id)));
 
@@ -165,13 +168,16 @@
       // Only the first hop is kept: port → game's ports → port → game's ports… and Back on that
       // list always returns to where it started, never to a list in between.
       const back = returnTo ?? (title && appSheet.id ? { tab, query, id: appSheet.id, rail: appSheet.rail } : null);
-      // Leaving for another screen: the window fades out instead of the tiles gliding back.
-      void closeApp(false);
       if (title) {
-        showFiltered("store", title);
-        returnTo = back;
+        // A fade to another screen (the game's ports), not a glide of this list.
+        void fadeSwap(() => {
+          hideApp();
+          showFiltered("store", title);
+          returnTo = back;
+        });
         return;
       }
+      hideApp();
       const g = lib.games.find((x) => x.id === id);
       if (g) void openInfo(g, coverSrc(g.cover));
     });
