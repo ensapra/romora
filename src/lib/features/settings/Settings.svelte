@@ -89,6 +89,8 @@
   });
 </script>
 
+<!-- Wide screens: a window over the app, which blurs behind it. Narrow: its own full screen. -->
+<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>
 <div class="settings" class:showing-page={showingPage} aria-label="Settings" data-nav-scope>
   <nav class="side" aria-label="Settings sections">
     <header class="side-header">
@@ -207,6 +209,22 @@
   .content header {
     max-width: var(--settings-width, 640px);
     margin-bottom: 18px;
+  }
+  .settings-scrim { z-index: 10; }
+  @media (min-width: 901px) and (min-height: 561px) {
+    .settings {
+      inset: calc(var(--titlebar, 0px) + 48px) 48px 48px;
+      margin: auto;
+      width: min(1080px, calc(100% - 96px));
+      height: min(780px, calc(100% - 96px - var(--titlebar, 0px)));
+      border: 1px solid var(--line);
+      border-radius: var(--radius-dialog);
+      overflow: hidden;
+      box-shadow: 0 24px 64px color-mix(in srgb, var(--media-black) 45%, transparent);
+    }
+  }
+  @media (max-width: 900px), (max-height: 560px) {
+    .settings-scrim { display: none; }
   }
   @media (max-width: 700px) {
     .settings {
