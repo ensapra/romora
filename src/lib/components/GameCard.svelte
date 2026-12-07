@@ -485,7 +485,7 @@
     background: color-mix(in srgb, var(--scrim-ink) 72%, transparent);
     backdrop-filter: blur(8px);
     color: #eceef2;
-    font-size: 0.74rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     min-width: 0;
   }
@@ -519,7 +519,7 @@
     margin-left: auto;
     margin-right: -10px;
     padding: 3px 10px 3px 7px;
-    border-radius: 4px 0 0 4px;
+    border-radius: var(--radius-xs) 0 0 var(--radius-xs);
     background: color-mix(in srgb, var(--scrim-ink) 72%, transparent);
     backdrop-filter: blur(8px);
     color: #eceef2;

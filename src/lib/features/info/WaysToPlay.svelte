@@ -132,7 +132,7 @@
     }
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     margin: 0;
   }
 </style>

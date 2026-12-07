@@ -44,7 +44,7 @@
     min-width: 0;
     height: 38px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--radius-sm);
     background: var(--surface-2);
     font-weight: 600;
     font-size: var(--font-body-sm);

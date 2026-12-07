@@ -172,7 +172,7 @@
 <style>
   .preview {
     text-align: center;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     color: var(--muted);
     padding: 6px;
     background: var(--surface);
@@ -204,9 +204,9 @@
     background: color-mix(in srgb, var(--surface) 82%, transparent);
     backdrop-filter: blur(18px) saturate(1.3);
     border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
-    border-radius: 16px;
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38), inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
-    font-size: 0.88rem;
+    border-radius: var(--radius-dialog);
+    box-shadow: 0 18px 48px color-mix(in srgb, var(--media-black) 38%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
+    font-size: var(--font-small);
     line-height: 1.4;
   }
   .toast.error { --tone: var(--danger); }
@@ -216,7 +216,7 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 11px;
+    border-radius: var(--radius-control);
     color: var(--tone);
     background: color-mix(in srgb, var(--tone) 16%, transparent);
   }
@@ -227,10 +227,10 @@
   .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
   .body strong { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .text { color: color-mix(in srgb, var(--text) 72%, transparent); overflow-wrap: anywhere; }
-  .body strong + .text { font-size: 0.82rem; }
+  .body strong + .text { font-size: var(--font-caption); }
   .actions { display: flex; gap: 8px; margin-top: 10px; }
-  .actions .btn { padding: 6px 14px; font-size: 0.82rem; }
-  .bar { display: block; height: 4px; margin-top: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+  .actions .btn { padding: 6px 14px; font-size: var(--font-caption); }
+  .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--tone); border-radius: inherit; transition: width 0.3s; }
   .close {
     flex: none;
@@ -241,7 +241,7 @@
     margin: -4px -2px 0 0;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: none;
     color: var(--muted);
     cursor: pointer;

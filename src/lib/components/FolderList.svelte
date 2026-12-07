@@ -192,7 +192,7 @@
   }
   .progress {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     background: var(--line);
     overflow: hidden;
   }

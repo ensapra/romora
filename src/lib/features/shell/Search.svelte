@@ -214,7 +214,7 @@
     height: auto;
     display: flex;
     flex-direction: column;
-    border-radius: 18px;
+    border-radius: var(--radius-dialog);
     box-shadow: 0 24px 60px color-mix(in srgb, var(--media-black) 45%, transparent);
     overflow: hidden;
     outline: none;

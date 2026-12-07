@@ -115,7 +115,7 @@
     border-radius: 0;
     background: color-mix(in srgb, var(--surface) 80%, transparent);
     backdrop-filter: blur(22px) saturate(1.2);
-    box-shadow: -24px 0 80px rgba(0,0,0,.28);
+    box-shadow: -24px 0 80px color-mix(in srgb, var(--media-black) 28%, transparent);
   }
   @keyframes focus-in {
     from { opacity: 0; transform: translateX(20px) scale(.985); }
@@ -135,7 +135,7 @@
       --gap: 14px;
       border-left: 0;
       border-top: 1px solid var(--line);
-      box-shadow: 0 -16px 48px rgba(0,0,0,.22);
+      box-shadow: 0 -16px 48px color-mix(in srgb, var(--media-black) 22%, transparent);
       animation: focus-up 0.32s cubic-bezier(.22,.75,.2,1);
     }
     .info-pane.alone {
@@ -191,7 +191,7 @@
   .title-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
   h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.8rem; line-height: 1.1; letter-spacing: -0.01em; }
   .metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .platform { margin: 0; flex-shrink: 0; color: var(--muted); font-size: 0.85rem; }
+  .platform { margin: 0; flex-shrink: 0; color: var(--muted); font-size: var(--font-small); }
   .metadata-badges { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .metadata-badges:empty { display: none; }
 
@@ -206,17 +206,17 @@
 
   /* Shared pieces the two fill in, styled once here. */
   .info-pane :global(.pane-tags) { display: flex; flex-wrap: wrap; gap: 6px; }
-  .info-pane :global(.pane-tag) { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; color: var(--muted); }
+  .info-pane :global(.pane-tag) { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: var(--font-caption); color: var(--muted); }
   .info-pane :global(.pane-tag.accent) { color: var(--accent); font-weight: 600; }
   .info-pane :global(.pane-section) { display: flex; flex-direction: column; gap: 10px; }
   .info-pane :global(.pane-section > .section-title) { margin: 0; }
   .info-pane :global(.pane-summary) { margin: 0; line-height: 1.55; color: var(--text-2); }
   .info-pane :global(.pane-summary.clamped) { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-  .info-pane :global(.pane-more) { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+  .info-pane :global(.pane-more) { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; font-size: var(--font-small); }
   /* One compact card, a line per figure (a game's Activity, a port's Source). */
-  .info-pane :global(.pane-card) { list-style: none; display: flex; flex-direction: column; gap: 0; margin: 0; padding: 2px 12px; border-radius: 12px; background: var(--surface-2); }
+  .info-pane :global(.pane-card) { list-style: none; display: flex; flex-direction: column; gap: 0; margin: 0; padding: 2px 12px; border-radius: var(--radius-card); background: var(--surface-2); }
   .info-pane :global(.pane-card > *) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; background: none; border-radius: 0; }
   .info-pane :global(.pane-card > * + *) { border-top: 1px solid var(--line); }
-  .info-pane :global(.pane-card dt) { font-size: 0.8rem; color: var(--muted); flex: none; }
-  .info-pane :global(.pane-card dd) { margin: 0; font-size: 0.9rem; font-weight: 600; text-align: right; min-width: 0; }
+  .info-pane :global(.pane-card dt) { font-size: var(--font-caption); color: var(--muted); flex: none; }
+  .info-pane :global(.pane-card dd) { margin: 0; font-size: var(--font-body-sm); font-weight: 600; text-align: right; min-width: 0; }
 </style>

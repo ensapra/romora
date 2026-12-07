@@ -66,7 +66,7 @@
     padding: 0 6px;
     border-radius: var(--radius-xs);
     background: #2a2f3a;
-    font-size: 0.66rem;
+    font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.02em;
     color: var(--text);

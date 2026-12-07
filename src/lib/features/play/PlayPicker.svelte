@@ -117,16 +117,16 @@
   .platform {
     margin: 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   h2 {
     margin: -6px 0 0;
-    font-size: 1.35rem;
+    font-size: var(--font-title);
     line-height: 1.2;
   }
   .lead {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--font-body-sm);
   }
   ul {
     list-style: none;
@@ -143,7 +143,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     border: 1px solid transparent;
     background: var(--surface-2);
     color: inherit;

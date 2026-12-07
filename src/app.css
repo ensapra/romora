@@ -37,6 +37,7 @@
   --font-lg: 1.1rem;
   --font-xl: 1.2rem;
   --font-title: 1.3rem;
+  --radius-2xs: 3px;
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-control: 10px;
@@ -53,6 +54,7 @@
   --step-app: #3ddc84;
   --step-setup: #4d8dff;
   --star: #f5c542;
+  --brand: #3ddc84;
   /* Over artwork, which looks the same in both themes: text, shadows and dark fades. */
   --media-white: #fff;
   --media-black: #000;
@@ -191,12 +193,12 @@ textarea.field {
 
 .error {
   color: var(--danger);
-  font-size: 0.9rem;
+  font-size: var(--font-body-sm);
 }
 
 .warning {
   color: var(--danger);
-  font-size: 0.9rem;
+  font-size: var(--font-body-sm);
   border-left: 3px solid var(--danger);
   padding-left: 10px;
 }
@@ -250,16 +252,16 @@ textarea.field {
   width: 34px;
   height: 34px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
-  font-size: 1.15rem;
+  font-size: var(--font-lg);
 }
 .star:hover {
   background: var(--surface);
 }
 .star.on {
-  color: #f5c542;
+  color: var(--star);
 }
 
 /* A link that is a button: accent text, no box (info windows, settings). */
@@ -335,7 +337,7 @@ html::-webkit-scrollbar-track {
   align-items: center;
   gap: 6px;
   margin: 0 0 8px;
-  font-size: 0.8rem;
+  font-size: var(--font-caption);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -355,11 +357,11 @@ html::-webkit-scrollbar-track {
 }
 .folder-head h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--font-title);
 }
 .folder-head p {
   margin: 2px 0 0;
-  font-size: 0.85rem;
+  font-size: var(--font-small);
 }
 .back {
   width: 40px;
@@ -431,7 +433,7 @@ html::-webkit-scrollbar-track {
 }
 
 /* Info windows (games, ports, emulators): the back arrow and the big round action. */
-.back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
+.back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); }
 .back-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .back-arrow:hover { color: var(--accent); }
 .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
@@ -483,17 +485,17 @@ html::-webkit-scrollbar-track {
   margin-left: auto;
   padding: 0 12px 0 10px;
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-ink);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--font-small);
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
   cursor: pointer;
 }
-.title-add .plus { font-size: 1.1rem; line-height: 1; transition: transform 0.15s; }
+.title-add .plus { font-size: var(--font-lg); line-height: 1; transition: transform 0.15s; }
 .title-add[aria-expanded="true"] .plus { transform: rotate(45deg); }
 @media (max-width: 600px) {
   .title-add { width: 28px; padding: 0; justify-content: center; }

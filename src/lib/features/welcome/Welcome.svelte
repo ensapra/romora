@@ -480,7 +480,7 @@
   .steps span {
     height: 4px;
     width: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
     background: var(--line);
     transition: background 0.2s;
   }

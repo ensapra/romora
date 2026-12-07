@@ -84,7 +84,7 @@
   .bar {
     display: flex;
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     overflow: hidden;
     background: var(--surface-2);
   }

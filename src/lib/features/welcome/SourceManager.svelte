@@ -162,14 +162,14 @@
   .status { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: #cf6b70; }
   .status.on { background: var(--accent); }
   .source-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
-  .source-copy strong { font-size: .94rem; }
+  .source-copy strong { font-size: var(--font-body-sm); }
   .source-copy .small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .kind { color: var(--muted); font-size: var(--font-caption); }
   .remove { padding: 6px 10px; font-size: var(--font-caption); }
   .add-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card); }
   h4 { margin: 0; font-size: var(--font-body); }
   form { display: flex; flex-direction: column; gap: 10px; }
-  .field-label { display: flex; flex-direction: column; gap: 6px; font-size: .84rem; }
+  .field-label { display: flex; flex-direction: column; gap: 6px; font-size: var(--font-small); }
   .directory-field { display: flex; gap: 8px; }
   .directory-field .field { flex: 1; min-width: 0; }
   .action-row button:first-child { margin-right: auto; }
