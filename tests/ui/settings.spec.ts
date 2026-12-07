@@ -18,13 +18,13 @@ test("theme and grid settings apply at once and survive a restart @phone", async
   await expect(hideTitle).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Library" }).click();
-  await expect(page.locator("main .name")).toHaveCount(0);
+  await expect(page.locator("main .name").and(page.locator(":not(.app-tile *)"))).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Library" }).click();
   await expect(page.locator("main [data-card]").first()).toBeVisible();
-  await expect(page.locator("main .name")).toHaveCount(0);
+  await expect(page.locator("main .name").and(page.locator(":not(.app-tile *)"))).toHaveCount(0);
 });
 
 test("Home customization choices persist", async ({ library: page }) => {

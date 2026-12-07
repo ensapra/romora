@@ -14,6 +14,7 @@
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import { withFiles } from "./catalog.svelte";
   import GameAchievements from "./GameAchievements.svelte";
   import RemoveFromDevice from "./RemoveFromDevice.svelte";
 
@@ -98,7 +99,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
-    api.playOptions(game.platform, game.name).then((o) => (options = o)).catch(() => {});
+    api.playOptions(game.platform, game.name).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then((o) => (options = o)).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));

@@ -10,17 +10,30 @@
   import type { StoreItem } from "./api";
   import RecompArt from "./RecompArt.svelte";
   import { consoleName } from "./consoles";
-  import { appIconUrl, bannerUrls } from "./storeArt";
+  import { appIconUrl, bannerUrls, boxartUrls } from "./storeArt";
 
-  let { item, console: inConsole, ribbon = true }: { item: StoreItem; console?: string; ribbon?: boolean } = $props();
+  let {
+    item,
+    console: inConsole,
+    ribbon = true,
+    tall = false,
+  }: {
+    item: StoreItem;
+    console?: string;
+    ribbon?: boolean;
+    /** A port's upright picture (its source's capsule, else the game's box art), for tiles. */
+    tall?: boolean;
+  } = $props();
 
   const game = $derived(item.games.find((g) => !inConsole || g.platform === inConsole) ?? item.games[0]);
-  const key = $derived(game ? `${item.banner ?? ""}|${game.platform}|${game.title}` : "");
+  const key = $derived(game ? `${tall ? "tall" : "wide"}|${item.id}|${game.platform}|${game.title}` : "");
   const tries = $derived.by(() => {
     if (!game || found.get(key) === null) return [];
-    // The port's own picture first, when its source gives one; then the game's title screen.
-    const own = item.banner ? [item.banner] : [];
-    return found.has(key) ? [found.get(key)!] : [...own, ...bannerUrls(game.platform, game.title)];
+    if (found.has(key)) return [found.get(key)!];
+    // The port's own pictures first, when its source gives them; guessed ones after.
+    const own = (list: (string | null | undefined)[]) => list.filter((u): u is string => !!u && /^https:\/\//.test(u));
+    if (tall) return [...own([item.pictures?.cover, game.cover]), ...boxartUrls(game.platform, game.title), ...own([item.banner])];
+    return [...own([item.banner]), ...bannerUrls(game.platform, game.title)];
   });
   let attempt = $state(0);
   let loaded = $state(false);
@@ -47,7 +60,7 @@
 {#if item.kind === "emulator"}
   <div class="store-art emu" style="--h: {hue}">
     {#if icon && !iconFailed}
-      <img class="icon" src={icon} alt="" onerror={() => (iconFailed = true)} />
+      <img class="icon" src={icon} alt="" loading="lazy" decoding="async" onerror={() => (iconFailed = true)} />
     {:else}
       <span class="letter">{item.name.slice(0, 1)}</span>
     {/if}
@@ -60,12 +73,15 @@
     {/if}
     {#if banner}
       {#key banner}
-        <img class="back" class:on={loaded} src={banner} alt="" aria-hidden="true" />
+        {#if !tall}<img class="back" class:on={loaded} src={banner} alt="" aria-hidden="true" loading="lazy" />{/if}
         <img
           class="shot"
           class:on={loaded}
+          class:fill={tall}
           src={banner}
           alt=""
+          loading="lazy"
+          decoding="async"
           onload={() => {
             loaded = true;
             found.set(key, banner);
@@ -110,6 +126,13 @@
     height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
+  }
+  /* Upright tiles: the picture fills the frame, cropped at the edges if it must. */
+  .shot.fill {
+    left: 0;
+    width: 100%;
+    object-fit: cover;
+    image-rendering: auto;
   }
   .back,
   .shot {

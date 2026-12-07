@@ -48,6 +48,12 @@ fn list_catalog() -> Vec<catalog::Manifest> {
     catalog::all().as_ref().clone()
 }
 
+/// Display names of every console Romora knows, by RomM slug ("philips-cd-i" -> "Philips CD-i").
+#[tauri::command]
+fn console_names() -> std::collections::HashMap<&'static str, &'static str> {
+    platforms::all_names().iter().copied().collect()
+}
+
 /// Operating system identity and the native features available to the UI.
 #[tauri::command]
 fn platform_info() -> platform::PlatformInfo {
@@ -163,6 +169,7 @@ pub fn run() {
 
     builder
         .invoke_handler(tauri::generate_handler![
+            console_names,
             addons::addons_list,
             addons::addon_set_enabled,
             addons::addon_move,

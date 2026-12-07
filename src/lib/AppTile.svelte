@@ -1,46 +1,78 @@
 <script lang="ts">
   // The one look for a port or an emulator anywhere in Romora (Store, Library, rows and grids).
-  // A port: its game's title screen, wide, with its name on a faded foot like a game card.
+  // A port: upright like a game's box, its own picture, its name over the game's name and a
+  // badge saying what it is (recomp, decomp, port), so it never passes for the game itself.
+  // A stack of ports for one game is the same tile with the game's name and a count.
   // An emulator: its own app icon in a square outline, no backing, its name on a faded foot.
   // Lay tiles out in a `.tile-grid` (or `.tile-grid.square` for emulators) or a ScrollRow.
   import type { StoreItem } from "./api";
   import StoreArt from "./StoreArt.svelte";
+  import { portBadge, portType } from "./ports";
 
   let {
     item,
     console: inConsole,
     sub = "",
+    title,
+    stack = 0,
     installed = false,
     onclick,
-  }: { item: StoreItem; console?: string; sub?: string; installed?: boolean; onclick?: () => void } = $props();
+  }: {
+    item: StoreItem;
+    console?: string;
+    /** Emulators: the line under the name. Ports always show their game's name there. */
+    sub?: string;
+    /** A stack of ports: the game's name, shown instead of the port's. */
+    title?: string;
+    /** How many ports the tile stands for, when more than one. */
+    stack?: number;
+    installed?: boolean;
+    onclick?: () => void;
+  } = $props();
   const port = $derived(item.kind !== "emulator");
+  const games = $derived.by(() => {
+    const own = item.games.filter((g) => !inConsole || g.platform === inConsole);
+    const names = [...new Set((own.length ? own : item.games).map((g) => g.title))];
+    return names.length > 1 ? `${names[0]} +${names.length - 1}` : (names[0] ?? "");
+  });
+  const name = $derived(title ?? item.name);
+  const line = $derived(!port ? sub : stack > 1 ? `${stack} ways to play` : games);
+  const badge = $derived(port ? (stack > 1 ? `${stack} ports` : portBadge[portType(item)]) : "");
 </script>
 
 <svelte:element
   this={onclick ? "button" : "div"}
   class="app-tile"
   class:square={!port}
+  class:stacked={stack > 1}
   data-card
   data-item={item.id}
   role={onclick ? undefined : "group"}
-  aria-label={onclick ? undefined : item.name}
+  aria-label={onclick ? undefined : name}
   {onclick}
 >
-  <span class="art"><StoreArt {item} console={inConsole} ribbon={false} /></span>
+  <span class="art"><StoreArt {item} console={inConsole} ribbon={false} tall={port} /></span>
+  {#if badge}
+    <!-- Two overlapping squares (a copy, not the original) and what kind of port it is. -->
+    <span class="badge" title={stack > 1 ? `${stack} ports of ${name}` : `${badge}: a native PC version, not the original game`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16" /></svg>
+      {badge}
+    </span>
+  {/if}
   <span class="details">
-    <span class="name">{item.name}</span>
-    {#if sub}<span class="sub">{sub}</span>{/if}
+    <span class="name">{name}</span>
+    {#if line}<span class="sub">{line}</span>{/if}
   </span>
   {#if installed}<span class="tag">Installed</span>{/if}
 </svelte:element>
 
 <style>
   .app-tile {
-    --tile-h: 132px;
+    --tile-h: 210px;
     position: relative;
     flex: none;
     display: block;
-    width: calc(var(--tile-h) * 16 / 9);
+    width: calc(var(--tile-h) * 2 / 3);
     height: var(--tile-h);
     border: 2px solid transparent;
     border-radius: var(--radius);
@@ -87,6 +119,62 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    padding: 2px 8px 2px 5px;
+    background: rgba(10, 12, 17, 0.78);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    backdrop-filter: blur(4px);
+  }
+  .badge svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  /* A stack: the tiles behind peek out at the top. */
+  .stacked {
+    overflow: visible;
+  }
+  /* The badge carries the port's symbol; the placeholder's own mark would sit under it. */
+  .app-tile:not(.square) :global(.recomp-art .mark) {
+    display: none;
+  }
+  .stacked::before,
+  .stacked::after {
+    content: "";
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    top: -5px;
+    height: 10px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    z-index: -1;
+  }
+  .stacked::after {
+    left: 16%;
+    right: 16%;
+    top: -9px;
+    opacity: 0.6;
+  }
+  .stacked .art {
+    border-radius: inherit;
+    overflow: hidden;
+  }
   .tag {
     position: absolute;
     top: 8px;
@@ -104,6 +192,7 @@
   /* Emulators: a square outline with the icon inside and the name on a faded foot, like a game
      card; nothing filled behind the icon. */
   .square {
+    --tile-h: 132px;
     width: var(--tile-h);
     border: 1px solid var(--line);
     background: transparent;
@@ -127,13 +216,16 @@
   :global(.tile-grid) > .app-tile {
     width: auto;
     height: auto;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 2 / 3;
   }
   :global(.tile-grid) > .app-tile.square {
     aspect-ratio: 1;
   }
   @media (max-width: 600px) {
     .app-tile {
+      --tile-h: 168px;
+    }
+    .app-tile.square {
       --tile-h: 112px;
     }
   }

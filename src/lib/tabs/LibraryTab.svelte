@@ -13,6 +13,7 @@
   import { edgeFade } from "../edgeFade";
   import { byLastPlayed, byLetter, byState, consoleFolders, matching, readyFirst, type Section } from "../libraryGroups";
   import { onMount, tick } from "svelte";
+  import { catalogItem, openApp } from "../catalog.svelte";
 
   let {
     query,
@@ -37,6 +38,13 @@
   $effect(() => {
     if (!focusId) return;
     void tick().then(centerSelected);
+  });
+  // A game's options opened from search, or from another tab, sit beside its console's games,
+  // never beside the console list (which doesn't fit a single column).
+  $effect(() => {
+    if (!focusId || prefs.libraryGroup !== "console" || view.console || query.trim()) return;
+    const g = lib.games.find((x) => x.id === focusId);
+    if (g) view.console = byConsole.folders.find((f) => f.games.some((x) => x.id === g.id))?.id ?? null;
   });
 
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
@@ -91,11 +99,20 @@
     const apps = f.ports.length + f.emulators.length;
     return [plural(f.games.length, "game"), ready ? `${ready} ready` : "", apps ? plural(apps, "app") : ""].filter(Boolean).join(" · ");
   }
-  /** The catalog entry of an installed app; one no longer in the catalog still gets a tile. */
-  const itemFor = (a: Installed): StoreItem =>
-    items.find((i) => i.id === a.id) ?? {
-      id: a.id, name: storeNames[a.id] ?? a.id, kind: "emulator", description: null, homepage: null, systems: [], games: [],
+  /** The catalog entry of an installed app. One the catalog no longer lists (an install from
+   * before Addons, under its old id) still gets a tile, borrowing the picture and kind of the
+   * entry with the same name, and opens a details window where it can be removed. */
+  const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const itemFor = (a: Installed): StoreItem => {
+    const listed = catalogItem(a.id);
+    if (listed) return listed;
+    const name = storeNames[a.id] ?? a.id;
+    const twin = items.find((i) => squash(i.name) === squash(name) || squash(i.id.split("--").pop() ?? "") === squash(a.id));
+    return {
+      id: a.id, name: twin?.name ?? name, kind: twin?.kind ?? "emulator", method: twin?.method, description: twin?.description ?? null,
+      homepage: null, systems: twin?.systems ?? [], games: twin?.games ?? [], art: twin?.art, banner: twin?.banner, pictures: twin?.pictures,
     };
+  };
   const inUse = (f: (typeof byConsole.folders)[number]) => f.games.some((g) => g.downloaded) || f.ports.length > 0;
 </script>
 
@@ -103,10 +120,10 @@
   {@const ports = list.filter((x) => x.item.kind !== "emulator")}
   {@const emulators = list.filter((x) => x.item.kind === "emulator")}
   {#if ports.length}
-    <div class="tile-grid">{#each ports as x (x.app.id)}<AppTile item={x.item} sub={x.sub} />{/each}</div>
+    <div class="tile-grid">{#each ports as x (x.app.id)}<AppTile item={x.item} sub={x.sub} onclick={() => openApp(x.app.id, x.item)} />{/each}</div>
   {/if}
   {#if emulators.length}
-    <div class="tile-grid square">{#each emulators as x (x.app.id)}<AppTile item={x.item} sub={x.sub} />{/each}</div>
+    <div class="tile-grid square">{#each emulators as x (x.app.id)}<AppTile item={x.item} sub={x.sub} onclick={() => openApp(x.app.id, x.item)} />{/each}</div>
   {/if}
 {/snippet}
 

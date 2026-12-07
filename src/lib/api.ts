@@ -457,6 +457,8 @@ export const api = {
   systemInsets: () => call<SystemInsets>("system_insets"),
   setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
+  /** Display names of every console Romora knows, by RomM slug. */
+  consoleNames: () => call<Record<string, string>>("console_names"),
   resolveDownload: (id: string) => call<Download>("resolve_download", { id }),
   addons: () => call<AddonView[]>("addons_list"),
   setAddonEnabled: (id: string, on: boolean) => call<AddonView[]>("addon_set_enabled", { id, on }),

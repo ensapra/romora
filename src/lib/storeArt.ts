@@ -23,13 +23,18 @@ export function noIntroNames(title: string): string[] {
   return [...new Set([joined, [main, ...rest].join(" - ")])];
 }
 
-/** Title-screen pictures to try for a ported game, best guess first. */
-export function bannerUrls(platform: string, title: string): string[] {
+function thumbnailUrls(kind: "Named_Titles" | "Named_Boxarts", platform: string, title: string, regions: string[]): string[] {
   const system = libretroSystem(platform);
   if (!system) return [];
   // libretro swaps these characters for "_" in file names.
   const file = (n: string) => n.replace(/[&*/:`<>?\\|"]/g, "_");
   return noIntroNames(title).flatMap((n) =>
-    REGIONS.map((r) => `${THUMBNAILS}${encodeURIComponent(system)}/Named_Titles/${encodeURIComponent(file(`${n} ${r}`))}.png`),
+    regions.map((r) => `${THUMBNAILS}${encodeURIComponent(system)}/${kind}/${encodeURIComponent(file(`${n} ${r}`))}.png`),
   );
 }
+
+/** Title-screen pictures to try for a ported game, best guess first. */
+export const bannerUrls = (platform: string, title: string) => thumbnailUrls("Named_Titles", platform, title, REGIONS);
+
+/** Box art to try for a ported game's upright tile: fewer guesses, since a tile waits on each miss. */
+export const boxartUrls = (platform: string, title: string) => thumbnailUrls("Named_Boxarts", platform, title, REGIONS.slice(0, 3));

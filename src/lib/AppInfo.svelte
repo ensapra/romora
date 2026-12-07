@@ -5,9 +5,10 @@
   import { onMount } from "svelte";
   import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "./api";
   import { consoleName } from "./consoles";
-  import { focusFirst } from "./gamepad.svelte";
-  import { howMade, kindLabel, portType } from "./ports";
-  import { installApp, lib, uninstallApp } from "./state.svelte";
+  import { focusFirst, onAction } from "./gamepad.svelte";
+  import { howMade, kindLabel, portGames, portType, sameGame } from "./ports";
+  import { installApp, lib, prepareGame, uninstallApp } from "./state.svelte";
+  import { downloadable } from "./catalog.svelte";
   import StoreArt from "./StoreArt.svelte";
   import RemoveFromDevice from "./RemoveFromDevice.svelte";
 
@@ -20,20 +21,9 @@
   const port = $derived(item.kind !== "emulator");
   // Never more than its Addons give: an entry Romora can't install here says why.
   const support = $derived(item.support);
-  const installable = $derived(canInstall && support?.install !== false);
-  let chosen = $state<string | null>(null);
-  const source = $derived(chosen ?? item.addon ?? item.sources?.[0]?.addon ?? "");
-  async function chooseSource(addon: string) {
-    const before = chosen;
-    chosen = addon;
-    try {
-      await api.setSourceChoice(item.id, addon);
-      await refresh();
-    } catch (e) {
-      chosen = before;
-      error = String(e);
-    }
-  }
+  /** Null until checked: whether its newest release has a file for this device. */
+  let hasFile = $state<boolean | null>(null);
+  const installable = $derived(canInstall && support?.install !== false && hasFile !== false);
   const app = $derived(lib.apps.find((a) => a.id === item.id));
   const progress = $derived(lib.progress[`app:${item.id}`]);
   const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
@@ -55,11 +45,28 @@
     }
   }
 
+  /** The player's copies of the games this port plays: with one, a single press gets the game
+   * and the port together and sets them up. */
+  const mine = $derived(portGames(item, lib.games));
+  const withGame = $derived(mine.find((g) => !g.downloaded) ?? mine[0]);
+
   onMount(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    downloadable(item.id).then((ok) => (hasFile = ok));
     refresh();
     api.resolveDownload(item.id).then((d) => ((scan = d.scan), (sha = d.sha256))).catch(() => {});
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
     queueMicrotask(() => focusFirst());
+    const off = onAction((a) => {
+      if (a === "back") {
+        onClose();
+        return true;
+      }
+    });
+    return () => {
+      off();
+      previous?.focus({ preventScroll: true });
+    };
   });
   // A finished install shows up in the list.
   $effect(() => {
@@ -84,7 +91,9 @@
       return;
     }
     confirmAnyway = false;
-    await installApp(item.id, item.name, scan?.status === "flagged" ? sha : null);
+    // With the game in the player's library, both come together and are set up.
+    if (withGame && !(scan?.status === "flagged")) await prepareGame(withGame, item.id, item.name);
+    else await installApp(item.id, item.name, scan?.status === "flagged" ? sha : null);
   }
 
   async function run(v: AppVersion, what: "install" | "use" | "remove") {
@@ -120,7 +129,16 @@
   const when = (secs: number | null) =>
     secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
   const mb = (n: number | null) => (n ? `${Math.max(1, Math.round(n / 1024 / 1024))} MB` : "");
-  const repo = $derived(item.source?.repo && !item.source.gitlab ? `https://${item.source.forge ?? "github.com"}/${item.source.repo}` : null);
+  /** Every place it is listed: its repository, each source's page and its website, once each. */
+  const links = $derived.by(() => {
+    const out: { label: string; url: string }[] = [];
+    const repo = item.source?.repo;
+    if (repo) out.push({ label: repo, url: `https://${item.source?.gitlab ? "gitlab.com" : (item.source?.forge ?? "github.com")}/${repo}` });
+    for (const s of item.sources ?? []) if (s.page) out.push({ label: s.addon_name, url: s.page });
+    if (item.homepage) out.push({ label: item.homepage.replace(/^https?:\/\//, "").replace(/\/$/, ""), url: item.homepage });
+    return out.filter((l, i) => out.findIndex((o) => o.url === l.url) === i);
+  });
+  const installTitle = $derived(withGame && !withGame.downloaded ? `Get ${withGame.name} and ${item.name}` : `Install ${item.name}`);
 </script>
 
 <div class="modal-scrim" onclick={onClose} role="presentation"></div>
@@ -137,7 +155,7 @@
       {#if progress !== undefined}
         <span class="pct" role="status">{Math.round(progress * 100)}%</span>
       {:else if !app && installable}
-        <button class="btn primary play-icon" class:danger={confirmAnyway} data-primary onclick={install} aria-label={confirmAnyway ? "Install anyway" : `Install ${item.name}`} title={confirmAnyway ? "Flagged by VirusTotal: click again to install anyway" : "Install"}>
+        <button class="btn primary play-icon" class:danger={confirmAnyway} data-primary onclick={install} aria-label={confirmAnyway ? "Install anyway" : installTitle} title={confirmAnyway ? "Flagged by VirusTotal: click again to install anyway" : installTitle}>
           <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
         </button>
       {/if}
@@ -146,6 +164,7 @@
       <p class="muted">{kindLabel(item)} · {consoles.map(consoleName).join(", ")}</p>
       {#if app}<span class="ok">Installed · {app.version}</span>{/if}
     </div>
+    {#if hasFile === false && support?.install !== false}<p class="muted small">Its newest release has no file for this device yet.</p>{/if}
     {#if confirmAnyway}<p class="warn small">VirusTotal flags this file. Press install again to install it anyway.</p>{/if}
     {#if progress !== undefined}<div class="bar"><span style="width: {Math.round(progress * 100)}%"></span></div>{/if}
   </header>
@@ -153,10 +172,31 @@
   <div class="layout">
     <div class="col">
       {#if port}<div class="art"><StoreArt {item} ribbon={false} /></div>{/if}
+      {#if port}
+        <section aria-label="Games">
+          <h3 class="section-title">{item.games.length === 1 ? "Game" : "Games"}</h3>
+          <ul class="facts games">
+            {#each item.games as g (g.title + g.platform)}
+              {@const have = mine.find((m) => sameGame(g, m))}
+              <li>
+                <span>{g.title} <span class="muted">· {consoleName(g.platform)}</span></span>
+                {#if have?.downloaded}<span class="ok">On this device</span>
+                {:else if have}<span class="ok">In your library</span>
+                {:else}<span class="muted">Not in your library</span>{/if}
+              </li>
+            {/each}
+          </ul>
+          {#if withGame && !withGame.downloaded && installable && !app}
+            <p class="muted small">Install gets {withGame.name} from your library too, and sets both up.</p>
+          {:else if !mine.length}
+            <p class="muted small">You need your own copy of the game{item.requires ? `: ${item.requires}` : ""}.</p>
+          {/if}
+        </section>
+      {/if}
       <section aria-label="About">
         <h3 class="section-title">About</h3>
         <p class="desc">{item.description ?? ""}{#if port}{" "}{howMade[portType(item)]}{/if}</p>
-        {#if item.requires}<p class="muted small">You need: {item.requires}</p>{/if}
+        {#if item.requires && !port}<p class="muted small">You need: {item.requires}</p>{/if}
         {#if support}
           <ul class="support" aria-label="What Romora does with it">
             <li class:no={!support.install}>{support.install ? "Installs and updates here" : "Can't be installed here"}</li>
@@ -170,9 +210,7 @@
           <details class="small"><summary>Steps by hand after installing</summary><ol>{#each item.manual_steps as step (step)}<li>{step}</li>{/each}</ol></details>
         {/if}
         <div class="tags">
-          {#if port}
-            {#each item.games as g (g.title + g.platform)}<span class="tag">{g.title}</span>{/each}
-          {:else}
+          {#if !port}
             {#each item.systems as s (s)}<span class="tag">{consoleName(s)}</span>{/each}
           {/if}
         </div>
@@ -217,19 +255,14 @@
               {#if scan.link}<button class="linkish vt {scan.status}" onclick={() => openUrl(scan!.link!)}>{scanLine(scan)}</button>{:else}<span class="vt {scan.status}">{scanLine(scan)}</span>{/if}
             </div>
           {/if}
-          {#if (item.sources?.length ?? 0) > 1}
-            <div>
-              <span class="muted">Install from</span>
-              <select class="field source" value={source} onchange={(e) => chooseSource((e.currentTarget as HTMLSelectElement).value)} aria-label="Install from">
-                {#each item.sources ?? [] as s (s.addon)}<option value={s.addon}>{s.addon_name}{s.support.install ? "" : " (can't install here)"}</option>{/each}
-              </select>
-            </div>
-          {:else if item.sources?.length}
-            <div><span class="muted">Listed by</span><span>{item.sources[0].addon_name}</span></div>
-          {/if}
+          {#if item.sources?.length}<div><span class="muted">Listed by</span><span>{item.sources.map((x) => x.addon_name).join(", ")}</span></div>{/if}
           {#if item.rating?.score}<div><span class="muted">Players' rating</span><span>★ {item.rating.score.toFixed(1)}{item.rating.count ? ` (${item.rating.count})` : ""}</span></div>{/if}
-          {#if repo}<div><span class="muted">Repository</span><button class="linkish" onclick={() => openUrl(repo!)}>{item.source?.repo}</button></div>{/if}
-          {#if item.homepage}<div><span class="muted">Website</span><button class="linkish" onclick={() => openUrl(item.homepage!)}>{item.homepage.replace(/^https?:\/\//, "").replace(/\/$/, "")}</button></div>{/if}
+          {#if links.length}
+            <div class="links">
+              <span class="muted">{links.length === 1 ? "Link" : "Links"}</span>
+              <span class="link-list">{#each links as l (l.url)}<button class="linkish" onclick={() => openUrl(l.url)}>{l.label}</button>{/each}</span>
+            </div>
+          {/if}
         </div>
       </section>
       {#if app}
@@ -330,7 +363,11 @@
   .support li::before { content: "✓ "; color: var(--accent); }
   .support li.no { color: var(--muted); }
   .support li.no::before { content: "– "; color: var(--muted); }
-  select.source { max-width: 220px; }
+  .link-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .games { list-style: none; margin: 0; }
+  .games li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; font-size: 0.85rem; }
+  .games li > :last-child { flex: none; }
+  .games li + li { border-top: 1px solid var(--line); }
   .art {
     position: relative;
     aspect-ratio: 16 / 9;
