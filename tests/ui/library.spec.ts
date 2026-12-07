@@ -130,7 +130,8 @@ test("game info shows details and plays the game until it closes", async ({ libr
   await info.getByRole("button", { name: "Play", exact: true }).click();
   await expect(info).toBeHidden();
 
-  const status = page.getByRole("status");
+  // The playing banner; an achievement toast can show beside it while the game runs.
+  const status = page.getByRole("status").filter({ hasText: "Pokémon Emerald" });
   await expect(status).toContainText("Pokémon Emerald");
   await expect(status).toContainText("Playing with mGBA", { timeout: 5_000 });
   // The mock game closes after a few seconds; saves sync and the banner goes away.
