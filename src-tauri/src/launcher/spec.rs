@@ -85,6 +85,13 @@ pub fn args(build: &Build, kind: Kind, window: WindowMode, values: &Placeholders
     arg_templates(build, kind, window).iter().map(|a| values.fill(a)).collect()
 }
 
+/// Whether the app's intent carries `{rom_uri}`, so Romora has to share the ROM through its FileProvider.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn uses_rom_uri(android: &AndroidLaunch) -> bool {
+    android.data.as_deref().unwrap_or("{rom_uri}").contains("{rom_uri}")
+        || android.extras.values().any(|v| v.contains("{rom_uri}"))
+}
+
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn intent(android: &AndroidLaunch, values: &Placeholders) -> Intent {
     let data = android.data.as_deref().unwrap_or("{rom_uri}");
@@ -363,6 +370,16 @@ mod tests {
         let plain = plain_launch("org.ppsspp.ppsspp");
         // Apps get a content:// link by default: they cannot read Romora's folders directly.
         assert_eq!(intent(&plain, &values()).data.as_deref(), Some("content://app.romora.fileprovider/roms/n64/Zelda.z64"));
+    }
+
+    #[test]
+    fn only_link_apps_need_a_shared_rom() {
+        // RetroArch opens the game by path: Romora's FileProvider is never asked.
+        let by_path = AndroidLaunch { data: Some(String::new()), extras: [("ROM".to_string(), "{rom}".to_string())].into(), ..plain_launch("com.retroarch") };
+        assert!(!uses_rom_uri(&by_path));
+        assert!(uses_rom_uri(&plain_launch("com.sky.SkyEmu")));
+        let in_extra = AndroidLaunch { data: Some(String::new()), extras: [("bootPath".to_string(), "{rom_uri}".to_string())].into(), ..plain_launch("x") };
+        assert!(uses_rom_uri(&in_extra));
     }
 
     #[test]

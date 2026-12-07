@@ -16,9 +16,19 @@ fn with_android<T>(
     let context = unsafe { JObject::from_raw(ctx.context().cast()) };
     let outcome = f(&mut env, &context);
     if env.exception_check().unwrap_or(false) {
+        let thrown = env.exception_occurred().ok();
         let _ = env.exception_describe();
         let _ = env.exception_clear();
-        return Err("Android refused the request".into());
+        // Name what Android threw, so a failure on a player's device says why.
+        let reason = thrown
+            .filter(|t| !t.is_null())
+            .and_then(|t| env.call_method(&t, "toString", "()Ljava/lang/String;", &[]).ok())
+            .and_then(|v| v.l().ok())
+            .and_then(|s| env.get_string(&jni::objects::JString::from(s)).ok().map(String::from));
+        return Err(match reason {
+            Some(reason) => format!("Android refused the request ({reason})"),
+            None => "Android refused the request".into(),
+        });
     }
     outcome.map_err(|e| e.to_string())
 }

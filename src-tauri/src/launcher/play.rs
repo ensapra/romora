@@ -165,7 +165,11 @@ pub(super) async fn run(
         };
         let android = &android;
         let mut values = values;
-        values.rom_uri = Some(android::content_uri(&game.path)?);
+        // Only apps that open the game from a content:// link get one; apps that open it by
+        // path (RetroArch) never need Romora's FileProvider.
+        if spec::uses_rom_uri(android) {
+            values.rom_uri = Some(android::content_uri(&game.path)?);
+        }
         values.package = Some(android.package.clone());
         if !android.cores.is_empty() {
             let core = android.cores.get(&game.platform).ok_or_else(|| {
