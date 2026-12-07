@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MoreToggle from "$lib/ui/MoreToggle.svelte";
   // A game's saves on RomM and its backups, in the game's info. The copy in use is outlined
   // like the way to play in Ways to play; picking another copy makes it the one in use.
   import { onMount } from "svelte";
@@ -10,6 +11,7 @@
 
   let saves = $state<SaveEntry[]>([]);
   let backups = $state<SaveBackup[]>([]);
+  let showBackups = $state(false);
   let busy = $state<string | null>(null);
   let notice = $state("");
   /** Backups kept per save file (Settings › Saves); each format counts on its own. */
@@ -122,7 +124,11 @@
         {/each}
       </ul>
     {/if}
-    {#each backupLists as g (g.file)}
+    <!-- Backups stay hidden until asked for. -->
+    {#if backups.length}
+      <MoreToggle open={showBackups} hidden={backups.length} what="backups" onToggle={() => (showBackups = !showBackups)} />
+    {/if}
+    {#each showBackups ? backupLists : [] as g (g.file)}
       <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title="Older ones are deleted from this device, never from RomM">{g.list.length} of {limit}</span></h4>
       <ul class="choices">
         {#each g.list as b (b.id)}

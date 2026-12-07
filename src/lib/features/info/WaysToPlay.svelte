@@ -1,8 +1,10 @@
 <script lang="ts">
+  import MoreToggle from "$lib/ui/MoreToggle.svelte";
   import { api, type Game, type PlayOption, type SaveCompatReport } from "$lib/api/api";
   import PlayOptionRow from "$lib/components/PlayOptionRow.svelte";
   import { openApp, withFiles } from "$lib/state/catalog.svelte";
   import { lib } from "$lib/state/state.svelte";
+  import { recommendForSave } from "$lib/utils/playOptions";
 
   let {
     game,
@@ -22,6 +24,10 @@
   const inUse = $derived(options?.find((o) => o.id === choice)?.id ?? options?.[0]?.id ?? null);
   let error = $state("");
   let favourites = $state<Record<string, boolean>>({});
+  /** The first few, like a port's versions; the one in use always shows. */
+  const FIRST = 4;
+  let all = $state(false);
+  const shown = $derived(all || !options ? (options ?? []) : options.filter((o, i) => i < FIRST || o.id === inUse));
 
   $effect(() => {
     api
@@ -30,7 +36,7 @@
       .then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id)))
       .then((o) => {
         options = o;
-        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => (compat = c), () => {});
+        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => ((compat = c), (options = recommendForSave(o, c))), () => {});
         favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
       })
       .catch((e) => (error = String(e)));
@@ -54,7 +60,7 @@
   <section class="ways" aria-label="Ways to play">
     <h3 class="section-title">Ways to play</h3>
     <ul class="choices">
-      {#each options as o (o.id)}
+      {#each shown as o (o.id)}
         <li class:selected={onChoose && inUse === o.id} aria-current={onChoose && inUse === o.id ? "true" : undefined}>
           <svelte:element
             this={onChoose ? "button" : "div"}
@@ -80,6 +86,9 @@
         </li>
       {/each}
     </ul>
+    {#if all || shown.length < options.length}
+      <MoreToggle open={all} hidden={options.length - shown.length} onToggle={() => (all = !all)} />
+    {/if}
     {#if error}<p class="error small">{error}</p>{/if}
   </section>
 {:else if error}

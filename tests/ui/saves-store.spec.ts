@@ -33,7 +33,9 @@ test("Store: banner, For you and console folders; install and remove @phone", as
 
   const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
   const remove = async () => {
-    await mgba.getByRole("button", { name: "Remove from device" }).click();
+    // Asking puts Keep where Remove was, so a double click never removes.
+    await mgba.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(mgba.getByRole("button", { name: "Keep" })).toBeVisible();
     await mgba.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(mgba.getByRole("button", { name: "Install mGBA" })).toBeVisible();
   };
@@ -41,7 +43,7 @@ test("Store: banner, For you and console folders; install and remove @phone", as
   await mgba.getByRole("button", { name: "Install mGBA" }).click();
   await expect(mgba).toContainText("Installed", { timeout: 10_000 });
   await remove();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Back to the Store" }).click();
   await expect(storeTile(page, "Game Boy Advance")).not.toContainText("installed");
@@ -56,7 +58,7 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
   await expect(page.locator("main [data-card]")).toHaveCount(1);
   await storeTile(page, "Starship").click();
   await expect(page.getByRole("dialog", { name: "Starship" }).getByRole("heading", { name: "Starship" }).first()).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
   // The search shows in the header and clears back to the whole Store.
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(storeTile(page, "PlayStation")).toBeVisible();

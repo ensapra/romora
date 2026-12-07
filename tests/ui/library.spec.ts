@@ -233,6 +233,9 @@ test("the game's info lists its saves and backups, and another save can be put i
   await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
   const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
   await expect(saves.getByRole("button", { name: "Pokémon Emerald.sav, in use" })).toHaveAttribute("aria-pressed", "true");
+  // Backups stay hidden until asked for.
+  await expect(saves.getByRole("button", { name: "Restore" })).toHaveCount(0);
+  await saves.getByRole("button", { name: /Show backups/ }).click();
   await expect(saves.getByRole("button", { name: "Restore" }).first()).toBeVisible();
   await saves.getByRole("button", { name: "Use Pokémon Emerald.SaveRAM" }).click();
   await expect(saves.getByRole("button", { name: "Pokémon Emerald.SaveRAM, in use" })).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });

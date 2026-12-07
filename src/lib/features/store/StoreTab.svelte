@@ -12,12 +12,13 @@
   import { consoleName, consoleRank } from "$lib/utils/consoles";
   import { installApp, lib } from "$lib/state/state.svelte";
   import { platform } from "$lib/platform/platform.svelte";
-  import { openApp } from "$lib/state/catalog.svelte";
+  import { appSheet, nav, openApp } from "$lib/state/catalog.svelte";
+  import AppRail from "$lib/components/AppRail.svelte";
   import { inStore } from "$lib/utils/ports";
   import { featured as pickFeatured, gameKey, rank, stackByGame, type GameStack, type Mine } from "$lib/utils/storeRank";
   import { PAGE, revealMore } from "$lib/utils/reveal";
 
-  let { query, items: all }: { query: string; items: StoreItem[] } = $props();
+  let { query, items: all, onBack }: { query: string; items: StoreItem[]; /** Back to the port that opened this list. */ onBack?: () => void } = $props();
 
   /** The console folder that is open, like the Library's, and the game whose ports are open in it. */
   let folder = $state<string | null>(null);
@@ -99,6 +100,13 @@
   const stacks = $derived(shownFolder ? stackByGame(shownFolder.ports, shownFolder.id) : []);
   const shownStack = $derived(stackKey ? stacks.find((s) => s.key === stackKey) : undefined);
 
+  // The Library's "more ports in the Store" opens its console here.
+  $effect(() => {
+    const id = nav.storeConsole;
+    if (!id) return;
+    nav.storeConsole = null;
+    openFolder(id);
+  });
   function openFolder(id: string) {
     folder = id;
     stackKey = null;
@@ -162,9 +170,10 @@
   }
 </script>
 
-{#snippet tile(i: StoreItem, inConsole?: string)}
-  <!-- An emulator always says which consoles it plays; a port, its game. -->
-  <AppTile item={i} console={inConsole} sub={i.kind === "emulator" ? i.systems.map(name).join(", ") : ""} installed={installed.has(i.id)} onclick={() => openApp(i.id)} />
+{#snippet tile(i: StoreItem, inConsole?: string, list?: StoreItem[])}
+  <!-- An emulator always says which consoles it plays; a port, its game. Opening one keeps the
+       list it is in beside the details, like an opened game. -->
+  <AppTile item={i} console={inConsole} sub={i.kind === "emulator" ? i.systems.map(name).join(", ") : ""} installed={installed.has(i.id)} onclick={() => openApp(i.id, undefined, list)} />
 {/snippet}
 
 {#snippet more(total: number)}
@@ -176,31 +185,36 @@
     <section class="store-row" aria-label={title}>
       <h2 class="section-title">{title} <span class="count">{list.length}</span></h2>
       <ScrollRow label={title}>
-        {#each list as x (x.item.id)}{@render tile(x.item, x.console)}{/each}
+        {#each list as x (x.item.id)}{@render tile(x.item, x.console, list.map((y) => y.item))}{/each}
       </ScrollRow>
     </section>
   {/if}
 {/snippet}
 
-{#if q}
+{#if appSheet.id && appSheet.rail}
+  <AppRail />
+{:else if q}
+  {#if onBack}
+    <FolderHead name={query.trim()} line={`${plural(results.length, "port")} of this game`} backLabel="Back" {onBack} />
+  {/if}
   {#if results.length}
     {@const ports = results.filter((i) => i.kind !== "emulator")}
     {@const emulators = results.filter((i) => i.kind === "emulator")}
     {#if ports.length}
       <h2 class="section-title">Ports <span class="count">{ports.length}</span></h2>
-      <div class="tile-grid">{#each ports.slice(0, shown) as i (i.id)}{@render tile(i)}{/each}</div>
+      <div class="tile-grid">{#each ports.slice(0, shown) as i (i.id)}{@render tile(i, undefined, ports)}{/each}</div>
       {@render more(ports.length)}
     {/if}
     {#if emulators.length}
       <h2 class="section-title">Emulators <span class="count">{emulators.length}</span></h2>
-      <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i)}{/each}</div>
+      <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i, undefined, emulators)}{/each}</div>
     {/if}
   {:else}
     <p class="muted none">Nothing matches “{query.trim()}”.</p>
   {/if}
 {:else if shownFolder && shownStack}
   <FolderHead id={shownFolder.id} name={shownStack.title} line={`${plural(shownStack.ports.length, "port")} · ${name(shownFolder.id)}`} backLabel={`Back to ${name(shownFolder.id)}`} onBack={closeStack} />
-  <div class="tile-grid">{#each shownStack.ports as i (i.id)}{@render tile(i, shownFolder.id)}{/each}</div>
+  <div class="tile-grid">{#each shownStack.ports as i (i.id)}{@render tile(i, shownFolder.id, shownStack.ports)}{/each}</div>
 {:else if shownFolder}
   <FolderHead id={shownFolder.id} name={name(shownFolder.id)} line={folderLine(shownFolder)} backLabel="Back to the Store" onBack={closeFolder} />
   {#if stacks.length}
@@ -208,7 +222,7 @@
     <div class="tile-grid">
       {#each stacks.slice(0, shown) as st (st.key)}
         {#if st.ports.length === 1}
-          {@render tile(st.ports[0], shownFolder.id)}
+          {@render tile(st.ports[0], shownFolder.id, stacks.map((x) => x.ports[0]))}
         {:else}
           <!-- Several ports of one game: one stack, opened to pick. -->
           <AppTile item={st.ports[0]} console={shownFolder.id} title={st.title} stack={st.ports.length} installed={st.ports.some((p) => installed.has(p.id))} onclick={() => openStack(st)} />
@@ -219,12 +233,12 @@
   {/if}
   {#if shownFolder.emulators.length}
     <h3 class="section-title">Emulators <span class="count">{shownFolder.emulators.length}</span></h3>
-    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, shownFolder.id)}{/each}</div>
+    <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, shownFolder.id, shownFolder.emulators)}{/each}</div>
   {/if}
 {:else}
   {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
     {#if section.id === "featured"}
-      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={(id) => openApp(id)} onInstall={installFromBanner} />
+      <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={(id) => openApp(id, undefined, featured.map((f) => f.item))} onInstall={installFromBanner} />
     {:else if section.id === "forYou"}
       {@render row("For you", forYou)}
     {:else if section.id === "emulators"}

@@ -67,6 +67,8 @@ type Prefs = {
   /** How the Library groups games. */
   libraryGroup: LibraryGroup;
   storeSections: StoreSection[];
+  /** A blurred banner behind a game's or port's info. */
+  infoWallpaper: boolean;
   /** Hide ports and emulators their source says were generated with AI. */
   hideAi: boolean;
   /** Show "Not signed in to RetroAchievements" in game info instead of hiding the section. */
@@ -99,6 +101,7 @@ const defaults: Prefs = {
   libraryGroup: "console",
   storeSections: defaultStoreSections,
   hideAi: false,
+  infoWallpaper: true,
   raSignedOutNote: true,
   autoCheck: true,
   autoInstall: false,
@@ -125,7 +128,7 @@ function load(): Prefs {
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
-    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "raSignedOutNote", "hideAi"] as const)
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "raSignedOutNote", "hideAi", "infoWallpaper"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {

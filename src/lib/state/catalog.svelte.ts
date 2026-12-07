@@ -1,3 +1,4 @@
+import { fadeOutInfo, morphFocus } from "./focus.svelte";
 // The Store's catalog entries, loaded once by the shell and shared, so any list of ports or
 // emulators can show the same pictures as the Store. Also the one details window for an entry,
 // which any screen can open (Store tiles, Library tiles, a game's ways to play).
@@ -27,19 +28,35 @@ export function setCatalog(items: StoreItem[]) {
 
 /** The entry whose details window is open, anywhere in the app. `item` stands in for one the
  * catalog no longer lists (an older install), so it can still be looked at and removed. */
-export const appSheet = $state({ id: null as string | null, item: null as StoreItem | null });
+/** The open port or emulator, and the list it was opened from (shown beside it as a rail). */
+export const appSheet = $state({ id: null as string | null, item: null as StoreItem | null, rail: null as StoreItem[] | null });
 
-export function openApp(id: string, item?: StoreItem) {
-  appSheet.item = item ?? null;
-  appSheet.id = id;
+export async function openApp(id: string, item?: StoreItem, rail?: StoreItem[], glide = true) {
+  const set = () => {
+    appSheet.item = item ?? null;
+    appSheet.rail = rail?.length ? rail : null;
+    appSheet.id = id;
+  };
+  // From a list: exactly an opened game's transition (the list's cards glide into the rail).
+  // Without glide (coming back from another screen) the window just fades in.
+  if (rail?.length && glide) await morphFocus(set, appSheet.id ? null : id);
+  else set();
 }
 /** Where a details window asks the shell to go: a game's info (by game id), or the Store
  * searched for a game's title (every port of that game). */
-export const nav = $state({ game: null as string | null, store: null as string | null });
+export const nav = $state({ game: null as string | null, store: null as string | null, storeConsole: null as string | null });
 
-export function closeApp() {
-  appSheet.id = null;
-  appSheet.item = null;
+export async function closeApp(glide = true) {
+  const clear = () => {
+    appSheet.id = null;
+    appSheet.item = null;
+    appSheet.rail = null;
+  };
+  if (appSheet.rail && glide) await morphFocus(clear);
+  else {
+    if (!glide) await fadeOutInfo();
+    clear();
+  }
 }
 
 /** Whether an entry has a file for this device, asked once per entry per catalog. A listed
