@@ -189,6 +189,8 @@ const backups = [
 ];
 /** Sample games whose latest save is on RomM but not on this device yet, until synced. */
 const savesNotHere = new Set(["romm:2", "romm:7"]);
+/** Preview: which copy of a game's save the player switched to. */
+const usedSave: Record<string, string> = {};
 let announcedSaves = false;
 const mockConflict = {
   game_id: "romm:3",
@@ -594,7 +596,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "list_saves": {
       const hour = 3_600_000;
-      return games
+      const list = games
         .map((g, i) => ({ g, i }))
         .filter(({ i }) => [1, 2, 4, 7, 10].includes(i))
         .map(({ g, i }, n) => ({
@@ -605,7 +607,30 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
           emulator: ["mgba", "ares", "snes9x", "duckstation", "duckstation"][n],
           size: 32_768 * (n + 1),
           updated_at: new Date(Date.now() - (n * 30 + 2) * hour - i * 1000).toISOString(),
-        })) as T;
+          in_use: true,
+          choices: 1,
+        }));
+      // One game also has an older copy from another emulator, to show choosing between them.
+      const first = list[0];
+      if (first) {
+        const stem = first.file_name.replace(/\.[^.]+$/, "");
+        const other = usedSave[first.game_id] === `${stem}.SaveRAM`;
+        const copy = { ...first, file_name: `${stem}.SaveRAM`, emulator: "bizhawk", size: 131_072, choices: 2, in_use: other };
+        first.choices = 2;
+        first.in_use = !other;
+        if (other) copy.updated_at = new Date(Date.now() - 60_000).toISOString();
+        else copy.updated_at = new Date(Date.parse(first.updated_at) - 10 * hour).toISOString();
+        list.push(copy);
+        list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      }
+      return list as T;
+    }
+    case "use_save": {
+      await sleep(600);
+      usedSave[args.id] = args.fileName;
+      const report = { uploaded: [`${args.fileName}`], downloaded: [], conflicts: [], errors: [], superseded: [] };
+      emit("saves-synced", report);
+      return report as T;
     }
     case "sync_settings":
       return { conflict_policy: conflictPolicy, backups_per_file: 5 } as T;

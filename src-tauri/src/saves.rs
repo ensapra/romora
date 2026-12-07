@@ -519,6 +519,59 @@ pub async fn resolve_save_conflict(
     Ok(report)
 }
 
+/// Makes one copy of a game's save (one emulator's format) the one in use: it comes to this
+/// device as the newest file and is stored on RomM again as the newest, so the next sync keeps
+/// it and sets the other formats aside (into the backups on this device; RomM keeps them).
+async fn use_copy(remote: &impl Remote, saves_root: &Path, rom: &Rom, file: &str) -> Result<Vec<String>, String> {
+    let name = sanitize(file);
+    let saves = newest_by_name(remote.list(rom.id).await?);
+    let chosen = saves.get(&name).ok_or("That save is no longer on RomM")?;
+    let bytes = remote.fetch(chosen).await?;
+    let target = game_dir(saves_root, rom).join(&name);
+    if let Ok(current) = std::fs::read(&target) {
+        if current != bytes {
+            backup(saves_root, rom.id, &name, Origin::Device, &current)?;
+        }
+    }
+    write_atomic(&target, &bytes)?;
+    let _ = std::fs::File::options().write(true).open(&target).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+    // The copies the player didn't pick go to the backups on this device right away.
+    let mut set_aside = Vec::new();
+    let slot = save_slot(&name);
+    for (other, path) in local_files(&game_dir(saves_root, rom)) {
+        if other != name && slot.is_some() && save_slot(&other) == slot {
+            let old = std::fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+            backup(saves_root, rom.id, &other, Origin::Device, &old)?;
+            std::fs::remove_file(&path).map_err(|e| format!("Could not move {} to backups: {e}", path.display()))?;
+            set_aside.push(other);
+        }
+    }
+    let stored = remote.store(rom.id, &name, bytes.clone()).await?;
+    let mut records = load_records(saves_root);
+    records.insert(record_key(rom.id, &name), Record { sha1: sha1_hex(&bytes), remote_updated_at: stored.updated_at });
+    save_records(saves_root, &records)?;
+    Ok(set_aside)
+}
+
+/// The player picked which copy of a game's save to play with.
+#[tauri::command]
+pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_name: String) -> Result<Report, String> {
+    let rom = rom_for(&lib, &id).await?;
+    let set_aside = {
+        let _guard = SYNC_LOCK.lock().await;
+        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("A storage folder is being moved. Try again when it is done.".into());
+        }
+        let remote = Romm(lib.romm_auth().await?);
+        use_copy(&remote, &lib.folder(Place::Saves), &rom, &file_name).await?
+    };
+    let mut report = sync_games(&lib, vec![rom.clone()], HashMap::new()).await?;
+    let game = rom.name.clone().unwrap_or(rom.fs_name.clone());
+    report.superseded.extend(set_aside.into_iter().map(|f| format!("{game}: {f}")));
+    let _ = app.emit("saves-synced", &report);
+    Ok(report)
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct BackupEntry {
     /// Path inside the backups folder; pass it back to `restore_save_backup`.
@@ -879,6 +932,31 @@ mod tests {
         let dir = game_dir(&root, &rom());
         assert!(dir.join("Zelda.SaveRAM").is_file());
         assert!(!dir.join("Zelda.sav").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn the_player_can_switch_to_another_copy() {
+        let root = tmp("use-copy");
+        let fake = Fake::default();
+        let dir = game_dir(&root, &rom());
+        fake.put(7, "Zelda.sav", b"mgba");
+        fake.put(7, "Zelda.SaveRAM", b"bizhawk");
+        // Synced: BizHawk's newer copy is in use.
+        sync(&fake, &root, ConflictPolicy::KeepNewest);
+        assert!(dir.join("Zelda.SaveRAM").is_file() && !dir.join("Zelda.sav").exists());
+
+        let aside = block(use_copy(&fake, &root, &rom(), "Zelda.sav")).unwrap();
+        assert_eq!(aside, ["Zelda.SaveRAM"]);
+        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        assert!(r.superseded.is_empty() && r.downloaded.is_empty(), "the pick stays: {r:?}");
+        assert_eq!(std::fs::read(dir.join("Zelda.sav")).unwrap(), b"mgba");
+        assert!(!dir.join("Zelda.SaveRAM").exists());
+        assert!(list_backup_entries(&root, &[rom()]).iter().any(|b| b.file_name == "Zelda.SaveRAM"));
+        // Both stay on RomM; the chosen one is the newest there now.
+        assert_eq!(fake.get("Zelda.SaveRAM").unwrap(), b"bizhawk");
+        let newest = fake.saves.locked().iter().max_by_key(|(s, _)| s.updated_at.clone()).map(|(s, _)| s.file_name.clone());
+        assert_eq!(newest.as_deref(), Some("Zelda.sav"));
         std::fs::remove_dir_all(root).ok();
     }
 
