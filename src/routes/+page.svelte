@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
-  import { api, inApp, type SetupState } from "$lib/api";
-  import { download, restart, startUpdateChecks, updates } from "$lib/updater.svelte";
-  import { platform } from "$lib/platform.svelte";
-  import Welcome from "$lib/Welcome.svelte";
-  import TitleBar from "$lib/TitleBar.svelte";
-  import Shell from "$lib/Shell.svelte";
-  import Settings from "$lib/Settings.svelte";
-  import { startInput } from "$lib/gamepad.svelte";
-  import { applyTheme } from "$lib/prefs.svelte";
-  import { lib, loadGames } from "$lib/state.svelte";
-  import { followSystemInsets } from "$lib/insets";
+  import { api, inApp, type SetupState } from "$lib/api/api";
+  import { download, restart, startUpdateChecks, updates } from "$lib/state/updater.svelte";
+  import { platform } from "$lib/platform/platform.svelte";
+  import Welcome from "$lib/features/welcome/Welcome.svelte";
+  import TitleBar from "$lib/features/shell/TitleBar.svelte";
+  import Shell from "$lib/features/shell/Shell.svelte";
+  import Settings from "$lib/features/settings/Settings.svelte";
+  import { startInput } from "$lib/state/gamepad.svelte";
+  import { applyTheme } from "$lib/state/prefs.svelte";
+  import { lib, loadGames } from "$lib/state/state.svelte";
+  import { followSystemInsets } from "$lib/utils/insets";
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);

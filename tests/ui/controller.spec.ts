@@ -157,3 +157,23 @@ test("typing in search doesn't trigger shortcuts", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
 });
+
+test("controller changes narrow settings dropdowns and moves between them @phone", async ({ page }) => {
+  await plugIn(page, XBOX);
+  await openLibrary(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.setViewportSize({ width: 760, height: 900 });
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+  const icons = page.getByRole("combobox", { name: "Button icons", exact: true });
+  await expect(theme).toBeVisible();
+  await theme.focus();
+  await press(page, B.RIGHT);
+  await expect(theme).toHaveValue("light");
+  await press(page, B.LEFT);
+  await expect(theme).toHaveValue("dark");
+  await press(page, B.DOWN);
+  await expect(icons).toBeFocused();
+  await press(page, B.A);
+  await expect(icons).toHaveValue("xbox");
+});

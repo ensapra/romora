@@ -1,6 +1,6 @@
 import type { Window } from "@tauri-apps/api/window";
-import { inApp } from "../api";
-import { platform } from "../platform.svelte";
+import { inApp } from "$lib/api/api";
+import { platform } from "./platform.svelte";
 
 export async function actOnWindow(action: (window: Window) => Promise<void>): Promise<void> {
   if (!inApp || !platform.info.capabilities.window_controls) return;

@@ -1,7 +1,7 @@
 // Checks that the UI and the Rust core agree on every command, without running either:
-//   - each command the UI calls (src/lib/api.ts) is registered in src-tauri/src/lib.rs,
+//   - each command the UI calls (src/lib/api/api.ts) is registered in src-tauri/src/lib.rs,
 //   - the argument names the UI sends match the Rust parameters (Tauri turns camelCase into snake_case),
-//   - the preview's mock backend (src/lib/mock.ts) answers it, so the UI tests cover it.
+//   - the preview's mock backend (src/lib/api/mock.ts) answers it, so the UI tests cover it.
 // Run with `npm run test:contract`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -64,7 +64,7 @@ function registered() {
 
 /** Every `call("cmd", { args })` in api.ts: command → argument names. */
 function uiCalls() {
-  const src = read("src/lib/api.ts");
+  const src = read("src/lib/api/api.ts");
   const calls = new Map();
   const re = /call<[^>]*>\(\s*"(\w+)"\s*(?:,\s*\{([^}]*)\})?/g;
   for (let m; (m = re.exec(src)); ) {
@@ -78,7 +78,7 @@ function uiCalls() {
 }
 
 function mocked() {
-  return new Set([...read("src/lib/mock.ts").matchAll(/case\s+"(\w+)"\s*:/g)].map((m) => m[1]));
+  return new Set([...read("src/lib/api/mock.ts").matchAll(/case\s+"(\w+)"\s*:/g)].map((m) => m[1]));
 }
 
 const snake = (s) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
@@ -102,7 +102,7 @@ for (const [cmd, keys] of calls) {
     }
     const known = new Set(rust.params.map((p) => p.name));
     for (const k of keys) assert.ok(known.has(snake(k)), `${cmd}: the UI sends "${k}", which ${rust.file} does not take`);
-    assert.ok(mocked().has(cmd), `${cmd} has no case in src/lib/mock.ts, so the preview and UI tests cannot run it`);
+    assert.ok(mocked().has(cmd), `${cmd} has no case in src/lib/api/mock.ts, so the preview and UI tests cannot run it`);
   });
 }
 

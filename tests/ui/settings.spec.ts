@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, choose } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // Settings screen: sections, appearance, storage folders, GitHub sign-in, switching library.
@@ -18,11 +18,12 @@ async function openSettingsSection(page: Page, section: string) {
 
 test("theme and grid settings apply at once and survive a restart @phone", async ({ library: page }) => {
   await openSettings(page, "Appearance");
-  await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Light" }).click();
+  await choose(page, "Theme", "Light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  const hideTitle = page.getByRole("radiogroup", { name: "Title", exact: true }).getByRole("radio", { name: "No", exact: true });
-  await hideTitle.click();
-  await expect(hideTitle).toHaveAttribute("aria-checked", "true");
+  await choose(page, "Title", "No");
+  const titleSelect = page.getByRole("combobox", { name: "Title", exact: true });
+  if (await titleSelect.isVisible()) await expect(titleSelect).toHaveValue("never");
+  else await expect(page.getByRole("radiogroup", { name: "Title", exact: true }).getByRole("radio", { name: "No", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Library" }).click();
   await expect(page.locator("main .name").and(page.locator(":not(.app-tile *)"))).toHaveCount(0);
@@ -130,9 +131,10 @@ test("on a phone, Settings opens on the section list and each section has a way 
   await sections.getByRole("button", { name: "Library", exact: true }).click();
   await expect(sections).toBeHidden();
   await expect(page.locator(".settings h2").last()).toHaveText("Library");
-  const group = page.getByRole("radiogroup", { name: "Group games by" });
-  await expect(group.getByRole("radio").first()).toHaveText("Console");
-  await expect(group.getByRole("radio").last()).toHaveText("A–Z");
+  const group = page.getByRole("combobox", { name: "Group games by" });
+  await expect(group).toBeVisible();
+  await expect(group.locator("option").first()).toHaveText("Console");
+  await expect(group.locator("option").last()).toHaveText("A–Z");
   await page.getByRole("button", { name: "All settings" }).click();
   await expect(sections).toBeVisible();
   await sections.getByRole("button", { name: "Done" }).click();
@@ -204,4 +206,91 @@ test("Store settings offer pre-releases as an opt-in @phone", async ({ library: 
   await expect(pre).toHaveAttribute("aria-checked", "false");
   await pre.click();
   await expect(pre).toHaveAttribute("aria-checked", "true");
+});
+
+
+test("bug report respects the log switch when previewing and editing @phone", async ({ library: page }) => {
+  await openSettings(page, "Report a bug");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saves do not sync");
+  await page.getByRole("textbox", { name: "What happened", exact: true }).fill("The save stays on this device.");
+  const logs = page.getByRole("switch", { name: /Include Romora's log/ });
+  await expect(logs).toHaveAttribute("aria-checked", "true");
+  await logs.focus();
+  await page.keyboard.press("Space");
+  await expect(logs).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: "Preview report", exact: true }).click();
+  const report = page.getByLabel("Report text");
+  await expect(report).toContainText("The save stays on this device.");
+  await expect(report).not.toContainText("Log (last 3 lines)");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(logs).toHaveAttribute("aria-checked", "false");
+  await logs.click();
+  await page.getByRole("button", { name: "Preview report", exact: true }).click();
+  await expect(report).toContainText("Log (last 3 lines)");
+});
+
+test("RomM, Achievements and Saves share row spacing and control alignment @phone", async ({ library: page }) => {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const measurements = [];
+  for (const section of ["RomM", "Achievements", "Saves"]) {
+    await openSettingsSection(page, section);
+    await expect(page.locator(".setting-row").nth(1)).toBeVisible();
+    // Wait for the page's entrance animation before comparing screen positions.
+    await page.locator(".settings-page").evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+    const rows = await page.locator(".setting-row").evaluateAll((elements) => elements.map((element) => {
+      const row = element.getBoundingClientRect();
+      const control = element.querySelector(".setting-control")!.getBoundingClientRect();
+      return { x: row.x, y: row.y, width: row.width, height: row.height, controlX: control.x, controlHeight: control.height };
+    }));
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i].y - rows[i - 1].y - rows[i - 1].height, `${section}: row gap`).toBeCloseTo(6, 0);
+      expect(rows[i].height, `${section}: equal row heights`).toBe(rows[0].height);
+      expect(rows[i].controlHeight, `${section}: equal control heights`).toBe(rows[0].controlHeight);
+    }
+    measurements.push(rows[0]);
+  }
+  for (const row of measurements.slice(1)) {
+    expect(row).toEqual(measurements[0]);
+  }
+});
+
+
+test("choices become dropdowns in narrow controls and retain their value on resize @phone", async ({ library: page }) => {
+  await openSettings(page, "Appearance");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const themeButtons = page.getByRole("radiogroup", { name: "Theme", exact: true });
+  await expect(themeButtons).toBeVisible();
+  await choose(page, "Theme", "Light");
+  // This is still the desktop layout: the control's width, not the phone breakpoint, decides.
+  await page.setViewportSize({ width: 760, height: 900 });
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+  await expect(theme).toBeVisible();
+  await expect(theme).toHaveValue("light");
+  await expect(themeButtons).toBeHidden();
+  await theme.focus();
+  await page.keyboard.press("Home");
+  await expect(theme).toHaveValue("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  for (const label of ["Button icons", "Artwork shape", "If artwork doesn't fit", "Title", "Console", "Port / Emulator", "Info and delete"]) {
+    await expect(page.getByRole("combobox", { name: label, exact: true })).toBeVisible();
+    await expect(page.getByRole("radiogroup", { name: label, exact: true })).toBeHidden();
+  }
+  await choose(page, "Artwork shape", "Square");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole("radiogroup", { name: "Artwork shape" }).getByRole("radio", { name: "Square" })).toHaveAttribute("aria-checked", "true");
+  await page.setViewportSize({ width: 393, height: 851 });
+  await openSettingsSection(page, "Saves");
+  const conversion = page.getByRole("combobox", { name: "When a save needs converting" });
+  const conflicts = page.getByRole("combobox", { name: "When a save changed in both places" });
+  await conversion.selectOption("keep");
+  await conflicts.selectOption("ask");
+  await openSettingsSection(page, "Library");
+  await expect(page.getByRole("combobox", { name: "Group games by" })).toBeVisible();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  // The preview backend keeps save settings in memory, like a running native backend.
+  await openSettings(page, "Saves");
+  await expect(conversion).toHaveValue("keep");
+  await expect(conflicts).toHaveValue("ask");
 });

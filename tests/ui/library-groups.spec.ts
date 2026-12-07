@@ -1,4 +1,4 @@
-import { test, expect, tab } from "./fixtures";
+import { test, expect, tab, choose } from "./fixtures";
 
 // How the Library groups games: console folders by default, other groupings from Settings.
 
@@ -28,9 +28,9 @@ test("the Library opens on console folders with games, then ports, then emulator
 test("Settings changes the grouping to alphabetical, split by letter", async ({ library: page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Library", exact: true }).click();
-  const group = page.getByRole("radiogroup", { name: "Group games by" });
-  await expect(group.getByRole("radio", { name: "Console" })).toHaveAttribute("aria-checked", "true");
-  await group.getByRole("radio", { name: "A–Z" }).click();
+  const group = page.getByRole("combobox", { name: "Group games by" });
+  await expect(group).toHaveValue("console");
+  await choose(page, "Group games by", "A–Z");
   await page.getByRole("button", { name: "Done" }).click();
 
   await tab(page, "Library").click();
