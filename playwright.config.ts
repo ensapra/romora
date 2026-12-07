@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// UI tests: the real Svelte UI in a browser, backed by the preview's mock backend (src/lib/mock.ts),
+// UI tests: the real Svelte UI in a browser, backed by the preview's mock backend (src/lib/api/mock.ts),
 // so every screen and flow can be driven without Tauri, a RomM server or a controller.
 // Run with `npm run test:ui`; `npm run test:ui -- --headed` to watch.
 export default defineConfig({

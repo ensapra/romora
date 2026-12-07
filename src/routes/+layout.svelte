@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import "../app.css";
-  import { logUncaughtErrors } from "$lib/errorLog";
-  import { platformInfo } from "$lib/api";
-  import { initializePlatform, platform } from "$lib/platform.svelte";
+  import { logUncaughtErrors } from "$lib/utils/errorLog";
+  import { platformInfo } from "$lib/api/api";
+  import { initializePlatform, platform } from "$lib/platform/platform.svelte";
   logUncaughtErrors();
   let { children } = $props();
 

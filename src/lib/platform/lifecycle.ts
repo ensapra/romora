@@ -1,5 +1,5 @@
 import { addPluginListener } from "@tauri-apps/api/core";
-import { isAndroid } from "../platform.svelte";
+import { isAndroid } from "./platform.svelte";
 
 export function onAndroidBack(callback: () => void): () => void {
   let disposed = false;

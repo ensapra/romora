@@ -7,6 +7,24 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 - `src/lib/ui/`: shared rows, groups, adaptive choices and switches; callers own values and actions.
 - Other `.svelte` files: screen composition, behavior and styles unique to that component.
 
+## Where code goes
+
+| Folder | What lives there | May import |
+| --- | --- | --- |
+| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Glyph`, `Logo` | `ui/` only (plus `state/gamepad` for controller focus) |
+| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `state/`, `api/`, `utils/` |
+| `lib/features/<screen>/` | A screen and the parts only it uses: `shell`, `store`, `library`, `play`, `downloads`, `info`, `settings`, `welcome` | anything above, never another feature's internals |
+| `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, gamepad, updater, sync | `api/`, `utils/`, `platform/` |
+| `lib/api/` | Backend commands (`api.ts`) and the preview's mock (`mock.ts`) | `utils/` |
+| `lib/utils/` | Pure functions with unit tests beside them | `utils/` only |
+| `lib/platform/` | Platform services (window controls, pickers, lifecycle) | `api/` |
+
+Rules:
+
+- Before writing a card, tile, row or dialog, look in `components/` and `ui/`. Extend the shared one with a prop or variant instead of making a copy. Pau's rule: one shared component per kind, no new layouts unless asked.
+- When a part in a feature folder starts being used by a second screen, move it to `components/` (or `ui/` if it has no app data).
+- Import across folders with `$lib/...`; use `./` only inside the same folder.
+
 Use theme variables instead of literal colors. Reuse the spacing and radius variables for shared controls. Add a shared variant here when multiple screens need it, rather than copying its rules into each screen.
 
 ## Buttons and fields

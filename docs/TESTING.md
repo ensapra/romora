@@ -15,7 +15,7 @@ device checks below.
 | UI tests (Playwright) | The real UI in Chromium with the preview's mock backend: welcome, library, download picker, cancel, play, game info, ways to play, saves (sync, conflicts, backups), store, settings, GitHub sign-in, global search (Ctrl+K, typos, console names), controller (fake gamepad: Xbox and Switch layouts, focus, bumpers, Start, ignored while a game is in front, Android key copies), keyboard, phone layout | `npm run test:ui` (`-- --headed` to watch, `-- --ui` to debug) | Linux |
 | RomM live tests | Romora's RomM client and two-way save sync against a real RomM 5.4.1 in Docker: probe, sign-in, wrong password, token refresh, game list, details, exact ROM bytes, resumable downloads (HTTP Range), save upload / overwrite / download, full sync both ways with backups, BIOS fetched from RomM firmware and checksum-checked | `npm run test:romm` (needs Docker), then `node tests/romm/seed.mjs --down` | Linux |
 
-The UI tests run against `src/lib/mock.ts`. When a command is added to `src/lib/api.ts`, give it a case in the mock or the contract test fails. Any console error in the page fails a UI test.
+The UI tests run against `src/lib/api/mock.ts`. When a command is added to `src/lib/api/api.ts`, give it a case in the mock or the contract test fails. Any console error in the page fails a UI test.
 
 ## By hand, on real devices
 

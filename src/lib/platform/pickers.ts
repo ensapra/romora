@@ -1,5 +1,5 @@
-import type { AndroidFileSelection, AndroidTreeSelection } from "../api";
-import { isAndroid, platform, platformReady } from "../platform.svelte";
+import type { AndroidFileSelection, AndroidTreeSelection } from "$lib/api/api";
+import { isAndroid, platform, platformReady } from "./platform.svelte";
 
 type Bridge = <T>(command: string) => Promise<T>;
 const inApp = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

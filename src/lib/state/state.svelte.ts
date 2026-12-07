@@ -1,0 +1,523 @@
+// App-wide state shared by the tabs: the game list, the download queue and installed apps.
+import {
+  api,
+  inApp,
+  onDownloadsChanged,
+  onFinished,
+  onGamesChanged,
+  onGameStatus,
+  onProgress,
+  onSavesSynced,
+  type DownloadJob,
+  type SyncReport,
+  type SaveConflict,
+  type Game,
+  type GameSetup,
+  type GameStatus,
+  type Installed,
+  type MissingBios,
+  type SaveChoice,
+  type SaveConversionPlan,
+} from "$lib/api/api";
+import { family } from "./gamepad.svelte";
+import { platform } from "$lib/platform/platform.svelte";
+import type { GameState } from "$lib/utils/libraryGroups";
+
+export const lib = $state({
+  games: [] as Game[],
+  loading: false,
+  error: "",
+  /** Progress 0..1 by id (`romm:…` games, `app:…` recomps and emulators) while queued,
+   *  downloading or paused. Drives the rings on game tiles and the bars in the Store. */
+  progress: {} as Record<string, number>,
+  /** The download queue, in order, plus recently finished items. */
+  jobs: [] as DownloadJob[],
+  apps: [] as Installed[],
+  /** Recomps and emulators being removed, so their button shows it and can't be pressed twice. */
+  removing: {} as Record<string, boolean>,
+  notice: "",
+  /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
+   * missing BIOS goes in. Any other notice hides it. */
+  noticeAction: null as { for: string; label: string; run: () => void } | null,
+  /** Android returned to the app; open this game's save controls on request. */
+  savesGameToSync: null as string | null,
+  /** Games whose saves are not in sync (a conflict, an error, or a sync Romora could not run),
+   * by game id, with what went wrong. Their covers lose the blue channel until it is fixed. */
+  saveIssues: {} as Record<string, string>,
+  /** Saves changed on this device and on RomM with "You choose" on: the game's info asks which to keep. */
+  saveConflicts: [] as SaveConflict[],
+  /** Games that just finished installing, for a moment: their cards pop into "ready". */
+  justReady: {} as Record<string, boolean>,
+  /** Play on a game whose latest save is not here: blue fills while it comes down, then it starts. */
+  pullingSave: {} as Record<string, number>,
+  /** A game waiting for the player to pick how to play it before it downloads. */
+  picking: null as Game | null,
+  /** The game being prepared or played, and where it is. */
+  playing: null as GameStatus | null,
+  /** BIOS files a game needs before it can be played, shown in a dialog. */
+  biosHelp: null as { gameId: string; game: string; missing: MissingBios } | null,
+  /** Asked before Play: the game's save has to be converted for the emulator starting. */
+  saveConvert: null as { game: string; plan: SaveConversionPlan; answer: (choice: SaveChoice | null, remember: boolean) => void } | null,
+  /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
+  installs: {} as Record<string, Install>,
+  /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
+  setups: {} as Record<string, GameSetup>,
+  setupsLoading: false,
+});
+
+export type Install = {
+  /** The recomp or emulator downloaded with the game, if it was missing. */
+  app: string | null;
+  appName: string | null;
+  romDone: boolean;
+  appDone: boolean;
+  /** 0..1 for the green step when it was not seen filling (the program was already installed,
+   * or finished downloading while the game still was), so every install shows all three steps. */
+  have: number;
+  /** 0..1 through the last (blue) step: bringing the player's latest save to this device. */
+  setup: number;
+  /** The way to play chosen for this game. */
+  choice: string | null;
+  started?: boolean;
+  /** Set when setup stopped for a missing BIOS. */
+  problem?: MissingBios | null;
+};
+
+/** Where a game's install stands, for the colour fill on its cover. */
+export type Stage = {
+  step: 0 | 1 | 2;
+  label: string;
+  red: number;
+  green: number;
+  blue: number;
+  pct: number | null;
+  /** Stopped: something the player has to add, such as a BIOS. */
+  problem?: boolean;
+};
+
+/** Ready: the ROM and an installed way to play, nothing still installing. Setup: the ROM but no
+ * way to play yet (or still setting up). Missing: not on this device. */
+export function gameState(g: Game): GameState {
+  if (!g.downloaded) return "missing";
+  const playable = !!lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined);
+  return playable ? "ready" : "setup";
+}
+
+export function installStage(id: string): Stage | null {
+  const save = lib.pullingSave[id];
+  if (save !== undefined) return { step: 2, label: "Getting your save", red: 1, green: 1, blue: save, pct: save };
+  const i = lib.installs[id];
+  const rom = lib.progress[id];
+  if (!i) return rom === undefined ? queuedApp(id) : { step: 0, label: "Downloading", red: rom, green: 0, blue: 0, pct: rom };
+  const red = i.romDone ? 1 : (rom ?? 0);
+  if (!i.romDone) return { step: 0, label: "Downloading game", red, green: 0, blue: 0, pct: red };
+  const app = i.app ? lib.progress[`app:${i.app}`] : undefined;
+  // Green covers getting the port or emulator and setting it up (setup is automatic).
+  if (i.problem) return { step: 1, label: "BIOS needed", red, green: i.have, blue: 0, pct: null, problem: true };
+  if (i.appDone && i.have < 1)
+    return { step: 1, label: i.appName ? `Setting up ${i.appName}` : "Setting up", red, green: i.have, blue: 0, pct: null };
+  const green = i.appDone ? 1 : (app ?? 0);
+  if (!i.appDone) return { step: 1, label: `Getting ${i.appName ?? "the emulator"}`, red, green, blue: 0, pct: green };
+  return { step: 2, label: "Getting your save", red, green, blue: i.setup, pct: i.setup };
+}
+
+/**
+ * A game whose port or emulator is still downloading, unpacking or installing without an install
+ * started on this screen: picked in its info panel and then played, or still in the queue after a
+ * restart. Its card stays filling until the program is ready, never full colour before.
+ */
+function queuedApp(id: string): Stage | null {
+  const s = lib.setups[id];
+  const app = s && !s.installed ? lib.progress[`app:${s.option}`] : undefined;
+  // A game not on this device stays greyed out: getting its ROM is a download of its own.
+  if (app === undefined || !lib.games.find((g) => g.id === id)?.downloaded) return null;
+  return { step: 1, label: `Getting the ${s.kind === "emulator" ? "emulator" : "port"}`, red: 1, green: app, blue: 0, pct: app };
+}
+
+/** The queue entry a game's card pauses and resumes: the game's own, or, while only its port
+ * or emulator is still coming, that program's. */
+export function cardJob(id: string): string {
+  if (lib.installs[id] || lib.progress[id] !== undefined) return id;
+  const s = lib.setups[id];
+  return s && lib.progress[`app:${s.option}`] !== undefined ? `app:${s.option}` : id;
+}
+
+/**
+ * Once the game and its program are both here: green finishes while Romora sets the program up
+ * (BIOS files, settings; a missing BIOS stops it there and says what is needed), then blue fills
+ * while the player's latest save comes down, so a full-colour cover means "ready, progress here".
+ */
+function advance(id: string) {
+  const i = lib.installs[id];
+  if (!i || !i.romDone || !i.appDone || i.started) return;
+  i.started = true;
+  let setupDone: "pending" | "ok" | "stopped" = "pending";
+  let saveDone = false;
+  let last = performance.now();
+  const finish = () => {
+    delete lib.installs[id];
+    patch(id, { downloaded: true });
+    lib.justReady[id] = true;
+    setTimeout(() => delete lib.justReady[id], 1000);
+  };
+  // Each step eases towards 90% while its work runs, then fills the rest once it is done.
+  const ease = (v: number, done: boolean, dt: number) =>
+    done ? Math.min(1, v + dt / 350 + 0.01) : v + (0.9 - v) * (1 - Math.exp(-dt / 700));
+  const tick = (now: number) => {
+    const cur = lib.installs[id];
+    if (!cur || cur.problem) return;
+    const dt = Math.min(64, now - last);
+    last = now;
+    if (cur.have < 1 || setupDone !== "ok") {
+      if (cur.have < 1) cur.have = ease(cur.have, setupDone === "ok", dt);
+    } else {
+      cur.setup = ease(cur.setup, saveDone, dt);
+      if (cur.setup >= 1) return void setTimeout(finish, 450);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  const g = lib.games.find((x) => x.id === id);
+  // Saves come from RomM when the player syncs there; with a local saves folder they are already here.
+  const pullSave = () => syncSave(id).finally(() => (saveDone = true));
+  api
+    .setupGame(id, i.choice)
+    .then((missing) => {
+      if (!missing) {
+        setupDone = "ok";
+        return void pullSave();
+      }
+      setupDone = "stopped";
+      const cur = lib.installs[id];
+      if (cur) cur.problem = missing;
+      // The game itself is here; the BIOS is all that is left.
+      patch(id, { downloaded: true });
+      lib.biosHelp = { gameId: id, game: g?.name ?? "This game", missing };
+    })
+    .catch((e) => {
+      // Setup runs again before every launch, so a failure here is not fatal.
+      setupDone = "ok";
+      void pullSave();
+      lib.notice = `${g?.name ?? "The game"} is downloaded, but setting it up failed: ${e}`;
+    });
+}
+
+/** Clears a stopped install, e.g. once its BIOS help is closed. */
+export function dismissInstall(id: string) {
+  delete lib.installs[id];
+}
+
+export async function loadGames(refresh = false) {
+  lib.loading = true;
+  lib.error = "";
+  try {
+    lib.games = await api.listGames(refresh);
+  } catch (e) {
+    lib.error = String(e);
+  } finally {
+    lib.loading = false;
+  }
+}
+
+/** Installed apps, and with them which games are set up to play with what. */
+export async function loadApps() {
+  const [apps] = await Promise.all([api.installedApps().catch(() => []), loadSetups()]);
+  lib.apps = apps;
+}
+
+/** Re-reads each game's way to play, e.g. after one is picked. */
+export async function loadSetups() {
+  lib.setupsLoading = true;
+  try {
+    lib.setups = await api.gameSetups().catch(() => lib.setups);
+  } finally {
+    lib.setupsLoading = false;
+  }
+}
+
+function patch(id: string, change: Partial<Game>) {
+  lib.games = lib.games.map((g) => (g.id === id ? { ...g, ...change } : g));
+}
+
+const unfinished = (j: DownloadJob) => j.status === "queued" || j.status === "running" || j.status === "paused";
+
+/** The queue entry for a game or app, if it has one. */
+export function jobFor(id: string): DownloadJob | undefined {
+  return lib.jobs.find((j) => j.id === id);
+}
+
+/** Items still to finish (including paused ones). Shown as a count on the Downloads tab. */
+export function activeCount(): number {
+  return lib.jobs.filter(unfinished).length;
+}
+
+function setJobs(jobs: DownloadJob[]) {
+  // A port or emulator newly in the queue may be for a game picked elsewhere (its info panel,
+  // or Play choosing one), so learn which game it is for and fill that game's card.
+  const known = new Set(lib.jobs.map((j) => j.id));
+  if (jobs.some((j) => j.id.startsWith("app:") && unfinished(j) && !known.has(j.id))) void loadSetups();
+  lib.jobs = jobs;
+  const progress: Record<string, number> = {};
+  for (const j of jobs) if (unfinished(j)) progress[j.id] = j.total > 0 ? j.received / j.total : 0;
+  lib.progress = progress;
+}
+
+export async function loadDownloads() {
+  setJobs(await api.listDownloads().catch(() => []));
+}
+
+export const pauseDownload = (id: string) => api.pauseDownload(id).catch((e) => (lib.notice = String(e)));
+export const resumeDownload = (id: string) => api.resumeDownload(id).catch((e) => (lib.notice = String(e)));
+export const cancelDownload = (id: string) => api.cancelDownload(id).catch((e) => (lib.notice = String(e)));
+
+/** Tile click while a download is in the queue: pause it, or carry on if it was paused. */
+export function toggleDownload(id: string) {
+  const j = jobFor(id);
+  if (j && (j.status === "paused" || j.status === "failed")) return resumeDownload(id);
+  return pauseDownload(id);
+}
+
+/** Download asks first which recomp or emulator to set up with the game. */
+export function askDownload(g: Game) {
+  lib.picking = g;
+}
+
+/** Downloads the game and installs the chosen way to play it, in the background. */
+export async function prepareGame(g: Game, option: string | null, optionName: string | null = null) {
+  lib.picking = null;
+  const needApp = !!option && !lib.apps.some((a) => a.id === option);
+  if (!g.downloaded) lib.progress[g.id] ??= 0;
+  if (needApp) lib.progress[`app:${option}`] ??= 0;
+  lib.installs[g.id] = {
+    app: needApp ? option : null,
+    appName: optionName,
+    romDone: g.downloaded,
+    appDone: !needApp,
+    have: 0,
+    setup: 0,
+    choice: option,
+  };
+  // The green step still plays when the program is already installed, so every install shows all three.
+  if (g.downloaded && !needApp) advance(g.id);
+  try {
+    await api.prepareGame(g.id, option);
+    void loadSetups();
+  } catch (e) {
+    delete lib.progress[g.id];
+    delete lib.installs[g.id];
+    if (option) delete lib.progress[`app:${option}`];
+    lib.notice = `Could not download ${g.name}: ${e}`;
+  }
+}
+
+/** Fills the cover's blue while the latest save comes down; resolves once it is full. A failed
+ * sync still lets the game start (the launcher syncs again and reports problems itself). */
+function pullSaveThenPlay(id: string): Promise<void> {
+  lib.pullingSave[id] = 0;
+  let done = false;
+  let last = performance.now();
+  void syncSave(id).finally(() => (done = true));
+  return new Promise((resolve) => {
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const v = lib.pullingSave[id] ?? 0;
+      const next = done ? Math.min(1, v + dt / 350 + 0.01) : v + (0.9 - v) * (1 - Math.exp(-dt / 700));
+      lib.pullingSave[id] = next;
+      if (next >= 1) {
+        setTimeout(() => {
+          delete lib.pullingSave[id];
+          resolve();
+        }, 300);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/** When the game's save must be converted for the emulator starting and Settings says to
+ * ask: asks. Returns the choice, null to use the setting, or undefined when cancelled. */
+async function askSaveConversion(g: Game): Promise<SaveChoice | null | undefined> {
+  const [plan, settings] = await Promise.all([api.saveConversion(g.id).catch(() => null), api.syncSettings().catch(() => null)]);
+  if (!plan || (settings && settings.save_conversion !== "ask")) return null;
+  return new Promise((resolve) => {
+    lib.saveConvert = {
+      game: g.name,
+      plan,
+      answer: (choice, remember) => {
+        lib.saveConvert = null;
+        if (choice && remember) api.setSaveConversion(choice).catch(() => {});
+        resolve(choice ?? undefined);
+      },
+    };
+  });
+}
+
+export async function playGame(g: Game) {
+  if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
+    lib.notice = "A game is already running.";
+    return;
+  }
+  if (lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined) await pullSaveThenPlay(g.id);
+  const saveChoice = await askSaveConversion(g);
+  if (saveChoice === undefined) return; // cancelled
+  lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
+  patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
+  try {
+    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", saveChoice);
+  } catch (e) {
+    lib.playing = null;
+    lib.notice = `Could not play ${g.name}: ${e}`;
+  }
+}
+
+function onStatus(s: GameStatus) {
+  if (s.setup_only) return;
+  const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
+  lib.playing = s;
+  if (s.stage === "failed" && s.missing_bios) {
+    lib.biosHelp = { gameId: s.id, game: name, missing: s.missing_bios };
+    lib.playing = null;
+  } else if (s.stage === "failed") {
+    lib.notice = `Could not play ${name}: ${s.message ?? "unknown error"}`;
+    lib.noticeAction = null;
+    lib.playing = null;
+  } else if (s.stage === "finished") {
+    lib.playing = null;
+    // Playing records the way it was played when none was picked yet.
+    void loadSetups();
+    if (s.message) lib.notice = s.message;
+  } else if (s.stage === "returned_to_app") {
+    lib.playing = null;
+    lib.notice = `${name} returned to Romora. The external game may still be running; Romora cannot confirm that it closed or sync its saves.${s.message ? ` ${s.message}` : ""}`;
+    lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
+    lib.saveIssues[s.id] = "Saves not synced after playing";
+  } else if (s.stage === "running" && s.message) {
+    lib.notice = s.message;
+  }
+}
+
+export async function removeGame(g: Game) {
+  try {
+    await api.deleteLocal(g.id);
+    patch(g.id, { downloaded: false });
+  } catch (e) {
+    lib.notice = `Could not remove ${g.name}: ${e}`;
+  }
+}
+
+export async function installApp(id: string, name: string, accepted: string | null = null) {
+  if (inApp && !platform.info.capabilities.managed_app_installation) {
+    lib.notice = `Installing ${name} is unavailable on this device.`;
+    return;
+  }
+  lib.progress[`app:${id}`] ??= 0;
+  try {
+    await api.installApp(id, accepted);
+  } catch (e) {
+    delete lib.progress[`app:${id}`];
+    lib.notice = `Could not install ${name}: ${e}`;
+  }
+}
+
+export async function uninstallApp(id: string, name = "it") {
+  if (lib.removing[id]) return;
+  lib.removing[id] = true;
+  try {
+    await api.uninstallApp(id);
+  } catch (e) {
+    const s = String(e);
+    // Windows refuses to delete files a running program has open (os error 5 or 32).
+    lib.notice = /os error (5|32)/.test(s)
+      ? `Windows wouldn't let Romora delete some of ${name}'s files. Close ${name} if it's running, then try again.`
+      : `Could not remove ${name}: ${s}`;
+  } finally {
+    await loadApps();
+    delete lib.removing[id];
+  }
+}
+
+let listening = false;
+
+/** Notes which games' saves are out of sync after a sync. `gameId` is the game that was synced,
+ * so a clean report clears its issue. */
+export function absorbSaveReport(r: SyncReport, gameId?: string) {
+  for (const c of r.conflicts) lib.saveIssues[c.game_id] = "Save conflict";
+  if (r.conflicts.length) {
+    // Newly asked conflicts replace older ones for the same file.
+    const key = (c: SaveConflict) => c.game_id + "/" + c.file_name;
+    const fresh = new Set(r.conflicts.map(key));
+    lib.saveConflicts = [...lib.saveConflicts.filter((c) => !fresh.has(key(c))), ...r.conflicts];
+  }
+  for (const p of r.not_downloaded ?? []) lib.saveIssues[p.game_id] = "Latest save not downloaded";
+  if (!gameId || r.conflicts.some((c) => c.game_id === gameId) || r.not_downloaded?.some((p) => p.game_id === gameId)) return;
+  if (r.errors.length) lib.saveIssues[gameId] = r.errors[0];
+  else delete lib.saveIssues[gameId];
+}
+
+/** Syncs one game's saves now and records the outcome. */
+export async function syncSave(id: string) {
+  try {
+    absorbSaveReport(await api.syncGameSaves(id), id);
+  } catch (e) {
+    lib.saveIssues[id] = String(e);
+  }
+}
+
+export function listen() {
+  if (listening) return;
+  listening = true;
+  onSavesSynced((r) => absorbSaveReport(r));
+  loadDownloads();
+  onDownloadsChanged(setJobs);
+  onProgress((p) => {
+    lib.progress[p.id] = p.total > 0 ? p.received / p.total : 0;
+    const j = jobFor(p.id);
+    if (j) {
+      j.received = p.received;
+      j.total = p.total;
+      if (p.speed !== undefined) j.speed = p.speed;
+      if (p.eta !== undefined) j.eta = p.eta;
+      if (p.step) j.step = p.step;
+    }
+  });
+  onGameStatus(onStatus);
+  onGamesChanged(() => void loadGames());
+  // On Android, emulators are installed and removed on Android's own screens; coming back to
+  // Romora picks up what changed there.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void loadApps();
+  });
+  api.runningGame().then((id) => {
+    if (id && !lib.playing) lib.playing = { id, stage: "running", with: null, message: null, minutes: null };
+  }).catch(() => {});
+  onFinished((f) => {
+    delete lib.progress[f.id];
+    if (f.error) {
+      lib.notice = `Download failed: ${f.error}`;
+    }
+    if (f.error || f.cancelled) {
+      // A failed or cancelled part stops the whole install it belonged to.
+      for (const [id, i] of Object.entries(lib.installs))
+        if (id === f.id || (i.app && `app:${i.app}` === f.id)) delete lib.installs[id];
+      return;
+    }
+    if (f.id.startsWith("app:")) {
+      loadApps();
+      for (const [id, i] of Object.entries(lib.installs))
+        if (i.app && `app:${i.app}` === f.id) {
+          i.appDone = true;
+          // Seen filling only if the game was already done.
+          i.have = i.romDone ? 1 : 0;
+          advance(id);
+        }
+    } else if (lib.installs[f.id]) {
+      lib.installs[f.id].romDone = true;
+      advance(f.id);
+    } else {
+      patch(f.id, { downloaded: true });
+    }
+  });
+}

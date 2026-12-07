@@ -134,8 +134,13 @@ docs/               Addon guide, release steps (RELEASING.md), design notes, fea
 preview/            Web preview of the UI with sample data (`npm run build:preview`)
 scripts/            Release, Addon hashes, VirusTotal and screenshot helpers (Node)
 src/                Svelte UI
-  lib/              Components, state and the API layer (`api.ts`, mock in `mock.ts`)
-  lib/tabs/         One component per tab
+  lib/ui/           Shared building blocks with no app data (toggles, rows, hint bar, skeletons)
+  lib/components/   One shared component per kind (game card, app tile, rows, folder tiles, art)
+  lib/features/     Screens, one folder each (shell, store, library, play, downloads, info, settings, welcome)
+  lib/state/        App state ($state stores: prefs, catalog, gamepad, updater…)
+  lib/api/          Backend API (`api.ts`) and the preview's mock backend (`mock.ts`)
+  lib/utils/        Pure helpers (search, saves, ordering, consoles…), unit tested
+  lib/platform/     Platform services (window, pickers, lifecycle)
 src-tauri/          Rust core and Tauri app shell
 static/             Files served as-is (favicon)
 ```
