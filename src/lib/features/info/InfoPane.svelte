@@ -56,14 +56,13 @@
 {/if}
 <div class="modal info-pane" class:alone={!rail} class:walled={!!wall} data-game-id={id} data-nav-scope={rail ? undefined : ""} role="dialog" aria-label={title} style:z-index={layer + 1}>
   <div class="body">
+    <!-- Back sits beside the title only; the details line starts under the title, not the arrow. -->
     <header class="heading">
-      <div class="title-row">
-        <button class="back-arrow" onclick={onClose} aria-label={backLabel} title={backLabel}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
-        </button>
-        <h2>{title}</h2>
-        {@render actions?.()}
-      </div>
+      <button class="back-arrow" onclick={onClose} aria-label={backLabel} title={backLabel}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+      </button>
+      <h2>{title}</h2>
+      <div class="actions">{@render actions?.()}</div>
       <div class="metadata">
         <p class="platform">{@render meta?.()}</p>
         <div class="metadata-badges">{@render badges?.()}</div>
@@ -187,10 +186,12 @@
     backdrop-filter: blur(22px);
     box-shadow: 0 1px 0 var(--line);
   }
-  .heading { display: flex; flex-direction: column; gap: 12px; }
-  .title-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-  h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.8rem; line-height: 1.1; letter-spacing: -0.01em; }
-  .metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title actions" ". meta meta"; align-items: center; column-gap: 12px; row-gap: 8px; }
+  .heading > .back-arrow { grid-area: back; }
+  /* Trimmed to the letters (cap height to baseline), so the title's middle is the arrow's middle. */
+  h2 { grid-area: title; margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.8rem; line-height: 1.1; letter-spacing: -0.01em; text-box: trim-both cap alphabetic; }
+  .actions { grid-area: actions; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .metadata { grid-area: meta; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .platform { margin: 0; flex-shrink: 0; color: var(--muted); font-size: var(--font-small); }
   .metadata-badges { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
   .metadata-badges:empty { display: none; }
