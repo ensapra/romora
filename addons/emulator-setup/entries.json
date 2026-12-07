@@ -210,13 +210,25 @@
   "save_formats": [
    {
     "systems": [
+     "gba"
+    ],
+    "ext": "SaveRAM",
+    "format": "bizhawk-gba"
+   },
+   {
+    "systems": [
+     "nds"
+    ],
+    "ext": "SaveRAM",
+    "format": "raw"
+   },
+   {
+    "systems": [
      "nes",
      "snes",
      "n64",
      "gb",
      "gbc",
-     "gba",
-     "nds",
      "genesis",
      "sms",
      "gamegear",

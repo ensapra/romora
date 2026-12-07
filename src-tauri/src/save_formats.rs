@@ -34,6 +34,64 @@ pub fn format_of_ext(catalog: &[Manifest], system: &str, ext: &str) -> Option<St
     found.all(|f| f == first).then(|| first.to_string())
 }
 
+// ---------- Converters ----------
+//
+// Only layouts read from the emulators' own source code. BizHawk's GBA core (mGBA) keeps the
+// save in a 128 KiB buffer filled with 0xFF, with mGBA's own save file (data, then its 16-byte
+// clock when the game has one) at the start: TASEmulators/mgba `bizinterface.c` (`sram`,
+// `BizGetSaveRam`) and BizHawk `MGBAHawk.ISaveRam.cs`.
+
+const BIZHAWK_GBA_SIZE: usize = 0x20000;
+const GBA_RTC_SIZE: usize = 16;
+
+/// Whether Romora can turn a save of layout `from` into `to` on this console.
+pub fn convertible(system: &str, from: &str, to: &str) -> bool {
+    platforms::same(system, "gba") && matches!((from, to), ("raw", "bizhawk-gba") | ("bizhawk-gba", "raw"))
+}
+
+/// The save in layout `to`, or None when it can't be converted. `rom` tells the save's real
+/// size where the layout doesn't.
+pub fn convert(system: &str, from: &str, to: &str, mut bytes: Vec<u8>, rom: &Path) -> Option<Vec<u8>> {
+    if from == to {
+        return Some(bytes);
+    }
+    if !convertible(system, from, to) {
+        return None;
+    }
+    match to {
+        "bizhawk-gba" => {
+            if bytes.len() < BIZHAWK_GBA_SIZE {
+                bytes.resize(BIZHAWK_GBA_SIZE, 0xff);
+            }
+            Some(bytes)
+        }
+        _ => {
+            // Cut BizHawk's buffer to the cartridge's save size, keeping a clock if one follows.
+            let size = gba_save_size(&std::fs::read(rom).ok()?)?;
+            let clock = bytes.get(size..size + GBA_RTC_SIZE).filter(|c| c.iter().any(|b| *b != 0xff)).is_some();
+            bytes.truncate(if clock { size + GBA_RTC_SIZE } else { size });
+            (bytes.len() >= size).then_some(bytes)
+        }
+    }
+}
+
+/// A GBA game's save size, from the save library id Nintendo's SDK puts in every ROM.
+fn gba_save_size(rom: &[u8]) -> Option<usize> {
+    let has = |id: &[u8]| rom.windows(id.len()).any(|w| w == id);
+    if has(b"FLASH1M_V") {
+        Some(0x20000)
+    } else if has(b"FLASH512_V") || has(b"FLASH_V") {
+        Some(0x10000)
+    } else if has(b"SRAM_V") || has(b"SRAM_F_V") {
+        Some(0x8000)
+    } else if has(b"EEPROM_V") {
+        // 512 B or 8 KiB; the ROM doesn't say. Emulators read a larger file fine.
+        Some(0x2000)
+    } else {
+        None
+    }
+}
+
 /// The id a port's save archive is named after.
 fn archive_id(id: &str) -> String {
     id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
@@ -65,7 +123,7 @@ pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> C
         return Compat::Works;
     }
     match format_of_ext(catalog, system, ext) {
-        Some(f) if f == target.format => Compat::Works,
+        Some(f) if f == target.format || convertible(system, &f, &target.format) => Compat::Works,
         Some(_) => Compat::New,
         None => Compat::Unknown,
     }
@@ -93,7 +151,7 @@ pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, 
             !name.starts_with('.')
                 && s.to_lowercase() == stem
                 && !ext.eq_ignore_ascii_case(&target.ext)
-                && format_of_ext(catalog, system, ext).as_deref() == Some(target.format.as_str())
+                && format_of_ext(catalog, system, ext).is_some_and(|f| f == target.format || convertible(system, &f, &target.format))
         })
         .filter_map(|p| Some((modified(&p)?, p)))
         .max();
@@ -108,13 +166,18 @@ pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, 
         let aside = save_dir.join(format!("{file_name}.{secs}.bak"));
         std::fs::rename(&dest, &aside).map_err(|e| format!("Could not keep the old {file_name}: {e}"))?;
     }
+    let ext = source.extension().unwrap_or_default().to_string_lossy().into_owned();
+    let from = format_of_ext(catalog, system, &ext).unwrap_or_default();
+    let bytes = std::fs::read(&source).map_err(|e| format!("Could not read your save for {}: {e}", m.name))?;
+    let Some(bytes) = convert(system, &from, &target.format, bytes, rom) else { return Ok(None) };
     let tmp = save_dir.join(format!(".{file_name}.romora-tmp"));
-    std::fs::copy(&source, &tmp).map_err(|e| format!("Could not copy your save for {}: {e}", m.name))?;
+    std::fs::write(&tmp, &bytes).map_err(|e| format!("Could not copy your save for {}: {e}", m.name))?;
     std::fs::rename(&tmp, &dest).map_err(|e| format!("Could not copy your save for {}: {e}", m.name))?;
     // Newest now, so sync keeps this copy as the game's one save.
     let _ = std::fs::File::options().write(true).open(&dest).and_then(|f| f.set_modified(SystemTime::now()));
-    let from = source.file_name().unwrap_or_default().to_string_lossy();
-    Ok(Some(format!("Your save ({from}) was copied as {file_name} for {}.", m.name)))
+    let from_name = source.file_name().unwrap_or_default().to_string_lossy();
+    let how = if from == target.format { "copied" } else { "converted" };
+    Ok(Some(format!("Your save ({from_name}) was {how} to {file_name} for {}.", m.name)))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -158,7 +221,7 @@ mod tests {
         vec![
             emu("mgba", "sav", "raw"),
             emu("retroarch", "srm", "raw"),
-            emu("bizhawk", "SaveRAM", "bizhawk"),
+            emu("bizhawk", "SaveRAM", "bizhawk-gba"),
             entry(json!({ "id": "other", "name": "Other", "kind": "emulator", "systems": ["gba"], "source": { "repo": "a/other" }, "builds": build })),
             entry(json!({ "id": "port", "name": "Port", "kind": "port", "source": { "repo": "a/port" }, "builds": build,
                 "games": [{ "platform": "gba", "title": "Game" }] })),
@@ -175,8 +238,8 @@ mod tests {
         let c = |id: &str, file: &str| compat(&cat, &by(&cat, id), "gba", file);
         assert_eq!(c("mgba", "Game.sav"), Compat::Works);
         assert_eq!(c("retroarch", "Game.sav"), Compat::Works, "same layout, other name");
-        assert_eq!(c("bizhawk", "Game.sav"), Compat::New);
-        assert_eq!(c("mgba", "Game.SaveRAM"), Compat::New);
+        assert_eq!(c("bizhawk", "Game.sav"), Compat::Works, "converted");
+        assert_eq!(c("mgba", "Game.SaveRAM"), Compat::Works, "converted");
         assert_eq!(c("bizhawk", "Game.saveram"), Compat::Works);
         assert_eq!(c("other", "Game.sav"), Compat::Unknown);
         assert_eq!(c("mgba", "Game.xyz"), Compat::Unknown);
@@ -205,9 +268,40 @@ mod tests {
         assert!(dir.join("Game.sav").is_file(), "the original stays");
         // Already in place: nothing more to do.
         assert_eq!(adopt(&cat, &by(&cat, "retroarch"), "gba", &dir, rom).unwrap(), None);
-        // BizHawk keeps saves its own way: never fed another layout.
-        assert_eq!(adopt(&cat, &by(&cat, "bizhawk"), "gba", &dir, rom).unwrap(), None);
-        assert_eq!(std::fs::read(dir.join("Game.SaveRAM")).unwrap(), b"bizhawk");
+        // BizHawk gets it converted to its own layout.
+        let rom_file = dir.join("Game.gba");
+        std::fs::write(&rom_file, b"....SRAM_V113....").unwrap();
+        assert!(adopt(&cat, &by(&cat, "bizhawk"), "gba", &dir, &rom_file).unwrap().is_some());
+        let biz = std::fs::read(dir.join("Game.SaveRAM")).unwrap();
+        assert_eq!(biz.len(), 0x20000);
+        assert_eq!(&biz[..8], b"progress");
+        assert!(biz[8..].iter().all(|b| *b == 0xff));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn bizhawk_gba_saves_convert_both_ways() {
+        let dir = std::env::temp_dir().join(format!("romora-gba-convert-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rom = dir.join("Game.gba");
+        std::fs::write(&rom, b"xxFLASH512_V131xx").unwrap();
+        let raw: Vec<u8> = (0..0x10000u32).map(|i| (i % 251) as u8).collect();
+
+        let biz = convert("gba", "raw", "bizhawk-gba", raw.clone(), &rom).unwrap();
+        assert_eq!(biz.len(), 0x20000);
+        assert_eq!(convert("gba", "bizhawk-gba", "raw", biz.clone(), &rom).unwrap(), raw, "round trip");
+
+        // A clock after the save comes along.
+        let mut with_clock = biz;
+        with_clock[0x10000..0x10010].copy_from_slice(&[1; 16]);
+        assert_eq!(convert("gba", "bizhawk-gba", "raw", with_clock, &rom).unwrap().len(), 0x10010);
+
+        // Without a known save type there is no safe size: nothing is converted.
+        std::fs::write(&rom, b"no ids here").unwrap();
+        assert_eq!(convert("gba", "bizhawk-gba", "raw", vec![0; 0x20000], &rom), None);
+        assert_eq!(convert("snes", "bizhawk-gba", "raw", vec![0; 4], &rom), None);
+        assert_eq!(gba_save_size(b"..FLASH1M_V103.."), Some(0x20000));
+        assert_eq!(gba_save_size(b"..EEPROM_V124.."), Some(0x2000));
         std::fs::remove_dir_all(dir).ok();
     }
 }
