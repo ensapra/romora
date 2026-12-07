@@ -258,6 +258,25 @@ fn obtainium_lists_android_emulators_from_github() {
 }
 
 #[test]
+fn romoras_own_list_has_only_emulators_no_source_lists() {
+    let own = read_catalog(&addon("romora-emulators"), Map::new()).unwrap().0;
+    let setup = crate::catalog::tests::profiles();
+    let none = super::Firmware::new();
+    let listed = [
+        merge::Listed { addon: "romora-emulators", name: "Romora emulators", entries: &own, lists: true, firmware: &none },
+        merge::Listed { addon: "emulator-setup", name: "Emulator setup", entries: &setup, lists: false, firmware: &none },
+    ];
+    let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
+    for id in ["seleuco--mame4droid-current", "sourmesen--mesen2", "shadps4-emu--shadps4", "skylersaleh--skyemu", "stella-emu--stella", "trzy--supermodel", "strikerx3--ymir"] {
+        let m = all.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id} is not listed"));
+        assert!(!m.systems.is_empty(), "{id}: the setup data gives its consoles");
+        assert!(own.iter().all(|e| e.kind == Kind::Emulator && e.builds.iter().all(|b| b.glob.is_some())), "only emulators, each file by pattern");
+    }
+    let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").unwrap();
+    assert_eq!(shad.build_for("windows-x86_64").unwrap().args.as_deref(), Some(&["-g".to_string(), "{rom}".to_string()][..]), "setup data fills in how to start it");
+}
+
+#[test]
 fn sources_merge_by_repository_and_fill_in_integration() {
     let (rl, q) = (recomplauncher(), quiver());
     let (setup, launch) = (crate::catalog::tests::profiles(), es_de());
