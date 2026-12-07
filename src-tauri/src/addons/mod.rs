@@ -33,8 +33,12 @@ use package::Package;
 const CHANGED_EVENT: &str = "catalog-changed";
 /// How often an open app looks whether a catalog is due.
 const TICK: Duration = Duration::from_secs(20 * 60);
-/// Where the Addon directory is published.
-const DIRECTORY: &str = "https://raw.githubusercontent.com/ensapra/romora/main/addons/directory.json";
+/// The Addons in Romora's repository, listed live for Browse Addons.
+const REPO_ADDONS: &str = "https://api.github.com/repos/ensapra/romora/contents/addons?ref=main";
+/// Where each of them publishes its addon.json.
+const REPO_ADDON_JSON: &str = "https://raw.githubusercontent.com/ensapra/romora/main/addons/{id}/addon.json";
+/// How often Addons look for a newer version of themselves.
+const UPDATE_EVERY: i64 = 6 * 3600;
 /// At most this many bad entries are named in an Addon's report.
 const MAX_PROBLEMS: usize = 20;
 
@@ -137,9 +141,15 @@ struct Prefs {
     /// Default Addons the player removed, so they aren't put back.
     #[serde(default)]
     removed: Vec<String>,
-    /// Newer versions found, by Addon id.
+    /// Unix seconds of the last look for newer Addon versions.
     #[serde(default)]
-    updates: BTreeMap<String, String>,
+    updates_checked_at: Option<i64>,
+    /// A version the player went back from, by Addon id: not installed again by itself.
+    #[serde(default)]
+    skip_versions: BTreeMap<String, String>,
+    /// Why the last automatic update of an Addon failed, by id.
+    #[serde(default)]
+    update_errors: BTreeMap<String, String>,
 }
 
 /// An Addon's last catalog refresh, for Settings > Addons.
@@ -198,8 +208,8 @@ pub struct View {
     pub origin: String,
     pub report: Report,
     pub problem: Option<String>,
-    /// A newer version, when one was found.
-    pub update: Option<String>,
+    /// Why the last automatic update failed; the version in use stays.
+    pub update_error: Option<String>,
     pub refresh_hours: Option<u32>,
     /// The version before its last update, which `addon_rollback` puts back.
     pub rollback: Option<String>,
@@ -273,6 +283,7 @@ impl Addons {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             loop {
+                app.state::<Addons>().auto_update(false).await;
                 app.state::<Addons>().refresh_due(false).await;
                 tokio::time::sleep(TICK).await;
             }
@@ -392,7 +403,7 @@ impl Addons {
                     origin: l.pkg.origin.clone(),
                     report: l.report.clone(),
                     problem: l.problem.clone(),
-                    update: prefs.updates.get(&m.id).cloned(),
+                    update_error: prefs.update_errors.get(&m.id).cloned(),
                     refresh_hours: m.catalog.as_ref().map(|c| c.refresh_hours),
                     rollback: package::before(&self.root, &m.id).map(|p| p.manifest.version),
                 }
@@ -471,7 +482,7 @@ impl Addons {
                 prefs.order.push(id.clone());
             }
             prefs.removed.retain(|r| *r != id);
-            prefs.updates.remove(&id);
+            prefs.update_errors.remove(&id);
             let p = prefs.clone();
             self.save_prefs(&p);
         }
@@ -491,7 +502,8 @@ impl Addons {
             loaded.remove(l);
             prefs.order.retain(|o| o != id);
             prefs.disabled.retain(|o| o != id);
-            prefs.updates.remove(id);
+            prefs.update_errors.remove(id);
+            prefs.skip_versions.remove(id);
             let p = prefs.clone();
             self.save_prefs(&p);
         }
@@ -508,10 +520,22 @@ impl Addons {
         l.pkg.manifest.update.clone().or_else(|| Some(l.pkg.origin.clone()).filter(|o| o.starts_with("https://")))
     }
 
-    /// Looks for newer versions of every Addon that says where it is published.
-    pub async fn check_updates(&self) -> BTreeMap<String, String> {
-        let ids: Vec<(String, semver::Version)> = self.lock().0.iter().map(|l| (l.pkg.manifest.id.clone(), l.pkg.manifest.version())).collect();
-        let mut found = BTreeMap::new();
+    /// Brings every Addon that says where it is published up to its newest compatible version,
+    /// at most every `UPDATE_EVERY` (now with `force`). Addons ship inside the app, so this is
+    /// how a fix to one reaches players without an app release. The new version goes through
+    /// the same checks as any install, and one that can't read its source leaves the old one in
+    /// place. A version the player went back from is not installed again by itself.
+    pub async fn auto_update(&self, force: bool) {
+        let (due, ids) = {
+            let guard = self.lock();
+            let due = force || guard.1.updates_checked_at.is_none_or(|t| now() - t >= UPDATE_EVERY);
+            let ids: Vec<(String, semver::Version)> = guard.0.iter().map(|l| (l.pkg.manifest.id.clone(), l.pkg.manifest.version())).collect();
+            (due, ids)
+        };
+        if !due {
+            return;
+        }
+        let mut errors = BTreeMap::new();
         for (id, have) in ids {
             let Some(url) = self.update_url(&id) else { continue };
             let Ok(u) = manifest::https(&url) else { continue };
@@ -519,34 +543,41 @@ impl Addons {
                 Ok(r) if r.status().is_success() => r.text().await.unwrap_or_default(),
                 _ => continue,
             };
-            match Manifest::parse(&text) {
-                Ok(m) if m.id == id && m.version() > have && m.compatible(&app_version()).is_ok() => {
-                    found.insert(id, m.version);
+            let Ok(m) = Manifest::parse(&text) else { continue };
+            let skipped = self.lock().1.skip_versions.get(&id) == Some(&m.version);
+            if m.id != id || m.version() <= have || m.compatible(&app_version()).is_err() || skipped {
+                continue;
+            }
+            let result = match package::from_url(&url).await {
+                Ok(pkg) if pkg.manifest.id == id => self.install(Package { origin: url, ..pkg }).await.map(|_| ()),
+                Ok(pkg) => Err(format!("{url} is the {} Addon, not {id}", pkg.manifest.id)),
+                Err(e) => Err(e),
+            };
+            match result {
+                Ok(()) => log::info!("Updated the {id} Addon to {}", m.version),
+                Err(e) => {
+                    log::warn!("Could not update the {id} Addon to {}: {e}", m.version);
+                    errors.insert(id, format!("Couldn't update to {}: {e}", m.version));
                 }
-                _ => {}
             }
         }
-        {
-            let mut guard = self.lock();
-            guard.1.updates = found.clone();
-            let p = guard.1.clone();
-            self.save_prefs(&p);
-        }
-        found
-    }
-
-    pub async fn update(&self, id: &str) -> Result<View, String> {
-        let url = self.update_url(id).ok_or("This Addon doesn't say where its updates are published")?;
-        let pkg = package::from_url(&url).await?;
-        if pkg.manifest.id != id {
-            return Err(format!("{url} is the {} Addon, not {id}", pkg.manifest.id));
-        }
-        self.install(Package { origin: url, ..pkg }).await
+        let mut guard = self.lock();
+        guard.1.updates_checked_at = Some(now());
+        guard.1.update_errors = errors;
+        let p = guard.1.clone();
+        self.save_prefs(&p);
     }
 
     /// Goes back to the version an Addon had before its last update.
     pub async fn rollback(&self, id: &str) -> Result<View, String> {
+        let from = self.lock().0.iter().find(|l| l.pkg.manifest.id == id).map(|l| l.pkg.manifest.version.clone());
         let pkg = package::restore_before(&self.root, id)?;
+        if let Some(v) = from {
+            let mut guard = self.lock();
+            guard.1.skip_versions.insert(id.to_string(), v);
+            let p = guard.1.clone();
+            self.save_prefs(&p);
+        }
         pkg.manifest.compatible(&app_version())?;
         let cache = self.cache.join(id);
         let (entries, firmware, report) = match &pkg.manifest.catalog {
@@ -790,29 +821,22 @@ pub fn addon_remove(addons: State<'_, Addons>, id: String) -> Result<Vec<View>, 
     Ok(addons.views())
 }
 
-#[tauri::command]
-pub async fn addons_check_updates(app: AppHandle) -> Vec<View> {
-    let addons = app.state::<Addons>();
-    addons.check_updates().await;
-    addons.views()
-}
-
-#[tauri::command]
-pub async fn addon_update(app: AppHandle, id: String) -> Result<View, String> {
-    app.state::<Addons>().update(&id).await
-}
-
-/// One Addon in the directory.
+/// One Addon in Romora's repository, for Browse Addons.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Listing {
     pub id: String,
     pub name: String,
     #[serde(default)]
     pub description: String,
-    /// What to install it from: its addon.json or repository.
+    pub version: String,
+    /// What to install it from: its addon.json.
     pub from: String,
     #[serde(default)]
     pub capabilities: Vec<Capability>,
+    /// Whether it lists ports and emulators, or only fills in setup for what others list.
+    pub lists: bool,
+    /// Why this Romora can't use it, if it can't.
+    pub problem: Option<String>,
 }
 
 /// Goes back to the version an Addon had before its last update.
@@ -821,19 +845,60 @@ pub async fn addon_rollback(app: AppHandle, id: String) -> Result<View, String> 
     app.state::<Addons>().rollback(&id).await
 }
 
-/// The Addon directory: Addons anyone can install, published in Romora's repository.
+/// Every Addon in Romora's repository right now, read and checked live: what is merged to
+/// main shows up without an app release or a hand-kept list.
 #[tauri::command]
 pub async fn addon_directory() -> Result<Vec<Listing>, String> {
-    let r = crate::http::client().get(DIRECTORY).timeout(Duration::from_secs(20)).send().await.map_err(|e| format!("Could not reach the Addon directory: {e}"))?;
+    let http = crate::http::client();
+    let r = http
+        .get(REPO_ADDONS)
+        .header("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach GitHub: {e}"))?;
     if !r.status().is_success() {
-        return Err(format!("The Addon directory answered {}", r.status()));
+        return Err(format!("GitHub answered {} for the list of Addons", r.status()));
     }
     #[derive(Deserialize)]
-    struct Directory {
-        addons: Vec<Listing>,
+    struct Item {
+        name: String,
+        #[serde(rename = "type")]
+        kind: String,
     }
-    let d: Directory = r.json().await.map_err(|e| e.to_string())?;
-    Ok(d.addons)
+    let items: Vec<Item> = r.json().await.map_err(|e| e.to_string())?;
+    let ids: Vec<String> = items.into_iter().filter(|i| i.kind == "dir" && i.name != "schema" && !i.name.starts_with('.')).map(|i| i.name).collect();
+    let reads = ids.into_iter().map(|id| {
+        let http = http.clone();
+        async move {
+        let from = REPO_ADDON_JSON.replace("{id}", &id);
+        let text = http.get(&from).timeout(Duration::from_secs(20)).send().await.ok()?.error_for_status().ok()?.text().await.ok()?;
+        Some(listing(&from, &text))
+        }
+    });
+    let mut out: Vec<Listing> = futures_util::future::join_all(reads).await.into_iter().flatten().collect();
+    out.sort_by(|a, b| b.lists.cmp(&a.lists).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    Ok(out)
+}
+
+/// A directory line for one addon.json; a broken one is still shown, with why.
+fn listing(from: &str, text: &str) -> Listing {
+    match Manifest::parse(text) {
+        Ok(m) => Listing {
+            problem: m.compatible(&app_version()).err(),
+            lists: m.lists(),
+            id: m.id,
+            name: m.name,
+            description: m.description,
+            version: m.version,
+            from: from.to_string(),
+            capabilities: m.capabilities,
+        },
+        Err(e) => {
+            let id = from.rsplit('/').nth(1).unwrap_or_default().to_string();
+            Listing { name: id.clone(), id, description: String::new(), version: String::new(), from: from.to_string(), capabilities: Vec::new(), lists: false, problem: Some(e) }
+        }
+    }
 }
 
 /// Which Addon a project installs from.

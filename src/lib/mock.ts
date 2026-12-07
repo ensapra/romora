@@ -149,11 +149,11 @@ function sampleAddon(id: string, name: string, description: string, capabilities
     id, name, version: "1.0.0", description, author: "Romora", homepage: null, license: "MIT", capabilities, hosts: [],
     enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
     report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
-    problem: null, update: null, refresh_hours: 12, rollback: null,
+    problem: null, update_error: null, refresh_hours: 12, rollback: null,
   };
 }
 const addons: AddonView[] = [
-  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), update: "1.1.0" },
+  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), version: "1.1.0", rollback: "1.0.0" },
   {
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270),
     report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
@@ -646,7 +646,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
     case "addons_list":
     case "addons_refresh":
-    case "addons_check_updates":
       return addonViews() as T;
     case "addon_set_enabled":
       addons.find((a) => a.id === args.id)!.enabled = args.on;
@@ -661,10 +660,12 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "addon_install": {
       const from = String(args.from ?? "").trim();
       if (!/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
-      const id = from.split("/").filter(Boolean).pop()!.replace(/\.json$|addon$/i, "").toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
+      const parts = from.split("/").filter(Boolean);
+      const id = (from.endsWith("/addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.json$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
+      const known: Record<string, string> = { "scoop-emulators": "Scoop Emulators", "obtainium-emulators": "Obtainium Emulation Pack" };
       if (cmd === "addon_preview")
         return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
-      addons.push(sampleAddon(id, id, "An Addon from " + from, ["catalog"], false));
+      addons.push(sampleAddon(id, known[id] ?? id, "An Addon from " + from, ["catalog"], false));
       return addonViews().find((a) => a.id === id) as T;
     }
     case "addon_removal_impact":
@@ -674,18 +675,20 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (i >= 0) addons.splice(i, 1);
       return addonViews() as T;
     }
-    case "addon_update":
     case "addon_rollback": {
       const a = addons.find((x) => x.id === args.id)!;
-      [a.version, a.rollback] = cmd === "addon_update" ? [a.update ?? a.version, a.version] : [a.rollback ?? a.version, a.version];
-      a.update = null;
+      [a.version, a.rollback] = [a.rollback ?? a.version, null];
       return addonViews().find((x) => x.id === args.id) as T;
     }
-    case "addon_directory":
+    case "addon_directory": {
+      const raw = (id: string) => `https://raw.githubusercontent.com/ensapra/romora/main/addons/${id}/addon.json`;
       return [
-        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", from: "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json", capabilities: ["catalog", "releases"] },
-        { id: "example-homebrew", name: "Homebrew picks", description: "A sample third-party Addon.", from: "someone/romora-homebrew", capabilities: ["catalog"] },
+        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], lists: true, problem: null },
+        { id: "scoop-emulators", name: "Scoop Emulators", description: "Windows emulators from the Scoop Emulators bucket, with checked downloads.", version: "1.0.0", from: raw("scoop-emulators"), capabilities: ["catalog", "releases"], lists: true, problem: null },
+        { id: "obtainium-emulators", name: "Obtainium Emulation Pack", description: "Android emulators from the Obtainium Emulation Pack.", version: "1.0.0", from: raw("obtainium-emulators"), capabilities: ["catalog"], lists: true, problem: null },
+        { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
       ] as T;
+    }
     case "set_source_choice":
       return undefined as T;
     case "prereleases":

@@ -437,3 +437,22 @@ html::-webkit-scrollbar-track {
     transform: translateY(12px);
   }
 }
+
+/* A green round "+" that sits at the end of a section title, for adding to that section. */
+.title-add {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.title-add[aria-expanded="true"] { transform: rotate(45deg); }

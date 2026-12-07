@@ -19,6 +19,7 @@
   import { platform } from "./platform.svelte";
   import { inApp, openUrl, pickFolder } from "./api";
   import SourceManager from "./SourceManager.svelte";
+  import ConfirmButton from "./ConfirmButton.svelte";
   import { moveItem } from "./sources";
   import RevealModeControl from "./RevealModeControl.svelte";
   import { libraryGroups } from "./libraryGroups";
@@ -143,7 +144,8 @@
   let addonFrom = $state("");
   let addonPreview = $state<AddonPreview | null>(null);
   let directory = $state<AddonListing[] | null>(null);
-  let removing = $state<{ id: string; lost: string[] } | null>(null);
+  let directoryError = $state("");
+  let adding = $state(false);
   let prereleases = $state(false);
   async function addonDo(what: string, job: () => Promise<AddonView[] | AddonView | void>) {
     addonBusy = what;
@@ -165,15 +167,16 @@
       addonPreview = await api.previewAddon(from.trim());
     });
   }
+  async function addFromDirectory(from: string) {
+    await addonDo("install", () => api.installAddon(from));
+  }
   async function installAddon() {
     await addonDo("install", () => api.installAddon(addonFrom.trim()));
     if (!addonError) {
       addonPreview = null;
+      adding = false;
       addonFrom = "";
     }
-  }
-  async function askRemove(id: string) {
-    removing = { id, lost: await api.addonRemovalImpact(id).catch(() => []) };
   }
   async function pickAddonFile() {
     const path = await pickFolder();
@@ -225,6 +228,7 @@
     if (setup.saves_sync_supported) api.syncSettings().then((s) => (policy = s.conflict_policy)).catch(() => {});
     api.listSources().then((sources) => (hasRommSource = sources.some((source) => source.kind === "romm"))).catch(() => {});
     api.addons().then((a) => (addonList = a)).catch((e) => (addonError = String(e)));
+    api.addonDirectory().then((d) => (directory = d)).catch((e) => (directoryError = String(e)));
     api.prereleases().then((on) => (prereleases = on)).catch(() => {});
     const offCatalog = onCatalogChanged(() => api.addons().then((a) => (addonList = a)).catch(() => {}));
     api.artworkSettings().then((settings) => (artwork = settings)).catch((error) => (artworkError = String(error))).finally(() => (artworkLoaded = true));
@@ -546,79 +550,20 @@
     </section>
     {:else if page === "addons"}
     <section>
-      <h3 class="section-title">Addons</h3>
-      <p class="muted small">
-        Addons tell Romora which ports and emulators exist and where their releases are. Each one refreshes by itself
-        and keeps its last list for offline use; one that fails never stops the others. When several list the same
-        project, the first one in this order that can install it is used, unless you pick another in its info window.
-      </p>
-      {#if !addonList}
-        <p class="muted small">{addonError || "Loading…"}</p>
-      {:else}
-        {#each addonList as a, index (a.id)}
-          <div class="addon" class:off={!a.enabled}>
-            <div class="addon-head">
-              <span>
-                <strong>{a.name}</strong> <span class="muted small">{a.version}{a.default ? " · built in" : ""}</span>
-                <span class="muted sub">{a.description}</span>
-                <span class="muted sub">
-                  {#if a.problem}Can't load: {a.problem}
-                  {:else if a.report.refreshed_at}{a.report.entries} entries · updated {when(a.report.refreshed_at)}{#if a.report.skipped}{` · ${a.report.skipped} skipped`}{/if}
-                  {:else if a.capabilities.includes("catalog")}Not refreshed yet{/if}
-                  {#if a.report.offline}{` · offline copy`}{/if}
-                </span>
-                {#if a.report.error}<span class="error sub">Last refresh failed: {a.report.error}. Its last good list stays in use.</span>{/if}
-                {#if a.report.problems.length}
-                  <details class="small"><summary>Why entries were skipped</summary><ul>{#each a.report.problems as p (p)}<li>{p}</li>{/each}</ul></details>
-                {/if}
-              </span>
-              <button class="toggle compact" role="switch" aria-checked={a.enabled} aria-label="Use {a.name}" onclick={() => addonDo(a.id, () => api.setAddonEnabled(a.id, !a.enabled))}>
-                <span class="knob" class:on={a.enabled}></span>
-              </button>
-            </div>
-            <div class="actions">
-              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, true))} disabled={index === 0} aria-label="Move {a.name} up" title="Move up">↑</button>
-              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, false))} disabled={index === addonList.length - 1} aria-label="Move {a.name} down" title="Move down">↓</button>
-              {#if a.update}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addonDo(a.id, () => api.updateAddon(a.id))}>Update to {a.update}</button>{/if}
-              {#if a.rollback}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={() => addonDo(a.id, () => api.rollbackAddon(a.id))}>Back to {a.rollback}</button>{/if}
-              {#if a.homepage}<button class="btn ghost small-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
-              <button class="btn ghost small-btn" onclick={() => askRemove(a.id)}>Remove</button>
-            </div>
-            {#if removing?.id === a.id}
-              <div class="confirm">
-                <p class="small">
-                  Remove {a.name}? Your games, saves and settings stay, and so does everything installed.
-                  {#if removing.lost.length}{removing.lost.join(", ")} only come from {a.name}: they keep working, but can't be updated or reinstalled without it.{:else}Nothing you installed depends on it alone.{/if}
-                  {#if a.default}You can add it back from the directory below.{/if}
-                </p>
-                <div class="actions">
-                  <button class="btn danger small-btn" onclick={() => { removing = null; addonDo(a.id, () => api.removeAddon(a.id)); }}>Remove</button>
-                  <button class="btn ghost small-btn" onclick={() => (removing = null)}>Keep</button>
-                </div>
-              </div>
-            {/if}
-          </div>
-        {/each}
-        <div class="actions">
-          <button class="btn small-btn" disabled={!!addonBusy} onclick={() => addonDo("refresh", api.refreshAddons)}>{addonBusy === "refresh" ? "Refreshing…" : "Refresh all now"}</button>
-          <button class="btn ghost small-btn" disabled={!!addonBusy} onclick={() => addonDo("updates", api.checkAddonUpdates)}>{addonBusy === "updates" ? "Checking…" : "Check for Addon updates"}</button>
+      <h3 class="section-title">Addons
+        <button class="title-add" aria-label="Add an Addon" aria-expanded={adding} onclick={() => { adding = !adding; addonPreview = null; }}>+</button>
+      </h3>
+      {#if adding}
+        <div class="row">
+          <input class="field" placeholder="owner/repo or addon.json link" aria-label="Addon address" bind:value={addonFrom} onkeydown={(e) => e.key === "Enter" && addonFrom.trim() && previewAddon()} />
+          <button class="btn small-btn" disabled={!addonFrom.trim() || !!addonBusy} onclick={() => previewAddon()}>Check</button>
+          {#if setup.can_pick_folder}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={pickAddonFile}>Folder…</button>{/if}
         </div>
       {/if}
-      {#if addonError && addonList}<p class="error small">{addonError}</p>{/if}
-    </section>
-    <section>
-      <h3 class="section-title">Add an Addon</h3>
-      <p class="muted small">A GitHub repository (owner/repo or its link), a link to an addon.json, or a folder on this device. Romora shows what it is and which sites it reads before adding it.</p>
-      <div class="row">
-        <input class="field" placeholder="owner/repo or https://…/addon.json" aria-label="Addon address" bind:value={addonFrom} onkeydown={(e) => e.key === "Enter" && addonFrom.trim() && previewAddon()} />
-        <button class="btn small-btn" disabled={!addonFrom.trim() || !!addonBusy} onclick={() => previewAddon()}>Check</button>
-        {#if setup.can_pick_folder}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={pickAddonFile}>Folder…</button>{/if}
-      </div>
       {#if addonPreview}
         <div class="addon">
-          <strong>{addonPreview.name}</strong> <span class="muted small">{addonPreview.version}{addonPreview.author ? ` · by ${addonPreview.author}` : ""}</span>
-          <span class="muted sub">{addonPreview.description}</span>
-          <span class="muted sub">Reads: {addonPreview.hosts.join(", ") || "nothing online"} · Gives: {addonPreview.capabilities.join(", ")}</span>
+          <span><strong>{addonPreview.name}</strong> <span class="muted small">{addonPreview.version}</span></span>
+          <span class="muted sub">Reads {addonPreview.hosts.join(", ") || "nothing online"}</span>
           {#if "Err" in addonPreview.compatible}
             <p class="error small">{addonPreview.compatible.Err}</p>
           {:else}
@@ -629,18 +574,60 @@
           {/if}
         </div>
       {/if}
+      <p class="muted small">Where ports and emulators come from. Higher wins when two list the same one.</p>
+      {#if !addonList}
+        <p class="muted small">{addonError || "Loading…"}</p>
+      {:else}
+        {#each addonList as a, index (a.id)}
+          <div class="addon" class:off={!a.enabled}>
+            <div class="addon-head">
+              <span>
+                <strong>{a.name}</strong> <span class="muted small">{a.version}</span>
+                <span class="muted sub">
+                  {#if a.problem}Can't load: {a.problem}
+                  {:else if a.report.refreshed_at}{a.report.entries} entries · {when(a.report.refreshed_at)}{#if a.report.offline}{" · offline"}{/if}
+                  {:else}Not refreshed yet{/if}
+                </span>
+                {#if a.report.error}<span class="error sub">Refresh failed, using its last list</span>{/if}
+                {#if a.update_error}<span class="error sub">{a.update_error}</span>{/if}
+              </span>
+              <button class="toggle compact" role="switch" aria-checked={a.enabled} aria-label="Use {a.name}" onclick={() => addonDo(a.id, () => api.setAddonEnabled(a.id, !a.enabled))}>
+                <span class="knob" class:on={a.enabled}></span>
+              </button>
+            </div>
+            <div class="actions">
+              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, true))} disabled={index === 0} aria-label="Move {a.name} up" title="Move up">↑</button>
+              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, false))} disabled={index === addonList.length - 1} aria-label="Move {a.name} down" title="Move down">↓</button>
+              {#if a.rollback}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={() => addonDo(a.id, () => api.rollbackAddon(a.id))}>Back to {a.rollback}</button>{/if}
+              {#if a.homepage}<button class="btn ghost small-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
+              <ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addonBusy} onConfirm={() => addonDo(a.id, () => api.removeAddon(a.id))} />
+            </div>
+          </div>
+        {/each}
+        <div class="actions">
+          <button class="btn small-btn" disabled={!!addonBusy} onclick={() => addonDo("refresh", api.refreshAddons)}>{addonBusy === "refresh" ? "Refreshing…" : "Refresh all"}</button>
+        </div>
+      {/if}
+      {#if addonError && addonList}<p class="error small">{addonError}</p>{/if}
     </section>
     <section>
-      <h3 class="section-title">Addon directory</h3>
+      <h3 class="section-title">More Addons</h3>
       {#if directory === null}
-        <button class="btn ghost small-btn" onclick={() => api.addonDirectory().then((d) => (directory = d)).catch((e) => (addonError = String(e)))}>Browse Addons</button>
+        <p class="muted small">{directoryError || "Loading…"}</p>
       {:else}
-        {#each directory as d (d.id)}
-          <div class="row">
-            <span>{d.name}<span class="muted sub">{d.description}</span></span>
-            {#if addonList?.some((a) => a.id === d.id)}<span class="muted small">Added</span>
-            {:else}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => previewAddon(d.from)}>Check</button>{/if}
+        {#each directory.filter((d) => !addonList?.some((a) => a.id === d.id)) as d (d.id)}
+          <div class="addon">
+            <div class="addon-head">
+              <span>
+                <strong>{d.name}</strong> <span class="muted small">{d.version}{d.lists ? "" : " · setup only"}</span>
+                <span class="muted sub clamp">{d.description}</span>
+                {#if d.problem}<span class="error sub">{d.problem}</span>{/if}
+              </span>
+              {#if !d.problem}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}
+            </div>
           </div>
+        {:else}
+          <p class="muted small">You have every Addon.</p>
         {/each}
       {/if}
     </section>
@@ -1001,10 +988,10 @@
   }
   .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 10px; margin-bottom: 8px; }
   .addon.off { opacity: .6; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .addon-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .addon .actions, section > .actions { display: flex; flex-wrap: wrap; gap: 6px; }
   .toggle.compact { width: auto; }
-  .confirm { border-top: 1px solid var(--surface-2); padding-top: 8px; }
   .error { color: var(--danger, #e5484d); }
   .art-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .art-order li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 10px; }

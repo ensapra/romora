@@ -179,8 +179,8 @@ export type AddonView = {
   report: AddonReport;
   /** Why it can't load, if it can't. */
   problem: string | null;
-  /** A newer version found by the last check. */
-  update: string | null;
+  /** Why its last automatic update failed; the version in use stays. */
+  update_error: string | null;
   refresh_hours: number | null;
   /** The version before its last update, to go back to. */
   rollback: string | null;
@@ -197,7 +197,7 @@ export type AddonPreview = {
   /** Replaces an installed Addon of that version. */
   replaces: string | null;
 };
-export type AddonListing = { id: string; name: string; description: string; from: string; capabilities: AddonCapability[] };
+export type AddonListing = { id: string; name: string; description: string; version: string; from: string; capabilities: AddonCapability[]; lists: boolean; problem: string | null };
 
 /** One release of a port or emulator, for its versions list. Several can be installed side by side. */
 export type AppVersion = {
@@ -487,8 +487,6 @@ export const api = {
   /** Installed ports and emulators only this Addon lists: they stay, but can't be updated. */
   addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
-  checkAddonUpdates: () => call<AddonView[]>("addons_check_updates"),
-  updateAddon: (id: string) => call<AddonView>("addon_update", { id }),
   rollbackAddon: (id: string) => call<AddonView>("addon_rollback", { id }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
   /** Which Addon a project installs from, when several list it. */
