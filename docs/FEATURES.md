@@ -69,7 +69,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | ui | Settings › Appearance |
 | Settings as its own screen: side list of sections (Appearance, Controller, Artwork, Saves, Library, GitHub, Achievements, Updates, About, Report a bug) | ✅ | ui (incl. phone width) | Working and Experimental groups, Saves under Experimental. App version in the side list, Updates and About; becomes a top row of tabs on phones |
-| Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | |
+| Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | Default per app: 2 on Android, 3 on narrow screens, 6 on computers. Games per row is kept per device (not synced) |
 | Android portrait and landscape | 🟡 | ui (phone width), device | Uses Tauri's default (rotates); needs a device check |
 
 ## Downloads

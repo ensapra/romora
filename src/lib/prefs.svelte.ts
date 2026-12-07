@@ -77,11 +77,15 @@ type Prefs = {
 
 const KEY = "romora-prefs";
 const narrow = typeof matchMedia !== "undefined" && matchMedia("(max-width: 600px)").matches;
+/** Known before the platform answers: the Android WebView says so in its user agent. */
+const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+/** Defaults that differ per app (Android, phones, computers). The player's own choice always wins. */
+const platformDefaults: Partial<Prefs> = android ? { perRow: 2 } : narrow ? { perRow: 3 } : {};
 const defaults: Prefs = {
   theme: "dark",
   buttonLayout: "auto",
   artShape: "tall",
-  perRow: narrow ? 3 : 6,
+  perRow: 6,
   showName: true,
   showPlatform: true,
   homeArtShape: "square",
@@ -95,6 +99,7 @@ const defaults: Prefs = {
   raSignedOutNote: true,
   autoCheck: true,
   autoInstall: false,
+  ...platformDefaults,
 };
 
 function load(): Prefs {
