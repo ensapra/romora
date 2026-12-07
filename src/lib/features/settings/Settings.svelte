@@ -93,9 +93,11 @@
   let side = $state<HTMLElement>();
   let windowed = $state(false);
   let fit = $state(0);
+  // Decided once the Addons' pages are in the list, so it never jumps from one form to the other.
+  const ready = $derived(addons.list !== null || !!addons.error);
   function measure() {
     const el = side;
-    if (!el) return;
+    if (!el || !ready) return;
     const css = getComputedStyle(el);
     const kids = [...el.children] as HTMLElement[];
     const gap = parseFloat(css.rowGap) || 0;
@@ -105,7 +107,7 @@
     windowed = innerWidth > 900 && need <= innerHeight - bar - 96;
   }
   $effect(() => {
-    if (!side) return;
+    if (!side || !ready) return;
     const ro = new ResizeObserver(measure);
     for (const k of side.children) ro.observe(k);
     addEventListener("resize", measure);
@@ -116,7 +118,7 @@
 
 <!-- Wide screens: a window over the app, which blurs behind it. Narrow: its own full screen. -->
 {#if windowed}<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>{/if}
-<div class="settings" class:windowed class:showing-page={showingPage} style:--settings-fit="{fit}px" aria-label="Settings" data-nav-scope>
+<div class="settings" class:windowed class:measuring={!ready} class:showing-page={showingPage} style:--settings-fit="{fit}px" aria-label="Settings" data-nav-scope>
   <nav class="side" bind:this={side} aria-label="Settings sections">
     <header class="side-header">
       <h2>Settings</h2>
@@ -249,6 +251,7 @@
     box-shadow: 0 24px 64px color-mix(in srgb, var(--media-black) 45%, transparent);
   }
   .settings.windowed .side { overflow: hidden; }
+  .settings.measuring { visibility: hidden; }
   @media (max-width: 700px) {
     .settings {
       grid-template-columns: 190px minmax(0, 1fr);
