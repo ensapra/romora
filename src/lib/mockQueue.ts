@@ -41,7 +41,7 @@ export function createQueue(emit: Emit, onDone: (id: string) => void) {
   function tick() {
     let anyChange = false;
     for (const j of jobs.filter((x) => x.status === "running")) {
-      if (j.step === "download") {
+      if (j.step === "download" || j.step === "upload") {
         // Speeds wobble a little, like a real connection.
         j.speed = Math.round(j.rate * SPEED * (0.8 + Math.random() * 0.4));
         j.received = Math.min(j.total, j.received + (j.speed * TICK) / 1000);

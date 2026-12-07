@@ -19,6 +19,7 @@ export function saveWarningDetail(o: Pick<PlayOption, "saves" | "name">): string
  * game has no save yet. */
 export function compatNote(c: SaveCompat | null | undefined): string | null {
   if (c === "works") return "Your current save works here";
+  if (c === "converts") return "Your current save can be converted";
   if (c === "new") return "Starts without your current save";
   if (c === "unknown") return "May not use your current save";
   return null;

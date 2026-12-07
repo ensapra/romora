@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { AddonView, AppVersion, ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
+import type { AddonView, AppVersion, DownloadJob, ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 import { consoleName } from "./consoles";
 
@@ -102,7 +102,9 @@ const titles: [string, string, string, string, string][] = [
   ["Banjo-Kazooie", "n64", "Nintendo 64", N64, "Banjo-Kazooie (USA)"],
 ];
 const boxArt = (i: number) =>
-  `https://raw.githubusercontent.com/libretro-thumbnails/${titles[i][3]}/master/Named_Boxarts/${encodeURIComponent(titles[i][4])}.png`;
+  titles[i]
+    ? `https://raw.githubusercontent.com/libretro-thumbnails/${titles[i][3]}/master/Named_Boxarts/${encodeURIComponent(titles[i][4])}.png`
+    : `https://raw.githubusercontent.com/libretro-thumbnails/${GBA}/master/Named_Boxarts/${encodeURIComponent("Pokemon - FireRed Version (USA, Europe)")}.png`;
 // `?plainart` keeps the drawn covers, so UI tests never wait on the network.
 const realArt = typeof location !== "undefined" && !location.search.includes("plainart");
 const covers = new Map<number, Promise<string>>();
@@ -137,29 +139,57 @@ const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
   deletable: true,
   last_played: playedDaysAgo[i] == null ? null : Math.floor(Date.now() / 1000 - playedDaysAgo[i]! * DAY),
 }));
+// A save on RomM whose game is not in the library: it shows in the library marked as a save.
+games.push({
+  id: "save:gba/Pokemon FireRed", name: "Pokémon FireRed", platform: "gba", platform_name: "Game Boy Advance",
+  size: 0, cover: null, has_cover: true, downloaded: false, deletable: false,
+  last_played: null, save_only: true,
+});
 
 let conflictPolicy = "keep_newest";
 let folderArtwork = false;
 let windowMode: WindowMode = "fullscreen";
 let prereleases = false;
 
-// Addons, as Settings > Addons shows them.
-function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0): AddonView {
+// Addons, as Settings > Addons shows them: game sources, artwork and the Store's lists in one place.
+type Kind = AddonView["provides"][number];
+function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0, provides: Kind[] = ["ports", "emulators"]): AddonView {
   return {
     id, name, version: "1.0.0", description, author: "Romora", homepage: null, license: "MIT", capabilities, hosts: [],
     enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
     report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
-    problem: null, update: null, refresh_hours: 12, rollback: null,
+    problem: null, update_error: null, refresh_hours: 12,
+    provides, kinds_on: [...provides], fields: [], sign_in: null,
   };
 }
 const addons: AddonView[] = [
-  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), update: "1.1.0" },
   {
-    ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270),
+    ...sampleAddon("romm-home", "RomM", "Your RomM server: games, BIOS, saves and covers.", [], true, 412, ["roms", "bios", "saves", "artwork"]),
+    fields: [
+      { id: "url", label: "Server address", kind: "url", value: "https://romm.home.lan", required: true },
+      { id: "username", label: "Username", kind: "text", value: "pau", required: true },
+      { id: "password", label: "Password", kind: "secret", value: "", set: true, required: true },
+    ],
+  },
+  sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art, title screens and logos for most consoles.", [], true, 0, ["artwork"]),
+  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), },
+  {
+    ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
     report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
   },
+  sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
+  sampleAddon("obtainium-emulators", "Obtainium Emulation Pack", "Android emulators from GitHub.", ["catalog"], true, 25, ["emulators"]),
+  sampleAddon("romora-emulators", "Romora emulators", "Emulators no other source lists yet.", ["catalog"], true, 7, ["emulators"]),
 ];
-const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report } }));
+/** Per kind, the order Addons are asked in (Settings > Appearance for covers, Library for the rest). */
+const kindOrder: Record<string, string[]> = {};
+function orderFor(kind: Kind): string[] {
+  const ids = addons.filter((a) => a.enabled && a.provides.includes(kind)).map((a) => a.id);
+  const known = (kindOrder[kind] ?? []).filter((id) => ids.includes(id));
+  return (kindOrder[kind] = [...known, ...ids.filter((id) => !known.includes(id))]);
+}
+const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report }, kinds_on: [...a.kinds_on], fields: a.fields.map((f) => ({ ...f })), sign_in: a.sign_in && { ...a.sign_in } }));
+const addonView = (id: string) => addonViews().find((a) => a.id === id)!;
 
 // Versions per entry, kept while the page is open.
 const versions = new Map<string, AppVersion[]>();
@@ -184,11 +214,15 @@ function versionsFor(id: string): AppVersion[] {
 const now = Math.floor(Date.now() / 1000);
 const backups = [
   { id: "2/a/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 7_200, size: 32_768 },
+  { id: "2/b/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.SaveRAM", origin: "device", created: now - 86_400, size: 131_072 },
+  { id: "2/a/3", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "romm", created: now - 86_400 * 5, size: 32_768 },
   { id: "5/a/1", game_id: "romm:5", game: "Chrono Trigger", file_name: "Chrono Trigger.srm", origin: "romm", created: now - 86_400 * 2, size: 8_192 },
   { id: "2/a/2", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 86_400 * 3, size: 32_768 },
 ];
 /** Sample games whose latest save is on RomM but not on this device yet, until synced. */
 const savesNotHere = new Set(["romm:2", "romm:7"]);
+let backupsPerSave = 5;
+let saveConversion = "ask";
 /** Preview: which copy of a game's save the player switched to. */
 const usedSave: Record<string, string> = {};
 let announcedSaves = false;
@@ -239,6 +273,7 @@ const installedApps = new Map<string, Installed>([
 const queue = createQueue(emit, (id) => {
   const g = games.find((x) => x.id === id);
   if (g) g.downloaded = true;
+  else if (id.startsWith("save:")) return;
   else installedApps.set(id.slice(4), { id: id.slice(4), version: "v1.2.2", file: "", path: "" });
 });
 // As if Romora was closed half way through a download, plus one that finished earlier.
@@ -252,6 +287,16 @@ queue.seed({
   steps: ["download", "verify", "extract", "install"], step: "install", received: 61_000_000, total: 61_000_000,
   speed: 0, eta: null, error: null, added: now - 7_400, finished: now - 7_200,
 });
+
+// Saves go through Downloads too: one sent, one brought here, one that failed to send.
+const saveJob = (g: Game, file: string, step: "upload" | "download", size: number, ago: number, error: string | null = null): DownloadJob => ({
+  id: `save:${g.id}/${file}`, title: g.name, subtitle: file, kind: "save", status: error ? "failed" : "done",
+  steps: [step], step, received: error ? 0 : size, total: size, speed: 0, eta: null, error,
+  added: now - ago - 5, finished: error ? null : now - ago,
+});
+queue.seed(saveJob(games[1], "Pokémon Emerald.sav", "upload", 32_768, 7_000));
+queue.seed(saveJob(games[4], "Chrono Trigger.srm", "download", 8_192, 9_000));
+queue.seed(saveJob(games[2], "Mario Kart 64.eep", "upload", 2_048, 600, "RomM did not answer in time. Your save is safe on this device."));
 
 const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const storeList: StoreItem[] = [
@@ -581,6 +626,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return null as T;
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
+      if (games[i]?.save_only)
+        return { summary: "The third generation remake of the first Pokémon games, for the Game Boy Advance.", rating: 8.8, genres: ["RPG"], release_year: 2004, last_played: null, minutes_played: 1980, latest_save: new Date(Date.now() - 60 * 86_400_000).toISOString(), latest_save_name: "Pokemon FireRed.sav" } as T;
       const played = [520, 754, 95, 0, 1312, 48, 610, 2210, 12, 35, 380, 64][i];
       const day = 86_400_000;
       return {
@@ -623,6 +670,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         list.push(copy);
         list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
       }
+      const only = games.find((g) => g.save_only)!;
+      list.push({ game_id: only.id, game: only.name, platform: only.platform_name, file_name: "Pokemon FireRed.sav", emulator: "mgba", size: 131_072, updated_at: new Date(Date.now() - 60 * 86_400_000).toISOString(), in_use: true, choices: 1 });
       return list as T;
     }
     case "use_save": {
@@ -633,7 +682,20 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "sync_settings":
-      return { conflict_policy: conflictPolicy, backups_per_file: 5 } as T;
+      return { conflict_policy: conflictPolicy, backups_per_file: backupsPerSave, save_conversion: saveConversion } as T;
+    case "set_backups_per_save":
+      backupsPerSave = args.count;
+      return undefined as T;
+    case "set_save_conversion":
+      saveConversion = args.choice;
+      return undefined as T;
+    case "save_conversion": {
+      // Preview: GBA saves are mGBA's; playing with another emulator picked asks to convert.
+      const g = games.find((x) => x.id === args.id);
+      const pick = storeItems.find((i) => i.id === (args.option ?? choices.get(args.id)));
+      if (!g || g.platform !== "gba" || !pick || pick.kind !== "emulator" || /mgba/i.test(pick.name)) return null as T;
+      return { from_file: `${g.name}.sav`, to_file: `${g.name}.SaveRAM`, converts: true, emulator: pick.name } as T;
+    }
     case "set_conflict_policy":
       conflictPolicy = args.policy;
       return undefined as T;
@@ -646,11 +708,25 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
     case "addons_list":
     case "addons_refresh":
-    case "addons_check_updates":
       return addonViews() as T;
     case "addon_set_enabled":
       addons.find((a) => a.id === args.id)!.enabled = args.on;
       return addonViews() as T;
+    case "addon_check": {
+      await sleep(700);
+      const a = addons.find((x) => x.id === args.id)!;
+      const url = a.fields.find((f) => f.kind === "url")?.value ?? "";
+      return (url.startsWith("http") ? { ok: true, message: `Connected to ${url.replace(/^https?:\/\//, "")} · RomM 4.4, signed in` } : { ok: false, message: "Type the server address first" }) as T;
+    }
+    case "addon_order":
+      return orderFor(args.kind) as T;
+    case "addon_order_move": {
+      const list = orderFor(args.kind);
+      const i = list.indexOf(String(args.id));
+      const to = args.up ? i - 1 : i + 1;
+      if (i >= 0 && to >= 0 && to < list.length) [list[i], list[to]] = [list[to], list[i]];
+      return [...list] as T;
+    }
     case "addon_move": {
       const i = addons.findIndex((a) => a.id === args.id);
       const to = args.up ? i - 1 : i + 1;
@@ -661,10 +737,16 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "addon_install": {
       const from = String(args.from ?? "").trim();
       if (!/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
-      const id = from.split("/").filter(Boolean).pop()!.replace(/\.json$|addon$/i, "").toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
+      const parts = from.split("/").filter(Boolean);
+      const id = (from.endsWith("/addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.json$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
+      const known: Record<string, string> = { steamgriddb: "SteamGridDB", "google-drive": "Google Drive" };
       if (cmd === "addon_preview")
         return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
-      addons.push(sampleAddon(id, id, "An Addon from " + from, ["catalog"], false));
+      const about: Record<string, string> = { steamgriddb: "Community covers, heroes and logos.", "google-drive": "Games and saves in your Google Drive." };
+      const a = sampleAddon(id, known[id] ?? id, about[id] ?? "An Addon from " + from, ["catalog"], false, 0, id === "steamgriddb" ? ["artwork"] : id === "google-drive" ? ["roms", "saves"] : ["ports"]);
+      if (id === "steamgriddb") a.fields = [{ id: "api_key", label: "API key", kind: "secret", value: "", set: false, required: true }];
+      if (id === "google-drive") [a.sign_in, a.kinds_on] = [{ provider: "Google", account: null }, ["roms"]];
+      addons.push(a);
       return addonViews().find((a) => a.id === id) as T;
     }
     case "addon_removal_impact":
@@ -674,18 +756,48 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (i >= 0) addons.splice(i, 1);
       return addonViews() as T;
     }
-    case "addon_update":
-    case "addon_rollback": {
+    case "addon_set_kind": {
       const a = addons.find((x) => x.id === args.id)!;
-      [a.version, a.rollback] = cmd === "addon_update" ? [a.update ?? a.version, a.version] : [a.rollback ?? a.version, a.version];
-      a.update = null;
-      return addonViews().find((x) => x.id === args.id) as T;
+      a.kinds_on = a.kinds_on.filter((k) => k !== args.kind);
+      if (args.on) {
+        // Saves sync to one place.
+        if (args.kind === "saves") for (const o of addons) o.kinds_on = o.kinds_on.filter((k) => k !== "saves");
+        a.kinds_on.push(args.kind);
+      }
+      return addonViews() as T;
     }
-    case "addon_directory":
+    case "addon_set_field": {
+      const f = addons.find((x) => x.id === args.id)!.fields.find((x) => x.id === args.field)!;
+      if (f.kind === "secret") [f.value, f.set] = ["", args.value !== ""];
+      else f.value = args.value;
+      return addonView(args.id) as T;
+    }
+    case "addon_sign_in":
+    case "addon_sign_out": {
+      const a = addons.find((x) => x.id === args.id)!;
+      if (a.sign_in) a.sign_in.account = cmd === "addon_sign_in" ? "pau@example.com" : null;
+      return addonView(args.id) as T;
+    }
+    case "addon_add_builtin": {
+      const n = addons.filter((a) => a.id.startsWith(args.kind)).length + 1;
+      const id = `${args.kind}-${n}`;
+      const a = args.kind === "romm"
+        ? { ...sampleAddon(id, "RomM", "Your RomM server: games, BIOS, saves and covers.", [], false, 0, ["roms", "bios", "saves", "artwork"] as Kind[]), fields: [{ id: "url", label: "Server address", kind: "url" as const, value: "", required: true }, { id: "username", label: "Username", kind: "text" as const, value: "", required: true }, { id: "password", label: "Password", kind: "secret" as const, value: "", set: false, required: true }] }
+        : { ...sampleAddon(id, "Folder", "Games, BIOS and saves in a folder on this device, with covers found next to them.", [], false, 0, ["roms", "bios", "saves", "artwork"] as Kind[]), fields: [{ id: "path", label: "Folder", kind: "folder" as const, value: String(args.path ?? "~/Games 2"), required: true }] };
+      a.kinds_on = a.kinds_on.filter((k) => k !== "saves");
+      a.report.refreshed_at = null;
+      addons.splice(addons.findIndex((x) => x.provides.includes("ports") || x.provides.includes("emulators")), 0, a);
+      return addonView(id) as T;
+    }
+    case "addon_directory": {
+      const raw = (id: string) => `https://raw.githubusercontent.com/ensapra/romora/main/addons/${id}/addon.json`;
       return [
-        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", from: "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json", capabilities: ["catalog", "releases"] },
-        { id: "example-homebrew", name: "Homebrew picks", description: "A sample third-party Addon.", from: "someone/romora-homebrew", capabilities: ["catalog"] },
+        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], provides: ["ports", "emulators"], lists: true, problem: null },
+        { id: "steamgriddb", name: "SteamGridDB", description: "Community covers, heroes and logos. Needs a free API key.", version: "1.0.0", from: raw("steamgriddb"), capabilities: ["catalog"], provides: ["artwork"], lists: true, problem: null },
+        { id: "google-drive", name: "Google Drive", description: "Games and saves in your Google Drive. Sign in with Google.", version: "1.0.0", from: raw("google-drive"), capabilities: ["catalog"], provides: ["roms", "saves"], lists: true, problem: null },
+        { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], provides: ["ports"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
       ] as T;
+    }
     case "set_source_choice":
       return undefined as T;
     case "prereleases":
@@ -731,11 +843,18 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "sync_game_saves":
     case "sync_all_saves": {
       await sleep(900);
+      // Saves that were not here come down through Downloads, like the real sync.
+      const pulled = cmd === "sync_all_saves" ? [...savesNotHere] : savesNotHere.has(String(args.id)) ? [String(args.id)] : [];
+      for (const id of pulled) {
+        const g = games.find((x) => x.id === id)!;
+        const file = `${g.name}.${g.platform === "gba" ? "sav" : "srm"}`;
+        queue.add({ id: `save:${id}/${file}`, title: g.name, subtitle: file, kind: "save", steps: ["download"], total: 32_768 }, 40_000);
+      }
       if (cmd === "sync_all_saves") savesNotHere.clear();
       else savesNotHere.delete(String(args.id));
       const report = {
         uploaded: [],
-        downloaded: [],
+        downloaded: pulled,
         conflicts: conflictPolicy === "ask" ? [mockConflict] : [],
         errors: [],
       };
@@ -925,11 +1044,12 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "play_options":
       return playOptions(args.platform, args.title) as T;
     case "save_compat": {
-      // Preview: every game has a battery save; the first emulator reads it, ports don't.
+      // Preview: every game has a battery save; the first emulator reads it, the others can
+      // convert it, ports don't.
       const ids: string[] = args.options ?? [];
       const kind = (id: string) => storeItems.find((i) => i.id === id)?.kind;
       const firstEmu = ids.find((id) => kind(id) === "emulator");
-      const options = Object.fromEntries(ids.map((id) => [id, id === firstEmu ? "works" : kind(id) === "port" ? "new" : "unknown"]));
+      const options = Object.fromEntries(ids.map((id) => [id, id === firstEmu ? "works" : kind(id) === "port" ? "new" : "converts"]));
       return { file: "Game.sav", options } as T;
     }
     case "github_account":

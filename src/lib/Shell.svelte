@@ -18,6 +18,7 @@
   import { platform } from "./platform.svelte";
   import "./settingsSync.svelte";
   import BiosHelp from "./BiosHelp.svelte";
+  import SaveConvertDialog from "./SaveConvertDialog.svelte";
   import {
     activeCount,
     askDownload,
@@ -33,7 +34,6 @@
   } from "./state.svelte";
   import PlayTab from "./tabs/PlayTab.svelte";
   import LibraryTab from "./tabs/LibraryTab.svelte";
-  import SavesTab from "./tabs/SavesTab.svelte";
   import StoreTab from "./tabs/StoreTab.svelte";
   import DownloadsTab from "./tabs/DownloadsTab.svelte";
   import { appSheet, catalog, catalogItem, closeApp, setCatalog } from "./catalog.svelte";
@@ -44,7 +44,6 @@
   const tabs = [
     { id: "play", label: "Home" },
     { id: "library", label: "Library" },
-    { id: "saves", label: "Saves" },
     { id: "store", label: "Store" },
     { id: "downloads", label: "Downloads" },
   ] as const;
@@ -149,9 +148,14 @@
   }
 
   $effect(() => {
-    // Only when a game asks for its saves: reading the tab inside go() must not pull the player
-    // back to Saves every time they move on.
-    if (lib.savesGameToSync) untrack(() => go("saves"));
+    // A game asks for its saves (e.g. Android returned to Romora mid game): its info holds them.
+    const id = lib.savesGameToSync;
+    if (!id) return;
+    untrack(() => {
+      lib.savesGameToSync = null;
+      const g = lib.games.find((x) => x.id === id);
+      if (g) void openInfo(g, null).then(() => tick()).then(() => document.querySelector(".game-saves")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    });
   });
 
   onMount(() => {
@@ -266,8 +270,6 @@
       <PlayTab {query} focusId={tab === "play" ? info?.id : undefined} onInfo={openInfo} onBrowse={() => go("library")} />
     {:else if tab === "library"}
       <LibraryTab {query} {source} {storeNames} items={storeItems} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
-    {:else if tab === "saves"}
-      <SavesTab {query} {source} targetGameId={lib.savesGameToSync} />
     {:else if tab === "store"}
       <StoreTab {query} items={storeItems} />
     {:else}
@@ -300,7 +302,10 @@
   {/if}
 {/if}
 
-{#if lib.biosHelp}
+{#if lib.saveConvert}
+  {@const ask = lib.saveConvert}
+  <SaveConvertDialog game={ask.game} plan={ask.plan} onAnswer={ask.answer} />
+{:else if lib.biosHelp}
   {@const help = lib.biosHelp}
   <BiosHelp
     game={help.game}
@@ -600,12 +605,11 @@
     .tab .label {
       display: block;
     }
-    /* Home in the thumb's middle: Store, Saves, Home, Library, Downloads. */
+    /* Home in the thumb's middle: Store, Library, Home, Downloads. */
     .tab[data-tab="store"] { order: 1; }
-    .tab[data-tab="saves"] { order: 2; }
+    .tab[data-tab="library"] { order: 2; }
     .tab[data-tab="play"] { order: 3; }
-    .tab[data-tab="library"] { order: 4; }
-    .tab[data-tab="downloads"] { order: 5; }
+    .tab[data-tab="downloads"] { order: 4; }
     .tab .count {
       position: absolute;
       top: 2px;

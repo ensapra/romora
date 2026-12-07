@@ -32,7 +32,7 @@
     {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if installed}{" · Installed"}{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
   {/snippet}
   {#snippet note()}
-    {#if compatNote(compat)}<span class="save-compat" class:ok={compat === "works"} title={saveFile ?? undefined}>{compatNote(compat)}</span>{/if}
+    {#if compatNote(compat)}<span class="save-compat" class:ok={compat === "works" || compat === "converts"} title={saveFile ?? undefined}>{compatNote(compat)}</span>{/if}
     {#if saveWarning(o)}<span class="save-warning" title={saveWarningDetail(o)}>{saveWarning(o)}</span>{/if}
   {/snippet}
   {@render children?.()}

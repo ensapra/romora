@@ -11,7 +11,7 @@
   import { prefs } from "../prefs.svelte";
   import { focusFirst, onAction } from "../gamepad.svelte";
   import { edgeFade } from "../edgeFade";
-  import { byLastPlayed, byLetter, byState, consoleFolders, matching, readyFirst, type Section } from "../libraryGroups";
+  import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type Section } from "../libraryGroups";
   import { onMount, tick } from "svelte";
   import { catalogItem, openApp } from "../catalog.svelte";
 
@@ -48,6 +48,7 @@
   });
 
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
+  const savesOnly = $derived(lib.games.filter((g) => g.save_only).length);
   const found = $derived(matching(lib.games, query));
   /** The console folder that's open. Leaving the tab closes it, so the Library opens on its consoles. */
   const view = $state({ console: null as string | null });
@@ -72,8 +73,6 @@
         return undefined;
     }
   });
-  const jumpLabels: Record<string, string> = { letter: "Letters", console: "Consoles" };
-  const jumpLabel = $derived(jumpLabels[prefs.libraryGroup]);
 
   function openFolder(id: string) {
     view.console = id;
@@ -97,7 +96,9 @@
   function folderLine(f: (typeof byConsole.folders)[number]) {
     const ready = f.games.filter((g) => gameState(g) === "ready").length;
     const apps = f.ports.length + f.emulators.length;
-    return [plural(f.games.length, "game"), ready ? `${ready} ready` : "", apps ? plural(apps, "app") : ""].filter(Boolean).join(" · ");
+    const saves = f.games.filter((g) => g.save_only).length;
+    const roms = f.games.length - saves;
+    return [roms || !saves ? plural(roms, "game") : "", ready ? `${ready} ready` : "", apps ? plural(apps, "app") : "", saves ? plural(saves, "save") : ""].filter(Boolean).join(" · ");
   }
   /** The catalog entry of an installed app. One the catalog no longer lists (an install from
    * before Addons, under its old id) still gets a tile, borrowing the picture and kind of the
@@ -113,6 +114,11 @@
       homepage: null, systems: twin?.systems ?? [], games: twin?.games ?? [], art: twin?.art, banner: twin?.banner, pictures: twin?.pictures,
     };
   };
+  /** Installed apps matching the search, like the games around them. */
+  const appsFound = (apps: Installed[]) => appsMatching(apps, query, (a) => itemFor(a).name);
+  /** The Type grouping: ROMs, emulators, ports, then saves of games not in the library. */
+  const typed = $derived(byType(found, gameState));
+  const typedApps = $derived(appsFound(lib.apps).map((a) => ({ app: a, item: itemFor(a), sub: a.version })));
   const inUse = (f: (typeof byConsole.folders)[number]) => f.games.some((g) => g.downloaded) || f.ports.length > 0;
 </script>
 
@@ -127,18 +133,28 @@
   {/if}
 {/snippet}
 
-{#snippet installedList(apps: Installed[], title: string)}
-  <section class="apps focus-hide">
-    <div class="apps-head">
-      <h3 class="section-title">{title} <span class="count">{apps.length}</span></h3>
-      <button class="btn ghost small" onclick={onStore}>Store</button>
-    </div>
-    {#if apps.length === 0}
-      <div class="apps-card"><p class="muted">None yet. Install them from the Store, or Romora will when a game needs one.</p></div>
-    {:else}
-      {@render appTiles(apps.map((a) => ({ app: a, item: itemFor(a), sub: a.version })))}
+{#snippet installedList(apps: Installed[], other = false)}
+  <!-- Emulators and ports are always their own sections, in every grouping. -->
+  {@const all = apps.map((a) => ({ app: a, item: itemFor(a), sub: a.version }))}
+  {@const kinds = [
+    { id: "emulators", title: other ? "Other emulators" : "Emulators", list: all.filter((x) => x.item.kind === "emulator") },
+    { id: "ports", title: other ? "Other ports" : "Ports", list: all.filter((x) => x.item.kind !== "emulator") },
+  ]}
+  {#each kinds as k (k.id)}
+    {#if k.list.length || !other}
+      <section class="apps focus-hide" aria-label={k.title}>
+        <div class="apps-head">
+          <h3 class="section-title">{k.title} <span class="count">{k.list.length}</span></h3>
+          <button class="btn ghost small" onclick={onStore}>Store</button>
+        </div>
+        {#if k.list.length === 0}
+          <div class="apps-card"><p class="muted">{query.trim() ? `None match “${query}”.` : "None yet. Install them from the Store, or Romora will when a game needs one."}</p></div>
+        {:else}
+          {@render appTiles(k.list)}
+        {/if}
+      </section>
     {/if}
-  </section>
+  {/each}
 {/snippet}
 
 {#if lib.error}
@@ -149,7 +165,7 @@
 {:else if lib.loading && lib.games.length === 0}
   <GridSkeleton />
 {:else if lib.games.length === 0}
-  {@render installedList(lib.apps, "Installed ports and emulators")}
+  {@render installedList(lib.apps)}
   <div class="empty">
     <p class="muted">No games found{source === "romm" ? " on your RomM server" : " in your folder"}.</p>
   </div>
@@ -191,17 +207,43 @@
       </FolderTile>
     {/each}
   </div>
-  {#if byConsole.others.length}{@render installedList(byConsole.others, "Other ports and emulators")}{/if}
+  {#if byConsole.others.length}{@render installedList(byConsole.others, true)}{/if}
+{:else if prefs.libraryGroup === "type"}
+  <!-- ROMs, then emulators, then ports, then saves; a kind with nothing in it is left out. -->
+  {#if typed.roms.length}
+    <div class="home-collection library-collection" use:edgeFade>
+      <GameGrid games={lib.games} {query} groups={[{ id: "roms", title: "ROMs", list: typed.roms }]} {onInfo} {focusId} />
+    </div>
+  {/if}
+  {@const emulators = typedApps.filter((x) => x.item.kind === "emulator")}
+  {@const ports = typedApps.filter((x) => x.item.kind !== "emulator")}
+  {#if emulators.length}
+    <section class="apps focus-hide" aria-label="Emulators">
+      <div class="apps-head"><h3 class="section-title">Emulators <span class="count">{emulators.length}</span></h3></div>
+      {@render appTiles(emulators)}
+    </section>
+  {/if}
+  {#if ports.length}
+    <section class="apps focus-hide" aria-label="Ports">
+      <div class="apps-head"><h3 class="section-title">Ports <span class="count">{ports.length}</span></h3></div>
+      {@render appTiles(ports)}
+    </section>
+  {/if}
+  {#if typed.saves.length}
+    <div class="home-collection library-collection saves-only" use:edgeFade>
+      <GameGrid games={lib.games} {query} groups={[{ id: "saves", title: "Saves", list: typed.saves }]} {onInfo} {focusId} />
+    </div>
+  {/if}
 {:else}
   <div class="home-collection library-collection" use:edgeFade>
-    <GameGrid games={lib.games} {query} groups={sections} jump={jumpLabel} {onInfo} {focusId} />
+    <GameGrid games={lib.games} {query} groups={sections} {onInfo} {focusId} />
   </div>
-  {@render installedList(lib.apps, "Installed ports and emulators")}
+  {@render installedList(appsFound(lib.apps))}
 {/if}
 
 {#if lib.games.length && !lib.error}
   <footer class="muted focus-hide">
-    {lib.games.length} games{source === "romm" ? ` · ${onDevice} on this device` : ""}
+    {lib.games.length - savesOnly} games{source === "romm" ? ` · ${onDevice} on this device` : ""}{savesOnly ? ` · ${plural(savesOnly, "save")} of games not in your library` : ""}
   </footer>
 {/if}
 

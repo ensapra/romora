@@ -38,7 +38,7 @@ export async function storeEmulator(page: Page, console: string, emulator: strin
   return info;
 }
 
-export type Group = "console" | "none" | "state" | "letter" | "played";
+export type Group = "console" | "type" | "state" | "letter" | "played";
 
 export const test = base.extend<{ library: Page; noErrors: void; group: Group | undefined }>({
   /** How the Library groups games; unset keeps the default (console folders). */

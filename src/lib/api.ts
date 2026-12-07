@@ -31,6 +31,9 @@ export type Game = {
   deletable: boolean;
   /** Unix seconds of the last play, here or on any device RomM knows about. */
   last_played: number | null;
+  /** Only a save is known for this game: its ROM is not in the library. It shows in the library
+   * marked as a save, with its saves and backups in its info. */
+  save_only?: boolean;
 };
 
 export type Details = {
@@ -61,7 +64,11 @@ export type SaveEntry = {
 export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
 /** How games open on a computer. */
 export type WindowMode = "fullscreen" | "borderless" | "windowed";
-export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number };
+export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number; save_conversion: SaveChoice };
+/** What to do when a save has to be converted for another emulator. */
+export type SaveChoice = "ask" | "new_save" | "replace" | "keep";
+/** The save Romora would convert before Play. */
+export type SaveConversionPlan = { from_file: string; to_file: string; converts: boolean; emulator: string };
 
 export type SaveConflict = {
   game_id: string;
@@ -162,6 +169,12 @@ export type AddonReport = {
   offline: boolean;
   error: string | null;
 };
+/** What an Addon can give Romora. Each one it offers can be switched on and off. */
+export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "saves" | "artwork";
+/** A setting an Addon asks for. Secrets are kept in the system keychain and never sent back. */
+export type AddonField = { id: string; label: string; kind: "text" | "url" | "secret" | "folder"; value: string; set?: boolean; required?: boolean };
+/** An Addon's own sign-in (OAuth), run by Romora in the browser. */
+export type AddonSignIn = { provider: string; account: string | null };
 export type AddonView = {
   id: string;
   name: string;
@@ -179,11 +192,14 @@ export type AddonView = {
   report: AddonReport;
   /** Why it can't load, if it can't. */
   problem: string | null;
-  /** A newer version found by the last check. */
-  update: string | null;
+  /** Why its last automatic update failed; the version in use stays. */
+  update_error: string | null;
   refresh_hours: number | null;
-  /** The version before its last update, to go back to. */
-  rollback: string | null;
+  /** What it can give, and which of those are on. */
+  provides: AddonKind[];
+  kinds_on: AddonKind[];
+  fields: AddonField[];
+  sign_in: AddonSignIn | null;
 };
 export type AddonPreview = {
   id: string;
@@ -197,7 +213,7 @@ export type AddonPreview = {
   /** Replaces an installed Addon of that version. */
   replaces: string | null;
 };
-export type AddonListing = { id: string; name: string; description: string; from: string; capabilities: AddonCapability[] };
+export type AddonListing = { id: string; name: string; description: string; version: string; from: string; capabilities: AddonCapability[]; provides: AddonKind[]; lists: boolean; problem: string | null };
 
 /** One release of a port or emulator, for its versions list. Several can be installed side by side. */
 export type AppVersion = {
@@ -257,7 +273,7 @@ export type Download = {
 };
 
 /** Whether a game's current save works with a way to play. */
-export type SaveCompat = "works" | "new" | "unknown";
+export type SaveCompat = "works" | "converts" | "new" | "unknown";
 export type SaveCompatReport = {
   /** The game's current save file, if it has one. */
   file: string | null;
@@ -373,14 +389,16 @@ export type ArtSize = "small" | "large";
 export type ArtworkSettings = { order: ArtworkSource[]; online: boolean };
 export type ArtworkOption = { source: ArtworkSource | "custom"; label: string; path: string | null; selected: boolean };
 export type FolderScan = { platforms: number; games: number };
-export type Step = "download" | "verify" | "extract" | "install";
+/** `upload` is a save going to RomM; a save coming from RomM uses `download`. */
+export type Step = "download" | "verify" | "extract" | "install" | "upload";
 export type JobStatus = "queued" | "running" | "paused" | "failed" | "done";
 /** One item in the download queue (a game, recomp or emulator). */
 export type DownloadJob = {
   id: string;
   title: string;
   subtitle: string;
-  kind: "game" | "emulator" | "recomp";
+  /** `save`: a game's save going to or coming from RomM. Its id is `save:<game id>/<file name>`. */
+  kind: "game" | "emulator" | "recomp" | "save";
   status: JobStatus;
   steps: Step[];
   step: Step;
@@ -468,6 +486,9 @@ export const api = {
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
+  setBackupsPerSave: (count: number) => call<void>("set_backups_per_save", { count }),
+  setSaveConversion: (choice: SaveChoice) => call<void>("set_save_conversion", { choice }),
+  saveConversion: (id: string, option: string | null = null) => call<SaveConversionPlan | null>("save_conversion", { id, option }),
   folderArtwork: () => call<boolean>("folder_artwork"),
   setFolderArtwork: (on: boolean) => call<void>("set_folder_artwork", { on }),
   windowMode: () => call<WindowMode>("window_mode"),
@@ -480,6 +501,11 @@ export const api = {
   addons: () => call<AddonView[]>("addons_list"),
   setAddonEnabled: (id: string, on: boolean) => call<AddonView[]>("addon_set_enabled", { id, on }),
   moveAddon: (id: string, up: boolean) => call<AddonView[]>("addon_move", { id, up }),
+  /** The order Addons are asked for one kind (first wins), only the ones switched on. */
+  /** Connects with an Addon's settings (e.g. a RomM server address and account) and says if it worked. */
+  checkAddon: (id: string) => call<{ ok: boolean; message: string }>("addon_check", { id }),
+  addonOrder: (kind: AddonKind) => call<string[]>("addon_order", { kind }),
+  moveAddonIn: (kind: AddonKind, id: string, up: boolean) => call<string[]>("addon_order_move", { kind, id, up }),
   refreshAddons: () => call<AddonView[]>("addons_refresh"),
   /** `from`: a repository (`owner/repo` or its URL), an addon.json URL, or a file or folder on this device. */
   previewAddon: (from: string) => call<AddonPreview>("addon_preview", { from }),
@@ -487,10 +513,14 @@ export const api = {
   /** Installed ports and emulators only this Addon lists: they stay, but can't be updated. */
   addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
-  checkAddonUpdates: () => call<AddonView[]>("addons_check_updates"),
-  updateAddon: (id: string) => call<AddonView>("addon_update", { id }),
-  rollbackAddon: (id: string) => call<AddonView>("addon_rollback", { id }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
+  /** Turns one thing an Addon gives on or off. Saves go to one place: turning them on here turns them off elsewhere. */
+  setAddonKind: (id: string, kind: AddonKind, on: boolean) => call<AddonView[]>("addon_set_kind", { id, kind, on }),
+  setAddonField: (id: string, field: string, value: string) => call<AddonView>("addon_set_field", { id, field, value }),
+  addonSignIn: (id: string) => call<AddonView>("addon_sign_in", { id }),
+  addonSignOut: (id: string) => call<AddonView>("addon_sign_out", { id }),
+  /** Adds a RomM server or a folder: built-in Addons you can have several of. */
+  addBuiltinAddon: (kind: "romm" | "folder", path?: string) => call<AddonView>("addon_add_builtin", { kind, path }),
   /** Which Addon a project installs from, when several list it. */
   setSourceChoice: (id: string, addon: string) => call<void>("set_source_choice", { id, addon }),
   appVersions: (id: string) => call<AppVersion[]>("app_versions", { id }),
@@ -536,7 +566,8 @@ export const api = {
   mergeFavouriteChoices: (choices: Record<string, Choice>) =>
     call<Record<string, Choice>>("merge_favourite_choices", { choices }),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
-  playGame: (id: string, option: string | null = null, pad: string | null = null) => call<void>("play_game", { id, option, pad }),
+  playGame: (id: string, option: string | null = null, pad: string | null = null, saveChoice: SaveChoice | null = null) =>
+    call<void>("play_game", { id, option, pad, saveChoice }),
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
   prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),

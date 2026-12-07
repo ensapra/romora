@@ -169,7 +169,7 @@
           <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
           </button>
-        {:else if !game.downloaded && !downloading}
+        {:else if !game.downloaded && !downloading && !game.save_only}
           <button class="btn primary play-icon" data-primary onclick={onDownload} aria-label="Download" title="Download the game and what it needs to play">
             <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
           </button>
@@ -238,7 +238,7 @@
             {/if}
             {#if saveIssue}
               <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long">save</span></button>
-              <button class="btn ghost long" onclick={() => (lib.savesGameToSync = game.id)}>Open saves</button>
+              <button class="btn ghost long" onclick={() => document.querySelector(".game-saves")?.scrollIntoView({ block: "start", behavior: "smooth" })}>See saves</button>
             {/if}
           {/if}
         </div>
@@ -250,9 +250,17 @@
 
   <div class="options-layout">
     <div class="options-primary">
+  {#if game.save_only}
+    <!-- Only the save is known: RomM (or the saves folder) has it, the library has no ROM for it. -->
+    <p class="save-only-note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
+      <span><strong>Only your save is here.</strong> <span class="muted">This game isn't in your library, so it can't be played or downloaded. Add it to your library to play it again; this save will be waiting.</span></span>
+    </p>
+  {:else}
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
+  {/if}
   <GameSaves {game} />
 
   {#if game.downloaded && !downloading && setupAvailable}
@@ -290,7 +298,7 @@
           {:else}
             <div><dt>Latest save</dt><dd>{when(details.latest_save)}</dd></div>
           {/if}
-          <div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>
+          {#if !game.save_only}<div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{size(game.size)}</dd></div>{/if}
         </dl>
       {/if}
       <!-- Where the game's files are, in the file manager. -->
@@ -318,6 +326,25 @@
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
+  .save-only-note {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: color-mix(in srgb, #4d8dff 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, #4d8dff 35%, transparent);
+  }
+  .save-only-note svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: #4d8dff;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+  }
   .modal-scrim {
     z-index: 10;
   }

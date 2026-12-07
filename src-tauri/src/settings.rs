@@ -101,6 +101,13 @@ impl Default for ArtworkSettings {
 pub struct Settings {
     #[serde(default)]
     pub conflict_policy: ConflictPolicy,
+    /// Backups kept on this device per save file (each emulator's file has its own); older
+    /// ones are deleted from this device. RomM keeps its copies.
+    #[serde(default = "default_backups_per_save")]
+    pub backups_per_save: usize,
+    /// What to do when the game's save has to be converted for the emulator starting.
+    #[serde(default)]
+    pub save_conversion: crate::save_formats::SaveChoice,
     #[serde(default)]
     pub preferred_kind: PreferredKind,
     /// Catalog ids the player always wants first when they apply, in order.
@@ -124,7 +131,19 @@ pub struct Settings {
     pub prereleases: bool,
 }
 
+pub fn default_backups_per_save() -> usize {
+    5
+}
+
+/// The backup counts offered in Settings.
+pub const BACKUP_CHOICES: [usize; 5] = [1, 3, 5, 10, 20];
+
 impl Settings {
+    /// Backups kept per save file (5 when never set).
+    pub fn backups_kept(&self) -> usize {
+        if self.backups_per_save == 0 { default_backups_per_save() } else { self.backups_per_save }
+    }
+
     pub fn artwork(&self) -> ArtworkSettings {
         ArtworkSettings {
             order: if valid_artwork_order(&self.artwork_order) { self.artwork_order.clone() } else { default_artwork_order() },

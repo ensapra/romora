@@ -34,7 +34,8 @@ test("Settings changes the grouping to alphabetical, split by letter", async ({ 
   await page.getByRole("button", { name: "Done" }).click();
 
   await tab(page, "Library").click();
-  await expect(page.getByRole("navigation", { name: "Letters" })).toBeVisible();
+  // No jump strip: the sections just scroll.
+  await expect(page.getByRole("navigation", { name: "Letters" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "B", exact: true })).toContainText("Banjo-Kazooie");
   await expect(page.locator("main .folder")).toHaveCount(0);
 });

@@ -195,35 +195,6 @@ test("a favourite ranks first and clicking a way to play picks it", async ({ lib
   await expect(rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test.describe("alphabetical", () => {
-  test.use({ group: "letter" });
-  test("letter chips glide the Library to each letter and follow the scroll", async ({ library: page }) => {
-    await tab(page, "Library").click();
-    const bar = page.getByRole("navigation", { name: "Letters" });
-    const chip = (name: string) => bar.getByRole("button", { name: new RegExp(`^${name}`) });
-    const section = (name: string) => page.getByRole("region", { name, exact: true });
-
-    await chip("S").click();
-    await expect(chip("S")).toHaveClass(/\bon\b/);
-    // The section lands just below the sticky bar, not under it.
-    await expect
-      .poll(async () => {
-        const s = await section("S").boundingBox();
-        const b = await bar.boundingBox();
-        return s && b ? Math.round(s.y - (b.y + b.height)) : null;
-      })
-      .toBeGreaterThanOrEqual(0);
-    await expect(bar).toBeInViewport();
-
-    await chip("C").click();
-    await expect(chip("C")).toHaveClass(/\bon\b/);
-    await expect(section("C")).toBeInViewport();
-
-    await page.getByRole("button", { name: "Back to top" }).click();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  });
-});
-
 test("the controller brings a tile in a Store row past the faded edge into view", async ({ library: page }) => {
   // The Popular row is long enough to scroll; it starts hidden, so turn it on first.
   await page.evaluate(() => {

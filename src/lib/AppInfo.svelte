@@ -129,14 +129,17 @@
   const when = (secs: number | null) =>
     secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
   const mb = (n: number | null) => (n ? `${Math.max(1, Math.round(n / 1024 / 1024))} MB` : "");
-  /** Every place it is listed: its repository, each source's page and its website, once each. */
+  /** Its code repository, shown on its own row. */
+  const repoLink = $derived.by(() => {
+    const repo = item.source?.repo;
+    return repo ? { label: repo, url: `https://${item.source?.gitlab ? "gitlab.com" : (item.source?.forge ?? "github.com")}/${repo}` } : null;
+  });
+  /** Every other place it is listed: each source's page and its website, once each. */
   const links = $derived.by(() => {
     const out: { label: string; url: string }[] = [];
-    const repo = item.source?.repo;
-    if (repo) out.push({ label: repo, url: `https://${item.source?.gitlab ? "gitlab.com" : (item.source?.forge ?? "github.com")}/${repo}` });
     for (const s of item.sources ?? []) if (s.page) out.push({ label: s.addon_name, url: s.page });
     if (item.homepage) out.push({ label: item.homepage.replace(/^https?:\/\//, "").replace(/\/$/, ""), url: item.homepage });
-    return out.filter((l, i) => out.findIndex((o) => o.url === l.url) === i);
+    return out.filter((l, i) => l.url !== repoLink?.url && out.findIndex((o) => o.url === l.url) === i);
   });
   const installTitle = $derived(withGame && !withGame.downloaded ? `Get ${withGame.name} and ${item.name}` : `Install ${item.name}`);
 </script>
@@ -257,6 +260,12 @@
           {/if}
           {#if item.sources?.length}<div><span class="muted">Listed by</span><span>{item.sources.map((x) => x.addon_name).join(", ")}</span></div>{/if}
           {#if item.rating?.score}<div><span class="muted">Players' rating</span><span>★ {item.rating.score.toFixed(1)}{item.rating.count ? ` (${item.rating.count})` : ""}</span></div>{/if}
+          {#if repoLink}
+            <div class="links">
+              <span class="muted">Repository</span>
+              <span class="link-list"><button class="linkish" onclick={() => openUrl(repoLink!.url)}>{repoLink.label}</button></span>
+            </div>
+          {/if}
           {#if links.length}
             <div class="links">
               <span class="muted">{links.length === 1 ? "Link" : "Links"}</span>

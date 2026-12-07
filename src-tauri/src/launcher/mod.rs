@@ -229,10 +229,31 @@ pub fn running_game(launcher: State<'_, Launcher>) -> Option<String> {
     launcher.running().as_ref().map(|r| r.game_id.clone())
 }
 
+/// Before Play: the save Romora would have to convert for the game's way to play, so the
+/// player can choose what happens to it. None when nothing needs converting (a rename is not
+/// asked about). Syncs the game's saves first so the answer is about the latest save.
+#[tauri::command]
+pub async fn save_conversion(app: AppHandle, id: String, option: Option<String>) -> Result<Option<crate::save_formats::Plan>, String> {
+    let game = app.state::<Library>().game_file(&id).await?;
+    let m = choose(&app, &game, option).await?;
+    if m.kind != Kind::Emulator {
+        return Ok(None);
+    }
+    let _ = saves::sync_game(&app, &id).await;
+    let plan = crate::save_formats::plan(&catalog::all(), &m, &game.platform, &game.save_dir, &game.path);
+    Ok(plan.filter(|p| p.converts))
+}
+
 /// Plays a game with the chosen (or best) recomp or emulator. Returns at once; progress
 /// arrives as `game-status` events.
 #[tauri::command]
-pub async fn play_game(app: AppHandle, id: String, option: Option<String>, pad: Option<String>) -> Result<(), String> {
+pub async fn play_game(
+    app: AppHandle,
+    id: String,
+    option: Option<String>,
+    pad: Option<String>,
+    save_choice: Option<crate::save_formats::SaveChoice>,
+) -> Result<(), String> {
     {
         let launcher = app.state::<Launcher>();
         let mut running = launcher.running();
@@ -243,7 +264,7 @@ pub async fn play_game(app: AppHandle, id: String, option: Option<String>, pad: 
         *running = Some(Running { game_id: id.clone(), started: Instant::now(), session_started: false, finishing: false, left_app: false });
     }
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = play::run(&app, &id, option, pad).await {
+        if let Err(e) = play::run(&app, &id, option, pad, save_choice).await {
             app.state::<Launcher>().running().take();
             emit_failure(&app, &id, e);
         }

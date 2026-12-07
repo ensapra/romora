@@ -156,12 +156,17 @@
 
   function primary() {
     // With options open, a card only picks which game the panel shows.
-    if (hideActions || stage?.problem) onOpen(cover);
+    if (hideActions || stage?.problem || game.save_only) onOpen(cover);
     else if (lib.pullingSave[game.id] !== undefined) return; // its save is coming, then it starts
     else if (downloading) onToggle();
     else if (!game.downloaded) onDownload();
     else onOpen(cover);
   }
+
+  const cardLabel = $derived(
+    game.save_only ? `${game.name}: only its save is here. See the save`
+    : stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`,
+  );
 
   function sizeLabel(bytes: number) {
     if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -176,8 +181,8 @@
     data-card
     onclick={primary}
     oncontextmenu={(e) => (e.preventDefault(), onInfo(cover))}
-    title={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
-    aria-label={stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`}
+    title={cardLabel}
+    aria-label={cardLabel}
   >
     {#snippet picture(cls = "")}
       {#if cover}
@@ -217,7 +222,12 @@
       <span class="cover" class:only-red={setupMissing && !!lib.saveIssues[game.id]} class:no-green={setupMissing && !lib.saveIssues[game.id]} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>
     {/if}
 
-    {#if downloading || hideActions}
+    {#if game.save_only}
+      <!-- No ROM in the library: the card is the save, marked in the save step's blue. -->
+      <span class="save-only" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>Save only
+      </span>
+    {:else if downloading || hideActions}
       <!-- The fill above shows the progress; with options open, the panel shows it instead. -->
     {:else if !game.downloaded}
       <span class="overlay hover">
@@ -361,6 +371,31 @@
     justify-content: center;
     gap: 8px;
     background: rgba(14, 16, 21, 0.45);
+  }
+  .save-only {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px 4px 7px;
+    border-radius: 999px;
+    background: #4d8dff;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  }
+  .save-only svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
   }
   .overlay.hover {
     opacity: 0;

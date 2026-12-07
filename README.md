@@ -121,7 +121,7 @@ Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md)
 
 ```
 .github/workflows/  CI, releases, Addon live checks and VirusTotal lookups
-addons/             Built-in Addons (one folder each), the Addon directory and schema
+addons/             Addons (one folder each; all listed in Settings › Addons) and their schema
 docs/               Addon guide, release steps (RELEASING.md), design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)

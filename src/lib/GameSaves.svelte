@@ -2,8 +2,9 @@
   // A game's saves on RomM and its backups, in the game's info. The copy in use is outlined
   // like the way to play in Ways to play; picking another copy makes it the one in use.
   import { onMount } from "svelte";
-  import { api, onSavesSynced, type Game, type SaveBackup, type SaveEntry } from "./api";
+  import { api, onSavesSynced, type Game, type SaveBackup, type SaveConflict, type SaveEntry } from "./api";
   import { saveSize, savedWhen } from "./saves";
+  import { lib } from "./state.svelte";
 
   let { game }: { game: Game } = $props();
 
@@ -11,11 +12,38 @@
   let backups = $state<SaveBackup[]>([]);
   let busy = $state<string | null>(null);
   let notice = $state("");
+  /** Backups kept per save file (Settings › Saves); each format counts on its own. */
+  let limit = $state(5);
 
   async function load() {
-    const [s, b] = await Promise.all([api.listSaves(), api.listSaveBackups()]);
+    const [s, b, cfg] = await Promise.all([api.listSaves(), api.listSaveBackups(), api.syncSettings().catch(() => null)]);
     saves = s.filter((x) => x.game_id === game.id);
     backups = b.filter((x) => x.game_id === game.id);
+    if (cfg) limit = cfg.backups_per_file;
+  }
+
+  /** One list of backups per save file, so each emulator's format keeps its own. */
+  const backupLists = $derived.by(() => {
+    const by = new Map<string, SaveBackup[]>();
+    for (const b of [...backups].sort((x, y) => y.created - x.created)) by.set(b.file_name, [...(by.get(b.file_name) ?? []), b]);
+    return [...by].map(([file, list]) => ({ file, ext: file.includes(".") ? file.slice(file.lastIndexOf(".") + 1) : "", list }));
+  });
+  const conflicts = $derived(lib.saveConflicts.filter((c) => c.game_id === game.id));
+
+  async function settle(c: SaveConflict, keep: "device" | "romm") {
+    busy = c.file_name;
+    notice = "";
+    try {
+      await api.resolveSaveConflict(c.game_id, c.file_name, keep);
+      lib.saveConflicts = lib.saveConflicts.filter((x) => x !== c);
+      if (!lib.saveConflicts.some((x) => x.game_id === c.game_id)) delete lib.saveIssues[c.game_id];
+      notice = keep === "device" ? "Kept this device's save" : "Kept RomM's save";
+      await load();
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = null;
+    }
   }
 
   $effect(() => {
@@ -54,9 +82,22 @@
   }
 </script>
 
-{#if saves.length || backups.length}
+{#if saves.length || backups.length || conflicts.length}
   <section class="game-saves" aria-label="Saves">
     <h3 class="section-title">Saves</h3>
+    {#each conflicts as c (c.file_name)}
+      <!-- Both copies changed and the player chose to decide: the older one goes to the backups. -->
+      <div class="conflict" role="group" aria-label="{c.file_name} changed on this device and on RomM">
+        <span class="what">
+          <strong>{c.file_name}</strong>
+          <span class="muted">Changed on this device and on RomM. The one you don't keep goes to the backups.</span>
+        </span>
+        <span class="keep">
+          <button class="btn" disabled={busy !== null} onclick={() => settle(c, "device")}>This device's <span class="muted">· {savedWhen(c.device_modified)}</span></button>
+          <button class="btn" disabled={busy !== null} onclick={() => settle(c, "romm")}>RomM's <span class="muted">· {savedWhen(c.romm_modified)}</span></button>
+        </span>
+      </div>
+    {/each}
     {#if saves.length}
       <ul class="choices">
         {#each saves as s (s.file_name)}
@@ -81,10 +122,10 @@
         {/each}
       </ul>
     {/if}
-    {#if backups.length}
-      <h4 class="sub">Backups</h4>
+    {#each backupLists as g (g.file)}
+      <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title="Older ones are deleted from this device, never from RomM">{g.list.length} of {limit}</span></h4>
       <ul class="choices">
-        {#each backups as b (b.id)}
+        {#each g.list as b (b.id)}
           <li>
             <span class="what">
               <strong>{b.file_name}</strong>
@@ -94,7 +135,7 @@
           </li>
         {/each}
       </ul>
-    {/if}
+    {/each}
     {#if notice}<p class="muted small">{notice}</p>{/if}
   </section>
 {/if}
@@ -133,6 +174,25 @@
   }
   .what .muted {
     font-size: 0.85rem;
+  }
+  .sub .count {
+    font-weight: 500;
+    margin-left: 4px;
+  }
+  .conflict {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, #4d8dff 45%, transparent);
+    background: color-mix(in srgb, #4d8dff 10%, var(--surface));
+  }
+  .conflict .keep {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .in-use {
     color: var(--accent);

@@ -10,11 +10,14 @@ import {
   onSavesSynced,
   type DownloadJob,
   type SyncReport,
+  type SaveConflict,
   type Game,
   type GameSetup,
   type GameStatus,
   type Installed,
   type MissingBios,
+  type SaveChoice,
+  type SaveConversionPlan,
 } from "./api";
 import { family } from "./gamepad.svelte";
 import { platform } from "./platform.svelte";
@@ -41,6 +44,8 @@ export const lib = $state({
   /** Games whose saves are not in sync (a conflict, an error, or a sync Romora could not run),
    * by game id, with what went wrong. Their covers lose the blue channel until it is fixed. */
   saveIssues: {} as Record<string, string>,
+  /** Saves changed on this device and on RomM with "You choose" on: the game's info asks which to keep. */
+  saveConflicts: [] as SaveConflict[],
   /** Games that just finished installing, for a moment: their cards pop into "ready". */
   justReady: {} as Record<string, boolean>,
   /** Play on a game whose latest save is not here: blue fills while it comes down, then it starts. */
@@ -51,6 +56,8 @@ export const lib = $state({
   playing: null as GameStatus | null,
   /** BIOS files a game needs before it can be played, shown in a dialog. */
   biosHelp: null as { gameId: string; game: string; missing: MissingBios } | null,
+  /** Asked before Play: the game's save has to be converted for the emulator starting. */
+  saveConvert: null as { game: string; plan: SaveConversionPlan; answer: (choice: SaveChoice | null, remember: boolean) => void } | null,
   /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
   installs: {} as Record<string, Install>,
   /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
@@ -330,16 +337,36 @@ function pullSaveThenPlay(id: string): Promise<void> {
   });
 }
 
+/** When the game's save must be converted for the emulator starting and Settings says to
+ * ask: asks. Returns the choice, null to use the setting, or undefined when cancelled. */
+async function askSaveConversion(g: Game): Promise<SaveChoice | null | undefined> {
+  const [plan, settings] = await Promise.all([api.saveConversion(g.id).catch(() => null), api.syncSettings().catch(() => null)]);
+  if (!plan || (settings && settings.save_conversion !== "ask")) return null;
+  return new Promise((resolve) => {
+    lib.saveConvert = {
+      game: g.name,
+      plan,
+      answer: (choice, remember) => {
+        lib.saveConvert = null;
+        if (choice && remember) api.setSaveConversion(choice).catch(() => {});
+        resolve(choice ?? undefined);
+      },
+    };
+  });
+}
+
 export async function playGame(g: Game) {
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";
     return;
   }
   if (lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined) await pullSaveThenPlay(g.id);
+  const saveChoice = await askSaveConversion(g);
+  if (saveChoice === undefined) return; // cancelled
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
   patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
-    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox");
+    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", saveChoice);
   } catch (e) {
     lib.playing = null;
     lib.notice = `Could not play ${g.name}: ${e}`;
@@ -418,6 +445,12 @@ let listening = false;
  * so a clean report clears its issue. */
 export function absorbSaveReport(r: SyncReport, gameId?: string) {
   for (const c of r.conflicts) lib.saveIssues[c.game_id] = "Save conflict";
+  if (r.conflicts.length) {
+    // Newly asked conflicts replace older ones for the same file.
+    const key = (c: SaveConflict) => c.game_id + "/" + c.file_name;
+    const fresh = new Set(r.conflicts.map(key));
+    lib.saveConflicts = [...lib.saveConflicts.filter((c) => !fresh.has(key(c))), ...r.conflicts];
+  }
   for (const p of r.not_downloaded ?? []) lib.saveIssues[p.game_id] = "Latest save not downloaded";
   if (!gameId || r.conflicts.some((c) => c.game_id === gameId) || r.not_downloaded?.some((p) => p.game_id === gameId)) return;
   if (r.errors.length) lib.saveIssues[gameId] = r.errors[0];

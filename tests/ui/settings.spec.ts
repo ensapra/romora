@@ -32,7 +32,7 @@ test("Home customization choices persist", async ({ library: page }) => {
   const shape = page.getByRole("radiogroup", { name: "Artwork shape" });
   await shape.getByRole("radio", { name: "Square" }).click();
   const title = page.getByRole("radiogroup", { name: "Title" });
-  await title.getByRole("radio", { name: "On Hover" }).click();
+  await title.getByRole("radio", { name: "On hover" }).click();
   const consoleSetting = page.getByRole("radiogroup", { name: "Console" });
   await consoleSetting.getByRole("radio", { name: "No" }).click();
   const tag = page.getByRole("radiogroup", { name: "Port / Emulator" });
@@ -41,13 +41,13 @@ test("Home customization choices persist", async ({ library: page }) => {
   await page.reload();
   await openSettings(page, "Appearance");
   await expect(shape.getByRole("radio", { name: "Square" })).toHaveAttribute("aria-checked", "true");
-  await expect(title.getByRole("radio", { name: "On Hover" })).toHaveAttribute("aria-checked", "true");
+  await expect(title.getByRole("radio", { name: "On hover" })).toHaveAttribute("aria-checked", "true");
   await expect(consoleSetting.getByRole("radio", { name: "No" })).toHaveAttribute("aria-checked", "true");
   await expect(tag.getByRole("radio", { name: "Always" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("button icons setting", async ({ library: page }) => {
-  await openSettings(page, "Controller");
+  await openSettings(page, "Appearance");
   const layouts = page.getByRole("radiogroup", { name: "Button icons" });
   await expect(layouts.getByRole("radio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
   await layouts.getByRole("radio", { name: "PlayStation" }).click();
@@ -96,24 +96,13 @@ test("About shows the version and Updates can't check in the preview", async ({ 
   await expect(page.getByRole("button", { name: "Check for updates" })).toBeDisabled();
 });
 
-test("removing the last source returns to the welcome screen", async ({ library: page }) => {
+// Sources become Addons with the new backend; this comes back as "removing the last games
+// Addon returns to the welcome screen" once RomM and folders are real Addons.
+test.fixme("removing the last source returns to the welcome screen", async () => {});
+
+test("the cover cache can be cleared from the Library settings", async ({ library: page }) => {
   await openSettings(page, "Library");
-  await expect(page.getByText("romm.example.com").first()).toBeVisible();
-  await page.getByRole("list", { name: "Library sources" }).getByRole("button", { name: /^Remove / }).first().click();
-  await expect(page.getByRole("heading", { name: "Add your game sources" })).toBeVisible();
-});
-
-test("artwork sources can be reordered @phone", async ({ library: page }) => {
-  await openSettings(page, "Artwork");
-  const order = page.getByRole("list", { name: "Artwork preference order" });
-  await expect(order.getByRole("listitem").first()).toContainText("Beside the game file");
-  await page.getByRole("button", { name: "Move RomM up" }).click();
-  await expect(order.getByRole("listitem").first()).toContainText("RomM");
-});
-
-test("artwork cache can be cleared from the Artwork settings", async ({ library: page }) => {
-  await openSettings(page, "Artwork");
-  await page.getByRole("button", { name: "Clear artwork cache" }).click();
+  await page.getByRole("button", { name: "Clear cover cache" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cleared 4.2 MB" })).toBeVisible();
 });
 
@@ -134,29 +123,50 @@ test("on a phone, Settings opens on the section list and each section has a way 
   await expect(page.locator(".settings")).toHaveCount(0);
 });
 
-test("Settings lists Addons, adds one after a check and explains removing one @phone", async ({ library: page }) => {
+test("Addons: one list for sources, covers, ports and emulators, each with its own settings @phone", async ({ library: page }) => {
   await openSettings(page, "Addons");
-  for (const name of ["Quiver", "RecompLauncher"]) {
+  for (const name of ["RomM · Home server", "Folder · Games", "libretro thumbnails", "Quiver", "RecompLauncher"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
-  // A source that couldn't be reached keeps its last list and says so.
-  await expect(page.getByText(/Last refresh failed: recomplauncher.com could not be reached/)).toBeVisible();
-  // Turning one off.
-  const use = page.getByRole("switch", { name: "Use RecompLauncher" });
-  await use.click();
-  await expect(use).toHaveAttribute("aria-checked", "false");
-  // Updating and going back.
-  await page.getByRole("button", { name: "Update to 1.1.0" }).click();
-  await expect(page.getByRole("button", { name: "Back to 1.0.0" })).toBeVisible();
-  // Adding one: checked first, then added.
+  await expect(page.getByText("Couldn't refresh")).toBeVisible();
+  // Opening one shows only what it gives, each on its own switch; saves go to one place.
+  await page.getByRole("button", { name: "Open Folder · Games" }).click();
+  await expect(page.getByRole("switch", { name: "Ports" })).toHaveCount(0);
+  const saves = page.getByRole("switch", { name: /^Saves/ });
+  await expect(saves).toHaveAttribute("aria-checked", "false");
+  await saves.click();
+  await expect(saves).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  await page.getByRole("button", { name: "Open RomM · Home server" }).click();
+  await expect(page.getByRole("switch", { name: /^Saves/ })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  // Addons are always up to date: no versions to pick or go back to.
+  await page.getByRole("button", { name: "Open Quiver" }).click();
+  await expect(page.getByRole("button", { name: /Update to|Back to/ })).toHaveCount(0);
+  // Removing: the first tap arms it, the second removes.
+  await page.getByRole("button", { name: "Remove Quiver" }).click();
+  await page.getByRole("button", { name: "Remove?" }).click();
+  await expect(page.getByRole("switch", { name: "Use Quiver" })).toHaveCount(0);
+  // The repository's Addons show without asking; one with a sign-in opens on it.
+  const more = page.locator("section", { has: page.getByRole("heading", { name: "More Addons" }) });
+  await expect(more.getByText("Needs Romora 0.3.0 or newer")).toBeVisible();
+  await more.locator("li", { hasText: "Google Drive" }).getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Signed in as pau@example.com")).toBeVisible();
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  // The green + adds a RomM server, a folder or an Addon by address.
+  await page.locator(".title-add").click();
+  await page.getByRole("button", { name: "RomM server" }).click();
+  await expect(page.getByLabel("Server address")).toHaveValue("");
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  await page.locator(".title-add").click();
+  await page.getByRole("button", { name: "By address" }).click();
   await page.getByLabel("Addon address").fill("someone/romora-homebrew");
   await page.getByRole("button", { name: "Check", exact: true }).click();
-  await expect(page.getByText(/Reads: example.org/)).toBeVisible();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("romora-homebrew", { exact: true })).toBeVisible();
-  // Removing one says what is lost.
-  await page.locator(".addon", { hasText: "Quiver" }).first().getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText(/DuckStation only come from Quiver/)).toBeVisible();
+  const preview = page.locator(".addon", { hasText: "Reads example.org" });
+  await preview.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open romora-homebrew" })).toBeVisible();
 });
 
 test("Store settings offer pre-releases as an opt-in @phone", async ({ library: page }) => {

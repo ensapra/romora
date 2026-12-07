@@ -19,8 +19,9 @@ projects; three only fill in setup for projects the others list, and are hidden 
 | [libretro firmware](../addons/libretro-firmware) | libretro-database `dat/System.dat` (known BIOS dumps: name, size, MD5) | profiles |
 | [Emulator setup](../addons/emulator-setup) | its own `entries.json`: emulator settings, BIOS, saves and port save folders no source has | profiles |
 
-Players manage them in **Settings › Addons**: turn them on and off, order them, refresh,
-update, roll back, remove, browse the [directory](../addons/directory.json) and add one by address.
+Players manage them in **Settings › Addons**: turn them on and off, order them, refresh, roll
+back an update, remove, add one by address (the green **+**) and add any other Addon in this
+repository from **More Addons**.
 
 ## Layout
 
@@ -149,7 +150,7 @@ stops the others.
 
 ## Installing, updating and removing
 
-Settings › Addons › Add an Addon takes:
+The green **+** next to the Addons heading takes:
 
 - an `addon.json` address (`https://.../addon.json`),
 - a GitHub repository or a folder in it (`owner/repo`, `owner/repo/path`, or its github.com address),
@@ -158,18 +159,23 @@ Settings › Addons › Add an Addon takes:
 Romora shows the name, version, capabilities and the hosts it will read before adding it. Every
 file is checked against `files`.
 
-Updates come from the manifest's `update` address and are offered only for a higher version
-whose `requires.romora` matches. The previous version is kept: a failed update rolls back by
-itself, and **Back to <version>** returns to it by hand.
+Addons update themselves. On launch and every 6 hours Romora reads each Addon's `update`
+address and installs a higher version whose `requires.romora` matches, with the same file
+checks as any install. Built-in Addons ship inside the app, so this is how a fix to one reaches
+players without an app release. A new version that can't read its source leaves the old one in
+place, and the failure shows on the Addon. There are no versions to pick: every Addon is
+always the newest one that works.
 
-Removing an Addon keeps installed games, ports, emulators and saves. Romora says first which
-projects only that Addon lists (they leave the Store and stop getting updates).
+**Remove** asks by itself: the first tap turns it red, the second removes. Installed games,
+ports, emulators and saves stay; what only that Addon listed leaves the Store and stops getting
+updates.
 
-## Publishing in the directory
+## Publishing
 
-[`addons/directory.json`](../addons/directory.json) is the list Settings › Addons browses.
-Open a pull request adding `{ id, name, description, from, capabilities }`, where `from` is
-your `addon.json` address.
+**More Addons** lists every folder in [`addons/`](../addons) on `main`, read live from GitHub:
+each `addon.json` is fetched and checked, and one this Romora can't use is shown with the reason.
+To publish yours, open a pull request adding its folder; once merged it shows up for everyone,
+with no app release. An Addon hosted anywhere else can still be added by address.
 
 ## Testing
 

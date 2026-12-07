@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ConsoleBar from "./ConsoleBar.svelte";
   import type { Section } from "./libraryGroups";
   import { api, type Game } from "./api";
   import GameCard from "./GameCard.svelte";
@@ -11,7 +10,6 @@
     games,
     query,
     groups,
-    jump,
     onInfo,
     home = false,
     focusId,
@@ -20,8 +18,6 @@
     query: string;
     /** Titled sections, already filtered and ordered; without them, one grid of `games`. */
     groups?: Section[];
-    /** With groups: a sticky bar of chips that jump to each, under this label (e.g. "Consoles"). */
-    jump?: string;
     onInfo: (g: Game, cover: string | null) => void;
     home?: boolean;
     focusId?: string;
@@ -83,11 +79,6 @@
 {/snippet}
 
 {#if groups}
-  {#if jump && groups.length > 1}
-    <div class="focus-hide bar-wrap">
-      <ConsoleBar label={jump} consoles={groups.map((g) => ({ slug: g.id, name: g.title, count: g.list.length }))} {sectionId} />
-    </div>
-  {/if}
   {#each groups as s (s.id)}
     <section class="group" id={sectionId(s.id)} aria-label={s.title}>
       <h3 class="section section-title focus-hide">{s.title} <span class="count">{s.list.length}</span></h3>
@@ -107,7 +98,6 @@
     align-items: end;
   }
   .home-card { min-width: 0; }
-  .bar-wrap { display: contents; }
   /* Options open: every grid joins one column, so the gaps between them match the gaps inside. */
   :global(.home-focused) .group + .group { margin-top: 14px; }
   /* The rail's column is a card plus the selected card's extra width. Other cards sit on its right

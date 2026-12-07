@@ -73,6 +73,12 @@ type Prefs = {
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
   autoInstall: boolean;
+  /** Ports and emulators update themselves when a new release is out. */
+  autoUpdateApps: boolean;
+  /** How many downloads run at the same time. */
+  maxDownloads: number;
+  /** Download speed cap in MB/s; 0 is no limit. */
+  maxSpeed: number;
 };
 
 const KEY = "romora-prefs";
@@ -95,6 +101,9 @@ const defaults: Prefs = {
   raSignedOutNote: true,
   autoCheck: true,
   autoInstall: false,
+  autoUpdateApps: true,
+  maxDownloads: 2,
+  maxSpeed: 0,
 };
 
 function load(): Prefs {
@@ -112,10 +121,14 @@ function load(): Prefs {
     if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
     if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
     p.storeSections = cleanStoreSections(p.storeSections);
+    // "None" was replaced by "Type": a player who had it keeps a flat-ish view, sorted by kind.
+    if ((p.libraryGroup as string) === "none") p.libraryGroup = "type";
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
-    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "raSignedOutNote"] as const)
+    if (![1, 2, 3, 4].includes(p.maxDownloads)) p.maxDownloads = defaults.maxDownloads;
+    if (![0, 1, 5, 10, 25].includes(p.maxSpeed)) p.maxSpeed = defaults.maxSpeed;
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "autoUpdateApps", "raSignedOutNote"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {
