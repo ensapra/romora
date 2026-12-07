@@ -166,6 +166,66 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+/* A list to pick one from (Ways to play, a game's saves): each row is a card, the one in use
+   is outlined, small icon buttons sit at its end. */
+.choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.choices > li {
+  --thumb-w: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  /* The way Play uses is outlined; the others are one click away. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color 0.15s;
+}
+.choices > li.selected {
+  outline-color: var(--accent);
+}
+.choices .pick {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.choices button.pick:focus-visible {
+  outline: none;
+}
+.choices > li:has(button.pick:focus-visible) {
+  outline-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.choices .star {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+.choices .star:hover {
+  background: var(--surface);
+}
+.choices .star.on {
+  color: #f5c542;
+}
+
 /* Whether the game's current save works with a way to play: one short line. */
 .save-compat {
   display: block;

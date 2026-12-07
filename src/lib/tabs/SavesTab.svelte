@@ -9,6 +9,7 @@
     type SaveEntry,
     type SyncReport,
   } from "../api";
+  import { saveSize, savedWhen } from "../saves";
   import { lib } from "../state.svelte";
 
   let { query, source, targetGameId = null }: { query: string; source: "romm" | "local"; targetGameId?: string | null } = $props();
@@ -128,17 +129,8 @@
   const shownBackups = $derived(backups.filter((b) => b.game.toLowerCase().includes(q)));
   const games = $derived(new Set(saves.map((s) => s.game_id)).size);
 
-  function when(iso: string | number) {
-    const d = typeof iso === "number" ? new Date(iso * 1000) : new Date(iso);
-    const mins = Math.floor((Date.now() - d.getTime()) / 60_000);
-    if (mins < 60) return `${Math.max(1, mins)} min ago`;
-    if (mins < 60 * 24) return `${Math.floor(mins / 60)} h ago`;
-    const days = Math.floor(mins / 1440);
-    if (days < 30) return days === 1 ? "1 day ago" : `${days} days ago`;
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  }
-
-  const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const when = savedWhen;
+  const kb = saveSize;
 </script>
 
 <div class="summary">
