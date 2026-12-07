@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Toggle from "./ui/Toggle.svelte";
   // Settings › Report a bug: a short form, a preview of exactly what goes to GitHub, then
   // either an issue filed with the player's GitHub account or GitHub's new-issue page in
   // the browser with the report on the clipboard and in a file.
@@ -78,22 +79,22 @@
 
 {#if sent}
   <section>
-    <h3>Thanks</h3>
+    <h3 class="section-title">Thanks</h3>
     <p class="muted small">Your report is on GitHub as issue #{sent.number}. Replies show up there.</p>
-    <div class="actions">
+    <div class="action-row end">
       <button class="btn ghost" onclick={reset}>Report something else</button>
       <button class="btn primary" onclick={() => sent && openUrl(sent.url)}>View on GitHub</button>
     </div>
   </section>
 {:else if fallback && preview}
   <section>
-    <h3>Finish on GitHub</h3>
+    <h3 class="section-title">Finish on GitHub</h3>
     <p class="muted small">
       GitHub's new issue page opened in your browser with the report filled in, apart from the log.
       {copied ? "The full report is on your clipboard: paste it over the text there." : ""}
       It is also saved as <span class="file">{fallback.file}</span>, which you can drag into the issue.
     </p>
-    <div class="actions">
+    <div class="action-row end">
       <button class="btn ghost" onclick={reset}>Done</button>
       {#if platform.info.os !== "android"}<button class="btn" onclick={() => api.openBugReportFolder()}>Show file</button>{/if}
       <button class="btn" onclick={() => preview && copy(preview.body)}>{copied ? "Copied" : "Copy report"}</button>
@@ -102,7 +103,7 @@
   </section>
 {:else if preview}
   <section>
-    <h3>Check what will be sent</h3>
+    <h3 class="section-title">Check what will be sent</h3>
     <p class="muted small">
       This is exactly what goes to GitHub, where issues are public. Passwords, tokens, server addresses, user names
       and home folders were removed{preview.log_lines ? `; ${preview.log_lines} lines of log are included` : ""}.
@@ -118,7 +119,7 @@
         under Settings › GitHub lets Romora file it for you.
       </p>
     {/if}
-    <div class="actions">
+    <div class="action-row end">
       <button class="btn ghost" onclick={() => (preview = null)} disabled={busy}>Edit</button>
       {#if preview.login}
         <button class="btn" onclick={openInBrowser} disabled={busy}>Use browser</button>
@@ -130,16 +131,15 @@
   </section>
 {:else}
   <section>
-    <h3>Report a bug</h3>
+    <h3 class="section-title">Report a bug</h3>
     <p class="muted small">Tell us what went wrong. You'll see everything before it's sent.</p>
     <input class="field" placeholder="Short title, e.g. Saves don't sync after playing" maxlength="200" bind:value={title} aria-label="Title" />
     <textarea class="field" rows="5" placeholder="What happened, and what did you expect?" bind:value={description} aria-label="What happened"></textarea>
     <textarea class="field" rows="3" placeholder="Steps to make it happen again (optional)" bind:value={steps} aria-label="Steps to reproduce"></textarea>
-    <button class="toggle" role="switch" aria-checked={includeLogs} onclick={() => (includeLogs = !includeLogs)}>
+    <Toggle checked={includeLogs} onclick={() => (includeLogs = !includeLogs)}>
       <span>Include Romora's log<span class="muted sub">Recent activity and errors, with private details removed</span></span>
-      <span class="knob" class:on={includeLogs}></span>
-    </button>
-    <div class="actions">
+    </Toggle>
+    <div class="action-row end">
       <button class="btn primary" onclick={makePreview} disabled={busy || !title.trim() || !description.trim()}>
         {busy ? "Preparing…" : "Preview report"}
       </button>
@@ -153,19 +153,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  h3 {
-    margin: 0 0 6px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-  }
-  textarea.field {
-    font: inherit;
-    color: inherit;
-    resize: vertical;
-    min-height: 3lh;
   }
   .small {
     font-size: 0.88rem;
@@ -205,49 +192,5 @@
   .file {
     color: var(--text);
     word-break: break-all;
-  }
-  .toggle {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    border: 0;
-    background: var(--surface);
-    border-radius: 10px;
-    padding: 12px 14px;
-    text-align: left;
-  }
-  .knob {
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: var(--surface-2);
-    position: relative;
-    transition: background 0.15s;
-    flex: none;
-  }
-  .knob::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.15s, background 0.15s;
-  }
-  .knob.on {
-    background: var(--accent);
-  }
-  .knob.on::after {
-    transform: translateX(16px);
-    background: var(--accent-ink);
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
   }
 </style>

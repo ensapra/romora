@@ -205,3 +205,24 @@ test("Store settings offer pre-releases as an opt-in @phone", async ({ library: 
   await pre.click();
   await expect(pre).toHaveAttribute("aria-checked", "true");
 });
+
+
+test("bug report respects the log switch when previewing and editing @phone", async ({ library: page }) => {
+  await openSettings(page, "Report a bug");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saves do not sync");
+  await page.getByRole("textbox", { name: "What happened", exact: true }).fill("The save stays on this device.");
+  const logs = page.getByRole("switch", { name: /Include Romora's log/ });
+  await expect(logs).toHaveAttribute("aria-checked", "true");
+  await logs.focus();
+  await page.keyboard.press("Space");
+  await expect(logs).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: "Preview report", exact: true }).click();
+  const report = page.getByLabel("Report text");
+  await expect(report).toContainText("The save stays on this device.");
+  await expect(report).not.toContainText("Log (last 3 lines)");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(logs).toHaveAttribute("aria-checked", "false");
+  await logs.click();
+  await page.getByRole("button", { name: "Preview report", exact: true }).click();
+  await expect(report).toContainText("Log (last 3 lines)");
+});

@@ -48,7 +48,7 @@
 </script>
 
 <div class="modal-scrim" onclick={() => onAnswer(null, false)} role="presentation"></div>
-<div class="panel modal" data-nav-scope role="dialog" aria-label="Convert your save for {plan.emulator}">
+<div class="panel modal dialog-content" data-nav-scope role="dialog" aria-label="Convert your save for {plan.emulator}">
   <p class="kicker">Your save</p>
   <h2>Use your {game} save with {plan.emulator}?</h2>
   <p class="muted lead">
@@ -79,7 +79,7 @@
     <span>Never ask again <span class="muted">(change it in Settings › Saves)</span></span>
   </label>
 
-  <div class="actions">
+  <div class="dialog-actions">
     <button class="btn primary" data-primary onclick={() => onAnswer(chosen, remember)}>Play</button>
     <button class="btn ghost" onclick={() => onAnswer(null, false)}>Cancel</button>
   </div>
@@ -88,29 +88,6 @@
 <HintBar hints={[{ action: "confirm", label: "Choose" }, { action: "back", label: "Cancel" }]} />
 
 <style>
-  .panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 26px;
-  }
-  .kicker {
-    margin: 0;
-    color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  h2 {
-    margin: -4px 0 0;
-    font-size: 1.3rem;
-    line-height: 1.25;
-  }
-  .lead {
-    margin: 0;
-    font-size: 0.9rem;
-  }
   code {
     font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
     font-size: 0.8rem;
@@ -140,13 +117,5 @@
     width: 18px;
     height: 18px;
     accent-color: var(--accent);
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .actions .ghost {
-    margin-left: auto;
   }
 </style>

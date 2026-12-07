@@ -162,6 +162,8 @@ npm run tauri android dev    # Android device or emulator
 npm run tauri build          # release build for the current OS
 ```
 
+For frontend changes, see the [shared UI guide](docs/ui.md) for theme tokens, controls and reuse examples.
+
 ## Disclaimer
 
 - **Built with AI.** Romora is developed largely with AI assistance: most of its code, tests and

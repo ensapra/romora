@@ -48,13 +48,13 @@
 {#if !account}
   <p class="muted small">Checking...</p>
 {:else if account.user && !editing}
-  <div class="card">
+  <div class="setting-row">
     <span>Account</span>
-    <span class="value"><strong>{account.user}</strong><button class="btn ghost small-btn" onclick={signOut}>Sign out</button></span>
+    <span class="value"><strong>{account.user}</strong><button class="btn ghost compact-btn" onclick={signOut}>Sign out</button></span>
   </div>
-  <div class="card" title={account.emulators ? "DuckStation, PCSX2 and PPSSPP are signed in before each game, so unlocks count" : "Sign in again with your password to have emulators signed in for you"}>
+  <div class="setting-row" title={account.emulators ? "DuckStation, PCSX2 and PPSSPP are signed in before each game, so unlocks count" : "Sign in again with your password to have emulators signed in for you"}>
     <span>Emulators</span>
-    <span class="value"><span class="muted">{account.emulators ? "Signed in for you" : "Not signed in"}</span><button class="btn ghost small-btn" onclick={edit}>{account.emulators ? "Change" : "Sign in"}</button></span>
+    <span class="value"><span class="muted">{account.emulators ? "Signed in for you" : "Not signed in"}</span><button class="btn ghost compact-btn" onclick={edit}>{account.emulators ? "Change" : "Sign in"}</button></span>
   </div>
 {:else}
   <p class="muted small">
@@ -62,11 +62,11 @@
     <button class="link" onclick={() => openUrl("https://retroachievements.org/settings")}>RetroAchievements settings</button>.
   </p>
   <form onsubmit={(e) => (e.preventDefault(), signIn())}>
-    <label class="card"><span>User name</span><input class="field" bind:value={user} autocomplete="username" /></label>
-    <label class="card"><span>Web API key</span><input class="field" type="password" bind:value={apiKey} autocomplete="off" /></label>
-    <label class="card" title="Only used once, to sign emulators in; not kept"><span>Password <span class="muted">optional</span></span><input class="field" type="password" bind:value={password} autocomplete="current-password" /></label>
+    <label class="setting-row"><span>User name</span><input class="field" bind:value={user} autocomplete="username" /></label>
+    <label class="setting-row"><span>Web API key</span><input class="field" type="password" bind:value={apiKey} autocomplete="off" /></label>
+    <label class="setting-row" title="Only used once, to sign emulators in; not kept"><span>Password <span class="muted">optional</span></span><input class="field" type="password" bind:value={password} autocomplete="current-password" /></label>
     <p class="muted small">The key and the emulator sign-in stay on this device and are never synced.</p>
-    <div class="actions">
+    <div class="action-row end">
       {#if editing}<button type="button" class="btn ghost" onclick={() => (editing = false)}>Cancel</button>{/if}
       <button class="btn primary" disabled={busy || !user.trim() || !apiKey.trim()}>{busy ? "Signing in…" : "Sign in"}</button>
     </div>
@@ -80,26 +80,8 @@
     flex-direction: column;
     gap: 6px;
   }
-  /* Same card row as every other setting: label left, value or field right. */
-  .card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--control-w, 300px);
-    align-items: center;
-    gap: 12px;
-    min-height: 48px;
-    padding: 5px 5px 5px 14px;
-    background: var(--surface);
-    border-radius: 10px;
-  }
-  .card + .card { margin-top: 0; }
   .value { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
   .value strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card .field { width: 100%; padding-block: 7px; background: var(--bg); }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
   .small {
     font-size: 0.85rem;
     margin: 0;

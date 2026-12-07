@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Toggle from "./ui/Toggle.svelte";
   import StorageUsage from "./StorageUsage.svelte";
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
@@ -407,7 +408,7 @@
     <div class="pane" in:fly={{ y: 8, duration: 180 }}>
     {#if page === "appearance"}
     <section class="appearance-controls">
-      <div class="appearance-row">
+      <div class="setting-row">
         <span>Theme</span>
         <div class="segmented two" role="radiogroup" aria-label="Theme">
           {#each themes as t (t.id)}
@@ -416,7 +417,7 @@
         </div>
       </div>
       <!-- Which controller's buttons the hints show; Auto follows the pad that's connected. -->
-      <div class="appearance-row">
+      <div class="setting-row">
         <span>Button icons</span>
         <div class="segmented four" role="radiogroup" aria-label="Button icons">
           {#each layouts as l (l.id)}
@@ -429,7 +430,7 @@
     </section>
     <section class="appearance-controls">
       <h3 class="section-title">Game grid</h3>
-      <div class="appearance-row">
+      <div class="setting-row">
         <span>Artwork shape</span>
         <div class="segmented two" role="radiogroup" aria-label="Artwork shape">
           {#each [{ id: "portrait", label: "Portrait" }, { id: "square", label: "Square" }] as shape}
@@ -437,7 +438,7 @@
           {/each}
         </div>
       </div>
-      <div class="appearance-row">
+      <div class="setting-row">
         <span title="If artwork doesn't fit the card">Artwork fit</span>
         <div class="segmented three" role="radiogroup" aria-label="If artwork doesn't fit">
           {#each [{ id: "crop", label: "Crop", hint: "Fill the card, trimming the edges" }, { id: "frame", label: "Keep layout", hint: "Same card shape, with bars around the art" }, { id: "adapt", label: "Adapt", hint: "The card follows the art's own shape" }] as fit}
@@ -445,7 +446,7 @@
           {/each}
         </div>
       </div>
-      <div class="appearance-row">
+      <div class="setting-row">
         <label for="games-per-row">Per row · {prefs.perRow}</label>
         <input id="games-per-row" class="slider" type="range" min="2" max="10" step="1" aria-label="Games per row" value={prefs.perRow} oninput={(e) => set("perRow", Number(e.currentTarget.value))} />
       </div>
@@ -456,7 +457,7 @@
     {#if platform.info.os !== "android" && platform.info.os !== "ios"}
     <section class="appearance-controls">
       <h3 class="section-title">Games</h3>
-      <div class="appearance-row">
+      <div class="setting-row">
         <span title="Applies to emulators and ports that can be told">Game window</span>
         <div class="segmented three" role="radiogroup" aria-label="Game window">
           {#each windowModes as w (w.id)}
@@ -472,14 +473,14 @@
     </section>
     {:else if page === "saves"}
     <section class="appearance-controls">
-      <label class="appearance-row">
+      <label class="setting-row">
         <span title="Each save file keeps its own; older ones are deleted from this device only">Backups per save</span>
         <input class="field num" type="number" min="1" max="50" step="1" value={backupsPerSave} aria-label="Backups per save"
           onchange={(e) => setBackups(Math.min(50, Math.max(1, Math.round(Number(e.currentTarget.value) || 5))))} />
       </label>
     </section>
     <section class="appearance-controls">
-      <div class="appearance-row wide-control">
+      <div class="setting-row wide-control">
         <span title="For a save from another emulator that the one starting can't read as it is">Convert saves</span>
         <div class="segmented" role="radiogroup" aria-label="When a save needs converting">
           {#each conversions as c (c.id)}
@@ -489,7 +490,7 @@
       </div>
     </section>
     <section class="appearance-controls">
-      <div class="appearance-row wide-control">
+      <div class="setting-row wide-control">
         <span title="When a save changed here and on RomM since the last sync; the other copy goes to a backup">Save conflicts</span>
         <div class="segmented" role="radiogroup" aria-label="When a save changed in both places">
           {#each policies as p (p.id)}
@@ -500,7 +501,7 @@
     </section>
     {:else if page === "library"}
     <section class="appearance-controls">
-      <div class="appearance-row wide-control">
+      <div class="setting-row wide-control">
         <span title={libraryGroups.find((g) => g.id === prefs.libraryGroup)?.hint}>Group games by</span>
         <div class="segmented five" role="radiogroup" aria-label="Group games by">
           {#each libraryGroups as g (g.id)}
@@ -518,7 +519,7 @@
       />
       <div class="row cache-row">
         <span>Cover cache<span class="muted sub">Covers you picked yourself stay</span></span>
-        <button class="btn small-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
+        <button class="btn compact-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
       </div>
       {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
     </section>
@@ -537,10 +538,9 @@
       <h3 class="section-title">Store sections</h3>
       {#each prefs.storeSections as section, index (section.id)}
         <div class="store-section">
-          <button class="toggle" role="switch" aria-checked={section.on} onclick={() => toggleStoreSection(index)}>
+          <Toggle checked={section.on} onclick={() => toggleStoreSection(index)}>
             <span>{storeSectionInfo[section.id].label}<span class="muted sub">{storeSectionInfo[section.id].hint}</span></span>
-            <span class="knob" class:on={section.on}></span>
-          </button>
+          </Toggle>
           <div class="reorder">
             <button class="btn ghost" onclick={() => moveStoreSection(index, -1)} disabled={index === 0} aria-label="Move {storeSectionInfo[section.id].label} up" title="Move up">↑</button>
             <button class="btn ghost" onclick={() => moveStoreSection(index, 1)} disabled={index === prefs.storeSections.length - 1} aria-label="Move {storeSectionInfo[section.id].label} down" title="Move down">↓</button>
@@ -550,10 +550,9 @@
     </section>
     <section>
       <h3 class="section-title">Updates</h3>
-      <button class="toggle" role="switch" aria-checked={prereleases} onclick={togglePrereleases}>
+      <Toggle checked={prereleases} onclick={togglePrereleases}>
         <span>Offer pre-releases as updates<span class="muted sub">For ports and emulators on stable releases. One you installed as a pre-release or nightly keeps to that channel either way</span></span>
-        <span class="knob" class:on={prereleases}></span>
-      </button>
+      </Toggle>
     </section>
     {:else if page === "addons"}
     <section>
@@ -563,7 +562,7 @@
       {#if adding}
         <div class="row compact-row">
           <input class="field" placeholder="owner/repo or addon.json link" aria-label="Addon address" bind:value={addonFrom} onkeydown={(e) => e.key === "Enter" && addonFrom.trim() && previewAddon()} />
-          <button class="btn small-btn" disabled={!addonFrom.trim() || !!addonBusy} onclick={() => previewAddon()}>Check</button>
+          <button class="btn compact-btn" disabled={!addonFrom.trim() || !!addonBusy} onclick={() => previewAddon()}>Check</button>
         </div>
       {/if}
       {#if addonPreview}
@@ -574,8 +573,8 @@
             <p class="error small">{addonPreview.compatible.Err}</p>
           {:else}
             <div class="actions">
-              <button class="btn primary small-btn" disabled={!!addonBusy} onclick={installAddon}>{addonPreview.replaces ? "Replace" : "Add"}</button>
-              <button class="btn ghost small-btn" onclick={() => (addonPreview = null)}>Cancel</button>
+              <button class="btn primary compact-btn" disabled={!!addonBusy} onclick={installAddon}>{addonPreview.replaces ? "Replace" : "Add"}</button>
+              <button class="btn ghost compact-btn" onclick={() => (addonPreview = null)}>Cancel</button>
             </div>
           {/if}
         </div>
@@ -597,9 +596,16 @@
               </button>
             {/if}
             {#if a.removable}<ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addonBusy} onConfirm={() => addonDo(a.id, () => api.removeAddon(a.id))} />{/if}
-            <button class="toggle compact" role="switch" aria-checked={a.enabled} aria-label="Use {a.name}" onclick={() => addonDo(a.id, async () => { const out = await api.setAddonEnabled(a.id, !a.enabled); if (a.id === "libretro-thumbnails") void artworkChanged(); return out; })}>
-              <span class="knob" class:on={a.enabled}></span>
-            </button>
+            <Toggle
+              checked={a.enabled}
+              class="compact"
+              aria-label="Use {a.name}"
+              onclick={() => addonDo(a.id, async () => {
+                const out = await api.setAddonEnabled(a.id, !a.enabled);
+                if (a.id === "libretro-thumbnails") void artworkChanged();
+                return out;
+              })}
+            />
             </span>
           </li>
         {/each}
@@ -614,7 +620,7 @@
         {#each directory.filter((d) => !addonList?.some((a) => a.id === d.id)) as d (d.id)}
           <li class="addon-line">
             <span class="addon-name" title={d.problem ?? d.description}>{d.name}{#if d.problem}<span class="error issue"> · Can't add</span>{/if}</span>
-            <span class="line-controls">{#if !d.problem}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}</span>
+            <span class="line-controls">{#if !d.problem}<button class="btn compact-btn" disabled={!!addonBusy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}</span>
           </li>
         {:else}
           <li><span class="muted small">You have every Addon.</span></li>
@@ -625,13 +631,13 @@
     {:else if page === "romm"}
     <!-- RomM has its own section for now; later it moves into an Addon SDK. -->
     <section class="appearance-controls">
-      <label class="appearance-row"><span>Server address</span>
+      <label class="setting-row"><span>Server address</span>
         <input class="field" type="url" placeholder="https://" aria-label="Server address" bind:value={rommUrl} />
       </label>
-      <label class="appearance-row"><span>Username</span>
+      <label class="setting-row"><span>Username</span>
         <input class="field" type="text" aria-label="Username" bind:value={rommUser} />
       </label>
-      <label class="appearance-row"><span>Password</span>
+      <label class="setting-row"><span>Password</span>
         <input class="field" type="password" placeholder={rommSignedIn ? "Saved · type to replace" : "Password"} aria-label="Password" bind:value={rommPassword} />
       </label>
       <!-- Signs in with what's typed above (or checks the saved sign-in) and says plainly whether it worked. -->
@@ -641,10 +647,9 @@
       </div>
     </section>
     <section>
-      <button class="toggle" role="switch" aria-checked={saveTarget === "romm"} disabled={!rommAvailable} onclick={() => setTarget(saveTarget === "romm" ? "folder" : "romm")}>
+      <Toggle checked={saveTarget === "romm"} disabled={!rommAvailable} onclick={() => setTarget(saveTarget === "romm" ? "folder" : "romm")}>
         <span>Sync saves automatically</span>
-        <span class="knob" class:on={saveTarget === "romm"}></span>
-      </button>
+      </Toggle>
     </section>
     {:else if pageAddon}
     {@const a = pageAddon}
@@ -659,7 +664,7 @@
     {#if a.fields.length}
     <section class="appearance-controls">
       {#each a.fields as f (f.id)}
-        <label class="appearance-row"><span>{f.label}</span>
+        <label class="setting-row"><span>{f.label}</span>
           {#if f.kind === "secret"}
             <input class="field" type="password" placeholder={f.set ? "Saved · type to replace" : f.label} aria-label={f.label} onchange={(e) => addonDo(a.id, () => api.setAddonField(a.id, f.id, e.currentTarget.value))} />
           {:else}
@@ -676,7 +681,7 @@
     {/if}
     {#if a.homepage || addonError}
     <section>
-      {#if a.homepage}<button class="btn ghost small-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
+      {#if a.homepage}<button class="btn ghost compact-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
       {#if addonError}<p class="error small">{addonError}</p>{/if}
     </section>
     {/if}
@@ -685,7 +690,7 @@
       <h3 class="section-title">GitHub</h3>
       <GithubAccount />
       {#if github.login}
-        <div class="appearance-row">
+        <div class="setting-row">
           <span>What to sync</span>
           <div class="segmented two" role="radiogroup" aria-label="What to sync">
             <button role="radio" aria-checked={sync.enabled} class:on={sync.enabled} onclick={() => setSyncEnabled(true)}>Everything</button>
@@ -699,10 +704,9 @@
     <section>
       <h3 class="section-title">RetroAchievements</h3>
       <RetroAchievementsAccount />
-      <button class="toggle" role="switch" aria-checked={prefs.raSignedOutNote} onclick={() => set("raSignedOutNote", !prefs.raSignedOutNote)}>
+      <Toggle checked={prefs.raSignedOutNote} onclick={() => set("raSignedOutNote", !prefs.raSignedOutNote)}>
         <span>Say when you're not signed in<span class="muted sub">Game info shows a short note instead of hiding achievements</span></span>
-        <span class="knob" class:on={prefs.raSignedOutNote}></span>
-      </button>
+      </Toggle>
     </section>
     {:else if page === "about"}
     <section>
@@ -735,21 +739,20 @@
         {:else}Not checked yet{/if}
       </span>
       {#if updates.status === "ready"}
-        <button class="btn primary small-btn" onclick={restart}>{platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart now"}</button>
+        <button class="btn primary compact-btn" onclick={restart}>{platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart now"}</button>
       {:else if updates.available && updates.status !== "downloading"}
-        <button class="btn primary small-btn" onclick={() => download()}>Update</button>
+        <button class="btn primary compact-btn" onclick={() => download()}>Update</button>
       {:else}
-        <button class="btn small-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
+        <button class="btn compact-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
       {/if}
     </div>
-    <button class="toggle" role="switch" aria-checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
-      <span>Check for updates automatically</span><span class="knob" class:on={prefs.autoCheck}></span>
-    </button>
+    <Toggle checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
+      <span>Check for updates automatically</span>
+    </Toggle>
       {#if platform.info.capabilities.app_updates !== "unavailable"}
-      <button class="toggle" role="switch" aria-checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
+      <Toggle checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
         <span>Download updates automatically<span class="muted sub">{platform.info.capabilities.app_updates === "apk" ? "Then tap Install; Android asks you to confirm" : "Installed the next time you restart Romora"}</span></span>
-        <span class="knob" class:on={prefs.autoInstall}></span>
-      </button>
+      </Toggle>
       {:else}
         <p class="muted small">App updates are unavailable on this device.</p>
     {/if}
@@ -757,19 +760,18 @@
     </section>
     <section>
       <h3 class="section-title">Ports and emulators</h3>
-      <button class="toggle" role="switch" aria-checked={dl.auto_update_apps} onclick={() => setDl({ auto_update_apps: !dl.auto_update_apps })}>
+      <Toggle checked={dl.auto_update_apps} onclick={() => setDl({ auto_update_apps: !dl.auto_update_apps })}>
         <span>Update automatically<span class="muted sub">New releases download in the background; a game that's open keeps its version until it closes</span></span>
-        <span class="knob" class:on={dl.auto_update_apps}></span>
-      </button>
+      </Toggle>
     </section>
     <section class="appearance-controls">
       <h3 class="section-title">Downloads</h3>
-      <label class="appearance-row">
+      <label class="setting-row">
         <span>At the same time</span>
         <input class="field num" type="number" min="1" max="8" step="1" value={dl.max_downloads} aria-label="Downloads at the same time"
           onchange={(e) => setDl({ max_downloads: Math.min(8, Math.max(1, Math.round(Number(e.currentTarget.value) || 1))) })} />
       </label>
-      <label class="appearance-row">
+      <label class="setting-row">
         <span>Max speed <span class="muted">MB/s</span></span>
         <input class="field num" type="number" min="0" step="1" value={dl.max_speed_mbps || ""} placeholder="No limit" aria-label="Max download speed in MB/s"
           onchange={(e) => setDl({ max_speed_mbps: Math.max(0, Math.round(Number(e.currentTarget.value) || 0)) })} />
@@ -790,28 +792,11 @@
   /* Every setting is one card row: label on the left, its control on the right, the same
      height and the same small gap everywhere. */
   .appearance-controls { gap: 6px; }
-  /* One line per setting, phones included: the label, then its control. */
-  .appearance-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--control-w);
-    align-items: center;
-    gap: 12px;
-    min-height: 48px;
-    padding: 5px 5px 5px 14px;
-    background: var(--surface);
-    border-radius: 10px;
-  }
   /* Every control in Settings is the same width, so they line up from page to page. */
   .pane { --control-w: min(360px, 60%); }
-  .appearance-row .segmented { background: transparent; padding: 0; }
-  .appearance-row .segmented button { padding-block: 7px; }
-  .appearance-row .slider { padding-right: 10px; }
-  .appearance-row .field { width: 100%; padding-block: 7px; background: var(--bg); }
-  .appearance-row > span, .appearance-row > label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .segmented.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .setting-row .slider { padding-right: 10px; }
   .narrow { display: none; }
-  .appearance-row .slider { width: 100%; margin: 0; }
-  .appearance-row .segmented { margin: 0; }
+  .setting-row .slider { width: 100%; margin: 0; }
 
   .settings {
     z-index: 11;
@@ -994,25 +979,11 @@
     }
     /* Phones: the same card rows, the control taking a fixed share so they line up. */
     .pane { --control-w: 62%; }
-    .appearance-row { gap: 8px; }
-    .appearance-row > span, .appearance-row > label { font-size: 0.92rem; }
-    .segmented.four { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
     .wide { display: none; }
     .narrow { display: inline; }
-    .appearance-row .segmented button {
-      padding-inline: 2px;
-      font-size: 0.8rem;
-    }
-    .segmented button {
-      min-height: 40px;
-    }
     .row {
       flex-wrap: wrap;
       align-items: center;
-    }
-    .toggle {
-      min-height: 52px;
-      gap: 12px;
     }
   }
   header {
@@ -1041,37 +1012,13 @@
     background: var(--surface);
     border-radius: 10px;
   }
-  .segmented {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
-    background: var(--surface);
-    border-radius: 12px;
-  }
-  .segmented button {
-    border: 0;
-    background: transparent;
-    border-radius: 9px;
-    padding: 7px 4px;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--muted);
-  }
   .cache-row {
     align-items: center;
-  }
-  .small-btn {
-    padding: 6px 12px;
-    font-size: 0.85rem;
   }
   .sub {
     display: block;
     font-size: 0.78rem;
     font-weight: 400;
-  }
-  .segmented.two {
-    grid-template-columns: repeat(2, 1fr);
   }
   .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 10px; margin-bottom: 8px; }
   /* Addons are card rows like every other setting: name left, its controls right in the
@@ -1079,13 +1026,12 @@
   .addon-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .addon-list li { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-w); align-items: center; gap: 12px; padding: 5px 5px 5px 14px; min-height: 48px; background: var(--surface); border-radius: 10px; }
   .line-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .addon-list .toggle.compact { background: none; padding: 0 9px 0 4px; min-height: 0; }
-  .addon-list .toggle:not(.compact) { background: none; padding: 0; min-height: 0; }
+  .addon-list :global(.toggle.compact) { background: none; padding: 0 9px 0 4px; min-height: 0; }
+  .addon-list :global(.toggle:not(.compact)) { background: none; padding: 0; min-height: 0; }
   .addon-name { font-weight: 400; }
   .compact-row { padding: 6px 6px 6px 12px; align-items: center; }
   .compact-row .field { flex: 1; min-width: 0; }
   .addon .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  .toggle.compact { width: auto; }
   /* Buttons in a card row stay small so every row is the same height as a switch row. */
   .line-controls :global(.btn) { padding: 5px 10px; min-height: 0; font-size: 0.88rem; }
   .addon-list li { padding-block: 0; }
@@ -1093,7 +1039,7 @@
   .reorder { display: flex; gap: 4px; margin-left: auto; }
   /* The toggle and its arrows share one card. */
   .store-section { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 10px; padding-right: 6px; }
-  .store-section .toggle { flex: 1; min-width: 0; background: transparent; }
+  .store-section :global(.toggle) { flex: 1; min-width: 0; background: transparent; }
   .reorder .btn { min-width: 36px; padding: 5px; }
   .slider {
     width: 100%;
@@ -1115,70 +1061,6 @@
     gap: 12px;
     flex-wrap: wrap;
     margin-top: 12px;
-  }
-  .segmented.three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .segmented.five {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  @media (max-width: 600px) {
-    .segmented.five {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    /* Four choices don't fit one phone row with readable labels: two by two. */
-    .segmented:not(.two):not(.three):not(.five) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .segmented button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-  }
-  .toggle {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    min-height: 48px;
-    border: 0;
-    background: var(--surface);
-    border-radius: 10px;
-    padding: 8px 14px;
-    text-align: left;
-  }
-  .knob {
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: var(--surface-2);
-    position: relative;
-    transition: background 0.15s;
-    flex: none;
-  }
-  .knob::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.15s, background 0.15s;
-  }
-  .knob.on {
-    background: var(--accent);
-  }
-  .knob.on::after {
-    transform: translateX(16px);
-    background: var(--accent-ink);
-  }
-  .segmented button.on {
-    background: var(--surface-2);
-    color: var(--text);
   }
   .small {
     font-size: 0.88rem;
