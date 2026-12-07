@@ -303,7 +303,6 @@
   .support li span { flex: 1; }
   .support li.no { color: var(--muted); }
   .support li.no svg { stroke: var(--danger); }
-  .small { font-size: var(--font-small); margin: 0; }
   .ok { color: var(--accent); font-weight: 600; font-size: var(--font-small); }
   .link-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   dd .linkish { text-align: right; }

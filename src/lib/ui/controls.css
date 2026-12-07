@@ -163,7 +163,7 @@
   border-radius: var(--radius-control);
 }
 .settings-page .sub { display: block; font-size: var(--font-caption); font-weight: 400; }
-.settings-page .small { font-size: var(--font-small); margin: 4px 0 0; }
+.settings-page .small { margin: 4px 0 0; }
 .settings-page .ok-note { color: var(--accent); }
 .settings-page .field.num { width: 100%; }
 /* A primary action with its result beside it ("Connect and verify", "Check"). */

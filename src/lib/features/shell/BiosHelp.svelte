@@ -98,10 +98,6 @@
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
-  .small {
-    margin: 0;
-    font-size: var(--font-small);
-  }
   ul {
     list-style: none;
     margin: 0;

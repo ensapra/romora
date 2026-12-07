@@ -191,6 +191,12 @@ textarea.field {
   color: var(--muted);
 }
 
+/* Secondary text: notes, hints, statuses. */
+.small {
+  font-size: var(--font-small);
+  margin: 0;
+}
+
 .error {
   color: var(--danger);
   font-size: var(--font-body-sm);

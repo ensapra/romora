@@ -174,9 +174,6 @@
     gap: 6px;
     justify-content: flex-end;
   }
-  .small {
-    font-size: var(--font-small);
-  }
   .btn.small {
     padding: 6px 12px;
   }

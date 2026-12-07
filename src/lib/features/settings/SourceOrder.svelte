@@ -56,5 +56,4 @@
   .pos { width: 1.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
   .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .order .btn { padding: 4px 10px; }
-  .small { font-size: var(--font-small); margin: 0; }
 </style>

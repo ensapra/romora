@@ -50,8 +50,4 @@
     letter-spacing: 0.12em;
     font-variant-numeric: tabular-nums;
   }
-  .small {
-    font-size: var(--font-small);
-    margin: 0;
-  }
 </style>

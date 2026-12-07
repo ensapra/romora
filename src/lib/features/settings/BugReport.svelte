@@ -154,23 +154,6 @@
     flex-direction: column;
     gap: 10px;
   }
-  .small {
-    font-size: var(--font-small);
-    margin: 4px 0 0;
-  }
-  .sub {
-    display: block;
-    font-size: var(--font-caption);
-    font-weight: 400;
-  }
-  .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 14px;
-    background: var(--surface);
-    border-radius: var(--radius-control);
-  }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;

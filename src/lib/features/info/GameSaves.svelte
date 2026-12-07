@@ -204,8 +204,4 @@
     color: var(--accent);
     font-style: normal;
   }
-  .small {
-    font-size: var(--font-small);
-    margin: 0;
-  }
 </style>

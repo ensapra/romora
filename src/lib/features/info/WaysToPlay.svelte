@@ -131,8 +131,4 @@
       padding: 8px 10px;
     }
   }
-  .small {
-    font-size: var(--font-small);
-    margin: 0;
-  }
 </style>

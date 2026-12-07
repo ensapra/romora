@@ -50,8 +50,4 @@
 {/if}
 
 <style>
-  .small {
-    font-size: var(--font-small);
-    margin: 0;
-  }
 </style>
