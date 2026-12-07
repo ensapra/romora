@@ -19,7 +19,6 @@ Asked for, not started yet.
 - [ ] Android handhelds: the on-screen keyboard covers the text field being typed in (seen on the Welcome screen). Scroll the focused field above the keyboard, or resize the page for it
 - [ ] Android layout: keep the top bars stuck to the top, and hide the system notification bar while Romora is open (immersive mode)
 - [ ] Bug (Android): after the ROM downloads, the game stays red at 0% with no info (maybe the emulator is downloading). Show what is downloading or being set up, with progress, and find out why it sticks at 0%
-- [ ] Gear icon for Settings
 - [x] Search results show the game's cover art (and the port's or emulator's picture) instead of the letter placeholder icon
 - [ ] Settings › Storage: clear downloaded ROMs, emulators, recomps, artwork cache, game info cache and logs, each with its size and a confirm step
 
@@ -27,8 +26,7 @@ Asked for, not started yet.
 
 Open pull requests.
 
-- [ ] macOS support: universal app, `.app` and `.dmg` installs ([#33](https://github.com/ensapra/romora/pull/33))
-- [ ] Report a bug from Settings, with scrubbed logs ([#20](https://github.com/ensapra/romora/pull/20))
+- None right now.
 
 ## Waiting on Pau
 
@@ -71,9 +69,6 @@ Built, but needs finishing or a check on real hardware ([TESTING.md](TESTING.md)
 Planned, not started.
 
 - [ ] Resume where you left off
-- [ ] Setting for how many downloads run at once
-- [ ] Download speed limit
-- [ ] RecompLauncher `recomplauncher.json` support
 - [ ] Android: pick the saves folder (games folders now come from the system folder picker, needs a device check)
 - [ ] RetroAchievements hardcore mode setting and leaderboards
 - [ ] Disc games matched to RetroAchievements by hash, not only title
@@ -82,6 +77,14 @@ Planned, not started.
 
 ## Done
 
+- [x] Gear icon for Settings
+- [x] macOS support: Apple silicon and Intel `.dmg` ([#33](https://github.com/ensapra/romora/pull/33)); very experimental, not notarized
+- [x] Report a bug from Settings, with scrubbed logs ([#20](https://github.com/ensapra/romora/pull/20))
+- [x] Downloads at the same time (1–8) and a speed limit, in Settings › Downloads
+- [x] Settings rework: one page per section, RomM its own section, order per kind, Addons page ([#105](https://github.com/ensapra/romora/pull/105), [#114](https://github.com/ensapra/romora/pull/114))
+- [x] Store lists only what this device can run; recomps and decomps are all just "Port" ([#109](https://github.com/ensapra/romora/pull/109))
+- [x] Hide AI-generated ports and emulators (Settings › Store)
+- [x] Game and port/emulator info share one window, with a blurred banner wallpaper ([#113](https://github.com/ensapra/romora/pull/113))
 - [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
 - [x] Several game sources at once (RomM servers and folders), added and removed in Welcome and Settings › Library
 - [x] ~~Add ROMs~~ removed from the UI (2026-12-06): games come in only through sources. Rust `imports` backend still to remove
