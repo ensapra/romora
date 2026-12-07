@@ -83,7 +83,7 @@ fn manifest(id: &str) -> Result<Manifest, String> {
 async fn choose(app: &AppHandle, game: &GameFile, requested: Option<String>) -> Result<Manifest, String> {
     let ranked = favourites::ranked(
         &app.state::<favourites::Favourites>(),
-        options::Game { platform: game.platform.clone(), title: game.title.clone(), sha1: game.sha1.clone() },
+        options::Game { platform: game.platform.clone(), title: game.title.clone(), sha1: game.sha1.clone(), igdb: game.igdb },
     )
     .await;
     let saved = app.state::<Launcher>().records.get(&game.id).choice;

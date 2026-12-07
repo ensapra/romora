@@ -154,6 +154,12 @@ export type StoreItem = {
   /** How many players its source counts, for the Store's "Trending" picks and popular row. */
   popularity?: number | null;
   rating?: Rating | null;
+  /** How much of it its source says was made with AI: `generated` (mostly) or `assisted`. */
+  ai?: "generated" | "assisted" | null;
+  /** Why it is no longer updated (its source says the project ended or is archived). */
+  ended?: string | null;
+  /** Players' reports on its source: how many say it doesn't work, and how many hit problems. */
+  reports?: { broken: number; issues: number } | null;
 };
 
 /** An Addon: a source of ports and emulators, in its own folder (docs/addons.md). */
@@ -544,7 +550,8 @@ export const api = {
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   deleteLocal: (id: string) => call<void>("delete_local", { id }),
-  playOptions: (platform: string, title: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null }),
+  /** `gameId` lets the core match by the game's IGDB id too, not only its title. */
+  playOptions: (platform: string, title: string, gameId?: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null, gameId: gameId ?? null }),
   saveCompat: (id: string, options: string[]) => call<SaveCompatReport>("save_compat", { id, options }),
   githubAccount: () => call<GithubAccount>("github_account"),
   githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),

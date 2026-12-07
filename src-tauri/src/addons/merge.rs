@@ -228,7 +228,7 @@ fn fill_gaps(into: &mut Manifest, other: &Manifest) {
     macro_rules! take {
         ($($f:ident),*) => { $( if into.$f.is_none() { into.$f = other.$f.clone(); } )* };
     }
-    take!(method, requires, description, tier, homepage, added, license, profile, setup, saves_note, updated, popularity, rating);
+    take!(method, requires, description, tier, homepage, added, license, profile, setup, saves_note, updated, popularity, rating, ai, ended, reports);
     macro_rules! take_art {
         ($($f:ident),*) => { $( if into.art.$f.is_none() { into.art.$f = other.art.$f.clone(); } )* };
     }
@@ -265,6 +265,9 @@ fn fill_gaps(into: &mut Manifest, other: &Manifest) {
                 if x.cover.is_none() {
                     x.cover = g.cover.clone();
                 }
+                if x.igdb.is_none() {
+                    x.igdb = g.igdb;
+                }
             }
             None => into.games.push(g.clone()),
         }
@@ -272,6 +275,20 @@ fn fill_gaps(into: &mut Manifest, other: &Manifest) {
     for s in &other.systems {
         if !into.systems.contains(s) {
             into.systems.push(s.clone());
+        }
+    }
+    // What another source knows about the same platform's APK: which devices it runs on and
+    // who signs it (the project's signing key is the same whichever source lists it).
+    for b in &mut into.builds {
+        let Some(o) = other.builds.iter().find(|o| o.platform == b.platform) else { continue };
+        if b.abis.is_empty() {
+            b.abis = o.abis.clone();
+        }
+        if b.min_sdk.is_none() {
+            b.min_sdk = o.min_sdk;
+        }
+        if b.signer.is_none() {
+            b.signer = o.signer.clone();
         }
     }
     // Checksums agree or are dropped: a file two sources pinned differently is checked against

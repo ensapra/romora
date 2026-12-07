@@ -52,7 +52,8 @@
   const found = $derived(matching(lib.games, query));
   /** The console folder that's open. Leaving the tab closes it, so the Library opens on its consoles. */
   const view = $state({ console: null as string | null });
-  const byConsole = $derived(consoleFolders(lib.games, lib.apps, items));
+  // "More ports in the Store" counts what the Store lists, so hidden AI-built ones don't count.
+  const byConsole = $derived(consoleFolders(lib.games, lib.apps, prefs.hideAi ? items.filter((i) => i.ai !== "generated") : items));
   const folder = $derived(prefs.libraryGroup === "console" ? byConsole.folders.find((f) => f.id === view.console) : undefined);
 
   /** Every grouping but Console: titled sections of the games matching the search. */

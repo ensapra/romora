@@ -30,6 +30,9 @@ export function relevance(i: StoreItem, mine: Mine, maxPopularity: number): numb
   if (hasOwnArt(i)) r += 0.5;
   // Fully supported first: installs, Play starts the game, Romora sets it up and syncs saves.
   r += supportScore(i.support) * 0.2;
+  // No longer updated, or reported broken by players: sinks.
+  if (i.ended) r -= 1.5;
+  if (i.reports?.broken) r -= 2 * Math.min(1, i.reports.broken / Math.max(1, i.rating?.count ?? 1));
   return r;
 }
 

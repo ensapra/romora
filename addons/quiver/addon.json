@@ -3,7 +3,7 @@
   "api": 1,
   "id": "quiver",
   "name": "Quiver",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ports and emulators from Quiver's public catalog, with the releases Quiver has verified and their checksums.",
   "author": "Romora",
   "homepage": "https://quiverlauncher.com",
@@ -21,7 +21,7 @@
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/quiver/addon.json",
   "files": {
-    "catalog.rhai": "c14c3172312ea8ef2538c3a1a8e767b703ec4da226da8a809a5608d152739e42",
+    "catalog.rhai": "161a7365f3fd9eefe459e099932bc3dbd45dcebc32a53a09514dda5a4a478c3c",
     "releases.rhai": "ff88a22db831c2495d8d5c12207390341b4a0989a1305176a1720f7abc5d99d5"
   },
   "catalog": {

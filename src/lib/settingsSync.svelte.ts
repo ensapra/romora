@@ -18,7 +18,7 @@ const PASSPHRASE = "romora-sync-passphrase";
 const TIMES = "romora-prefs-times";
 const LAST = "romora-prefs-last";
 // Not perRow: how many games fit a row depends on the device's screen, so each keeps its own.
-const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode", "libraryGroup", "storeSections", "raSignedOutNote"] as const;
+const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode", "libraryGroup", "storeSections", "hideAi", "raSignedOutNote"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;
 type Encrypted = { salt: string; iv: string; data: string };
@@ -120,7 +120,7 @@ function apply(remote: Synced) {
 }
 
 function validSynced(k: (typeof SYNCED_KEYS)[number], v: unknown): boolean {
-  if (k === "showName" || k === "showPlatform" || k === "raSignedOutNote") return typeof v === "boolean";
+  if (k === "showName" || k === "showPlatform" || k === "raSignedOutNote" || k === "hideAi") return typeof v === "boolean";
   if (k === "theme") return v === "dark" || v === "light";
   if (k === "buttonLayout") return ["auto", "xbox", "playstation", "switch"].includes(v as string);
   if (k === "artShape") return ["tall", "square", "wide"].includes(v as string);

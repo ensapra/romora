@@ -48,9 +48,27 @@ pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidAp
     })
 }
 
-/// The app id inside a downloaded APK. `None` off Android or when Android can't read it.
-pub fn apk_package(app: &AppHandle, apk: &Path) -> Option<String> {
-    native::apk_package(app, apk).map_err(|e| log::warn!("Could not read the app id of {}: {e}", apk.display())).ok().flatten()
+/// What a downloaded APK says about itself: its app id and who signed it.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub struct ApkFile {
+    #[serde(default)]
+    pub package: Option<String>,
+    /// SHA-256 of each signing certificate (lowercase hex), earlier rotated keys included.
+    #[serde(default)]
+    pub signers: Vec<String>,
+}
+
+/// The app id and signers of a downloaded APK. Empty off Android or when Android can't read it.
+pub fn apk_file(app: &AppHandle, apk: &Path) -> ApkFile {
+    let mut f = native::apk_file(app, apk).map_err(|e| log::warn!("Could not read {}: {e}", apk.display())).unwrap_or_default();
+    f.package = f.package.filter(|p| !p.is_empty());
+    f
+}
+
+/// Whether an APK signed by `signers` comes from the developer whose certificate is
+/// `expected`. Unknown when Android couldn't read the signature.
+pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
+    (!signers.is_empty()).then(|| signers.iter().any(|s| s.eq_ignore_ascii_case(expected)))
 }
 
 /// Opens Android's install screen for an APK the download queue fetched. Blocks until Android
@@ -155,16 +173,10 @@ mod native {
         Ok(found.installed)
     }
 
-    #[derive(Deserialize)]
-    struct ApkPackage {
-        package: Option<String>,
-    }
-
-    pub fn apk_package(app: &AppHandle, apk: &Path) -> Result<Option<String>, String> {
-        let read: ApkPackage = handle(app)?
+    pub fn apk_file(app: &AppHandle, apk: &Path) -> Result<super::ApkFile, String> {
+        handle(app)?
             .run_mobile_plugin("apkPackage", Apk { path: apk.to_string_lossy().into_owned() })
-            .map_err(|e| e.to_string())?;
-        Ok(read.package.filter(|p| !p.is_empty()))
+            .map_err(|e| e.to_string())
     }
 
     pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
@@ -209,8 +221,8 @@ mod native {
 
     use super::AndroidApp;
 
-    pub fn apk_package(_app: &AppHandle, _apk: &Path) -> Result<Option<String>, String> {
-        Ok(None)
+    pub fn apk_file(_app: &AppHandle, _apk: &Path) -> Result<super::ApkFile, String> {
+        Ok(super::ApkFile::default())
     }
 
     pub fn installed_packages(_app: &AppHandle, _packages: &[String]) -> Result<Vec<AndroidApp>, String> {
@@ -236,6 +248,14 @@ mod native {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_apk_must_be_signed_by_the_listed_developer() {
+        let signers = vec!["aa11".to_string(), "bb22".to_string()];
+        assert_eq!(super::signed_by(&signers, "BB22"), Some(true), "rotated keys count, case-blind");
+        assert_eq!(super::signed_by(&signers, "cc33"), Some(false));
+        assert_eq!(super::signed_by(&[], "cc33"), None, "unreadable: unknown, not refused");
+    }
+
     use super::*;
 
     #[test]

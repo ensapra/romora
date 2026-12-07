@@ -280,7 +280,8 @@ impl RomSource for FolderSource {
             downloaded: path.is_file(),
             save_dir,
             path,
-            ra_id: twin.and_then(|r| r.ra_id()),
+            ra_id: twin.as_ref().and_then(|r| r.ra_id()),
+            igdb: twin.and_then(|r| r.igdb_id()),
         })
     }
 
@@ -481,6 +482,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            igdb_id: None,
             rom_user: None,
         }
     }

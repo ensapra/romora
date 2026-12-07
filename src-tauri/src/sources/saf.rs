@@ -221,6 +221,7 @@ impl RomSource for SafFolderSource {
             downloaded: true,
             save_dir,
             ra_id: None,
+            igdb: None,
         })
     }
 

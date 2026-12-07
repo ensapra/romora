@@ -16,6 +16,8 @@ pub struct Game {
     pub title: String,
     /// SHA-1 of the ROM, lowercase hex, when known.
     pub sha1: Option<String>,
+    /// IGDB game id, when RomM matched the game.
+    pub igdb: Option<u64>,
 }
 
 /// The player's own picks, which rank ahead of the sources' ratings.
@@ -71,7 +73,8 @@ fn plays(manifest: &Manifest, game: &Game) -> bool {
             platforms::same(&g.platform, &game.platform)
                 && match (&game.sha1, g.sha1.is_empty()) {
                     (Some(hash), false) => g.sha1.iter().any(|h| h.eq_ignore_ascii_case(hash)),
-                    _ => same_title(&g.title, &game.title),
+                    // The same IGDB game, or the same title.
+                    _ => (g.igdb.is_some() && g.igdb == game.igdb) || same_title(&g.title, &game.title),
                 }
         }),
     }
@@ -152,7 +155,7 @@ mod tests {
     }
 
     fn mm() -> Game {
-        Game { platform: "n64".into(), title: "Legend of Zelda, The: Majora's Mask".into(), sha1: None }
+        Game { platform: "n64".into(), title: "Legend of Zelda, The: Majora's Mask".into(), sha1: None, igdb: None }
     }
 
     fn ids(opts: &[PlayOption]) -> Vec<&str> {
@@ -203,6 +206,17 @@ mod tests {
         assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--emu", "a--mm"]);
         cat[0].tier = Some(Tier::A);
         assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--mm", "a--emu"]);
+    }
+
+    #[test]
+    fn a_port_is_found_by_the_igdb_id_whatever_the_title_says() {
+        let mut cat = catalog();
+        cat[0].games[0].igdb = Some(1030);
+        let game = Game { platform: "n64".into(), title: "Mujura no Kamen".into(), sha1: None, igdb: Some(1030) };
+        let got = for_game(&game, &cat, &Mine::default(), &Settings::default(), "windows-x86_64");
+        assert!(ids(&got).contains(&"a--mm"));
+        let other = Game { igdb: Some(1), ..game };
+        assert!(!ids(&for_game(&other, &cat, &Mine::default(), &Settings::default(), "windows-x86_64")).contains(&"a--mm"));
     }
 
     #[test]

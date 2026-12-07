@@ -549,6 +549,13 @@
       {/each}
     </section>
     <section>
+      <h3 class="section-title">What the Store shows</h3>
+      <button class="toggle" role="switch" aria-checked={prefs.hideAi} onclick={() => set("hideAi", !prefs.hideAi)}>
+        <span>Hide AI-generated ports and emulators<span class="muted sub">Ones their source says were made mostly with AI. Ones you installed stay</span></span>
+        <span class="knob" class:on={prefs.hideAi}></span>
+      </button>
+    </section>
+    <section>
       <h3 class="section-title">Updates</h3>
       <button class="toggle" role="switch" aria-checked={prereleases} onclick={togglePrereleases}>
         <span>Offer pre-releases as updates<span class="muted sub">For ports and emulators on stable releases. One you installed as a pre-release or nightly keeps to that channel either way</span></span>

@@ -30,6 +30,9 @@ emulators with setup, BIOS and saves, and ports with save folders.
 | `art` | no | `{icon, cover, hero, logo}`: `https://` picture URLs, fetched when shown, never stored |
 | `rating` | no | `{score, count}` from the source's own reviews, score 0 to 5 |
 | `popularity` | no | Players or downloads the source counts, for sorting |
+| `ai` | no | `generated` (mostly made with AI) or `assisted`, as the source says. Shown as a tag; players can hide `generated` ones (Settings › Store) |
+| `ended` | no | Why it won't be updated any more (the project ended or its repository is archived). Shown as a note; ranks it lower |
+| `reports` | no | `{broken, issues}`: players' reports on the source. Broken reports show as a note and rank it lower |
 | `unsupported` | no | Why Romora can't install it (installer only, builds from source, ...). The entry is still listed, honestly marked |
 | `manual_steps` | no | Steps the player does by hand, shown on its page |
 | `profile` | no | A RecompLauncher-style `recomplauncher.json` object, written into the install when the release carries none |
@@ -62,6 +65,9 @@ build picks the file.
 | `window` | no | `{fullscreen, borderless, windowed}` argument lists for the player's game window setting, see [Game window](#game-window) |
 | `rom_beside_executable` | no | `true` copies the ROM next to the program first |
 | `android` | android only | How to hand a game to the app, below |
+| `abis` | no | Android: processor types the APK runs on (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`). Other devices don't see it in the Store |
+| `min_sdk` | no | Android: the oldest Android API level the APK runs on |
+| `signer` | no | Android: SHA-256 of the APK's signing certificate (hex). An APK signed by anyone else is refused |
 
 ### `android`: starting an Android emulator app
 
@@ -275,6 +281,7 @@ to set it up.
 | `id` | no | For multi-game packs: the id the pack's profile starts this game by. Each game is shown on its own; they share one install |
 | `args` | no | Extra launch arguments for this game of a pack |
 | `cover` | no | `https://` picture for this game |
+| `igdb` | no | The game's IGDB id. Finds the player's copy (RomM matches games to IGDB) whatever its title says |
 
 ## Emulator-only fields
 

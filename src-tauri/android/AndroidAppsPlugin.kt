@@ -103,19 +103,37 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
       activity.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
     }
 
-  /** The app id inside an APK Romora downloaded, read from the file itself. */
+  /**
+   * The app id inside an APK Romora downloaded, read from the file itself, and the SHA-256 of
+   * every certificate it is signed with (including earlier keys it rotated from).
+   */
   @Command
   fun apkPackage(invoke: Invoke) {
     try {
       val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
       val pm = activity.packageManager
       @Suppress("DEPRECATION")
+      val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+      @Suppress("DEPRECATION")
       val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(0))
+        pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(flags.toLong()))
       } else {
-        pm.getPackageArchiveInfo(apk.path, 0)
+        pm.getPackageArchiveInfo(apk.path, flags)
       }
-      invoke.resolve(JSObject().apply { put("package", info?.packageName) })
+      @Suppress("DEPRECATION")
+      val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val s = info?.signingInfo
+        s?.apkContentsSigners?.toList().orEmpty() + s?.signingCertificateHistory?.toList().orEmpty()
+      } else {
+        info?.signatures?.toList().orEmpty()
+      }
+      val digest = java.security.MessageDigest.getInstance("SHA-256")
+      val signers = JSArray()
+      for (hex in certs.map { c -> digest.digest(c.toByteArray()).joinToString("") { "%02x".format(it) } }.distinct()) signers.put(hex)
+      invoke.resolve(JSObject().apply {
+        put("package", info?.packageName)
+        put("signers", signers)
+      })
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not read the APK")
     }

@@ -85,6 +85,16 @@ pub struct Build {
     /// Android: the emulator app to hand the game to.
     #[serde(default)]
     pub android: Option<AndroidLaunch>,
+    /// Android: the processor types (ABIs, e.g. `arm64-v8a`) its APK runs on. Empty: any.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub abis: Vec<String>,
+    /// Android: the oldest Android version (API level) its APK runs on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_sdk: Option<u32>,
+    /// Android: SHA-256 of the certificate its APK is signed with (lowercase hex). A download
+    /// signed by anyone else is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer: Option<String>,
 }
 
 /// How to start a game in a separate Android app, as an intent.
@@ -337,6 +347,10 @@ pub struct GameRef {
     /// Picture of this game, https.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover: Option<String>,
+    /// The game's IGDB id, which RomM also matches games to: finds the player's copy whatever
+    /// its title says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub igdb: Option<u64>,
 }
 
 /// Pictures an Addon gives for an entry: https addresses, fetched when shown, never bundled.
@@ -507,6 +521,32 @@ pub struct Manifest {
     /// The source's own rating, when it has one: players' reviews, not Romora's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rating: Option<Rating>,
+    /// How much of it its source says was made with AI: `generated` (mostly) or `assisted`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<AiUse>,
+    /// Why it is no longer updated, when its source says the project ended or is archived.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<String>,
+    /// Players' reports on its source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reports: Option<Reports>,
+}
+
+/// How much of a project its source says was made with AI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AiUse {
+    Generated,
+    Assisted,
+}
+
+/// Players' reports on a source: how many say it doesn't work, how many hit problems.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reports {
+    #[serde(default)]
+    pub broken: u32,
+    #[serde(default)]
+    pub issues: u32,
 }
 
 impl Manifest {
@@ -641,7 +681,13 @@ impl Manifest {
                 notes.push("It is on GitLab, whose releases Romora doesn't read yet.".into());
                 false
             }
-            (None, Some(_)) => true,
+            (None, Some(b)) => match crate::platform::device::android_mismatch(platform, &b.abis, b.min_sdk) {
+                Some(why) => {
+                    notes.push(why);
+                    false
+                }
+                None => true,
+            },
         };
         let profile_start = self.profile.as_ref().is_some_and(|p| p.get("start").is_some());
         let launch = match (self.kind, build) {
@@ -655,6 +701,13 @@ impl Manifest {
         }
         if !self.manual_steps.is_empty() {
             notes.push("Needs steps by hand after installing.".into());
+        }
+        if let Some(why) = &self.ended {
+            notes.push(format!("No longer updated: {why}"));
+        }
+        if let Some(r) = self.reports.filter(|r| r.broken > 0) {
+            let players = |n: u32| if n == 1 { "1 player reports".to_string() } else { format!("{n} players report") };
+            notes.push(format!("{} it doesn't work here.", players(r.broken)));
         }
         let configure = self.setup.is_some() || !self.bios.is_empty() || self.profile.as_ref().is_some_and(|p| p.get("inputs").is_some() || p.get("game").is_some() || p.get("settings").is_some());
         let saves = self.no_saves

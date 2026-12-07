@@ -6,9 +6,9 @@
   import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "./api";
   import { consoleName } from "./consoles";
   import { focusFirst, onAction } from "./gamepad.svelte";
-  import { kindLabel, portGames, sameGame } from "./ports";
+  import { kindLabel, portGames, sameGame, shortVersions } from "./ports";
   import { installApp, lib, prepareGame, uninstallApp } from "./state.svelte";
-  import { downloadable } from "./catalog.svelte";
+  import { downloadable, nav } from "./catalog.svelte";
   import StoreArt from "./StoreArt.svelte";
   import RemoveFromDevice from "./RemoveFromDevice.svelte";
 
@@ -31,6 +31,8 @@
   let versions = $state<AppVersion[] | null>(null);
   /** The newest stable release (the list is newest first), tagged "Latest". */
   const latestStable = $derived(versions?.findIndex((v) => v.channel === "stable") ?? -1);
+  /** The whole list, after "Show more". */
+  let allVersions = $state(false);
   let scan = $state<Scan | null>(null);
   let sha = $state<string | null>(null);
   let favourite = $state(false);
@@ -165,6 +167,10 @@
         </button>
       {/if}
     </div>
+    {#if port && item.games.length}
+      <!-- The game it ports: opens the Store on every port of that game. -->
+      <button class="game-link" onclick={() => (nav.store = item.games[0].title)} title="Every port of {item.games[0].title}">{item.games[0].title}{item.games.length > 1 ? ` +${item.games.length - 1}` : ""}</button>
+    {/if}
     <div class="meta">
       <p class="muted">{kindLabel(item)} · {consoles.map(consoleName).join(", ")}</p>
       {#if app}<span class="ok">Installed · {app.version}</span>{/if}
@@ -185,8 +191,8 @@
               {@const have = mine.find((m) => sameGame(g, m))}
               <li>
                 <span>{g.title} <span class="muted">· {consoleName(g.platform)}</span></span>
-                {#if have?.downloaded}<span class="ok">On this device</span>
-                {:else if have}<span class="ok">In your library</span>
+                {#if have?.downloaded}<button class="linkish ok" onclick={() => (nav.game = have.id)}>On this device</button>
+                {:else if have}<button class="linkish ok" onclick={() => (nav.game = have.id)}>In your library</button>
                 {:else}<span class="muted">Not in your library</span>{/if}
               </li>
             {/each}
@@ -215,6 +221,7 @@
           <details class="small"><summary>Steps by hand after installing</summary><ol>{#each item.manual_steps as step (step)}<li>{step}</li>{/each}</ol></details>
         {/if}
         <div class="tags">
+          {#if item.ai}<span class="tag" title="Its source says it was made {item.ai === 'generated' ? 'mostly' : 'partly'} with AI">{item.ai === "generated" ? "AI-generated" : "AI-assisted"}</span>{/if}
           {#if !port}
             {#each item.systems as s (s)}<span class="tag">{consoleName(s)}</span>{/each}
           {/if}
@@ -228,12 +235,12 @@
           <Loading />
         {:else}
           <ul class="versions">
-            {#each versions as v, n (v.version)}
+            {#each allVersions ? versions : shortVersions(versions) as v (v.version)}
               <li class:current={v.current}>
                 <div class="v-name">
                   <strong>{v.version}</strong>
                   <span class="muted small">
-                    {#if v.channel !== "stable"}<span class="channel">{v.channel === "nightly" ? "Nightly" : "Pre-release"}</span>{:else if n === latestStable}<span class="channel latest">Latest</span>{/if}
+                    {#if v.channel !== "stable"}<span class="channel">{v.channel === "nightly" ? "Nightly" : "Pre-release"}</span>{:else if v === versions[latestStable]}<span class="channel latest">Latest</span>{/if}
                     {[when(v.published), mb(v.size)].filter(Boolean).join(" · ")}
                   </span>
                 </div>
@@ -248,6 +255,9 @@
               </li>
             {/each}
           </ul>
+          {#if !allVersions && shortVersions(versions).length < versions.length}
+            <button class="btn ghost mini-btn more" onclick={() => (allVersions = true)}>Show more ({versions.length - shortVersions(versions).length})</button>
+          {/if}
         {/if}
         {#if error}<p class="error small">{error}</p>{/if}
       </section>
@@ -430,6 +440,20 @@
   .mini-btn { padding: 6px 12px; font-size: 0.85rem; }
   /* Sits where the Install button would, so the column lines up. */
   .in-use { padding: 6px 12px; }
+  .more { align-self: flex-start; }
+  .game-link {
+    align-self: flex-start;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .game-link:hover, .game-link:focus-visible { color: var(--accent); text-decoration: underline; }
   .channel.latest { color: var(--accent); }
 
   .facts {

@@ -33,7 +33,7 @@
 
   onMount(() => {
     const previous = document.activeElement as HTMLElement | null;
-    Promise.all([api.playOptions(game.platform, game.name).then((o) => withFiles(o, installed)), api.gameChoice(game.id).catch(() => null)])
+    Promise.all([api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, installed)), api.gameChoice(game.id).catch(() => null)])
       .then(([o, saved]) => {
         options = o;
         api.saveCompat(game.id, o.map((x) => x.id)).then((c) => (compat = c), () => {});
