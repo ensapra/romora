@@ -161,7 +161,22 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     // Android: the app id comes from the APK itself, so detection never rests on the catalog.
     let package = if applications::is_apk(&src.file) {
         let (handle, apk) = (app.clone(), path.clone());
-        let read = tauri::async_runtime::spawn_blocking(move || applications::apk_package(&handle, &apk)).await.ok().flatten();
+        let file = tauri::async_runtime::spawn_blocking(move || applications::apk_file(&handle, &apk)).await.unwrap_or_default();
+        // A source that knows the developer's signing key: any other signer is refused.
+        if let Some(expected) = m.build_for("android").and_then(|b| b.signer.as_deref()) {
+            match applications::signed_by(&file.signers, expected) {
+                Some(false) => {
+                    let _ = tokio::fs::remove_file(&path).await;
+                    return Err(Error::Source(format!(
+                        "The downloaded {} app is not signed by its developer's key, so Romora didn't install it.",
+                        m.name
+                    )));
+                }
+                None => log::warn!("{}: could not read the APK's signature to check it", m.id),
+                Some(true) => {}
+            }
+        }
+        let read = file.package;
         let listed = m.build_for("android").and_then(|b| b.android.as_ref()).map(|a| a.package.as_str());
         if let (Some(read), Some(listed)) = (&read, listed) {
             if read != listed {

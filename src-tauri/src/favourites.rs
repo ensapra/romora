@@ -343,11 +343,18 @@ pub fn github_sign_out(favourites: State<'_, Favourites>) -> Result<(), String> 
 #[tauri::command]
 pub async fn play_options(
     favourites: State<'_, Favourites>,
+    library: State<'_, crate::library::Library>,
     platform: String,
     title: String,
     sha1: Option<String>,
+    game_id: Option<String>,
 ) -> Result<Vec<options::PlayOption>, String> {
-    Ok(ranked(&favourites, options::Game { platform, title, sha1 }).await)
+    // The game's IGDB id (from RomM) finds ports listed under another title.
+    let igdb = match game_id {
+        Some(id) => library.game_file(&id).await.ok().and_then(|g| g.igdb),
+        None => None,
+    };
+    Ok(ranked(&favourites, options::Game { platform, title, sha1, igdb }).await)
 }
 
 /// Every way to play `game` on this device, best first. Used by the info panel, the

@@ -25,7 +25,7 @@
 
   $effect(() => {
     api
-      .playOptions(game.platform, game.name)
+      .playOptions(game.platform, game.name, game.id)
       // Ways with no file for this device aren't offered: they would only fail to download.
       .then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id)))
       .then((o) => {

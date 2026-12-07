@@ -217,6 +217,10 @@ function versionsFor(id: string): AppVersion[] {
       { version: "v1.3.0-beta", channel: "prerelease", published: now - 4 * DAY, size: 48_000_000, installed: false, current: false },
       { version: "v1.2.2", channel: "stable", published: now - 9 * DAY, size: 48_000_000, installed: false, current: false },
       { version: "v1.2.1", channel: "stable", published: now - 60 * DAY, size: 47_000_000, installed: false, current: false },
+      { version: "v1.2.0", channel: "stable", published: now - 90 * DAY, size: 47_000_000, installed: false, current: false },
+      { version: "v1.1.0-beta", channel: "prerelease", published: now - 120 * DAY, size: 46_000_000, installed: false, current: false },
+      { version: "v1.1.0", channel: "stable", published: now - 150 * DAY, size: 46_000_000, installed: false, current: false },
+      { version: "v1.0.0", channel: "stable", published: now - 300 * DAY, size: 45_000_000, installed: false, current: false },
     ];
     if (have) {
       const v = list.find((x) => x.version === have.version) ?? list[list.push({ version: have.version, channel: "stable", published: null, size: null, installed: false, current: false }) - 1];
@@ -351,13 +355,19 @@ const sampleRatings: Record<string, { score: number; count: number }> = {
 const ANDROID_BUILDS = new Set(["dusklight", "sonic3air", "mgba", "melonds", "ppsspp", "snes9x"]);
 // UI tests (webdriver) emulate phones but keep the full sample list.
 const onAndroid = typeof navigator !== "undefined" && !navigator.webdriver && /android/i.test(navigator.userAgent);
+// What sources say about some samples: AI use, ended projects, players' reports.
+const sampleFlags: Record<string, Partial<StoreItem>> = {
+  heylisten: { ai: "generated", reports: { broken: 2, issues: 3 }, support: { install: true, launch: "direct", configure: true, saves: true, notes: ["2 players report it doesn't work, 3 hit problems."] } },
+  banjorecomp: { ai: "assisted" },
+  "perfect-dark": { ended: "The developer has stopped working on it. No more updates are planned.", support: { install: true, launch: "direct", configure: true, saves: true, notes: ["No longer updated: The developer has stopped working on it. No more updates are planned."] } },
+};
 // Every sample is listed by Quiver; ports by RecompLauncher too.
 const storeItems: StoreItem[] = storeList.filter((i) => !onAndroid || ANDROID_BUILDS.has(i.id)).map((i) => {
   const sources = [
     { addon: "quiver", addon_name: "Quiver", source_id: i.id, support: fullSupport, page: `https://quiverlauncher.com/apps/${i.id}` },
     ...(i.kind === "port" ? [{ addon: "recomplauncher", addon_name: "RecompLauncher", source_id: i.id, support: fullSupport, page: `https://recomplauncher.com/game/${i.id}` }] : []),
   ];
-  return { ...i, addon: "quiver", sources, support: fullSupport, rating: sampleRatings[i.id] ?? null };
+  return { ...i, addon: "quiver", sources, support: fullSupport, rating: sampleRatings[i.id] ?? null, ...sampleFlags[i.id] };
 });
 
 

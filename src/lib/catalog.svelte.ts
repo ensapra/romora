@@ -33,6 +33,10 @@ export function openApp(id: string, item?: StoreItem) {
   appSheet.item = item ?? null;
   appSheet.id = id;
 }
+/** Where a details window asks the shell to go: a game's info (by game id), or the Store
+ * searched for a game's title (every port of that game). */
+export const nav = $state({ game: null as string | null, store: null as string | null });
+
 export function closeApp() {
   appSheet.id = null;
   appSheet.item = null;

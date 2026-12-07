@@ -12,6 +12,11 @@ fn platform_of(os) {
     }
 }
 
+// A count as a whole number: the API sends ints or floats, or nothing.
+fn whole(n) {
+    switch type_of(n) { "i64" => n, "f64" => n.to_int(), _ => 0 }
+}
+
 fn catalog(r, ctx) {
     let repos = #{};
     for s in r.status {
@@ -45,6 +50,12 @@ fn catalog(r, ctx) {
             e.rating = #{ score: 5.0 * a.recommended.to_float() / a.reviewCount.to_float(), count: a.reviewCount };
         }
         if a.artwork != () { e.art.icon = a.artwork; }
+        // How much of it was made with AI, as its listing says.
+        if a.aiLevel == "generated" || a.aiLevel == "assisted" { e.ai = a.aiLevel; }
+        // Players' reports: how many say it doesn't work, how many hit problems.
+        let broken = whole(a.reportBroken);
+        let issues = whole(a.reportIssues);
+        if broken > 0 || issues > 0 { e.reports = #{ broken: broken, issues: issues }; }
         let lib = a.libraryArt;
         if lib != () {
             if lib.capsule != () { e.art.cover = lib.capsule; }

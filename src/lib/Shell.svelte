@@ -36,7 +36,7 @@
   import LibraryTab from "./tabs/LibraryTab.svelte";
   import StoreTab from "./tabs/StoreTab.svelte";
   import DownloadsTab from "./tabs/DownloadsTab.svelte";
-  import { appSheet, catalog, catalogItem, closeApp, setCatalog } from "./catalog.svelte";
+  import { appSheet, catalog, catalogItem, closeApp, nav, setCatalog } from "./catalog.svelte";
   import AppInfo from "./AppInfo.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
@@ -146,6 +146,20 @@
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
   }
+
+  // A port's details window asks for a game's info, or for every port of a game in the Store.
+  $effect(() => {
+    const id = nav.game;
+    const title = nav.store;
+    if (!id && !title) return;
+    untrack(() => {
+      nav.game = nav.store = null;
+      closeApp();
+      if (title) return showFiltered("store", title);
+      const g = lib.games.find((x) => x.id === id);
+      if (g) void openInfo(g, coverSrc(g.cover));
+    });
+  });
 
   $effect(() => {
     // A game asks for its saves (e.g. Android returned to Romora mid game): its info holds them.

@@ -8,7 +8,8 @@
   import { search, type Result, type ResultKind } from "./search";
   import AppRow from "./AppRow.svelte";
   import { catalogItem } from "./catalog.svelte";
-  import { availableHere } from "./ports";
+  import { inStore } from "./ports";
+  import { prefs } from "./prefs.svelte";
   import HintBar from "./HintBar.svelte";
   import OnScreenKeyboard from "./OnScreenKeyboard.svelte";
 
@@ -41,7 +42,7 @@
 
   const LIMIT: Record<ResultKind, number> = { game: 6, recomp: 4, emulator: 4 };
   // Like the Store: only what this device can have.
-  const found = $derived(search(query, games, items.filter((i) => availableHere(i, installed.has(i.id))), installed));
+  const found = $derived(search(query, games, items.filter((i) => inStore(i, installed.has(i.id), prefs.hideAi)), installed));
   const groups = $derived(
     (
       [

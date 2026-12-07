@@ -83,7 +83,17 @@ fn catalog(r, ctx) {
             let b = #{ platform: p, glob: glob };
             let start = start_for(boot, os);
             if type_of(start) == "string" && start != "" { b.executable = start; }
-            if os == "android" && a.android_package != () { b.android = #{ "package": a.android_package }; }
+            if os == "android" {
+                if a.android_package != () { b.android = #{ "package": a.android_package }; }
+                // Which devices the APK runs on, and the developer's signing certificate.
+                if type_of(a.android_abis) == "array" {
+                    let abis = [];
+                    for x in a.android_abis { if type_of(x) == "string" { abis.push(x); } }
+                    if abis.len() > 0 { b.abis = abis; }
+                }
+                if type_of(a.android_min_sdk) == "i64" && a.android_min_sdk > 0 { b.min_sdk = a.android_min_sdk; }
+                if type_of(a.android_sig) == "string" && a.android_sig.len() == 64 { b.signer = a.android_sig.to_lower(); }
+            }
             e.builds.push(b);
         }
         if type_of(a.files) == "map" {
@@ -93,6 +103,16 @@ fn catalog(r, ctx) {
             }
         }
         if type_of(a.launcher) == "map" { e.profile = a.launcher; }
+        // The game's IGDB id finds the player's copy whatever its title (one-game entries only).
+        if e.games.len() == 1 && type_of(a.about) == "map" && type_of(a.about.igdb) == "i64" && a.about.igdb > 0 {
+            e.games[0].igdb = a.about.igdb;
+        }
+        // Projects that won't get updates any more.
+        if a.status == "ended" {
+            e.ended = if type_of(a.status_note) == "string" && a.status_note != "" { a.status_note } else { "Its developer stopped working on it." };
+        } else if a.archived == true {
+            e.ended = "Its repository is archived.";
+        }
         // Android: where the app keeps its saves in shared storage, which Romora reads with
         // "All files access". Several paths are alternatives: the first is used.
         if type_of(a.android_saves) == "array" && a.android_saves.len() > 0 && type_of(a.android_saves[0]) == "string" && a.android_saves[0].starts_with("{storage}/") {

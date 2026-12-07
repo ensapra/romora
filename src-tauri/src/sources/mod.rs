@@ -55,6 +55,8 @@ pub struct GameFile {
     pub save_dir: PathBuf,
     /// RetroAchievements game id, when RomM has matched the game.
     pub ra_id: Option<u64>,
+    /// IGDB game id, when RomM has matched the game: finds its ports whatever the title says.
+    pub igdb: Option<u64>,
 }
 
 /// A place games come from.

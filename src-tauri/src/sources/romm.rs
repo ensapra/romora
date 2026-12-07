@@ -90,6 +90,7 @@ impl RomSource for RommSource {
             save_dir,
             path,
             ra_id: rom.ra_id(),
+            igdb: rom.igdb_id(),
         })
     }
 
@@ -137,7 +138,7 @@ mod tests {
 
     fn rom() -> Rom {
         Rom { id: 7, name: None, fs_name: "game.sfc".into(), platform_slug: "snes".into(), platform_display_name: None, fs_size_bytes: 1,
-            path_cover_small: None, path_cover_large: None, has_multiple_files: false, sha1_hash: None, ra_id: None, rom_user: None }
+            path_cover_small: None, path_cover_large: None, has_multiple_files: false, sha1_hash: None, ra_id: None, igdb_id: None, rom_user: None }
     }
 
     #[test]

@@ -220,6 +220,9 @@ pub struct Rom {
     /// RetroAchievements game id, when RomM matched the game there (RomM 4.0 and later).
     #[serde(default)]
     pub ra_id: Option<i64>,
+    /// IGDB game id, when RomM matched the game there.
+    #[serde(default)]
+    pub igdb_id: Option<i64>,
     /// The signed-in player's own data for this ROM (last played), when RomM sends it.
     #[serde(default)]
     pub rom_user: Option<RomUser>,
@@ -235,6 +238,11 @@ impl Rom {
     /// The RetroAchievements game id RomM matched, if any.
     pub fn ra_id(&self) -> Option<u64> {
         self.ra_id.filter(|&id| id > 0).map(|id| id as u64)
+    }
+
+    /// The IGDB game id RomM matched, if any.
+    pub fn igdb_id(&self) -> Option<u64> {
+        self.igdb_id.filter(|&id| id > 0).map(|id| id as u64)
     }
 }
 
@@ -685,6 +693,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            igdb_id: None,
             rom_user: None,
         };
         assert_eq!(content_path(&rom), "/api/roms/7/content/Zelda%20%28USA%29%20%5B%21%5D.z64");

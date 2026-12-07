@@ -832,6 +832,7 @@ mod tests {
             has_multiple_files: false,
             sha1_hash: None,
             ra_id: None,
+            igdb_id: None,
             rom_user: None,
         }
     }
