@@ -112,6 +112,11 @@ pub fn display_name(name: &str) -> String {
         .unwrap_or_else(|| name.to_string())
 }
 
+/// Every console RomM knows, as (slug, display name), for the UI's console names.
+pub fn all_names() -> &'static [(&'static str, &'static str)] {
+    romm_data::PLATFORMS
+}
+
 /// The libretro-thumbnails folder for a console, when libretro has one.
 pub fn libretro_system(name: &str) -> Option<&'static str> {
     let slug = canonical(name)?;

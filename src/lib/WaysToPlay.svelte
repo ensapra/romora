@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, type Game, type PlayOption } from "./api";
   import PlayOptionRow from "./PlayOptionRow.svelte";
+  import { openApp, withFiles } from "./catalog.svelte";
+  import { lib } from "./state.svelte";
 
   let {
     game,
@@ -22,6 +24,8 @@
   $effect(() => {
     api
       .playOptions(game.platform, game.name)
+      // Ways with no file for this device aren't offered: they would only fail to download.
+      .then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id)))
       .then((o) => {
         options = o;
         favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
@@ -67,6 +71,9 @@
             title="Favourite: always ranked first for you"
             onclick={() => toggleFavourite(o)}>{favourites[o.id] ? "★" : "☆"}</button
           >
+          <button class="star info" aria-label="About {o.name}" title="About {o.name}: versions, links and what it does" onclick={() => openApp(o.id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
+          </button>
         </li>
       {/each}
     </ul>
@@ -142,6 +149,21 @@
   }
   .star.on {
     color: #f5c542;
+  }
+  .info {
+    display: grid;
+    place-items: center;
+  }
+  .info svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .info:hover {
+    color: var(--text);
   }
   .star:focus-visible {
     outline: 2px solid var(--accent);

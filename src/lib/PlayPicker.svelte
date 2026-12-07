@@ -8,6 +8,7 @@
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import { lib } from "./state.svelte";
+  import { withFiles } from "./catalog.svelte";
 
   let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null, name: string | null) => void; onClose: () => void } =
     $props();
@@ -31,7 +32,7 @@
 
   onMount(() => {
     const previous = document.activeElement as HTMLElement | null;
-    Promise.all([api.playOptions(game.platform, game.name), api.gameChoice(game.id).catch(() => null)])
+    Promise.all([api.playOptions(game.platform, game.name).then((o) => withFiles(o, installed)), api.gameChoice(game.id).catch(() => null)])
       .then(([o, saved]) => {
         options = o;
         chosen = (saved && o.some((x) => x.id === saved) ? saved : o[0]?.id) ?? null;

@@ -7,7 +7,7 @@
   import { catalogItem } from "./catalog.svelte";
   import { ratingLine } from "./playOptions";
   import { kindLabel } from "./ports";
-  import { saveWarning } from "./saves";
+  import { saveWarning, saveWarningDetail } from "./saves";
 
   let {
     option: o,
@@ -22,7 +22,7 @@
     {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if installed}{" · Installed"}{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
   {/snippet}
   {#snippet note()}
-    {#if saveWarning(o)}<span class="save-warning" title={saveWarning(o)}>{saveWarning(o)}</span>{/if}
+    {#if saveWarning(o)}<span class="save-warning" title={saveWarningDetail(o)}>{saveWarning(o)}</span>{/if}
   {/snippet}
   {@render children?.()}
 </AppRow>
