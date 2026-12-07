@@ -19,7 +19,8 @@ pub struct SaveEntry {
     updated_at: String,
 }
 
-/// Every save on RomM for this account, newest first.
+/// Every save on RomM for this account, newest first. A game's older copies of the same save
+/// in another emulator's format are left out: sync keeps only the newest one in play.
 #[tauri::command]
 pub async fn list_saves(lib: State<'_, Library>) -> Result<Vec<SaveEntry>, String> {
     if !matches!(lib.config.locked().source, Some(LibrarySource::Romm(_))) {
@@ -57,6 +58,56 @@ pub async fn list_saves(lib: State<'_, Library>) -> Result<Vec<SaveEntry>, Strin
         })
         .collect();
     out.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-    Ok(out)
+    Ok(one_per_save(out))
+}
+
+/// Keeps the first (newest) entry of each game's save, whatever format it is in.
+fn one_per_save(saves: Vec<SaveEntry>) -> Vec<SaveEntry> {
+    let mut seen = std::collections::HashSet::new();
+    saves
+        .into_iter()
+        .filter(|s| match crate::saves::save_slot(&s.file_name) {
+            Some(slot) => seen.insert((s.game_id.clone(), slot)),
+            None => true,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(game: &str, file: &str) -> SaveEntry {
+        SaveEntry {
+            game_id: game.into(),
+            game: game.into(),
+            platform: String::new(),
+            file_name: file.into(),
+            emulator: None,
+            size: 0,
+            updated_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn shows_one_row_per_save() {
+        let list = vec![
+            entry("romm:1", "Wario Land 4 (USA, Europe).sav"),
+            entry("romm:1", "Wario Land 4 (USA, Europe).SaveRAM"),
+            entry("romm:2", "Wario Land 4 (USA, Europe).SaveRAM"),
+            entry("romm:3", "MARIO-1.eep"),
+            entry("romm:3", "MARIO-1.mpk"),
+        ];
+        let files: Vec<(String, String)> = one_per_save(list).into_iter().map(|s| (s.game_id, s.file_name)).collect();
+        assert_eq!(
+            files,
+            [
+                ("romm:1".into(), "Wario Land 4 (USA, Europe).sav".into()),
+                ("romm:2".into(), "Wario Land 4 (USA, Europe).SaveRAM".into()),
+                ("romm:3".into(), "MARIO-1.eep".into()),
+                ("romm:3".into(), "MARIO-1.mpk".into()),
+            ]
+        );
+    }
 }
 
