@@ -260,8 +260,8 @@ jobs:
       - run: npm ci
         if: steps.run.outputs.build == 'true'
       # Checks that the macOS app builds and bundles. Speed: one architecture (Apple silicon,
-      # the runner's own) and no LTO, instead of the release's universal, fully optimised
-      # build (about 3x slower). The release workflow still builds and ships the universal app.
+      # the runner's own) and no LTO, instead of the release's per-arch, fully optimised
+      # build (about 3x slower). The release workflow builds and ships both Mac apps.
       - name: Build the app
         if: steps.run.outputs.build == 'true'
         env:
