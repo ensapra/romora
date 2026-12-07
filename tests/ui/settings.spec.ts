@@ -134,41 +134,52 @@ test("on a phone, Settings opens on the section list and each section has a way 
   await expect(page.locator(".settings")).toHaveCount(0);
 });
 
-test("Settings lists Addons, browses the repository's, adds one and removes one with a second tap @phone", async ({ library: page }) => {
+test("Addons: one list for sources, covers, ports and emulators, each with its own settings @phone", async ({ library: page }) => {
   await openSettings(page, "Addons");
-  for (const name of ["Quiver", "RecompLauncher"]) {
+  for (const name of ["RomM · Home server", "Folder · Games", "libretro thumbnails", "Quiver", "RecompLauncher"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
-  // A source that couldn't be reached keeps its last list and says so.
   await expect(page.getByText("Refresh failed, using its last list")).toBeVisible();
-  // Turning one off.
-  const use = page.getByRole("switch", { name: "Use RecompLauncher" });
-  await use.click();
-  await expect(use).toHaveAttribute("aria-checked", "false");
+  // Opening one shows only what it gives, each on its own switch; saves go to one place.
+  await page.getByRole("button", { name: "Open Folder · Games" }).click();
+  await expect(page.getByRole("switch", { name: "Ports" })).toHaveCount(0);
+  const saves = page.getByRole("switch", { name: /^Saves/ });
+  await expect(saves).toHaveAttribute("aria-checked", "false");
+  await saves.click();
+  await expect(saves).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  await page.getByRole("button", { name: "Open RomM · Home server" }).click();
+  await expect(page.getByRole("switch", { name: /^Saves/ })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
+  await page.getByRole("button", { name: "‹ Addons" }).click();
   // Updates are automatic; going back undoes the last one.
   await expect(page.getByRole("button", { name: /Update to/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open Quiver" }).click();
   await page.getByRole("button", { name: "Back to 1.0.0" }).click();
   await expect(page.getByRole("button", { name: "Back to 1.0.0" })).toHaveCount(0);
-  // The repository's Addons are listed without asking; installed ones and broken ones are told apart.
+  // Removing: the first tap arms it, the second removes.
+  await page.getByRole("button", { name: "Remove Quiver" }).click();
+  await page.getByRole("button", { name: "Remove?" }).click();
+  await expect(page.getByRole("switch", { name: "Use Quiver" })).toHaveCount(0);
+  // The repository's Addons show without asking; one with a sign-in opens on it.
   const more = page.locator("section", { has: page.getByRole("heading", { name: "More Addons" }) });
-  await expect(more.getByText("Scoop Emulators", { exact: true })).toBeVisible();
-  await expect(more.getByText("Quiver", { exact: true })).toHaveCount(0);
   await expect(more.getByText("Needs Romora 0.3.0 or newer")).toBeVisible();
-  await more.locator(".addon", { hasText: "Scoop Emulators" }).getByRole("button", { name: "Add" }).click();
-  await expect(more.getByText("Scoop Emulators", { exact: true })).toHaveCount(0);
-  // Adding one by address: the green + opens the field, checked first, then added.
-  await page.getByRole("button", { name: "Add an Addon" }).click();
+  await more.locator(".addon", { hasText: "Google Drive" }).getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Signed in as pau@example.com")).toBeVisible();
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  // The green + adds a RomM server, a folder or an Addon by address.
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await page.getByRole("button", { name: "RomM server" }).click();
+  await expect(page.getByLabel("Server address")).toHaveValue("");
+  await page.getByRole("button", { name: "‹ Addons" }).click();
+  await page.locator(".title-add").click();
+  await page.getByRole("button", { name: "Addon by address" }).click();
   await page.getByLabel("Addon address").fill("someone/romora-homebrew");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const preview = page.locator(".addon", { hasText: "Reads example.org" });
-  await expect(preview).toBeVisible();
   await preview.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("romora-homebrew", { exact: true })).toBeVisible();
-  // Removing: the first tap arms it, the second removes.
-  const quiver = page.locator(".addon", { hasText: "Quiver" }).first();
-  await quiver.getByRole("button", { name: "Remove Quiver" }).click();
-  await quiver.getByRole("button", { name: "Remove?" }).click();
-  await expect(page.getByRole("switch", { name: "Use Quiver" })).toHaveCount(0);
 });
 
 test("Store settings offer pre-releases as an opt-in @phone", async ({ library: page }) => {

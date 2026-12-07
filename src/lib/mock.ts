@@ -143,23 +143,43 @@ let folderArtwork = false;
 let windowMode: WindowMode = "fullscreen";
 let prereleases = false;
 
-// Addons, as Settings > Addons shows them.
-function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0): AddonView {
+// Addons, as Settings > Addons shows them: game sources, artwork and the Store's lists in one place.
+type Kind = AddonView["provides"][number];
+function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0, provides: Kind[] = ["ports", "emulators"]): AddonView {
   return {
     id, name, version: "1.0.0", description, author: "Romora", homepage: null, license: "MIT", capabilities, hosts: [],
     enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
     report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
     problem: null, update_error: null, refresh_hours: 12, rollback: null,
+    provides, kinds_on: [...provides], fields: [], sign_in: null,
   };
 }
 const addons: AddonView[] = [
+  {
+    ...sampleAddon("romm-home", "RomM · Home server", "Your RomM server: games, BIOS, saves and covers.", [], true, 412, ["roms", "bios", "saves", "artwork"]),
+    fields: [
+      { id: "url", label: "Server address", kind: "url", value: "https://romm.home.lan", required: true },
+      { id: "username", label: "Username", kind: "text", value: "pau", required: true },
+      { id: "password", label: "Password", kind: "secret", value: "", set: true, required: true },
+    ],
+  },
+  {
+    ...sampleAddon("folder-games", "Folder · Games", "Games, BIOS and saves in a folder on this device, with covers found next to them.", [], true, 96, ["roms", "bios", "saves", "artwork"]),
+    kinds_on: ["roms", "bios", "artwork"],
+    fields: [{ id: "path", label: "Folder", kind: "folder", value: "D:\\Games", required: true }],
+  },
+  sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art, title screens and logos for most consoles.", [], true, 0, ["artwork"]),
   { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), version: "1.1.0", rollback: "1.0.0" },
   {
-    ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270),
+    ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
     report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
   },
+  sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
+  sampleAddon("obtainium-emulators", "Obtainium Emulation Pack", "Android emulators from GitHub.", ["catalog"], true, 25, ["emulators"]),
+  sampleAddon("romora-emulators", "Romora emulators", "Emulators no other source lists yet.", ["catalog"], true, 7, ["emulators"]),
 ];
-const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report } }));
+const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report }, kinds_on: [...a.kinds_on], fields: a.fields.map((f) => ({ ...f })), sign_in: a.sign_in && { ...a.sign_in } }));
+const addonView = (id: string) => addonViews().find((a) => a.id === id)!;
 
 // Versions per entry, kept while the page is open.
 const versions = new Map<string, AppVersion[]>();
@@ -662,10 +682,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (!/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
       const parts = from.split("/").filter(Boolean);
       const id = (from.endsWith("/addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.json$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
-      const known: Record<string, string> = { "scoop-emulators": "Scoop Emulators", "obtainium-emulators": "Obtainium Emulation Pack" };
+      const known: Record<string, string> = { steamgriddb: "SteamGridDB", "google-drive": "Google Drive" };
       if (cmd === "addon_preview")
         return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
-      addons.push(sampleAddon(id, known[id] ?? id, "An Addon from " + from, ["catalog"], false));
+      const about: Record<string, string> = { steamgriddb: "Community covers, heroes and logos.", "google-drive": "Games and saves in your Google Drive." };
+      const a = sampleAddon(id, known[id] ?? id, about[id] ?? "An Addon from " + from, ["catalog"], false, 0, id === "steamgriddb" ? ["artwork"] : id === "google-drive" ? ["roms", "saves"] : ["ports"]);
+      if (id === "steamgriddb") a.fields = [{ id: "api_key", label: "API key", kind: "secret", value: "", set: false, required: true }];
+      if (id === "google-drive") [a.sign_in, a.kinds_on] = [{ provider: "Google", account: null }, ["roms"]];
+      addons.push(a);
       return addonViews().find((a) => a.id === id) as T;
     }
     case "addon_removal_impact":
@@ -680,13 +704,46 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       [a.version, a.rollback] = [a.rollback ?? a.version, null];
       return addonViews().find((x) => x.id === args.id) as T;
     }
+    case "addon_set_kind": {
+      const a = addons.find((x) => x.id === args.id)!;
+      a.kinds_on = a.kinds_on.filter((k) => k !== args.kind);
+      if (args.on) {
+        // Saves sync to one place.
+        if (args.kind === "saves") for (const o of addons) o.kinds_on = o.kinds_on.filter((k) => k !== "saves");
+        a.kinds_on.push(args.kind);
+      }
+      return addonViews() as T;
+    }
+    case "addon_set_field": {
+      const f = addons.find((x) => x.id === args.id)!.fields.find((x) => x.id === args.field)!;
+      if (f.kind === "secret") [f.value, f.set] = ["", args.value !== ""];
+      else f.value = args.value;
+      return addonView(args.id) as T;
+    }
+    case "addon_sign_in":
+    case "addon_sign_out": {
+      const a = addons.find((x) => x.id === args.id)!;
+      if (a.sign_in) a.sign_in.account = cmd === "addon_sign_in" ? "pau@example.com" : null;
+      return addonView(args.id) as T;
+    }
+    case "addon_add_builtin": {
+      const n = addons.filter((a) => a.id.startsWith(args.kind)).length + 1;
+      const id = `${args.kind}-${n}`;
+      const a = args.kind === "romm"
+        ? { ...sampleAddon(id, "RomM · New server", "Your RomM server: games, BIOS, saves and covers.", [], false, 0, ["roms", "bios", "saves", "artwork"] as Kind[]), fields: [{ id: "url", label: "Server address", kind: "url" as const, value: "", required: true }, { id: "username", label: "Username", kind: "text" as const, value: "", required: true }, { id: "password", label: "Password", kind: "secret" as const, value: "", set: false, required: true }] }
+        : { ...sampleAddon(id, `Folder · ${String(args.path ?? "Games 2").split(/[\\/]/).pop()}`, "Games, BIOS and saves in a folder on this device, with covers found next to them.", [], false, 0, ["roms", "bios", "saves", "artwork"] as Kind[]), fields: [{ id: "path", label: "Folder", kind: "folder" as const, value: String(args.path ?? "~/Games 2"), required: true }] };
+      a.kinds_on = a.kinds_on.filter((k) => k !== "saves");
+      a.report.refreshed_at = null;
+      addons.splice(addons.findIndex((x) => x.provides.includes("ports") || x.provides.includes("emulators")), 0, a);
+      return addonView(id) as T;
+    }
     case "addon_directory": {
       const raw = (id: string) => `https://raw.githubusercontent.com/ensapra/romora/main/addons/${id}/addon.json`;
       return [
-        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], lists: true, problem: null },
-        { id: "scoop-emulators", name: "Scoop Emulators", description: "Windows emulators from the Scoop Emulators bucket, with checked downloads.", version: "1.0.0", from: raw("scoop-emulators"), capabilities: ["catalog", "releases"], lists: true, problem: null },
-        { id: "obtainium-emulators", name: "Obtainium Emulation Pack", description: "Android emulators from the Obtainium Emulation Pack.", version: "1.0.0", from: raw("obtainium-emulators"), capabilities: ["catalog"], lists: true, problem: null },
-        { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
+        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], provides: ["ports", "emulators"], lists: true, problem: null },
+        { id: "steamgriddb", name: "SteamGridDB", description: "Community covers, heroes and logos. Needs a free API key.", version: "1.0.0", from: raw("steamgriddb"), capabilities: ["catalog"], provides: ["artwork"], lists: true, problem: null },
+        { id: "google-drive", name: "Google Drive", description: "Games and saves in your Google Drive. Sign in with Google.", version: "1.0.0", from: raw("google-drive"), capabilities: ["catalog"], provides: ["roms", "saves"], lists: true, problem: null },
+        { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], provides: ["ports"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
       ] as T;
     }
     case "set_source_choice":

@@ -162,6 +162,12 @@ export type AddonReport = {
   offline: boolean;
   error: string | null;
 };
+/** What an Addon can give Romora. Each one it offers can be switched on and off. */
+export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "saves" | "artwork";
+/** A setting an Addon asks for. Secrets are kept in the system keychain and never sent back. */
+export type AddonField = { id: string; label: string; kind: "text" | "url" | "secret" | "folder"; value: string; set?: boolean; required?: boolean };
+/** An Addon's own sign-in (OAuth), run by Romora in the browser. */
+export type AddonSignIn = { provider: string; account: string | null };
 export type AddonView = {
   id: string;
   name: string;
@@ -184,6 +190,11 @@ export type AddonView = {
   refresh_hours: number | null;
   /** The version before its last update, to go back to. */
   rollback: string | null;
+  /** What it can give, and which of those are on. */
+  provides: AddonKind[];
+  kinds_on: AddonKind[];
+  fields: AddonField[];
+  sign_in: AddonSignIn | null;
 };
 export type AddonPreview = {
   id: string;
@@ -197,7 +208,7 @@ export type AddonPreview = {
   /** Replaces an installed Addon of that version. */
   replaces: string | null;
 };
-export type AddonListing = { id: string; name: string; description: string; version: string; from: string; capabilities: AddonCapability[]; lists: boolean; problem: string | null };
+export type AddonListing = { id: string; name: string; description: string; version: string; from: string; capabilities: AddonCapability[]; provides: AddonKind[]; lists: boolean; problem: string | null };
 
 /** One release of a port or emulator, for its versions list. Several can be installed side by side. */
 export type AppVersion = {
@@ -489,6 +500,13 @@ export const api = {
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
   rollbackAddon: (id: string) => call<AddonView>("addon_rollback", { id }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
+  /** Turns one thing an Addon gives on or off. Saves go to one place: turning them on here turns them off elsewhere. */
+  setAddonKind: (id: string, kind: AddonKind, on: boolean) => call<AddonView[]>("addon_set_kind", { id, kind, on }),
+  setAddonField: (id: string, field: string, value: string) => call<AddonView>("addon_set_field", { id, field, value }),
+  addonSignIn: (id: string) => call<AddonView>("addon_sign_in", { id }),
+  addonSignOut: (id: string) => call<AddonView>("addon_sign_out", { id }),
+  /** Adds a RomM server or a folder: built-in Addons you can have several of. */
+  addBuiltinAddon: (kind: "romm" | "folder", path?: string) => call<AddonView>("addon_add_builtin", { kind, path }),
   /** Which Addon a project installs from, when several list it. */
   setSourceChoice: (id: string, addon: string) => call<void>("set_source_choice", { id, addon }),
   appVersions: (id: string) => call<AppVersion[]>("app_versions", { id }),
