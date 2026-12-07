@@ -6,7 +6,7 @@
   import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "./api";
   import { consoleName } from "./consoles";
   import { focusFirst, onAction } from "./gamepad.svelte";
-  import { howMade, kindLabel, portGames, portType, sameGame } from "./ports";
+  import { kindLabel, portGames, sameGame } from "./ports";
   import { installApp, lib, prepareGame, uninstallApp } from "./state.svelte";
   import { downloadable } from "./catalog.svelte";
   import StoreArt from "./StoreArt.svelte";
@@ -29,6 +29,8 @@
   const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
 
   let versions = $state<AppVersion[] | null>(null);
+  /** The newest stable release (the list is newest first), tagged "Latest". */
+  const latestStable = $derived(versions?.findIndex((v) => v.channel === "stable") ?? -1);
   let scan = $state<Scan | null>(null);
   let sha = $state<string | null>(null);
   let favourite = $state(false);
@@ -198,7 +200,7 @@
       {/if}
       <section aria-label="About">
         <h3 class="section-title">About</h3>
-        <p class="desc">{item.description ?? ""}{#if port}{" "}{howMade[portType(item)]}{/if}</p>
+        <p class="desc">{item.description ?? ""}</p>
         {#if item.requires && !port}<p class="muted small">You need: {item.requires}</p>{/if}
         {#if support}
           <ul class="support" aria-label="What Romora does with it">
@@ -226,17 +228,17 @@
           <Loading />
         {:else}
           <ul class="versions">
-            {#each versions as v (v.version)}
+            {#each versions as v, n (v.version)}
               <li class:current={v.current}>
                 <div class="v-name">
                   <strong>{v.version}</strong>
                   <span class="muted small">
-                    {#if v.channel !== "stable"}<span class="channel">{v.channel === "nightly" ? "Nightly" : "Pre-release"}</span>{/if}
+                    {#if v.channel !== "stable"}<span class="channel">{v.channel === "nightly" ? "Nightly" : "Pre-release"}</span>{:else if n === latestStable}<span class="channel latest">Latest</span>{/if}
                     {[when(v.published), mb(v.size)].filter(Boolean).join(" · ")}
                   </span>
                 </div>
                 {#if v.current}
-                  <span class="ok small">In use</span>
+                  <span class="ok small in-use">In use</span>
                 {:else if v.installed}
                   <button class="btn mini-btn" disabled={busy === v.version} onclick={() => run(v, "use")}>Use</button>
                   <button class="btn ghost mini-btn" disabled={busy === v.version} onclick={() => run(v, "remove")} aria-label="Remove {v.version}">Remove</button>
@@ -426,6 +428,9 @@
     font-weight: 600;
   }
   .mini-btn { padding: 6px 12px; font-size: 0.85rem; }
+  /* Sits where the Install button would, so the column lines up. */
+  .in-use { padding: 6px 12px; }
+  .channel.latest { color: var(--accent); }
 
   .facts {
     display: flex;
@@ -460,6 +465,8 @@
     .panel {
       --pad: 16px;
       inset: var(--safe-top, 0px) 0 0;
+      /* Clear the phone's navigation bar, so the last section isn't under it. */
+      padding-bottom: calc(var(--pad) + var(--safe-bottom, 0px));
       width: 100%;
       height: auto;
       max-height: none;

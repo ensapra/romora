@@ -1,7 +1,8 @@
 // The Store's catalog entries, loaded once by the shell and shared, so any list of ports or
 // emulators can show the same pictures as the Store. Also the one details window for an entry,
 // which any screen can open (Store tiles, Library tiles, a game's ways to play).
-import { api, type StoreItem } from "./api";
+import { api, type StoreItem, type Support } from "./api";
+import { availableHere } from "./ports";
 
 // Raw state: thousands of entries that never change in place. A deep proxy over them made every
 // Store view slow; the list is replaced whole when the catalog changes.
@@ -53,9 +54,9 @@ export function downloadable(id: string): Promise<boolean> {
   return p;
 }
 
-/** The ways to play that can actually be got here: installed ones, and ones whose newest
- * release has a file for this device. Checked together, so a list settles once. */
-export async function withFiles<T extends { id: string }>(list: T[], installed: (id: string) => boolean): Promise<T[]> {
-  const ok = await Promise.all(list.map((o) => (installed(o.id) ? true : downloadable(o.id))));
+/** The ways to play that can actually be got here: installed ones, and ones Romora installs
+ * here whose newest release has a file for this device. Checked together, so a list settles once. */
+export async function withFiles<T extends { id: string; support?: Support | null }>(list: T[], installed: (id: string) => boolean): Promise<T[]> {
+  const ok = await Promise.all(list.map((o) => (installed(o.id) ? true : availableHere(o, false) && downloadable(o.id))));
   return list.filter((_, i) => ok[i]);
 }

@@ -87,7 +87,8 @@ capability contract and the distinction between automated evidence and real-devi
   in Romora too and install through Android's own install screen, and RetroArch's saves sync with
   RomM like on a computer.
 - **A Store to browse them:** a New and trending banner, a For you row built from the games
-  you have, and a folder per console. Its sections can be hidden and reordered in Settings.
+  you have, and a folder per console. Its sections can be hidden and reordered in Settings
+  It only lists what your device can run, fully supported ports and emulators first.
 - **Downloads like a game launcher:** live speed graph and time left, then the queue and what
   finished, resuming after you close Romora.
 - **Controller first** on every platform, with achievements built in.

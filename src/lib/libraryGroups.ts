@@ -6,6 +6,7 @@
 import type { Game, Installed, StoreItem } from "./api";
 import { consoleName, consoleRank } from "./consoles";
 import { byRecentPlay } from "./order";
+import { availableHere } from "./ports";
 
 export type LibraryGroup = "console" | "type" | "state" | "letter" | "played";
 export const libraryGroups: { id: LibraryGroup; label: string; hint: string }[] = [
@@ -129,7 +130,7 @@ export function consoleFolders(games: Game[], apps: Installed[], items: StoreIte
   }
   const installed = new Set(apps.map((a) => a.id));
   for (const i of items)
-    if (i.kind !== "emulator" && !installed.has(i.id))
+    if (i.kind !== "emulator" && !installed.has(i.id) && availableHere(i, false))
       for (const p of new Set(i.games.map((g) => g.platform))) {
         const f = folders.get(p);
         if (f) f.morePorts++;

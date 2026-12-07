@@ -101,10 +101,13 @@ pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Setti
         _ => 1,
     };
     let fav = |id: &str| !mine.favourites.contains(id);
+    // Fully supported ways to play (install, direct start, setup, saves) before partial ones.
+    let full = |m: &Manifest| std::cmp::Reverse(m.support(platform).score());
     found.sort_by(|a, b| {
         pinned(&a.id)
             .cmp(&pinned(&b.id))
             .then(fav(&a.id).cmp(&fav(&b.id)))
+            .then(full(a).cmp(&full(b)))
             .then(kind_rank(a.kind).cmp(&kind_rank(b.kind)))
             .then(weighted(b.rating).total_cmp(&weighted(a.rating)))
             .then(tier_rank(a.tier).cmp(&tier_rank(b.tier)))
@@ -138,9 +141,11 @@ mod tests {
 
     fn catalog() -> Vec<Manifest> {
         let build = json!([{ "platform": "windows-x86_64", "asset": "\\.zip$" }]);
+        // Started with the ROM, so it's as supported as the emulators.
+        let port_build = json!([{ "platform": "windows-x86_64", "asset": "\\.zip$", "args": ["{rom}"] }]);
         vec![
             entry(json!({ "id": "mm", "name": "MM Recomp", "kind": "port", "source": { "repo": "a/mm" },
-                "games": [{ "platform": "n64", "title": "The Legend of Zelda: Majora's Mask" }], "builds": build })),
+                "games": [{ "platform": "n64", "title": "The Legend of Zelda: Majora's Mask" }], "builds": port_build })),
             entry(json!({ "id": "n64", "name": "N64 Emu", "kind": "emulator", "systems": ["n64"], "source": { "repo": "a/emu" }, "builds": build })),
             entry(json!({ "id": "psx", "name": "PSX Emu", "kind": "emulator", "systems": ["psx"], "source": { "repo": "a/psx" }, "builds": build })),
         ]
@@ -198,6 +203,16 @@ mod tests {
         assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--emu", "a--mm"]);
         cat[0].tier = Some(Tier::A);
         assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--mm", "a--emu"]);
+    }
+
+    #[test]
+    fn fully_supported_options_come_first() {
+        let mut cat = catalog();
+        // A port Play can only open (pick the game in its menu) sinks below a direct start,
+        // however well rated.
+        cat[0].builds[0].args = None;
+        cat[0].rating = Some(Rating { score: 5.0, count: 900 });
+        assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--emu", "a--mm"]);
     }
 
     #[test]

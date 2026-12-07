@@ -380,6 +380,14 @@ pub struct Support {
     pub notes: Vec<String>,
 }
 
+impl Support {
+    /// How much Romora does with it, higher first: installs, then Play starts the game, then
+    /// setup, then saves. Fully supported entries come first wherever options are ranked.
+    pub fn score(&self) -> u8 {
+        (self.install as u8) * 8 + (self.launch == Launch::Direct) as u8 * 4 + (self.configure as u8) * 2 + self.saves as u8
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Launch {

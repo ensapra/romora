@@ -13,10 +13,11 @@
   import { installApp, lib } from "../state.svelte";
   import { platform } from "../platform.svelte";
   import { openApp } from "../catalog.svelte";
+  import { availableHere } from "../ports";
   import { featured as pickFeatured, gameKey, rank, stackByGame, type GameStack, type Mine } from "../storeRank";
   import { PAGE, revealMore } from "../reveal";
 
-  let { query, items }: { query: string; items: StoreItem[] } = $props();
+  let { query, items: all }: { query: string; items: StoreItem[] } = $props();
 
   /** The console folder that is open, like the Library's, and the game whose ports are open in it. */
   let folder = $state<string | null>(null);
@@ -26,6 +27,10 @@
 
   const name = consoleName;
 
+  const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
+  /** Only what this device can have: a build for it that Romora installs, or already installed. */
+  const items = $derived(all.filter((i) => availableHere(i, installed.has(i.id))));
+
   const consolesOf = (i: StoreItem) => (i.kind !== "emulator" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
   /** What each entry is searched by, worked out once per catalog rather than on every key press. */
@@ -33,7 +38,6 @@
     new Map(items.map((i) => [i.id, (i.name + " " + (i.aliases ?? []).join(" ") + " " + i.games.map((g) => g.title).join(" ") + " " + consolesOf(i).map(name).join(" ")).toLowerCase()])),
   );
 
-  const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
   const installUnavailable = $derived(inApp && !platform.info.capabilities.managed_app_installation);
 
   const mine = $derived.by((): Mine => {

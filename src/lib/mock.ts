@@ -346,8 +346,12 @@ const sampleRatings: Record<string, { score: number; count: number }> = {
   duckstation: { score: 4.6, count: 150 },
   mgba: { score: 4.5, count: 96 },
 };
+// Like the real catalog, only entries with a build for this device: on a phone, the few with an
+// Android release.
+const ANDROID_BUILDS = new Set(["dusklight", "sonic3air", "mgba", "melonds", "ppsspp", "snes9x"]);
+const onAndroid = typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
 // Every sample is listed by Quiver; ports by RecompLauncher too.
-const storeItems: StoreItem[] = storeList.map((i) => {
+const storeItems: StoreItem[] = storeList.filter((i) => !onAndroid || ANDROID_BUILDS.has(i.id)).map((i) => {
   const sources = [
     { addon: "quiver", addon_name: "Quiver", source_id: i.id, support: fullSupport, page: `https://quiverlauncher.com/apps/${i.id}` },
     ...(i.kind === "port" ? [{ addon: "recomplauncher", addon_name: "RecompLauncher", source_id: i.id, support: fullSupport, page: `https://recomplauncher.com/game/${i.id}` }] : []),
