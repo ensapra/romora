@@ -39,6 +39,18 @@ test("Saves: a backup can be restored", async ({ library: page }) => {
   await expect(row.getByRole("button", { name: "Restore" })).toBeEnabled({ timeout: 5_000 });
 });
 
+test("Saves: every copy of a game's save is listed and another one can be picked", async ({ library: page }) => {
+  await tab(page, "Saves").click();
+  const main = page.locator("main");
+  const other = main.locator(".row").filter({ hasText: "Pokémon Emerald.SaveRAM" });
+  await expect(other).toContainText("Not in use");
+  await expect(main.locator(".row").filter({ hasText: "Pokémon Emerald.sav" }).first()).toContainText("In use");
+  await other.getByRole("button", { name: "Use this save" }).click();
+  await expect(main.getByText("Now using Pokémon Emerald.SaveRAM")).toBeVisible({ timeout: 5_000 });
+  await expect(main.locator(".row").filter({ hasText: "Pokémon Emerald.SaveRAM" })).toContainText("In use");
+  await expect(main.locator(".row").filter({ hasText: "Pokémon Emerald.sav" }).getByRole("button", { name: "Use this save" })).toBeVisible();
+});
+
 test("Store: banner, For you and console folders; install and remove @phone", async ({ library: page }) => {
   await tab(page, "Store").click();
   await expect(page.getByRole("region", { name: "New and trending" })).toBeVisible();

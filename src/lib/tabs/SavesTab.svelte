@@ -97,6 +97,20 @@
     }
   }
 
+  /** Plays with another emulator's copy of a game's save from now on. The current copy goes to
+   * the backups on this device; RomM keeps both. */
+  async function useSave(s: SaveEntry) {
+    busy = s.game_id + s.file_name;
+    try {
+      await api.useSave(s.game_id, s.file_name);
+      notice = `Now using ${s.file_name}`;
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+
   async function restore(b: SaveBackup) {
     busy = b.id;
     try {
@@ -189,15 +203,32 @@
   {:else}
     <div class="rows">
       {#each shown as s (s.game_id + s.file_name)}
-        <button class="row">
-          <span class="game">
-            <strong>{s.game}</strong>
-            <span class="muted">{s.platform}{s.emulator ? ` · ${s.emulator}` : ""}</span>
-          </span>
-          <span class="file muted">{s.file_name}</span>
-          <span class="size muted">{kb(s.size)}</span>
-          <span class="when">{when(s.updated_at)}</span>
-        </button>
+        {#if s.choices > 1 && !s.in_use}
+          <!-- Another emulator's copy of this game's save: the player can switch to it. -->
+          <div class="row pick">
+            <span class="game">
+              <strong>{s.game}</strong>
+              <span class="muted">{s.platform}{s.emulator ? ` · ${s.emulator}` : ""} · {when(s.updated_at)} · Not in use</span>
+            </span>
+            <span class="file muted">{s.file_name}</span>
+            <span class="size muted">{kb(s.size)}</span>
+            <button class="btn ghost" disabled={busy !== null} onclick={() => useSave(s)}>
+              {busy === s.game_id + s.file_name ? "Switching…" : "Use this save"}
+            </button>
+          </div>
+        {:else}
+          <button class="row">
+            <span class="game">
+              <strong>{s.game}</strong>
+              <span class="muted"
+                >{s.platform}{s.emulator ? ` · ${s.emulator}` : ""}{#if s.choices > 1}{" · "}<em class="in-use">In use</em>{/if}</span
+              >
+            </span>
+            <span class="file muted">{s.file_name}</span>
+            <span class="size muted">{kb(s.size)}</span>
+            <span class="when">{when(s.updated_at)}</span>
+          </button>
+        {/if}
       {/each}
     </div>
   {/if}
@@ -276,6 +307,15 @@
   .row:focus-visible {
     border-color: var(--accent);
     outline: none;
+  }
+  .row.pick .btn {
+    white-space: nowrap;
+    justify-self: end;
+    padding-inline: 4px;
+  }
+  .in-use {
+    color: var(--accent);
+    font-style: normal;
   }
   .row.skeleton {
     height: 58px;

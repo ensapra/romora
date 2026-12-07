@@ -52,6 +52,10 @@ export type SaveEntry = {
   emulator: string | null;
   size: number;
   updated_at: string;
+  /** The copy sync plays with: the newest of the game's copies in different emulator formats. */
+  in_use: boolean;
+  /** How many copies of this save the game has in different emulator formats. */
+  choices: number;
 };
 
 export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
@@ -461,6 +465,7 @@ export const api = {
     call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
   listSaveBackups: () => call<SaveBackup[]>("list_save_backups"),
   restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
+  useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
   folderArtwork: () => call<boolean>("folder_artwork"),

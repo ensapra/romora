@@ -239,6 +239,7 @@ pub fn run() {
             saves::resolve_save_conflict,
             saves::list_save_backups,
             saves::restore_save_backup,
+            saves::use_save,
             saves::game_save_dir,
             saves::sync_settings,
             saves::set_conflict_policy,
