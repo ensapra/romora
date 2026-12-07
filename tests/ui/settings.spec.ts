@@ -136,13 +136,13 @@ test("on a phone, Settings opens on the section list and each section has a way 
 
 test("Settings lists Addons, adds one after a check and explains removing one @phone", async ({ library: page }) => {
   await openSettings(page, "Addons");
-  for (const name of ["Quiver", "RecompLauncher", "Retro Launcher", "Romora profiles"]) {
+  for (const name of ["Quiver", "RecompLauncher"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
   // A source that couldn't be reached keeps its last list and says so.
-  await expect(page.getByText(/Last refresh failed: github.com could not be reached/)).toBeVisible();
+  await expect(page.getByText(/Last refresh failed: recomplauncher.com could not be reached/)).toBeVisible();
   // Turning one off.
-  const use = page.getByRole("switch", { name: "Use Retro Launcher" });
+  const use = page.getByRole("switch", { name: "Use RecompLauncher" });
   await use.click();
   await expect(use).toHaveAttribute("aria-checked", "false");
   // Updating and going back.

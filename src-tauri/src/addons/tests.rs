@@ -134,64 +134,82 @@ fn quiver_releases_keep_channels_checksums_and_platforms() {
     assert_eq!(releases::choose(&sorted, Some(releases::Channel::Prerelease), None).unwrap().version, "v2.4.0-beta");
 }
 
-#[test]
-fn retro_launcher_installs_only_ready_made_builds() {
-    let files = json!({
-        "index.json": {
-            "schema_version": 2,
-            "platform_defaults": { "psx": { "bios_identity": { "required": true, "filenames": ["SCPH1001.BIN"] } } },
-            "platforms": { "psx": { "dir": "titles/psx", "titles": ["dragon-valor-psx", "built-psx", "missing-psx"] } }
-        },
-        "titles/psx/dragon-valor-psx.json": {
-            "id": "dragon-valor-psx", "name": "Dragon Valor", "kind": "recomp", "platform": "psx",
-            "description": "Dragon Valor (USA) statically recompiled.",
-            "rom_identity": { "sha1": ["110e7239892f1b7fe0848eea46fa75325cf16111"] },
-            "rom_extensions": [".cue", ".bin"],
-            "release": { "github": "victor-takai/dragon-valor-recomp", "asset_glob": { "linux": "*-linux-x64.zip", "windows": "*-windows-x64.zip", "macos": "" } },
-            "launch": { "linux": "DragonValorRecompiled", "windows": "DragonValorRecompiled.exe", "macos": "" },
-            "bios_identity": null
-        },
-        "titles/psx/built-psx.json": {
-            "id": "built-psx", "name": "Built", "kind": "decomp", "platform": "psx",
-            "release": { "github": "someone/built", "asset_glob": { "linux": "", "windows": "", "macos": "" } },
-            "launch": { "linux": "", "windows": "", "macos": "" },
-            "build": { "enabled": true }
-        }
+fn es_de() -> Vec<Manifest> {
+    let doc = |text: &str| super::fetch::decode(text.as_bytes(), super::manifest::Format::Xml).unwrap();
+    let answers = json!({
+        "android_rules": doc(include_str!("testdata/es-de/android_rules.xml")),
+        "android_systems": doc(include_str!("testdata/es-de/android_systems.xml")),
+        "windows_systems": doc(include_str!("testdata/es-de/windows_systems.xml")),
+        "linux_systems": doc(include_str!("testdata/es-de/linux_systems.xml")),
+        "macos_systems": doc(include_str!("testdata/es-de/macos_systems.xml")),
     });
-    let (entries, report) = read_catalog(&addon("retro-launcher"), responses(json!({ "catalog": files }))).unwrap();
-    assert_eq!(report.skipped, 0);
-    assert_eq!(entries.len(), 2, "a title the index names without a file is left out");
-    let dv = find(&entries, "dragon-valor-psx");
-    assert_eq!(dv.games[0].sha1, ["110e7239892f1b7fe0848eea46fa75325cf16111"]);
-    assert_eq!(dv.builds.len(), 2, "no macOS build when it names none");
-    assert_eq!(dv.requires.as_deref(), Some("Your own Dragon Valor (.cue, .bin), and the console's BIOS"));
-    assert!(dv.support("windows-x86_64").install);
-    let built = find(&entries, "built-psx");
-    assert!(!built.support("windows-x86_64").install);
-    assert!(built.unsupported.as_deref().unwrap().contains("source"));
+    let (entries, report) = read_catalog(&addon("es-de"), responses(answers)).unwrap();
+    assert_eq!(report.skipped, 0, "{:?}", report.problems);
+    entries
+}
+
+#[test]
+fn es_de_gives_launch_details_by_repository() {
+    let entries = es_de();
+    let duck = entries.iter().find(|e| e.id == "stenzek--duckstation").expect("DuckStation");
+    assert_eq!(duck.kind, Kind::Emulator);
+    assert!(duck.systems.contains(&"psx".to_string()));
+    // Desktop: the ROM as {rom}, fullscreen left to the player's window setting.
+    let win = duck.build_for("windows-x86_64").unwrap();
+    assert_eq!(win.args.as_deref(), Some(&["-batch".to_string(), "{rom}".to_string()][..]));
+    // Android: the app and activity from the find rules, the intent from the command.
+    let a = duck.build_for("android").unwrap().android.as_ref().unwrap();
+    assert_eq!(a.package, "com.github.stenzek.duckstation");
+    assert_eq!(a.activity.as_deref(), Some(".EmulationActivity"));
+    assert_eq!(a.extras.get("bootPath").map(String::as_str), Some("{rom_uri}"));
+    // RetroArch on Android: one launch, the core chosen per console.
+    let ra = entries.iter().find(|e| e.id == "libretro--retroarch").expect("RetroArch");
+    let a = ra.build_for("android").unwrap().android.as_ref().unwrap();
+    assert!(a.extras["LIBRETRO"].contains("{core}_libretro_android.so"), "{:?}", a.extras);
+    assert!(a.cores.contains_key("psx") && a.cores.contains_key("gba"), "{:?}", a.cores);
+    // ares starts each console differently, so no one argument list is taken for it.
+    if let Some(ares) = entries.iter().find(|e| e.id == "ares-emulator--ares") {
+        assert!(ares.builds.iter().all(|b| b.args.is_none()));
+    }
+}
+
+#[test]
+fn libretro_firmware_lists_known_dumps_by_console() {
+    let dat = include_str!("testdata/System.dat");
+    let (entries, firmware, _) = super::read_catalog_full(&addon("libretro-firmware"), responses(json!({ "dat": dat }))).unwrap();
+    assert!(entries.is_empty());
+    let psx = &firmware["psx"];
+    let scph = psx.iter().find(|f| f.name == "scph5501.bin").expect("scph5501.bin");
+    assert_eq!(scph.size, 524_288);
+    assert_eq!(scph.md5.as_deref().map(str::len), Some(32));
+    let dc = &firmware["dc"];
+    assert!(dc.iter().any(|f| f.name == "dc_boot.bin"), "a core's sub-folder is dropped from the name");
 }
 
 #[test]
 fn sources_merge_by_repository_and_fill_in_integration() {
     let (rl, q) = (recomplauncher(), quiver());
-    let profiles = crate::catalog::tests::profiles();
+    let (setup, launch) = (crate::catalog::tests::profiles(), es_de());
+    let none = super::Firmware::new();
     let listed = [
-        merge::Listed { addon: "quiver", name: "Quiver", entries: &q },
-        merge::Listed { addon: "recomplauncher", name: "RecompLauncher", entries: &rl },
-        merge::Listed { addon: "romora-profiles", name: "Romora profiles", entries: &profiles },
+        merge::Listed { addon: "quiver", name: "Quiver", entries: &q, lists: true, firmware: &none },
+        merge::Listed { addon: "recomplauncher", name: "RecompLauncher", entries: &rl, lists: true, firmware: &none },
+        merge::Listed { addon: "emulator-setup", name: "Emulator setup", entries: &setup, lists: false, firmware: &none },
+        merge::Listed { addon: "es-de", name: "ES-DE", entries: &launch, lists: false, firmware: &none },
     ];
     let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
-    // Zelda 64: Recompiled is in all three, under different ids and letter case: one entry.
+    // Zelda 64: Recompiled is in both catalogs, under different ids and letter case: one entry.
     let zelda: Vec<_> = all.iter().filter(|m| m.id == "zelda64recomp--zelda64recomp").collect();
     assert_eq!(zelda.len(), 1);
     let zelda = zelda[0];
     let from: Vec<_> = zelda.sources.iter().map(|s| s.addon.as_str()).collect();
-    assert_eq!(from.len(), 3, "{from:?}");
-    assert!(zelda.setup.is_some(), "window settings come from Romora's profile");
-    // DuckStation from Quiver gets Romora's setup and save locations.
+    assert_eq!(from.len(), 2, "{from:?}");
+    // DuckStation from Quiver gets Romora's setup and ES-DE's launch; neither is a source.
     let duck = all.iter().find(|m| m.id == "stenzek--duckstation").unwrap();
     assert!(duck.setup.is_some());
-    assert!(duck.sources.iter().any(|s| s.addon == "quiver"));
+    assert_eq!(duck.sources.iter().map(|s| s.addon.as_str()).collect::<Vec<_>>(), ["quiver"]);
+    // Setup data alone never lists anything.
+    assert!(!all.iter().any(|m| m.id == "aenu1--aps3e"), "aPS3e is only in the setup data here");
 
     // The player's choice of source decides where builds come from.
     let choices = BTreeMap::from([("zelda64recomp--zelda64recomp".to_string(), "recomplauncher".to_string())]);
@@ -246,19 +264,32 @@ fn live_sources() {
     for pkg in package::bundled() {
         let dir = cache.join(&pkg.manifest.id);
         std::fs::create_dir_all(&dir).unwrap();
-        let (entries, report) = rt.block_on(super::run_catalog(&pkg, &dir)).unwrap_or_else(|e| panic!("{}: {e}", pkg.manifest.id));
+        let (entries, firmware, report) = rt.block_on(super::run_catalog(&pkg, &dir)).unwrap_or_else(|e| panic!("{}: {e}", pkg.manifest.id));
+        if !firmware.is_empty() {
+            println!("{}: firmware for {} consoles, {} files", pkg.manifest.id, firmware.len(), firmware.values().map(Vec::len).sum::<usize>());
+        }
         let installable = entries.iter().filter(|e| e.support("windows-x86_64").install || e.support("linux-x86_64").install).count();
         println!("{}: {} entries ({installable} installable on Windows or Linux), {} skipped", pkg.manifest.id, entries.len(), report.skipped);
         for p in report.problems.iter().take(5) {
             println!("  skipped: {p}");
         }
-        assert!(!entries.is_empty(), "{} listed nothing", pkg.manifest.id);
+        assert!(!entries.is_empty() || !firmware.is_empty(), "{} gave nothing", pkg.manifest.id);
         assert!(report.skipped * 10 <= entries.len() + report.skipped, "{} skipped over a tenth of its entries", pkg.manifest.id);
-        lists.push((pkg.manifest.id.clone(), pkg.manifest.name.clone(), entries));
+        lists.push((pkg.manifest.id.clone(), pkg.manifest.name.clone(), entries, firmware, pkg.manifest.lists()));
     }
-    let listed: Vec<_> = lists.iter().map(|(id, name, e)| merge::Listed { addon: id, name, entries: e }).collect();
+    let listed: Vec<_> = lists.iter().map(|(id, name, e, f, l)| merge::Listed { addon: id, name, entries: e, lists: *l, firmware: f }).collect();
     let merged = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
     let shared = merged.iter().filter(|m| m.sources.len() > 1).count();
     println!("merged: {} projects, {shared} listed by more than one Addon", merged.len());
+    // Setup and launch data that no catalog lists the project of does nothing: report it, so
+    // a repository the catalogs name differently can be fixed.
+    for (id, _, entries, _, lists) in &lists {
+        if *lists {
+            continue;
+        }
+        let unused: Vec<&str> = entries.iter().filter(|e| !merged.iter().any(|m| m.source.key() == e.source.key() || m.source.old_keys().any(|k| k == e.source.key()))).map(|e| e.source.repo.as_str()).collect();
+        println!("{id}: {} of {} entries attach to nothing listed: {}", unused.len(), entries.len(), unused.join(", "));
+    }
     std::fs::remove_dir_all(cache).ok();
 }
+

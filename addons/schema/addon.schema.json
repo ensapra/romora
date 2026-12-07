@@ -51,7 +51,7 @@
             "properties": {
               "id": { "type": "string" },
               "urls": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^https://" } },
-              "format": { "enum": ["json", "zip"] },
+              "format": { "enum": ["json", "zip", "xml", "text"] },
               "pages": {
                 "type": "object",
                 "additionalProperties": false,

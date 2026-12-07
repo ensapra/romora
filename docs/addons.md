@@ -5,14 +5,16 @@ packages that read a source (a launcher's public list, an API, a JSON file) and 
 entries Romora understands. Installing, checking downloads, launching, setting up emulators and
 syncing saves stay in the app; an Addon only describes things.
 
-Romora ships four Addons, all on by default and all in [`addons/`](../addons):
+Romora ships five Addons, all on by default and all in [`addons/`](../addons). Two list
+projects; three only fill in setup for projects the others list, and are hidden from Settings:
 
 | Addon | Reads | Capabilities |
 | --- | --- | --- |
 | [Quiver](../addons/quiver) | Quiver's public API (`api.quiverlauncher.com/api/v1`) | catalog, releases |
 | [RecompLauncher](../addons/recomplauncher) | `recomplauncher.com/pc-catalog.json` | catalog, profiles |
-| [Retro Launcher](../addons/retro-launcher) | RetroPortingToolKit's Retro-Catalog (`catalog.zip`) | catalog |
-| [Romora profiles](../addons/romora-profiles) | its own `entries.json` | catalog, profiles |
+| [ES-DE](../addons/es-de) | ES-DE's `es_systems.xml` and `es_find_rules.xml` (launch arguments, Android packages and intents) | profiles |
+| [libretro firmware](../addons/libretro-firmware) | libretro-database `dat/System.dat` (known BIOS dumps: name, size, MD5) | profiles |
+| [Emulator setup](../addons/emulator-setup) | its own `entries.json`: emulator settings, BIOS, saves and port save folders no source has | profiles |
 
 Players manage them in **Settings › Addons**: turn them on and off, order them, refresh,
 update, roll back, remove, browse the [directory](../addons/directory.json) and add one by address.
@@ -64,7 +66,7 @@ The full schema is [`addons/schema/addon.schema.json`](../addons/schema/addon.sc
 | `id` | Lowercase, dash-separated, unique |
 | `version` | Semver. Updates are only offered for a higher version |
 | `requires.romora` | Semver range of Romora versions it works with. Out of range: listed with the reason, not run |
-| `capabilities` | `catalog` (lists entries), `releases` (gives a project's downloads), `profiles` (carries setup, saves, BIOS or launch data for entries other Addons list) |
+| `capabilities` | `catalog` (lists entries), `releases` (gives a project's downloads), `profiles` (carries setup, saves, BIOS or launch data for entries other Addons list). An Addon with `profiles` but not `catalog` never lists anything itself: its entries only fill in projects a listing Addon has |
 | `hosts` | Every host the Addon's requests may reach. Anything else is refused. `https` only |
 | `update` | Where a newer `addon.json` is published. Optional |
 | `files` | SHA-256 of every other file in the folder. A file that doesn't match is refused, at install and at load. Generate with `node scripts/addon-files.mjs addons/my-addon/` |
@@ -74,7 +76,7 @@ The full schema is [`addons/schema/addon.schema.json`](../addons/schema/addon.sc
 | Field | Description |
 | --- | --- |
 | `refresh_hours` | How often Romora fetches again (default 24). Players can refresh any time |
-| `requests` | What to fetch: `id`, `urls` (the first that answers wins, later ones are mirrors), `format` (`json`, default, or `zip`: a zip of JSON files read as a map of path to content) and `pages` for paged APIs: `param` (query parameter to send the cursor in), `next` (field holding the next cursor), `items` (field holding the page's items), `max` (page limit) |
+| `requests` | What to fetch: `id`, `urls` (the first that answers wins, later ones are mirrors), `format` (`json`, default; `zip`: a zip of JSON files read as a map of path to content; `xml`: each element as `{ tag, attrs, text, children }`; `text`: the body as a string) and `pages` for paged APIs: `param` (query parameter to send the cursor in), `next` (field holding the next cursor), `items` (field holding the page's items), `max` (page limit) |
 | `data` | A file of entries in the Addon folder, used as is |
 | `script` | A script whose `catalog(responses, ctx)` returns the entries |
 
@@ -102,9 +104,12 @@ can't read files, reach the network, load modules or `eval`, and its operations,
 | `github_repo(url)` | `owner/repo` from a github.com or raw.githubusercontent.com address, else `""` |
 | `glob_regex(glob)` | A file-name pattern as a regular expression |
 | `iso_date(ms)` | `YYYY-MM-DD` from Unix milliseconds |
+| `console_slug(name)` | RomM platform slug for a console name (`Sony - PlayStation` → `psx`), else `""` |
 
 `catalog(responses, ctx)` gets a map of request id to its JSON (paged requests come as one
-array) and returns an array of [entries](addon-entries.md). Leave out what you don't understand
+array) and returns an array of [entries](addon-entries.md), or
+`#{ entries: [...], firmware: #{ <console slug>: [#{ name, size, md5 }] } }` to also give the
+known BIOS dumps per console. Leave out what you don't understand
 rather than guessing; an entry without `source.repo` is dropped.
 
 `releases(response, entry, ctx)` returns an array of
@@ -125,7 +130,8 @@ source says. Files with a `sha256` are checked after download.
   do. The player can pick which one to install from; otherwise the one with the most support
   wins, then the Addon order in Settings.
 - **Gaps are filled.** Setup, saves, BIOS and launch data missing from the chosen source come
-  from another source of the same project, such as Romora profiles.
+  from another source of the same project, then from setup-only Addons (Emulator setup, ES-DE)
+  in Addon order.
 - **Honest support.** Each source shows plainly whether Romora can install, launch, configure
   and sync saves for it. `unsupported` entries are listed with the reason and `manual_steps`.
 
@@ -174,6 +180,5 @@ your `addon.json` address.
 - GitLab projects are listed, but their releases are not read yet.
 - RecompLauncher's list is its launcher's own data, not a documented interface; the script
   reads it defensively. Its documented `recomplauncher.json` is read from each release.
-- Most Retro Launcher titles build from source, so they are listed as not installable.
 - Quiver sends no ETag, so it is fetched in full on each refresh.
 - Android keeps one version of an app; side-by-side versions are for computers.

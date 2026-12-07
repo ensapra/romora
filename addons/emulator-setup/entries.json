@@ -1,0 +1,3136 @@
+[
+ {
+  "id": "aps3e",
+  "name": "aPS3e",
+  "kind": "emulator",
+  "source": {
+   "repo": "aenu1/aps3e"
+  },
+  "saves_note": "on Android it keeps saves in its own app storage, which Romora can't reach.",
+  "systems": [
+   "ps3"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "aenu.aps3e",
+     "activity": "aenu.aps3e.EmulatorActivity",
+     "action": "aenu.intent.action.APS3E",
+     "data": "",
+     "extras": {
+      "iso_uri": "{rom_uri}"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "ares",
+  "name": "ares",
+  "kind": "emulator",
+  "source": {
+   "repo": "ares-emulator/ares"
+  },
+  "aliases": [
+   "higan"
+  ],
+  "systems": [
+   "n64",
+   "snes",
+   "nes",
+   "genesis",
+   "sms",
+   "gb",
+   "gbc",
+   "gba",
+   "pce",
+   "ngp",
+   "ws"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ],
+  "bios": [
+   {
+    "system": "gba",
+    "name": "a Game Boy Advance BIOS",
+    "id": "gba",
+    "files": [
+     "gba_bios.bin",
+     "gba.bin",
+     "bios.rom",
+     "*.bin"
+    ],
+    "hint": "gba_bios.bin"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "--setting",
+     "GameBoyAdvance/Firmware/BIOS.World={bios.gba}",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "borderless": [
+      "--pseudofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "--setting",
+     "GameBoyAdvance/Firmware/BIOS.World={bios.gba}",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "borderless": [
+      "--pseudofullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "armsx2",
+  "name": "ARMSX2",
+  "kind": "emulator",
+  "source": {
+   "repo": "ARMSX2/ARMSX2"
+  },
+  "systems": [
+   "ps2"
+  ]
+ },
+ {
+  "id": "azahar",
+  "name": "Azahar",
+  "kind": "emulator",
+  "source": {
+   "repo": "azahar-emu/azahar"
+  },
+  "saves_note": "3DS saves are folders per game inside its SD card folder.",
+  "aliases": [
+   "Citra",
+   "Lime3DS"
+  ],
+  "systems": [
+   "3ds"
+  ],
+  "bios": [
+   {
+    "system": "3ds",
+    "name": "the 3DS AES keys (aes_keys.txt)",
+    "files": [
+     "aes_keys.txt"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/user/sysdata/aes_keys.txt",
+     "linux-x86_64": "{data_home}/azahar-emu/sysdata/aes_keys.txt"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "bizhawk",
+  "name": "BizHawk",
+  "kind": "emulator",
+  "source": {
+   "repo": "TASEmulators/BizHawk"
+  },
+  "systems": [
+   "nes",
+   "snes",
+   "n64",
+   "gb",
+   "gbc",
+   "gba",
+   "nds",
+   "genesis",
+   "sms",
+   "gamegear",
+   "psx",
+   "saturn",
+   "tg16",
+   "atari2600"
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{program_dir}/config.ini",
+    "linux-x86_64": "{program_dir}/config.ini"
+   },
+   "defaults": {
+    "LastWrittenFrom": "{app_version}"
+   },
+   "always": {
+    "PathEntries": {
+     "Paths[System=NES,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=SNES,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=N64,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GB_GBC_SGB,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GBA,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=NDS,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GEN,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=SMS,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=GG,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=PSX,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=SAT,Type=Save RAM]": {
+      "Path": "{saves}"
+     },
+     "Paths[System=PCE_PCECD_SGX_SGXCD,Type=Save RAM]": {
+      "Path": "{saves}"
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "cemu",
+  "name": "Cemu",
+  "kind": "emulator",
+  "source": {
+   "repo": "cemu-project/Cemu"
+  },
+  "saves_note": "Wii U saves are folders per game and user inside its mlc folder.",
+  "systems": [
+   "wiiu"
+  ],
+  "bios": [
+   {
+    "system": "wiiu",
+    "name": "the Wii U keys (keys.txt)",
+    "files": [
+     "keys.txt"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/portable/keys.txt",
+     "linux-x86_64": "{data_home}/Cemu/keys.txt"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "portable/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "citra-mmj",
+  "name": "Citra MMJ",
+  "kind": "emulator",
+  "source": {
+   "repo": "weihuoya/citra"
+  },
+  "systems": [
+   "3ds"
+  ]
+ },
+ {
+  "id": "cxbx-reloaded",
+  "name": "Cxbx-Reloaded",
+  "kind": "emulator",
+  "source": {
+   "repo": "Cxbx-Reloaded/Cxbx-Reloaded"
+  },
+  "saves_note": "Xbox saves live inside its emulated hard disk folder.",
+  "systems": [
+   "xbox"
+  ]
+ },
+ {
+  "id": "duckstation",
+  "name": "DuckStation",
+  "kind": "emulator",
+  "source": {
+   "repo": "stenzek/duckstation"
+  },
+  "systems": [
+   "psx"
+  ],
+  "bios": [
+   {
+    "system": "psx",
+    "name": "a PlayStation BIOS",
+    "files": [
+     "*.bin"
+    ],
+    "hint": "for example scph5501.bin for US games, scph5502.bin for European or scph5500.bin for Japanese"
+   }
+  ],
+  "setup": {
+   "format": "ini",
+   "portable": [
+    "portable.txt"
+   ],
+   "config": {
+    "windows-x86_64": "{program_dir}/settings.ini",
+    "linux-x86_64": "{config_home}/duckstation/settings.ini",
+    "macos": "{profile_home}/Library/Application Support/DuckStation/settings.ini"
+   },
+   "always": {
+    "BIOS": {
+     "SearchDirectory": "{bios}"
+    },
+    "MemoryCards": {
+     "Directory": "{saves}"
+    }
+   },
+   "defaults": {
+    "Main": {
+     "SetupWizardIncomplete": false,
+     "StartFullscreen": true,
+     "ConfirmPowerOff": false
+    },
+    "AutoUpdater": {
+     "CheckAtStartup": false
+    },
+    "MemoryCards": {
+     "Card1Type": "PerGameTitle"
+    },
+    "Hotkeys": {
+     "TogglePauseMenu": "SDL-0/Back & SDL-0/Start"
+    },
+    "Pad1": {
+     "Type": "AnalogController",
+     "Up": "SDL-0/DPadUp",
+     "Down": "SDL-0/DPadDown",
+     "Left": "SDL-0/DPadLeft",
+     "Right": "SDL-0/DPadRight",
+     "Cross": "SDL-0/A",
+     "Circle": "SDL-0/B",
+     "Square": "SDL-0/X",
+     "Triangle": "SDL-0/Y",
+     "Select": "SDL-0/Back",
+     "Start": "SDL-0/Start",
+     "L1": "SDL-0/LeftShoulder",
+     "R1": "SDL-0/RightShoulder",
+     "L2": "SDL-0/+LeftTrigger",
+     "R2": "SDL-0/+RightTrigger",
+     "L3": "SDL-0/LeftStick",
+     "R3": "SDL-0/RightStick",
+     "LLeft": "SDL-0/-LeftX",
+     "LRight": "SDL-0/+LeftX",
+     "LUp": "SDL-0/-LeftY",
+     "LDown": "SDL-0/+LeftY",
+     "RLeft": "SDL-0/-RightX",
+     "RRight": "SDL-0/+RightX",
+     "RUp": "SDL-0/-RightY",
+     "RDown": "SDL-0/+RightY",
+     "Analog": "SDL-0/Guide",
+     "SmallMotor": "SDL-0/SmallMotor",
+     "LargeMotor": "SDL-0/LargeMotor"
+    }
+   },
+   "achievements": {
+    "values": {
+     "Cheevos": {
+      "Enabled": true,
+      "Username": "{ra.user}",
+      "Token": "{ra.token_duckstation}",
+      "LoginTimestamp": "{ra.login_time}"
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "eden",
+  "name": "Eden",
+  "kind": "emulator",
+  "source": {
+   "repo": "eden-emu/eden",
+   "forge": "git.eden-emu.dev"
+  },
+  "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+  "aliases": [
+   "yuzu"
+  ],
+  "systems": [
+   "switch"
+  ],
+  "bios": [
+   {
+    "system": "switch",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own Switch",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/eden/keys/",
+     "linux-aarch64": "{data_home}/eden/keys/"
+    }
+   },
+   {
+    "system": "switch",
+    "name": "the Switch title keys (title.keys)",
+    "files": [
+     "title.keys"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/eden/keys/",
+     "linux-aarch64": "{data_home}/eden/keys/"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "eglantine",
+  "name": "Eglantine",
+  "kind": "emulator",
+  "source": {
+   "repo": "Eglantine-Community/Eglantine"
+  },
+  "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+  "systems": [
+   "switch-2"
+  ],
+  "tier": "D",
+  "bios": [
+   {
+    "system": "switch-2",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own console",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/eglantine/keys/",
+     "linux-aarch64": "{data_home}/eglantine/keys/"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "flycast",
+  "name": "Flycast",
+  "kind": "emulator",
+  "source": {
+   "repo": "flyinghead/flycast"
+  },
+  "saves_note": "on macOS Romora does not point it at the save folder yet.",
+  "systems": [
+   "dc"
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "windows-x86_64": "{program_dir}/emu.cfg",
+    "linux-x86_64": "{config_home}/flycast/emu.cfg"
+   },
+   "always": {
+    "config": {
+     "Dreamcast.VMUPath": "{saves}",
+     "Dreamcast.SavePath": "{saves}"
+    }
+   }
+  },
+  "bios": [
+   {
+    "system": "dc",
+    "name": "the Dreamcast boot ROM",
+    "files": [
+     "dc_boot.bin"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/data/",
+     "linux-x86_64": "{data_home}/flycast/"
+    }
+   },
+   {
+    "system": "dc",
+    "name": "the Dreamcast flash ROM",
+    "files": [
+     "dc_flash.bin"
+    ],
+    "optional": true,
+    "place": {
+     "windows-x86_64": "{program_dir}/data/",
+     "linux-x86_64": "{data_home}/flycast/"
+    }
+   }
+  ]
+ },
+ {
+  "id": "gopher64",
+  "name": "Gopher64",
+  "kind": "emulator",
+  "source": {
+   "repo": "gopher64/gopher64"
+  },
+  "saves_note": "on macOS Romora does not move its saves yet.",
+  "systems": [
+   "n64"
+  ],
+  "setup": {
+   "portable": [
+    "portable.txt"
+   ]
+  },
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/portable_data/data/saves",
+    "matching": "changed"
+   }
+  ]
+ },
+ {
+  "id": "lichii",
+  "name": "Lichii",
+  "kind": "emulator",
+  "source": {
+   "repo": "zortos293/Lichii"
+  },
+  "saves_note": "Switch saves are folders per game and user inside its NAND folder.",
+  "systems": [
+   "switch-2",
+   "switch"
+  ],
+  "tier": "D",
+  "bios": [
+   {
+    "system": "switch-2",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own console",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/lichii/keys/",
+     "linux-aarch64": "{data_home}/lichii/keys/"
+    }
+   },
+   {
+    "system": "switch",
+    "name": "the Switch keys (prod.keys)",
+    "files": [
+     "prod.keys"
+    ],
+    "optional": true,
+    "hint": "prod.keys, dumped from your own console",
+    "place": {
+     "windows-x86_64": "{program_dir}/user/keys/",
+     "linux-x86_64": "{data_home}/lichii/keys/",
+     "linux-aarch64": "{data_home}/lichii/keys/"
+    }
+   }
+  ],
+  "setup": {
+   "portable": [
+    "user/"
+   ]
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "mame4droid",
+  "name": "MAME4droid",
+  "kind": "emulator",
+  "source": {
+   "repo": "seleuco/MAME4droid-current"
+  },
+  "systems": [
+   "arcade"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.seleuco.mame4d2024",
+     "activity": "com.seleuco.mame4droid.MAME4droid"
+    }
+   }
+  ]
+ },
+ {
+  "id": "melonds-android",
+  "name": "melonDS Android",
+  "kind": "emulator",
+  "source": {
+   "repo": "rafaelvcaetano/melonDS-android"
+  },
+  "systems": [
+   "nds"
+  ]
+ },
+ {
+  "id": "melonds",
+  "name": "melonDS",
+  "kind": "emulator",
+  "source": {
+   "repo": "melonDS-emu/melonDS"
+  },
+  "systems": [
+   "nds"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "mesen2",
+  "name": "Mesen",
+  "kind": "emulator",
+  "source": {
+   "repo": "SourMesen/Mesen2"
+  },
+  "saves_note": "on macOS Romora does not point it at the save folder yet.",
+  "systems": [
+   "nes",
+   "famicom",
+   "snes",
+   "gb",
+   "gbc",
+   "gba",
+   "tg16",
+   "sms",
+   "gamegear",
+   "wonderswan",
+   "wonderswan-color"
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{program_dir}/settings.json",
+    "linux-x86_64": "{program_dir}/settings.json"
+   },
+   "defaults": {
+    "ConfigUpgrade": 1
+   },
+   "always": {
+    "Preferences": {
+     "OverrideSaveDataFolder": true,
+     "SaveDataFolder": "{saves}"
+    }
+   }
+  }
+ },
+ {
+  "id": "mgba",
+  "name": "mGBA",
+  "kind": "emulator",
+  "source": {
+   "repo": "mgba-emu/mgba"
+  },
+  "systems": [
+   "gba",
+   "gb",
+   "gbc"
+  ],
+  "setup": {
+   "format": "ini",
+   "portable": [
+    "portable.ini"
+   ],
+   "config": {
+    "windows-x86_64": "{program_dir}/config.ini",
+    "linux-x86_64": "{config_home}/mgba/config.ini",
+    "macos": "{profile_home}/.config/mgba/config.ini"
+   },
+   "always": {
+    "ports.qt": {
+     "savegamePath": "{saves}"
+    }
+   },
+   "window": {
+    "windowed": {
+     "ports.qt": {
+      "fullscreen": 0
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "-f"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "pcsx2",
+  "name": "PCSX2",
+  "kind": "emulator",
+  "source": {
+   "repo": "PCSX2/pcsx2"
+  },
+  "systems": [
+   "ps2"
+  ],
+  "bios": [
+   {
+    "system": "ps2",
+    "name": "a PlayStation 2 BIOS",
+    "files": [
+     "*.bin",
+     "*.rom0"
+    ],
+    "hint": "for example SCPH-70012.bin, dumped from your own console"
+   }
+  ],
+  "setup": {
+   "format": "ini",
+   "portable": [
+    "portable.txt"
+   ],
+   "config": {
+    "windows-x86_64": "{program_dir}/inis/PCSX2.ini",
+    "linux-x86_64": "{config_home}/PCSX2/inis/PCSX2.ini",
+    "macos": "{profile_home}/Library/Application Support/PCSX2/inis/PCSX2.ini"
+   },
+   "always": {
+    "Folders": {
+     "Bios": "{bios}",
+     "MemoryCards": "{saves}"
+    },
+    "UI": {
+     "SettingsVersion": 1
+    }
+   },
+   "defaults": {
+    "UI": {
+     "SetupWizardIncomplete": false,
+     "StartFullscreen": true,
+     "ConfirmShutdown": false
+    },
+    "MemoryCards": {
+     "Slot1_Enable": true,
+     "Slot1_Filename": "Mcd001.ps2"
+    },
+    "Hotkeys": {
+     "OpenPauseMenu": "SDL-0/Back & SDL-0/Start"
+    },
+    "Pad1": {
+     "Type": "DualShock2",
+     "Up": "SDL-0/DPadUp",
+     "Down": "SDL-0/DPadDown",
+     "Left": "SDL-0/DPadLeft",
+     "Right": "SDL-0/DPadRight",
+     "Cross": "SDL-0/A",
+     "Circle": "SDL-0/B",
+     "Square": "SDL-0/X",
+     "Triangle": "SDL-0/Y",
+     "Select": "SDL-0/Back",
+     "Start": "SDL-0/Start",
+     "L1": "SDL-0/LeftShoulder",
+     "R1": "SDL-0/RightShoulder",
+     "L2": "SDL-0/+LeftTrigger",
+     "R2": "SDL-0/+RightTrigger",
+     "L3": "SDL-0/LeftStick",
+     "R3": "SDL-0/RightStick",
+     "LLeft": "SDL-0/-LeftX",
+     "LRight": "SDL-0/+LeftX",
+     "LUp": "SDL-0/-LeftY",
+     "LDown": "SDL-0/+LeftY",
+     "RLeft": "SDL-0/-RightX",
+     "RRight": "SDL-0/+RightX",
+     "RUp": "SDL-0/-RightY",
+     "RDown": "SDL-0/+RightY",
+     "Analog": "SDL-0/Guide",
+     "SmallMotor": "SDL-0/SmallMotor",
+     "LargeMotor": "SDL-0/LargeMotor"
+    }
+   },
+   "achievements": {
+    "values": {
+     "Achievements": {
+      "Enabled": true,
+      "Username": "{ra.user}",
+      "Token": "{ra.token}",
+      "LoginTimestamp": "{ra.login_time}"
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-batch",
+     "--",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "-fullscreen"
+     ],
+     "windowed": [
+      "-nofullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "ppsspp",
+  "name": "PPSSPP",
+  "kind": "emulator",
+  "source": {
+   "repo": "hrydgard/ppsspp"
+  },
+  "saves_note": "it keeps each game's saves as folders inside its memory stick folder.",
+  "systems": [
+   "psp"
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "windows-x86_64": "{program_dir}/memstick/PSP/SYSTEM/ppsspp.ini"
+   },
+   "defaults": {
+    "General": {
+     "FirstRun": false,
+     "CheckForNewVersion": false
+    },
+    "Graphics": {
+     "FullScreen": true
+    }
+   },
+   "achievements": {
+    "token_file": "{config_dir}/ppsspp_retroachievements.dat",
+    "values": {
+     "Achievements": {
+      "AchievementsEnable": true,
+      "AchievementsUserName": "{ra.user}"
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ],
+     "windowed": [
+      "--windowed"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "retroarch",
+  "name": "RetroArch",
+  "kind": "emulator",
+  "source": {
+   "repo": "libretro/RetroArch"
+  },
+  "systems": [
+   "gb",
+   "gbc",
+   "gba",
+   "nes",
+   "famicom",
+   "snes",
+   "n64",
+   "genesis",
+   "sms",
+   "gamegear",
+   "psx",
+   "pce",
+   "tg16",
+   "atari2600",
+   "ngp",
+   "wonderswan",
+   "wonderswan-color",
+   "ws",
+   "arcade"
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{shared}/retroarch/saves"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "com.retroarch.aarch64",
+     "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
+     "action": "android.intent.action.MAIN",
+     "data": "",
+     "rom_path": true,
+     "extras": {
+      "ROM": "{rom}",
+      "LIBRETRO": "/data/data/{package}/cores/{core}_libretro_android.so",
+      "CONFIGFILE": "{shared}/retroarch/retroarch.cfg"
+     },
+     "cores": {
+      "gb": "gambatte",
+      "gbc": "gambatte",
+      "gba": "mgba",
+      "nes": "fceumm",
+      "famicom": "fceumm",
+      "snes": "snes9x",
+      "n64": "mupen64plus_next_gles3",
+      "genesis": "genesis_plus_gx",
+      "sms": "genesis_plus_gx",
+      "gamegear": "genesis_plus_gx",
+      "psx": "pcsx_rearmed",
+      "pce": "mednafen_pce_fast",
+      "tg16": "mednafen_pce_fast",
+      "atari2600": "stella",
+      "ngp": "mednafen_ngp",
+      "wonderswan": "mednafen_wswan",
+      "wonderswan-color": "mednafen_wswan",
+      "ws": "mednafen_wswan",
+      "arcade": "fbneo"
+     },
+     "config": {
+      "file": "{shared}/retroarch/retroarch.cfg",
+      "values": {
+       "savefile_directory": "{shared}/retroarch/saves",
+       "savefiles_in_content_dir": "false",
+       "sort_savefiles_enable": "false",
+       "sort_savefiles_by_content_enable": "false"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "rmg",
+  "name": "Rosalie's Mupen GUI",
+  "kind": "emulator",
+  "source": {
+   "repo": "Rosalie241/RMG"
+  },
+  "saves_note": "on Linux Romora does not point it at the save folder yet.",
+  "systems": [
+   "n64"
+  ],
+  "aliases": [
+   "RMG"
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "windows-x86_64": "{program_dir}/Config/mupen64plus.cfg"
+   },
+   "always": {
+    "Core": {
+     "SaveSRAMPath": "\"{saves}\""
+    }
+   }
+  }
+ },
+ {
+  "id": "rpcs3",
+  "name": "RPCS3",
+  "kind": "emulator",
+  "source": {
+   "repo": "RPCS3/rpcs3",
+   "renamed_from": [
+    "RPCS3/rpcs3-binaries-win"
+   ]
+  },
+  "saves_note": "PS3 saves are folders per game inside its dev_hdd0 folder.",
+  "systems": [
+   "ps3"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "--no-gui",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "--no-gui",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "sameboy",
+  "name": "SameBoy",
+  "kind": "emulator",
+  "source": {
+   "repo": "LIJI32/SameBoy"
+  },
+  "systems": [
+   "gb",
+   "gbc"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ]
+ },
+ {
+  "id": "shadps4",
+  "name": "shadPS4",
+  "kind": "emulator",
+  "source": {
+   "repo": "shadps4-emu/shadPS4"
+  },
+  "saves_note": "PS4 saves are folders per game inside its user folder.",
+  "systems": [
+   "ps4"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen",
+      "true"
+     ],
+     "windowed": [
+      "--fullscreen",
+      "false"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen",
+      "true"
+     ],
+     "windowed": [
+      "--fullscreen",
+      "false"
+     ]
+    }
+   },
+   {
+    "platform": "macos",
+    "args": [
+     "-g",
+     "{rom}"
+    ],
+    "window": {
+     "fullscreen": [
+      "--fullscreen",
+      "true"
+     ],
+     "windowed": [
+      "--fullscreen",
+      "false"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "skyemu",
+  "name": "SkyEmu",
+  "kind": "emulator",
+  "source": {
+   "repo": "skylersaleh/SkyEmu"
+  },
+  "systems": [
+   "gb",
+   "gbc",
+   "gba",
+   "nds"
+  ],
+  "saves": [
+   {
+    "platform": "*",
+    "path": "{rom_dir}"
+   }
+  ]
+ },
+ {
+  "id": "snes9x",
+  "name": "Snes9x",
+  "kind": "emulator",
+  "source": {
+   "repo": "snes9xgit/snes9x"
+  },
+  "saves_note": "on macOS Romora does not point it at the save folder yet.",
+  "systems": [
+   "snes"
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{install}/Saves"
+   }
+  ],
+  "setup": {
+   "format": "ini",
+   "config": {
+    "linux-x86_64": "{config_home}/snes9x/snes9x.conf"
+   },
+   "always": {
+    "Files": {
+     "SRAMDirectory": "{saves}"
+    }
+   }
+  }
+ },
+ {
+  "id": "stella",
+  "name": "Stella",
+  "kind": "emulator",
+  "source": {
+   "repo": "stella-emu/stella"
+  },
+  "no_saves": true,
+  "systems": [
+   "atari2600"
+  ]
+ },
+ {
+  "id": "supermodel",
+  "name": "Supermodel",
+  "kind": "emulator",
+  "source": {
+   "repo": "trzy/Supermodel"
+  },
+  "saves_note": "on Linux and macOS Romora does not move its saves yet.",
+  "systems": [
+   "arcade"
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/NVRAM"
+   }
+  ]
+ },
+ {
+  "id": "vita3k",
+  "name": "Vita3K",
+  "kind": "emulator",
+  "source": {
+   "repo": "Vita3K/Vita3K"
+  },
+  "saves_note": "PS Vita saves are folders per game inside its ux0 folder.",
+  "systems": [
+   "psvita"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos-aarch64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   },
+   {
+    "platform": "macos-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "xemu",
+  "name": "xemu",
+  "kind": "emulator",
+  "source": {
+   "repo": "xemu-project/xemu"
+  },
+  "saves_note": "Xbox saves live inside the hard disk image.",
+  "systems": [
+   "xbox"
+  ],
+  "bios": [
+   {
+    "system": "xbox",
+    "id": "mcpx",
+    "name": "the MCPX boot ROM",
+    "files": [
+     "mcpx_1.0.bin",
+     "mcpx*.bin"
+    ]
+   },
+   {
+    "system": "xbox",
+    "id": "flash",
+    "name": "an Xbox flash ROM",
+    "files": [
+     "complex_4627*.bin",
+     "*4627*.bin",
+     "*flash*.bin"
+    ]
+   },
+   {
+    "system": "xbox",
+    "id": "hdd",
+    "name": "an Xbox hard disk image",
+    "files": [
+     "*.qcow2"
+    ],
+    "hint": "xbox_hdd.qcow2, the ready-made image linked from xemu's site works"
+   }
+  ],
+  "setup": {
+   "format": "toml",
+   "config": {
+    "windows-x86_64": "{program_dir}/xemu.toml",
+    "linux-x86_64": "{data_home}/xemu/xemu/xemu.toml"
+   },
+   "always": {
+    "sys": {
+     "files": {
+      "bootrom_path": "{bios.mcpx}",
+      "flashrom_path": "{bios.flash}",
+      "hdd_path": "{bios.hdd}",
+      "eeprom_path": "{bios}/eeprom.bin"
+     }
+    }
+   },
+   "defaults": {
+    "general": {
+     "show_welcome": false,
+     "updates": {
+      "check": false
+     }
+    }
+   },
+   "window": {
+    "fullscreen": {
+     "display": {
+      "window": {
+       "fullscreen_on_startup": true,
+       "fullscreen_exclusive": true
+      }
+     }
+    },
+    "borderless": {
+     "display": {
+      "window": {
+       "fullscreen_on_startup": true,
+       "fullscreen_exclusive": false
+      }
+     }
+    },
+    "windowed": {
+     "display": {
+      "window": {
+       "fullscreen_on_startup": false
+      }
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "linux-x86_64",
+    "args": [
+     "-dvd_path",
+     "{rom}"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "xenia-canary",
+  "name": "Xenia Canary",
+  "kind": "emulator",
+  "source": {
+   "repo": "xenia-canary/xenia-canary",
+   "renamed_from": [
+    "xenia-canary/xenia-canary-releases"
+   ]
+  },
+  "saves_note": "Xbox 360 saves are folders per game inside its content folder.",
+  "aliases": [
+   "Xenia"
+  ],
+  "systems": [
+   "xbox360"
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen=true"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    }
+   },
+   {
+    "platform": "linux-x86_64",
+    "window": {
+     "fullscreen": [
+      "--fullscreen=true"
+     ],
+     "windowed": [
+      "--fullscreen=false"
+     ]
+    },
+    "executable": "build/bin/Linux/Release/xenia_canary"
+   }
+  ]
+ },
+ {
+  "id": "ymir",
+  "name": "Ymir",
+  "kind": "emulator",
+  "source": {
+   "repo": "StrikerX3/Ymir"
+  },
+  "saves_note": "Saturn saves share one backup memory file for every game.",
+  "systems": [
+   "saturn"
+  ]
+ },
+ {
+  "id": "2ship2harkinian",
+  "name": "2 Ship 2 Harkinian",
+  "kind": "port",
+  "source": {
+   "repo": "2ship2harkinian/2ship2harkinian"
+  },
+  "method": "decomp",
+  "aliases": [
+   "2S2H"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "The Legend of Zelda: Majora's Mask"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/2ship2harkinian.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 0
+      }
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 1
+      }
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "rom_beside_executable": true
+   }
+  ]
+ },
+ {
+  "id": "banjorecomp",
+  "name": "Banjo: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "BanjoRecomp/BanjoRecomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Banjo-Kazooie"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/BanjoRecompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/BanjoRecompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "blastcorps-recomp",
+  "name": "Blast Corps: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "SlaveOfIDO/blastcorps-recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Blast Corps"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/BlastCorpsRecompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "cbfd-recompiled",
+  "name": "Conker's Bad Fur Day: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "sciaschi/CBFD-Recompiled"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Conker's Bad Fur Day"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/ConkerRecompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/ConkerRecompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "donkey-kong-64-recompiled",
+  "name": "Donkey Kong 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "Rainchus/Donkey-Kong-64-Recompiled"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Donkey Kong 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/DK64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/DK64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "goemon64recomp",
+  "name": "Goemon 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "klorfmorf/Goemon64Recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Mystical Ninja Starring Goemon"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/Goemon64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/Goemon64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "harvestmoon64recomp",
+  "name": "Harvest Moon 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "HarvestMoon64Recomp/HarvestMoon64Recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Harvest Moon 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/HarvestMoon64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/HarvestMoon64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "mariokart64recomp",
+  "name": "Mario Kart 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "sonicdcer/MarioKart64Recomp"
+  },
+  "method": "recomp",
+  "aliases": [
+   "MK64 Recomp"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Mario Kart 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/MarioKart64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/MarioKart64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "paperboat",
+  "name": "PaperBoat",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/PaperBoat"
+  },
+  "method": "decomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Paper Mario"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/paperboat.cfg.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 0
+      }
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 1
+      }
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "rush2recompiled",
+  "name": "Rush 2 Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "bryantmh/rush2recompiled"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Rush 2: Extreme Racing USA"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "linux-x86_64": "{home}/.config/Rush2Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "shipwright",
+  "name": "Ship of Harkinian",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/Shipwright"
+  },
+  "method": "decomp",
+  "aliases": [
+   "SoH"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "The Legend of Zelda: Ocarina of Time"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/shipofharkinian.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 0
+      }
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 1
+      }
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "rom_beside_executable": true
+   }
+  ]
+ },
+ {
+  "id": "snowboardkids2-recomp",
+  "name": "Snowboard Kids 2: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "cdlewis/snowboardkids2-recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Snowboard Kids 2"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/SnowboardKids2Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/SnowboardKids2Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "spaghettikart",
+  "name": "SpaghettiKart",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/SpaghettiKart"
+  },
+  "method": "decomp",
+  "aliases": [
+   "MK64"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Mario Kart 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/spaghettify.cfg.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 0
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 1
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "starfox64recomp",
+  "name": "Starfox 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "sonicdcer/Starfox64Recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Star Fox 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/Starfox64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/Starfox64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "starship",
+  "name": "Starship",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/Starship"
+  },
+  "method": "decomp",
+  "aliases": [
+   "SF64"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Star Fox 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/starship.cfg.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 0
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 1
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wave-race-64-recomp",
+  "name": "Wave Race 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "danielgomesvieira2000/wave-race-64-recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Wave Race 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/WaveRace64Recomp/graphics.json",
+    "linux-x86_64": "{home}/.config/WaveRace64Recomp/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "zelda64recomp",
+  "name": "Zelda 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "Zelda64Recomp/Zelda64Recomp"
+  },
+  "method": "recomp",
+  "aliases": [
+   "Z64 Recomp",
+   "MM Recomp"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "The Legend of Zelda: Majora's Mask"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/Zelda64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/Zelda64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "banana-native",
+  "name": "Banana Native",
+  "kind": "port",
+  "source": {
+   "repo": "Wick3dPhant0m/BananaNative",
+   "forge": "git.eden-emu.dev"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "switch-2",
+    "title": "Donkey Kong Bananza"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Fast Fusion"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Fire Emblem Fortune's Weave"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Hyrule Warriors: Age of Imprisonment"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Mario Kart World"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Mario Tennis Fever"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Orbitals"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Pokémon Pokopia"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Splatoon Raiders"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Star Fox"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Super Mario Bros. Wonder - Nintendo Switch 2 Edition"
+   },
+   {
+    "platform": "switch-2",
+    "title": "The Legend of Zelda: Ocarina of Time"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "dev.bananative.android",
+     "activity": "dev.bananative.android.Launch"
+    }
+   }
+  ]
+ },
+ {
+  "id": "peanuts-native",
+  "name": "Peanuts Native",
+  "kind": "port",
+  "source": {
+   "repo": "igawa6/peanuts-native"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "switch",
+    "title": "13 Sentinels: Aegis Rim"
+   },
+   {
+    "platform": "switch",
+    "title": "Advance Wars 1+2: Re-Boot Camp"
+   },
+   {
+    "platform": "switch",
+    "title": "AI: THE SOMNIUM FILES - nirvanA Initiative"
+   },
+   {
+    "platform": "switch",
+    "title": "Animal Crossing: New Horizons"
+   },
+   {
+    "platform": "switch",
+    "title": "ASTLIBRA Revision"
+   },
+   {
+    "platform": "switch",
+    "title": "Astral Chain"
+   },
+   {
+    "platform": "switch",
+    "title": "BALL x PIT"
+   },
+   {
+    "platform": "switch",
+    "title": "Batman: Arkham Knight"
+   },
+   {
+    "platform": "switch",
+    "title": "Battle Brothers"
+   },
+   {
+    "platform": "switch",
+    "title": "Bayonetta"
+   },
+   {
+    "platform": "switch",
+    "title": "Bayonetta 2"
+   },
+   {
+    "platform": "switch",
+    "title": "Bayonetta 3"
+   },
+   {
+    "platform": "switch",
+    "title": "Bluey: The Videogame"
+   },
+   {
+    "platform": "switch",
+    "title": "Broforce"
+   },
+   {
+    "platform": "switch",
+    "title": "Captain Toad: Treasure Tracker"
+   },
+   {
+    "platform": "switch",
+    "title": "Captain Tsubasa 2: World Fighters"
+   },
+   {
+    "platform": "switch",
+    "title": "Captain Tsubasa: Rise of New Champions"
+   },
+   {
+    "platform": "switch",
+    "title": "Castlevania: Belmont's Curse"
+   },
+   {
+    "platform": "switch",
+    "title": "Chained Echoes"
+   },
+   {
+    "platform": "switch",
+    "title": "Crash Bandicoot N. Sane Trilogy"
+   },
+   {
+    "platform": "switch",
+    "title": "Crash Team Racing Nitro-Fueled"
+   },
+   {
+    "platform": "switch",
+    "title": "CRISIS CORE –FINAL FANTASY VII– REUNION"
+   },
+   {
+    "platform": "switch",
+    "title": "Cult of the Lamb"
+   },
+   {
+    "platform": "switch",
+    "title": "DAVE THE DIVER"
+   },
+   {
+    "platform": "switch",
+    "title": "Dead Cells"
+   },
+   {
+    "platform": "switch",
+    "title": "DEAD OR ALIVE Xtreme 3 Scarlet"
+   },
+   {
+    "platform": "switch",
+    "title": "Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2"
+   },
+   {
+    "platform": "switch",
+    "title": "Diablo III: Eternal Collection"
+   },
+   {
+    "platform": "switch",
+    "title": "Digimon Story Time Stranger"
+   },
+   {
+    "platform": "switch",
+    "title": "Dispatch"
+   },
+   {
+    "platform": "switch",
+    "title": "Donkey Kong Country Returns HD"
+   },
+   {
+    "platform": "switch",
+    "title": "Double Dragon Revive"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON BALL FIGHTERZ"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON BALL Z: KAKAROT + A NEW POWER AWAKENS SET"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON BALL: Sparking! ZERO"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON QUEST III HD-2D Remake"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON QUEST VII Reimagined"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON QUEST XI S"
+   },
+   {
+    "platform": "switch",
+    "title": "EA Sports FC 27"
+   },
+   {
+    "platform": "switch",
+    "title": "Europa"
+   },
+   {
+    "platform": "switch",
+    "title": "FANTASIAN Neo Dimension"
+   },
+   {
+    "platform": "switch",
+    "title": "FANTASY LIFE i: The Girl Who Steals Time"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY (Pixel Remaster)"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY RESONANCE"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY RESONANCE (Asian release)"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY XII THE ZODIAC AGE"
+   },
+   {
+    "platform": "switch",
+    "title": "Fire Emblem Engage"
+   },
+   {
+    "platform": "switch",
+    "title": "Fire Emblem: Three Houses"
+   },
+   {
+    "platform": "switch",
+    "title": "GrimGrimoire OnceMore"
+   },
+   {
+    "platform": "switch",
+    "title": "Hades"
+   },
+   {
+    "platform": "switch",
+    "title": "Hades II"
+   },
+   {
+    "platform": "switch",
+    "title": "Hogwarts Legacy"
+   },
+   {
+    "platform": "switch",
+    "title": "Hollow Knight"
+   },
+   {
+    "platform": "switch",
+    "title": "Hollow Knight: Silksong"
+   },
+   {
+    "platform": "switch",
+    "title": "Hyrule Warriors: Age of Calamity"
+   },
+   {
+    "platform": "switch",
+    "title": "K-Pop Rising - Dream to Shine"
+   },
+   {
+    "platform": "switch",
+    "title": "Kirby and the Forgotten Land"
+   },
+   {
+    "platform": "switch",
+    "title": "Kirby Star Allies"
+   },
+   {
+    "platform": "switch",
+    "title": "Kirby's Return to Dream Land Deluxe"
+   },
+   {
+    "platform": "switch",
+    "title": "LEGO 2K Drive"
+   },
+   {
+    "platform": "switch",
+    "title": "LEGO CITY UNDERCOVER"
+   },
+   {
+    "platform": "switch",
+    "title": "LEGO MARVEL Super Heroes"
+   },
+   {
+    "platform": "switch",
+    "title": "Luigi's Mansion 3"
+   },
+   {
+    "platform": "switch",
+    "title": "Mario & Luigi: Brothership"
+   },
+   {
+    "platform": "switch",
+    "title": "Mario Kart 8 Deluxe"
+   },
+   {
+    "platform": "switch",
+    "title": "Master Detective Archives: RAIN CODE"
+   },
+   {
+    "platform": "switch",
+    "title": "Mega Man 11"
+   },
+   {
+    "platform": "switch",
+    "title": "Mega Man Star Force Legacy Collection"
+   },
+   {
+    "platform": "switch",
+    "title": "Metroid Dread"
+   },
+   {
+    "platform": "switch",
+    "title": "Metroid Prime Remastered"
+   },
+   {
+    "platform": "switch",
+    "title": "Mighty Morphin Power Rangers: Rita's Rewind"
+   },
+   {
+    "platform": "switch",
+    "title": "Mina the Hollower"
+   },
+   {
+    "platform": "switch",
+    "title": "Minecraft Dungeons II"
+   },
+   {
+    "platform": "switch",
+    "title": "Monster Sanctuary"
+   },
+   {
+    "platform": "switch",
+    "title": "MotoGP 25"
+   },
+   {
+    "platform": "switch",
+    "title": "My Time at Sandrock"
+   },
+   {
+    "platform": "switch",
+    "title": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS"
+   },
+   {
+    "platform": "switch",
+    "title": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release)"
+   },
+   {
+    "platform": "switch",
+    "title": "New Pokémon Snap"
+   },
+   {
+    "platform": "switch",
+    "title": "NieR:Automata The End of YoRHa Edition (Asian release)"
+   },
+   {
+    "platform": "switch",
+    "title": "No More Heroes 3"
+   },
+   {
+    "platform": "switch",
+    "title": "OCTOPATH TRAVELER"
+   },
+   {
+    "platform": "switch",
+    "title": "OCTOPATH TRAVELER 0"
+   },
+   {
+    "platform": "switch",
+    "title": "OCTOPATH TRAVELER II"
+   },
+   {
+    "platform": "switch",
+    "title": "Ōkami HD"
+   },
+   {
+    "platform": "switch",
+    "title": "One Piece Odyssey Deluxe Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "One Piece: Pirate Warriors 4"
+   },
+   {
+    "platform": "switch",
+    "title": "Ori and the Will of the Wisps"
+   },
+   {
+    "platform": "switch",
+    "title": "Paper Mario: The Thousand-Year Door"
+   },
+   {
+    "platform": "switch",
+    "title": "Pepper Grinder"
+   },
+   {
+    "platform": "switch",
+    "title": "Persona 5 Royal"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S GENESIS & Master System edition"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S2"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S3"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S4"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S5"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S6"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S7"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S8"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S9"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Brilliant Diamond"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Legends: Arceus"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Legends: Z-A"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Mystery Dungeon: Rescue Team DX"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Scarlet"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Shield"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Shining Pearl"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Sword"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Violet"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon: Let's Go, Eevee!"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon: Let's Go, Pikachu!"
+   },
+   {
+    "platform": "switch",
+    "title": "Resident Evil 4"
+   },
+   {
+    "platform": "switch",
+    "title": "Resident Evil 6"
+   },
+   {
+    "platform": "switch",
+    "title": "Sea of Stars"
+   },
+   {
+    "platform": "switch",
+    "title": "SHIN MEGAMI TENSEI V: Vengeance"
+   },
+   {
+    "platform": "switch",
+    "title": "SPY×ANYA: Operation Memories"
+   },
+   {
+    "platform": "switch",
+    "title": "Star Ocean The Second Story R"
+   },
+   {
+    "platform": "switch",
+    "title": "STEINS;GATE RE:BOOT"
+   },
+   {
+    "platform": "switch",
+    "title": "STORY OF SEASONS: Grand Bazaar"
+   },
+   {
+    "platform": "switch",
+    "title": "Stray"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario 3D World + Bowser's Fury"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario Bros. Wonder"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario Odyssey"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario RPG"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Smash Bros. Ultimate"
+   },
+   {
+    "platform": "switch",
+    "title": "Tetris Effect: Connected"
+   },
+   {
+    "platform": "switch",
+    "title": "The Binding of Isaac: Afterbirth+"
+   },
+   {
+    "platform": "switch",
+    "title": "THE HOUSE OF THE DEAD 2: Remake"
+   },
+   {
+    "platform": "switch",
+    "title": "THE HOUSE OF THE DEAD: Remake"
+   },
+   {
+    "platform": "switch",
+    "title": "The Hundred Line -Last Defense Academy-"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Heroes: Trails through Daybreak II"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Breath of the Wild"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Echoes of Wisdom"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Link's Awakening"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Skyward Sword HD"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Tears of the Kingdom"
+   },
+   {
+    "platform": "switch",
+    "title": "The Witcher 3: Wild Hunt — Complete Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "Tiebreak: Official Game of the ATP and WTA"
+   },
+   {
+    "platform": "switch",
+    "title": "Tomodachi Life: Living the Dream"
+   },
+   {
+    "platform": "switch",
+    "title": "Trails in the Sky 1st Chapter"
+   },
+   {
+    "platform": "switch",
+    "title": "Trails in the Sky 2nd Chapter"
+   },
+   {
+    "platform": "switch",
+    "title": "TRIANGLE STRATEGY"
+   },
+   {
+    "platform": "switch",
+    "title": "Unicorn Overlord"
+   },
+   {
+    "platform": "switch",
+    "title": "Untitled Goose Game"
+   },
+   {
+    "platform": "switch",
+    "title": "Viewfinder"
+   },
+   {
+    "platform": "switch",
+    "title": "WarioWare: Get It Together!"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles 2"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles 3"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles X: Definitive Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles: Definitive Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "Yoru, Tomosu"
+   },
+   {
+    "platform": "switch",
+    "title": "Yoshi's Crafted World"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "dev.nxnative.android.peanuts",
+     "activity": "dev.peanuts.launch.LaunchActivity"
+    }
+   }
+  ]
+ },
+ {
+  "id": "unleashedrecomp",
+  "name": "Unleashed Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "hedge-dev/UnleashedRecomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "xbox360",
+    "title": "Sonic Unleashed"
+   }
+  ],
+  "setup": {
+   "format": "toml",
+   "config": {
+    "windows-x86_64": "{app_data}/UnleashedRecomp/config.toml"
+   },
+   "window": {
+    "fullscreen": {
+     "Video": {
+      "Fullscreen": true
+     }
+    },
+    "windowed": {
+     "Video": {
+      "Fullscreen": false
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "perfect-dark",
+  "name": "Perfect Dark PC Port",
+  "kind": "port",
+  "source": {
+   "repo": "fgsfdsfgs/perfect_dark"
+  },
+  "method": "decomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Perfect Dark"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "linux-x86_64",
+    "executable": "pd-x86_64-linux/pd.x86_64"
+   },
+   {
+    "platform": "macos-aarch64",
+    "executable": "pd-arm64-osx/pd.arm64"
+   },
+   {
+    "platform": "macos-x86_64",
+    "executable": "pd-x86_64-osx/pd.x86_64"
+   }
+  ]
+ }
+]

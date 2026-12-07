@@ -188,6 +188,78 @@ pub fn decode(bytes: &[u8], format: Format) -> Result<Value, String> {
             }
             Ok(Value::Object(out))
         }
+        Format::Xml => xml(&String::from_utf8_lossy(bytes)),
+        Format::Text => Ok(Value::String(String::from_utf8_lossy(bytes).into_owned())),
+    }
+}
+
+/// An XML document as nested `{ "tag", "attrs", "text", "children" }` maps, so scripts can read
+/// it like JSON. Comments, declarations and processing instructions are left out.
+fn xml(text: &str) -> Result<Value, String> {
+    use quick_xml::events::{BytesStart, Event};
+    fn element(e: &BytesStart) -> Result<serde_json::Map<String, Value>, String> {
+        let mut attrs = serde_json::Map::new();
+        for a in e.attributes() {
+            let a = a.map_err(|e| format!("not XML: {e}"))?;
+            let key = a.key.as_ref().to_string();
+            let value = a.unescape_value().map_err(|e| format!("not XML: {e}"))?.into_owned();
+            attrs.insert(key, Value::String(value));
+        }
+        let mut m = serde_json::Map::new();
+        m.insert("tag".into(), Value::String(e.name().as_ref().to_string()));
+        m.insert("attrs".into(), Value::Object(attrs));
+        m.insert("text".into(), Value::String(String::new()));
+        m.insert("children".into(), Value::Array(Vec::new()));
+        Ok(m)
+    }
+    fn close(stack: &mut Vec<serde_json::Map<String, Value>>, done: serde_json::Map<String, Value>) -> Option<Value> {
+        match stack.last_mut() {
+            Some(parent) => {
+                if let Some(Value::Array(c)) = parent.get_mut("children") {
+                    c.push(Value::Object(done));
+                }
+                None
+            }
+            None => Some(Value::Object(done)),
+        }
+    }
+    fn push_text(stack: &mut [serde_json::Map<String, Value>], s: &str) {
+        if let Some(Value::String(text)) = stack.last_mut().and_then(|m| m.get_mut("text")) {
+            text.push_str(s);
+        }
+    }
+    let mut reader = quick_xml::Reader::from_str(text);
+    let mut stack: Vec<serde_json::Map<String, Value>> = Vec::new();
+    loop {
+        match reader.read_event().map_err(|e| format!("not XML: {e}"))? {
+            Event::Start(e) => {
+                if stack.len() >= 64 {
+                    return Err("XML nested too deeply".into());
+                }
+                stack.push(element(&e)?);
+            }
+            Event::Empty(e) => {
+                let done = element(&e)?;
+                if let Some(root) = close(&mut stack, done) {
+                    return Ok(root);
+                }
+            }
+            Event::End(_) => {
+                let done = stack.pop().ok_or("not XML: an end tag without a start")?;
+                if let Some(root) = close(&mut stack, done) {
+                    return Ok(root);
+                }
+            }
+            Event::Text(t) => push_text(&mut stack, &t.into_inner()),
+            Event::CData(t) => push_text(&mut stack, &t.into_inner()),
+            Event::GeneralRef(r) => {
+                let name = r.into_inner();
+                let s = quick_xml::escape::unescape(&format!("&{name};")).map_err(|e| format!("not XML: {e}"))?.into_owned();
+                push_text(&mut stack, &s);
+            }
+            Event::Eof => return Err("not XML: no root element".into()),
+            _ => {}
+        }
     }
 }
 
@@ -245,5 +317,17 @@ mod tests {
         assert_eq!(v["index.json"]["a"], 1);
         assert_eq!(v["titles/psx/x.json"]["id"], "x");
         assert!(v.get("README.md").is_none());
+    }
+
+    #[test]
+    fn xml_and_text_answers() {
+        let v = decode(br#"<?xml version="1.0"?><!-- c --><list><emulator name="A&amp;B"><entry>x/.Y</entry><entry/></emulator></list>"#, Format::Xml).unwrap();
+        assert_eq!(v["tag"], "list");
+        let emu = &v["children"][0];
+        assert_eq!(emu["attrs"]["name"], "A&B");
+        assert_eq!(emu["children"][0]["text"], "x/.Y");
+        assert_eq!(emu["children"].as_array().unwrap().len(), 2);
+        assert!(decode(b"<a><b></a>", Format::Xml).is_err());
+        assert_eq!(decode(b"line 1\nline 2", Format::Text).unwrap(), Value::String("line 1\nline 2".into()));
     }
 }

@@ -57,7 +57,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
 | Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | ui | Backups can be restored; a restore is synced to RomM |
 | Store tab: install / remove recomps and emulators | ✅ | ui | Installs go through the download queue. Unpacks zip, 7z and tar; AppImages made executable |
-| Addons replace the catalog: Quiver, RecompLauncher, Retro Launcher and Romora profiles, on by default; fetched on launch and on their own interval, conditional requests, cached, last good list kept offline | 🟡 | unit (scripts against saved answers, failure isolation, sandbox), daily live check in CI | Live sources are only reached from GitHub Actions ([Addons live check](../.github/workflows/addons-live.yml)) ([docs/addons.md](addons.md)) |
+| Addons replace the catalog: Quiver and RecompLauncher list, Emulator setup, ES-DE and libretro firmware fill in setup (hidden), on by default; fetched on launch and on their own interval, conditional requests, cached, last good list kept offline | 🟡 | unit (scripts against saved answers, failure isolation, sandbox), daily live check in CI | Live sources are only reached from GitHub Actions ([Addons live check](../.github/workflows/addons-live.yml)) ([docs/addons.md](addons.md)) |
 | Settings › Addons: turn on/off, order, refresh, update with rollback, remove (says what is lost), add by address or folder after a preview, browse the directory | ✅ | unit, ui (settings) | |
 | One project per repository across Addons, with every source shown, what Romora can do with each, and a choice of source to install from | ✅ | unit (merge), ui | Never merged by name; renames followed |
 | Side-by-side versions of an emulator or port, stable / pre-release / nightly channels, pre-releases opt-in | 🟡 | unit | Computers only; Android keeps one version |
@@ -105,7 +105,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Integration data (setup, saves, BIOS, Android launch) for 34 emulators and 23 ports, as the Romora profiles Addon | ✅ | unit | ([fields](addon-entries.md)) |
+| Emulator setup from sources: launch commands and Android intents from ES-DE, known BIOS dumps (size + MD5) from libretro's System.dat, and a hidden Emulator setup Addon for settings and save folders no source has (34 emulators, 21 ports); never listed on their own | ✅ | unit (saved ES-DE and System.dat files), daily live check | ([fields](addon-entries.md)) |
 | Android ports: Peanuts Native (Switch) and Banana Native (Switch 2) run your own dumps natively on Android; their game lists follow each project's own list, refreshed by port discovery. Discovery also drafts Android builds (APK) of new ports | ✅ | contract | A drafted Android build needs its app id added by hand before merging |
 | Downloads resolved live from the Addon's releases or GitHub Releases, checked against the source's SHA-256 when it gives one | ✅ | unit | |
 | RecompLauncher `recomplauncher.json` support | 🟡 | unit, device | Desktop setup and launch for supported profiles. See [RecompLauncher support](recomplauncher-support.md) |
