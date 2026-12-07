@@ -1,0 +1,36 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "obtainium-emulators",
+  "name": "Obtainium Emulation Pack",
+  "version": "1.0.0",
+  "description": "Android emulators from the Obtainium Emulation Pack (public domain): each app's GitHub repository, package name and file filter.",
+  "author": "Romora",
+  "homepage": "https://github.com/RJNY/Obtainium-Emulation-Pack",
+  "license": "Unlicense",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog"
+  ],
+  "hosts": [
+    "raw.githubusercontent.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/obtainium-emulators/addon.json",
+  "files": {
+    "catalog.rhai": "5b498e3bb18539802ce5241909af1f32805eb8e250b32103f071008b4d219d49"
+  },
+  "catalog": {
+    "refresh_hours": 24,
+    "requests": [
+      {
+        "id": "pack",
+        "urls": [
+          "https://raw.githubusercontent.com/RJNY/Obtainium-Emulation-Pack/main/obtainium-emulation-pack-latest.json"
+        ]
+      }
+    ],
+    "script": "catalog.rhai"
+  }
+}

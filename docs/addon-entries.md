@@ -280,7 +280,7 @@ to set it up.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `systems` | yes | RomM platform slugs this emulator runs, e.g. `["psx"]` |
+| `systems` | yes* | RomM platform slugs this emulator runs, e.g. `["psx"]`. *A list that doesn't know may leave it out: another Addon's entry for the same project (Emulator setup, ES-DE) fills it in, and an emulator no Addon gives consoles for is not offered |
 
 ### `[setup.achievements]`: RetroAchievements sign-in (optional)
 

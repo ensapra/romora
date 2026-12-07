@@ -5,13 +5,15 @@ packages that read a source (a launcher's public list, an API, a JSON file) and 
 entries Romora understands. Installing, checking downloads, launching, setting up emulators and
 syncing saves stay in the app; an Addon only describes things.
 
-Romora ships five Addons, all on by default and all in [`addons/`](../addons). Two list
+Romora ships seven Addons, all on by default and all in [`addons/`](../addons). Four list
 projects; three only fill in setup for projects the others list, and are hidden from Settings:
 
 | Addon | Reads | Capabilities |
 | --- | --- | --- |
 | [Quiver](../addons/quiver) | Quiver's public API (`api.quiverlauncher.com/api/v1`) | catalog, releases |
 | [RecompLauncher](../addons/recomplauncher) | `recomplauncher.com/pc-catalog.json` | catalog, profiles |
+| [Scoop Emulators](../addons/scoop-emulators) | the [Scoop Emulators](https://github.com/borger/scoop-emulators) bucket (MIT): Windows emulators, each with its current download and SHA-256 | catalog, releases |
+| [Obtainium Emulation Pack](../addons/obtainium-emulators) | the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (public domain): Android emulators on GitHub, with package names and APK filters | catalog |
 | [ES-DE](../addons/es-de) | ES-DE's `es_systems.xml` and `es_find_rules.xml` (launch arguments, Android packages and intents) | profiles |
 | [libretro firmware](../addons/libretro-firmware) | libretro-database `dat/System.dat` (known BIOS dumps: name, size, MD5) | profiles |
 | [Emulator setup](../addons/emulator-setup) | its own `entries.json`: emulator settings, BIOS, saves and port save folders no source has | profiles |
@@ -104,6 +106,7 @@ can't read files, reach the network, load modules or `eval`, and its operations,
 | `github_repo(url)` | `owner/repo` from a github.com or raw.githubusercontent.com address, else `""` |
 | `glob_regex(glob)` | A file-name pattern as a regular expression |
 | `iso_date(ms)` | `YYYY-MM-DD` from Unix milliseconds |
+| `parse_json(text)` | JSON kept inside a string field, as a value; `()` when it isn't JSON |
 | `console_slug(name)` | RomM platform slug for a console name (`Sony - PlayStation` → `psx`), else `""` |
 
 `catalog(responses, ctx)` gets a map of request id to its JSON (paged requests come as one
@@ -181,4 +184,8 @@ your `addon.json` address.
 - RecompLauncher's list is its launcher's own data, not a documented interface; the script
   reads it defensively. Its documented `recomplauncher.json` is read from each release.
 - Quiver sends no ETag, so it is fetched in full on each refresh.
+- Scoop keeps only each emulator's current Windows download, so Scoop Emulators offers no older
+  versions; downloads Scoop renames to unpack (`#/`) are listed as not installable.
+- The Obtainium Emulation Pack lists only GitHub-hosted apps here; apps it finds on web pages
+  (Dolphin, PPSSPP, RetroArch for Android) are left out.
 - Android keeps one version of an app; side-by-side versions are for computers.

@@ -34,6 +34,7 @@ fn engine(started: Instant) -> Engine {
     e.register_fn("glob_regex", glob_regex);
     e.register_fn("iso_date", iso_date);
     e.register_fn("console_slug", console_slug);
+    e.register_fn("parse_json", parse_json);
     // Sources written in JavaScript send times as floats.
     e.register_fn("iso_date", |ms: f64| iso_date(ms as i64));
     e
@@ -56,6 +57,11 @@ pub fn call(source: &str, function: &str, args: Vec<Value>) -> Result<Value, Str
         .call_fn(&mut Scope::new(), &ast, function, args)
         .map_err(|e| format!("script {function}: {e}"))?;
     rhai::serde::from_dynamic::<Value>(&out).map_err(|e| format!("script {function} returned {e}"))
+}
+
+/// JSON text a source keeps inside a string field, as a value; `()` when it isn't JSON.
+fn parse_json(text: &str) -> Dynamic {
+    serde_json::from_str::<Value>(text).ok().and_then(|v| rhai::serde::to_dynamic(v).ok()).unwrap_or(Dynamic::UNIT)
 }
 
 /// Romora's slug (RomM's) for a console name as sources write it ("psx", "PlayStation",
@@ -164,5 +170,11 @@ mod tests {
         for (name, slug) in [("psx", "psx"), ("Sony - PlayStation", "psx"), ("Nintendo - Game Boy Advance", "gba"), ("Sega - Dreamcast", "dc"), ("n3ds", "3ds"), ("gc", "ngc"), ("Nothing like this", "")] {
             assert_eq!(console_slug(name), slug, "{name}");
         }
+    }
+
+    #[test]
+    fn json_in_a_string_becomes_a_value() {
+        let out = call(r#"fn f(t) { let v = parse_json(t); [v.a, parse_json("not json") == ()] }"#, "f", vec![Value::from(r#"{"a":1}"#)]).unwrap();
+        assert_eq!(out, serde_json::json!([1, true]));
     }
 }

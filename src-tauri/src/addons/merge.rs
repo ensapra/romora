@@ -93,6 +93,8 @@ pub fn merge(listed: &[Listed], choices: &BTreeMap<String, String>, platform: &s
             }
             merged
         })
+        // An emulator list may not say which consoles it runs; when no Addon says, it can't be offered for any game.
+        .filter(|m| m.kind != Kind::Emulator || !m.systems.is_empty())
         .collect()
 }
 
