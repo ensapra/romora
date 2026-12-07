@@ -102,10 +102,3 @@
   <SourceOrder kind="artwork" label="Asked in this order" />
 </SettingGroup>
 
-<style>
-  .slider {
-    width: 100%;
-    accent-color: var(--accent);
-    margin: 0 0 6px;
-  }
-</style>
