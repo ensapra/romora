@@ -186,14 +186,88 @@ fn libretro_firmware_lists_known_dumps_by_console() {
     assert!(dc.iter().any(|f| f.name == "dc_boot.bin"), "a core's sub-folder is dropped from the name");
 }
 
+fn scoop() -> Vec<Manifest> {
+    let bucket: Value = serde_json::from_str(include_str!("testdata/scoop-bucket.json")).unwrap();
+    read_catalog(&addon("scoop-emulators"), responses(json!({ "bucket": bucket }))).unwrap().0
+}
+
+fn obtainium() -> Vec<Manifest> {
+    let pack: Value = serde_json::from_str(include_str!("testdata/obtainium-pack.json")).unwrap();
+    read_catalog(&addon("obtainium-emulators"), responses(json!({ "pack": pack }))).unwrap().0
+}
+
+#[test]
+fn scoop_lists_windows_emulators_by_their_own_repository() {
+    let entries = scoop();
+    let ids: Vec<_> = entries.iter().map(|e| e.source_id.as_str()).collect();
+    // Preview twins and system software are left out.
+    assert!(!ids.contains(&"duckstation-preview") && !ids.contains(&"ps3-system-software"), "{ids:?}");
+    // The project's repository, not the one its Windows builds are published from.
+    assert_eq!(find(&entries, "rpcs3").source.repo, "RPCS3/rpcs3");
+    assert_eq!(find(&entries, "vita3k").source.repo, "Vita3K/Vita3K");
+    assert_eq!(find(&entries, "retroarch").source.repo, "libretro/RetroArch");
+    assert_eq!(find(&entries, "dolphin").source.repo, "dolphin-emu/dolphin");
+    let eden = find(&entries, "eden");
+    assert_eq!((eden.source.repo.as_str(), eden.source.forge.as_deref()), ("eden-emu/eden", Some("git.eden-emu.dev")));
+    let rpcs3 = find(&entries, "rpcs3");
+    assert_eq!(rpcs3.kind, Kind::Emulator);
+    assert_eq!(rpcs3.name, "RPCS3");
+    assert_eq!(rpcs3.build_for("windows-x86_64").unwrap().executable.as_deref(), Some("rpcs3.exe"));
+    assert!(rpcs3.support("windows-x86_64").install);
+    // A download Scoop renames to unpack it is listed but not installable.
+    assert!(!find(&entries, "mame").support("windows-x86_64").install);
+}
+
+#[test]
+fn scoop_releases_give_the_checked_windows_file() {
+    let pkg = addon("scoop-emulators");
+    let spec = pkg.manifest.releases.as_ref().unwrap();
+    let script = String::from_utf8(pkg.files[&spec.script].clone()).unwrap();
+    let bucket: Value = serde_json::from_str(include_str!("testdata/scoop-bucket.json")).unwrap();
+    let manifest = bucket["scoop-emulators-master/bucket/rpcs3.json"].clone();
+    let list = releases::from_script(super::script::call(&script, "releases", vec![manifest, json!({}), json!({})]).unwrap()).unwrap();
+    assert_eq!(list.len(), 1);
+    let entries = scoop();
+    let d = releases::pick(find(&entries, "rpcs3"), &list[0], "windows-x86_64").unwrap();
+    assert!(d.url.starts_with("https://github.com/RPCS3/rpcs3-binaries-win/releases/download/"), "{}", d.url);
+    assert!(d.file.ends_with("_win64_msvc.7z"), "{}", d.file);
+    assert_eq!(d.digest.unwrap().len(), 7 + 64);
+    // Off GitHub too: RetroArch comes from libretro's own server.
+    let ra = bucket["scoop-emulators-master/bucket/retroarch.json"].clone();
+    let list = releases::from_script(super::script::call(&script, "releases", vec![ra, json!({}), json!({})]).unwrap()).unwrap();
+    assert!(list[0].assets[0].url.starts_with("https://buildbot.libretro.com/"));
+}
+
+#[test]
+fn obtainium_lists_android_emulators_from_github() {
+    let entries = obtainium();
+    let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
+    // Web-page sources, streaming, PC emulation, track-only items and nightly twins are left out.
+    for gone in ["Dolphin Emulator", "Moonlight", "malisx2", "MelonDS Nightly", "Winlator"] {
+        assert!(!names.contains(&gone), "{gone} in {names:?}");
+    }
+    let aps3e = find(&entries, "aenu.aps3e");
+    assert_eq!(aps3e.source.repo, "aenu1/aps3e");
+    let b = aps3e.build_for("android").unwrap();
+    assert_eq!(b.android.as_ref().unwrap().package, "aenu.aps3e");
+    assert_eq!(b.glob.as_deref(), Some("*.apk"));
+    // The pack's APK filter picks the file.
+    let azahar = find(&entries, "org.azahar_emu.azahar").build_for("android").unwrap();
+    assert!(releases::matches(azahar, "azahar-2127.1-android-vanilla.apk"));
+    assert!(!releases::matches(azahar, "azahar-2127.1-android-googleplay.apk"));
+}
+
 #[test]
 fn sources_merge_by_repository_and_fill_in_integration() {
     let (rl, q) = (recomplauncher(), quiver());
     let (setup, launch) = (crate::catalog::tests::profiles(), es_de());
+    let (sc, ob) = (scoop(), obtainium());
     let none = super::Firmware::new();
     let listed = [
         merge::Listed { addon: "quiver", name: "Quiver", entries: &q, lists: true, firmware: &none },
         merge::Listed { addon: "recomplauncher", name: "RecompLauncher", entries: &rl, lists: true, firmware: &none },
+        merge::Listed { addon: "scoop-emulators", name: "Scoop Emulators", entries: &sc, lists: true, firmware: &none },
+        merge::Listed { addon: "obtainium-emulators", name: "Obtainium Emulation Pack", entries: &ob, lists: true, firmware: &none },
         merge::Listed { addon: "emulator-setup", name: "Emulator setup", entries: &setup, lists: false, firmware: &none },
         merge::Listed { addon: "es-de", name: "ES-DE", entries: &launch, lists: false, firmware: &none },
     ];
@@ -208,8 +282,16 @@ fn sources_merge_by_repository_and_fill_in_integration() {
     let duck = all.iter().find(|m| m.id == "stenzek--duckstation").unwrap();
     assert!(duck.setup.is_some());
     assert_eq!(duck.sources.iter().map(|s| s.addon.as_str()).collect::<Vec<_>>(), ["quiver"]);
+    // Emulators no port catalog lists come from the emulator lists, with the setup data filled in.
+    let rpcs3 = all.iter().find(|m| m.id == "rpcs3--rpcs3").expect("RPCS3 is listed");
+    assert_eq!(rpcs3.addon, "scoop-emulators");
+    assert_eq!(rpcs3.systems, ["ps3"], "the setup data says which consoles it runs");
+    let aps3e = all.iter().find(|m| m.id == "aenu1--aps3e").expect("aPS3e is listed");
+    assert!(aps3e.build_for("android").unwrap().android.is_some());
+    // An emulator no Addon says the consoles of can't be offered for any game.
+    assert!(!all.iter().any(|m| m.id == "enaix--kirikiroid2-debloated"), "Kirikiroid2 runs no console Romora knows");
     // Setup data alone never lists anything.
-    assert!(!all.iter().any(|m| m.id == "aenu1--aps3e"), "aPS3e is only in the setup data here");
+    assert!(!all.iter().any(|m| m.id == "trzy--supermodel"), "Supermodel is only in the setup data here");
 
     // The player's choice of source decides where builds come from.
     let choices = BTreeMap::from([("zelda64recomp--zelda64recomp".to_string(), "recomplauncher".to_string())]);
@@ -231,7 +313,7 @@ fn a_failing_addon_fails_alone() {
     // Entries that break the rules are skipped and counted, the rest load.
     pkg.files.insert(
         "catalog.rhai".into(),
-        br#"fn catalog(r, c) { [#{ id: "ok", name: "Ok", kind: "emulator", systems: ["gba"], source: #{ repo: "a/ok" } }, #{ id: "bad", name: "Bad", kind: "emulator", source: #{ repo: "a/bad" } }, #{ id: "nope", name: "", kind: "port", source: #{ repo: "../x" } }] }"#.to_vec(),
+        br#"fn catalog(r, c) { [#{ id: "ok", name: "Ok", kind: "emulator", systems: ["gba"], source: #{ repo: "a/ok" } }, #{ id: "bad", name: "Bad", kind: "port", source: #{ repo: "a/bad" } }, #{ id: "nope", name: "", kind: "port", source: #{ repo: "../x" } }] }"#.to_vec(),
     );
     let (entries, report) = read_catalog(&pkg, Map::new()).unwrap();
     assert_eq!(entries.len(), 1);

@@ -1,0 +1,47 @@
+{
+  "$schema": "../schema/addon.schema.json",
+  "api": 1,
+  "id": "scoop-emulators",
+  "name": "Scoop Emulators",
+  "version": "1.0.0",
+  "description": "Windows emulators from the Scoop Emulators bucket (MIT), with the download and SHA-256 it keeps current for each.",
+  "author": "Romora",
+  "homepage": "https://github.com/borger/scoop-emulators",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog",
+    "releases"
+  ],
+  "hosts": [
+    "github.com",
+    "codeload.github.com",
+    "raw.githubusercontent.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/scoop-emulators/addon.json",
+  "files": {
+    "catalog.rhai": "794ff729c8a2052353eaef8906b45d01875bfc657652d992f762ec55002e260e",
+    "releases.rhai": "0c3b05ad8a3f1e4907ea08f2ad2dd093e13e3bab4850f40437244c7678fa201b"
+  },
+  "catalog": {
+    "refresh_hours": 24,
+    "requests": [
+      {
+        "id": "bucket",
+        "urls": [
+          "https://github.com/borger/scoop-emulators/archive/refs/heads/master.zip"
+        ],
+        "format": "zip"
+      }
+    ],
+    "script": "catalog.rhai"
+  },
+  "releases": {
+    "urls": [
+      "https://raw.githubusercontent.com/borger/scoop-emulators/master/bucket/{source_id}.json"
+    ],
+    "script": "releases.rhai"
+  }
+}

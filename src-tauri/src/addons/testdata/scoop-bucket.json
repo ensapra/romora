@@ -1,0 +1,738 @@
+{
+ "scoop-emulators-master/bucket/rpcs3.json": {
+  "version": "0.0.44-20691",
+  "description": "Sony PlayStation 3 emulator",
+  "homepage": "https://rpcs3.net/",
+  "license": {
+   "identifier": "GPL-2.0",
+   "url": "https://github.com/RPCS3/rpcs3/blob/master/LICENSE"
+  },
+  "notes": [
+   "ATTENTION: RPCS3 requires a copy of the official PS3 firmware to function.",
+   "Install the ps3-system-software package.  You must still manually load PS3UPDAT.PUP",
+   "See the official quickstart guide for further instructions: https://rpcs3.net/quickstart"
+  ],
+  "depends": "ps3-system-software",
+  "suggest": {
+   "Microsoft Visual C++ Runtime 2022": "extras/vcredist2022"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/build-ee50b804ac62483b452daa1e6df80ffed1e72c99/rpcs3-v0.0.44-20691-ee50b804_win64_msvc.7z",
+    "hash": "2d2acbe0f96e65a8da835f3a5803a1a1ee6f234fea80b64c59de1bf983e13153"
+   },
+   "arm64": {
+    "url": "https://github.com/RPCS3/rpcs3-binaries-win-arm64/releases/download/build-ee50b804ac62483b452daa1e6df80ffed1e72c99/rpcs3-v0.0.44-20691-ee50b804_win64_aarch64_clang.7z",
+    "hash": "9c87ccd647230ecdb56e909a1e0ba945a5e034d37e24bd8a9e340fccd17ebbe4"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\")) {",
+   "   New-Item \"$persist_dir\" -ItemType Directory | Out-Null",
+   "   New-Item \"$persist_dir\\config.yml\" -ItemType File | Out-Null",
+   "   New-Item \"$persist_dir\\games.yml\" -ItemType File | Out-Null",
+   "   '[Meta]', 'checkUpdateStart=false' | Set-Content \"$dir\\GuiConfigs\\CurrentSettings.ini\"",
+   "}"
+  ],
+  "shortcuts": [
+   [
+    "rpcs3.exe",
+    "Sony PlayStation 3 [ps3][rpcs3]"
+   ]
+  ],
+  "persist": [
+   "dev_flash",
+   "dev_flash2",
+   "dev_flash3",
+   "dev_hdd0",
+   "dev_hdd1",
+   "dev_usb000",
+   "cache",
+   "captures",
+   "config.yml",
+   "config",
+   "firmware",
+   "games.yml",
+   "GuiConfigs",
+   "Icons",
+   "patches"
+  ],
+  "checkver": {
+   "url": "https://api.github.com/repos/RPCS3/rpcs3-binaries-win-arm64/releases/latest",
+   "jsonpath": "$.assets[?(@.name =~ /rpcs3-v[a-f\\d.-]+_win64_aarch64_clang\\.7z$/)].browser_download_url",
+   "regex": "releases/download/(?<build>build-[a-f\\d]+)/rpcs3-v(?<version>[\\d.-]+)-(?<commit>[a-f\\d]+)_win64_aarch64_clang\\.7z"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/$matchBuild/rpcs3-v$version-$matchCommit_win64_msvc.7z",
+     "hash": {
+      "url": "https://github.com/RPCS3/rpcs3-binaries-win/releases/download/$matchBuild/rpcs3-v$version-$matchCommit_win64_msvc.7z.sha256"
+     }
+    },
+    "arm64": {
+     "url": "https://github.com/RPCS3/rpcs3-binaries-win-arm64/releases/download/$matchBuild/rpcs3-v$version-$matchCommit_win64_aarch64_clang.7z",
+     "hash": {
+      "url": "https://github.com/RPCS3/rpcs3-binaries-win-arm64/releases/download/$matchBuild/rpcs3-v$version-$matchCommit_win64_aarch64_clang.7z.sha256"
+     }
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/retroarch.json": {
+  "version": "1.22.2",
+  "description": "Frontend for emulators, game engines and media players.",
+  "homepage": "https://www.retroarch.com/",
+  "license": "GPL-3.0-only",
+  "architecture": {
+   "64bit": {
+    "url": "https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z",
+    "hash": "b2139b1d0f9d4526dc6b5ce23cbb3efdc766096fa6f2c3df016818b486ac6372",
+    "extract_dir": "RetroArch-Win64"
+   },
+   "32bit": {
+    "url": "https://buildbot.libretro.com/stable/1.22.2/windows/x86/RetroArch.7z",
+    "hash": "f25fea07465e76d80250bda69f108dab88a876cf1191aac208567032fb7f4185",
+    "extract_dir": "RetroArch-Win32"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\\retroarch.cfg\")) { Move-Item \"$dir\\retroarch.default.cfg\" \"$dir\\retroarch.cfg\" }",
+   "foreach ($type in @('favorites', 'history')) {",
+   "    if (!(Test-Path \"$persist_dir\\content_$type.lpl\")) { New-Item \"$dir\\content_$type.lpl\" | Out-Null }",
+   "}"
+  ],
+  "bin": "retroarch.exe",
+  "shortcuts": [
+   [
+    "retroarch.exe",
+    "RetroArch"
+   ]
+  ],
+  "persist": [
+   "assets\\wallpapers",
+   "cores",
+   "cheats",
+   "config",
+   "downloads",
+   "playlists",
+   "records",
+   "recordings",
+   "saves",
+   "screenshots",
+   "shaders\\presets",
+   "states",
+   "system",
+   "thumbnails",
+   "content_favorites.lpl",
+   "content_history.lpl",
+   "retroarch.cfg"
+  ],
+  "checkver": {
+   "url": "https://www.retroarch.com/?page=platforms",
+   "regex": "The current stable version is:\\s+([\\d.]+)</"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://buildbot.libretro.com/stable/$version/windows/x86_64/RetroArch.7z"
+    },
+    "32bit": {
+     "url": "https://buildbot.libretro.com/stable/$version/windows/x86/RetroArch.7z"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/dolphin.json": {
+  "version": "2609b",
+  "description": "Nintendo GameCube and Wii emulator",
+  "homepage": "https://dolphin-emu.org/",
+  "license": {
+   "identifier": "GPL-2.0-or-later",
+   "url": "https://github.com/dolphin-emu/dolphin/blob/master/COPYING"
+  },
+  "suggest": {
+   "vcredist": "extras/vcredist2022"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-x64.7z",
+    "hash": "926eb7594d885b4fba8fd9807058d90618efab4b3d75d1ef297022ba14925133",
+    "extract_dir": "Dolphin-x64"
+   },
+   "arm64": {
+    "url": "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-arm64.7z",
+    "hash": "a4f3020719542abd0fb1d763072ecaeb65351dd3306834d7f3ad3b547a74314e",
+    "extract_dir": "Dolphin-ARM64"
+   }
+  },
+  "pre_install": [
+   "$appdataPath = \"$Env:AppData\\Dolphin Emulator\"",
+   "if ((Test-Path -Path $appdataPath\\*) -and (!(Test-Path -Path $persist_dir\\*))) {",
+   "   Write-Warning \"Migrating AppData...\"",
+   "   New-Item -Type Directory -Path $persist_dir\\User -Force | Out-Null",
+   "   Copy-Item -Recurse -Force $appdataPath\\* -Destination $persist_dir\\User\\",
+   "}"
+  ],
+  "post_install": "Set-Content -Value $null -Path \"$dir\\portable.txt\"",
+  "bin": [
+   "DolphinTool.exe"
+  ],
+  "shortcuts": [
+   [
+    "Dolphin.exe",
+    "Nintendo GameCube & Wii [ngc][dolphin]"
+   ]
+  ],
+  "persist": "User",
+  "checkver": {
+   "url": "https://dolphin-emu.org/update/latest/beta",
+   "jsonpath": "$.shortrev"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://dl.dolphin-emu.org/releases/$version/dolphin-$version-x64.7z"
+    },
+    "arm64": {
+     "url": "https://dl.dolphin-emu.org/releases/$version/dolphin-$version-arm64.7z"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/eden.json": {
+  "version": "0.2.1",
+  "description": "Nintendo Switch emulator",
+  "homepage": "https://eden-emu.dev/",
+  "license": {
+   "identifier": "GPL-3.0-or-later",
+   "url": "https://git.eden-emu.dev/eden-emu/eden/raw/branch/master/LICENSE.txt"
+  },
+  "notes": [
+   "ATTENTION: Eden requires Nintendo Switch firmware and decryption keys to function.",
+   "Learn more at https://git.eden-emu.dev/eden-emu/eden/src/branch/master/docs/user/QuickStart.md#steps"
+  ],
+  "suggest": {
+   "Microsoft Visual C++ Runtime 2022": "extras/vcredist2022"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://stable.eden-emu.dev/v0.2.1/Eden-Windows-v0.2.1-amd64-clang-pgo.zip",
+    "hash": "6c1b53ce325170a026cc0f87098380027dc6170d94ba95f913aab7596fd097cb"
+   },
+   "arm64": {
+    "url": "https://stable.eden-emu.dev/v0.2.1/Eden-Windows-v0.2.1-arm64-clang-pgo.zip",
+    "hash": "ed03e04606d06d8efa63f239775e19a3b5539227c042f133c3170234c9fd277a"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\")) {",
+   "   New-item \"$persist_dir\" -ItemType Directory | Out-Null",
+   "   New-item \"$persist_dir\\user\" -ItemType Directory | Out-Null",
+   "   if (Test-Path \"$env:APPDATA\\eden\") {",
+   "       Write-host \"Migrating AppData...\" -ForegroundColor yellow",
+   "       Copy-Item -Path \"$env:APPDATA\\eden\\*\" -Destination \"$persist_dir\\user\" -Recurse",
+   "       Remove-Item -Path \"$env:APPDATA\\eden\" -Recurse",
+   "   }",
+   "}"
+  ],
+  "shortcuts": [
+   [
+    "eden.exe",
+    "Nintendo Switch [nsw][eden]"
+   ]
+  ],
+  "persist": "user",
+  "checkver": {
+   "url": "https://git.eden-emu.dev/api/v1/repos/eden-emu/eden/releases/latest",
+   "jsonpath": "$.tag_name",
+   "regex": "v([\\d]+(?:\\.[\\d]+)+(?:-[A-Za-z\\d.-]+)?)"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://stable.eden-emu.dev/v$version/Eden-Windows-v$version-amd64-clang-pgo.zip"
+    },
+    "arm64": {
+     "url": "https://stable.eden-emu.dev/v$version/Eden-Windows-v$version-arm64-clang-pgo.zip"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/mame.json": {
+  "version": "0.289",
+  "description": "Arcade machine emulator",
+  "homepage": "http://mamedev.org",
+  "license": {
+   "identifier": "GPL-2.0",
+   "url": "https://github.com/mamedev/mame/blob/master/COPYING"
+  },
+  "architecture": {
+   "32bit": {
+    "url": "https://raw.githubusercontent.com/Calinou/scoop-games/27ba46f443a3446a70bf1f93eeb09797be0fb286/bucket/mame.json",
+    "hash": "c5000bfb8d01c568cb4b7df64cb16f2361729e19d43dd7bee30d1db72ac1b2c5",
+    "pre_install": [
+     "Write-Host -ForegroundColor Yellow \"WARN: MAME no longer provides up to date 32bit binaries\"",
+     "Write-Host -ForegroundColor Yellow \"Continue installing latest 32bit release (0.217)? \"",
+     "$choice = (Read-Host -Prompt \"[Y / N]\").toLower()",
+     "switch ($choice) {",
+     "   y {scoop uninstall mame",
+     "       scoop install https://raw.githubusercontent.com/Calinou/scoop-games/27ba46f443a3446a70bf1f93eeb09797be0fb286/bucket/mame.json",
+     "       scoop hold mame",
+     "       exit 0",
+     "   }",
+     "   n {Write-Error -Message \"Install aborted.\" -Category NotInstalled",
+     "       scoop uninstall mame",
+     "       exit 1",
+     "   }",
+     "}"
+    ]
+   },
+   "64bit": {
+    "url": "https://github.com/mamedev/mame/releases/download/mame0289/mame0289b_x64.exe#/dl.7z",
+    "hash": "a1aa7912168c9d1b05e611906bc21b8b9be3935822aead36d12a1da363150b7d",
+    "pre_install": [
+     "if(!(Test-Path \"$persist_dir\\mame.ini\")) {",
+     "   Start-Process \"$dir\\mame.exe\" -WorkingDirectory \"$dir\" -ArgumentList \"-createconfig\"",
+     "   Start-Sleep -Seconds 5",
+     "}"
+    ],
+    "bin": [
+     "castool.exe",
+     "chdman.exe",
+     "floptool.exe",
+     "imgtool.exe",
+     "jedutil.exe",
+     "ldresample.exe",
+     "ldverify.exe",
+     "mame.exe",
+     "nltool.exe",
+     "nlwav.exe",
+     "romcmp.exe",
+     "unidasm.exe"
+    ],
+    "shortcuts": [
+     [
+      "mame.exe",
+      "MAME"
+     ]
+    ]
+   }
+  },
+  "persist": [
+   "ctrlr",
+   "plugins",
+   "roms",
+   "mame.ini",
+   "ui.ini",
+   "plugin.ini"
+  ],
+  "checkver": {
+   "url": "https://api.github.com/repos/mamedev/mame/releases/latest",
+   "jsonpath": "$.tag_name",
+   "regex": "mame0(\\d+)",
+   "replace": "0.${1}"
+  },
+  "autoupdate": {
+   "architecture": {
+    "32bit": {
+     "url": "https://raw.githubusercontent.com/Calinou/scoop-games/27ba46f443a3446a70bf1f93eeb09797be0fb286/bucket/mame.json"
+    },
+    "64bit": {
+     "url": "https://github.com/mamedev/mame/releases/download/mame$cleanVersion/mame$cleanVersionb_x64.exe#/dl.7z"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/duckstation-preview.json": {
+  "version": "20261206-g1e3905f",
+  "description": "Sony PlayStation 1 emulator",
+  "homepage": "https://github.com/stenzek/duckstation/",
+  "license": {
+   "identifier": "CC-BY-NC-ND-4.0",
+   "url": "https://github.com/stenzek/duckstation/blob/master/LICENSE"
+  },
+  "notes": [
+   "ATTENTION: Duckstation requires a PSX BIOS to function.",
+   "Place the BIOS file in $persist_dir\\bios"
+  ],
+  "suggest": {
+   "Microsoft Visual C++ Runtime 2022": "extras/vcredist2022"
+  },
+  "shortcuts": [
+   [
+    "duckstation-qt-x64-ReleaseLTCG.exe",
+    "Sony PlayStation [ps1][duckstation] (preview)"
+   ]
+  ],
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/stenzek/duckstation/releases/download/preview/duckstation-windows-x64-release.zip",
+    "hash": "6992932de15797dd5daab40bfffec33141aee4db97e9571492d71538f50e92e9",
+    "post_install": "New-item \"$dir\\portable.txt\" -ItemType File | Out-Null"
+   },
+   "arm64": {
+    "url": "https://github.com/stenzek/duckstation/releases/download/preview/duckstation-windows-arm64-release.zip",
+    "hash": "c7ea67c557b5032bfbd7f2678f4db641cb559dc2cc20b14acd1f405964dc44ce",
+    "post_install": "New-item \"$dir\\portable.txt\" -ItemType File | Out-Null"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\")) {",
+   "   New-item \"$persist_dir\" -ItemType Directory | Out-Null",
+   "   if (Test-Path \"$env:USERPROFILE\\Documents\\DuckStation\") {",
+   "       Write-host \"Migrating AppData...\" -ForegroundColor yellow",
+   "       Copy-Item -Path \"$env:USERPROFILE\\Documents\\DuckStation\\*\" -Destination \"$persist_dir\" -Recurse",
+   "       Remove-Item -Path \"$env:USERPROFILE\\Documents\\DuckStation\" -Recurse",
+   "   } else {",
+   "       '[Main]', 'SettingsVersion = 3', '[AutoUpdater]', 'CheckAtStartup = false' | Set-Content \"$dir\\settings.ini\"",
+   "   }",
+   "}"
+  ],
+  "persist": [
+   "bios",
+   "cache",
+   "cheats",
+   "covers",
+   "dump",
+   "gamesettings",
+   "inputprofiles",
+   "memcards",
+   "savestates",
+   "screenshots",
+   "shaders",
+   "textures",
+   "settings.ini"
+  ],
+  "checkver": {
+   "url": "https://github.com/stenzek/duckstation/releases/tag/preview",
+   "regex": " datetime=\"(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})[\\s\\S]*?.*duckstation/commit/(?<commit>[0-9a-f]{7})",
+   "replace": "${year}${month}${day}-g${commit}"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/stenzek/duckstation/releases/download/preview/duckstation-windows-x64-release.zip"
+    },
+    "arm64": {
+     "url": "https://github.com/stenzek/duckstation/releases/download/preview/duckstation-windows-arm64-release.zip"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/ps3-system-software.json": {
+  "version": "4.93",
+  "description": "Sony PlayStation 3 system software",
+  "homepage": "https://www.playstation.com/en-us/support/hardware/ps3/system-software/",
+  "license": {
+   "identifier": "Proprietary",
+   "url": "https://doc.dl.playstation.net/doc/ps3-eula/ps3_eula_en.html"
+  },
+  "url": "http://dus01.ps3.update.playstation.net/update/ps3/image/us/2026_0318_a2b60b6ac1d2e49e230144345616927c/PS3UPDAT.PUP",
+  "hash": "158471fd834f8ea8036136b6aab43cd86c7ba73d79ca30e0af3c0fe0001cf365",
+  "checkver": {
+   "url": "https://www.playstation.com/en-us/support/hardware/ps3/system-software/",
+   "regex": "(?smi)ps3 system software update ((?:\\d+)?(?:\\.?\\d*)).*?ps3/image/us/(?<time>[\\w_]+)/ps3updat\\.pup"
+  },
+  "autoupdate": {
+   "url": "http://dus01.ps3.update.playstation.net/update/ps3/image/us/$matchTime/PS3UPDAT.PUP"
+  }
+ },
+ "scoop-emulators-master/bucket/vita3k.json": {
+  "version": "4541-825a2ff2",
+  "description": "Sony PlayStation Vita emulator",
+  "homepage": "https://vita3k.org",
+  "license": "GPL-2.0-only",
+  "notes": [
+   "ATTENTION: Vita3K requires official PS Vita firmware to function.",
+   "Install the psv-system-software package.",
+   "You must still manually load PSVUPDAT.PUP and PSP2UPDAT.PUP through Vita3K",
+   "See the quickstart guide for further instructions: https://vita3k.org/quickstart"
+  ],
+  "suggest": {
+   "vcredist": "extras/vcredist2022",
+   "PS Vita Firmware": "emulators/psv-system-software"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/4541/vita3k-4541-825a2ff2-windows-x86_64.7z",
+    "hash": "a684d2599f704aa40558af8d43be6f04de6f84697f7612784703d08a490122ea"
+   },
+   "arm64": {
+    "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/4541/vita3k-4541-825a2ff2-windows-arm64.7z",
+    "hash": "2099813e0b9df6b79ae42913e4b5922d4fb4b692f2644609f1082c2726047abf"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\\config.yml\")) {",
+   "   New-Item \"$dir\\config.yml\" | Out-Null",
+   "}"
+  ],
+  "shortcuts": [
+   [
+    "Vita3K.exe",
+    "Sony PlayStation Vita [vita][vita3k]"
+   ]
+  ],
+  "persist": [
+   "cache",
+   "config.yml"
+  ],
+  "checkver": {
+   "url": "https://api.github.com/repos/Vita3K/Vita3K-builds/releases/latest",
+   "jsonpath": "$.assets[?(@.name =~ /vita3k-[\\d]+-[a-f\\d]+-windows-x86_64\\.7z$/)].browser_download_url",
+   "regex": "releases/download/(?<build>\\d+)/vita3k-(?<version>\\d+-[a-f\\d]{8})-windows-x86_64\\.7z"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/$matchBuild/vita3k-$version-windows-x86_64.7z"
+    },
+    "arm64": {
+     "url": "https://github.com/Vita3K/Vita3K-builds/releases/download/$matchBuild/vita3k-$version-windows-arm64.7z"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/gopher64.json": {
+  "version": "1.2.4",
+  "description": "Nintendo 64 emulator",
+  "homepage": "https://github.com/gopher64/gopher64",
+  "license": "GPL-3.0",
+  "notes": [
+   "You must completely uninstall Bandicam and Mirillis Action if you have them installed; they are incompatible with gopher64.",
+   "Wiki: https://github.com/gopher64/gopher64/wiki"
+  ],
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/gopher64/gopher64/releases/download/v1.2.4/gopher64-windows-x86_64.exe",
+    "hash": "fb73db8e3f532b68c6fce0a0171f3683cb1899659664c683e50e59729d9ecb8f"
+   }
+  },
+  "pre_install": [
+   "$dataDir = Join-Path $persist_dir \"portable_data\"",
+   "if (!(Test-Path $dataDir)) {",
+   "    New-Item $dataDir -ItemType Directory | Out-Null",
+   "}",
+   "$oldDir = Join-Path $env:APPDATA \"gopher64\"",
+   "if (Test-Path $oldDir) {",
+   "    Write-Host \"Migrating AppData...\" -ForegroundColor Yellow",
+   "    New-Item \"$dataDir\\data\" -ItemType Directory -Force | Out-Null",
+   "    New-Item \"$dataDir\\config\" -ItemType Directory -Force | Out-Null",
+   "    Get-ChildItem $oldDir -File | ForEach-Object {",
+   "        Copy-Item $_.FullName \"$dataDir\\config\" -Force",
+   "    }",
+   "    if (Test-Path \"$oldDir\\saves\") {",
+   "        Copy-Item \"$oldDir\\saves\" \"$dataDir\\data\" -Recurse -Force",
+   "    }",
+   "    if (Test-Path \"$oldDir\\states\") {",
+   "        Copy-Item \"$oldDir\\states\" \"$dataDir\\data\" -Recurse -Force",
+   "    }",
+   "    $oldProgress = $ProgressPreference",
+   "    $ProgressPreference = 'SilentlyContinue'",
+   "    Remove-Item $oldDir -Recurse -Force",
+   "    $ProgressPreference = $oldProgress",
+   "}"
+  ],
+  "post_install": "New-item \"$dir\\portable.txt\" -ItemType File | Out-Null",
+  "shortcuts": [
+   [
+    "gopher64-windows-x86_64.exe",
+    "Nintendo 64 [n64][g64]"
+   ]
+  ],
+  "persist": "portable_data",
+  "checkver": {
+   "github": "https://github.com/gopher64/gopher64"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/gopher64/gopher64/releases/download/v$version/gopher64-windows-x86_64.exe",
+     "hash": {
+      "mode": "json",
+      "jsonpath": "$[0].assets[?(@.name == '$basename')].digest",
+      "url": "https://api.github.com/repos/gopher64/gopher64/releases?per_page=1"
+     }
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/mesen.json": {
+  "version": "2.2.1",
+  "description": "Nintendo NES (Nintendo Entertainment System) and Famicom emulator",
+  "homepage": "https://www.mesen.ca",
+  "license": {
+   "identifier": "GPL-3.0",
+   "url": "https://github.com/nesdev-org/MesenCE/blob/master/LICENSE"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/nesdev-org/MesenCE/releases/download/2.2.1/Mesen_2.2.1_Windows.zip",
+    "hash": "c19e10b3b3865eb0e86e4d01bf09a5027a4452081c04b5bd5b6cbbf76e346fd6"
+   }
+  },
+  "pre_install": "if (!(Test-Path \"$persist_dir\\settings.json\")) { New-Item -ItemType File \"$dir\\settings.json\" | Out-Null }",
+  "shortcuts": [
+   [
+    "Mesen.exe",
+    "Nintendo Entertainment System [nes][mesen]"
+   ]
+  ],
+  "persist": [
+   "settings.json",
+   "RecentGames",
+   "Screenshots",
+   "Avi",
+   "Wave",
+   "Movies",
+   "HdPacks",
+   "Saves",
+   "SaveStates",
+   "Cheats",
+   "GameConfig",
+   "Firmware",
+   "Debugger",
+   "Backups",
+   "Tests",
+   "Dumps"
+  ],
+  "checkver": {
+   "github": "https://github.com/nesdev-org/MesenCE"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/nesdev-org/MesenCE/releases/download/$version/Mesen_$version_Windows.zip"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/xenia-canary.json": {
+  "version": "47c5fe5",
+  "description": "Microsoft Xbox 360 emulator",
+  "homepage": "https://github.com/xenia-canary/xenia-canary",
+  "license": {
+   "identifier": "BSD-3-Clause",
+   "url": "https://github.com/xenia-canary/xenia-canary/blob/canary_experimental/LICENSE"
+  },
+  "suggest": {
+   "Microsoft Visual C++ Runtime 2022": "extras/vcredist2022"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/xenia-canary/xenia-canary/releases/download/47c5fe5/xenia_canary_windows.7z",
+    "hash": "3e1051f92b63a2af69fbe7891d6aafb8b9c58c5fbc1f7e88d65b262fcb617fde"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\")) {",
+   "   New-Item \"$persist_dir\" -ItemType Directory | Out-Null",
+   "   if (Test-Path \"$env:USERPROFILE\\Documents\\Xenia\") {",
+   "       Write-Host \"Migrating AppData...\" -ForegroundColor yellow",
+   "       Copy-Item -Path \"$env:USERPROFILE\\Documents\\Xenia\\*\" -Destination \"$persist_dir\" -Recurse",
+   "       New-Item \"$dir\\recent.toml\" -ItemType File | Out-Null",
+   "       New-Item \"$dir\\xconfig.settings\" -ItemType File | Out-Null",
+   "       Rename-Item \"$persist_dir\\xenia.config.toml\" -NewName \"xenia-canary.config.toml\"",
+   "       Remove-Item -Path \"$env:USERPROFILE\\Documents\\Xenia\" -Recurse",
+   "   } else {",
+   "       New-Item \"$dir\\recent.toml\" -ItemType File | Out-Null",
+   "       New-Item \"$dir\\xconfig.settings\" -ItemType File | Out-Null",
+   "       New-Item \"$dir\\xenia-canary.config.toml\" -ItemType File | Out-Null",
+   "   }",
+   "}"
+  ],
+  "shortcuts": [
+   [
+    "xenia_canary.exe",
+    "Microsoft Xbox 360 [x360][xenia] (canary)"
+   ]
+  ],
+  "persist": [
+   "cache",
+   "cache_host",
+   "content",
+   "patches",
+   "screenshots",
+   "recent.toml",
+   "xconfig.settings",
+   "xenia-canary.config.toml"
+  ],
+  "checkver": {
+   "url": "https://api.github.com/repos/xenia-canary/xenia-canary/releases/latest",
+   "regex": "\"tag_name\"\\s*:\\s*\"(?<version>[a-f0-9]+)\""
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/xenia-canary/xenia-canary/releases/download/$version/xenia_canary_windows.7z"
+    }
+   }
+  }
+ },
+ "scoop-emulators-master/bucket/cxbx-reloaded.json": {
+  "version": "20260419185636-585c49a",
+  "description": "Microsoft Xbox emulator",
+  "homepage": "https://cxbx-reloaded.co.uk/",
+  "license": {
+   "identifier": "GPL-2.0",
+   "url": "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded/blob/master/COPYING"
+  },
+  "suggest": {
+   "Microsoft Visual C++ Runtime 2022": "extras/vcredist2022"
+  },
+  "architecture": {
+   "64bit": {
+    "url": "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded/releases/download/CI-585c49a/CxbxReloaded-Release.zip",
+    "hash": "010d1e85bee9f82f05ae57ca483e7ae61fecba06c1637bf6b5a74ca09b03bf43"
+   }
+  },
+  "pre_install": [
+   "if (!(Test-Path \"$persist_dir\")) {",
+   "   New-Item \"$persist_dir\" -ItemType Directory | Out-Null",
+   "   if (Test-Path \"$env:APPDATA\\Cxbx-Reloaded\") {",
+   "       Write-Host \"Migrating AppData...\" -ForegroundColor yellow",
+   "       Copy-Item -Path \"$env:APPDATA\\Cxbx-Reloaded\\*\" -Destination \"$persist_dir\" -Recurse",
+   "       (Get-Content -Path \"$persist_dir\\settings.ini\").Replace(\"DataStorageToggle = 0x0\", \"DataStorageToggle = 0x1\") | Set-Content -Path \"$persist_dir\\settings.ini\"",
+   "       Remove-Item -Path \"$env:APPDATA\\Cxbx-Reloaded\" -Recurse -Force",
+   "   } else {",
+   "       New-Item \"$dir\\EEPROM.bin\" -ItemType File | Out-Null",
+   "       New-item \"$dir\\settings.ini\" -ItemType File | Out-Null",
+   "   }",
+   "}"
+  ],
+  "shortcuts": [
+   [
+    "cxbx.exe",
+    "Microsoft Xbox [xbx][cxbx]"
+   ]
+  ],
+  "persist": [
+   "EmuDisk",
+   "EmuMediaBoard",
+   "EmuMu",
+   "SymbolCache",
+   "EEPROM.bin",
+   "settings.ini"
+  ],
+  "checkver": {
+   "url": "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded/releases.atom",
+   "script": [
+    "$xml = [xml]$page",
+    "$entry = $xml.feed.entry | Select-Object -First 1",
+    "$updated = $entry.updated",
+    "$title = $entry.title",
+    "Write-Output \"$updated $title\""
+   ],
+   "regex": "(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})T(?<hour>\\d{2}):(?<minute>\\d{2}):(?<second>\\d{2})Z CI-(?<commit>[a-f\\d]+)",
+   "replace": "${year}${month}${day}${hour}${minute}${second}-${commit}"
+  },
+  "autoupdate": {
+   "architecture": {
+    "64bit": {
+     "url": "https://github.com/Cxbx-Reloaded/Cxbx-Reloaded/releases/download/CI-$matchCommit/CxbxReloaded-Release.zip"
+    }
+   }
+  }
+ }
+}

@@ -19,6 +19,25 @@
         "catalog",
         "profiles"
       ]
+    },
+    {
+      "id": "scoop-emulators",
+      "name": "Scoop Emulators",
+      "description": "Windows emulators from the Scoop Emulators bucket (MIT), with the download and SHA-256 it keeps current for each.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/scoop-emulators/addon.json",
+      "capabilities": [
+        "catalog",
+        "releases"
+      ]
+    },
+    {
+      "id": "obtainium-emulators",
+      "name": "Obtainium Emulation Pack",
+      "description": "Android emulators from the Obtainium Emulation Pack (public domain): each app's GitHub repository, package name and file filter.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/obtainium-emulators/addon.json",
+      "capabilities": [
+        "catalog"
+      ]
     }
   ]
 }

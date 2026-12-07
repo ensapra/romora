@@ -73,7 +73,8 @@ capability contract and the distinction between automated evidence and real-devi
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
-- **Ports and emulators from Addons:** Quiver and RecompLauncher are built in
+- **Ports and emulators from Addons:** Quiver, RecompLauncher, Scoop Emulators (Windows) and
+  the Obtainium Emulation Pack (Android) are built in
   and kept fresh on their own, merged into one Store by repository, with each source's rating
   and what Romora can do with it shown plainly. Install from the source you prefer, keep several
   versions side by side, and opt in to pre-releases. Anyone can [build an Addon](docs/addons.md).
@@ -135,8 +136,8 @@ static/             Files served as-is (favicon)
 
 ## Adding a port or emulator
 
-Romora lists what its Addons list, so a port added to Quiver or RecompLauncher shows up in
-Romora by itself. To add a whole new source, [build an Addon](docs/addons.md). Emulator launch
+Romora lists what its Addons list, so a port added to Quiver or RecompLauncher, or an emulator
+added to Scoop Emulators or the Obtainium Emulation Pack, shows up in Romora by itself. To add a whole new source, [build an Addon](docs/addons.md). Emulator launch
 details come from ES-DE and BIOS checksums from libretro's database, both read live; what no
 source has (emulator settings, where a port keeps its saves) is in the hidden
 [Emulator setup](addons/emulator-setup/entries.json) Addon ([fields](docs/addon-entries.md)).

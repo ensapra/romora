@@ -594,7 +594,6 @@ impl Manifest {
         }
         match self.kind {
             Kind::Port if self.games.is_empty() => Err(format!("{who}: a port must list at least one game")),
-            Kind::Emulator if self.systems.is_empty() => Err(format!("{who}: an emulator must list its systems")),
             Kind::Emulator if self.method.is_some() => Err(format!("{who}: `method` is only for ports")),
             _ => Ok(()),
         }

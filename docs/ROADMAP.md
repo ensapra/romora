@@ -103,7 +103,7 @@ Planned, not started.
 - [x] Download queue: resumable, multi-step, pause, cancel, retry, SHA-256 checked
 - [x] Controller-first navigation, button layouts and glyphs, several controllers
 - [x] Own catalog of ports (recomp, decomp, runtime) and emulators, live from GitHub Releases (replaced by Addons)
-- [x] Addons replace the catalog: Quiver and RecompLauncher, plus setup-only Addons (Emulator setup, ES-DE launch details, libretro BIOS checksums); merged by repository with source choice; Settings › Addons (enable, order, refresh, update, roll back, remove, add by address, directory); side-by-side versions and release channels; ratings from the sources instead of votes ([docs/addons.md](addons.md))
+- [x] Addons replace the catalog: Quiver, RecompLauncher, Scoop Emulators and Obtainium Emulation Pack, plus setup-only Addons (Emulator setup, ES-DE launch details, libretro BIOS checksums); merged by repository with source choice; Settings › Addons (enable, order, refresh, update, roll back, remove, add by address, directory); side-by-side versions and release channels; ratings from the sources instead of votes ([docs/addons.md](addons.md))
 - [x] Port discovery pull request (runs when RecompHaven's feeds change, weekly at the latest)
 - [x] Switch and Switch 2 ports from Awesome Switch Recomp in port discovery
 - [x] Switch and Switch 2 emulators (Eden, Eglantine, Lichii), Forgejo releases as a source
