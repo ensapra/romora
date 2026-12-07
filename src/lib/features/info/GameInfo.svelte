@@ -307,26 +307,26 @@
     align-items: flex-start;
     margin: 0;
     padding: 12px 14px;
-    border-radius: 12px;
-    background: color-mix(in srgb, #4d8dff 12%, var(--surface));
-    border: 1px solid color-mix(in srgb, #4d8dff 35%, transparent);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--step-setup) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--step-setup) 35%, transparent);
   }
   .save-only-note svg {
     flex: none;
     width: 20px;
     height: 20px;
     fill: none;
-    stroke: #4d8dff;
+    stroke: var(--step-setup);
     stroke-width: 1.8;
     stroke-linejoin: round;
   }
 
-  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: var(--radius-card); background: var(--surface-2); }
   .status-row .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
-    font-size: 0.82rem; font-weight: 600; color: var(--text); white-space: nowrap; min-width: 0;
+    font-size: var(--font-caption); font-weight: 600; color: var(--text); white-space: nowrap; min-width: 0;
     /* Fills left to right in its colour, in step with the cover, and stays filled when done. */
-    background: linear-gradient(to right, color-mix(in srgb, var(--c) 30%, transparent) var(--level), rgba(0,0,0,.25) var(--level));
+    background: linear-gradient(to right, color-mix(in srgb, var(--c) 30%, transparent) var(--level), color-mix(in srgb, var(--media-black) 25%, transparent) var(--level));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
   }
   /* Not there yet: an empty grey slot, dashed, waiting to fill. */
@@ -350,7 +350,7 @@
   .status-row.steps .chip { padding: 4px 8px; gap: 4px; }
   .status-row.steps .chip .label { display: none; }
   button.chip { border: 0; font: inherit; cursor: pointer; }
-  .doing { margin-left: auto; font-size: 0.85rem; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .doing { margin-left: auto; font-size: var(--font-small); font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .play-icon { margin-left: auto; }
   .doing + .play-icon { margin-left: 0; }
   .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }

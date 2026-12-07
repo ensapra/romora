@@ -436,7 +436,7 @@
     z-index: 2;
     padding: 8px;
     margin-right: 10px;
-    border-radius: 14px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     display: inline-flex;
@@ -468,7 +468,7 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     font-weight: 700;
     vertical-align: 1px;
   }
@@ -527,7 +527,7 @@
     border: 0;
     background: transparent;
     padding: 7px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     display: grid;
   }
   .clear:hover {
@@ -535,11 +535,11 @@
   }
   kbd {
     font: inherit;
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     color: var(--muted);
     background: var(--surface-2);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     padding: 2px 6px;
   }
   .square {
@@ -629,8 +629,8 @@
       flex-direction: column;
       gap: 3px;
       padding: 7px 4px;
-      border-radius: 14px;
-      font-size: 0.68rem;
+      border-radius: var(--radius);
+      font-size: var(--font-2xs);
     }
     .tab .label {
       display: block;

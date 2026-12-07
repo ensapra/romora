@@ -224,8 +224,8 @@
     height: 88%;
     aspect-ratio: 3 / 4;
     object-fit: cover;
-    border-radius: 10px;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    border-radius: var(--radius-control);
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--media-black) 45%, transparent);
     transform-origin: 50% 110%;
     transform: translateX(calc(-50% + var(--n) * 18%)) rotate(calc(var(--n) * 12deg));
   }
@@ -245,7 +245,7 @@
     inset: 0;
     background:
       linear-gradient(90deg, var(--surface) 32%, color-mix(in srgb, var(--surface) 55%, transparent) 50%, transparent 75%),
-      linear-gradient(to top, rgba(10, 12, 17, 0.6), transparent 45%);
+      linear-gradient(to top, color-mix(in srgb, var(--scrim) 60%, transparent), transparent 45%);
   }
   /* The hero fills the right two thirds and fades in from the left, leaving the words clear. */
   .hero-bg {
@@ -253,8 +253,8 @@
     width: 66%;
     height: 100%;
     object-fit: cover;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%);
-    mask-image: linear-gradient(90deg, transparent, #000 40%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, var(--media-black) 40%);
+    mask-image: linear-gradient(90deg, transparent, var(--media-black) 40%);
   }
   /* Emulators sit on the plain surface: shade only behind the words, never over the games. */
   .shade.emu {
@@ -271,7 +271,7 @@
     max-width: 38%;
     object-fit: contain;
     pointer-events: none;
-    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.7));
+    filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--media-black) 70%, transparent));
   }
   .text {
     position: absolute;
@@ -319,14 +319,14 @@
   }
   .tag {
     align-self: flex-start;
-    font-size: 0.68rem;
+    font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     padding: 3px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
+    background: color-mix(in srgb, var(--media-white) 14%, transparent);
+    color: var(--media-white);
   }
   .tag.new {
     background: var(--accent);
@@ -341,7 +341,7 @@
   .for {
     margin: 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -349,7 +349,7 @@
   .desc {
     margin: 0;
     color: var(--text-2);
-    font-size: 0.92rem;
+    font-size: var(--font-body-sm);
     line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -362,7 +362,7 @@
     margin-top: 6px;
     color: var(--accent);
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .nav {
     position: absolute;
@@ -378,9 +378,9 @@
     height: 32px;
     border: 0;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.45);
-    color: #fff;
-    font-size: 1.2rem;
+    background: color-mix(in srgb, var(--media-black) 45%, transparent);
+    color: var(--media-white);
+    font-size: var(--font-xl);
     line-height: 1;
   }
   .dots {
@@ -393,12 +393,12 @@
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.45);
+    background: color-mix(in srgb, var(--media-white) 45%, transparent);
     transition: width 0.25s, background 0.25s;
   }
   .dot.on {
     width: 22px;
-    background: #fff;
+    background: var(--media-white);
   }
 
   /* Phones: the picture fills the slide and the words sit on its faded foot; swipe to change. */
@@ -432,7 +432,7 @@
       display: none;
     }
     .shade {
-      background: linear-gradient(to bottom, rgba(10, 12, 17, 0) 25%, rgba(10, 12, 17, 0.75) 55%, rgba(10, 12, 17, 0.95) 100%);
+      background: linear-gradient(to bottom, color-mix(in srgb, var(--scrim) 0%, transparent) 25%, color-mix(in srgb, var(--scrim) 75%, transparent) 55%, color-mix(in srgb, var(--scrim) 95%, transparent) 100%);
     }
     .text {
       top: auto;
@@ -441,7 +441,7 @@
       bottom: 40px;
       width: auto;
       justify-content: flex-end;
-      color: #fff;
+      color: var(--media-white);
     }
     .for {
       color: #c9ced8;

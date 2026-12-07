@@ -158,7 +158,7 @@
   }
   .sub {
     margin-top: 6px;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     color: var(--muted);
     font-weight: 600;
   }
@@ -179,7 +179,7 @@
     text-overflow: ellipsis;
   }
   .what .muted {
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .sub .count {
     font-weight: 500;
@@ -191,9 +191,9 @@
     gap: 10px;
     align-items: center;
     padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid color-mix(in srgb, #4d8dff 45%, transparent);
-    background: color-mix(in srgb, #4d8dff 10%, var(--surface));
+    border-radius: var(--radius-card);
+    border: 1px solid color-mix(in srgb, var(--step-setup) 45%, transparent);
+    background: color-mix(in srgb, var(--step-setup) 10%, var(--surface));
   }
   .conflict .keep {
     display: flex;
@@ -203,9 +203,5 @@
   .in-use {
     color: var(--accent);
     font-style: normal;
-  }
-  .small {
-    font-size: 0.85rem;
-    margin: 0;
   }
 </style>

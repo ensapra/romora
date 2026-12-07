@@ -1,305 +1,68 @@
 <script lang="ts">
-  import ChoiceControl from "$lib/ui/ChoiceControl.svelte";
-  import SettingRow from "$lib/ui/SettingRow.svelte";
-  import SettingGroup from "$lib/ui/SettingGroup.svelte";
-  import Toggle from "$lib/ui/Toggle.svelte";
-  import StorageUsage from "./StorageUsage.svelte";
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
-  import Logo from "$lib/ui/Logo.svelte";
-  import { api, onCatalogChanged, type AddonListing, type DownloadSettings, type AddonPreview, type AddonView, type ConflictPolicy, type SaveChoice, type SaveTarget, type SetupState, type WindowMode } from "$lib/api/api";
-  import { artworkChanged } from "$lib/state/artwork.svelte";
-  import { focusFirst, onAction, pad } from "$lib/state/gamepad.svelte";
-  import { prefs, savePrefs, storeSectionInfo, type ButtonLayout, type Theme, type HomeArtShape, type ArtFit } from "$lib/state/prefs.svelte";
-  import GithubAccount from "./GithubAccount.svelte";
-  import RetroAchievementsAccount from "./RetroAchievementsAccount.svelte";
-  import SyncSettings from "./SyncSettings.svelte";
-  import { github } from "$lib/state/github.svelte";
-  import { setSyncEnabled, sync } from "$lib/state/settingsSync.svelte";
+  import { inApp, type SetupState } from "$lib/api/api";
+  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { updates } from "$lib/state/updater.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
-  import FolderList from "$lib/components/FolderList.svelte";
+  import { addons, hasSettings, watchAddons } from "./addons.svelte";
   import BugReport from "./BugReport.svelte";
-  import SourceOrder from "./SourceOrder.svelte";
-  import { ICON_CREDIT } from "$lib/utils/consoles";
-  import { checkNow, download, restart, updates } from "$lib/state/updater.svelte";
-  import { platform } from "$lib/platform/platform.svelte";
-  import { inApp, openUrl, pickFolder } from "$lib/api/api";
-  import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
-  import RevealModeControl from "./RevealModeControl.svelte";
-  import { libraryGroups } from "$lib/utils/libraryGroups";
+  import AboutPage from "./pages/AboutPage.svelte";
+  import AchievementsPage from "./pages/AchievementsPage.svelte";
+  import AddonPage from "./pages/AddonPage.svelte";
+  import AddonsPage from "./pages/AddonsPage.svelte";
+  import AppearancePage from "./pages/AppearancePage.svelte";
+  import DownloadsPage from "./pages/DownloadsPage.svelte";
+  import LibraryPage from "./pages/LibraryPage.svelte";
+  import RommPage from "./pages/RommPage.svelte";
+  import SavesPage from "./pages/SavesPage.svelte";
+  import StorePage from "./pages/StorePage.svelte";
+  import SyncPage from "./pages/SyncPage.svelte";
 
-  const layouts: { id: ButtonLayout; label: string }[] = [
-    { id: "auto", label: "Auto" },
-    { id: "xbox", label: "Xbox" },
-    { id: "playstation", label: "PlayStation" },
-    { id: "switch", label: "Switch" },
+  let {
+    setup,
+    onClose,
+    onSourcesChanged = () => {},
+  }: { setup: SetupState; onClose: () => void; onSourcesChanged?: (count: number) => void | Promise<void> } = $props();
+
+  // Sidebar order. Each page is its own component and loads its own settings when it opens.
+  const PAGES = [
+    { id: "appearance", label: "Appearance" },
+    { id: "library", label: "Library" },
+    // RomM has its own section for now (Pau 2026-12-07); later it moves to an Addon SDK.
+    { id: "romm", label: "RomM" },
+    { id: "saves", label: "Saves" },
+    { id: "achievements", label: "Achievements" },
+    { id: "store", label: "Store" },
+    { id: "downloads", label: "Downloads" },
+    { id: "addons", label: "Addons" },
+    { id: "sync", label: "Sync" },
+    { id: "about", label: "About" },
+    { id: "report", label: "Report a bug" },
   ];
 
-  const themes: { id: Theme; label: string }[] = [
-    { id: "dark", label: "Dark" },
-    { id: "light", label: "Light" },
-  ];
-  const artShapes: { id: HomeArtShape; label: string }[] = [
-    { id: "portrait", label: "Portrait" },
-    { id: "square", label: "Square" },
-  ];
-  const artFits: { id: ArtFit; label: string; hint: string }[] = [
-    { id: "crop", label: "Crop", hint: "Fill the card, trimming the edges" },
-    { id: "frame", label: "Keep layout", hint: "Same card shape, with bars around the art" },
-    { id: "adapt", label: "Adapt", hint: "The card follows the art's own shape" },
-  ];
-  const syncOptions = [{ id: "all", label: "Everything" }, { id: "none", label: "Nothing" }];
-  const homeOptions: { key: "homeTitleMode" | "homeConsoleMode" | "homeTagMode" | "homeActionsMode"; label: string }[] = [
-    { key: "homeTitleMode", label: "Title" },
-    { key: "homeConsoleMode", label: "Console" },
-    { key: "homeTagMode", label: "Port / Emulator" },
-    { key: "homeActionsMode", label: "Info and delete" },
-  ];
-
-  const policies: { id: ConflictPolicy; label: string; hint: string }[] = [
-    { id: "keep_newest", label: "Newest", hint: "Keep whichever save was made last." },
-    { id: "keep_local", label: "This device", hint: "Keep this device's save; RomM's goes to a backup." },
-    { id: "keep_remote", label: "RomM", hint: "Keep RomM's save; this device's goes to a backup." },
-    { id: "ask", label: "Ask me", hint: "Keep both and choose in the game's info." },
-  ];
-  let policy = $state<ConflictPolicy>("keep_newest");
-  const windowModes: { id: WindowMode; label: string; hint: string }[] = [
-    { id: "fullscreen", label: "Fullscreen", hint: "Games take over the whole screen." },
-    { id: "borderless", label: "Borderless", hint: "Games fill the screen in a window without borders, so switching apps is quick." },
-    { id: "windowed", label: "Windowed", hint: "Games open in a normal window." },
-  ];
-  let windowMode = $state<WindowMode>("fullscreen");
-  async function setWindowMode(m: WindowMode) {
-    const before = windowMode;
-    windowMode = m;
-    try {
-      await api.setWindowMode(m);
-    } catch {
-      // Only undo when no later choice has replaced this one.
-      if (windowMode === m) windowMode = before;
-    }
+  let page = $state("appearance");
+  const pages = $derived([
+    ...PAGES.map((p) => ({ ...p, group: "Settings" })),
+    // Each Addon switched on that has settings of its own gets a page, under its own divider.
+    ...(addons.list ?? [])
+      .filter((a) => a.enabled && hasSettings(a))
+      .map((a) => ({ id: `addon:${a.id}`, label: a.name, group: "Addons" })),
+  ]);
+  const navGroups = $derived(["Settings", "Addons"].filter((g) => pages.some((p) => p.group === g)));
+  const current = $derived(pages.find((p) => p.id === page));
+  // Phones: Settings opens on the list of sections; a section takes the whole screen, with a way back.
+  const PHONE = "(max-width: 600px)";
+  let phone = $state(false);
+  let showingPage = $state(false);
+  function openPage(id: string) {
+    page = id;
+    showingPage = true;
   }
-  let clearingArtwork = $state(false);
-  let artworkCacheNote = $state("");
-  async function clearArtworkCache() {
-    clearingArtwork = true;
-    artworkCacheNote = "";
-    try {
-      const freed = await api.clearArtworkCache();
-      artworkCacheNote = `Cleared ${formatBytes(freed)}. Covers download again as games come into view.`;
-      await artworkChanged();
-    } catch (error) {
-      artworkCacheNote = `Couldn't clear the artwork cache: ${error}`;
-    } finally {
-      clearingArtwork = false;
-    }
-  }
-  function formatBytes(n: number) {
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
-    if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
-    return `${Math.round(n / 1e3)} KB`;
-  }
-
-  let backupsPerSave = $state(5);
-  let saveConversion = $state<SaveChoice>("ask");
-  const conversions: { id: SaveChoice; label: string; hint: string }[] = [
-    { id: "ask", label: "Ask", hint: "Romora asks before the game starts." },
-    { id: "replace", label: "Convert", hint: "Converted, and the old file moves to Backups." },
-    { id: "keep", label: "Keep both", hint: "Converted, and the old file stays as its own save." },
-    { id: "new_save", label: "New save", hint: "Never converted: the game starts a new save and the old one stays as it is." },
-  ];
-  async function setBackups(n: number) {
-    const before = backupsPerSave;
-    backupsPerSave = n;
-    try {
-      await api.setBackupsPerSave(n);
-    } catch {
-      backupsPerSave = before;
-    }
-  }
-  async function setConversion(c: SaveChoice) {
-    const before = saveConversion;
-    saveConversion = c;
-    try {
-      await api.setSaveConversion(c);
-    } catch {
-      saveConversion = before;
-    }
-  }
-
-  async function setPolicy(id: ConflictPolicy) {
-    const before = policy;
-    policy = id;
-    try {
-      await api.setConflictPolicy(id);
-    } catch {
-      policy = before;
-    }
-  }
-
-  // Addons: where ports and emulators come from. Each refreshes on its own; one failing
-  // never stops the others.
-  let addonList = $state<AddonView[] | null>(null);
-  let addonBusy = $state("");
-  let addonError = $state("");
-  let addonFrom = $state("");
-  let addonPreview = $state<AddonPreview | null>(null);
-  let directory = $state<AddonListing[] | null>(null);
-  let directoryError = $state("");
-  let adding = $state(false);
-  let addingAddress = $state(false);
-  /** The one thing worth saying about an Addon in the list, when something is wrong. */
-  function addonIssue(a: AddonView): string | null {
-    if (a.problem) return "Can't load";
-    if (a.fields.some((f) => f.required && !f.set)) return "Needs setting up";
-    if (a.report.error) return "Couldn't refresh";
-    if (a.update_error) return "Couldn't update";
-    return null;
-  }
-  let checking = $state<string | null>(null);
-  let checkNote = $state<Record<string, { ok: boolean; text: string }>>({});
-  async function checkAddon(id: string) {
-    checking = id;
-    try {
-      const r = await api.checkAddon(id);
-      checkNote[id] = { ok: r.ok, text: r.message };
-    } catch (e) {
-      checkNote[id] = { ok: false, text: String(e) };
-    } finally {
-      checking = null;
-    }
-  }
-  const hasSettings = (a: AddonView) => a.fields.length > 0;
-  // Settings › RomM: the server Romora is signed in to.
-  let rommUrl = $state("");
-  let rommUser = $state("");
-  let rommPassword = $state("");
-  let rommSignedIn = $state(false);
-  let rommChecking = $state(false);
-  let rommNote = $state<{ ok: boolean; text: string } | null>(null);
-  async function connectRomm() {
-    rommChecking = true;
-    rommNote = null;
-    try {
-      const r = rommPassword ? await api.rommConnect(rommUrl.trim(), rommUser.trim(), rommPassword) : await api.rommCheck();
-      rommNote = { ok: r.ok, text: r.message };
-      if (r.ok) {
-        rommPassword = "";
-        rommSignedIn = true;
-      }
-    } catch (e) {
-      rommNote = { ok: false, text: String(e) };
-    } finally {
-      rommChecking = false;
-    }
-  }
-  // Settings › Downloads, kept by Romora's core (the queue follows them).
-  let dl = $state<DownloadSettings>({ max_downloads: 2, max_speed_mbps: 0, auto_update_apps: true });
-  async function setDl(change: Partial<DownloadSettings>) {
-    const before = dl;
-    dl = { ...dl, ...change };
-    try {
-      dl = await api.setDownloadSettings(dl);
-    } catch {
-      dl = before;
-    }
-  }
-  let prereleases = $state(false);
-  async function addonDo(what: string, job: () => Promise<AddonView[] | AddonView | void>) {
-    addonBusy = what;
-    addonError = "";
-    try {
-      const out = await job();
-      if (Array.isArray(out)) addonList = out;
-      else addonList = await api.addons();
-    } catch (error) {
-      addonError = String(error);
-    } finally {
-      addonBusy = "";
-    }
-  }
-  async function previewAddon(from = addonFrom) {
-    addonFrom = from;
-    addonPreview = null;
-    await addonDo("preview", async () => {
-      addonPreview = await api.previewAddon(from.trim());
-    });
-  }
-  async function addFromDirectory(from: string) {
-    await addonDo("install", async () => {
-      const v = await api.installAddon(from);
-      // One that needs a key or an account opens on its settings.
-      if (v.fields.length) openPage(`addon:${v.id}`);
-    });
-  }
-  async function installAddon() {
-    await addonDo("install", () => api.installAddon(addonFrom.trim()));
-    if (!addonError) {
-      addonPreview = null;
-      adding = false;
-      addonFrom = "";
-    }
-  }
-  async function pickAddonFile() {
-    const path = await pickFolder();
-    if (path) await previewAddon(path);
-  }
-  async function togglePrereleases() {
-    prereleases = !prereleases;
-    try {
-      await api.setPrereleases(prereleases);
-    } catch {
-      prereleases = !prereleases;
-    }
-  }
-  function when(seconds: number) {
-    const d = new Date(seconds * 1000);
-    const ago = (Date.now() - d.getTime()) / 1000;
-    if (ago < 60) return "just now";
-    if (ago < 3600) return `${Math.round(ago / 60)} min ago`;
-    if (ago < 86_400 && d.getDate() === new Date().getDate()) return `today at ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  }
-
-  function set<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
-    prefs[key] = value;
-    savePrefs();
-  }
-
-  /** Store sections: show or hide one, or move it up or down. */
-  function toggleStoreSection(index: number) {
-    set("storeSections", prefs.storeSections.map((s, i) => (i === index ? { ...s, on: !s.on } : s)));
-  }
-  function moveStoreSection(index: number, direction: -1 | 1) {
-    const list = [...prefs.storeSections];
-    const to = index + direction;
-    if (to < 0 || to >= list.length) return;
-    [list[index], list[to]] = [list[to], list[index]];
-    set("storeSections", list);
-  }
-
-  function setLayout(id: ButtonLayout) {
-    prefs.buttonLayout = id;
-    savePrefs();
-  }
+  const version = $derived(updates.current || (inApp ? "…" : "preview"));
 
   onMount(() => {
-    if (platform.info.os !== "android" && platform.info.os !== "ios") api.windowMode().then((m) => (windowMode = m)).catch(() => {});
-    if (setup.saves_sync_supported)
-      api
-        .syncSettings()
-        .then((s) => {
-          policy = s.conflict_policy;
-          backupsPerSave = s.backups_per_file;
-          saveConversion = s.save_conversion;
-        })
-        .catch(() => {});
-    api.downloadSettings().then((s) => (dl = s)).catch(() => {});
-    api.rommAccount().then((a) => { if (a) { rommUrl = a.url; rommUser = a.username; rommSignedIn = true; } }).catch(() => {});
-    api.addons().then((a) => (addonList = a)).catch((e) => (addonError = String(e)));
-    api.addonDirectory().then((d) => (directory = d)).catch((e) => (directoryError = String(e)));
-    api.prereleases().then((on) => (prereleases = on)).catch(() => {});
-    const offCatalog = onCatalogChanged(() => api.addons().then((a) => (addonList = a)).catch(() => {}));
+    const offAddons = watchAddons();
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst());
     const phoneQuery = window.matchMedia(PHONE);
@@ -318,76 +81,11 @@
     });
     return () => {
       phoneQuery.removeEventListener("change", onPhoneChange);
-      offCatalog();
+      offAddons();
       off();
       previous?.focus({ preventScroll: true });
     };
   });
-
-  let {
-    setup,
-    onClose,
-    onSourcesChanged = () => {},
-  }: { setup: SetupState; onClose: () => void; onSourcesChanged?: (count: number) => void | Promise<void> } = $props();
-
-  let page = $state("appearance");
-  const pages = $derived(
-    [
-      { id: "appearance", label: "Appearance" },
-      { id: "library", label: "Library" },
-      // RomM has its own section for now (Pau 2026-12-07); later it moves to an Addon SDK.
-      { id: "romm", label: "RomM" },
-      { id: "saves", label: "Saves" },
-      { id: "achievements", label: "Achievements" },
-      { id: "store", label: "Store" },
-      { id: "downloads", label: "Downloads" },
-      { id: "addons", label: "Addons" },
-      { id: "sync", label: "Sync" },
-      { id: "about", label: "About" },
-      { id: "report", label: "Report a bug" },
-      // Each Addon switched on that has settings of its own gets a page, under its own divider.
-      ...(addonList ?? []).filter((a) => a.enabled && hasSettings(a)).map((a) => ({ id: `addon:${a.id}`, label: a.name, group: "Addons" })),
-    ].map((p: { id: string; label: string; group?: string }) => ({ ...p, group: p.group ?? "Settings" })),
-  );
-  const navGroups = $derived(["Settings", "Addons"].filter((g) => pages.some((p) => p.group === g)));
-  /** The Addon whose own settings page is open. */
-  const pageAddon = $derived(
-    page.startsWith("addon:") ? (addonList?.find((a) => `addon:${a.id}` === page) ?? null) : null,
-  );
-  // Phones: Settings opens on the list of sections; a section takes the whole screen, with a way back.
-  const PHONE = "(max-width: 600px)";
-  let phone = $state(false);
-  let showingPage = $state(false);
-  function openPage(id: string) {
-    page = id;
-    showingPage = true;
-  }
-  // Saves can sync once RomM is signed in, also when that happened on the RomM page just now.
-  const rommAvailable = $derived(setup.saves_sync_supported || rommSignedIn);
-  const isAndroid = $derived(platform.info.os === "android");
-  let saveTarget = $state<SaveTarget>("romm");
-  $effect.pre(() => {
-    saveTarget = setup.saves_sync_supported ? setup.save_target : "folder";
-  });
-
-  async function setTarget(t: SaveTarget) {
-    if (t === "romm" && !rommAvailable) return;
-    const before = saveTarget;
-    saveTarget = t;
-    try {
-      await api.setSaveTarget(t);
-    } catch {
-      saveTarget = before;
-    }
-  }
-  const version = $derived(updates.current || (inApp ? "…" : "preview"));
-
-  async function openLink(url: string) {
-    if (!inApp) return void window.open(url, "_blank", "noopener");
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  }
-
 </script>
 
 <div class="settings" class:showing-page={showingPage} aria-label="Settings" data-nav-scope>
@@ -413,344 +111,24 @@
   <div class="content">
     <header>
       <button class="btn ghost back phone-only" aria-label="All settings" onclick={() => (showingPage = false)}>‹</button>
-      <h2>{pages.find((p) => p.id === page)?.label ?? pageAddon?.name}</h2>
+      <h2>{current?.label}</h2>
       <button class="btn ghost" onclick={onClose}>Done</button>
     </header>
 
     {#key page}
     <div class="settings-page" in:fly={{ y: 8, duration: 180 }}>
-    {#if page === "appearance"}
-    <SettingGroup>
-      <SettingRow>
-        {#snippet caption()}<span>Theme</span>{/snippet}
-        <ChoiceControl label="Theme" options={themes} value={prefs.theme} onchange={(value) => set("theme", value)} />
-      </SettingRow>
-      <!-- Which controller's buttons the hints show; Auto follows the pad that's connected. -->
-      <SettingRow>
-        {#snippet caption()}<span>Button icons</span>{/snippet}
-        <ChoiceControl label="Button icons" options={layouts} value={prefs.buttonLayout} onchange={setLayout} />
-      </SettingRow>
-    </SettingGroup>
-    <SettingGroup heading="Game grid">
-      <SettingRow>
-        {#snippet caption()}<span>Artwork shape</span>{/snippet}
-        <ChoiceControl label="Artwork shape" options={artShapes} value={prefs.homeArtShape} onchange={(value) => set("homeArtShape", value)} />
-      </SettingRow>
-      <SettingRow>
-        {#snippet caption()}<span title="If artwork doesn't fit the card">Artwork fit</span>{/snippet}
-        <ChoiceControl label="If artwork doesn't fit" options={artFits} value={prefs.artFit} onchange={(value) => set("artFit", value)} />
-      </SettingRow>
-      <SettingRow>
-        {#snippet caption()}<label for="games-per-row">Per row · {prefs.perRow}</label>{/snippet}
-        <input id="games-per-row" class="slider" type="range" min="2" max="10" step="1" aria-label="Games per row" value={prefs.perRow} oninput={(e) => set("perRow", Number(e.currentTarget.value))} />
-      </SettingRow>
-      {#each homeOptions as option (option.key)}
-        <RevealModeControl label={option.label} value={prefs[option.key]} onchange={(value) => set(option.key, value)} />
-      {/each}
-    </SettingGroup>
-    <SettingGroup heading="Info">
-      <Toggle checked={prefs.infoWallpaper} onclick={() => set("infoWallpaper", !prefs.infoWallpaper)}>
-        <span>Banner wallpaper<span class="muted sub">A blurred, darkened banner behind a game's or port's info</span></span>
-      </Toggle>
-    </SettingGroup>
-    {#if platform.info.os !== "android" && platform.info.os !== "ios"}
-    <SettingGroup heading="Games">
-      <SettingRow>
-        {#snippet caption()}<span title="Applies to emulators and ports that can be told">Game window</span>{/snippet}
-        <ChoiceControl label="Game window" options={windowModes} value={windowMode} onchange={setWindowMode} />
-      </SettingRow>
-    </SettingGroup>
-    {/if}
-    <SettingGroup heading="Covers">
-      <SourceOrder kind="artwork" label="Asked in this order" />
-    </SettingGroup>
-    {:else if page === "saves"}
-    <SettingGroup heading="Save behavior">
-      <SettingRow controlId="settings-backups-per-save">
-        {#snippet caption()}<span title="Each save file keeps its own; older ones are deleted from this device only">Backups per save</span>{/snippet}
-        <input id="settings-backups-per-save" class="field num" type="number" min="1" max="50" step="1" value={backupsPerSave} aria-label="Backups per save"
-          onchange={(e) => setBackups(Math.min(50, Math.max(1, Math.round(Number(e.currentTarget.value) || 5))))} />
-      </SettingRow>
-      <SettingRow>
-        {#snippet caption()}<span title="For a save from another emulator that the one starting can't read as it is">Convert saves</span>{/snippet}
-        <ChoiceControl label="When a save needs converting" options={conversions} value={saveConversion} onchange={setConversion} />
-      </SettingRow>
-      <SettingRow>
-        {#snippet caption()}<span title="When a save changed here and on RomM since the last sync; the other copy goes to a backup">Save conflicts</span>{/snippet}
-        <ChoiceControl label="When a save changed in both places" options={policies} value={policy} onchange={setPolicy} />
-      </SettingRow>
-    </SettingGroup>
-    {:else if page === "library"}
-    <SettingGroup>
-      <SettingRow>
-        {#snippet caption()}<span title={libraryGroups.find((g) => g.id === prefs.libraryGroup)?.hint}>Group games by</span>{/snippet}
-        <ChoiceControl label="Group games by" options={libraryGroups} value={prefs.libraryGroup} onchange={(value) => set("libraryGroup", value)} />
-      </SettingRow>
-    </SettingGroup>
-    <SettingGroup heading="Storage">
-      <StorageUsage />
-      <FolderList
-        canPick={setup.can_pick_folder}
-        places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
-      />
-      <div class="row cache-row">
-        <span>Cover cache<span class="muted sub">Covers you picked yourself stay</span></span>
-        <button class="btn compact-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
-      </div>
-      {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
-    </SettingGroup>
-    <SettingGroup heading="Where things come from">
-      <SourceOrder kind="roms" label="Games" />
-      <SourceOrder kind="bios" label="BIOS" />
-    </SettingGroup>
-    {:else if page === "store"}
-    <SettingGroup heading="Where ports and emulators come from">
-      <SourceOrder kind="ports" label="Ports" />
-      <SourceOrder kind="emulators" label="Emulators" />
-    </SettingGroup>
-    <SettingGroup heading="Store sections">
-      {#each prefs.storeSections as section, index (section.id)}
-        <div class="store-section">
-          <Toggle checked={section.on} onclick={() => toggleStoreSection(index)}>
-            <span>{storeSectionInfo[section.id].label}<span class="muted sub">{storeSectionInfo[section.id].hint}</span></span>
-          </Toggle>
-          <div class="reorder">
-            <button class="btn ghost" onclick={() => moveStoreSection(index, -1)} disabled={index === 0} aria-label="Move {storeSectionInfo[section.id].label} up" title="Move up">↑</button>
-            <button class="btn ghost" onclick={() => moveStoreSection(index, 1)} disabled={index === prefs.storeSections.length - 1} aria-label="Move {storeSectionInfo[section.id].label} down" title="Move down">↓</button>
-          </div>
-        </div>
-      {/each}
-    </SettingGroup>
-    <SettingGroup heading="What the Store shows">
-      <Toggle checked={prefs.hideAi} onclick={() => set("hideAi", !prefs.hideAi)}>
-        <span>Hide AI-generated ports and emulators<span class="muted sub">Ones their source says were made mostly with AI. Ones you installed stay</span></span>
-      </Toggle>
-    </SettingGroup>
-    <SettingGroup heading="Updates">
-      <Toggle checked={prereleases} onclick={togglePrereleases}>
-        <span>Offer pre-releases as updates<span class="muted sub">For ports and emulators on stable releases. One you installed as a pre-release or nightly keeps to that channel either way</span></span>
-      </Toggle>
-    </SettingGroup>
-    {:else if page === "addons"}
-    <SettingGroup>
-      <h3 class="section-title">Your Addons
-        <button class="title-add" aria-label="Add" aria-expanded={adding} onclick={() => { adding = !adding; addonPreview = null; }}><span class="plus" aria-hidden="true">+</span><span class="label">Add</span></button>
-      </h3>
-      {#if adding}
-        <div class="row compact-row">
-          <input class="field" placeholder="owner/repo or addon.json link" aria-label="Addon address" bind:value={addonFrom} onkeydown={(e) => e.key === "Enter" && addonFrom.trim() && previewAddon()} />
-          <button class="btn compact-btn" disabled={!addonFrom.trim() || !!addonBusy} onclick={() => previewAddon()}>Check</button>
-        </div>
-      {/if}
-      {#if addonPreview}
-        <div class="addon">
-          <span><strong>{addonPreview.name}</strong></span>
-          <span class="muted sub">Reads {addonPreview.hosts.join(", ") || "nothing online"}</span>
-          {#if "Err" in addonPreview.compatible}
-            <p class="error small">{addonPreview.compatible.Err}</p>
-          {:else}
-            <div class="actions">
-              <button class="btn primary compact-btn" disabled={!!addonBusy} onclick={installAddon}>{addonPreview.replaces ? "Replace" : "Add"}</button>
-              <button class="btn ghost compact-btn" onclick={() => (addonPreview = null)}>Cancel</button>
-            </div>
-          {/if}
-        </div>
-      {/if}
-      {#if !addonList}
-        <p class="muted small">{addonError || "Loading…"}</p>
-      {/if}
-      {#if addonError && addonList}<p class="error small">{addonError}</p>{/if}
-      <!-- One line each: on or off, its settings, remove. Order lives where it matters
-           (covers in Appearance; games, ports, emulators and BIOS in Library). -->
-      <ul class="addon-list">
-        {#each addonList ?? [] as a (a.id)}
-          <li class="addon-line" class:off={!a.enabled}>
-            <span class="addon-name" title={a.description}>{a.name}{#if addonIssue(a)}<span class="error issue">&nbsp;· {addonIssue(a)}</span>{/if}</span>
-            <span class="line-controls">
-            {#if hasSettings(a)}
-              <button class="btn ghost icon-btn" disabled={!a.enabled} onclick={() => openPage(`addon:${a.id}`)} aria-label="{a.name} settings" title="Settings">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
-              </button>
-            {/if}
-            {#if a.removable}<ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addonBusy} onConfirm={() => addonDo(a.id, () => api.removeAddon(a.id))} />{/if}
-            <Toggle
-              checked={a.enabled}
-              class="compact"
-              aria-label="Use {a.name}"
-              onclick={() => addonDo(a.id, async () => {
-                const out = await api.setAddonEnabled(a.id, !a.enabled);
-                if (a.id === "libretro-thumbnails") void artworkChanged();
-                return out;
-              })}
-            />
-            </span>
-          </li>
-        {/each}
-      </ul>
-    </SettingGroup>
-    <SettingGroup heading="More Addons">
-      {#if directory === null}
-        <p class="muted small">{directoryError || "Loading…"}</p>
-      {:else}
-        <ul class="addon-list">
-        {#each directory.filter((d) => !addonList?.some((a) => a.id === d.id)) as d (d.id)}
-          <li class="addon-line">
-            <span class="addon-name" title={d.problem ?? d.description}>{d.name}{#if d.problem}<span class="error issue"> · Can't add</span>{/if}</span>
-            <span class="line-controls">{#if !d.problem}<button class="btn compact-btn" disabled={!!addonBusy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}</span>
-          </li>
-        {:else}
-          <li><span class="muted small">You have every Addon.</span></li>
-        {/each}
-        </ul>
-      {/if}
-    </SettingGroup>
-    {:else if page === "romm"}
-    <!-- RomM has its own section for now; later it moves into an Addon SDK. -->
-    <SettingGroup heading="Connection">
-      <SettingRow controlId="settings-server-address">
-        {#snippet caption()}<span>Server address</span>{/snippet}
-        <input id="settings-server-address" class="field" type="url" placeholder="https://" aria-label="Server address" bind:value={rommUrl} />
-      </SettingRow>
-      <SettingRow controlId="settings-username">
-        {#snippet caption()}<span>Username</span>{/snippet}
-        <input id="settings-username" class="field" type="text" aria-label="Username" bind:value={rommUser} />
-      </SettingRow>
-      <SettingRow controlId="settings-password">
-        {#snippet caption()}<span>Password</span>{/snippet}
-        <input id="settings-password" class="field" type="password" placeholder={rommSignedIn ? "Saved · type to replace" : "Password"} aria-label="Password" bind:value={rommPassword} />
-      </SettingRow>
-      <!-- Signs in with what's typed above (or checks the saved sign-in) and says plainly whether it worked. -->
-      <div class="sync-all">
-        <button class="btn primary" disabled={rommChecking || !rommUrl.trim() || (!rommSignedIn && (!rommUser.trim() || !rommPassword))} onclick={connectRomm}>{rommChecking ? "Connecting…" : "Connect and verify"}</button>
-        {#if rommNote}<span class="small" class:error={!rommNote.ok} class:ok-note={rommNote.ok}>{rommNote.text}</span>{/if}
-      </div>
-    </SettingGroup>
-    <SettingGroup>
-      <Toggle checked={saveTarget === "romm"} disabled={!rommAvailable} onclick={() => setTarget(saveTarget === "romm" ? "folder" : "romm")}>
-        <span>Sync saves automatically</span>
-      </Toggle>
-    </SettingGroup>
-    {:else if pageAddon}
-    {@const a = pageAddon}
-    <SettingGroup>
-      <p class="muted small addon-status">
-        {a.description}
-        {#if a.problem}<br /><span class="error">Can't load: {a.problem}</span>
-        {:else if a.report.refreshed_at}<br />{a.report.entries ? `${a.report.entries} entries · ` : ""}updated {when(a.report.refreshed_at)}{#if a.report.offline}{" · offline"}{/if}{/if}
-        {#if a.report.error}<br /><span class="error">Refresh failed, using its last list</span>{/if}
-      </p>
-    </SettingGroup>
-    {#if a.fields.length}
-    <SettingGroup>
-      {#each a.fields as f (f.id)}
-        <SettingRow controlId={`addon-field-${a.id}-${f.id}`}>
-          {#snippet caption()}<span>{f.label}</span>{/snippet}
-          {#if f.kind === "secret"}
-            <input id={`addon-field-${a.id}-${f.id}`} class="field" type="password" placeholder={f.set ? "Saved · type to replace" : f.label} aria-label={f.label} onchange={(e) => addonDo(a.id, () => api.setAddonField(a.id, f.id, e.currentTarget.value))} />
-          {:else}
-            <input id={`addon-field-${a.id}-${f.id}`} class="field" type={f.kind === "url" ? "url" : "text"} value={f.value} placeholder={f.kind === "url" ? "https://" : ""} aria-label={f.label} onchange={(e) => addonDo(a.id, () => api.setAddonField(a.id, f.id, e.currentTarget.value))} />
-          {/if}
-        </SettingRow>
-      {/each}
-      <!-- Reads the Addon's list with what's typed above and says plainly whether it worked. -->
-      <div class="sync-all">
-        <button class="btn primary" disabled={checking === a.id} onclick={() => checkAddon(a.id)}>{checking === a.id ? "Checking…" : "Check"}</button>
-        {#if checkNote[a.id]}<span class="small" class:error={!checkNote[a.id].ok} class:ok-note={checkNote[a.id].ok}>{checkNote[a.id].text}</span>{/if}
-      </div>
-    </SettingGroup>
-    {/if}
-    {#if a.homepage || addonError}
-    <SettingGroup>
-      {#if a.homepage}<button class="btn ghost compact-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
-      {#if addonError}<p class="error small">{addonError}</p>{/if}
-    </SettingGroup>
-    {/if}
-    {:else if page === "sync"}
-    <SettingGroup heading="GitHub">
-      <GithubAccount />
-      {#if github.login}
-        <SettingRow>
-          {#snippet caption()}<span>What to sync</span>{/snippet}
-          <ChoiceControl label="What to sync" options={syncOptions} value={sync.enabled ? "all" : "none"} onchange={(value) => setSyncEnabled(value === "all")} />
-        </SettingRow>
-      {/if}
-      <SyncSettings />
-    </SettingGroup>
-    {:else if page === "achievements"}
-    <SettingGroup heading="RetroAchievements">
-      <RetroAchievementsAccount />
-      <Toggle checked={prefs.raSignedOutNote} onclick={() => set("raSignedOutNote", !prefs.raSignedOutNote)}>
-        <span>Say when you're not signed in<span class="muted sub">Game info shows a short note instead of hiding achievements</span></span>
-      </Toggle>
-    </SettingGroup>
-    {:else if page === "about"}
-    <SettingGroup>
-      <div class="about">
-        <Logo full class="about-logo" />
-        <p class="muted">A lightweight, controller-first launcher for your games, PC ports and emulators.</p>
-      </div>
-      <div class="row"><span>Version</span><span class="muted">{version}</span></div>
-      <div class="row"><span>License</span><span class="muted">MIT</span></div>
-      <div class="row">
-        <span>Console pictures</span>
-        <button class="linkish muted" onclick={() => openLink(ICON_CREDIT.url)}>{ICON_CREDIT.name} · {ICON_CREDIT.license}</button>
-      </div>
-      <div class="links">
-        <button class="btn" onclick={() => openLink("https://github.com/ensapra/romora")}>Source on GitHub</button>
-        <button class="btn ghost" onclick={() => openLink("https://github.com/ensapra/romora/releases")}>Release notes</button>
-      </div>
-    </SettingGroup>
-    {:else if page === "downloads"}
-    <SettingGroup heading="Romora">
-    <div class="row">
-      <span class="muted small">
-        {#if updates.status === "checking"}Checking…
-        {:else if updates.status === "downloading"}Downloading {updates.available}… {Math.round(updates.progress * 100)}%
-        {:else if updates.status === "ready"}{updates.available} is ready. {platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart"} to finish.
-        {:else if updates.status === "error"}{updates.available ? "Couldn't update" : "Couldn't check"}: {updates.error}
-        {:else if updates.available}{updates.available} is available
-        {:else if updates.lastChecked}Up to date
-        {:else}Not checked yet{/if}
-      </span>
-      {#if updates.status === "ready"}
-        <button class="btn primary compact-btn" onclick={restart}>{platform.info.capabilities.app_updates === "apk" ? "Install" : "Restart now"}</button>
-      {:else if updates.available && updates.status !== "downloading"}
-        <button class="btn primary compact-btn" onclick={() => download()}>Update</button>
-      {:else}
-        <button class="btn compact-btn" onclick={checkNow} disabled={!inApp || updates.status === "checking"}>Check for updates</button>
-      {/if}
-    </div>
-    <Toggle checked={prefs.autoCheck} onclick={() => set("autoCheck", !prefs.autoCheck)}>
-      <span>Check for updates automatically</span>
-    </Toggle>
-      {#if platform.info.capabilities.app_updates !== "unavailable"}
-      <Toggle checked={prefs.autoInstall} onclick={() => set("autoInstall", !prefs.autoInstall)}>
-        <span>Download updates automatically<span class="muted sub">{platform.info.capabilities.app_updates === "apk" ? "Then tap Install; Android asks you to confirm" : "Installed the next time you restart Romora"}</span></span>
-      </Toggle>
-      {:else}
-        <p class="muted small">App updates are unavailable on this device.</p>
-    {/if}
-
-    </SettingGroup>
-    <SettingGroup heading="Ports and emulators">
-      <Toggle checked={dl.auto_update_apps} onclick={() => setDl({ auto_update_apps: !dl.auto_update_apps })}>
-        <span>Update automatically<span class="muted sub">New releases download in the background; a game that's open keeps its version until it closes</span></span>
-      </Toggle>
-    </SettingGroup>
-    <SettingGroup heading="Downloads">
-      <SettingRow controlId="settings-downloads-at-the-same-time">
-        {#snippet caption()}<span>At the same time</span>{/snippet}
-        <input id="settings-downloads-at-the-same-time" class="field num" type="number" min="1" max="8" step="1" value={dl.max_downloads} aria-label="Downloads at the same time"
-          onchange={(e) => setDl({ max_downloads: Math.min(8, Math.max(1, Math.round(Number(e.currentTarget.value) || 1))) })} />
-      </SettingRow>
-      <SettingRow controlId="settings-max-download-speed-in-mb-s">
-        {#snippet caption()}<span>Max speed <span class="muted">MB/s</span></span>{/snippet}
-        <input id="settings-max-download-speed-in-mb-s" class="field num" type="number" min="0" step="1" value={dl.max_speed_mbps || ""} placeholder="No limit" aria-label="Max download speed in MB/s"
-          onchange={(e) => setDl({ max_speed_mbps: Math.max(0, Math.round(Number(e.currentTarget.value) || 0)) })} />
-      </SettingRow>
-    </SettingGroup>
-    {:else if page === "report"}
-    <BugReport />
+    {#if page === "appearance"}<AppearancePage />
+    {:else if page === "library"}<LibraryPage {setup} />
+    {:else if page === "romm"}<RommPage {setup} />
+    {:else if page === "saves"}<SavesPage {setup} />
+    {:else if page === "achievements"}<AchievementsPage />
+    {:else if page === "store"}<StorePage />
+    {:else if page === "downloads"}<DownloadsPage />
+    {:else if page === "addons"}<AddonsPage {openPage} />
+    {:else if page === "sync"}<SyncPage />
+    {:else if page === "about"}<AboutPage />
+    {:else if page === "report"}<BugReport />
+    {:else if page.startsWith("addon:")}<AddonPage id={page.slice("addon:".length)} />
     {/if}
     </div>
     {/key}
@@ -804,7 +182,7 @@
     background: transparent;
     text-align: left;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     font-weight: 500;
     color: var(--muted);
     transition: background 0.15s, color 0.15s;
@@ -819,7 +197,7 @@
   .version {
     margin-top: auto;
     padding: 0 12px;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
   }
   .content {
     overflow-y: auto;
@@ -828,24 +206,6 @@
   .content header {
     max-width: var(--settings-width, 640px);
     margin-bottom: 18px;
-  }
-  .about {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 6px;
-  }
-  .about :global(.about-logo) {
-    height: 30px;
-    align-self: flex-start;
-  }
-  .about p {
-    margin: 0;
-  }
-  .links {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
   }
   @media (max-width: 700px) {
     .settings {
@@ -883,7 +243,7 @@
     .group {
       gap: 0;
       background: var(--surface);
-      border-radius: 12px;
+      border-radius: var(--radius-card);
       overflow: hidden;
     }
     .group + .group { border-top: 0; margin-top: 0; padding-top: 0; }
@@ -899,7 +259,7 @@
     }
     .chevron {
       color: var(--muted);
-      font-size: 1.3rem;
+      font-size: var(--font-title);
     }
     .page.on {
       background: transparent;
@@ -932,10 +292,6 @@
       font-size: 1.6rem;
       line-height: 1;
     }
-    .row {
-      flex-wrap: wrap;
-      align-items: center;
-    }
   }
   header {
     display: flex;
@@ -945,85 +301,11 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.3rem;
-  }
-  .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 14px;
-    background: var(--surface);
-    border-radius: 10px;
-  }
-  .cache-row {
-    align-items: center;
-  }
-  .sub {
-    display: block;
-    font-size: 0.78rem;
-    font-weight: 400;
-  }
-  .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 10px; margin-bottom: 8px; }
-  /* Addons are card rows like every other setting: name left, its controls right in the
-     shared control width. */
-  .addon-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .addon-list li { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-w); align-items: center; gap: 12px; padding: 5px 5px 5px 14px; min-height: 48px; background: var(--surface); border-radius: 10px; }
-  .line-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .addon-list :global(.toggle.compact) { background: none; padding: 0 9px 0 4px; min-height: 0; }
-  .addon-list :global(.toggle:not(.compact)) { background: none; padding: 0; min-height: 0; }
-  .addon-name { font-weight: 400; }
-  .compact-row { padding: 6px 6px 6px 12px; align-items: center; }
-  .compact-row .field { flex: 1; min-width: 0; }
-  .addon .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  /* Buttons in a card row stay small so every row is the same height as a switch row. */
-  .line-controls :global(.btn) { padding: 5px 10px; min-height: 0; font-size: 0.88rem; }
-  .addon-list li { padding-block: 0; }
-  .error { color: var(--danger, #e5484d); }
-  .reorder { display: flex; gap: 4px; margin-left: auto; }
-  /* The toggle and its arrows share one card. */
-  .store-section { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 10px; padding-right: 6px; }
-  .store-section :global(.toggle) { flex: 1; min-width: 0; background: transparent; }
-  .reorder .btn { min-width: 36px; padding: 5px; }
-  .slider {
-    width: 100%;
-    accent-color: var(--accent);
-    margin: 0 0 6px;
-  }
-  .addon-line .addon-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .addon-line.off .addon-name { color: var(--muted); }
-  .addon-line .issue { font-size: 0.85rem; }
-  .icon-btn { padding: 6px; display: grid; place-items: center; }
-  .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-  .addon-status { line-height: 1.5; }
-  .ok-note { color: var(--accent); }
-  .field.num { width: 100%; }
-  .sync-all {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-top: var(--space-2);
-  }
-  .small {
-    font-size: 0.88rem;
-    margin: 4px 0 0;
-  }
-  @keyframes slide {
-    from {
-      transform: translateX(30px);
-      opacity: 0;
-    }
+    font-size: var(--font-title);
   }
   @keyframes fade {
     from {
       opacity: 0;
     }
-  }
-  .linkish {
-    border: 0;
-    background: none;
-    padding: 0;
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
 </style>

@@ -95,15 +95,15 @@
 {/if}
 
 <style>
-  .compact h3 { font-size: 0.9rem; }
+  .compact h3 { font-size: var(--font-body-sm); }
   .signed-out { margin: 0; }
   .compact .card { padding: 10px; gap: 8px; }
-  .compact .summary { font-size: 0.8rem; flex-wrap: wrap; gap: 4px; }
+  .compact .summary { font-size: var(--font-caption); flex-wrap: wrap; gap: 4px; }
   .compact li { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
-  .compact li img { width: 28px; height: 28px; border-radius: 5px; }
+  .compact li img { width: 28px; height: 28px; border-radius: var(--radius-xs); }
   .compact .list { max-height: 180px; }
   .compact .links { gap: 8px; }
-  .compact .more { font-size: 0.78rem; }
+  .compact .more { font-size: var(--font-caption); }
 
   h3 {
     margin: 0 0 8px;
@@ -113,7 +113,7 @@
     flex-direction: column;
     gap: 10px;
     background: var(--surface-2);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     padding: 14px;
   }
   .award {
@@ -121,7 +121,7 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
@@ -130,7 +130,7 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 0.9rem;
+    font-size: var(--font-body-sm);
   }
   .bar {
     height: 6px;
@@ -163,7 +163,7 @@
   li img {
     width: 40px;
     height: 40px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
   }
   li div {
@@ -172,11 +172,11 @@
     min-width: 0;
   }
   li strong {
-    font-size: 0.88rem;
+    font-size: var(--font-small);
     font-weight: 600;
   }
   li .muted {
-    font-size: 0.78rem;
+    font-size: var(--font-caption);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -185,7 +185,7 @@
     opacity: 0.55;
   }
   .points {
-    font-size: 0.78rem;
+    font-size: var(--font-caption);
     font-variant-numeric: tabular-nums;
   }
   .links {
@@ -200,10 +200,10 @@
     padding: 0;
     color: var(--accent);
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .small {
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     margin: 0;
   }
 </style>

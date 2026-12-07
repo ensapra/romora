@@ -20,9 +20,9 @@
 
 <style>
   .remove-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; min-width: 0; }
-  .small { font-size: 0.85rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .compact-btn { gap: 6px; padding: 6px 12px; font-size: 0.85rem; flex: none; }
-  .remove-device { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .small { font-size: var(--font-small); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .compact-btn { gap: 6px; padding: 6px 12px; font-size: var(--font-small); flex: none; }
+  .remove-device { background: var(--danger); color: var(--media-white); border-color: var(--danger); }
   .remove-device:hover { filter: brightness(1.1); }
   .remove-device svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>

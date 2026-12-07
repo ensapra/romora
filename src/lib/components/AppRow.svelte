@@ -53,11 +53,11 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     text-align: left;
   }
   .text strong {
-    font-size: 0.95rem;
+    font-size: var(--font-body-sm);
   }
   .text strong,
   .line {

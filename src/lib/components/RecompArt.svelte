@@ -86,9 +86,9 @@
     padding: 12px;
     box-sizing: border-box;
     overflow: hidden;
-    color: #fff;
+    color: var(--media-white);
     background:
-      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 2px, transparent 2px 10px),
+      repeating-linear-gradient(135deg, color-mix(in srgb, var(--media-white) 5%, transparent) 0 2px, transparent 2px 10px),
       linear-gradient(160deg, hsl(var(--h) 35% 30%), hsl(calc(var(--h) + 40) 40% 14%));
     border-radius: inherit;
   }
@@ -104,7 +104,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent 60%);
+    background: linear-gradient(to top, color-mix(in srgb, var(--media-black) 80%, transparent), transparent 60%);
   }
   .cover .title,
   .cover .from,
@@ -126,7 +126,7 @@
     max-width: 60%;
     max-height: 38%;
     object-fit: contain;
-    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+    filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--media-black) 45%, transparent));
   }
   .ribbon {
     position: absolute;
@@ -148,7 +148,7 @@
     width: 24px;
     height: 24px;
     fill: none;
-    stroke: rgba(255, 255, 255, 0.85);
+    stroke: color-mix(in srgb, var(--media-white) 85%, transparent);
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;

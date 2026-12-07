@@ -260,8 +260,8 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: #4d8dff;
-    color: #fff;
+    background: var(--step-setup);
+    color: var(--media-white);
     box-shadow: 0 0 0 2px var(--surface);
   }
   .save-badge svg {
@@ -301,7 +301,7 @@
     padding: 10px 18px;
   }
   .state {
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }
@@ -315,11 +315,11 @@
     flex-direction: column;
   }
   .label {
-    font-size: 0.7rem;
+    font-size: var(--font-2xs);
     color: var(--muted);
   }
   .figures .grid strong {
-    font-size: 0.95rem;
+    font-size: var(--font-body-sm);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -339,13 +339,13 @@
   .when {
     display: block;
     padding: 0 16px 12px;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
   }
   .idle {
     margin: 0;
     padding: 14px 18px;
     border-top: 1px solid var(--line);
-    font-size: 0.9rem;
+    font-size: var(--font-body-sm);
   }
   .bar-buttons {
     display: flex;
@@ -371,7 +371,7 @@
     gap: 16px;
     align-items: center;
     background: var(--surface);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     padding: 12px 16px;
   }
   .thumb {
@@ -408,7 +408,7 @@
   }
   .sub,
   .detail {
-    font-size: 0.82rem;
+    font-size: var(--font-caption);
   }
   .detail {
     font-variant-numeric: tabular-nums;
@@ -431,7 +431,7 @@
   /* Sending a save to RomM: its own colour, filling the other way (from the right), so up and
      down never look alike. */
   .track.up { display: flex; justify-content: flex-end; }
-  .track.up span { background: #4d8dff; }
+  .track.up span { background: var(--step-setup); }
   .paused .track span,
   .failed .track span {
     background: var(--faint);
@@ -449,7 +449,7 @@
   }
   .btn.small {
     padding: 8px 14px;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .btn.danger {
     background: var(--danger);

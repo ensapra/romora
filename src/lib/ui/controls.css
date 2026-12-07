@@ -44,7 +44,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--bg);
-  font-size: 0.88rem;
+  font-size: var(--font-small);
 }
 .setting-control > * { flex: 1; min-width: 0; }
 .setting-control .field {
@@ -133,7 +133,7 @@
 .knob {
   width: 38px;
   height: 22px;
-  border-radius: 11px;
+  border-radius: var(--radius-control);
   background: var(--surface-2);
   position: relative;
   transition: background var(--duration-fast);
@@ -153,6 +153,22 @@
 .knob.on { background: var(--accent); }
 .knob.on::after { transform: translateX(16px); background: var(--accent-ink); }
 
+/* Shared bits of every settings page (Settings pages, and any screen using settings-page). */
+.settings-page .row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border-radius: var(--radius-control);
+}
+.settings-page .sub { display: block; font-size: var(--font-caption); font-weight: 400; }
+.settings-page .small { margin: 4px 0 0; }
+.settings-page .ok-note { color: var(--accent); }
+.settings-page .field.num { width: 100%; }
+/* A primary action with its result beside it ("Connect and verify", "Check"). */
+.settings-page .check-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: var(--space-2); }
+
 .dialog-content {
   display: flex;
   flex-direction: column;
@@ -162,14 +178,14 @@
 .dialog-content .kicker {
   margin: 0;
   color: var(--accent);
-  font-size: 0.8rem;
+  font-size: var(--font-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 .dialog-content .kicker.danger-text { color: var(--danger); }
-.dialog-content h2 { margin: -4px 0 0; font-size: 1.3rem; line-height: 1.25; }
-.dialog-content .lead { margin: 0; font-size: 0.9rem; }
+.dialog-content h2 { margin: -4px 0 0; font-size: var(--font-title); line-height: 1.25; }
+.dialog-content .lead { margin: 0; font-size: var(--font-body-sm); }
 .action-row,
 .dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .action-row.end { justify-content: flex-end; }
@@ -179,7 +195,8 @@
 @media (max-width: 600px) {
   .setting-row { gap: var(--space-2); padding-block: 5px; }
   .settings-page { --settings-control-height: 42px; }
-  .setting-label { font-size: 0.92rem; }
+  .setting-label { font-size: var(--font-body-sm); }
   .settings-page { --control-w: 62%; }
   .toggle { min-height: 52px; }
+  .settings-page .row { flex-wrap: wrap; align-items: center; }
 }

@@ -272,11 +272,11 @@
   }
   .small {
     padding: 6px 10px;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .apps p {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--font-body-sm);
   }
   .more {
     margin-top: 10px;
@@ -287,7 +287,7 @@
     width: 100%;
     text-align: left;
     color: var(--muted);
-    font-size: 0.88rem;
+    font-size: var(--font-small);
   }
   .more:hover,
   .more:focus-visible {
@@ -307,7 +307,7 @@
   }
   footer {
     margin-top: 32px;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     text-align: center;
   }
 </style>

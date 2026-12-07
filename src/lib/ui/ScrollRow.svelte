@@ -119,13 +119,13 @@
     display: none;
   }
   .fade-start .row {
-    mask-image: linear-gradient(to right, transparent 0, #000 56px);
+    mask-image: linear-gradient(to right, transparent 0, var(--media-black) 56px);
   }
   .fade-end .row {
-    mask-image: linear-gradient(to left, transparent 0, #000 56px);
+    mask-image: linear-gradient(to left, transparent 0, var(--media-black) 56px);
   }
   .fade-start.fade-end .row {
-    mask-image: linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, var(--media-black) 56px, var(--media-black) calc(100% - 56px), transparent 100%);
   }
   .arrow {
     position: absolute;

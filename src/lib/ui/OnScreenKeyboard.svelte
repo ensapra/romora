@@ -33,7 +33,7 @@
     gap: 6px;
     padding: 10px;
     background: var(--bg);
-    border-radius: 14px;
+    border-radius: var(--radius);
   }
   .row {
     display: flex;
@@ -44,10 +44,10 @@
     min-width: 0;
     height: 38px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--radius-sm);
     background: var(--surface-2);
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: var(--font-body-sm);
     transition: background 0.12s, transform 0.08s;
   }
   .key:hover,

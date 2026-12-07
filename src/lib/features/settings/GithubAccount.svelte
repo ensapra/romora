@@ -42,16 +42,12 @@
     flex-direction: column;
     gap: 10px;
     padding: 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     background: var(--surface-2);
   }
   .code {
     font-size: 1.6rem;
     letter-spacing: 0.12em;
     font-variant-numeric: tabular-nums;
-  }
-  .small {
-    font-size: 0.85rem;
-    margin: 0;
   }
 </style>

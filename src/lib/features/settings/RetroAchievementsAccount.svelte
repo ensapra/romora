@@ -90,10 +90,6 @@
     flex-direction: column;
     gap: var(--settings-row-gap);
   }
-  .small {
-    font-size: 0.85rem;
-    margin: 0;
-  }
   .link {
     background: none;
     border: 0;

@@ -117,8 +117,8 @@
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-above), #000 calc(100% - var(--fade-below)), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--media-black) var(--fade-above), var(--media-black) calc(100% - var(--fade-below)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, var(--media-black) var(--fade-above), var(--media-black) calc(100% - var(--fade-below)), transparent 100%);
   }
   :global(.home-focused .home-collection::-webkit-scrollbar) { display: none; }
   :global(.home-focused .home-collection[data-more-above]) { --fade-above: 72px; }
@@ -148,8 +148,8 @@
       padding: 4px 0 12px;
       overflow-x: auto;
       overflow-y: hidden;
-      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent 100%);
-      mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0, var(--media-black) var(--fade-left, 0px), var(--media-black) calc(100% - var(--fade-right, 0px)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, var(--media-black) var(--fade-left, 0px), var(--media-black) calc(100% - var(--fade-right, 0px)), transparent 100%);
     }
     :global(.home-focused .home-collection[data-more-left]) { --fade-left: 48px; }
     :global(.home-focused .home-collection[data-more-right]) { --fade-right: 48px; }

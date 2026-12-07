@@ -58,8 +58,8 @@
   .save-tags { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
   .save-tag { display: grid; place-items: center; color: var(--c); cursor: help; }
   .save-tag svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  .works { --c: #3ddc84; }
+  .works { --c: var(--step-app); }
   .converts { --c: #b37cff; }
-  .new { --c: #ff5a5a; }
-  .unknown, .local { --c: #f5c542; }
+  .new { --c: var(--step-rom); }
+  .unknown, .local { --c: var(--star); }
 </style>

@@ -106,15 +106,15 @@
     display: flex;
     flex-direction: column;
     padding: 16px 10px 8px;
-    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);
-    color: #fff;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--scrim) 0%, transparent), color-mix(in srgb, var(--scrim) 70%, transparent) 14px, color-mix(in srgb, var(--scrim) 90%, transparent) 100%);
+    color: var(--media-white);
   }
   .name {
     font-weight: 600;
     line-height: 1.25;
   }
   .sub {
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     color: #d3d7df;
   }
   .name,
@@ -134,9 +134,9 @@
     gap: 3px;
     border-radius: 999px;
     padding: 4px;
-    background: rgba(10, 12, 17, 0.78);
-    color: #fff;
-    font-size: 0.62rem;
+    background: color-mix(in srgb, var(--scrim) 78%, transparent);
+    color: var(--media-white);
+    font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -189,7 +189,7 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 0.62rem;
+    font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -208,7 +208,7 @@
     bottom: 22px;
   }
   .square .details {
-    background: linear-gradient(to bottom, transparent, rgba(10, 12, 17, 0.55) 14px, rgba(10, 12, 17, 0.8));
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--scrim) 55%, transparent) 14px, color-mix(in srgb, var(--scrim) 80%, transparent));
   }
   button.square:hover,
   button.square:focus-visible {

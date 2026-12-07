@@ -1,0 +1,67 @@
+{
+  "src/app.css": {
+    "colours": 0,
+    "fontSizes": 1,
+    "radii": 0
+  },
+  "src/lib/components/AppTile.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/components/GameCard.svelte": {
+    "colours": 13,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/components/PlayOptionRow.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/components/RecompArt.svelte": {
+    "colours": 2,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/components/StoreArt.svelte": {
+    "colours": 3,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/features/info/AppInfo.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/features/info/InfoPane.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/features/settings/StorageUsage.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/features/shell/TitleBar.svelte": {
+    "colours": 1,
+    "fontSizes": 1,
+    "radii": 0
+  },
+  "src/lib/features/store/StoreHero.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/features/welcome/SourceManager.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/ui/Glyph.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  }
+}

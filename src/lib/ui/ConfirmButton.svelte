@@ -21,5 +21,5 @@
 </button>
 
 <style>
-  .confirm-btn.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .confirm-btn.armed { background: var(--danger); border-color: var(--danger); color: var(--media-white); }
 </style>

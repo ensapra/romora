@@ -45,7 +45,7 @@
   .home-collection { min-height: 50vh; }
   h2 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: var(--font-title);
   }
   p {
     margin: 0 0 8px;

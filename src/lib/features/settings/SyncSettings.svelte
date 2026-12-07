@@ -50,8 +50,4 @@
 {/if}
 
 <style>
-  .small {
-    font-size: 0.85rem;
-    margin: 0;
-  }
 </style>

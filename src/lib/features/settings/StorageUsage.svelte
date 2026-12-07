@@ -63,7 +63,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px 20px;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     color: var(--muted);
   }
   .legend strong {
@@ -84,7 +84,7 @@
   .bar {
     display: flex;
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-2xs);
     overflow: hidden;
     background: var(--surface-2);
   }
@@ -96,7 +96,7 @@
     background: #7aa7ff;
   }
   .covers {
-    background: #f5c542;
+    background: var(--star);
   }
   .other {
     background: var(--faint);
