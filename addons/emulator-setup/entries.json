@@ -207,6 +207,28 @@
    "tg16",
    "atari2600"
   ],
+  "save_formats": [
+   {
+    "systems": [
+     "nes",
+     "snes",
+     "n64",
+     "gb",
+     "gbc",
+     "gba",
+     "nds",
+     "genesis",
+     "sms",
+     "gamegear",
+     "psx",
+     "saturn",
+     "tg16",
+     "atari2600"
+    ],
+    "ext": "SaveRAM",
+    "format": "bizhawk"
+   }
+  ],
   "setup": {
    "format": "json",
    "config": {
@@ -861,6 +883,15 @@
   "systems": [
    "nds"
   ],
+  "save_formats": [
+   {
+    "systems": [
+     "nds"
+    ],
+    "ext": "sav",
+    "format": "raw"
+   }
+  ],
   "saves": [
    {
     "platform": "*",
@@ -943,6 +974,17 @@
    "gba",
    "gb",
    "gbc"
+  ],
+  "save_formats": [
+   {
+    "systems": [
+     "gba",
+     "gb",
+     "gbc"
+    ],
+    "ext": "sav",
+    "format": "raw"
+   }
   ],
   "setup": {
    "format": "ini",
@@ -1229,6 +1271,20 @@
    "ws",
    "arcade"
   ],
+  "save_formats": [
+   {
+    "systems": [
+     "gba",
+     "gb",
+     "gbc",
+     "nes",
+     "famicom",
+     "snes"
+    ],
+    "ext": "srm",
+    "format": "raw"
+   }
+  ],
   "saves": [
    {
     "platform": "android",
@@ -1361,6 +1417,16 @@
    "gb",
    "gbc"
   ],
+  "save_formats": [
+   {
+    "systems": [
+     "gb",
+     "gbc"
+    ],
+    "ext": "sav",
+    "format": "raw"
+   }
+  ],
   "saves": [
    {
     "platform": "*",
@@ -1446,6 +1512,17 @@
    "gba",
    "nds"
   ],
+  "save_formats": [
+   {
+    "systems": [
+     "gba",
+     "gb",
+     "gbc"
+    ],
+    "ext": "sav",
+    "format": "raw"
+   }
+  ],
   "saves": [
    {
     "platform": "*",
@@ -1463,6 +1540,15 @@
   "saves_note": "on macOS Romora does not point it at the save folder yet.",
   "systems": [
    "snes"
+  ],
+  "save_formats": [
+   {
+    "systems": [
+     "snes"
+    ],
+    "ext": "srm",
+    "format": "raw"
+   }
   ],
   "saves": [
    {

@@ -233,6 +233,9 @@ fn fill_gaps(into: &mut Manifest, other: &Manifest) {
     if into.bios.is_empty() {
         into.bios = other.bios.clone();
     }
+    if into.save_formats.is_empty() {
+        into.save_formats = other.save_formats.clone();
+    }
     if into.saves.is_empty() {
         into.saves = other.saves.clone();
         into.no_saves |= other.no_saves;

@@ -166,6 +166,17 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+/* Whether the game's current save works with a way to play: one short line. */
+.save-compat {
+  display: block;
+  color: var(--caution);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+.save-compat.ok {
+  color: var(--accent);
+}
+
 /* Controller in use: make focus obvious from the couch. */
 body.pad :focus {
   outline: 2px solid var(--accent);

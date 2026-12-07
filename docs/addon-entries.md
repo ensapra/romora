@@ -112,6 +112,21 @@ the `every_emulator_declares_its_saves` test fails: point it at `{saves}` in `[s
 | `no_saves` | `true`: the consoles it plays have no in-game saves (Atari 2600) |
 | `saves_note` | Why Romora can't sync its saves on the platforms where nothing above applies, finishing the sentence "Saves from X are not synced with RomM: ...", e.g. `"PS3 saves are folders per game inside its dev_hdd0 folder."` |
 
+### `save_formats`: which save file it writes (optional, emulators)
+
+Lets players see, in Ways to play and the download picker, whether the game's current save
+works with this emulator ("Your current save works here", "Starts without your current save",
+"May not use your current save" when no entry says). Two emulators with the same `format` for
+a console share saves: before the game starts, Romora copies the newest one to this
+emulator's file name (mGBA `Game.sav` becomes RetroArch `Game.srm`). Only add what you have
+checked; leave an emulator out rather than guess.
+
+| Field | Description |
+| --- | --- |
+| `systems` | RomM platform slugs this applies to |
+| `ext` | The save file's extension without the dot (`sav`, `srm`, `SaveRAM`) |
+| `format` | Layout id. `raw`: the cartridge's save memory as is. Anything else (`bizhawk`) only matches itself |
+
 Players see "Saves from X are not synced with RomM: ..." on every way to play whose saves
 stay on the device, and again when the game starts. Android builds always get it: apps keep
 saves in their own storage. Ports are judged by their setup profile (`recomplauncher.json`

@@ -252,6 +252,15 @@ export type Download = {
   sha256: string | null;
 };
 
+/** Whether a game's current save works with a way to play. */
+export type SaveCompat = "works" | "new" | "unknown";
+export type SaveCompatReport = {
+  /** The game's current save file, if it has one. */
+  file: string | null;
+  /** By way-to-play id. */
+  options: Record<string, SaveCompat>;
+};
+
 export type PlayOption = {
   id: string;
   name: string;
@@ -510,6 +519,7 @@ export const api = {
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   deleteLocal: (id: string) => call<void>("delete_local", { id }),
   playOptions: (platform: string, title: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null }),
+  saveCompat: (id: string, options: string[]) => call<SaveCompatReport>("save_compat", { id, options }),
   githubAccount: () => call<GithubAccount>("github_account"),
   githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),
   githubSignInPoll: (deviceCode: string) => call<SignIn>("github_sign_in_poll", { deviceCode }),

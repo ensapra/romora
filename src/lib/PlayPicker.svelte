@@ -4,7 +4,7 @@
   // Asked before a game downloads: which recomp or emulator to set up with it.
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
-  import { api, type Game, type PlayOption } from "./api";
+  import { api, type Game, type PlayOption, type SaveCompatReport } from "./api";
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import { lib } from "./state.svelte";
@@ -14,6 +14,7 @@
     $props();
 
   let options = $state<PlayOption[] | null>(null);
+  let compat = $state<SaveCompatReport | null>(null);
   let chosen = $state<string | null>(null);
   let error = $state("");
 
@@ -35,6 +36,7 @@
     Promise.all([api.playOptions(game.platform, game.name).then((o) => withFiles(o, installed)), api.gameChoice(game.id).catch(() => null)])
       .then(([o, saved]) => {
         options = o;
+        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => (compat = c), () => {});
         chosen = (saved && o.some((x) => x.id === saved) ? saved : o[0]?.id) ?? null;
         queueMicrotask(() => focusFirst("[data-chosen]"));
       })
@@ -83,7 +85,7 @@
             data-chosen={chosen === o.id ? "" : undefined}
             onclick={() => pick(o.id)}
           >
-            <PlayOptionRow option={o} installed={installed(o.id)}>
+            <PlayOptionRow option={o} installed={installed(o.id)} compat={compat?.options[o.id]} saveFile={compat?.file}>
               {#snippet lead()}<span class="dot" aria-hidden="true"></span>{/snippet}
             </PlayOptionRow>
           </button>
