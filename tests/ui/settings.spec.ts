@@ -96,24 +96,13 @@ test("About shows the version and Updates can't check in the preview", async ({ 
   await expect(page.getByRole("button", { name: "Check for updates" })).toBeDisabled();
 });
 
-test("removing the last source returns to the welcome screen", async ({ library: page }) => {
+// Sources become Addons with the new backend; this comes back as "removing the last games
+// Addon returns to the welcome screen" once RomM and folders are real Addons.
+test.fixme("removing the last source returns to the welcome screen", async () => {});
+
+test("the cover cache can be cleared from the Library settings", async ({ library: page }) => {
   await openSettings(page, "Library");
-  await expect(page.getByText("romm.example.com").first()).toBeVisible();
-  await page.getByRole("list", { name: "Library sources" }).getByRole("button", { name: /^Remove / }).first().click();
-  await expect(page.getByRole("heading", { name: "Add your game sources" })).toBeVisible();
-});
-
-test("artwork sources can be reordered @phone", async ({ library: page }) => {
-  await openSettings(page, "Artwork");
-  const order = page.getByRole("list", { name: "Artwork preference order" });
-  await expect(order.getByRole("listitem").first()).toContainText("Beside the game file");
-  await page.getByRole("button", { name: "Move RomM up" }).click();
-  await expect(order.getByRole("listitem").first()).toContainText("RomM");
-});
-
-test("artwork cache can be cleared from the Artwork settings", async ({ library: page }) => {
-  await openSettings(page, "Artwork");
-  await page.getByRole("button", { name: "Clear artwork cache" }).click();
+  await page.getByRole("button", { name: "Clear cover cache" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cleared 4.2 MB" })).toBeVisible();
 });
 
@@ -139,7 +128,7 @@ test("Addons: one list for sources, covers, ports and emulators, each with its o
   for (const name of ["RomM · Home server", "Folder · Games", "libretro thumbnails", "Quiver", "RecompLauncher"]) {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   }
-  await expect(page.getByText("Refresh failed, using its last list")).toBeVisible();
+  await expect(page.getByText("Couldn't refresh")).toBeVisible();
   // Opening one shows only what it gives, each on its own switch; saves go to one place.
   await page.getByRole("button", { name: "Open Folder · Games" }).click();
   await expect(page.getByRole("switch", { name: "Ports" })).toHaveCount(0);
@@ -152,11 +141,9 @@ test("Addons: one list for sources, covers, ports and emulators, each with its o
   await expect(page.getByRole("switch", { name: /^Saves/ })).toHaveAttribute("aria-checked", "false");
   await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
   await page.getByRole("button", { name: "‹ Addons" }).click();
-  // Updates are automatic; going back undoes the last one.
-  await expect(page.getByRole("button", { name: /Update to/ })).toHaveCount(0);
+  // Addons are always up to date: no versions to pick or go back to.
   await page.getByRole("button", { name: "Open Quiver" }).click();
-  await page.getByRole("button", { name: "Back to 1.0.0" }).click();
-  await expect(page.getByRole("button", { name: "Back to 1.0.0" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Update to|Back to/ })).toHaveCount(0);
   // Removing: the first tap arms it, the second removes.
   await page.getByRole("button", { name: "Remove Quiver" }).click();
   await page.getByRole("button", { name: "Remove?" }).click();
@@ -164,22 +151,22 @@ test("Addons: one list for sources, covers, ports and emulators, each with its o
   // The repository's Addons show without asking; one with a sign-in opens on it.
   const more = page.locator("section", { has: page.getByRole("heading", { name: "More Addons" }) });
   await expect(more.getByText("Needs Romora 0.3.0 or newer")).toBeVisible();
-  await more.locator(".addon", { hasText: "Google Drive" }).getByRole("button", { name: "Add" }).click();
+  await more.locator("li", { hasText: "Google Drive" }).getByRole("button", { name: "Add" }).click();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("Signed in as pau@example.com")).toBeVisible();
   await page.getByRole("button", { name: "‹ Addons" }).click();
   // The green + adds a RomM server, a folder or an Addon by address.
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await page.locator(".title-add").click();
   await page.getByRole("button", { name: "RomM server" }).click();
   await expect(page.getByLabel("Server address")).toHaveValue("");
   await page.getByRole("button", { name: "‹ Addons" }).click();
   await page.locator(".title-add").click();
-  await page.getByRole("button", { name: "Addon by address" }).click();
+  await page.getByRole("button", { name: "By address" }).click();
   await page.getByLabel("Addon address").fill("someone/romora-homebrew");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const preview = page.locator(".addon", { hasText: "Reads example.org" });
   await preview.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("romora-homebrew", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open romora-homebrew" })).toBeVisible();
 });
 
 test("Store settings offer pre-releases as an opt-in @phone", async ({ library: page }) => {

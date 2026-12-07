@@ -163,8 +163,8 @@ Addons update themselves. On launch and every 6 hours Romora reads each Addon's 
 address and installs a higher version whose `requires.romora` matches, with the same file
 checks as any install. Built-in Addons ship inside the app, so this is how a fix to one reaches
 players without an app release. A new version that can't read its source leaves the old one in
-place, and the failure shows on the Addon. **Back to <version>** undoes the last update; that
-version is then not installed again by itself.
+place, and the failure shows on the Addon. There are no versions to pick: every Addon is
+always the newest one that works.
 
 **Remove** asks by itself: the first tap turns it red, the second removes. Installed games,
 ports, emulators and saves stay; what only that Addon listed leaves the Store and stops getting

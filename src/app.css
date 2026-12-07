@@ -438,21 +438,29 @@ html::-webkit-scrollbar-track {
   }
 }
 
-/* A green round "+" that sits at the end of a section title, for adding to that section. */
+/* A green "+ Add" at the end of a section title, for adding to that section. On narrow
+   screens it shrinks to a round "+". */
 .title-add {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
   margin-left: auto;
-  padding: 0;
+  padding: 0 12px 0 10px;
   border: none;
-  border-radius: 50%;
+  border-radius: 14px;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 1.1rem;
+  font: inherit;
+  font-size: 0.85rem;
   font-weight: 700;
-  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
   cursor: pointer;
 }
-.title-add[aria-expanded="true"] { transform: rotate(45deg); }
+.title-add .plus { font-size: 1.1rem; line-height: 1; transition: transform 0.15s; }
+.title-add[aria-expanded="true"] .plus { transform: rotate(45deg); }
+@media (max-width: 600px) {
+  .title-add { width: 28px; padding: 0; justify-content: center; }
+  .title-add .label { display: none; }
+}

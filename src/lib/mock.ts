@@ -150,7 +150,7 @@ function sampleAddon(id: string, name: string, description: string, capabilities
     id, name, version: "1.0.0", description, author: "Romora", homepage: null, license: "MIT", capabilities, hosts: [],
     enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
     report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
-    problem: null, update_error: null, refresh_hours: 12, rollback: null,
+    problem: null, update_error: null, refresh_hours: 12,
     provides, kinds_on: [...provides], fields: [], sign_in: null,
   };
 }
@@ -169,7 +169,7 @@ const addons: AddonView[] = [
     fields: [{ id: "path", label: "Folder", kind: "folder", value: "D:\\Games", required: true }],
   },
   sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art, title screens and logos for most consoles.", [], true, 0, ["artwork"]),
-  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), version: "1.1.0", rollback: "1.0.0" },
+  { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), },
   {
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
     report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
@@ -698,11 +698,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const i = addons.findIndex((a) => a.id === args.id);
       if (i >= 0) addons.splice(i, 1);
       return addonViews() as T;
-    }
-    case "addon_rollback": {
-      const a = addons.find((x) => x.id === args.id)!;
-      [a.version, a.rollback] = [a.rollback ?? a.version, null];
-      return addonViews().find((x) => x.id === args.id) as T;
     }
     case "addon_set_kind": {
       const a = addons.find((x) => x.id === args.id)!;

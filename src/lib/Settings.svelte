@@ -149,6 +149,26 @@
   let addingAddress = $state(false);
   let openAddon = $state<string | null>(null);
   const shownAddon = $derived(addonList?.find((a) => a.id === openAddon) ?? null);
+  // The list reads by what each Addon is mainly for.
+  const addonGroups = $derived.by(() => {
+    const groups = [
+      { title: "Games and saves", kinds: ["roms", "bios", "saves"] },
+      { title: "Covers", kinds: ["artwork"] },
+      { title: "Ports and emulators", kinds: ["ports", "emulators"] },
+    ];
+    return groups
+      .map((g) => ({ title: g.title, items: (addonList ?? []).filter((a) => g.kinds.includes(a.provides[0])) }))
+      .filter((g) => g.items.length);
+  });
+  /** The one thing worth saying about an Addon in the list, when something is wrong. */
+  function addonIssue(a: AddonView): string | null {
+    if (a.problem) return "Can't load";
+    if (a.sign_in && !a.sign_in.account) return "Not signed in";
+    if (a.fields.some((f) => f.required && !f.value && !f.set)) return "Needs setting up";
+    if (a.report.error) return "Couldn't refresh";
+    if (a.update_error) return "Couldn't update";
+    return null;
+  }
   const kindLabels: Record<AddonKind, string> = { ports: "Ports", emulators: "Emulators", roms: "Games", bios: "BIOS", saves: "Saves", artwork: "Covers" };
   async function addBuiltin(kind: "romm" | "folder") {
     let path: string | undefined;
@@ -293,7 +313,6 @@
     [
       { id: "appearance", label: "Appearance", group: "Working" },
       { id: "controller", label: "Controller", group: "Working" },
-      { id: "artwork", label: "Artwork", group: "Working" },
       { id: "saves", label: "Saves", group: "Experimental" },
       { id: "library", label: "Library", group: "Working" },
       { id: "store", label: "Store", group: "Working" },
@@ -431,17 +450,6 @@
     </div>
 
     </section>
-    {:else if page === "artwork"}
-    <section>
-      <h3 class="section-title">Cover sources</h3>
-      <button class="row link-row" onclick={() => openPage("addons")}><span>Covers come from your Addons<span class="muted sub">Your folders, RomM and libretro thumbnails, in Addon order.</span></span><span aria-hidden="true">›</span></button>
-      {#if artworkError}<p class="error">Couldn't save artwork settings: {artworkError}</p>{/if}
-      <div class="row cache-row">
-        <span>Artwork cache<span class="muted sub">Downloaded covers are fetched again with these settings. Covers you picked yourself stay.</span></span>
-        <button class="btn small-btn" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear artwork cache</button>
-      </div>
-      {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
-    </section>
     {:else if page === "saves"}
     <section>
       <h3 class="section-title">Saves</h3>
@@ -478,8 +486,14 @@
       <p class="muted small">{libraryGroups.find((g) => g.id === prefs.libraryGroup)?.hint}</p>
     </section>
     <section>
-      <h3 class="section-title">Game sources</h3>
-      <button class="row link-row" onclick={() => openPage("addons")}><span>RomM servers and folders are Addons now<span class="muted sub">Add, sign in and choose what each gives in Addons.</span></span><span aria-hidden="true">›</span></button>
+      <h3 class="section-title">Games and covers</h3>
+      <button class="row link-row" onclick={() => openPage("addons")}><span>From your Addons<span class="muted sub">RomM, folders and cover sources</span></span><span aria-hidden="true">›</span></button>
+      {#if artworkError}<p class="error">Couldn't save artwork settings: {artworkError}</p>{/if}
+      <div class="row cache-row">
+        <span>Cover cache<span class="muted sub">Covers you picked yourself stay</span></span>
+        <button class="btn small-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
+      </div>
+      {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
     </section>
 
     {#if platform.info.os !== "android" && platform.info.os !== "ios"}
@@ -559,7 +573,7 @@
       <button class="btn ghost small-btn back-link" onclick={() => (openAddon = null)}>‹ Addons</button>
       <div class="addon-head">
         <span>
-          <strong class="addon-title">{a.name}</strong> <span class="muted small">{a.version}</span>
+          <strong class="addon-title">{a.name}</strong>
           <span class="muted sub">{a.description}</span>
           <span class="muted sub">
             {#if a.problem}Can't load: {a.problem}
@@ -576,12 +590,16 @@
     </section>
     <section>
       <h3 class="section-title">Gives</h3>
-      {#each a.provides as k (k)}
-        <button class="toggle" role="switch" aria-checked={a.kinds_on.includes(k)} disabled={!a.enabled} onclick={() => addonDo(a.id, () => api.setAddonKind(a.id, k, !a.kinds_on.includes(k)))}>
-          <span>{kindLabels[k]}{#if k === "saves"}<span class="muted sub">Saves sync to one place only</span>{/if}</span>
-          <span class="knob" class:on={a.kinds_on.includes(k)}></span>
-        </button>
-      {/each}
+      <ul class="addon-list">
+        {#each a.provides as k (k)}
+          <li>
+            <button class="toggle" role="switch" aria-checked={a.kinds_on.includes(k)} disabled={!a.enabled} onclick={() => addonDo(a.id, () => api.setAddonKind(a.id, k, !a.kinds_on.includes(k)))}>
+              <span>{kindLabels[k]}{#if k === "saves"}<span class="muted sub">Only one place at a time</span>{/if}</span>
+              <span class="knob" class:on={a.kinds_on.includes(k)}></span>
+            </button>
+          </li>
+        {/each}
+      </ul>
     </section>
     {#if a.fields.length || a.sign_in}
     <section>
@@ -611,7 +629,8 @@
     {/if}
     <section>
       <div class="actions">
-        {#if a.rollback}<button class="btn ghost small-btn" disabled={!!addonBusy} onclick={() => addonDo(a.id, () => api.rollbackAddon(a.id))}>Back to {a.rollback}</button>{/if}
+        <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, true))} disabled={addonList?.[0]?.id === a.id} aria-label="Move {a.name} up" title="Earlier in the list wins">↑ Higher</button>
+        <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, false))} disabled={addonList?.at(-1)?.id === a.id} aria-label="Move {a.name} down">↓ Lower</button>
         {#if a.homepage}<button class="btn ghost small-btn" onclick={() => openUrl(a.homepage!)}>Website</button>{/if}
         <ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addonBusy} onConfirm={async () => { const id = a.id; openAddon = null; await addonDo(id, () => api.removeAddon(id)); }} />
       </div>
@@ -619,14 +638,14 @@
     </section>
     {:else}
     <section>
-      <h3 class="section-title">Addons
-        <button class="title-add" aria-label="Add" aria-expanded={adding} onclick={() => { adding = !adding; addingAddress = false; addonPreview = null; }}>+</button>
+      <h3 class="section-title">Your Addons
+        <button class="title-add" aria-label="Add" aria-expanded={adding} onclick={() => { adding = !adding; addingAddress = false; addonPreview = null; }}><span class="plus" aria-hidden="true">+</span><span class="label">Add</span></button>
       </h3>
       {#if adding}
         <div class="actions">
           <button class="btn small-btn" disabled={!!addonBusy} onclick={() => addBuiltin("romm")}>RomM server</button>
           {#if setup.can_pick_folder}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addBuiltin("folder")}>Folder</button>{/if}
-          <button class="btn ghost small-btn" class:on={addingAddress} onclick={() => (addingAddress = !addingAddress)}>Addon by address</button>
+          <button class="btn ghost small-btn" class:on={addingAddress} onclick={() => (addingAddress = !addingAddress)}>By address</button>
         </div>
         {#if addingAddress}
           <div class="row compact-row">
@@ -637,73 +656,59 @@
       {/if}
       {#if addonPreview}
         <div class="addon">
-          <span><strong>{addonPreview.name}</strong> <span class="muted small">{addonPreview.version}</span></span>
+          <span><strong>{addonPreview.name}</strong></span>
           <span class="muted sub">Reads {addonPreview.hosts.join(", ") || "nothing online"}</span>
           {#if "Err" in addonPreview.compatible}
             <p class="error small">{addonPreview.compatible.Err}</p>
           {:else}
             <div class="actions">
-              <button class="btn primary small-btn" disabled={!!addonBusy} onclick={installAddon}>{addonPreview.replaces ? `Replace ${addonPreview.replaces}` : "Add"}</button>
+              <button class="btn primary small-btn" disabled={!!addonBusy} onclick={installAddon}>{addonPreview.replaces ? "Replace" : "Add"}</button>
               <button class="btn ghost small-btn" onclick={() => (addonPreview = null)}>Cancel</button>
             </div>
           {/if}
         </div>
       {/if}
-      <p class="muted small">Games, saves, covers, ports and emulators all come from here. Higher wins when two give the same thing.</p>
       {#if !addonList}
         <p class="muted small">{addonError || "Loading…"}</p>
-      {:else}
-        {#each addonList as a, index (a.id)}
-          <div class="addon" class:off={!a.enabled}>
-            <div class="addon-head">
+      {/if}
+      {#if addonError && addonList}<p class="error small">{addonError}</p>{/if}
+    </section>
+    {#each addonGroups as g (g.title)}
+      <section>
+        <h3 class="section-title">{g.title}</h3>
+        <ul class="addon-list">
+          {#each g.items as a (a.id)}
+            <li class:off={!a.enabled}>
               <button class="addon-open" onclick={() => (openAddon = a.id)} aria-label="Open {a.name}">
-                <strong>{a.name}</strong>
-                <span class="kinds">{#each a.provides as k (k)}<span class="kind" class:off={!a.kinds_on.includes(k)}>{kindLabels[k]}</span>{/each}</span>
-                <span class="muted sub">
-                  {#if a.problem}Can't load: {a.problem}
-                  {:else if a.report.error}<span class="error">Refresh failed, using its last list</span>
-                  {:else if a.update_error}<span class="error">{a.update_error}</span>
-                  {:else if a.sign_in && !a.sign_in.account}Not signed in
-                  {:else if a.fields.some((f) => f.required && !f.value && !f.set)}Needs setting up
-                  {:else if a.report.refreshed_at}{a.report.entries ? `${a.report.entries} entries · ` : ""}{when(a.report.refreshed_at)}{/if}
-                </span>
+                <span class="addon-name">{a.name}</span>
+                <span class="sub" class:error={!!addonIssue(a)} class:muted={!addonIssue(a)}>{addonIssue(a) ?? (a.kinds_on.map((k) => kindLabels[k]).join(" · ") || "Nothing switched on")}</span>
               </button>
               <button class="toggle compact" role="switch" aria-checked={a.enabled} aria-label="Use {a.name}" onclick={() => addonDo(a.id, () => api.setAddonEnabled(a.id, !a.enabled))}>
                 <span class="knob" class:on={a.enabled}></span>
               </button>
-            </div>
-            <div class="actions">
-              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, true))} disabled={index === 0} aria-label="Move {a.name} up" title="Move up">↑</button>
-              <button class="btn ghost small-btn" onclick={() => addonDo(a.id, () => api.moveAddon(a.id, false))} disabled={index === addonList.length - 1} aria-label="Move {a.name} down" title="Move down">↓</button>
-            </div>
-          </div>
-        {/each}
-        <div class="actions">
-          <button class="btn small-btn" disabled={!!addonBusy} onclick={() => addonDo("refresh", api.refreshAddons)}>{addonBusy === "refresh" ? "Refreshing…" : "Refresh all"}</button>
-        </div>
-      {/if}
-      {#if addonError && addonList}<p class="error small">{addonError}</p>{/if}
-    </section>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
     <section>
       <h3 class="section-title">More Addons</h3>
       {#if directory === null}
         <p class="muted small">{directoryError || "Loading…"}</p>
       {:else}
+        <ul class="addon-list">
         {#each directory.filter((d) => !addonList?.some((a) => a.id === d.id)) as d (d.id)}
-          <div class="addon">
-            <div class="addon-head">
-              <span>
-                <strong>{d.name}</strong> <span class="muted small">{d.version}{d.lists ? "" : " · setup only"}</span>
-                <span class="kinds">{#each d.provides as k (k)}<span class="kind">{kindLabels[k]}</span>{/each}</span>
-                <span class="muted sub clamp">{d.description}</span>
-                {#if d.problem}<span class="error sub">{d.problem}</span>{/if}
-              </span>
-              {#if !d.problem}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}
-            </div>
-          </div>
+          <li>
+            <span class="addon-open static">
+              <span class="addon-name">{d.name}</span>
+              <span class="sub" class:error={!!d.problem} class:muted={!d.problem}>{d.problem ?? d.description}</span>
+            </span>
+            {#if !d.problem}<button class="btn small-btn" disabled={!!addonBusy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}
+          </li>
         {:else}
-          <p class="muted small">You have every Addon.</p>
+          <li><span class="muted small">You have every Addon.</span></li>
         {/each}
+        </ul>
       {/if}
     </section>
     {/if}
@@ -792,9 +797,11 @@
 
 <style>
   .appearance-controls { gap: 10px; }
-  .appearance-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 260px); align-items: center; gap: 12px; }
+  .appearance-row { display: grid; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 12px; }
   .appearance-row .slider { width: 100%; margin: 0; }
-  .appearance-row .segmented { margin: 0; }
+  /* Compact choice pills that sit at the end of their row, the same as RevealModeControl. */
+  .appearance-row > .segmented[role="radiogroup"] { margin: 0; display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, auto); grid-template-columns: none; justify-self: end; }
+  .appearance-row > .segmented[role="radiogroup"] button { padding: 6px 12px; }
 
   .settings {
     z-index: 11;
@@ -987,8 +994,12 @@
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
     }
+    .appearance-row > .segmented[role="radiogroup"] {
+      justify-self: stretch;
+      grid-auto-columns: minmax(0, 1fr);
+    }
     .segmented button {
-      min-height: 44px;
+      min-height: 36px;
     }
     .row {
       flex-wrap: wrap;
@@ -1042,7 +1053,7 @@
     border: 0;
     background: transparent;
     border-radius: 9px;
-    padding: 9px 4px;
+    padding: 7px 4px;
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--muted);
@@ -1063,19 +1074,23 @@
     grid-template-columns: repeat(2, 1fr);
   }
   .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 10px; margin-bottom: 8px; }
-  .addon.off { opacity: .6; }
-  .addon-open { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .addon-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
+  .addon-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 52px; }
+  .addon-list li + li { border-top: 1px solid var(--surface-2); }
+  .addon-list li.off .addon-open { opacity: 0.55; }
+  .addon-list .toggle.compact, .addon-head .toggle.compact { background: none; padding: 0; }
+  .addon-list .toggle:not(.compact) { background: none; padding: 0; min-height: 0; }
+  .addon-open { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .addon-open.static { cursor: default; }
+  .addon-open .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .addon-name { font-weight: 600; }
   .addon-title { font-size: 1.05rem; }
   .back-link { align-self: flex-start; }
-  .kinds { display: flex; flex-wrap: wrap; gap: 4px; }
-  .kind { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 0.72rem; font-weight: 600; }
-  .kind.off { color: var(--faint); text-decoration: line-through; }
   .compact-row { padding: 6px 6px 6px 12px; align-items: center; }
   .compact-row .field { flex: 1; min-width: 0; }
   .btn.on { background: var(--surface-2); }
   .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
   .link-row { width: 100%; border: 0; color: inherit; text-align: left; align-items: center; cursor: pointer; }
-  .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .addon-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .addon .actions, section > .actions { display: flex; flex-wrap: wrap; gap: 6px; }
   .toggle.compact { width: auto; }

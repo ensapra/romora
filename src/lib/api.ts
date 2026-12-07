@@ -188,8 +188,6 @@ export type AddonView = {
   /** Why its last automatic update failed; the version in use stays. */
   update_error: string | null;
   refresh_hours: number | null;
-  /** The version before its last update, to go back to. */
-  rollback: string | null;
   /** What it can give, and which of those are on. */
   provides: AddonKind[];
   kinds_on: AddonKind[];
@@ -498,7 +496,6 @@ export const api = {
   /** Installed ports and emulators only this Addon lists: they stay, but can't be updated. */
   addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
-  rollbackAddon: (id: string) => call<AddonView>("addon_rollback", { id }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
   /** Turns one thing an Addon gives on or off. Saves go to one place: turning them on here turns them off elsewhere. */
   setAddonKind: (id: string, kind: AddonKind, on: boolean) => call<AddonView[]>("addon_set_kind", { id, kind, on }),

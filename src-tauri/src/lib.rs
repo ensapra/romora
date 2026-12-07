@@ -179,7 +179,6 @@ pub fn run() {
             addons::addon_install,
             addons::addon_removal_impact,
             addons::addon_remove,
-            addons::addon_rollback,
             addons::addon_directory,
             addons::set_source_choice,
             list_catalog,

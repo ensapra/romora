@@ -144,9 +144,6 @@ struct Prefs {
     /// Unix seconds of the last look for newer Addon versions.
     #[serde(default)]
     updates_checked_at: Option<i64>,
-    /// A version the player went back from, by Addon id: not installed again by itself.
-    #[serde(default)]
-    skip_versions: BTreeMap<String, String>,
     /// Why the last automatic update of an Addon failed, by id.
     #[serde(default)]
     update_errors: BTreeMap<String, String>,
@@ -211,8 +208,6 @@ pub struct View {
     /// Why the last automatic update failed; the version in use stays.
     pub update_error: Option<String>,
     pub refresh_hours: Option<u32>,
-    /// The version before its last update, which `addon_rollback` puts back.
-    pub rollback: Option<String>,
 }
 
 impl Addons {
@@ -405,7 +400,6 @@ impl Addons {
                     problem: l.problem.clone(),
                     update_error: prefs.update_errors.get(&m.id).cloned(),
                     refresh_hours: m.catalog.as_ref().map(|c| c.refresh_hours),
-                    rollback: package::before(&self.root, &m.id).map(|p| p.manifest.version),
                 }
             })
             .collect();
@@ -503,7 +497,6 @@ impl Addons {
             prefs.order.retain(|o| o != id);
             prefs.disabled.retain(|o| o != id);
             prefs.update_errors.remove(id);
-            prefs.skip_versions.remove(id);
             let p = prefs.clone();
             self.save_prefs(&p);
         }
@@ -544,8 +537,7 @@ impl Addons {
                 _ => continue,
             };
             let Ok(m) = Manifest::parse(&text) else { continue };
-            let skipped = self.lock().1.skip_versions.get(&id) == Some(&m.version);
-            if m.id != id || m.version() <= have || m.compatible(&app_version()).is_err() || skipped {
+            if m.id != id || m.version() <= have || m.compatible(&app_version()).is_err() {
                 continue;
             }
             let result = match package::from_url(&url).await {
@@ -566,39 +558,6 @@ impl Addons {
         guard.1.update_errors = errors;
         let p = guard.1.clone();
         self.save_prefs(&p);
-    }
-
-    /// Goes back to the version an Addon had before its last update.
-    pub async fn rollback(&self, id: &str) -> Result<View, String> {
-        let from = self.lock().0.iter().find(|l| l.pkg.manifest.id == id).map(|l| l.pkg.manifest.version.clone());
-        let pkg = package::restore_before(&self.root, id)?;
-        if let Some(v) = from {
-            let mut guard = self.lock();
-            guard.1.skip_versions.insert(id.to_string(), v);
-            let p = guard.1.clone();
-            self.save_prefs(&p);
-        }
-        pkg.manifest.compatible(&app_version())?;
-        let cache = self.cache.join(id);
-        let (entries, firmware, report) = match &pkg.manifest.catalog {
-            Some(_) => run_catalog(&pkg, &cache).await.unwrap_or_else(|e| {
-                let firmware = fetch::read_json(&cache.join("firmware.json")).unwrap_or_default();
-                (cached_entries(&cache, id), firmware, Report { error: Some(e), ..Report::default() })
-            }),
-            None => (Vec::new(), Firmware::new(), Report::default()),
-        };
-        fetch::write_json(&cache.join("entries.json"), &entries);
-        fetch::write_json(&cache.join("firmware.json"), &firmware);
-        fetch::write_json(&cache.join("report.json"), &report);
-        {
-            let mut guard = self.lock();
-            let (loaded, _) = &mut *guard;
-            let default = package::bundled().iter().any(|d| d.manifest.id == id);
-            loaded.retain(|l| l.pkg.manifest.id != id);
-            loaded.push(Loaded { pkg, default, entries, firmware, report, problem: None });
-        }
-        self.publish();
-        self.views().into_iter().find(|v| v.id == id).ok_or_else(|| "rolled back, but not loaded".into())
     }
 
     /// The installed ports and emulators that only this Addon lists: they stay installed and
@@ -837,12 +796,6 @@ pub struct Listing {
     pub lists: bool,
     /// Why this Romora can't use it, if it can't.
     pub problem: Option<String>,
-}
-
-/// Goes back to the version an Addon had before its last update.
-#[tauri::command]
-pub async fn addon_rollback(app: AppHandle, id: String) -> Result<View, String> {
-    app.state::<Addons>().rollback(&id).await
 }
 
 /// Every Addon in Romora's repository right now, read and checked live: what is merged to
