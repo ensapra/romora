@@ -27,8 +27,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Load games from RomM (paged) | ✅ | live | |
 | Multiple game sources (RomM servers and local folders) | ✅ | unit (ID routing, removal, token keys, redaction) | The first source keeps its game ids and is the one RomM save sync uses; added sources get their own ids, keychain entry, download folder and saves folder. One unavailable source does not hide the others. Removing a source keeps all its files |
 | Artwork from RomM, cached | ✅ | — | |
-| Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Settings › Artwork. Provider caches are isolated; online artwork is opt-in. Custom PNG, JPEG or WebP images (up to 8 MB) are copied into Romora's cache |
-| Artwork at the size each view needs, live refresh, clear artwork cache | ✅ | unit (cache clearing), ui (clear button) | Cards and lists ask RomM for its small thumbnail, the info panel for the large cover. Changing any artwork setting, a game's artwork or clearing the cache updates open views at once. Settings › Artwork › "Clear artwork cache" empties Romora's own cache only; covers you picked yourself stay |
+| Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Settings › Appearance. Provider caches are isolated; online artwork is opt-in. Custom PNG, JPEG or WebP images (up to 8 MB) are copied into Romora's cache |
+| Artwork at the size each view needs, live refresh, clear artwork cache | ✅ | unit (cache clearing), ui (clear button) | Cards and lists ask RomM for its small thumbnail, the info panel for the large cover. Changing any artwork setting, a game's artwork or clearing the cache updates open views at once. Settings › Library › "Clear artwork cache" empties Romora's own cache only; covers you picked yourself stay |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
 | Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: the libretro thumbnails switch in Settings › Addons; its place among cover sources is in Settings › Appearance. Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
 | Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |
@@ -68,7 +68,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | ui | Settings › Appearance |
-| Settings as its own screen: side list of sections (Appearance, Controller, Artwork, Saves, Library, GitHub, Achievements, Updates, About, Report a bug) | ✅ | ui (incl. phone width) | Working and Experimental groups, Saves under Experimental. App version in the side list, Updates and About; becomes a top row of tabs on phones |
+| Settings as its own screen: side list of sections (Appearance, Library, RomM, Saves, Achievements, Store, Downloads, Addons, Sync, About, Report a bug), then each Addon's own page | ✅ | ui (incl. phone width) | One file per page (`features/settings/pages/`), every setting one card row. App version in the side list and About; on phones the list opens each page full screen |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | Default per app: 2 on Android, 3 on narrow screens, 6 on computers. Games per row is kept per device (not synced) |
 | Android portrait and landscape | 🟡 | ui (phone width), device | Uses Tauri's default (rotates); needs a device check |
 
@@ -76,7 +76,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| One download queue for games, recomps and emulators | ✅ | unit (scheduling) | Two run at once, the rest wait in order (`downloads::manager::MAX_ACTIVE`) |
+| One download queue for games, recomps and emulators | ✅ | unit (scheduling) | 1–8 run at once (Settings › Downloads, default 2), the rest wait in order |
 | Multi-step jobs: download, verify, unpack, install | ✅ | unit (verify, unpack) | Games: download, install. Apps: download, verify (GitHub's digest, else the VirusTotal workflow's hash), unpack (zip), install. A failed or paused install never breaks the copy already installed |
 | Resume after closing Romora mid download | ✅ | unit (local HTTP server: resume, changed file, server without ranges, cut connection) | HTTP Range + If-Range from the `.part` file. The queue is saved to `downloads.json` in the app data folder; unfinished jobs carry on at the next start, paused ones stay paused. Needs a check against a real RomM server |
 | Pause, resume, cancel, retry; pause all / resume all | ✅ | preview | Cancel asks once and deletes the partial file |
@@ -85,8 +85,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | VirusTotal result in the Store before install; files flagged by 3+ engines need Install anyway | 🟡 | unit, ui (mock) | Looked up by SHA-256 without downloading, by a daily Action that publishes `virustotal.json` to the `virustotal` branch; no key in the app. Needs the `VIRUSTOTAL_API_KEY` repo secret ([docs/virustotal.md](virustotal.md)) |
 | Shared HTTP client with connect and read timeouts | ✅ | — | `http.rs`; a stalled server fails the job instead of hanging (resume continues it) |
 | Storage moves wait for running downloads | ✅ | — | Paused downloads move with their folder; the queue holds new starts until the move ends |
-| Setting for downloads at once | ⬜ | — | Fixed at 2 for now |
-| Speed limit | ⬜ | — | |
+| Setting for downloads at once | ✅ | unit, ui | Settings › Downloads, 1–8 |
+| Speed limit | ✅ | unit, ui | Settings › Downloads, total MB/s; empty = no limit |
 
 ## Controller
 
@@ -127,6 +127,8 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
 | Store console tiles show real console pictures: libretro Systematic icons (CC BY 4.0), linked from GitHub at a pinned commit, credited in About; drawn shape offline. Covers PlayStation 3 and every console in the catalog, plus common RomM extras (arcade, DOS, C64, Amiga, DSi, PS5, Xbox One and more) | ✅ | preview | |
 | Ports labelled just "Port"; recomp or decomp is said in the description | ✅ | preview | |
+| Hide AI-generated ports and emulators (Settings › Store › What the Store shows) | ✅ | unit, ui | Uses what the source says ("Made with AI" in the details); ones you installed stay. Off by default, synced |
+| Game and port/emulator info in one shared window: sticky header, Back strip, the list beside it as a rail, optional blurred banner wallpaper (Settings › Appearance) | ✅ | ui, preview | `InfoPane.svelte`; a style change applies to both |
 | Install fill rises like liquid (wavy surface, fully visible up to 100%) with the circular ring recoloured per step | ✅ | preview | |
 | Store Remove: one click, "Removing…" state, no double delete; clear message when Windows blocks it | ✅ | preview | |
 | Library opens from the last RomM list: installed games show and play offline; RomM refreshes in the background | ✅ | unit (atomic save), ci | PR #23 |
@@ -136,7 +138,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Ways to play in the game info panel, with the sources' ratings | ✅ | ui | |
 | Favourites without an account; own picks rank first | ✅ | unit, ui | Signed in: ★ synced via gist, starred repos count |
 | Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
-| GitHub sign-in for favourites and settings sync (device flow) | 🟡 | ui (mock), device | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › GitHub |
+| GitHub sign-in for favourites and settings sync (device flow) | 🟡 | ui (mock), device | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Sync |
 
 ## Emulator auto-setup
 
@@ -200,12 +202,12 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | --- | --- | --- | --- |
 | GitHub release, run by hand, with notes; keeps the newest 3 releases | ✅ | ci | Run by hand from Actions > Release |
 | One file per platform (setup .exe, AppImage, Apple silicon and Intel .dmg, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
-| Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Updates |
+| Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Downloads |
 | Desktop auto update (Windows, macOS, Linux): opt-in background download, installed on "Restart now" | ✅ | device | Tauri updater; signature checked from latest.json. Needs an end-to-end check across two versions |
 | Android update: Romora downloads the new APK itself (GitHub SHA-256 and signing key checked), then opens Android's install screen ("Install"); optional background download | 🟡 | unit, device | `src-tauri/src/apk_update.rs` + `android/AppUpdatePlugin.kt`. Asks for "Install unknown apps" the first time. Android always asks the player to confirm. Works once releases are signed with the Romora key (secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`); an APK signed with another key is refused with a clear message. Needs a device check across two versions |
 | macOS app (Apple silicon and Intel .dmg, in-app updates via .app.tar.gz) | 🟡 | ci | Ad-hoc signed, not notarized: first start needs Privacy & Security > Open Anyway. Notarization needs Pau's Apple Developer account (see README > Releasing). Needs a check on a real Mac |
 | macOS emulators and ports: `.app` in zip, tar or `.dmg` (also a `.dmg` inside a zip), started through the bundle's program | 🟡 | unit | Every catalog entry whose latest release has a macOS file gets a `macos` build (universal or Intel via Rosetta) or `macos-aarch64`/`macos-x86_64` builds, checked against the live releases: 19 emulators and 42 ports on 2026-12-04. Not on macOS: Xenia Canary, Starship, Unleashed Recomp and others without macOS releases. RPCS3 left out for now (its Mac builds live in separate repos and ship as 7z, which loses the app's links). Auto-setup on macOS: DuckStation and PCSX2 only so far. Needs a check on a real Mac |
-| Android release signing | ⬜ | — | Not started, on Pau's list. Needs a release keystore, 4 repo secrets (keystore, store password, key alias, key password), the release build signed with them in CI, and a safe backup of the keystore. APK is debug-signed for now, so switching later needs one reinstall |
+| Android release signing | ✅ | ci | Release APKs are signed with Romora's own key since v0.1.32 (repo secrets); older APKs were debug-signed, so those users reinstall once |
 | CI: Windows, macOS, Linux tests, macOS app and Android build | ✅ | ci |
 | CI: UI tests (Playwright), UI ↔ Rust command contract, live RomM tests in Docker | ✅ | ci | [TESTING.md](TESTING.md) also has the manual device checklist | |
 | README banner and icon | ✅ | — | |

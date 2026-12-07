@@ -33,28 +33,48 @@ const base = `http://localhost:${server.address().port}/index.html`;
 const desktop = { viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2 };
 const phone = devices["Pixel 7"];
 const tab = (id) => (p) => p.locator(`[data-tab="${id}"]`).first().click();
+const wait = (p, ms = 2500) => p.waitForTimeout(ms);
+const openN64 = async (p) => { await tab("library")(p); await wait(p, 1500); await p.getByText("Nintendo 64", { exact: true }).first().click(); await wait(p); };
+const openPort = async (p) => { await tab("store")(p); await wait(p); await p.getByText("Banjo: Recompiled").first().click(); };
+const openSettings = (page) => async (p) => { await p.locator('button[aria-label="Settings"]').first().click(); await wait(p, 800); await p.locator("button.page", { hasText: page }).first().click(); };
 
 const shots = [
-  { name: "home", ctx: desktop },
-  { name: "library", ctx: desktop, act: tab("library") },
-  { name: "game", ctx: desktop, act: (p) => p.locator('button[aria-label="Game info"]').first().click({ force: true }) },
   { name: "store", ctx: desktop, act: tab("store") },
+  { name: "library", ctx: desktop, act: tab("library") },
+  { name: "game", ctx: desktop, act: async (p) => { await openN64(p); await p.locator('button[aria-label="Game info"]').first().click({ force: true }); } },
+  { name: "port", ctx: desktop, act: openPort },
+  { name: "downloads", ctx: desktop, act: tab("downloads") },
+  { name: "settings", ctx: desktop, act: openSettings("Store") },
   { name: "search", ctx: desktop, act: async (p) => { await p.keyboard.press("Control+k"); await p.keyboard.type("zelda"); } },
-  { name: "welcome", ctx: desktop, welcome: true },
-  { name: "phone-home", ctx: phone },
   { name: "phone-library", ctx: phone, act: tab("library") },
+  { name: "phone-store", ctx: phone, act: tab("store") },
+  { name: "phone-game", ctx: phone, act: async (p) => { await openN64(p); await p.locator('button[aria-label="Game info"]').first().click({ force: true }); } },
 ];
 
 const browser = await chromium.launch();
 await mkdir(out, { recursive: true });
 for (const s of shots) {
   const ctx = await browser.newContext({ ...s.ctx, colorScheme: "dark" });
+  // thumbnails.libretro.com is the host the app uses; some networks block it, so fall back to the
+  // same files on libretro-thumbnails' GitHub mirror.
+  await ctx.route("https://thumbnails.libretro.com/**", async (route) => {
+    try {
+      await route.fulfill({ response: await route.fetch() });
+    } catch {
+      const [system, ...rest] = new URL(route.request().url()).pathname.slice(1).split("/");
+      const url = `https://raw.githubusercontent.com/libretro-thumbnails/${decodeURIComponent(system).replace(/ /g, "_")}/master/${rest.join("/")}`;
+      await route.fulfill({ response: await route.fetch({ url }) }).catch(() => route.abort());
+    }
+  });
   const page = await ctx.newPage();
   // `?demo` skips the welcome screen in the mock backend.
   await page.goto(s.welcome ? base : `${base}?demo`);
   await page.addStyleTag({ content: ".preview { display: none !important; }" });
   await page.waitForTimeout(1500);
   if (s.act) await s.act(page);
+  // Covers, banners and wallpapers load from the web after the click.
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(2500);
   await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur());
   await page.waitForTimeout(900);
   const png = (await page.screenshot()).toString("base64");

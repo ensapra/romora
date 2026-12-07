@@ -34,27 +34,33 @@ drops you back where you left off.
 > Romora is built largely with AI assistance; see the [disclaimer](#disclaimer).
 
 <p align="center">
-  <img src="docs/screenshots/library.webp" alt="Library: games ready to play, storage use and installed emulators" width="100%">
+  <img src="docs/screenshots/store.webp" alt="Store: New and trending banner, ports for the games you have, emulators and a folder per console" width="100%">
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/game.webp" alt="Game details with play time, achievements and ways to play"></td>
-    <td width="50%"><img src="docs/screenshots/store.webp" alt="Store with PC ports and emulators grouped by console"></td>
+    <td width="50%"><img src="docs/screenshots/game.webp" alt="Game info: ways to play, play time, achievements, over a blurred banner wallpaper"></td>
+    <td width="50%"><img src="docs/screenshots/port.webp" alt="Port details: versions, what Romora does with it, VirusTotal result and sources"></td>
   </tr>
   <tr>
+    <td><img src="docs/screenshots/library.webp" alt="Library: a folder per console with its games, ports and emulators"></td>
+    <td><img src="docs/screenshots/downloads.webp" alt="Downloads: one queue for games, ports, emulators and save transfers"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/settings.webp" alt="Settings: where ports and emulators come from and which Store sections show"></td>
     <td><img src="docs/screenshots/search.webp" alt="One search across games, ports and emulators (Ctrl+K)"></td>
-    <td><img src="docs/screenshots/welcome.webp" alt="First-run setup: RomM server or a folder on this device"></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/phone-home.webp" alt="Romora on a phone: home" width="32%">
+  <img src="docs/screenshots/phone-store.webp" alt="Romora on a phone: Store" width="30%">
   &nbsp;
-  <img src="docs/screenshots/phone-library.webp" alt="Romora on a phone: library" width="32%">
+  <img src="docs/screenshots/phone-library.webp" alt="Romora on a phone: Library" width="30%">
+  &nbsp;
+  <img src="docs/screenshots/phone-game.webp" alt="Romora on a phone: game info" width="30%">
 </p>
 
-<sub>Screenshots use the web preview's sample library: real games, with box art linked from libretro-thumbnails at run time (as Romora looks it up), not shipped. Regenerate them with `npm run screenshots`.</sub>
+<sub>Screenshots use the web preview's sample library: real games, with box art, banners and wallpapers linked from libretro-thumbnails at run time (as Romora looks them up), not shipped. Regenerate them with `npm run screenshots`.</sub>
 
 ## Features
 
@@ -73,24 +79,32 @@ capability contract and the distinction between automated evidence and real-devi
   When two sources have the same game, the one first in your order wins.
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
-- **Save sync** with RomM, both ways, with backups per save format. A game's info shows every
-  copy and backup; each transfer shows in Downloads with Retry; games you only have a save for
-  show as "Save only".
+- **Save sync** with RomM, both ways, on every platform including Android, with backups per save
+  format. One save per game across emulators: Romora shows whether your save works with each way
+  to play and converts it where the format is known. A game's info shows every copy and backup;
+  each transfer shows in Downloads with Retry; games you only have a save for show as "Save only".
 - **Downloads** run as many at once as you choose, under an optional speed limit, and ports and
   emulators can update themselves.
 - **Ports and emulators from Addons:** Quiver, RecompLauncher, Scoop Emulators (Windows) and
   the Obtainium Emulation Pack (Android) are built in (plus a small Romora list of emulators no
   source has yet), kept fresh on their own, merged into one Store by repository, with each source's rating
-  and what Romora can do with it shown plainly. Install from the source you prefer, keep several
-  versions side by side, and opt in to pre-releases. Anyone can [build an Addon](docs/addons.md).
+  and what Romora can do with it shown plainly. Addons update themselves from this repository, with
+  no app update needed. Recomps, decomps and other native ports are all just a **Port**. Keep several
+  versions side by side, opt in to pre-releases, and hide ports and emulators their source says were
+  made with AI. Anyone can [build an Addon](docs/addons.md).
   Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download
   in Romora too and install through Android's own install screen, and RetroArch's saves sync with
   RomM like on a computer.
 - **A Store to browse them:** a New and trending banner, a For you row built from the games
-  you have, and a folder per console. Its sections can be hidden and reordered in Settings
-  It only lists what your device can run, fully supported ports and emulators first.
+  you have, the most useful emulators, and a folder per console. Its sections can be hidden and
+  reordered in Settings. It only lists what your device can run, fully supported ports and
+  emulators first.
 - **Downloads like a game launcher:** live speed graph and time left, then the queue and what
   finished, resuming after you close Romora.
+- **One info window** for games, ports and emulators, over a blurred banner wallpaper.
+- **Settings in one place:** a page per section, RomM in its own section, the order of sources
+  per kind (ports, emulators, games, BIOS, covers), and favourites and settings synced through an
+  optional GitHub sign-in.
 - **Controller first** on every platform, with achievements built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
