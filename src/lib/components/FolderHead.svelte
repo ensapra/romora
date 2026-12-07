@@ -2,6 +2,7 @@
   // The header of an open list (a console folder in Library and Store, a game's ports): back,
   // the console's picture when there is one, name and a line.
   import ConsoleArt from "./ConsoleArt.svelte";
+  import BackButton from "$lib/ui/BackButton.svelte";
 
   let {
     id,
@@ -14,9 +15,7 @@
 </script>
 
 <header class="folder-head {extra}">
-  <button class="btn ghost back" onclick={onBack} aria-label={backLabel}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-  </button>
+  <BackButton label={backLabel} onclick={onBack} />
   {#if id}<span class="head-art"><ConsoleArt {id} /></span>{/if}
   <div>
     <h2>{name}</h2>

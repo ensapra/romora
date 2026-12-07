@@ -5,6 +5,7 @@
   // change to the look here shows in both.
   import type { Snippet } from "svelte";
   import { prefs } from "$lib/state/prefs.svelte";
+  import BackButton from "$lib/ui/BackButton.svelte";
 
   let {
     title,
@@ -57,9 +58,7 @@
     <!-- One compact block: the arrow beside the title and the details line under it. -->
     <!-- Back is the whole strip left of the title: from the pane's left edge, top to bottom. -->
     <header class="heading">
-      <button class="back-arrow" onclick={onClose} aria-label={backLabel} title={backLabel}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
-      </button>
+      <BackButton class="strip" label={backLabel} onclick={onClose} />
       <div class="lead">
         <h2>{title}</h2>
         <p class="platform">{@render meta?.()}</p>
@@ -185,20 +184,9 @@
     box-shadow: 0 1px 0 var(--line);
   }
   .heading { display: flex; align-items: center; gap: 14px; }
-  .heading > .back-arrow {
-    align-self: stretch;
-    flex: none;
-    width: 60px;
-    height: auto;
-    margin: -16px 0 -16px calc(-1 * var(--pad-x));
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    color: var(--muted);
-  }
-  .heading > .back-arrow :global(svg) { width: 32px; height: 32px; stroke-width: 2.2; }
-  .heading > .back-arrow:hover, .heading > .back-arrow:focus-visible, .heading > .back-arrow:active { background: none; color: var(--text); }
+  /* Back is the whole strip from the pane's left edge to the title, top to bottom. */
+  .heading > :global(.back-button.strip) { align-self: stretch; width: 60px; height: auto; margin: -16px 0 -16px calc(-1 * var(--pad-x)); }
+  .heading > :global(.back-button.strip svg) { width: 32px; height: 32px; }
   .lead { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.01em; }
   .actions { flex: none; display: flex; align-items: center; gap: 8px; }

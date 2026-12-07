@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BackButton from "$lib/ui/BackButton.svelte";
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import { inApp, type SetupState } from "$lib/api/api";
@@ -110,7 +111,7 @@
 
   <div class="content">
     <header>
-      <button class="btn ghost back phone-only" aria-label="All settings" onclick={() => (showingPage = false)}>‹</button>
+      <BackButton class="phone-only" label="All settings" onclick={() => (showingPage = false)} />
       <h2>{current?.label}</h2>
       <button class="btn ghost" onclick={onClose}>Done</button>
     </header>
@@ -162,7 +163,7 @@
   .side-header {
     padding: 0 12px;
   }
-  .phone-only {
+  .phone-only, :global(.back-button.phone-only) {
     display: none;
   }
   .group {
@@ -229,6 +230,7 @@
     .phone-only {
       display: inline-flex;
     }
+    :global(.back-button.phone-only) { display: grid; }
     .side {
       border-right: 0;
       padding: 14px 16px calc(24px + var(--safe-bottom));
@@ -283,14 +285,6 @@
     }
     .content header h2 {
       flex: 1;
-    }
-    .back {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0;
-      justify-content: center;
-      font-size: 1.6rem;
-      line-height: 1;
     }
   }
   header {
