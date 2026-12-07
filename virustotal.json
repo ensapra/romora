@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T19:13:08.484Z",
+ "updated": "2026-12-07T00:05:52.401Z",
  "files": {
   "a46664a01623ad5d7cc82d29a9889699f6a98c9501c7a959a089f34380c1f078": {
    "malicious": 1,
@@ -1041,6 +1041,2420 @@
   "0ba02f478902f98dfa2317b7530c8250e4dd53a6ef1afdd1dfa578e308f210fa": {
    "pending": true,
    "checked": "2026-12-06T19:13:08.484Z"
+  },
+  "ac63514eeb13cd4e9bd22be02dabee4952d1331a78f0496326bba2b577b12caf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-05T20:46:42.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "87ec251963c984ad2b3ac075281431d2221db2297dc19f2ab5daad92e969fc06": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-29T16:48:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b3e6aae6c7fc6a4f863b45b64e3bdcf12e5d88213f82bc5a08e215c39e4682f2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-11T07:26:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "25aa11906b3f94e263ca629e37ea9d5fc445eb7d5f507550f3a1f0b90fe8126f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-07-31T19:02:43.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "49a0ab6c6624ccb20d29bb433f391d017f638f2b7db0601eae7808574a62aa18": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-25T05:51:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f295cb24bfd78660a9caa834e267cc009b4ccdb4ebe68005ab677dc5e4417e83": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-28T01:29:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f80a0d14ec6cc5dc1d26b8b231c625544fcf349a606d3cda9868be1997a13631": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-09-26T12:34:00.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0974e1d264303cd4fbf71d95012649abe60baae539868c8381a1b46bb2b89f78": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-10-07T00:07:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a59871184c075ac443d18fb8e277501dcd6a73a0da499b79aa104cfcb3a948c0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T01:52:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "32397085187bda07dc0c01c837454a665c2dfb62c5c108ce6e10929090c51474": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T01:51:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "2deee11e6d935c113e2fb67d9b11306b1e7612b103b3aefe7510a5cffa084b70": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-04T05:28:45.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "46d7edd19065b47a375d5fa51a40a5ddfa6b7fc91c87506e0c2ed7fc1db377b1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-01T01:32:21.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "421b5260f805c5df8ee7352035a7ef38158b1018145ff3c934e14be4e99ca18c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-01T01:31:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d4d0bfefe31e307285759e8fc4120ac79918dd3b04452d39563984dfe094a374": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 56,
+   "scanned": "2026-11-08T04:11:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8c074cd94cd1c99fc1b4d7f37a33162b70ad8859b015fa1b15a622e3915397e9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-08T04:11:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3d792825947ff608e0746e5a5b6ad6bc7a5a83c93709b4feb71ed1f8f32a8b3b": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a33ee256b720d761f0f5e4693bbaa0b89498a2d3af4f4c405c6fdc55b91f6884": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-17T18:39:41.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f070d7ece700d233ca53de26f3ba4c406b903fbd064fe90d151ef27256d113cb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-11-12T02:26:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9f512275698b1ebbdb7e2912274df57529dfa22f4ec07f1207eef81fd0776f80": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "de0054ef83c19dd9ef3cef1c900ce2b0aa581038c760490cb6fe5dee09f48552": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-29T01:11:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9dca55d957325a2b1cdd5064951e3918bcdb42d0fe1df98d9a6433b078e32ef1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-06T19:42:33.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "50c46a701a3c05821cd1d29ffff15506d5098b0dd3d9c340c31b6b55e4da2f62": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T00:52:39.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9603870c213d0efda152661915369466da04dfd2f714d29f19f6e14acd388d9b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-06T00:52:54.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "46e0ec7025defcd98a91f5d7537a4ed632c78de352ed3414af264f111cbd757a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-10-03T12:17:21.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e0a87c679a5b82df6d922eb4e462219133d5bb0f2a22ff0c326d36998a7db39a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-11-08T00:55:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d05731db5c00213669b15314f8321812ee3d13c131faea0cd80b55222e4dc6d3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-11-25T01:17:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "cfa34c139c1a09ede14231eb7fba13926256aaad97187a345cf7215cbeed0993": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 53,
+   "scanned": "2026-12-06T02:38:50.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5221c764e45ab05310705ba7cd1eb43a2ede1725bbbd9eaf08a804b9fc9f42b0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 47,
+   "scanned": "2026-11-29T01:16:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "21c17b9ad267b1e4ccc808da4556ebd96c28f04f8b07a3b529a4ce85703516b6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 50,
+   "scanned": "2026-11-29T02:53:03.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "38ac7da2fcc370019a95fe9cc9ac2ba22a97c3496835f3c18af9dd044764e84f": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-07T00:10:37.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "03374ed033205dd1c9fe98b7253b28cde8b9c83bbccd33c51ce3aa7b611b8182": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4c34ced8e6e3ecfa1ab322143995c106bc8e370e288ce056e19f717530939fd4": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f8f3fffb2b2fc8816d42ac68e71c6df9a9b234913ee29e1983833094d8792c0e": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-12-02T02:27:39.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "dc99a493478f165ceb35612f2e91ddaba4f340ad7d50482524d5e7ac33e06def": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-24T01:16:48.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c89b49eeae13fc146b3d3bac0e22e8ec25bf19347e39d35acbd0b133aeda33b3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-24T01:15:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "51a69d52dcdfb4207b15292a67db8e155d8ba4ea5a35ac0bedd157cb2ee37dee": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-04T08:45:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "854a3229772cc2e02421a98273e5c026958b60e7aa9841a83027fa26877db745": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-15T17:16:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "685eb52755e4f71269a1af7ccc76f5f5921c211a4624572e3e0b91bd0afe4ab7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 42,
+   "scanned": "2026-09-13T04:49:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e5b6cf50e10197a502f433c822ec0a2c7fb60005b062e528767e383b4f073eee": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-10-06T01:02:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9c34ac8ac58416ffdcef7725539aff7a9a52f40e656b600b6b36e7be2ea5803c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T22:50:32.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5de946a57ababd962798242011b52ecd4123cd64eeb2fc256293b869ad80c6a3": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f821dd717c08baa83b06ae11ece1963835bbe07816b43a52792f3040cfd99a28": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-10-17T00:25:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6ec1d521258201b22ff373b384caec35bb85d100540e7150cb3f11c73230aacf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-10-17T00:24:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "79cf10630afca24d5443cb91adcc9aad793fde8986a7e3baa4c630b9e86f62db": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-10-17T00:25:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7476db9b6270d3a6abf03ce9b5506734dda66d1a305efffc7c8dcdc82e9c2937": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-09T08:15:01.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "db9c83b6659f57ac4bfe3fa50435f869eff5178df516d06b71365e2f394b7164": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-21T09:55:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "94453fb09ca4ef2a98f5f5addfa03385c3de96d89d2cecb21591f44c741b31e8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-09-21T16:08:47.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b4849feb348f68918daaaefd226cb1824f4512eaf5140095e28e765807749492": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-07T00:20:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "55a1062c6d0e6ed74a1bf291617a60a1b74cdd6c6bdad9366652516ca17bd270": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-24T02:34:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5eca15cb16067d7575393945b84ecea341b8b76c7a4e09ca80af1ab3030ae595": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-20T00:57:20.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ccecc90fdef82d16a3c73dd26e10bb353492d35bbd4dcdaacfd7b6d09ee406f3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-20T00:57:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8f92a2cc795f2513805289ad82549fbdb33be067577b7b49c4542a4ee20eebb6": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-21T00:36:21.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1e4cebcdf9e38e5f24917148c25a2181b4e7df3f8c236f54734d706a3a91c8fc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-13T19:40:03.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fa3672471b2e53b534996d33ff5960191f215d3bfa1fa0ce0b94f8dcd9793772": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T22:02:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6931adfae7e7199ddd6f540ed29cbe67552c2b86c692d6414bc3429c1d4ce469": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-06T15:41:25.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "41f82980deb01cd75c2d24e0372cdd423558ad937f5c1ab5749137a0f3d142e0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-25T15:08:07.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5b25d339376065442d82972917c921fa25f3b9e2f5bb87252389a993a4723533": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-15T00:48:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "56b342f4209544634d7f8debffd3f6bc5d79afcd8e196726436cf46d80f8d5f6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-13T06:36:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a344bb9cd6090aac2ffa3a6875c69acade32eb7e8b4cea1df8a2014de7e215c3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-14T01:16:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "82dba0e46723015d63c30179ad65f853c062a0b71720012f32cb2b051fae0d14": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-14T01:16:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "18df3359fb14bec9f7ecef74f45516bf7ca46ef2ad8098479e6a5ca812d08790": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-03T14:10:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d711e3aaf616d33a9e83ac00c41d75f092929670982b1cf631ec779c6c8262dd": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T03:35:47.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "acc37267baccf67fc798a39eb665b8715f9cd312750416bd88be31d2d7bdbefc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-02T03:32:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "50316fa55b46697ca0042a8c2b544f2056b3f7561a4f269b7fa401ddd7d5ab48": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T13:01:40.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3ce1e29cf9299b6f59707c4034a34ca90f5845e0988a6b1a7d633f21bdbc6ca6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-29T00:07:25.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3c2bc321a3b8bb67ce6b62a6185bf960045c9d7964ff8c40dab6c4f6d35b05a7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-29T00:04:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3675ba93d56adfe71d2b38b9374ab6e383144c4e0fb99bc50a537360cdd8624c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-04T05:19:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8fbfc3cc1413dc92e5c2b9e2b23ffa3518a29c594f6e8fce4b3c36bfa2b045cf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T04:39:44.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bbfc6691dbba65cdd73ad6aa0dd74f082c63a39b46ba344c55aef9be8150c3d4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T04:40:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6ecf1b85f22f5c31284bc22e76c79f5c08d397f9aa36cb58a8fd70bff1316af3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-21T06:31:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7a90d77f2b9390a95faf4cf1d17bc7f1f0d3499170a5ccd1290106c925e06d5e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-21T06:31:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "559a06368a4c16a8e0067971d81eea362ed673066784599f2784490810182786": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-21T06:31:23.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "63afddf4660f132d32ed1110f540a340ff372cd2919650a8e6f3f7a9ea935380": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-05T00:41:57.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7d3d6b81e15e841c081824c18befb197342c83ec152f2c605b396e7bc13120d5": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-05T00:40:02.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "50f946ad65247bc984760545efd481e9a8f19e86d3134b8f95314acc372ca73e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-05T00:32:16.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "31ac7b54544cfa4ecc39c303eb1d47199f72e94f2f3d95751080d9496c1d4a17": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-27T19:20:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7eeafe106d84affe3a472c055f0a8c6bd75c97d0d8b324ba07729a7e9bbf88e2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-25T12:43:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fbdec80e8f8ea23586718dbf60167012d14abd40037a3dcbf72bf79618cd55a7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-25T12:44:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b22a1c93e5a9537bfa9c676071a2d7f1c8df6069fc44f7419fb73379d8cec81d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-06T13:14:40.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e2b8521c49341691e36800ebfdae0cf7f126498dc3b14efb7c0c8ab05387a974": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-08T00:54:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f0741ae6c49997964d3c6c14c6e07b196e4de6b5951b5787358e84cda6305298": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-08T00:55:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "135c41472464a5a3019264f8e9f23f214eac7c094c9e0953825a327182ae10cc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T21:21:08.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ea2cb924528513a3cdfe991dbb0c02b8c000701bbe8cfeb10fafc42f98efb517": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-27T16:08:34.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c4f56f73edc75462bd2d6ec53c7efb1349998ce2a898ec6b579acca5893b302a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-05T00:27:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "98a53773e717eabef9594b3dc9431e9637250cff8c4d57a1db6b528d68f8901a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-09T07:22:42.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b7d573bbfae5ca6d547f694b37573d2fc50424cf9432bffe6ef7dae202ca6ebc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-12-06T02:04:58.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7927e3f1e30afcd6f908038ced4a9c99ca58c92510920ec9f36a7b2b1d2ed69c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-10-14T09:35:30.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9a048b957da2b60cada6591e7d02365ee432f6db015c4e435bf9b6d04498be62": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-10-14T09:27:30.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "28749ee93895a11d778107db74fc69818e474f409f4922f5c64009eec9c3641f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-10-14T09:28:46.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a0c2ef997e7f561dc02da19b0e1134ecb9bfaac1d577d65ff04db3c7e27eadb4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-08-13T04:56:54.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c7b909e82c991cc8947acce0f3b4702959b4cdbd9781fc199b0dcf8015b87f35": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-16T00:49:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7e4d6c6e0e8d3ece9ca56d715024512aae401ae300260d54d1d56da207171d36": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-10-03T04:26:20.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bed8dd834db8a44e46647e5cc988947ecac16ff3ab48daed619f8279045585fa": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-05T16:48:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1853bf1373cae1e14fcff2ae82159cfe96bf5a8a3c644f49a24e0f193ffa8e34": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 51,
+   "scanned": "2026-11-14T01:29:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7dfd9937bff0d9048a378fb6ec7a5d99f53239f4945a74a19ccb2869813277f9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-31T01:05:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "16c119399d13ed86517e5fbafaf5f69d5c9b47cb9958cbd15dcd70ced1299094": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-06T01:27:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "610d0fe6720fdc87b03e3ac33796d27aaf862467bae8d8e902e97e239d0dcb29": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-06T01:25:20.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0ef6b3b3c30279f50b51ae17c308a96b8435eb431fa8868c9252eb0450b9c665": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-11-06T01:26:21.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d0e826576407d32a172b4c9ab5b94993aa5241f2a6693494c82082ff5077c496": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 55,
+   "scanned": "2026-11-16T00:41:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "80e5eaf77b8a0d01ebf90ed024610944e36f5d1268cdfb8f0f7c26b716595d8c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 52,
+   "scanned": "2026-11-27T01:17:51.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "14888779c899d592358e6d54a392c7ce863d3ec476416f8af7c72602bc7a26c7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-05T20:41:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bc87a4ecde176d400745aead7482fdf43472d0279168fa1e9dcb6ad6ea97e3cd": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-10T01:46:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "447b95c7f4947ad692fee9f4072509ecb055fc3cbe9862c7b5ca7a3ba555e16f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-24T07:41:04.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9e51f70cc4d42de16d31aacf0137e3096c5d38e00530555419ef347b472a4613": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-23T17:15:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a07d770f34b95f68a2329b279927d329beb067975406fc64eb69478f7703e810": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-01T15:27:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4a1ea0a9d41516f33a8d90aaa50a221d3a5be749b1864c8e1225207d663472a8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-07-13T12:03:39.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b39d08cf89627ad8172945f1ed8d638d9df724fa2ab5cb87cd0e6cd8e4cba1d9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-09-26T22:50:46.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c47a260901c45550b69380fa6dc9e9a0e3cbc8c0d6149be4a96fedf3283a1e96": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-08-07T19:02:34.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c01f7e1500d4f3cc6c0653e9092c15c3e0714a05f1e647271b549df507d92c73": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-07-21T10:28:20.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "da62f7659318e5183abf90fb7ebcffa259b7114082cfc41f7a085a4c99734bec": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-06T00:14:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fd92ab7998a32a3d6d8adab7e6c1d399d62ed6ef32320ddba8fd0d4a137d5d72": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 47,
+   "scanned": "2026-12-03T02:39:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8ee7086bb255a350539572e6b148db46ffd4dce9f5d5e518a67427446b51f2bb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 53,
+   "scanned": "2026-11-05T07:21:31.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7ad69b69c3d83d73edbaa3beb2e0a1cb8d66c022761fd7e61f6c3ed7c4d9fd30": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-01-26T17:06:30.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ce81c2d2cde6568a0a9515a2935e1551b045c60a58721a5790b734c856d1f151": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-12-04T03:43:29.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ea59bf5d7d82f74eaa18a4b2008e7e7cd3dba70377648740583dddab8db4c318": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 35,
+   "scanned": "2026-12-02T01:08:29.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ef6664bb0f371543aa7102ac50d90eca676890f4b48b2e6c6ed72ff77378cf5e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 54,
+   "scanned": "2026-12-01T03:36:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1144f668b56fbd12e4a5f995c50e50c3a6aed42efc96a124e2615f2a492fe299": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-01T03:37:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "853416bed60e6d075c4289338b54cdb372458ae69cb97f7158aa81484ddecb4d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-24T00:29:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a5cd113e6bf6db24b9100135974437621c3a052f51b535a0599095c2d64e0999": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-30T01:22:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "def2e024022debc9818b46cddee95847ceb5678912900029e8b65f38439972ea": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-03T01:53:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "197f61e10f5a28a2b9c0fca6dfc73ab0dfdff4748c2971c423ccd4e1ee87dfaf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-03T02:04:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c0774a475731dbf3c70f98d2547bf370700b33d06a2cceeb01f3e0b54746cbf5": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-07T07:43:45.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0a865f28191900313f8f4ad735b4d4db7d809cb47a4b7b90e34fa1b003a46666": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T03:23:43.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c923347683601e96671ae06031bfb39afede207921350e3f21030c493f4f9e3d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-03T01:27:32.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3d26da25ff910cc2c41b4d2f7d5a8d6c17f6a3e4e2a9a29d2e4afee5e38b75fe": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-05T07:25:45.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ab031cfb3f3e1f34fefa0e2891f38b2c964b454dc8ad79d8b0a47f1725ab4108": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-30T19:59:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7db184b82fd26489660af3b7668c2610438abbb7104d434b72b25aaa0cf3fe05": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-02T00:22:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "23783276a75c5591429ce0afcabc63dd48e73099f7c812dc95ad625c3bafdc9b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-02T00:21:16.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "96cfa2330cd087bae577de06dc962aea0f2b326af9d59e51d6b33ab397e02c25": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T03:46:31.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1b367e35f5343177af7581ba12ac656e164df769494092f715edb07f803f52c9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T03:45:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d35b340d32440a9e083d8882c6e74af78f71c3385a54f92138bc0b018608814b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-04T03:46:24.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "68a2ae45bff297583a2e12d0beb41bf1212c98ff57105d6b4d1a31954d142b23": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-10-23T17:16:07.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0d9e54387efa82fa74ceaa588314596ac7ba77681e30b905dd89feb5f8943aad": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-10-23T17:15:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fdedea70286fff585ec671600ec3e863b8297b27281df44a1ff4b07c8798e1f8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-23T17:15:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "88f52a2d7e0328784a070b052e3cc403bdcb12bbdc92411ff38d62d16c316866": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T10:26:44.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0005e97b1fd34ead4f2b9e5b39929b6ccc8928b3aee7c4a35443d40da43e84a2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-02T17:45:52.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a2a5a42344b4da7b240911b12cdcba466c195f9f9579e9aba8017ee7772ef46e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 52,
+   "scanned": "2026-10-13T04:57:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bb68060610cb79be20cc86ae7578b0d5e0e2af23c67c7a7f4b7ef68b1a6e356b": {
+   "malicious": 4,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-23T16:51:29.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "eef1dd50d4bc2a24809e68721a4db45093d1e63d04945d4b7675d49f86670f6f": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-11-18T03:08:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9ce5af35ce2d53c61898e64ce835c97d0131703b0975eb12934dfebd5c40a4a7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-10-17T22:03:37.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c5111d552c8440746a846d634d36c1249e250c0b4e06912aeb6248c7001d35f2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-03-18T00:12:54.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fd1dc25d490e3861ea6279a7dd2c28aa03ac7c506775be3c4817a6fe08b8201c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-03-28T12:23:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e4e6a9ce61afa4058b054f38ee49884c41176f5e783d5bd4a53ef2c270d7b82b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-06T00:51:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fd16a3dce678c77dcdd51b16d32c1987da4565dd9c7efcfb73ac150a0d5a6d49": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-03T10:26:43.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "cfc84541d051169d9a3b4c07ec28bb58e1d88fdd9625b08c68f017e4482885f3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-05T00:35:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e833c4ee9a68c198707f5e13fe3f987c62dfb89070e382591f7024a50841f980": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-03T12:53:07.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "05aca7323d7834f4bd6dd77042b3c02a4be38ca81e29fc87028c3c5b716b8fce": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-10-13T02:02:46.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "665a212671f41c5b0d70d2287e3dbcbd8136e2a0cc872bd848d509a5dc367aae": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-14T00:22:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6ae227085dbf18470be70eaf5011b11ac071779226d4628f7adab91c3ba4a397": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-30T07:28:06.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c383f31b015d06d0a7331a65990b9c998792900499ad35ba11c2db2d6aeb3f58": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-11-30T07:27:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "35d2e4963f99334a367be5bcbed38916009a49c6afb5af505150dc0b51430c29": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-01T10:42:03.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "19d160e2db310eeadb4143b3182565031dd72ccd59957718a82f12488bd77881": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-11-21T01:22:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6dfaa648df3db92a3c97b7e7820f39e5ff325f4f5a44c51aafe233f9b0673890": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-30T06:58:41.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a36dcff33812471fbb7068d459f86482ab79d781269eeb2480a09332fe8eeb6e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-21T03:11:30.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "96d01eaf17487b0417a3c84e96620c5b90d45dde495b631354c3103bae1f3002": {
+   "malicious": 5,
+   "suspicious": 0,
+   "engines": 69,
+   "scanned": "2026-12-01T03:53:52.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f316e32b86dc3f8d3102366d661e318627d9ec6d10d0e915552a1f55487d5591": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-15T00:42:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "be5ede618f7e70e39af3cf8853e9c4afccf9dec10c1237fc557d84870ce6f43b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-15T00:41:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "76c9f4e3b42f0c8b63b29b1efce269218d92392ce078d3af52202a06c253d234": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-15T00:42:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9ecab74c862eb4218e4fe084646d388305cfd7e8ef4c9f0584d548c800a62942": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 33,
+   "scanned": "2026-12-02T19:03:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "2a6c53815c2c548eee4a9e63050a50f02e0304c425f37c1f5ec3e843bd94dd54": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-26T22:02:36.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c489221d3aad660de46e66155565fb6b0ab76a10c49337611c2555079c53026d": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-03T16:21:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "96a4c3da988e6e8f15f688cdbc2dcd28dab32cd9a3b4c1a71b8336e852515ec1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-03T03:53:06.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "97388478c6190d3db7a24f4efd5bb6a2ece779fdb3b8a537faff6306642e2bea": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 70,
+   "scanned": "2026-11-05T00:29:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4d8c27a3ad0e69d8f6e11b43d3cbda3d0946e93f93cf233e590334ea8d0ccd5f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-05T18:44:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bd9d54d8a1ac673526ede7119425fa83dc02951b9e9e3a6e8e9164b246208ec0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-29T13:16:02.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "abd6c41ef9684e46d1f7d395361e1e71cc919487a759c0ccfe89a93b643d1780": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-06T03:34:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1ba66659300246251e25c9587c123a99d2a53db259a1907658011200dd59d919": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-06T03:34:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "dd4409e195fb2566c9efe5c7cabee72b8541fdd18dc4a5af21143ea7804b05e9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-29T07:43:16.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "57276e146e01b1f31b670668c53170b3e116bd5d58fca6a0cb3cc25aa298e658": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-29T00:06:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "46ec6810cf5da1300afb0c15ccc0387668691e49353a9d5fc4848f879d8fa704": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-15T19:24:32.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "44be49c505b77753fe59baeb8181258e56c25b9c49a60921793f49ee1fb7ed46": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-11-22T01:58:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "89e59c460b05997d7739b8a8807c685cb6278f3b2a16bc27f1a3364fa47929f9": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T05:17:47.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "835766a7cbe85c2b0ab9cd4b19e7b3ba3b049d1ac7a9e610398daac3c4a8858c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T03:35:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "99f2b68a1e07f12dc35575ffdd4bff82d5c8cb120e7ccf9a424a826e61419a73": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8f67bae70363b9916b57b57b109f53dceafa9cbc5084b068c0d5986286ea3a94": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-05T22:23:34.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "04329744b4aeb35dca35651e6dadec5972bfa023af4b48dfb026c018e7cb589d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-10-29T22:42:23.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8af596c4212cb49b8b2e74986f43c1a3b86471734c2ab485999dc46fcc7a74ef": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-10-29T22:42:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "21e31bda2cb09808c0ed18c63b89faa6c2328c082fd8880c4acbdf3c6390931a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-10-06T18:00:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d67a00df95eee121a3a6c9ad49a94664ba122db5d1c96a6c5093e36df697376f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-08-11T14:49:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d29e9a35616e452eeae1a299b484afabafd164e2aa7d192eba3ee79f5c210a16": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-06T00:33:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7ace9781fdf7b20f356a3e5a923a5dfc26adf1378d05c3b16abb7ee5aacd830e": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-02T01:54:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "2ea064a8e98c21c70ad8745aaf9a2096411fa03acfbc656af813f71ce2af70d4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-02T01:53:52.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "adf90d506a255d6909906c512eacb7ab83a68b425a44373c289fe95cb489f5df": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-09-19T22:40:49.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e905338b8c7f78016eb5c94bbb1405f6ff02fbef684b0f52e5c51418468dd397": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-21T08:22:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f43dc2429693f04fe5dc763351a76c2f7e70632e5920b0a7547a60f29a1a4672": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-21T08:21:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b578b4cbb6be481afa2b3cd8d4b4739d0ebfed37f9c7a5e3e13aabb5743149c5": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-07T00:41:46.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1250fb9d7ff2909130b3cf8aa30ab0bfea40dc5a945f0ecef5ab327fe2158a3c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-07T00:39:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3e5d575574c6fb9cf7825bd74687ee3d3cc695efbb676ee25322bc6f87564a11": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-31T18:15:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7bb61539acf3931fb43cde958602eaca92dbca0ffd43277328d3fe30203fd76b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-28T10:22:55.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3929175ac6cf46f7f1534315e88e8ef228093cf7f3be813b7b506b70aa2e74cb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-28T10:24:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "27e72ac6483594d87f9533d6399a3b05aa01b859459bf794a8ba3639651fe4f7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-11T12:23:39.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f83749a46d0c69a1f9020bef5ef01bfdc86b4d87ffb864c6232f6c7e0df520b3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-03T04:42:29.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "41935ecf0aaec0d96ec86aab8ce8f0266b76781d1c550c96fae92f0b522ce9b4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-06T02:05:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d6dbed5798a9f4cc3363d8f1d13f18c371c2e0fd4813c1854ef58725162380df": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-12-06T02:04:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9041d9e3f8bdf5dbb062f72ded92311cdac7a05e6eee337a5d33896145f656f1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-11-24T09:25:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fdb3512068ffb8121b15d3abdac44702985fbbf900a5b632e8d34f890ecef81f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-02T23:45:48.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "63768d8fc1210eb2c51b47cd0007d60de67aed04047e9777f0c2debb0fe71a59": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-05T02:00:00.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "97e81434383f493dc77e56ca99aa94560beef7b8967d8b6f3f1e26ac6b8b1cc1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 55,
+   "scanned": "2026-12-02T01:48:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "be45510874c596d5f14908d176e088c196d9676181e511ef5ed91d6a9b0d1c60": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-10-17T00:24:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bed6dcaff1a81eda9f12696f9ffbc9b53909cd7a161b21a66d26876c6f037aa7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-10-17T00:23:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ef5262ff61d5f9bd0e99feae0a349f523dbe89d63bccd3a03665a7e26c7e33b2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-10-17T00:23:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7c3315cb545c0b2482e42556405a4a540c41c4c6f007b21a034eab33c7ebf64f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-12-06T03:43:55.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "07ce1ea89c47682778e727f366b4ed4f20c15d0120040ae404214e0e8a1c2be4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-04T03:36:47.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "71ac37c6187a59a916672bfbe3f397b0a6ba964890a7956089c27d5cf37fced7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-26T00:19:52.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ceb11a5b9d02d43d9038a2bf770ff5cf0178e18d24fc7a3213230ea0f1fc5973": {
+   "malicious": 4,
+   "suspicious": 0,
+   "engines": 50,
+   "scanned": "2026-12-06T04:51:50.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "efc6f30edb7b38e40ead47a64e2d9a96d096a1bbabc991ade43d040fc04863a5": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-05T02:50:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fa1a6f9a46a3d9ea213a9898b86f11fcc35c855ddf6e42322e81ded15550b421": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-03T02:53:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e5468433e2c8fce57e68202b606f68148c7c84eb76b3c51254139b5e84245400": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 53,
+   "scanned": "2026-12-06T19:38:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3c25e5447a95378feccc167de1b1c312f3d3bf8ec123fa7c8e28dbf83ede1d34": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-06T19:17:43.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5b32bd0d36fb4c4e70e08ad226f4e0b15a3f07570e203d80dd00b2d539deee5a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-25T10:12:03.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9c22da1af10d75b96e3787740c27a14d0ef9049e415142f4460624d7b58fdaf3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-25T10:12:31.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "479090774f16648ac12a778f65c95a854ef403f74e57a6c414190453312854ea": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-01T02:35:41.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f9f6b8d22dc564171cdeb7efc85488e926803c3545cf019e671bca3e4fd20d7d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-01T02:35:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4ba618b5b114c57a1aa6ddabffc5b5ff04f8dfa077e684b2adaa8075aa85e03a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-01T02:35:28.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4a1b82b2f8b21c828e760b67775a08b12e4aa5ae667eb0e6c45e7f159dc6018b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T06:51:32.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d67bc483faa855656c026e7d532ca8977bbb39a61fb03cc52fce8960175b69bf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-18T02:36:37.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "69a8cd5835dd0182fcad1ded3133ae63e64440f12c3383c57a9a9b4704885644": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-09T07:13:09.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7a3862ab73e5f5d9536d58c5eb9c15cad89a492d9266d6ae399089140d1b5b08": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-02T16:20:00.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "15f9b5160b778bd9cd67c1ef94e95fd6831e276459b185155144f38f6d0cc7ed": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-03T21:59:55.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "365c7515e59f705ccb5942ab77270f0f9b98dbd3716e492d95266c226355868d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-09-04T09:06:43.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "74fba7ab802de87080153d30aeb4051b0314c441526b5084e1f6ebb2615766f9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-07T00:59:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e4facc10c710c904a499670c4e56246a0669bdf7a1ec38ad41a55ef206927467": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-05T00:09:30.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8c4e6e4152d8b111e695e1c11b64330403c90af78a0712eb20aa659e26c98b27": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 52,
+   "scanned": "2026-12-05T00:09:01.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0a518d6c0fab17ed9e5469ff92303903e15cc5ac5c7333c6c79816472a897293": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-05T00:09:16.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "64c94ac4194bc3bd723b7af3b878070545a74066be16ea4fdc56f2f3432249d2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-12-06T11:02:21.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "785ebeb0471e9047d6619a1a320f438540a66e2fd72d241979beb6bbdf723c66": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-26T03:42:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "64cb4fa12a8d071d81544eb48a9b52e2e982fc4d3ed0d351f8b5891a755e6ab1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-12T01:18:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "20893f5f51d673a7aef48b4fadf2e03c4ac164044af2fbd7837b1f2d99a5d277": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-12T01:17:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fffd2f047c7fc6d7b9eadde0a853af55dfd7389a581ff3aee232daad7a7144b9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-22T19:17:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "044b357ece22d1e026869cee48a801f026a5dc9ec2fd1be3e42f4389a0b0fc09": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-28T05:24:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8a6b1482ef0bc3a4471a5a66d418789f39c5abcb863e5e5179f1d483d50a8e8f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-29T09:40:00.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "df82e761edd28573bef537e5e69e0dca23f8eea42b803d234df41cde61dd73c9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-04T00:05:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8069ab985a9aa8b4175ff6201b37d158ce384dc59b69beb3e92c6410b5e326c3": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 37,
+   "scanned": "2026-12-03T15:32:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f7764a1647b1b29f35c9663bb632b442215001b9c2cf0d0451ef9af4c2e799ea": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-06T02:22:08.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1ec3395689822e1f6c089c14fb3bac25879e18c785d6ee05843cadc5a3085a09": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 44,
+   "scanned": "2026-12-06T01:47:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0f6cf1c190bfdfdd8ea7076172522ef277de9d6897dcdd092c452c0cfb71a7c2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-03T13:09:53.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "2b1937b350e37c6de15bc6a7a7562b1609891522948da98bc746ede44f3aa06d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-03T03:45:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "874e56f594fca85ca9b5d9db3f03286b2722ef2215ecd775e091259059d5af26": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-03T03:45:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d8b6a6c64f4177fc1f493501f3f61ee912d7877c4a872beb8e949445d1bba799": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-05T01:47:42.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9a3e7197c930fb87da4cca2e4e10fe8025dd912a66038dce4495532124835e93": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-04T16:29:36.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "804ba7f5d85e543d9cb357d55abb5414b73a73c8f71c28e25464bb22d63369ac": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-12-06T14:29:24.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0ead4de1396d301e1b3fb38b841b60467ad0996c9649756140bc02e12abeff12": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-06T14:28:54.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "08fdff781d79ec1d9ed0351b7010024e850b3fbd37257eff70f3876a7be2863c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-06T16:49:01.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0b78a7c301fe40339d022cc93affde14675c1284bdbc7c1c90329b5238df3753": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-15T16:50:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5aa6133e964cc2db133d24645d1291339753603bae8b18097aec08de0b00907b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-11-02T00:28:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "63bc04cf7c4aa22d2b0268d3ccc3125ada4269de2d3a7bc6c44c2f274b9d97f2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-06T12:47:51.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "49253034f0a435e300c758b1ea691dcedc5d7cf85de07c1093127639e7b7990d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-04T20:19:58.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "3f6f8163dc19a3cbc7c7465bf32f3e74fc04728e3c7d9a0614d7bfc048fdf404": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-12-03T02:48:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d1ed20612c3c1aee725e29a0bf19011498f7ddc6f0f454f0d2b71dea937b2b36": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-05T16:54:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0396da7b995b0f6d64ad1c6a7541d141e139048d09c136196a18ca186e196ff2": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 48,
+   "scanned": "2026-11-30T03:01:32.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "461d6149c5b760042d8abf8f9de3f8383ca69269ded8cb0492d922cb932c712c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-03T16:54:33.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "29b97f942e6246b09608e09e0ebbaa5c2d42dd630d3ccda07f3bc13f0ee44295": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "aa154e3cd6912eda02f492dbd4560f9e67c984909b3e3042b0ab5f17a628632f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-28T12:39:59.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ec811eab18fad2540da563a081a42dfa2cca3813f516fb9754b8dabe05409d65": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4fe3d0e2da7e1fa0a9dfaa231b2b35b62ce08e9ebf31c5cea75584c41dd253c6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-09T02:48:37.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "543cf5ca9c21b9b3f9463c3d8f712e6eecd4a768fecbed5eecdcca57cfb03366": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-10-25T16:31:50.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c63a864d5103d4f06c44d10057aac87c95eed1583e132ed50a1ed548daaad208": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-09T02:34:34.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "64eb1ec13e58cb51fb26e02ba3049d62f3494ebc7d9127cbc8e14336a1354b13": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-10-26T17:06:45.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bd1ee351d01b7a46742067c327e3ae9b232d55726ea06c9e2414fa010a324a3c": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 53,
+   "scanned": "2026-12-04T03:57:05.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "010020309969752c50da8affb323d0e5e55fd1ba85bc738074423de092d7e331": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-23T01:11:28.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "553b9ab78a65d56f00b702438fc7f1c925d5e9c0dbe9baf86dbc91c4ee482b48": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-10-24T23:35:36.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "09b96848c33f7475b8055562d5f77454bdff7ad87ee5b130aaf8fdf7f8ae632c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 56,
+   "scanned": "2026-10-24T23:35:43.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7df9db8a0e18726e4a9d6533b5685eae37e4e29bda9e7fc0ee05b62081afab13": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 69,
+   "scanned": "2026-11-27T06:38:32.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fd114facddd1725a3bb923050895ddef43482e8613a978a47d78c749ea72b364": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-27T17:17:44.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "671204f87cc4dd5a9d35e984bb11950610db65f362108fb6e78b2b3fe692f00d": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 43,
+   "scanned": "2026-12-06T01:33:24.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "48a89df2707058582f51930761b12bc86657554470ed8627936e5f20e8db33cf": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-11-10T00:12:23.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f3372b26a3c7f9257d4258c38e56f0aa0cd6e883efd41003da5a91cb0580cfdc": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-06T19:03:57.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "462983d2232029eccc37562c73f4a65ca63cbaf6338b8d5b8a3f8d60074129d1": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a0952f2d0fd9d0ccebbd675b30f943f7597528de6cd2b8a733c8594c2b92cb51": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1ec5d8a0554f4eb766473ecf827005bef76b3e90606af52ccf20e0fffb0a39f9": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-29T20:27:05.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "61332ea26888c051f86f35d64f282ec27436d7ab0ba26e1a41b49c5a3a8cb363": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-03T03:18:37.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "90a6f249902541c78e7cb4b54b86431ba035eff93de2ce21de08e26a716907e6": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-03T03:18:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8b99bc9a5f7cc2975fac3caf40b99e9ace8b706a954f9251e3ecf85e000b5f98": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 56,
+   "scanned": "2026-11-17T16:32:56.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7efa119c98ccdf9b88a240bbf3129406cd3509302df95aee4204c49e02971e0d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-11-18T01:35:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "21184e5deb86db8c25ac3bd47b1992d9ae9c10223b98de00f4033f61296d71b1": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0ecc54a222d08e22d8ce08efa8f76d25642a4a282bf850e00090a60d19770eda": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-22T02:13:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "2406f10bb7b10aa85e7f8fc131dcf85e2f423523def8ae18cfd2c42529c7126f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 57,
+   "scanned": "2026-11-22T02:15:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b9fdd815d3e2e8f4516d91c79241bba3f4bc4bbb7ad0ea1dee534f2cf6e6dc5d": {
+   "malicious": 4,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-30T02:24:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "42f8c5b8fc687f0438ae514fd29b03bf4e16170cb5119ac3381cc7a56d335932": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8af3533d192fe2cd43ae9118d36c7bfcf42d9233f69d2ac03d7ef04aeadd91d4": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c409afc085fcbd5346e794ca30e13c4421e5f4a367481f2c02001355e5cb0707": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 48,
+   "scanned": "2026-11-21T03:02:29.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6e4c3f12baa3cfe817bc13cb7cec39649925859b4d68f5b2fc17038f93786cef": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-10-17T18:45:50.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fe2e738a337ca3b0cbc05b6ad92fec4b72731c27edcd92e82b4d190446c4c495": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T02:33:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "44dbfc01b6b8d14a99795dc5e6f7212bb5f4b60ee31a8f8ccbf92542c24adc78": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-04T03:10:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4ae5d004f2779252dc87a18789cffdec5a0e14b520b7d63fa7411b1e319ca26c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-20T04:38:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d3ceb68c48bbbd586643fdf3c65d71303eeb91e99fca0c7e05e707d34497adb7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-22T18:29:39.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "28d9981bb40d26aa80715758128e596134300cab66c10a19ceece0a352c2bdc0": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ef6c150ab4f112a2f763e0fdfe0bf2eafa325e37420aa41e122603070b5357ed": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-02T20:20:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "13abdfab7f0185449d1afdfb4d30ebf7ae71b5147a54442ac99503aec54b2fdc": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-12-06T03:59:05.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "92a0bbebfe2e18d0eaf743a59d46b0571a740392f88ad17cca1dae1b4cc72638": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-05T00:07:48.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c2c9a4a2f3c6fa3fd19886079d1843b2c14444c8cea7f1f84b086f00c3e6e91d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-04T00:12:51.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "bcc6e47c04c794c2087a5db9d39e74938c67787cf9c4c0c9174a76f6a2e9e2dd": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "94c4ce47c551255960c1c8604f93625e24895d4ee649e0a27bba37582a49745d": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "4d749122ceb7ba27a95798c99961cd06a64b3468f6a695bcf06da7efa6fd4e68": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-10-24T03:37:01.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6e96eec79c40d81d77a49dce2551a136ee1e26e2a8180bf7ab0a85a3f2b74c81": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-05T18:24:42.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d5f17b41e67aa71079082e0bbb6d7efa9db53a59b68728411e434a3059f5fa77": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 59,
+   "scanned": "2026-12-06T01:27:47.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "97b10e55e2224d0e978b481529e3cde27b45bb936d1494c6f542bd3202db9335": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "71462a8f27ba25deacc1b64b9074b6b780950685974f92247073296665fb7169": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0197e1f6ee03d4321e72e7d42b04928447d303a332fc5316aea5e74e6b128da1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-29T05:31:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "17dc923ad9ed0a4e1378b40b85265387b685a92846da707d2c663b00dc2dc20f": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-17T18:23:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "072d27e597e8a8dbce38b6fde21e872de21a2a62e0431e9893dc055ff99bd73d": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T02:33:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9bf7689a6f3c4c8af3fcdd14ca57410503f0b395ecf7a0c0dca1ac5c8358609a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-10-22T15:25:37.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "6591054b96cdf2338d3a3119930ac4f3b4002a55d47d88f596345170d43de3ed": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 51,
+   "scanned": "2026-12-04T19:47:23.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a09706f5f832aae91ff27ce984284189507639646888db3ae7c4329a70c805d8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-24T15:49:04.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e1f08340204db1be94ae74a1025bd8b0e6984ef63285312f5f248d68192fa978": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-05T04:55:02.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "197e5e2b9f75525f39e5db32a6d6294097b7b280e65cea804e899462129c4710": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-20T13:47:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "98842755d58e1e313fbc012b51dc8752fa9f45aac27ec13a2e39266f6e406112": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-12-03T22:16:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "39d17750c86315978c04f7757176e61038b57d1bdb8a41ba9b35f20304a7dd2c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 68,
+   "scanned": "2026-11-03T00:27:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e8d83309a8998bb5c818d3f5e57db4dd4b4a10057c486e6832bb0cbae07fdec0": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-07T09:45:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "89d777a3a7410e254e162686f27a02c41a1fdbfb8c050a47b0e3b89c21a10b9c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-17T12:16:02.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "9e148d63278056ada2dad7d21d9224527dc1f88d6fcc8a5f455d6c58e4a6140f": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e83b9ffa25288b82d33253d8a97b37198f3bb5f8b0c48385108cb1cfc5197fb8": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d1af56a19c6b62794580b68aca86b7f68b9c298ef0b8e5593c6eeb922b63150d": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 58,
+   "scanned": "2026-11-27T02:35:12.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "effe49cb0185b4984f1aa7a0cf4f4390aaf377a3e43fb6c1fd2aa6be93eb4b5a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-23T05:50:22.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ee0e2ce8fb03d4c7071c1c98b2860183a839209116a07a25ec7f55ca976b6fc7": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-23T05:50:05.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "e0e4ff5899b13f94050fd6bb6d60b3dfe84e1bfe186bc7e831a4d57bd929ccb4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-23T05:50:10.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "eeaf4f01eb1458987119ecfc4bda0555865357a10bc59c4f2a3378a45eb56587": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-17T02:28:24.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ed6bcc967fc09c7403668f38f07d609681d2b993a75643f9ed648aa9a912a2f1": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-10-27T21:11:00.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5d571a9896be77defb96bc5a1e8552cf70eee83c91e907c6d852aaefcfa274cd": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T02:44:31.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "605ad3047c011bdd25d234b8b033959afff57162bc30f32d0ae8c4f86a271729": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-11-30T12:04:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "84a643aecbe914cd7f9158693b2ac59c641a67ac7496c3e0e53b6e58a6abad67": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-11-08T00:18:17.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "556e7725d11146f1f79613814fbf961e1299000bd56df7c8831a324213003a74": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 70,
+   "scanned": "2026-11-26T09:44:52.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b6c099afecf7d1c92e57d2e627327b8b2c22a68f02359133756853a401c52084": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-04T05:15:03.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "50539ba7b91acac45132c5d3dfa5767ab4f28d22c0d30a0d88ba33819e2d53c4": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-01T01:35:34.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5fabb51ca56c4b6683bd886a4efe73caf888e5e3dbde3589af98d95f55e8eecb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-11-30T23:29:15.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "5cdcd7dcdebf8085f6ba151358eafb92a55fcc6bc37d439a3f98807b11c15968": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "b261a19d999e5a8319c2dd3bec53a4ac7b7cb12b27838ee40c35806cf48797d0": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a2726ff537e8d51ab22fb2ab79c7dabdbf32e372681ea1192b75bcce484eb96c": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-12-06T15:45:54.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a46f4ea199798729db48dcaecad25d410ce984c7dc12765112955afebe02aded": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 65,
+   "scanned": "2026-11-26T19:04:26.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0814d79174bc1c065abcab41e9fab8360fe5cb33bdeecc2c4283b29c0419f259": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0e1eb0233d31dde2eaf7b4cf60c5a34c5ddc5cc8f5d0e158afc65bb796142bd9": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "90f12dd2013725c660ee8b7093935676c21c64d4d89c4f314b23e65b277b84bb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T18:45:19.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7fd1cc6a4b67941ff096214e99863256d05cf386f0194fa24e95215634e92521": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "66750d491f6f4795c813e5899c9d43007f6df80ad4555d67014e93b7528494cb": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-02T22:43:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "8287c009bbccf6bb81dfd31a6f763819e87acaf2d47fa2e10676c12f9e718d6d": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-01T00:33:54.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d988afb4fbe912536d9578c13daff396baaf0859ad5c946a9f4f5b6335989cbe": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-01T01:30:16.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "73a186e264443b2abc3ad71eef43cc12e615dac4f8cf9982c1f7f5db99fb67ea": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-04T07:40:20.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "aeb4c1face63f385bbb4f28fa4501221d8a6b4d27d9f4729fd6ad4186fa121f8": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-04T07:40:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "7a34370916e9b211a0058febff3d95da404cd578affb629e34cc0b7fcf3f58b7": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-03T20:41:02.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "f048c99623e7ca56c8246e0d64f1bc30cd87afaee3f8b80ecff4d6cc5b2e1b3b": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 61,
+   "scanned": "2026-12-03T00:49:38.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "c2611c97e35047160fca527ade1ad32f4ec81eec47677f726755bedd6ac4b0ce": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-06T01:34:03.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "13385c8dee8421abfd213dd6577250c9a2763902a4a09fff383992ff0e277b24": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-06T14:29:33.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "92e8bdb3ddd64dd8db66f1f79809ec6730e989d6e048e9704b45a86596acc566": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-26T19:31:04.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "63ffd23669885aaae27fa026dda73b09f50b50d36a47f0a94f64f449addcef15": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-03T00:49:24.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "29ae04dbbc2b36596746786f38d1e79763b44e4928a683e567ef7600ad6dfd9a": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-12-03T00:49:14.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "2f80c6486275cfa49b1459b40026456f7fb245877a7d9c459c24888482e47c04": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 60,
+   "scanned": "2026-12-06T23:13:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "0756a1e79eb7d2b40bac464f9ec24602c983bd3b68c09571d01589eae22c7072": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-09-05T14:03:27.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "28ca159f8d6275982ed0839d3bd3122aead6dedc1d928c221e06d9e349a45a8b": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 64,
+   "scanned": "2026-10-22T05:00:35.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ebb78cd4a5b0eee2e45f6fae0a03b81275cd697915900393f12bc84795bb1a36": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 63,
+   "scanned": "2026-10-08T01:06:20.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "a5104806514a985e90c85650ab256b408fa4e587d886955bef20ca039e320d35": {
+   "malicious": 1,
+   "suspicious": 0,
+   "engines": 40,
+   "scanned": "2026-11-22T09:13:08.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "54a474a54792c0dcd0402c5b74d1a180d896c4730b214a9bd2b549bb62dbac88": {
+   "pending": true,
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "1a858b50c441d6b45df63a9147d6704afafcc18a05bbf14ec77ab1f76facc479": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-15T00:05:13.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "ccfdd1db8d1c7a0b62936b86d09957c029a802db18e7cd81418eae0f18274d04": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 62,
+   "scanned": "2026-11-15T00:03:16.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "539b419600ed9c268bbe8a2d79d442ce66bb608c0917c18857f4b51f2017d422": {
+   "malicious": 0,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-11-15T00:04:11.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "fe73a2b0ef1f9d2e3893409cffe9b6ccc1dd4e38bc1df4bbbff51bbccf76dd68": {
+   "malicious": 2,
+   "suspicious": 0,
+   "engines": 67,
+   "scanned": "2026-11-28T03:41:18.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
+  },
+  "d819010f09573b2fa64ff6db782d285c28d538bb8e0e155d625be569c69974cc": {
+   "malicious": 11,
+   "suspicious": 0,
+   "engines": 66,
+   "scanned": "2026-12-01T22:14:21.000Z",
+   "checked": "2026-12-07T00:05:52.401Z"
   }
  },
  "assets": {
@@ -1123,6 +3537,658 @@
   "https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk": {
    "sha256": "7bd5d208dfe93cc8e2ea6c04608948ce1a045980f160a58ca2d0993aa20ad213",
    "size": 183956821
+  },
+  "https://github.com/hedge-dev/UnleashedRecomp/releases/download/v1.0.3/UnleashedRecomp-Flatpak.zip": {
+   "sha256": "25aa11906b3f94e263ca629e37ea9d5fc445eb7d5f507550f3a1f0b90fe8126f",
+   "size": 36827696
+  },
+  "https://github.com/BodbDearg/PsyDoom/releases/download/releases/1.1.1/PsyDoom_1.1.1_Windows_x86_64.zip": {
+   "sha256": "06145417179b16e0b10634a4ebafacd0fa2e93ec29f034090a6b0b51999bb35a",
+   "size": 1540884
+  },
+  "https://github.com/BodbDearg/PsyDoom/releases/download/releases/1.1.1/PsyDoom_1.1.1_Linux_x86_64.AppImage": {
+   "sha256": "46dc4812302d7f443451e69abd4a266daa95962b3c6800a575e97189e99db18a",
+   "size": 5498024
+  },
+  "https://github.com/BodbDearg/PsyDoom/releases/download/releases/1.1.1/PsyDoom_1.1.1_MacOS_x86_64_Arm64.zip": {
+   "sha256": "ee2b4a878b8fb24923c1814d0e9b536d44a4ceb7fa44d0f9a199a670bfde03d3",
+   "size": 8962145
+  },
+  "https://github.com/OpenDriver2/REDRIVER2/releases/download/7.4-rc2/REDRIVER2_Win32_Release.zip": {
+   "sha256": "92c20bf6194af715a84c058783fa3095ed09d3aeeb4c41485b11c984d14d276c",
+   "size": 9772801
+  },
+  "https://github.com/OpenDriver2/REDRIVER2/releases/download/7.4-rc2/io.github.opendriver2.Redriver2.flatpak": {
+   "sha256": "250d566ccfcfa69cc05731ffc0b6b88f8a21de35dcf38f97697957f3c4073ee1",
+   "size": 6518848
+  },
+  "https://github.com/Rainchus/ChameleonTwist1-JP-Recomp/releases/download/v0.1/ChameleonTwistJPRecompiled.zip": {
+   "sha256": "8e705d3826ab413afac92ea753d7f11dbc93be9ea507a3ef86bb6003019b5c56",
+   "size": 23929489
+  },
+  "https://github.com/regular-dev/biplanes-revival/releases/download/v1.2.1/biplanes-revival-v1.2.1.tar.gz": {
+   "sha256": "9e2466c1dc63d2d41fed6d7cda1c049b3fc887f1f6d5e7e987c90363c9d2284a",
+   "size": 330065
+  },
+  "https://github.com/AM2R-Community-Developers/AM2RLauncher/releases/download/2.3.0/AM2RLauncher_2.3.0_win.zip": {
+   "sha256": "2925ce3a0f225492e296e2842761ada61acb2202d7749415e5dd74057610ab5b",
+   "size": 19084
+  },
+  "https://github.com/JHDev2006/Super-Mario-World-Remastered-Public/releases/download/v1.0.1/Windows.zip": {
+   "sha256": "b8bf11da6a7ec67081eafa879e24c1e173b6290326a4f0a9183802ca9ceccf36",
+   "size": 80155956
+  },
+  "https://github.com/JHDev2006/Super-Mario-World-Remastered-Public/releases/download/v1.0.1/Linux.zip": {
+   "sha256": "7102e7dd25ee133b5464efcd473cea027f003d91a59ae9fc928ac09c8ecda98e",
+   "size": 74742320
+  },
+  "https://github.com/qurious-pixel/SMAS_Launcher/releases/download/launcher/SMAS_LAUNCHER_Windows.zip": {
+   "sha256": "6c18c821d3ce59949529933e30567f7e3c122724343b047cf94d156e0f75f92e",
+   "size": 51532477
+  },
+  "https://github.com/qurious-pixel/SMAS_Launcher/releases/download/launcher/SMAS_LAUNCHER_Linux.zip": {
+   "sha256": "b08111407cff5e29bdc92bb9446f9273b1a0eb1fb2e88b8c90f3cefe2cbd04ba",
+   "size": 54942275
+  },
+  "https://github.com/qurious-pixel/SMAS_Launcher/releases/download/launcher/SMAS_LAUNCHER_macOS.zip": {
+   "sha256": "c796420dced8cef58ffa8713029c760981fa6d7220b41671d00ea5b53f186edf",
+   "size": 44928728
+  },
+  "https://github.com/Erick194/DoomIIRPG-RE/releases/download/v.0.1/DoomIIRPG.v0.1.zip": {
+   "sha256": "704589bcb435af041cc17c3f598e0415bc3b5d5a04d622b05bb98e0e505dba3f",
+   "size": 1124693
+  },
+  "https://github.com/Erick194/DoomRPG-RE/releases/download/v.0.2.2/DoomRPG_Port.-.v.0.2.2.zip": {
+   "sha256": "d870fe1463ac67f595eb824dafc75db34c09b5a6fdf0b1276a7fc0c9a0170c70",
+   "size": 5709480
+  },
+  "https://github.com/snesrev/smw/releases/download/v0.1/smw_0.1.zip": {
+   "sha256": "f2086306d1e93617569ffca4fe010d43578ab41625dab456c3d63b2492b30db3",
+   "size": 1742607
+  },
+  "https://github.com/jorio/Nanosaur2/releases/download/v2.1.0/Nanosaur2-2.1.0-windows-x64.zip": {
+   "sha256": "3446e939557178fea458f76465cbc71311449aada19b08ebe58924b9f5447e85",
+   "size": 118060759
+  },
+  "https://github.com/jorio/Nanosaur2/releases/download/v2.1.0/Nanosaur2-2.1.0-linux-aarch64.AppImage": {
+   "sha256": "d2205ef63f5b8243fc2f931e21f7258b88d7844a7d806f4bab5906538105feed",
+   "size": 110716096
+  },
+  "https://github.com/jorio/Nanosaur2/releases/download/v2.1.0/Nanosaur2-2.1.0-mac.dmg": {
+   "sha256": "c2f81e0ac2b73f845d92a13d19b7fc6b83da8761d6453c2b8a34e2e2cfe1674b",
+   "size": 120061397
+  },
+  "https://github.com/jorio/Nanosaur/releases/download/v1.4.4/Nanosaur-1.4.4-windows-x64.zip": {
+   "sha256": "5462fe111e207f8d2953533c4948081cfd01a0d189d47c8cd696d673d1624b13",
+   "size": 15194703
+  },
+  "https://github.com/jorio/Nanosaur/releases/download/v1.4.4/Nanosaur-1.4.4-linux-aarch64.AppImage": {
+   "sha256": "b6009fe895b5694010e9f905d2ea0cff3cbac3c27ef14ab128b530acb7ff348e",
+   "size": 16630976
+  },
+  "https://github.com/jorio/Nanosaur/releases/download/v1.4.4/Nanosaur-1.4.4-mac.dmg": {
+   "sha256": "fac89eae8f51d3b4462e6aae1c858f017ed7b2738b4d8a99852933b1d5d7dc12",
+   "size": 16465036
+  },
+  "https://github.com/jorio/CroMagRally/releases/download/3.0.1/CroMagRally-3.0.1-windows-x64.zip": {
+   "sha256": "94e6491d7d40ffe0e401096b126a370e3712036f73e5e0a2eb0ca9e13e6dac39",
+   "size": 131554621
+  },
+  "https://github.com/jorio/CroMagRally/releases/download/3.0.1/CroMagRally-3.0.1-linux-aarch64.AppImage": {
+   "sha256": "8fd24301873fb7650495e4307dd8c34ad6f95038300ad2763cbd9ba406484335",
+   "size": 132408512
+  },
+  "https://github.com/jorio/CroMagRally/releases/download/3.0.1/CroMagRally-3.0.1-mac.dmg": {
+   "sha256": "fc039fc19df8a466c7c185490e7768a81760312a89fe415c4ddb2ebc08e601e9",
+   "size": 134272841
+  },
+  "https://github.com/jorio/MightyMike/releases/download/v3.0.2/MightyMike-3.0.2-windows-x64-hotfix.zip": {
+   "sha256": "20b6072fd02c3d9afc7a023ed4f4f896e7598d47b038228286b77f86460b04e2",
+   "size": 29296050
+  },
+  "https://github.com/jorio/MightyMike/releases/download/v3.0.2/MightyMike-3.0.2-linux-aarch64.AppImage": {
+   "sha256": "10fab431f0036aca7909debbd221ae9aac1566a2eb9c8ae9e198dd619ed94c4b",
+   "size": 10949824
+  },
+  "https://github.com/jorio/MightyMike/releases/download/v3.0.2/MightyMike-3.0.2-mac.dmg": {
+   "sha256": "7643e45f480ef148655ab76790b8fa5b7688f041bf174244f8741e285e6092d9",
+   "size": 32073770
+  },
+  "https://github.com/jorio/BillyFrontier/releases/download/v1.1.1/BillyFrontier-1.1.1-windows-x64.zip": {
+   "sha256": "c574a4a1b928d6e85b9ef20ef544769489844d7e394182c00999fcb5c567ed36",
+   "size": 86553299
+  },
+  "https://github.com/jorio/BillyFrontier/releases/download/v1.1.1/BillyFrontier-1.1.1-linux-aarch64.AppImage": {
+   "sha256": "9ae93fca1686d665a2ca03fdf76ecf4ef845f9527f151a1a5d30d69ca124679a",
+   "size": 86721728
+  },
+  "https://github.com/jorio/BillyFrontier/releases/download/v1.1.1/BillyFrontier-1.1.1-mac.dmg": {
+   "sha256": "d8200ed658786406d0f8ef3ad56ed9eb3a0c4223a689685888e1454d1bb2de1e",
+   "size": 88257342
+  },
+  "https://github.com/jorio/OttoMatic/releases/download/4.0.1/OttoMatic-4.0.1-windows-x64.zip": {
+   "sha256": "974a8cebcc25c6c691bdd8461b78a5410a74771c56a7b1c1234cae7da8f7cfa1",
+   "size": 150333604
+  },
+  "https://github.com/jorio/OttoMatic/releases/download/4.0.1/OttoMatic-4.0.1-linux-aarch64.AppImage": {
+   "sha256": "1ccb5478f5f20aac116675198fd4f6a27749bc688e3af49ff35b8cfa039ece93",
+   "size": 147633344
+  },
+  "https://github.com/jorio/OttoMatic/releases/download/4.0.1/OttoMatic-4.0.1-mac.dmg": {
+   "sha256": "2936a98e6f7d44c31cd08be7ecd11c817a83feaf80c307f77863812083c477ca",
+   "size": 154645035
+  },
+  "https://github.com/varnholt/dynablaster_revenge/releases/download/1.0.2/dynablaster_revenge_v1_0_2.zip": {
+   "sha256": "616584127283f02de1d0481607393bb37771ea0df3e684420633ccbc3f5449f5",
+   "size": 247932343
+  },
+  "https://github.com/jorio/Bugdom2/releases/download/v4.0.0/Bugdom2-4.0.0-windows-x64.zip": {
+   "sha256": "055a318c6268139c01204164e9250670adf3f796bb8b27e020d96c3433d9d2ec",
+   "size": 140902899
+  },
+  "https://github.com/jorio/Bugdom2/releases/download/v4.0.0/Bugdom2-4.0.0-linux-aarch64.AppImage": {
+   "sha256": "006e71b61d6b8ac3bc2bbac0e915144b4cec542c4678b1fd2827569fb939e03d",
+   "size": 134923456
+  },
+  "https://github.com/jorio/Bugdom2/releases/download/v4.0.0/Bugdom2-4.0.0-mac.dmg": {
+   "sha256": "c962aa3f135d829c2d4409a757480aebac0d1d6dd3fadfcf578503f85445175f",
+   "size": 144924222
+  },
+  "https://github.com/jorio/Bugdom/releases/download/1.3.4/Bugdom-1.3.4-windows-x64.zip": {
+   "sha256": "ae75d5d6ad9a4557600cd4cb4d5c8518a3b8bae0bae27fa216e4936d5a7a727d",
+   "size": 54571847
+  },
+  "https://github.com/jorio/Bugdom/releases/download/1.3.4/Bugdom-1.3.4-linux-aarch64.AppImage": {
+   "sha256": "e9751d454f9fcd2be4eaad1431f57ce68e0b94b9954e1abc9a05023c3ce0a31f",
+   "size": 52851904
+  },
+  "https://github.com/jorio/Bugdom/releases/download/1.3.4/Bugdom-1.3.4-mac.dmg": {
+   "sha256": "9797091290e29336e74f8d3692589acd5accc53bccf085e6aeb8636552349644",
+   "size": 56385078
+  },
+  "https://github.com/runedevros/storyofalostsky/releases/download/v1.1.1/lostsky-v1.1.1C-windows.zip": {
+   "sha256": "2a06cf5eebb5ca0f1664281b896b2ec726dd676e09097a8d3d864aec24c58792",
+   "size": 84645593
+  },
+  "https://github.com/stepmania/stepmania/releases/download/v5.0.12/StepMania-5.0.12-win32.exe": {
+   "sha256": "b3a6c5f70cc35fa5a756e489b545d495309b2abdc5efaa7a78abbacdc2aa8f2c",
+   "size": 51790237
+  },
+  "https://github.com/stepmania/stepmania/releases/download/v5.0.12/StepMania-5.0.12-mac.dmg": {
+   "sha256": "b49eb7f4405c8cc289053deb48c30edcd8517a2948853e77befe9073818eb336",
+   "size": 59029642
+  },
+  "https://github.com/PadWorld-Entertainment/worldofpadman/releases/download/v1.7.0/wop-1.7.0-installer.exe": {
+   "sha256": "871366a30b49f928d3e81cf924c8ba6482fe5a7e7a3e339662043e8942d64b7c",
+   "size": 1188532880
+  },
+  "https://github.com/SheerSt/pokewilds/releases/download/v0.8.11/pokewilds-windows64.zip": {
+   "sha256": "a24ab54058e2b9bcd2b9e4f2ec646da73c91bec265286bd99eb2f6af2f630e90",
+   "size": 157952431
+  },
+  "https://github.com/SheerSt/pokewilds/releases/download/v0.8.11/pokewilds-linux64.zip": {
+   "sha256": "b300b4c58c99a4b36c27eb5c2864883fae6ad67c176dedd1eece7cb58c169dc2",
+   "size": 162313416
+  },
+  "https://github.com/STJr/Kart-Public/releases/download/v1.6/srb2kart-v16-Installer.exe": {
+   "sha256": "1b3d86aa599de11e58d6a8595e115e896a89ef18db90a783bbc0f7f2503fc53f",
+   "size": 205141819
+  },
+  "https://github.com/STJr/Kart-Public/releases/download/v1.6/AssetsLinuxOnly.zip": {
+   "sha256": "7a384fb99d42f0cf41d12e3ed873754f9a5ba2b993d5e54bde7962bea3accdd1",
+   "size": 220991971
+  },
+  "https://github.com/STJr/Kart-Public/releases/download/v1.6/SRB2Kart-1.6-macOS.dmg": {
+   "sha256": "d433b8b8662068b7726f31bfd6b372bd9a991019d7c88be6ffc9db380cf3ba9d",
+   "size": 225921875
+  },
+  "https://github.com/STJr/SRB2/releases/download/SRB2_release_2.2.15/SRB2-v2215-Full.zip": {
+   "sha256": "3eda3080ab87940fca5e4dcd22b8e041dc1d9e65bfe9177bff68383e9bd58a10",
+   "size": 179033270
+  },
+  "https://github.com/STJr/SRB2/releases/download/SRB2_release_2.2.15/SRB2-2.2.15-macOS-Installer.dmg": {
+   "sha256": "9e9e998227a9034aa844f13d5b703ec765d6c2fdde9720de1ea778b166ef7fb6",
+   "size": 187044176
+  },
+  "https://github.com/JNechaevsky/CRY/releases/download/2.2/cry-2.2-win-32.zip": {
+   "sha256": "04f3b946d722b5d37e5b494138690d241869ce697be5697d70b201230d3a3d50",
+   "size": 4754865
+  },
+  "https://github.com/JNechaevsky/CRY/releases/download/2.2/cry-2.2-linux-64-appimage.zip": {
+   "sha256": "0f9260b5f18f8ba566b1543dd44edea832c20ac5f9ecab1aa0981a11471eb29e",
+   "size": 10727505
+  },
+  "https://github.com/cortex-command-community/Cortex-Command-Community-Project/releases/download/v6.2.2/CortexCommand.windows.zip": {
+   "sha256": "e7e8503ae0502c6cc1b5a419a7ba7b43a9aed22bc1328afabf6e7850e07fe626",
+   "size": 278230795
+  },
+  "https://github.com/cortex-command-community/Cortex-Command-Community-Project/releases/download/v6.2.2/CortexCommand.macos.zip": {
+   "sha256": "2f83ec6b9a218d91bdc789091c32788f9e30964d63f72eb2e39220cb0542c4cf",
+   "size": 266646693
+  },
+  "https://github.com/dxx-redux/dxx-redux/releases/download/v1.1/d1x-redux-1.1-win-32bit.zip": {
+   "sha256": "c3c404c72a69607b1e8b9bc1cf09d3b0218e85141980c9992e9b6c215fa5052b",
+   "size": 4080331
+  },
+  "https://github.com/dxx-redux/dxx-redux/releases/download/v1.1/d1x-redux-1.1-linux-sdl12compat.tar.gz": {
+   "sha256": "ef8b278a81f513767cbee8b6e466bd0f49047c5add77cd4b2f833b0bbd311b02",
+   "size": 15912474
+  },
+  "https://github.com/dxx-redux/dxx-redux/releases/download/v1.1/d1x-redux-1.1-mac-arm.zip": {
+   "sha256": "3ca548e5776c7595a8f8be058ef149bffeb9194285ec0e6831c45640b95acb4d",
+   "size": 3614742
+  },
+  "https://github.com/akemin-dayo/OpenSyobonAction/releases/download/RC3/OpenSyobonAction-rc3-win32-bin.zip": {
+   "sha256": "492274a479eafab8c8a8da859cd767c1907a995b70bdb537a65c895e383908af",
+   "size": 7067962
+  },
+  "https://github.com/akemin-dayo/OpenSyobonAction/releases/download/RC3/OpenSyobonAction-rc3-linux32-bin.tar.gz": {
+   "sha256": "bd70039b7864414461d180ffc09b4dd6a4e499a5511f8afee61aede1382cc69e",
+   "size": 6286634
+  },
+  "https://github.com/opennox/opennox/releases/download/v1.9.0-alpha13/OpenNox-v1.9.0-alpha13.exe": {
+   "sha256": "5c00984d0f4181f30d5aa29ac72285553bee8cb59ca439d7206a888c23a10bc4",
+   "size": 63167957
+  },
+  "https://github.com/opennox/opennox/releases/download/v1.9.0-alpha13/opennox-bundle-i386.AppImage": {
+   "sha256": "295c6766bd7278ad581d65d4a4c366c54221858d2c6c19ed6ed4545f52d6ea8a",
+   "size": 67502128
+  },
+  "https://github.com/viewizard/astromenace/releases/download/v1.4.3/astromenace-win-1.4.3.exe": {
+   "sha256": "11eb978cdbd3fce183aa3fa2dcb67a8a9d5285c09f1948fa5ca5f30e2cd15311",
+   "size": 58059377
+  },
+  "https://github.com/henricj/dunelegacy/releases/download/v0.96.4-0.1.4/dunelegacy-x64-avx2-v0.96.4-0.1.4.zip": {
+   "sha256": "74c6337b5762c1af351f977fe4001e13c4ffd07c6930d5c7d224f6c7ca81521b",
+   "size": 3581799
+  },
+  "https://github.com/jval1972/Mars3D/releases/download/1.0.13.755/Mars3D_1.0.13.755_bin.zip": {
+   "sha256": "0856ddfc2ee4dba27a120d7c7192e3ce3a85704e6c2286405b14f6517145a4d1",
+   "size": 5139208
+  },
+  "https://github.com/jval1972/Speed/releases/download/1.0.4.745/GLSpeed_1.0.4.745_bin.zip": {
+   "sha256": "dc686e069b5f7884d2eef40636e318a2cdd8a32f633ed0f671c62430e588b053",
+   "size": 4379208
+  },
+  "https://github.com/stanriders/ks-summersclover/releases/download/v1.2/ks-summersclover-v12-release.zip": {
+   "sha256": "dc412bbf791bb79af40291ff25aca64366a15cdeb7f73a4e2295f951db4f3607",
+   "size": 174384815
+  },
+  "https://github.com/zaps166/NFSIISE/releases/download/v1.4.0/nfs2se-win32-v1.4.0.zip": {
+   "sha256": "1535fb7d3b9a2f7b60e0cd07fe58e7f9e3602a63b85fb44b16a60aec5dab13ee",
+   "size": 1433365
+  },
+  "https://github.com/zaps166/NFSIISE/releases/download/v1.4.0/nfs2se-linux-x86-v1.4.0.tar.gz": {
+   "sha256": "39aa712d5a61f51b31627f02d6af35f3655951e8deb1e296174ced4c07cf2089",
+   "size": 1453397
+  },
+  "https://github.com/jval1972/Rad-X/releases/download/1.2.21.755/RAD_1.2.21.755.r1274_win32.zip": {
+   "sha256": "2f10c3735b439d8ad46e33cdb372986f4108cd5ed32bb84927c9784e003e4654",
+   "size": 4869931
+  },
+  "https://github.com/redeclipse/base/releases/download/v2.0.0/redeclipse_2.0.0_win.exe": {
+   "sha256": "f95558c2c31b93b1d8a13551ff8467fa697f8c1bb4155b39c0ea97842e9a4b68",
+   "size": 925772617
+  },
+  "https://github.com/apancik/Abuse_2025/releases/download/2025.1.0/abuse-2025.1.0-win32-x64.zip": {
+   "sha256": "bcb9e3553e32211b8bf13295e9f122133c43c4230090822f8e97f0e009159a78",
+   "size": 10668571
+  },
+  "https://github.com/apancik/Abuse_2025/releases/download/2025.1.0/abuse-2025.1.0-macos-universal.zip": {
+   "sha256": "7277440a74213ab405528caf984e1f8be248b4bbfc57da296ff3f28a75e60612",
+   "size": 18987249
+  },
+  "https://github.com/k4zmu2a/SpaceCadetPinball/releases/download/Release_2.1.0/SpaceCadetPinballx64Win.zip": {
+   "sha256": "407e53143e4699c8416cea690152f513c324d7dffe8973c924ca82df69362f84",
+   "size": 1495776
+  },
+  "https://github.com/k4zmu2a/SpaceCadetPinball/releases/download/Release_2.1.0/SpaceCadetPinballMac.zip": {
+   "sha256": "2cfd5ab18154ed05880591a63ee97cbe877b5da47949ba0e228dc0bf17f3932a",
+   "size": 5392736
+  },
+  "https://github.com/tx00100xt/SeriousSamClassic/releases/download/1.10.7/SeriousSamClassic-1.10.7-directx8.win9x-win32-bin.7z": {
+   "sha256": "bad4d1b65f604d5c2f418a2deb8640709fb19b5e9c3d83eda252a798e8de47c1",
+   "size": 7837159
+  },
+  "https://github.com/tx00100xt/SeriousSamClassic/releases/download/1.10.7/SeriousSamTFE-1.10.7-glibc-2.23-x86_64.AppImage": {
+   "sha256": "6e77f18b40b0310331fe6ca119fc42bbab11d00779b8b861843bf7247a570cec",
+   "size": 95007936
+  },
+  "https://github.com/EXOK/Celeste64/releases/download/v1.1.1/Celeste64-v1.1.1-Windows-x64.zip": {
+   "sha256": "675038796ea14a4846dc4bb4cc2f9835fb6a605d2629bcce08c1c45454f6a79e",
+   "size": 29725810
+  },
+  "https://github.com/EXOK/Celeste64/releases/download/v1.1.1/Celeste64-v1.1.1-Linux-arm.zip": {
+   "sha256": "7bf5f9932d07bdf65583ac92a6d6eee4286fba76770c204a8a903628c5b4213a",
+   "size": 30597814
+  },
+  "https://github.com/EXOK/Celeste64/releases/download/v1.1.1/Celeste64-v1.1.1-macOS-arm64.zip": {
+   "sha256": "b1e2cc9c95bb7b3c96989e733f8a6129056e8c15f4921c27ddf157a3964c81ce",
+   "size": 30840249
+  },
+  "https://github.com/InsanityBringer/PiccuEngine/releases/download/v1.2.2/PiccuEngine-v1.2.2-12092024-win32.zip": {
+   "sha256": "67a12e97c823871d8d2751866405ba8b81e01074b764dbecebd89e061d8b6bcf",
+   "size": 15578065
+  },
+  "https://github.com/andyvand/opentyrian2000/releases/download/3.0.0-SDL3/opentyrian2000-MinGW-X86_64.zip": {
+   "sha256": "6e7a3796d791ebf8ad5d7c4f027240c33f54cedade15bd8e5e25d8ffcbe638cb",
+   "size": 6074395
+  },
+  "https://github.com/andyvand/opentyrian2000/releases/download/3.0.0-SDL3/opentyrian2000-macOS.zip": {
+   "sha256": "1cc51134dea33fab363048d672cbad3b199df45d2a1bf78b7ae9f0c7afe54a60",
+   "size": 6337025
+  },
+  "https://github.com/lethal-guitar/RigelEngine/releases/download/v0.9.1/rigelengine_win_x64.zip": {
+   "sha256": "f3269c5665b22674e577680f9b60c6c90623b0890f9b3a728fb1605892ca3a02",
+   "size": 2361055
+  },
+  "https://github.com/ZDoom/gzdoom/releases/download/g4.14.2/gzdoom-4-14-2-windows.zip": {
+   "sha256": "6d01c5bb48610cebfa9dfd0b7705a1e20bfd56032a74484ac256d8c4e3c51bee",
+   "size": 21879627
+  },
+  "https://github.com/ZDoom/gzdoom/releases/download/g4.14.2/gzdoom-4-14-2-macos.zip": {
+   "sha256": "0f2e638574ce2a2b5adec3613cf3fc1c66f63468019d412bb8dc8787ee78fb05",
+   "size": 36442242
+  },
+  "https://github.com/Keriew/augustus/releases/download/v4.0.0/augustus-4.0.0-windows.zip": {
+   "sha256": "2388a6577d777539e645b0cd9c40b40f23b7dbcdc6a2113e26bfbd015050b79f",
+   "size": 25743052
+  },
+  "https://github.com/Keriew/augustus/releases/download/v4.0.0/augustus-4.0.0-linux.AppImage": {
+   "sha256": "a0a0a0737666479ecb7b941eafe7dee991ddd7631fde9fb1944009cc0a09a82e",
+   "size": 21001408
+  },
+  "https://github.com/Keriew/augustus/releases/download/v4.0.0/augustus-4.0.0-mac.dmg": {
+   "sha256": "b567b7b41108a971ccfa91ab6d0523b25e306125e27f4a6e717660e959bc1078",
+   "size": 17260006
+  },
+  "https://github.com/OpenRA/OpenRA/releases/download/release-20250330/OpenRA-release-20250330-x64-winportable.zip": {
+   "sha256": "880d46098dbdafaabf26a1c2411f23d60abe0a5c78f5b9eaf23c1e45ce6cb6fc",
+   "size": 73079233
+  },
+  "https://github.com/OpenRA/OpenRA/releases/download/release-20250330/OpenRA-Dune-2000-x86_64.AppImage": {
+   "sha256": "7585986bf0cd488debaec3fadf853c1901003eff945dbad5de95b0b6bd781a67",
+   "size": 47892984
+  },
+  "https://github.com/OpenRA/OpenRA/releases/download/release-20250330/OpenRA-release-20250330.dmg": {
+   "sha256": "2a78cd58603fd06ed6006ae5916065455a7ac7c1290dba1d06c0292bad4238ab",
+   "size": 159559841
+  },
+  "https://github.com/Dzierzan/OpenSA/releases/download/20230905/OpenSA-20230905-x64-winportable.zip": {
+   "sha256": "2d4541a339ca1ded2d67c5c75bd778936b68298c9dddfa977b796015487a2d52",
+   "size": 59626002
+  },
+  "https://github.com/Dzierzan/OpenSA/releases/download/20230905/OpenSA-20230905-x86_64.AppImage": {
+   "sha256": "3711b3defed5a00997ea20d3c550ac65910d8a0d955404846f1e7f81a19f455c",
+   "size": 54461632
+  },
+  "https://github.com/Dzierzan/OpenSA/releases/download/20230905/OpenSA-20230905.dmg": {
+   "sha256": "ff5a9f9c10da77605a5ab7b12ecc664030fd8ce9f6a571fea5b9129546df2536",
+   "size": 95603629
+  },
+  "https://github.com/drogoganor/OpenDR/releases/download/devtest-20221110/OpenDR-devtest-20221110-x64-winportable.zip": {
+   "sha256": "8acce47395fdc11e1ab91df9856e63287926c9aff6499bb382551bb1f38fe54c",
+   "size": 55913794
+  },
+  "https://github.com/drogoganor/OpenDR/releases/download/devtest-20221110/OpenDR-devtest-20221110-x86_64.AppImage": {
+   "sha256": "38ffc35bc72ccd9c5dd0b1ce87d3aa069e218fcdedb08ea5c4f74bf075038f20",
+   "size": 54105280
+  },
+  "https://github.com/drogoganor/OpenDR/releases/download/devtest-20221110/OpenDR-devtest-20221110-mono.dmg": {
+   "sha256": "f5aa539f8eb0bb4d8654d0148b1d1f1e65c8990845be8eddb2ae6464da743c83",
+   "size": 20808747
+  },
+  "https://github.com/alexbatalov/fallout2-ce/releases/download/v1.3.0/fallout2-ce-windows-x64.zip": {
+   "sha256": "44d47c87e19e8a9508e4ebe89be915f2fdff4a0b2b78c3b9dbad9fe8a89e8f8b",
+   "size": 1407974
+  },
+  "https://github.com/alexbatalov/fallout2-ce/releases/download/v1.3.0/fallout2-ce-linux-x64.tar.gz": {
+   "sha256": "6d7fcd57e07bdb135538179b89c28bf386d24408b2f03e67048bd6ed527a0899",
+   "size": 5360178
+  },
+  "https://github.com/alexbatalov/fallout2-ce/releases/download/v1.3.0/fallout2-ce-macos.dmg": {
+   "sha256": "a1687701c8a482e57ac41acb798da8706c509fca75944466a55eaf00c53a7db3",
+   "size": 4910819
+  },
+  "https://github.com/alexbatalov/fallout1-ce/releases/download/v1.1.0/fallout-ce-windows-x64.zip": {
+   "sha256": "131bc8b72b964afaf77633b45f33f56ce81e1ca732b1b4e90b1ca293f0d7d288",
+   "size": 1285574
+  },
+  "https://github.com/alexbatalov/fallout1-ce/releases/download/v1.1.0/fallout-ce-linux-x64.tar.gz": {
+   "sha256": "54f89e43dc664df3357959eee3ee04f0e6ceeb9879be59a9b7beb918badf50ae",
+   "size": 3645253
+  },
+  "https://github.com/alexbatalov/fallout1-ce/releases/download/v1.1.0/fallout-ce-macos.dmg": {
+   "sha256": "db8833e4fe452e5cdff16a4c37893be0a4e5f6b473abe5ae4839a3ba61c11a2c",
+   "size": 5049524
+  },
+  "https://github.com/MaximLopez/HeartOfDarkness-SDL/releases/download/0.2.9/HeartOfDarkness_SDL-Windows-0.2.9.zip": {
+   "sha256": "8475a76c9e7e8e2369f71e4af528ba580194aac01333ec1d060012b8829c29a7",
+   "size": 234685
+  },
+  "https://github.com/MaximLopez/HeartOfDarkness-SDL/releases/download/0.2.9/HeartOfDarkness_SDL-Linux-0.2.9.zip": {
+   "sha256": "292ed87a42bc8e02c6ea9c43f233d29db7ed2ca3ed69f7f95a951f868e120a90",
+   "size": 836125
+  },
+  "https://github.com/osslugaru/lugaru/releases/download/1.2/Lugaru-1.2-Windows32.zip": {
+   "sha256": "633f0ed63e1261b1a01c2dd1bba980b7ee8a7ff44b7355b6c4b02fbe16cb0552",
+   "size": 48352589
+  },
+  "https://github.com/osslugaru/lugaru/releases/download/1.2/Lugaru-1.2-Linux64.zip": {
+   "sha256": "6343683fc6cdd041d4ee2440e351a4baedb09b46266af3ad9aba2950570ce6ec",
+   "size": 39185022
+  },
+  "https://github.com/raceintospace/raceintospace/releases/download/v2.0.0/raceintospace-2.0.0-win32.exe": {
+   "sha256": "3b7048d1e6be35e572239155896395d4e2fa9ddd0edaea0f3602d143f262dd51",
+   "size": 108561511
+  },
+  "https://github.com/raceintospace/raceintospace/releases/download/v2.0.0/raceintospace-2.0.0-Linux.tar.gz": {
+   "sha256": "3260f17195a44beecde71f6821fdf8536714375df048139cc5a6258daff2d3a0",
+   "size": 108483098
+  },
+  "https://github.com/jotd666/gods-deluxe/releases/download/0.10.0/gods-deluxe-0.10.0.zip": {
+   "sha256": "7b7f21c1b2558f5dd1e4c238e6ef26a38025c571eedbc2cda9d36f8321c1ee7b",
+   "size": 43196954
+  },
+  "https://github.com/xtreme8000/BetterSpades/releases/download/v0.1.5/betterspades_win32_v0.1.5.zip": {
+   "sha256": "ca337174bf4891838a435c9f76d97816f0b257271b6d3888f9f39fcb4e561939",
+   "size": 7071164
+  },
+  "https://github.com/Panzerschrek/Chasm-Reverse/releases/download/0.3/PanzerChasm.zip": {
+   "sha256": "087b83d2f92b5d77a6b33b31910f56abcc0e705692ec75f34baaa8df62fcce5f",
+   "size": 1129503
+  },
+  "https://github.com/lemon32767/ccleste/releases/download/v1.4.0/ccleste-win.zip": {
+   "sha256": "73f07ddf101fb8274e3341f701bde62a83477b695cff42b172b48680995f1ec7",
+   "size": 2972378
+  },
+  "https://github.com/urxp/dRally/releases/download/v0.2/dRally_Windows_x64.zip": {
+   "sha256": "7fb7a734571a7f5fd223088a6780eabaa76e079d266c59bb3319fa3a48328b6d",
+   "size": 3106492
+  },
+  "https://github.com/urxp/dRally/releases/download/v0.2/dRally_Linux_x64.zip": {
+   "sha256": "da62516615be93d4f610c8cf73785640fead4e1cfc9d7b1abeb12a87f7b9f6f4",
+   "size": 855419
+  },
+  "https://github.com/OpenZoo/ClassicZoo/releases/download/czoo440/czoo440-win64.zip": {
+   "sha256": "47e1d6c1690ab5e77706b54d4192a3cf948665bb0c774a5a3fe6f3e34a59a0e3",
+   "size": 2527257
+  },
+  "https://github.com/AquariaOSE/Aquaria/releases/download/OSE-v1.002/Aquaria_update_win32.zip": {
+   "sha256": "1ab9c9f456da634075b906ea2b6f10574532c6cb010a82545aac802c10b3465d",
+   "size": 3471190
+  },
+  "https://github.com/AquariaOSE/Aquaria/releases/download/OSE-v1.002/Aquaria_update_linux.tar.gz": {
+   "sha256": "d2fe04c45dff475bfa8648236db76ba2dde8292398b6532755b587cfd27350ac",
+   "size": 8290065
+  },
+  "https://github.com/AquariaOSE/Aquaria/releases/download/OSE-v1.002/Aquaria_update_macosx.zip": {
+   "sha256": "78659b6005aa0065d13004b25b66c2f77c26b49497b992d9271cd7e7488bf45d",
+   "size": 6617077
+  },
+  "https://github.com/opensoldat/opensoldat/releases/download/continuous/OpenSoldat-win32-x64-1.8.0.zip": {
+   "sha256": "ebf6998d89437dbfdb43a8cee07f11bdb91ac2f4c92bd51b4eab06590885c066",
+   "size": 215646650
+  },
+  "https://github.com/opensoldat/opensoldat/releases/download/continuous/OpenSoldat-linux-x64-1.8.0.zip": {
+   "sha256": "bf1fa17c770839700b15f3d02ec294c1130e283e842bc5a77ada1afc35b00fcc",
+   "size": 212436540
+  },
+  "https://github.com/JAEnhanced/JAEnhanced/releases/download/v1.3/JAEnhanced_v1.3-Windows-x86_64.zip": {
+   "sha256": "57dbb65316a12d7e0a5bd8abadf00da139e6cfbd95671b5ea838f33e5ea5b11a",
+   "size": 15086486
+  },
+  "https://github.com/JAEnhanced/JAEnhanced/releases/download/v1.3/JAEnhanced_v1.3-Linux-x86_64.zip": {
+   "sha256": "7eb4c079ccc3b92e16e9f67905ab88b69435b37be81d66b53ebdff51bb8eb54f",
+   "size": 14169528
+  },
+  "https://github.com/JAEnhanced/JAEnhanced/releases/download/v1.3/JAEnhanced_v1.3-macOS-M-arm64.zip": {
+   "sha256": "631ff4775d4087e717d2b882363f3d785a809b9081f1b02142e333fbf317d040",
+   "size": 15784115
+  },
+  "https://github.com/GianImpr/Castlevania-Remnants-of-Darkness/releases/download/v0.1.1-demo/Castlevania.Remnants.of.Darkness.Demo.exe": {
+   "sha256": "d323e424b8fee52d2cd22c4041c9b639d477bc8688c6c8cdb80fe5812578af66",
+   "size": 122342720
+  },
+  "https://github.com/daid/EmptyEpsilon/releases/download/EE-2024.12.08/Win32_EmptyEpsilon_EE-2024.12.08.zip": {
+   "sha256": "0cf76627c5a1c3604d0ad8c56d49ad2147a1f4c5bd86a2b5864eb797cb8a063b",
+   "size": 276960294
+  },
+  "https://github.com/DCurrent/openbor/releases/download/v7533/OpenBOR.v4.0.Build.7533.rar": {
+   "sha256": "dc7d23631348a9f3310a05355fbdb419e43106668bc1349e780fa1c5b29081fe",
+   "size": 1330356
+  },
+  "https://github.com/DCurrent/openbor/releases/download/v7533/OpenBOR-Linux-x64-v4.0.Build.7533.AppImage": {
+   "sha256": "c7725c4f3c9fa75fef18180665eb93fe47e1ce159f2fe996ba2f6cb408da6da6",
+   "size": 5043392
+  },
+  "https://github.com/in0finite/SanAndreasUnity/releases/download/v4.0/SanAndreasUnity-4.0-windows.zip": {
+   "sha256": "3cf2f15827d154d172fa259117e0699fc344ab5157a1a134288820361fe27eab",
+   "size": 77191347
+  },
+  "https://github.com/in0finite/SanAndreasUnity/releases/download/v4.0/SanAndreasUnity-4.0-linux.zip": {
+   "sha256": "fb135b7f080517393af0b17d5c1ced9ae44951b31cfdc907eb7ed851df48859a",
+   "size": 92855210
+  },
+  "https://github.com/26F-Studio/Techmino/releases/download/v0.17.21/Techmino_Windows_x64.zip": {
+   "sha256": "aaf8db98b69640740936be0b0a14c79be95b6d7cc71dc510b67498f47be15986",
+   "size": 72319953
+  },
+  "https://github.com/26F-Studio/Techmino/releases/download/v0.17.21/techmino_Linux.AppImage": {
+   "sha256": "2af8a792a5ec9fb3ed80ff5a0df64dabfda2424d7a6e43be238f5ca45b8914c1",
+   "size": 74429632
+  },
+  "https://github.com/snesrev/zelda3/releases/download/v0.3/zelda3_v0.3.zip": {
+   "sha256": "0d8709a4a2731920f44f1ea662d665c8c5c223c40f18865692bd6b1602250fb6",
+   "size": 1847661
+  },
+  "https://github.com/OpenXRay/xray-16/releases/download/822-december-preview/OpenXRay.Rx64.7z": {
+   "sha256": "523a065426a1a23617da30c7a56c19c520117ac9af0dadae11a846aa930ae13a",
+   "size": 12421217
+  },
+  "https://github.com/DescentDevelopers/Descent3/releases/download/v1.5.0/Descent3_Release_Windows-x64.zip": {
+   "sha256": "3d74908db855455e323500d21e0739a76ce8bd530b1927fdf8b6d305a656e50b",
+   "size": 13236023
+  },
+  "https://github.com/DescentDevelopers/Descent3/releases/download/v1.5.0/Descent3_Release_Linux-x64.zip": {
+   "sha256": "0c62f6d8f0f569f1a1edcb825dffdbfff785ec28ecd242d1d0f5d0b08496e78a",
+   "size": 7904720
+  },
+  "https://github.com/OpenOP2/OpenOP2/releases/download/20210823/OpenOP2-20210823-x64-winportable.zip": {
+   "sha256": "9870109608974b54ab9be528a1a6d215fa5dd35924af8a18b7d554fc1e1a5058",
+   "size": 14167358
+  },
+  "https://github.com/OpenOP2/OpenOP2/releases/download/20210823/OpenOP2-20210823-x86_64.AppImage": {
+   "sha256": "788fc263a9f058f263c73c993b6e8bcfbd4f9ebcd5d6711be4c01771e3e39ee0",
+   "size": 20608192
+  },
+  "https://github.com/OpenDUNE/OpenDUNE/releases/download/0.9/opendune-0.9-windows-win64.zip": {
+   "sha256": "09ab1d9c23868b7a1db29b64421877fe70f2fe276215003829b7f69b4518f1f7",
+   "size": 312205
+  },
+  "https://github.com/clover-moe/lilium-voyager/releases/download/v1.40/liliumvoyager-1.40-windows.zip": {
+   "sha256": "f2760d4a6f55415003533ce69019b0a5e82947e0f2fe4cba3d44683c0a036cd9",
+   "size": 7381841
+  },
+  "https://github.com/clover-moe/lilium-voyager/releases/download/v1.40/liliumvoyager-1.40-linux.tar.xz": {
+   "sha256": "7044001b2e37d553fabdec74466d2f94c7dba6b5eed7100e74a1f02ad5ca725f",
+   "size": 5506632
+  },
+  "https://github.com/clover-moe/lilium-voyager/releases/download/v1.40/liliumvoyager-1.40-macosx.dmg": {
+   "sha256": "831b97540f9e45ada2d43e4541368d045514890803453e9d8cc5a849c139ba2b",
+   "size": 7988349
+  },
+  "https://github.com/maxr-dot-org/maxr/releases/download/release-0.2.17/maxr-0.2.17.exe": {
+   "sha256": "da057c7164f6c7e52c51846570629db8724665e8812d1cfd22c6e29058d46039",
+   "size": 18646314
+  },
+  "https://github.com/Erick194/WolfensteinRPG-RE/releases/download/WolfensteinRPG-v.0.1/WolfensteinRPG.v0.1.zip": {
+   "sha256": "a3bffca113edb29e7ac8925811510f11c323e4dd19112f89153b52bd21dd84d7",
+   "size": 1150527
+  },
+  "https://github.com/Erick194/WolfensteinRPG-RE/releases/download/WolfensteinRPG-v.0.1/WolfensteinRPG-x86_64.AppImage": {
+   "sha256": "ffd9cdbb137259382da871fdd64036566296433a597738dc2de689bb344c7e4f",
+   "size": 5317824
+  },
+  "https://github.com/OpenRA/TiberianDawnHD/releases/download/release-20250330-v4/TiberianDawnHD-release-20250330-x64-winportable.zip": {
+   "sha256": "0280a0b9aa3da29870b29107686129bd68d5b7ee0676089d994b50bf698cfe9f",
+   "size": 64314374
+  },
+  "https://github.com/OpenRA/TiberianDawnHD/releases/download/release-20250330-v4/TiberianDawnHD-release-20250330-x86_64.AppImage": {
+   "sha256": "0703958c92dcd91ceb952a13d4e03f6eca77aa7cdb9ce1a86e69288bf73e1936",
+   "size": 58518008
+  },
+  "https://github.com/OpenRA/TiberianDawnHD/releases/download/release-20250330-v4/TiberianDawnHD-release-20250330.dmg": {
+   "sha256": "b5b3c97bfbfc9eba3caf75c5e2ddc26048351f438c03f03056f2ec2ded83f793",
+   "size": 102180710
+  },
+  "https://github.com/Interrupt/systemshock/releases/download/v0.7.7/systemshock-windows.zip": {
+   "sha256": "5f8a30a2cf529e4dfe45caad7d93579a3f4fc15714d2d387e5f9036f55972d65",
+   "size": 30658618
+  },
+  "https://github.com/Interrupt/systemshock/releases/download/v0.7.7/shockolate-linux.tgz": {
+   "sha256": "ebef4b28bb21ede66217466d1475ea75c71705d95f92c0f9a0216d84a7944d9b",
+   "size": 30418187
+  },
+  "https://github.com/dpt/The-Great-Escape-in-C/releases/download/risc-os-0.95/TheGreatEscape-a9d2315.zip": {
+   "sha256": "4852729d5d588e92ead6867eb939530ac41d7f730eabba5d842198a5f9799e25",
+   "size": 247978
+  },
+  "https://github.com/mvdevs/jk2mv/releases/download/1.4.1/jk2mv-v1.4.1-win32-x64-portable.zip": {
+   "sha256": "360ac64b00958e1e09a13067e78eca56ad2163e4fe165adb6d381137614e17b9",
+   "size": 17335197
+  },
+  "https://github.com/ZDoom/Raze/releases/download/1.11.0/Raze-1.11.0b-windows.zip": {
+   "sha256": "16718c28d8d6853b418d467af0354b8c2a21f6c1bebb1686ef2da9896caac2e5",
+   "size": 18364194
+  },
+  "https://github.com/ZDoom/Raze/releases/download/1.11.0/raze-macos-1.11.0.zip": {
+   "sha256": "b7980849a507cfcfeaf8f76298c032bfe4415b2f246f41e3c0c9a6291770c70c",
+   "size": 31930373
+  },
+  "https://github.com/turican0/remc2/releases/download/0.99/Release_0.99.zip": {
+   "sha256": "84aecbbb637388ea01fc1a3603ddf7488a2fae294b9afa187dc02444c1363136",
+   "size": 263576851
+  },
+  "https://github.com/sulix/omnispeak/releases/download/v1.1/omnispeak-win64-1.1.zip": {
+   "sha256": "8882b9b0081482c195dff98636db7a2c3bff3b3521f684f3e39c36e9fae84efd",
+   "size": 1485979
+  },
+  "https://github.com/sulix/omnispeak/releases/download/v1.1/omnispeak-linux-1.1.tar.gz": {
+   "sha256": "19b898b9140aa985d8d5fcc4769e39985af351b91368d51e18d5a4f9c268c8f0",
+   "size": 2447790
+  },
+  "https://github.com/nxengine/nxengine-evo/releases/download/v2.6.5-1/NXEngine-Evo-v2.6.5-1-Win64.zip": {
+   "sha256": "b7f8b57e555ac84a75f436100e395719153102b1b8a7238349957b5734dafd0d",
+   "size": 10902745
+  },
+  "https://github.com/nxengine/nxengine-evo/releases/download/v2.6.5-1/NXEngine-Evo-v2.6.5-1-Linux-x86_64.AppImage": {
+   "sha256": "a267e2cd01b7d907256a97fe9f57235d815792d3e58bfcde5dd4932db435719d",
+   "size": 48317632
+  },
+  "https://github.com/nxengine/nxengine-evo/releases/download/v2.6.5-1/NXEngine-Evo-v2.6.5-1-OSX.dmg": {
+   "sha256": "8a8d76edede433a1a49532ce3805279443a7e03a18a16f9436e7f52b59a8fdd4",
+   "size": 10164609
   }
  }
 }
