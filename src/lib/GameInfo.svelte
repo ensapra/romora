@@ -14,6 +14,7 @@
   import { focusFirst, onAction } from "./gamepad.svelte";
   import HintBar from "./HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import GameSaves from "./GameSaves.svelte";
   import { withFiles } from "./catalog.svelte";
   import GameAchievements from "./GameAchievements.svelte";
   import RemoveFromDevice from "./RemoveFromDevice.svelte";
@@ -252,6 +253,7 @@
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
+  <GameSaves {game} />
 
   {#if game.downloaded && !downloading && setupAvailable}
     <div class="actions">

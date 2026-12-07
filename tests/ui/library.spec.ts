@@ -256,3 +256,13 @@ test("the controller brings a tile in a Store row past the faded edge into view"
   }
   await expect(last).toBeFocused();
 });
+
+test("the game's info lists its saves and backups, and another save can be put in use", async ({ library: page }) => {
+  await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+  const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
+  await expect(saves.getByRole("button", { name: "Pokémon Emerald.sav, in use" })).toHaveAttribute("aria-pressed", "true");
+  await expect(saves.getByRole("button", { name: "Restore" }).first()).toBeVisible();
+  await saves.getByRole("button", { name: "Use Pokémon Emerald.SaveRAM" }).click();
+  await expect(saves.getByRole("button", { name: "Pokémon Emerald.SaveRAM, in use" })).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
+  await expect(saves.getByRole("button", { name: "Use Pokémon Emerald.sav" })).toBeVisible();
+});

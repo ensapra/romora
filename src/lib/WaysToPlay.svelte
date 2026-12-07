@@ -53,7 +53,7 @@
 {#if options && options.length}
   <section class="ways" aria-label="Ways to play">
     <h3 class="section-title">Ways to play</h3>
-    <ul>
+    <ul class="choices">
       {#each options as o (o.id)}
         <li class:selected={onChoose && inUse === o.id} aria-current={onChoose && inUse === o.id ? "true" : undefined}>
           <svelte:element
@@ -95,63 +95,6 @@
   }
   h3 {
     margin: 0;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  li {
-    --thumb-w: 64px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 10px;
-    border-radius: 12px;
-    background: var(--surface-2);
-    /* The way Play uses is outlined; the others are one click away. */
-    outline: 2px solid transparent;
-    outline-offset: -2px;
-    transition: outline-color 0.15s;
-  }
-  li.selected {
-    outline-color: var(--accent);
-  }
-  .pick {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-  }
-  button.pick:focus-visible {
-    outline: none;
-  }
-  li:has(button.pick:focus-visible) {
-    outline-color: var(--accent);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
-  }
-  .star {
-    flex: none;
-    width: 34px;
-    height: 34px;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--muted);
-    font-size: 1.15rem;
-  }
-  .star:hover {
-    background: var(--surface);
-  }
-  .star.on {
-    color: #f5c542;
   }
   .info {
     display: grid;
