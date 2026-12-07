@@ -16,7 +16,7 @@
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/emulator-setup/addon.json",
   "files": {
-    "entries.json": "77d7d5eabf87a4be2f3ae47dab0171ca3998b7c8b834cc1947c5dd2a3dedcd7a"
+    "entries.json": "9b0120a5d2bb66d32f7264b34f627aba09ea6f16ecbf7efd7c17971df68e25f5"
   },
   "catalog": {
     "refresh_hours": 168,

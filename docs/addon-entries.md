@@ -125,7 +125,7 @@ checked; leave an emulator out rather than guess.
 | --- | --- |
 | `systems` | RomM platform slugs this applies to |
 | `ext` | The save file's extension without the dot (`sav`, `srm`, `SaveRAM`) |
-| `format` | Layout id. `raw`: the cartridge's save memory as is. Anything else (`bizhawk`) only matches itself |
+| `format` | Layout id. `raw`: the cartridge's save memory as is. `bizhawk-gba`: BizHawk's GBA buffer (the raw save padded to 128 KiB with 0xFF), which Romora converts to and from `raw`. Anything else (`bizhawk`) only matches itself |
 
 Players see "Saves from X are not synced with RomM: ..." on every way to play whose saves
 stay on the device, and again when the game starts. Android builds always get it: apps keep
