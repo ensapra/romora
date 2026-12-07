@@ -369,19 +369,28 @@ html::-webkit-scrollbar-track {
   margin: 2px 0 0;
   font-size: var(--font-small);
 }
-.back {
-  width: 40px;
-  height: 40px;
-  padding: 0;
+.back-button {
+  flex: none;
   display: grid;
   place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
 }
-.back svg {
-  width: 20px;
-  height: 20px;
+.back-button:hover,
+.back-button:focus-visible,
+.back-button:active {
+  color: var(--text);
+}
+.back-button svg {
+  width: 28px;
+  height: 28px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -439,9 +448,6 @@ html::-webkit-scrollbar-track {
 }
 
 /* Info windows (games, ports, emulators): the back arrow and the big round action. */
-.back-arrow { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 7px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); }
-.back-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.back-arrow:hover { color: var(--accent); }
 .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
 .play-icon svg { width: 22px; height: 22px; fill: currentColor; }
 .play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

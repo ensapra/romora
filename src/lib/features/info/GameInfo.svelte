@@ -221,10 +221,6 @@
         {/if}
   {/snippet}
   {#snippet meta()}{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}{/snippet}
-  {#snippet badges()}
-    <div class="pane-tags">{#each details?.genres?.slice(0, 3) ?? [] as genre}<span class="pane-tag">{genre}</span>{/each}</div>
-    {#if details?.rating != null}<span class="pane-tag accent">★ {details.rating.toFixed(1)}</span>{/if}
-  {/snippet}
   {#snippet primary()}
   {#if game.save_only}
     <!-- Only the save is known: RomM (or the saves folder) has it, the library has no ROM for it. -->
@@ -245,7 +241,10 @@
     </div>
   {/if}
     <section class="pane-section" aria-label="About">
-      <h3 class="section-title">About</h3>
+      <h3 class="section-title">About<span class="section-tags">
+    <div class="pane-tags">{#each details?.genres?.slice(0, 3) ?? [] as genre}<span class="pane-tag">{genre}</span>{/each}</div>
+    {#if details?.rating != null}<span class="pane-tag accent">★ {details.rating.toFixed(1)}</span>{/if}
+      </span></h3>
       {#if error}
         <p class="error">{error}</p>
       {:else if !details}

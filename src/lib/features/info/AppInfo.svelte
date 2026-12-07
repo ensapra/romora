@@ -181,12 +181,6 @@
     {/if}
     {#if noGame}· <span class="no-game" title={item.requires ? `You need: ${item.requires}` : "It isn't in your library"}>You don't have this game</span>{/if}
   {/snippet}
-  {#snippet badges()}
-    <div class="pane-tags">
-      {#if app}<span class="pane-tag accent">Installed · {app.version}</span>{/if}
-    </div>
-    {#if item.rating?.score}<span class="pane-tag accent" title="Players' rating{item.rating.count ? ` (${item.rating.count})` : ''}">★ {item.rating.score.toFixed(1)}</span>{/if}
-  {/snippet}
   {#snippet status()}
     {#if hasFile === false && support?.install !== false}<p class="muted small">Its newest release has no file for this device yet.</p>{/if}
     {#if confirmAnyway}<p class="warn small">VirusTotal flags this file. Press install again to install it anyway.</p>{/if}
@@ -194,7 +188,12 @@
   {/snippet}
   {#snippet primary()}
     <section class="pane-section" aria-label="About">
-      <h3 class="section-title">About</h3>
+      <h3 class="section-title">About<span class="section-tags">
+    <div class="pane-tags">
+      {#if app}<span class="pane-tag accent">Installed · {app.version}</span>{/if}
+    </div>
+    {#if item.rating?.score}<span class="pane-tag accent" title="Players' rating{item.rating.count ? ` (${item.rating.count})` : ''}">★ {item.rating.score.toFixed(1)}</span>{/if}
+      </span></h3>
       {#if item.description}
         <p class="pane-summary" class:clamped={!expanded}>{item.description}</p>
         {#if item.description.length > 260}<button class="pane-more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>{/if}
