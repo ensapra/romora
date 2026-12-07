@@ -87,12 +87,37 @@
       previous?.focus({ preventScroll: true });
     };
   });
+
+  // A window over the app when it is wide enough and the section list fits in it unscrolled;
+  // otherwise its own full screen, as before.
+  let side = $state<HTMLElement>();
+  let windowed = $state(false);
+  let fit = $state(0);
+  function measure() {
+    const el = side;
+    if (!el) return;
+    const css = getComputedStyle(el);
+    const kids = [...el.children] as HTMLElement[];
+    const gap = parseFloat(css.rowGap) || 0;
+    const need = kids.reduce((h, k) => h + k.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1) + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + 2;
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar")) || 0;
+    fit = Math.ceil(need);
+    windowed = innerWidth > 900 && need <= innerHeight - bar - 96;
+  }
+  $effect(() => {
+    if (!side) return;
+    const ro = new ResizeObserver(measure);
+    for (const k of side.children) ro.observe(k);
+    addEventListener("resize", measure);
+    measure();
+    return () => (ro.disconnect(), removeEventListener("resize", measure));
+  });
 </script>
 
 <!-- Wide screens: a window over the app, which blurs behind it. Narrow: its own full screen. -->
-<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>
-<div class="settings" class:showing-page={showingPage} aria-label="Settings" data-nav-scope>
-  <nav class="side" aria-label="Settings sections">
+{#if windowed}<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>{/if}
+<div class="settings" class:windowed class:showing-page={showingPage} style:--settings-fit="{fit}px" aria-label="Settings" data-nav-scope>
+  <nav class="side" bind:this={side} aria-label="Settings sections">
     <header class="side-header">
       <h2>Settings</h2>
       <button class="btn ghost phone-only" onclick={onClose}>Done</button>
@@ -211,21 +236,17 @@
     margin-bottom: 18px;
   }
   .settings-scrim { z-index: 10; }
-  @media (min-width: 901px) and (min-height: 561px) {
-    .settings {
-      inset: calc(var(--titlebar, 0px) + 48px) 48px 48px;
-      margin: auto;
-      width: min(1080px, calc(100% - 96px));
-      height: min(780px, calc(100% - 96px - var(--titlebar, 0px)));
-      border: 1px solid var(--line);
-      border-radius: var(--radius-dialog);
-      overflow: hidden;
-      box-shadow: 0 24px 64px color-mix(in srgb, var(--media-black) 45%, transparent);
-    }
+  .settings.windowed {
+    inset: calc(var(--titlebar, 0px) + 48px) 48px 48px;
+    margin: auto;
+    width: min(1080px, calc(100% - 96px));
+    height: min(max(780px, var(--settings-fit)), calc(100% - 96px - var(--titlebar, 0px)));
+    border: 1px solid var(--line);
+    border-radius: var(--radius-dialog);
+    overflow: hidden;
+    box-shadow: 0 24px 64px color-mix(in srgb, var(--media-black) 45%, transparent);
   }
-  @media (max-width: 900px), (max-height: 560px) {
-    .settings-scrim { display: none; }
-  }
+  .settings.windowed .side { overflow: hidden; }
   @media (max-width: 700px) {
     .settings {
       grid-template-columns: 190px minmax(0, 1fr);
