@@ -26,6 +26,8 @@ pub struct Where<'a> {
 pub struct Bridge {
     pub dir: PathBuf,
     pub matching: SaveMatching,
+    /// `Tree`: the archive's file name in the game's save folder, the same on every device.
+    pub archive: Option<String>,
 }
 
 /// The emulator's save folder for this platform, or None when the entry has no usable one.
@@ -39,12 +41,24 @@ pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<
         .replace("{install}", &at.install.to_string_lossy())
         .replace("{program_dir}", &at.program_dir.to_string_lossy())
         .replace("{rom_dir}", &rom_dir.to_string_lossy());
+    // Android: `{shared}` is Romora's folder in shared storage, `{storage}` that storage's root.
     let path = match at.shared {
-        Some(shared) => path.replace("{shared}", &shared.to_string_lossy()),
+        Some(shared) => {
+            let path = path.replace("{shared}", &shared.to_string_lossy());
+            match shared.parent() {
+                Some(storage) => path.replace("{storage}", &storage.to_string_lossy()),
+                None => path,
+            }
+        }
         None => path,
     };
+    // Named after the location as the entry gives it, so every device finds the same archive.
+    let archive = (loc.matching == SaveMatching::Tree).then(|| {
+        let hash = loc.path.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+        format!("port-{hash:016x}.romora-saves.zip")
+    });
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.
-    (!path.contains('{') && !path.contains("..")).then(|| Bridge { dir: PathBuf::from(path), matching: loc.matching })
+    (!path.contains('{') && !path.contains("..")).then(|| Bridge { dir: PathBuf::from(path), matching: loc.matching, archive })
 }
 
 /// Whether a file name is one sync and the bridge leave alone (hidden, temporary, archives
@@ -114,10 +128,11 @@ fn copy_if_newer(from: &Path, to: &Path) -> Result<bool, String> {
 
 /// Before launch: puts the game's synced saves where the emulator reads them.
 pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<usize, String> {
-    let files = match bridge.matching {
-        SaveMatching::Rom => game_saves(save_dir, rom),
+    let files = match (bridge.matching, &bridge.archive) {
+        (SaveMatching::Tree, Some(archive)) => return super::tree_saves::unpack(&save_dir.join(archive), &bridge.dir),
+        (SaveMatching::Rom, _) => game_saves(save_dir, rom),
         // The game's own folder only holds this game's saves.
-        SaveMatching::Changed => all_saves(save_dir),
+        (SaveMatching::Changed | SaveMatching::Tree, _) => all_saves(save_dir),
     };
     let mut n = 0;
     for file in files {
@@ -130,9 +145,12 @@ pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<usiz
 /// `since` is when the game started: with `Changed` matching, files written from then on are
 /// this game's.
 pub fn collect(bridge: &Bridge, save_dir: &Path, rom: &Path, since: SystemTime) -> Result<usize, String> {
-    let files = match bridge.matching {
-        SaveMatching::Rom => game_saves(&bridge.dir, rom),
-        SaveMatching::Changed => {
+    let files = match (bridge.matching, &bridge.archive) {
+        (SaveMatching::Tree, Some(archive)) => {
+            return super::tree_saves::pack(&bridge.dir, &save_dir.join(archive)).map(usize::from);
+        }
+        (SaveMatching::Rom, _) => game_saves(&bridge.dir, rom),
+        (SaveMatching::Changed | SaveMatching::Tree, _) => {
             all_saves(&bridge.dir).into_iter().filter(|f| modified(f).is_some_and(|t| t >= since)).collect()
         }
     };
@@ -162,12 +180,25 @@ mod tests {
     fn resolves_save_folders() {
         let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), shared: None };
         let locs = [loc("windows-x86_64", "{install}/Saves"), loc("*", "{rom_dir}")];
-        let dir = |p: &str| Some(Bridge { dir: PathBuf::from(p), matching: SaveMatching::Rom });
+        let dir = |p: &str| Some(Bridge { dir: PathBuf::from(p), matching: SaveMatching::Rom, archive: None });
         assert_eq!(folder(&locs, "windows-x86_64", &at), dir("/emu/snes9x/Saves"));
         assert_eq!(folder(&locs, "linux-x86_64", &at), dir("/games/snes"));
         assert_eq!(folder(&[loc("*", "{program_dir}/NVRAM")], "linux-x86_64", &at), dir("/emu/snes9x/bin/NVRAM"));
         assert_eq!(folder(&[loc("*", "{data}/x")], "linux-x86_64", &at), None);
         assert_eq!(folder(&[], "linux-x86_64", &at), None);
+    }
+
+    #[test]
+    fn android_storage_folders_sync_as_a_tree() {
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), shared: Some(Path::new("/storage/emulated/0/Romora")) };
+        let tree = SaveLocation { platform: "android".into(), path: "{storage}/Snap64/saves".into(), matching: SaveMatching::Tree };
+        let b = folder(&[tree.clone()], "android", &at).unwrap();
+        assert_eq!(b.dir, PathBuf::from("/storage/emulated/0/Snap64/saves"));
+        let name = b.archive.unwrap();
+        assert!(name.starts_with("port-") && name.ends_with(".romora-saves.zip"));
+        // Without "All files access" there is no shared folder, so nothing is guessed.
+        let none = Where { shared: None, ..at };
+        assert_eq!(folder(&[tree], "android", &none), None);
     }
 
     #[test]
@@ -189,7 +220,7 @@ mod tests {
         let rom = Path::new("/games/gba/Pokemon.gba");
         std::fs::write(saves.join("Pokemon.sav"), b"synced").unwrap();
 
-        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Rom };
+        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Rom, archive: None };
         assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
         assert_eq!(std::fs::read(emu.join("Pokemon.sav")).unwrap(), b"synced");
         // Same time on both sides: nothing to do.
@@ -212,7 +243,7 @@ mod tests {
         let saves = tmp("changed-saves");
         let emu = tmp("changed-emu");
         let rom = Path::new("/games/n64/Mario Kart 64 (USA).z64");
-        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Changed };
+        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Changed, archive: None };
         let set_time = |p: &Path, t: SystemTime| std::fs::File::options().write(true).open(p).unwrap().set_modified(t).unwrap();
         let old = SystemTime::now() - std::time::Duration::from_secs(3600);
 

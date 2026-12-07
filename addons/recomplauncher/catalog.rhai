@@ -93,6 +93,11 @@ fn catalog(r, ctx) {
             }
         }
         if type_of(a.launcher) == "map" { e.profile = a.launcher; }
+        // Android: where the app keeps its saves in shared storage, which Romora reads with
+        // "All files access". Several paths are alternatives: the first is used.
+        if type_of(a.android_saves) == "array" && a.android_saves.len() > 0 && type_of(a.android_saves[0]) == "string" && a.android_saves[0].starts_with("{storage}/") {
+            e.saves = [#{ platform: "android", path: a.android_saves[0], matching: "tree" }];
+        }
         let kind = if boot == () || type_of(boot.kind) != "string" { "" } else { boot.kind };
         if a.setup_required == true || kind == "installer" {
             e.unsupported = "It installs with its own setup program, which Romora doesn't run.";

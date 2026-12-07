@@ -268,6 +268,9 @@ pub enum SaveMatching {
     /// something else (the game's internal title, a hash). The game's synced files are put
     /// in the folder before it starts.
     Changed,
+    /// The whole folder, sub-folders included, is this game's (a port's own save folder).
+    /// It syncs as one archive (`launcher::tree_saves`).
+    Tree,
 }
 
 /// A game a recomp is built from. The player's ROM of this game is used to set it up.

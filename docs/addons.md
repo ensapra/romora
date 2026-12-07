@@ -19,6 +19,13 @@ projects; three only fill in setup for projects the others list, and are hidden 
 | [libretro firmware](../addons/libretro-firmware) | libretro-database `dat/System.dat` (known BIOS dumps: name, size, MD5) | profiles |
 | [Emulator setup](../addons/emulator-setup) | its own `entries.json`: emulator settings, BIOS, saves and port save folders no source has | profiles |
 
+**Use everything the source gives.** When you build or update an Addon, map every field the
+source offers that Romora can use, not only the ones needed to list a project. Builds and
+details for every platform the source names (Android included: APKs, package names, save
+folders), save locations, launch details, pictures, ratings, dates, notes. Leave a field out
+only when Romora has nowhere to put it yet, and say so in the script's comments so it can be
+added later. When a source says something about Android, use it.
+
 Players manage them in **Settings › Addons**: turn them on and off, order them, refresh, roll
 back an update, remove, add one by address (the green **+**) and add any other Addon in this
 repository from **More Addons**.

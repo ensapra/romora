@@ -69,8 +69,9 @@ pub fn of(m: &Manifest, platform: &str) -> SaveSupport {
     }
     if platform == "android" {
         // Android apps keep saves in their own storage, which another app cannot read, unless
-        // the entry puts them in Romora's shared folder for Android specifically.
-        if m.saves.iter().any(|l| l.platform == "android" && l.path.contains("{shared}")) {
+        // the entry puts them in shared storage (Romora's folder or the storage root, which
+        // Romora reads with "All files access") for Android specifically.
+        if m.saves.iter().any(|l| l.platform == "android" && (l.path.contains("{shared}") || l.path.contains("{storage}"))) {
             return SaveSupport::Synced;
         }
         return SaveSupport::NotSynced {
