@@ -5,7 +5,7 @@ name: Release
 # Each run:
 #   1. picks the next version (patch bump from the latest v* tag, or the bump chosen when run by hand)
 #   2. creates a draft release whose notes list the commits since the previous release
-#   3. builds Windows, Linux, macOS (universal) and Android and uploads them (desktop bundles are
+#   3. builds Windows, Linux, macOS (Apple silicon, Intel) and Android and uploads them (desktop bundles are
 #      signed for the updater; the macOS app is not yet signed or notarized by Apple)
 #   4. tidies the assets down to one file per platform, then publishes, which makes the in-app updater offer it
 #   5. deletes releases (and their tags) older than the newest KEEP_RELEASES
@@ -36,6 +36,12 @@ env:
   ROMORA_GITHUB_CLIENT_ID: ${{ vars.ROMORA_GITHUB_CLIENT_ID }}
   # How many published releases to keep; older ones and their tags are deleted after each release.
   KEEP_RELEASES: 3
+  # Release build speed: thin LTO with parallel codegen instead of Cargo.toml's fat LTO with one
+  # codegen unit. The fat link step ran on a single core for ~6 min per target (twice on macOS).
+  # Still fully optimised (opt-level 3, stripped); the binary is a few percent bigger at most.
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+  CARGO_INCREMENTAL: 0
 
 concurrency:
   group: release
@@ -106,7 +112,8 @@ jobs:
             echo "| --- | --- |"
             echo "| Windows | \`Romora_${VERSION}_x64-setup.exe\` |"
             echo "| Linux | \`Romora_${VERSION}_amd64.AppImage\` |"
-            echo "| macOS (Apple silicon and Intel) | \`Romora_${VERSION}_universal.dmg\` |"
+            echo "| macOS (Apple silicon) | \`Romora_${VERSION}_aarch64.dmg\` |"
+            echo "| macOS (Intel) | \`Romora_${VERSION}_x64.dmg\` |"
             echo "| Android | \`Romora_${VERSION}_android_arm64.apk\` |"
             echo
             echo "\`SHA256SUMS.txt\` lists checksums. \`latest.json\` is read by the in-app updater."
@@ -135,18 +142,24 @@ jobs:
 
   desktop:
     needs: prepare
-    name: Build (${{ matrix.os }})
+    name: Build (${{ matrix.os }}${{ matrix.arch && format(' {0}', matrix.arch) || '' }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
           - os: ubuntu-22.04
-          # One universal app for Apple silicon and Intel Macs. tauri-action lists it in
-          # latest.json for both darwin-aarch64 and darwin-x86_64.
+          # Apple silicon and Intel as two jobs running side by side (a universal app built both
+          # one after the other, ~20 min). tauri-action lists each in latest.json under its own
+          # darwin-aarch64 / darwin-x86_64 key, so the in-app updater picks the right one.
           - os: macos-latest
-            args: --target universal-apple-darwin
-            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            arch: aarch64
+            args: --target aarch64-apple-darwin
+            rust_targets: aarch64-apple-darwin
+          - os: macos-latest
+            arch: x86_64
+            args: --target x86_64-apple-darwin
+            rust_targets: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     # macOS is very experimental: a failed Mac build must not hold back the other platforms.
     # The release then simply has no macOS files (see "Drop a half-finished macOS build" below).
@@ -170,6 +183,9 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          # One cache per platform and arch; also saved when a build fails, so a retry is faster.
+          key: release-${{ matrix.arch || 'native' }}
+          cache-on-failure: true
       - run: npm ci
       - run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
 
@@ -203,6 +219,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: release
+          cache-on-failure: true
       - run: npm ci
       - run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
 
@@ -247,15 +265,18 @@ jobs:
           TAG: v${{ needs.prepare.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
-          # Drop a half-finished macOS build: if the Mac job failed, latest.json has no darwin
-          # entry, so any .dmg or .app.tar.gz it managed to upload would never be offered.
+          # Drop a half-finished macOS build: if a Mac job failed, latest.json has no entry for
+          # that arch, so any .dmg or .app.tar.gz it managed to upload would never be offered.
           gh release download "$TAG" -R "$REPO" -p latest.json -O latest.json
-          if ! jq -e '.platforms | keys | any(startswith("darwin"))' latest.json > /dev/null; then
-            echo "::warning::No macOS build in this release (the macOS job failed or was skipped)."
-            for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name | select(endswith(".dmg") or endswith(".app.tar.gz"))'); do
-              gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
-            done
-          fi
+          for pair in aarch64:aarch64 x86_64:x64; do
+            key=${pair%%:*}; file=${pair##*:}
+            if ! jq -e --arg k "darwin-$key" '.platforms | has($k)' latest.json > /dev/null; then
+              echo "::warning::No macOS $key build in this release (its job failed or was skipped)."
+              for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq ".assets[].name | select((endswith(\".dmg\") or endswith(\".app.tar.gz\")) and contains(\"_$file\"))"); do
+                gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
+              done
+            fi
+          done
           rm latest.json
           # Signatures are embedded in latest.json; the .sig files are redundant. macOS keeps two
           # files: the .dmg to install and the .app.tar.gz the in-app updater downloads.

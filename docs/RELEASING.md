@@ -1,9 +1,10 @@
 # Releasing
 
 Releases only happen by hand: run the Release workflow from the Actions tab (Actions >
-Release > Run workflow, with a patch, minor or major bump). It builds Windows and Linux installers, a universal macOS app (Apple silicon and Intel) and an Android APK,
+Release > Run workflow, with a patch, minor or major bump). It builds Windows and Linux installers, macOS apps for Apple silicon and Intel (two .dmg files, built side by side) and an Android APK,
 and publishes them as a GitHub release whose notes list the commits since the previous one.
-macOS is very experimental: if its build fails, the release goes out without macOS files.
+macOS is very experimental: if a Mac build fails, the release goes out without that Mac file.
+Release builds use thin LTO with parallel codegen (set in `release.yml`) to keep the run short.
 The version is the previous release's number with the chosen part bumped. Only the newest 3 releases are
 kept; older releases and their tags are deleted.
 
