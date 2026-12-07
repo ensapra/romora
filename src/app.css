@@ -32,6 +32,10 @@
   --radius-card: 12px;
   --radius-dialog: 20px;
   --control-height: 48px;
+  --settings-width: 640px;
+  --settings-row-gap: 6px;
+  --settings-group-gap: 24px;
+  --settings-control-height: 36px;
   --duration-fast: 0.15s;
   --radius: 14px;
   color-scheme: dark;

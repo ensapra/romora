@@ -4,7 +4,7 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 
 - `src/app.css`: theme colors, spacing, radii, typography, global buttons and fields.
 - `src/lib/ui/controls.css`: settings rows, segmented choices, switches, compact buttons and dialog content. Imported once by `app.css`, including in the browser preview.
-- `src/lib/ui/Toggle.svelte`: switch markup and accessibility; callers own the value and action.
+- `src/lib/ui/`: shared rows, groups, adaptive choices and switches; callers own values and actions.
 - Other `.svelte` files: screen composition, behavior and styles unique to that component.
 
 Use theme variables instead of literal colors. Reuse the spacing and radius variables for shared controls. Add a shared variant here when multiple screens need it, rather than copying its rules into each screen.
@@ -35,21 +35,48 @@ Use native button attributes (`disabled`, `type`, `aria-label`, `data-*`) as nee
 
 `Toggle` forwards button attributes and events. It does not update the value itself, so asynchronous settings can keep their existing save/error handling. A switch without visible text must have an `aria-label`. Use `class="compact"` for an indicator inside an existing row.
 
-## Settings and choices
+## Settings pages, groups and rows
+
+Use `settings-page` for the page's content column. It owns the maximum width, the label/control split and spacing between groups. `SettingGroup` owns heading and row spacing. Keep related rows inside one group; don't create a section for every individual row.
+
+Use `SettingRow` for labeled fields, choices and account values. It owns the label column and the inset control area, so each screen cannot silently introduce different padding or control heights. Use `controlId` with the matching input `id` to associate the caption with a field; clicking the caption then focuses that field.
 
 ```svelte
-<div class="setting-row">
-  <span>Artwork shape</span>
-  <div class="segmented two" role="radiogroup" aria-label="Artwork shape">
-    <button role="radio" aria-checked={shape === "portrait"}
-      class:on={shape === "portrait"} onclick={() => (shape = "portrait")}>Portrait</button>
-    <button role="radio" aria-checked={shape === "square"}
-      class:on={shape === "square"} onclick={() => (shape = "square")}>Square</button>
-  </div>
+<script lang="ts">
+  import ChoiceControl from "$lib/ui/ChoiceControl.svelte";
+  import SettingGroup from "$lib/ui/SettingGroup.svelte";
+  import SettingRow from "$lib/ui/SettingRow.svelte";
+</script>
+
+<div class="settings-page">
+  <SettingGroup heading="Connection">
+    <SettingRow controlId="server-address">
+      {#snippet caption()}<span>Server address</span>{/snippet}
+      <input id="server-address" class="field" type="url" />
+    </SettingRow>
+    <SettingRow>
+      {#snippet caption()}<span>Account</span>{/snippet}
+      <span class="setting-value">
+        <span>{accountName}</span>
+        <button class="btn ghost compact-btn">Sign out</button>
+      </span>
+    </SettingRow>
+  </SettingGroup>
 </div>
 ```
 
-`setting-row` aligns the label with its control, including fields and account values. Set `--control-w` on the containing screen to align all rows; it defaults to `300px`. `segmented` supports `two`, `three`, `four` and `five` column variants, with shared phone sizing. An unqualified group uses four columns on desktop and two on phones.
+Use `ChoiceControl` inside a row for a small set of named choices. Pass `label`, `options` (`id`, `label`, optional `hint`), `value` and `onchange`. It renders segmented buttons when there is space and a native dropdown when its own container is narrow (300px for up to three choices, 340px for four, and 400px for larger groups). This works in small desktop windows as well as phones. Both views share the same value and callback, so resizing preserves the selection. Avoid handwritten segmented controls and phone-specific abbreviated labels.
+
+```svelte
+<SettingRow>
+  {#snippet caption()}<span>Theme</span>{/snippet}
+  <ChoiceControl label="Theme" options={themes} value={theme} onchange={setTheme} />
+</SettingRow>
+```
+
+Keyboard arrows and typing use the native select behavior. Controllers can focus dropdowns and use left/right or A to change the value; up/down moves between settings.
+
+`--settings-row-gap`, `--settings-group-gap`, `--settings-control-height` and `--settings-width` in `app.css` define the settings layout. Avoid screen-specific overrides. `Toggle` shares the outer row dimensions while retaining the native switch interaction.
 
 Use `action-row` to group buttons with consistent wrapping and spacing; add `end` to align them to the end of a form.
 

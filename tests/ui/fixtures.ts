@@ -73,3 +73,11 @@ export const test = base.extend<{ library: Page; noErrors: void; group: Group | 
   },
 });
 export { expect };
+
+
+/** Settings choices use buttons in wide controls and a native select in narrow ones. */
+export async function choose(page: Page, label: string, option: string) {
+  const dropdown = page.getByRole("combobox", { name: label, exact: true });
+  if (await dropdown.isVisible()) await dropdown.selectOption({ label: option });
+  else await page.getByRole("radiogroup", { name: label, exact: true }).getByRole("radio", { name: option, exact: true }).click();
+}

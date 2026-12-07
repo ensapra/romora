@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingRow from "./ui/SettingRow.svelte";
   import { onMount } from "svelte";
   import { openUrl } from "./api";
   import { cancelSignIn, github, loadGithub, signIn, signOut } from "./github.svelte";
@@ -22,11 +23,13 @@
     </div>
   </div>
 {:else if github.login}
-  <div class="row">
-    <span>Signed in as</span>
-    <span class="muted">{github.login}</span>
-  </div>
-  <button class="btn" onclick={signOut}>Sign out of GitHub</button>
+  <SettingRow>
+    {#snippet caption()}<span>Signed in as</span>{/snippet}
+    <span class="setting-value">
+      <span>{github.login}</span>
+      <button class="btn ghost compact-btn" onclick={signOut}>Sign out of GitHub</button>
+    </span>
+  </SettingRow>
 {:else}
   <p class="muted small">Sign in to keep your settings and favourites in a secret gist on your GitHub account.</p>
   <button class="btn" onclick={signIn}>Sign in with GitHub</button>
@@ -46,11 +49,6 @@
     font-size: 1.6rem;
     letter-spacing: 0.12em;
     font-variant-numeric: tabular-nums;
-  }
-  .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
   }
   .small {
     font-size: 0.85rem;
