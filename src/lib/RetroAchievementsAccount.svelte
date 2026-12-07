@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingRow from "./ui/SettingRow.svelte";
   import { onMount } from "svelte";
   import { api, openUrl, type RaAccount } from "./api";
 
@@ -48,23 +49,32 @@
 {#if !account}
   <p class="muted small">Checking...</p>
 {:else if account.user && !editing}
-  <div class="setting-row">
-    <span>Account</span>
-    <span class="value"><strong>{account.user}</strong><button class="btn ghost compact-btn" onclick={signOut}>Sign out</button></span>
-  </div>
-  <div class="setting-row" title={account.emulators ? "DuckStation, PCSX2 and PPSSPP are signed in before each game, so unlocks count" : "Sign in again with your password to have emulators signed in for you"}>
-    <span>Emulators</span>
-    <span class="value"><span class="muted">{account.emulators ? "Signed in for you" : "Not signed in"}</span><button class="btn ghost compact-btn" onclick={edit}>{account.emulators ? "Change" : "Sign in"}</button></span>
-  </div>
+  <SettingRow>
+    {#snippet caption()}<span>Account</span>{/snippet}
+    <span class="setting-value"><strong>{account.user}</strong><button class="btn ghost compact-btn" onclick={signOut}>Sign out</button></span>
+  </SettingRow>
+  <SettingRow title={account.emulators ? "DuckStation, PCSX2 and PPSSPP are signed in before each game, so unlocks count" : "Sign in again with your password to have emulators signed in for you"}>
+    {#snippet caption()}<span>Emulators</span>{/snippet}
+    <span class="setting-value"><span class="muted">{account.emulators ? "Signed in for you" : "Not signed in"}</span><button class="btn ghost compact-btn" onclick={edit}>{account.emulators ? "Change" : "Sign in"}</button></span>
+  </SettingRow>
 {:else}
   <p class="muted small">
     See your achievements in each game's info, and have emulators signed in for you. Your web API key is in your
     <button class="link" onclick={() => openUrl("https://retroachievements.org/settings")}>RetroAchievements settings</button>.
   </p>
   <form onsubmit={(e) => (e.preventDefault(), signIn())}>
-    <label class="setting-row"><span>User name</span><input class="field" bind:value={user} autocomplete="username" /></label>
-    <label class="setting-row"><span>Web API key</span><input class="field" type="password" bind:value={apiKey} autocomplete="off" /></label>
-    <label class="setting-row" title="Only used once, to sign emulators in; not kept"><span>Password <span class="muted">optional</span></span><input class="field" type="password" bind:value={password} autocomplete="current-password" /></label>
+    <SettingRow controlId="ra-user-name">
+      {#snippet caption()}<span>User name</span>{/snippet}
+      <input id="ra-user-name" aria-label="User name" class="field" bind:value={user} autocomplete="username" />
+    </SettingRow>
+    <SettingRow controlId="ra-web-api-key">
+      {#snippet caption()}<span>Web API key</span>{/snippet}
+      <input id="ra-web-api-key" aria-label="Web API key" class="field" type="password" bind:value={apiKey} autocomplete="off" />
+    </SettingRow>
+    <SettingRow title="Only used once, to sign emulators in; not kept" controlId="ra-password">
+      {#snippet caption()}<span>Password <span class="muted">optional</span></span>{/snippet}
+      <input id="ra-password" aria-label="Password" class="field" type="password" bind:value={password} autocomplete="current-password" />
+    </SettingRow>
     <p class="muted small">The key and the emulator sign-in stay on this device and are never synced.</p>
     <div class="action-row end">
       {#if editing}<button type="button" class="btn ghost" onclick={() => (editing = false)}>Cancel</button>{/if}
@@ -78,10 +88,8 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--settings-row-gap);
   }
-  .value { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-  .value strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small {
     font-size: 0.85rem;
     margin: 0;

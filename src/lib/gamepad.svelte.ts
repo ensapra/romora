@@ -54,6 +54,18 @@ function inFront() {
 
 function defaultAction(a: Action) {
   const el = document.activeElement as HTMLElement | null;
+  // A controller cannot open a native select popup through a synthetic click.
+  // Left/right (or A) changes its value; up/down still moves between settings.
+  if (el instanceof HTMLSelectElement && (a === "left" || a === "right" || a === "confirm")) {
+    const step = a === "left" ? -1 : 1;
+    const next = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + step));
+    const option = el.options[next];
+    if (option && next !== el.selectedIndex && !option.disabled) {
+      el.selectedIndex = next;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return;
+  }
   switch (a) {
     case "up":
     case "down":
@@ -73,7 +85,7 @@ function defaultAction(a: Action) {
 // ---------- Spatial navigation ----------
 
 // Buttons taken out of the tab order (title bar, scroll arrows) are mouse-only.
-const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), a[href], [tabindex="0"]';
+const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
 
 function scope(): ParentNode {
   const scopes = document.querySelectorAll("[data-nav-scope]");
@@ -267,6 +279,7 @@ function onKey(e: KeyboardEvent) {
     dispatch("search");
     return;
   }
+  if (e.target instanceof HTMLSelectElement) return;
   const a = KEYS[e.key];
   if (!a) return;
   if (typing && a !== "up" && a !== "down" && a !== "back") return;

@@ -1,43 +1,79 @@
-/* Shared controls. Use these classes directly on native elements; component CSS owns layout. */
+/* Shared settings layout and controls. Screen components compose these building blocks. */
 .btn.compact-btn {
   padding: 6px var(--space-3);
   font-size: var(--font-small);
 }
 
+.settings-page {
+  --control-w: min(360px, 60%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--settings-group-gap);
+  max-width: var(--settings-width);
+}
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--settings-row-gap);
+  min-width: 0;
+}
+.setting-group > .section-title { margin: 0 0 var(--settings-row-gap); }
 .setting-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--control-w, 300px);
+  grid-template-columns: minmax(0, 1fr) var(--control-w, 60%);
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control-height);
-  padding: 5px 5px 5px 14px;
+  padding: 6px 12px;
   background: var(--surface);
   border-radius: var(--radius-control);
 }
-.setting-row > span:first-child,
-.setting-row > label:first-child {
-  white-space: nowrap;
+.setting-label { min-width: 0; line-height: 1.3; }
+.setting-label > span,
+.setting-label > label {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.setting-row .field {
-  width: 100%;
-  padding-block: 7px;
+.setting-control {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  min-height: var(--settings-control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   background: var(--bg);
+  font-size: 0.88rem;
 }
+.setting-control > * { flex: 1; min-width: 0; }
+.setting-control .field {
+  width: 100%;
+  border: 0;
+  padding: 7px 10px;
+  background: transparent;
+}
+.setting-control:has(.field:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.setting-control .slider { width: 100%; margin: 0 10px; accent-color: var(--accent); }
+.setting-value { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-left: 10px; }
+.setting-value > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setting-value strong { font-weight: 500; }
+.setting-value .btn { flex: none; }
 
+.choice-control {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+}
 .segmented {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--choice-count), minmax(0, 1fr));
   gap: var(--space-1);
-  padding: var(--space-1);
-  background: var(--surface);
-  border-radius: var(--radius-card);
+  min-height: 100%;
 }
-.segmented.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.segmented.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.segmented.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.segmented.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .segmented button {
   display: inline-flex;
   align-items: center;
@@ -48,17 +84,35 @@
   padding: 7px 4px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.88rem;
+  font: inherit;
   font-weight: 600;
+  white-space: nowrap;
 }
-.segmented button.on {
-  background: var(--surface-2);
-  color: var(--text);
-}
-.setting-row .segmented {
+.segmented button.on { background: var(--surface-2); color: var(--text); }
+.choice-select {
+  display: none;
+  width: 100%;
+  min-height: calc(var(--settings-control-height) - 2px);
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
   background: transparent;
-  padding: 0;
-  margin: 0;
+  color: var(--text);
+  font: inherit;
+}
+.choice-select option { background: var(--bg); color: var(--text); }
+/* Adapt to the control's space, including narrow desktop windows and embedded panels. */
+@container (max-width: 300px) {
+  .choice-buttons { display: none; }
+  .choice-select { display: block; }
+}
+@container (max-width: 340px) {
+  .choice-buttons.four { display: none; }
+  .choice-select.four { display: block; }
+}
+@container (max-width: 400px) {
+  .choice-buttons.many { display: none; }
+  .choice-select.many { display: block; }
 }
 
 .toggle {
@@ -71,7 +125,7 @@
   border: 0;
   background: var(--surface);
   border-radius: var(--radius-control);
-  padding: 8px 14px;
+  padding: 6px 12px;
   text-align: left;
 }
 .toggle-label { min-width: 0; }
@@ -123,12 +177,9 @@
 .dialog-actions .ghost { margin-left: auto; }
 
 @media (max-width: 600px) {
-  .setting-row { gap: var(--space-2); }
-  .setting-row > span:first-child,
-  .setting-row > label:first-child { font-size: 0.92rem; }
-  .segmented button { min-height: 40px; }
-  .setting-row .segmented button { padding-inline: 2px; font-size: 0.8rem; }
-  .segmented.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .segmented:not(.two):not(.three):not(.four):not(.five) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .setting-row { gap: var(--space-2); padding-block: 5px; }
+  .settings-page { --settings-control-height: 42px; }
+  .setting-label { font-size: 0.92rem; }
+  .settings-page { --control-w: 62%; }
   .toggle { min-height: 52px; }
 }
