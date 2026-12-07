@@ -138,6 +138,7 @@ impl RomSource for SafFolderSource {
                     size: entry.size,
                     has_cover,
                     last_played: None,
+                    save_only: false,
                     cover: cached.map(|path| path.to_string_lossy().into_owned()),
                     downloaded: true,
                     deletable: false,

@@ -12,6 +12,8 @@ pub enum Step {
     Verify,
     Extract,
     Install,
+    /// A save going to RomM.
+    Upload,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +32,8 @@ pub enum Kind {
     Game,
     Emulator,
     Recomp,
+    /// A save sent to or brought from RomM during a sync.
+    Save,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -34,6 +34,9 @@ pub struct Game {
     /// Unix seconds of the last time it was played, here or (for RomM) on any device.
     /// The grids put the most recently played first.
     pub last_played: Option<i64>,
+    /// Known only through its save on RomM: the game itself isn't in the library.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub save_only: bool,
 }
 
 /// Everything the launcher needs to know about one game on this device.

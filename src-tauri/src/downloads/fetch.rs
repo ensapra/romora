@@ -125,6 +125,7 @@ pub async fn fetch(
             };
             file.write_all(&chunk).await?;
             received += chunk.len() as u64;
+            super::throttle::take(chunk.len() as u64).await;
             observer.progress(received, total);
         }
         file.flush().await?;

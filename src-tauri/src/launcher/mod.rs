@@ -36,7 +36,6 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::catalog::{self, Kind, Manifest};
-use crate::config::BiosSource;
 use crate::library::{GameFile, Library};
 use crate::{autosetup, favourites, options, romm, save_support, saves};
 use status::{emit, emit_failure, emit_setup_status, Failure, Stage, Status};
@@ -60,6 +59,11 @@ pub struct Launcher {
 }
 
 impl Launcher {
+    /// A game is open now.
+    pub fn is_playing(&self) -> bool {
+        self.running().is_some()
+    }
+
     pub fn new(app: &AppHandle) -> Self {
         let data_dir = app.path().app_data_dir().expect("data dir");
         Self { records: Records::load(&data_dir), running: Mutex::new(None) }
@@ -283,8 +287,9 @@ fn start_session(app: &AppHandle) -> (Instant, i64) {
 }
 
 /// Makes sure the BIOS, firmware and key files an emulator needs for a console are in the
-/// console's BIOS folder, fetching what RomM has when the BIOS source is RomM. Offline or
-/// without RomM, the files already there have to do.
+/// console's BIOS folder, fetching what RomM has when signed in: with RomM first in the BIOS
+/// order its copy replaces a different one, otherwise it only fills in missing files.
+/// Offline or without RomM, the files already there have to do.
 async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), autosetup::MissingBios> {
     if !autosetup::uses_bios(m, system) {
         return Ok(());
@@ -292,9 +297,9 @@ async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), 
     let lib = app.state::<Library>();
     let dir = lib.bios_dir(system);
     let mut not_allowed = false;
-    if lib.bios_source() == BiosSource::Romm {
+    {
         if let Ok(auth) = lib.romm_auth().await {
-            match autosetup::firmware::sync(&auth, system, &dir).await {
+            match autosetup::firmware::sync(&auth, system, &dir, lib.bios_from_romm_first()).await {
                 Err(romm::FirmwareError::NotAllowed) => not_allowed = true,
                 Err(romm::FirmwareError::Failed(e)) => eprintln!("Firmware from RomM for {system}: {e}"),
                 Ok(_) => {}

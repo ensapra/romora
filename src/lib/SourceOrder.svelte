@@ -2,10 +2,11 @@
   // Which Addons give one kind of thing (covers, games, ports...) and in which order they're asked:
   // the first one that has it wins. Lives in the setting section it belongs to.
   import { onMount } from "svelte";
-  import { api, onCatalogChanged, type AddonKind } from "./api";
+  import { api, onCatalogChanged, type AddonKind, type OrderItem } from "./api";
+  import { artworkChanged } from "./artwork.svelte";
 
-  let { kind, label, names }: { kind: AddonKind; label: string; names: Record<string, string> } = $props();
-  let order = $state<string[] | null>(null);
+  let { kind, label }: { kind: AddonKind; label: string } = $props();
+  let order = $state<OrderItem[] | null>(null);
   let error = $state("");
 
   const load = () => api.addonOrder(kind).then((o) => (order = o)).catch((e) => (error = String(e)));
@@ -16,6 +17,8 @@
   async function move(id: string, up: boolean) {
     try {
       order = await api.moveAddonIn(kind, id, up);
+      // Covers come from another place first now: show them again.
+      if (kind === "artwork") void artworkChanged();
     } catch (e) {
       error = String(e);
     }
@@ -27,16 +30,16 @@
   {#if order === null}
     <p class="muted small">{error || "Loading…"}</p>
   {:else if order.length === 0}
-    <p class="muted small">No Addon gives these yet.</p>
+    <p class="muted small">Nothing gives these yet.</p>
   {:else}
     <ol class="order" aria-label="{label} order">
-      {#each order as id, i (id)}
+      {#each order as { id, name }, i (id)}
         <li>
           <span class="pos">{i + 1}</span>
-          <span class="name">{names[id] ?? id}</span>
+          <span class="name">{name}</span>
           {#if order.length > 1}
-            <button class="btn ghost" disabled={i === 0} onclick={() => move(id, true)} aria-label="Move {names[id] ?? id} up" title="Asked earlier">↑</button>
-            <button class="btn ghost" disabled={i === order.length - 1} onclick={() => move(id, false)} aria-label="Move {names[id] ?? id} down" title="Asked later">↓</button>
+            <button class="btn ghost" disabled={i === 0} onclick={() => move(id, true)} aria-label="Move {name} up" title="Asked earlier">↑</button>
+            <button class="btn ghost" disabled={i === order.length - 1} onclick={() => move(id, false)} aria-label="Move {name} down" title="Asked later">↓</button>
           {/if}
         </li>
       {/each}

@@ -64,6 +64,7 @@ fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
         downloaded: lib.source_rom_local_path(&source.id, rom).is_file(),
         deletable: true,
         last_played: rom.rom_user.as_ref().and_then(|u| u.last_played.as_deref()).and_then(romm::parse_time),
+        save_only: false,
     }
 }
 

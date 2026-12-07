@@ -27,7 +27,14 @@ pub struct Listed<'a> {
 }
 
 /// Merges every Addon's entries. `choices` is the player's source per project id.
+#[cfg(test)]
 pub fn merge(listed: &[Listed], choices: &BTreeMap<String, String>, platform: &str) -> Vec<Manifest> {
+    merge_ranked(listed, &|i, _| i, choices, platform)
+}
+
+/// Like [`merge`], with the player's order per kind: `rank(i, kind)` is where `listed[i]`
+/// stands among the Addons giving that kind (Settings › Store), earlier preferred.
+pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choices: &BTreeMap<String, String>, platform: &str) -> Vec<Manifest> {
     // Old repository names point at the current one.
     let mut renamed: HashMap<String, String> = HashMap::new();
     for l in listed {
@@ -76,7 +83,7 @@ pub fn merge(listed: &[Listed], choices: &BTreeMap<String, String>, platform: &s
         .map(|key| {
             let group = groups.remove(key).unwrap_or_default();
             let (sources, profiles): (Vec<_>, Vec<_>) = group.into_iter().partition(|(rank, _)| listing(rank));
-            let mut merged = merge_group(&key.0, sources, listed, choices, platform);
+            let mut merged = merge_group(&key.0, sources, listed, &|i| rank(i, key.1), choices, platform);
             for (_, p) in &profiles {
                 fill_gaps(&mut merged, p);
                 fill_builds(&mut merged, p);
@@ -124,7 +131,7 @@ fn score(s: &Support) -> u8 {
     (s.install as u8) * 8 + (s.launch == Launch::Direct) as u8 * 4 + (s.configure as u8) * 2 + s.saves as u8
 }
 
-fn merge_group(key: &str, group: Vec<(usize, Manifest)>, listed: &[Listed], choices: &BTreeMap<String, String>, platform: &str) -> Manifest {
+fn merge_group(key: &str, group: Vec<(usize, Manifest)>, listed: &[Listed], rank: &dyn Fn(usize) -> usize, choices: &BTreeMap<String, String>, platform: &str) -> Manifest {
     // The id of the repository's current name, even when an Addon still lists the old one.
     let id = group.iter().find(|(_, m)| m.source.key() == key).unwrap_or(&group[0]).1.id.clone();
     let chosen = choices.get(&id);
@@ -137,7 +144,7 @@ fn merge_group(key: &str, group: Vec<(usize, Manifest)>, listed: &[Listed], choi
         .collect();
     ranked.sort_by(|(ra, a, sa), (rb, b, sb)| {
         let picked = |m: &Manifest| chosen.is_some_and(|c| *c == m.addon);
-        picked(b).cmp(&picked(a)).then(score(sb).cmp(&score(sa))).then(ra.cmp(rb))
+        picked(b).cmp(&picked(a)).then(score(sb).cmp(&score(sa))).then(rank(*ra).cmp(&rank(*rb)))
     });
 
     let mut merged = ranked[0].1.clone();
@@ -325,6 +332,20 @@ mod tests {
         assert_eq!(m.addon, "b");
         assert_eq!(m.sources.iter().map(|s| s.addon.as_str()).collect::<Vec<_>>(), ["b", "a"]);
         assert_eq!(m.sources[0].source_id, "zelda-64");
+    }
+
+    #[test]
+    fn the_order_for_the_entrys_kind_breaks_ties() {
+        let a = vec![port("a", "zelda", "Zelda64Recomp/Zelda64Recomp", "Majora's Mask", json!({}))];
+        let b = vec![port("b", "zelda", "Zelda64Recomp/Zelda64Recomp", "Majora's Mask", json!({}))];
+        let none = Firmware::new();
+        let listed = [Listed { addon: "a", name: "A", entries: &a, lists: true, firmware: &none }, Listed { addon: "b", name: "B", entries: &b, lists: true, firmware: &none }];
+        // Equal support: listing order wins, unless the ports order puts B first.
+        assert_eq!(merge(&listed, &BTreeMap::new(), "windows-x86_64")[0].addon, "a");
+        let b_first = |i: usize, k: Kind| if k == Kind::Port { 1 - i } else { i };
+        let out = merge_ranked(&listed, &b_first, &BTreeMap::new(), "windows-x86_64");
+        assert_eq!(out[0].addon, "b");
+        assert_eq!(out[0].sources.iter().map(|s| s.addon.as_str()).collect::<Vec<_>>(), ["b", "a"]);
     }
 
     #[test]

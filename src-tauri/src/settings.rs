@@ -85,6 +85,19 @@ pub fn valid_artwork_order(order: &[ArtworkSource]) -> bool {
     order.len() == 3 && default_artwork_order().iter().all(|s| order.contains(s))
 }
 
+/// Where BIOS, firmware and key files come from. The BIOS folder is always used; the order
+/// says which copy wins when RomM's differs from the folder's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BiosFrom {
+    Romm,
+    Folder,
+}
+
+pub fn default_bios_order() -> Vec<BiosFrom> {
+    vec![BiosFrom::Romm, BiosFrom::Folder]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtworkSettings {
     pub order: Vec<ArtworkSource>,
@@ -97,7 +110,7 @@ impl Default for ArtworkSettings {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
     pub conflict_policy: ConflictPolicy,
@@ -125,6 +138,23 @@ pub struct Settings {
     /// Which Addon each project installs from, by project id, when several list it.
     #[serde(default)]
     pub source_choices: std::collections::BTreeMap<String, String>,
+    /// BIOS: RomM first (its copy replaces a different one in the folder) or the folder
+    /// first (RomM only fills in missing files).
+    #[serde(default = "default_bios_order")]
+    pub bios_order: Vec<BiosFrom>,
+    /// Game sources by id, first asked first: when two have the same game, the first one's
+    /// copy shows. Sources not in it follow in the order they were added.
+    #[serde(default)]
+    pub roms_order: Vec<String>,
+    /// Downloads running at the same time (1 to 8).
+    #[serde(default = "default_max_downloads")]
+    pub max_downloads: usize,
+    /// Total download speed limit in MB/s; 0 = no limit.
+    #[serde(default)]
+    pub max_speed_mbps: u32,
+    /// Ports and emulators update themselves to their newest release.
+    #[serde(default = "yes")]
+    pub auto_update_apps: bool,
     /// Offer prerelease builds as updates. Installed prereleases and nightlies keep updating
     /// in their own channel either way; Romora never switches a channel by itself.
     #[serde(default)]
@@ -135,13 +165,40 @@ pub fn default_backups_per_save() -> usize {
     5
 }
 
-/// The backup counts offered in Settings.
-pub const BACKUP_CHOICES: [usize; 5] = [1, 3, 5, 10, 20];
+/// Backups per save file Settings accepts.
+pub const BACKUPS_RANGE: std::ops::RangeInclusive<usize> = 1..=50;
+/// Downloads at the same time Settings accepts.
+pub const DOWNLOADS_RANGE: std::ops::RangeInclusive<usize> = 1..=8;
+
+pub fn default_max_downloads() -> usize {
+    2
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    /// Every setting at its default, as a settings file without it gets.
+    fn default() -> Self {
+        serde_json::from_str("{}").expect("every setting has a default")
+    }
+}
 
 impl Settings {
     /// Backups kept per save file (5 when never set).
     pub fn backups_kept(&self) -> usize {
         if self.backups_per_save == 0 { default_backups_per_save() } else { self.backups_per_save }
+    }
+
+    /// The BIOS order, each place once.
+    pub fn bios(&self) -> Vec<BiosFrom> {
+        let ok = self.bios_order.len() == 2 && self.bios_order.contains(&BiosFrom::Romm) && self.bios_order.contains(&BiosFrom::Folder);
+        if ok { self.bios_order.clone() } else { default_bios_order() }
+    }
+
+    pub fn max_downloads(&self) -> usize {
+        self.max_downloads.clamp(*DOWNLOADS_RANGE.start(), *DOWNLOADS_RANGE.end())
     }
 
     pub fn artwork(&self) -> ArtworkSettings {
@@ -163,6 +220,19 @@ mod tests {
         let one = PerWindowMode { fullscreen: Some(1), ..Default::default() };
         assert_eq!(one.get(WindowMode::Borderless), Some(&1));
         assert_eq!(one.get(WindowMode::Windowed), None);
+    }
+
+    #[test]
+    fn new_settings_start_at_their_defaults() {
+        let s = Settings::default();
+        assert_eq!(s.max_downloads(), 2);
+        assert!(s.auto_update_apps);
+        assert_eq!(s.max_speed_mbps, 0);
+        assert_eq!(s.backups_kept(), 5);
+        assert_eq!(s.bios(), default_bios_order());
+        let odd: Settings = serde_json::from_str(r#"{"max_downloads":40,"bios_order":["romm","romm"]}"#).unwrap();
+        assert_eq!(odd.max_downloads(), 8);
+        assert_eq!(odd.bios(), default_bios_order());
     }
 
     #[test]

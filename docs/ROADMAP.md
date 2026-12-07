@@ -6,6 +6,7 @@ A to-do list of everything planned for Romora. Tick a box (on GitHub: edit the f
 
 Asked for, not started yet.
 
+- [ ] RomM as an Addon, through an Addon SDK (for now it has its own Settings section)
 - [ ] Open the app straight on the Home page
 - [ ] Customisable Home: pick and order its sections, such as Ready to play, Recently played, Favourites, Recently added
 - [x] Check recomps and emulators with VirusTotal before installing them, and show the result in the Store
@@ -117,6 +118,7 @@ Planned, not started.
 - [x] Emulator settings, portable mode and saves written before each game
 - [x] RetroAchievements: sign-in, game matching, progress and unlocks
 - [x] Two-way save sync with RomM, conflict policy, backups
+- [x] Settings rework: one line per setting; RomM section; order per kind (ports, emulators, games, BIOS, covers); download limits and auto-update in the core; save transfers in Downloads; save-only games; Saves tab removed
 - [x] Manual releases, one file per platform, update checks, desktop auto update
 - [x] CI: Windows, Linux, Android build, UI tests, live RomM tests
 - [x] Logo, README banner, UI preview page

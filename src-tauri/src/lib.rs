@@ -141,6 +141,8 @@ pub fn run() {
             // Each Addon's last good catalog straight away, then due refreshes in the background.
             app.manage(addons::Addons::new(app.handle()));
             addons::Addons::start(app.handle());
+            apps::auto_update::start(app.handle());
+            downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
@@ -173,7 +175,14 @@ pub fn run() {
             console_names,
             addons::addons_list,
             addons::addon_set_enabled,
-            addons::addon_move,
+            addons::addon_order,
+            addons::addon_order_move,
+            addons::addon_set_field,
+            addons::addon_check,
+            library::romm_connect,
+            library::romm_check,
+            downloads::download_settings,
+            downloads::set_download_settings,
             addons::addons_refresh,
             addons::addon_preview,
             addons::addon_install,
@@ -220,18 +229,13 @@ pub fn run() {
             library::clear_artwork_cache,
             library::game_details,
             library::cached_game_details,
-            library::folder_artwork,
-            library::set_folder_artwork,
             library::window_mode,
             system_insets::system_insets,
             library::set_window_mode,
             library::prereleases,
             library::set_prereleases,
-            library::artwork_settings,
-            library::set_artwork_settings,
             library::list_saves,
             saves::sync_game_saves,
-            saves::sync_all_saves,
             save_formats::save_compat,
             saves::resolve_save_conflict,
             saves::list_save_backups,
@@ -279,8 +283,6 @@ pub fn run() {
             launcher::running_game,
             launcher::open_bios_folder,
             launcher::open_game_folder,
-            library::bios_setup,
-            library::set_bios_source,
             library::romm_sign_in_again,
             library::romm_account,
             launcher::native_setup,

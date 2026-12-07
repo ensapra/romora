@@ -12,6 +12,7 @@ mod games;
 mod romm_saves;
 mod setup;
 mod tokens;
+pub mod order;
 
 pub use disk::*;
 pub use games::*;
@@ -112,6 +113,10 @@ impl Library {
     }
 
     /// The current setup, with RomM tokens attached (bug reports use it to scrub them).
+    pub(crate) fn secrets(&self) -> Arc<dyn SecretStore> {
+        self.secrets.clone()
+    }
+
     pub(crate) fn config(&self) -> AppConfig {
         self.config.locked().clone()
     }
@@ -345,9 +350,9 @@ impl Library {
         self.source_config(AppConfig::PRIMARY).as_ref().map(Source::from_config)
     }
 
-    /// Every source, the first one first.
+    /// Every source, in the player's order (Settings › Library › Games).
     pub fn sources(&self) -> Vec<Source> {
-        self.config.locked().all_sources().iter().map(Source::from_config).collect()
+        order::sources_in_order(&self.config.locked()).iter().map(Source::from_config).collect()
     }
 
     /// The source a game id belongs to: `source:<id>:...` for added sources, plain ids for

@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { AddonView, AppVersion, DownloadJob, ArtworkOption, ArtworkSettings, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
+import type { AddonView, AppVersion, DownloadJob, ArtworkOption, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 import { consoleName } from "./consoles";
 
@@ -15,7 +15,6 @@ export function on(event: string, cb: Listener): () => void {
 
 const KEY = "romora-preview-setup";
 const SOURCES_KEY = "romora-preview-sources";
-const ARTWORK_KEY = "romora-preview-artwork-settings";
 let memory: any = null;
 function store(value: any) {
   memory = value;
@@ -54,7 +53,6 @@ function persistedSources(): SourceInfo[] {
 function saveSources(sources: SourceInfo[]) {
   try { localStorage.setItem(SOURCES_KEY, JSON.stringify(sources)); } catch {}
 }
-let artworkSettings: ArtworkSettings = { order: ["local", "romm", "libretro"], online: true };
 const artworkChoices = new Map<string, string>();
 const customArtwork = new Map<string, string>();
 
@@ -147,11 +145,10 @@ games.push({
 });
 
 let conflictPolicy = "keep_newest";
-let folderArtwork = false;
 let windowMode: WindowMode = "fullscreen";
 let prereleases = false;
 
-// Addons, as Settings > Addons shows them: game sources, artwork and the Store's lists in one place.
+// Addons, as Settings > Addons shows them: covers and the Store's lists in one place.
 type Kind = AddonView["provides"][number];
 function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0, provides: Kind[] = ["ports", "emulators"]): AddonView {
   return {
@@ -159,19 +156,11 @@ function sampleAddon(id: string, name: string, description: string, capabilities
     enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
     report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
     problem: null, update_error: null, refresh_hours: 12,
-    provides, kinds_on: [...provides], fields: [], sign_in: null,
+    provides, fields: [], removable: true,
   };
 }
 const addons: AddonView[] = [
-  {
-    ...sampleAddon("romm-home", "RomM", "Your RomM server: games, BIOS, saves and covers.", [], true, 412, ["roms", "bios", "saves", "artwork"]),
-    fields: [
-      { id: "url", label: "Server address", kind: "url", value: "https://romm.home.lan", required: true },
-      { id: "username", label: "Username", kind: "text", value: "pau", required: true },
-      { id: "password", label: "Password", kind: "secret", value: "", set: true, required: true },
-    ],
-  },
-  sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art, title screens and logos for most consoles.", [], true, 0, ["artwork"]),
+  { ...sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art for games that have none, found by name on libretro's thumbnail server.", [], true, 0, ["artwork"]), removable: false, refresh_hours: null },
   { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), },
   {
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
@@ -181,15 +170,41 @@ const addons: AddonView[] = [
   sampleAddon("obtainium-emulators", "Obtainium Emulation Pack", "Android emulators from GitHub.", ["catalog"], true, 25, ["emulators"]),
   sampleAddon("romora-emulators", "Romora emulators", "Emulators no other source lists yet.", ["catalog"], true, 7, ["emulators"]),
 ];
-/** Per kind, the order Addons are asked in (Settings > Appearance for covers, Library for the rest). */
+/** Per kind, who is asked first (Settings › Store for ports and emulators, Library for games and BIOS, Appearance for covers). */
 const kindOrder: Record<string, string[]> = {};
-function orderFor(kind: Kind): string[] {
+const builtinOrder: Record<string, { id: string; name: string }[]> = {
+  roms: [{ id: "legacy", name: "romm.home.lan" }],
+  bios: [{ id: "romm", name: "RomM" }, { id: "folder", name: "BIOS folder" }],
+  artwork: [{ id: "local", name: "Beside the game file" }, { id: "romm", name: "RomM" }, { id: "libretro", name: "libretro thumbnails" }],
+};
+function orderFor(kind: Kind): { id: string; name: string }[] {
+  if (builtinOrder[kind]) {
+    const libretroOn = addons.find((a) => a.id === "libretro-thumbnails")?.enabled;
+    return builtinOrder[kind].filter((x) => kind !== "artwork" || x.id !== "libretro" || libretroOn);
+  }
   const ids = addons.filter((a) => a.enabled && a.provides.includes(kind)).map((a) => a.id);
   const known = (kindOrder[kind] ?? []).filter((id) => ids.includes(id));
-  return (kindOrder[kind] = [...known, ...ids.filter((id) => !known.includes(id))]);
+  kindOrder[kind] = [...known, ...ids.filter((id) => !known.includes(id))];
+  return kindOrder[kind].map((id) => ({ id, name: addons.find((a) => a.id === id)!.name }));
 }
-const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report }, kinds_on: [...a.kinds_on], fields: a.fields.map((f) => ({ ...f })), sign_in: a.sign_in && { ...a.sign_in } }));
+function moveIn(kind: Kind, id: string, up: boolean) {
+  const shown = orderFor(kind).map((x) => x.id);
+  const i = shown.indexOf(id);
+  const other = shown[up ? i - 1 : i + 1];
+  if (i < 0 || other === undefined) return;
+  if (builtinOrder[kind]) {
+    const list = builtinOrder[kind];
+    const a = list.findIndex((x) => x.id === id), b = list.findIndex((x) => x.id === other);
+    [list[a], list[b]] = [list[b], list[a]];
+  } else {
+    const list = kindOrder[kind];
+    [list[i], list[i + (up ? -1 : 1)]] = [list[i + (up ? -1 : 1)], list[i]];
+  }
+}
+const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report }, fields: a.fields.map((f) => ({ ...f })) }));
 const addonView = (id: string) => addonViews().find((a) => a.id === id)!;
+let downloadSettings = { max_downloads: 2, max_speed_mbps: 0, auto_update_apps: true };
+let rommAccount: { url: string; username: string } | null = { url: "https://romm.home.lan", username: "pau" };
 
 // Versions per entry, kept while the page is open.
 const versions = new Map<string, AppVersion[]>();
@@ -386,7 +401,6 @@ const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
 const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };
-let biosSource = "romm";
 function folderList() {
   const sizes: Record<string, number> = {
     roms: games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0),
@@ -534,15 +548,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "download_apk_update":
     case "install_apk_update":
       throw new Error("App updates are unavailable in the preview.");
-    case "artwork_settings": {
-      try { artworkSettings = JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? "null") ?? artworkSettings; } catch {}
-      return artworkSettings as T;
-    }
-    case "set_artwork_settings": {
-      artworkSettings = args.settings;
-      try { localStorage.setItem(ARTWORK_KEY, JSON.stringify(artworkSettings)); } catch {}
-      return undefined as T;
-    }
     case "artwork_options": {
       const chosen = artworkChoices.get(String(args.id)) ?? "local";
       const opts: ArtworkOption[] = [
@@ -595,11 +600,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const i = games.findIndex((g) => g.id === args.id);
       return (await cover(i)) as T;
     }
-    case "bios_setup":
-      return { source: biosSource, folder: folderList().find((f) => f.place === "bios")!.path, romm_available: true } as T;
-    case "set_bios_source":
-      biosSource = args.source;
-      return undefined as T;
     case "romm_sign_in_again":
       await sleep(400);
       return undefined as T;
@@ -699,11 +699,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_conflict_policy":
       conflictPolicy = args.policy;
       return undefined as T;
-    case "folder_artwork":
-      return folderArtwork as T;
-    case "set_folder_artwork":
-      folderArtwork = args.on;
-      return undefined as T;
     case "system_insets":
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
     case "addons_list":
@@ -713,39 +708,45 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       addons.find((a) => a.id === args.id)!.enabled = args.on;
       return addonViews() as T;
     case "addon_check": {
-      await sleep(700);
+      await sleep(500);
       const a = addons.find((x) => x.id === args.id)!;
-      const url = a.fields.find((f) => f.kind === "url")?.value ?? "";
-      return (url.startsWith("http") ? { ok: true, message: `Connected to ${url.replace(/^https?:\/\//, "")} · RomM 4.4, signed in` } : { ok: false, message: "Type the server address first" }) as T;
+      const missing = a.fields.find((f) => f.required && !f.set);
+      return (missing ? { ok: false, message: `Fill in ${missing.label} first` } : { ok: true, message: `Working: ${a.report.entries} entries` }) as T;
     }
+    case "romm_account":
+      return rommAccount as T;
+    case "romm_connect":
+    case "romm_check": {
+      await sleep(700);
+      if (cmd === "romm_connect") {
+        if (!/^https?:\/\//.test(String(args.url))) throw "Type the server address, starting with https://";
+        rommAccount = { url: args.url, username: args.username };
+      }
+      if (!rommAccount) return { ok: false, message: "RomM is not set up" } as T;
+      return { ok: true, message: `Connected to ${rommAccount.url.replace(/^https?:\/\//, "")} · RomM 4.4, signed in as ${rommAccount.username}` } as T;
+    }
+    case "download_settings":
+      return { ...downloadSettings } as T;
+    case "set_download_settings":
+      downloadSettings = { ...args.settings };
+      return { ...downloadSettings } as T;
     case "addon_order":
       return orderFor(args.kind) as T;
-    case "addon_order_move": {
-      const list = orderFor(args.kind);
-      const i = list.indexOf(String(args.id));
-      const to = args.up ? i - 1 : i + 1;
-      if (i >= 0 && to >= 0 && to < list.length) [list[i], list[to]] = [list[to], list[i]];
-      return [...list] as T;
-    }
-    case "addon_move": {
-      const i = addons.findIndex((a) => a.id === args.id);
-      const to = args.up ? i - 1 : i + 1;
-      if (i >= 0 && to >= 0 && to < addons.length) [addons[i], addons[to]] = [addons[to], addons[i]];
-      return addonViews() as T;
-    }
+    case "addon_order_move":
+      moveIn(args.kind, String(args.id), !!args.up);
+      return orderFor(args.kind) as T;
     case "addon_preview":
     case "addon_install": {
       const from = String(args.from ?? "").trim();
       if (!/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
       const parts = from.split("/").filter(Boolean);
       const id = (from.endsWith("/addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.json$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
-      const known: Record<string, string> = { steamgriddb: "SteamGridDB", "google-drive": "Google Drive" };
+      const known: Record<string, string> = { steamgriddb: "SteamGridDB" };
       if (cmd === "addon_preview")
         return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
-      const about: Record<string, string> = { steamgriddb: "Community covers, heroes and logos.", "google-drive": "Games and saves in your Google Drive." };
-      const a = sampleAddon(id, known[id] ?? id, about[id] ?? "An Addon from " + from, ["catalog"], false, 0, id === "steamgriddb" ? ["artwork"] : id === "google-drive" ? ["roms", "saves"] : ["ports"]);
+      const about: Record<string, string> = { steamgriddb: "Community ports list that needs an API key." };
+      const a = sampleAddon(id, known[id] ?? id, about[id] ?? "An Addon from " + from, ["catalog"], false, 0, ["ports"]);
       if (id === "steamgriddb") a.fields = [{ id: "api_key", label: "API key", kind: "secret", value: "", set: false, required: true }];
-      if (id === "google-drive") [a.sign_in, a.kinds_on] = [{ provider: "Google", account: null }, ["roms"]];
       addons.push(a);
       return addonViews().find((a) => a.id === id) as T;
     }
@@ -756,46 +757,18 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (i >= 0) addons.splice(i, 1);
       return addonViews() as T;
     }
-    case "addon_set_kind": {
-      const a = addons.find((x) => x.id === args.id)!;
-      a.kinds_on = a.kinds_on.filter((k) => k !== args.kind);
-      if (args.on) {
-        // Saves sync to one place.
-        if (args.kind === "saves") for (const o of addons) o.kinds_on = o.kinds_on.filter((k) => k !== "saves");
-        a.kinds_on.push(args.kind);
-      }
-      return addonViews() as T;
-    }
     case "addon_set_field": {
       const f = addons.find((x) => x.id === args.id)!.fields.find((x) => x.id === args.field)!;
       if (f.kind === "secret") [f.value, f.set] = ["", args.value !== ""];
-      else f.value = args.value;
+      else [f.value, f.set] = [args.value, args.value !== ""];
       return addonView(args.id) as T;
-    }
-    case "addon_sign_in":
-    case "addon_sign_out": {
-      const a = addons.find((x) => x.id === args.id)!;
-      if (a.sign_in) a.sign_in.account = cmd === "addon_sign_in" ? "pau@example.com" : null;
-      return addonView(args.id) as T;
-    }
-    case "addon_add_builtin": {
-      const n = addons.filter((a) => a.id.startsWith(args.kind)).length + 1;
-      const id = `${args.kind}-${n}`;
-      const a = args.kind === "romm"
-        ? { ...sampleAddon(id, "RomM", "Your RomM server: games, BIOS, saves and covers.", [], false, 0, ["roms", "bios", "saves", "artwork"] as Kind[]), fields: [{ id: "url", label: "Server address", kind: "url" as const, value: "", required: true }, { id: "username", label: "Username", kind: "text" as const, value: "", required: true }, { id: "password", label: "Password", kind: "secret" as const, value: "", set: false, required: true }] }
-        : { ...sampleAddon(id, "Folder", "Games, BIOS and saves in a folder on this device, with covers found next to them.", [], false, 0, ["roms", "bios", "saves", "artwork"] as Kind[]), fields: [{ id: "path", label: "Folder", kind: "folder" as const, value: String(args.path ?? "~/Games 2"), required: true }] };
-      a.kinds_on = a.kinds_on.filter((k) => k !== "saves");
-      a.report.refreshed_at = null;
-      addons.splice(addons.findIndex((x) => x.provides.includes("ports") || x.provides.includes("emulators")), 0, a);
-      return addonView(id) as T;
     }
     case "addon_directory": {
       const raw = (id: string) => `https://raw.githubusercontent.com/ensapra/romora/main/addons/${id}/addon.json`;
       return [
-        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], provides: ["ports", "emulators"], lists: true, problem: null },
-        { id: "steamgriddb", name: "SteamGridDB", description: "Community covers, heroes and logos. Needs a free API key.", version: "1.0.0", from: raw("steamgriddb"), capabilities: ["catalog"], provides: ["artwork"], lists: true, problem: null },
-        { id: "google-drive", name: "Google Drive", description: "Games and saves in your Google Drive. Sign in with Google.", version: "1.0.0", from: raw("google-drive"), capabilities: ["catalog"], provides: ["roms", "saves"], lists: true, problem: null },
-        { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], provides: ["ports"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
+        { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], lists: true, problem: null },
+        { id: "steamgriddb", name: "SteamGridDB", description: "A community ports list. Needs a free API key.", version: "1.0.0", from: raw("steamgriddb"), capabilities: ["catalog"], lists: true, problem: null },
+                { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
       ] as T;
     }
     case "set_source_choice":
@@ -840,18 +813,16 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "list_save_backups":
       return backups as T;
-    case "sync_game_saves":
-    case "sync_all_saves": {
+    case "sync_game_saves": {
       await sleep(900);
       // Saves that were not here come down through Downloads, like the real sync.
-      const pulled = cmd === "sync_all_saves" ? [...savesNotHere] : savesNotHere.has(String(args.id)) ? [String(args.id)] : [];
+      const pulled = savesNotHere.has(String(args.id)) ? [String(args.id)] : [];
       for (const id of pulled) {
         const g = games.find((x) => x.id === id)!;
         const file = `${g.name}.${g.platform === "gba" ? "sav" : "srm"}`;
         queue.add({ id: `save:${id}/${file}`, title: g.name, subtitle: file, kind: "save", steps: ["download"], total: 32_768 }, 40_000);
       }
-      if (cmd === "sync_all_saves") savesNotHere.clear();
-      else savesNotHere.delete(String(args.id));
+      savesNotHere.delete(String(args.id));
       const report = {
         uploaded: [],
         downloaded: pulled,

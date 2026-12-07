@@ -15,6 +15,58 @@ use crate::sources::{artwork::{self, ArtSize}, RomSource, Source};
 /// All games. RomM games come from the list saved last time straight away, so installed games
 /// show and play without a connection; the server is then asked in the background and
 /// `games-changed` tells the app when the list changed. Pass `refresh` to wait for the server.
+/// Games known only through a save on RomM: with games in a folder and saves on RomM, a
+/// RomM game with a save that no folder game matches (same console, same title). Their info
+/// shows only their saves. Empty when RomM is the games source (every RomM game is listed).
+async fn save_only_games(lib: &Library, games: &[Game]) -> Result<Vec<Game>, String> {
+    if !lib.saves_on_romm() || matches!(lib.source(), Some(Source::Romm(_))) {
+        return Ok(Vec::new());
+    }
+    let auth = lib.romm_auth().await?;
+    let saves = romm::list_saves(&auth, None).await?;
+    let with_saves: std::collections::BTreeSet<i64> = saves.iter().map(|s| s.rom_id).collect();
+    if with_saves.is_empty() {
+        return Ok(Vec::new());
+    }
+    let roms = lib.roms().await?;
+    Ok(roms
+        .iter()
+        .filter(|r| with_saves.contains(&r.id))
+        .filter(|r| {
+            let name = r.name.clone().unwrap_or_else(|| r.fs_name.clone());
+            !games.iter().any(|g| g.platform == r.platform_slug && crate::options::same_title(&g.name, &name))
+        })
+        .map(|r| save_only_game(r, &saves))
+        .collect())
+}
+
+fn save_only_game(r: &romm::Rom, saves: &[romm::RemoteSave]) -> Game {
+    let last = saves.iter().filter(|s| s.rom_id == r.id).filter_map(|s| romm::parse_time(&s.updated_at)).max();
+    Game {
+        id: format!("romm:{}", r.id),
+        name: r.name.clone().unwrap_or_else(|| r.fs_name.clone()),
+        platform: r.platform_slug.clone(),
+        platform_name: r.platform_display_name.clone().unwrap_or_else(|| r.platform_slug.clone()),
+        size: 0,
+        cover: None,
+        has_cover: false,
+        downloaded: false,
+        deletable: false,
+        last_played: last,
+        save_only: true,
+    }
+}
+
+/// The save-only games found last, so a plain list doesn't wait for RomM each time.
+static SAVE_ONLY: std::sync::Mutex<Option<Vec<Game>>> = std::sync::Mutex::new(None);
+
+/// Drops later copies of a game (same console, same title) so each shows once.
+pub(crate) fn dedupe(games: &mut Vec<Game>) {
+    let key = |g: &Game| (g.platform.clone(), g.name.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>());
+    let mut seen = std::collections::HashSet::new();
+    games.retain(|g| seen.insert(key(g)));
+}
+
 #[tauri::command]
 pub async fn list_games(
     app: AppHandle,
@@ -44,6 +96,18 @@ pub async fn list_games(
             return Err(e);
         }
     }
+    // The same game in two sources shows once: the copy from the source first in the order.
+    dedupe(&mut games);
+    if refresh || SAVE_ONLY.locked().is_none() {
+        match save_only_games(&lib, &games).await {
+            Ok(found) => *SAVE_ONLY.locked() = Some(found),
+            Err(e) => {
+                log::warn!("Could not look for saves of games not in the library: {e}");
+                SAVE_ONLY.locked().get_or_insert_with(Vec::new);
+            }
+        }
+    }
+    games.extend(SAVE_ONLY.locked().iter().flatten().filter(|s| !games.iter().any(|g| g.id == s.id)).cloned().collect::<Vec<_>>());
     // Play on this device counts too: local folders, offline play, or RomM not told yet.
     for g in &mut games {
         g.last_played = g.last_played.max(launcher.records.get(&g.id).last_played);
@@ -173,22 +237,6 @@ pub async fn clear_artwork_cache(app: AppHandle, lib: State<'_, Library>) -> Res
     let freed = tauri::async_runtime::spawn_blocking(move || artwork::clear_cache(&dir)).await.map_err(|e| e.to_string())?;
     let _ = app.emit("romora-artwork-updated", "");
     Ok(freed)
-}
-
-#[tauri::command]
-pub fn artwork_settings(lib: State<'_, Library>) -> crate::settings::ArtworkSettings {
-    lib.settings().artwork()
-}
-
-#[tauri::command]
-pub fn set_artwork_settings(lib: State<'_, Library>, settings: crate::settings::ArtworkSettings) -> Result<(), String> {
-    if !crate::settings::valid_artwork_order(&settings.order) {
-        return Err("Include each artwork source exactly once.".into());
-    }
-    lib.update_config(|c| {
-        c.settings.artwork_order = settings.order;
-        c.settings.folder_artwork = settings.online;
-    })
 }
 
 /// Description, rating, play time and latest save for a game's info panel.

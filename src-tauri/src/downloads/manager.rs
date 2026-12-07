@@ -26,8 +26,6 @@ use super::stop::{Reason, Stop};
 use super::verify;
 use crate::library::Library;
 
-/// How many jobs run at the same time; the rest wait their turn.
-pub const MAX_ACTIVE: usize = 2;
 const EMIT_EVERY: Duration = Duration::from_millis(250);
 const SAVE_EVERY: Duration = Duration::from_secs(5);
 
@@ -129,6 +127,10 @@ impl Downloads {
             if !matches!(j.status, Status::Paused | Status::Failed) {
                 return;
             }
+            if let Spec::Save { game_id } = &j.spec {
+                retry_save(&self.app, game_id.clone());
+                return;
+            }
             j.status = Status::Queued;
             j.error = None;
             self.changed(&inner);
@@ -149,9 +151,17 @@ impl Downloads {
     pub fn resume_all(&self) {
         {
             let mut inner = self.lock();
+            let mut saves = std::collections::BTreeSet::new();
             for j in inner.jobs.iter_mut().filter(|j| matches!(j.status, Status::Paused | Status::Failed)) {
+                if let Spec::Save { game_id } = &j.spec {
+                    saves.insert(game_id.clone());
+                    continue;
+                }
                 j.status = Status::Queued;
                 j.error = None;
+            }
+            for game_id in saves {
+                retry_save(&self.app, game_id);
             }
             self.changed(&inner);
         }
@@ -219,7 +229,8 @@ impl Downloads {
         if self.app.state::<Library>().moving.load(Ordering::SeqCst) {
             return;
         }
-        let start = queue::next_to_start(&inner.jobs, MAX_ACTIVE);
+        // As many at once as Settings › Downloads allows; the rest wait their turn.
+        let start = queue::next_to_start(&inner.jobs, self.app.state::<Library>().settings().max_downloads());
         if start.is_empty() {
             return;
         }
@@ -341,13 +352,62 @@ impl Downloads {
         r
     }
 
-    /// Saves the queue and sends the whole list to the UI.
+    /// A save sync started sending (`Step::Upload`) or bringing (`Step::Download`) a save:
+    /// it shows in Downloads as job `save:<game id>/<file>`.
+    pub fn save_started(&self, game_id: &str, game: &str, file: &str, step: Step, size: u64) {
+        let id = format!("save:{game_id}/{file}");
+        let mut inner = self.lock();
+        let job = Job {
+            title: game.to_string(),
+            subtitle: file.to_string(),
+            status: Status::Running,
+            steps: vec![step],
+            step,
+            total: size,
+            ..Job::new(id.clone(), super::job::Kind::Save, Spec::Save { game_id: game_id.to_string() }, crate::romm::now())
+        };
+        inner.jobs.retain(|j| j.id != id);
+        inner.jobs.push(job);
+        self.changed(&inner);
+    }
+
+    /// The save transfer `save_started` reported ended; a failed one keeps its error and Retry.
+    pub fn save_finished(&self, game_id: &str, file: &str, result: &Result<(), String>) {
+        let id = format!("save:{game_id}/{file}");
+        self.update(&id, |j| {
+            j.finished = Some(crate::romm::now());
+            match result {
+                Ok(()) => {
+                    j.status = Status::Done;
+                    j.received = j.total;
+                }
+                Err(e) => {
+                    j.status = Status::Failed;
+                    j.error = Some(e.clone());
+                }
+            }
+        });
+    }
+
+    /// Saves the queue and sends the whole list to the UI. Save transfers aren't kept: the
+    /// next sync redoes whatever didn't finish.
     fn changed(&self, inner: &Inner) {
-        if let Err(e) = self.store.save(&inner.jobs) {
+        let kept: Vec<Job> = inner.jobs.iter().filter(|j| !matches!(j.spec, Spec::Save { .. })).cloned().collect();
+        if let Err(e) = self.store.save(&kept) {
             eprintln!("Could not save the download queue: {e}");
         }
         let _ = self.app.emit("downloads-changed", views(inner));
     }
+}
+
+/// Retry on a failed save: syncs that game's saves again, which reports each transfer anew.
+fn retry_save(app: &AppHandle, game_id: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = crate::saves::sync_game(&app, &game_id).await {
+            log::warn!("Retrying the saves of {game_id}: {e}");
+        }
+    });
 }
 
 fn views(inner: &Inner) -> Vec<View> {

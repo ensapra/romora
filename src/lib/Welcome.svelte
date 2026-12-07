@@ -185,7 +185,8 @@
     });
 
   async function finishBios() {
-    await api.setBiosSource(biosFrom);
+    // The BIOS folder is always used; this only says which copy wins when RomM's differs.
+    if (biosFrom === "folder") await api.moveAddonIn("bios", "folder", true).catch(() => {});
     go("apps");
   }
 

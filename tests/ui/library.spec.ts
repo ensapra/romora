@@ -150,7 +150,7 @@ test("remove from device asks first, then greys the game out", async ({ library:
 });
 
 test("global search finds a game from any tab and opens its info", async ({ library: page }) => {
-  await tab(page, "Saves").click();
+  await tab(page, "Store").click();
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search" });
   await expect(search).toBeVisible();

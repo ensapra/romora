@@ -84,7 +84,7 @@ pub async fn addon_releases(m: &Entry) -> Option<Result<Vec<releases::Release>, 
             let http = fetch::client(&addon);
             let mut last = String::from("no address answered");
             for url in &spec.urls {
-                match fetch::json(&http, &addon, &fill(url, m)).await {
+                match fetch::json(&http, &addon, &with_fields(&fill(url, m), &fields_of(&addon.id))).await {
                     Ok(Some(v)) => {
                         let source = script_text(&addon.id, &spec.script)?;
                         let entry = serde_json::to_value(m).map_err(|e| e.to_string())?;
@@ -124,8 +124,26 @@ fn script_text(addon: &str, file: &str) -> Result<String, String> {
     std::fs::read_to_string(root.join(addon).join(file)).map_err(|e| format!("{addon}/{file}: {e}"))
 }
 
+/// Each Addon's settings as its scripts and requests get them, kept current by `publish`.
+static FIELD_VALUES: RwLock<Option<HashMap<String, serde_json::Map<String, Value>>>> = RwLock::new(None);
+
+fn fields_of(addon: &str) -> serde_json::Map<String, Value> {
+    FIELD_VALUES.read_locked().as_ref().and_then(|f| f.get(addon).cloned()).unwrap_or_default()
+}
+
 fn context(addon: &Manifest) -> Value {
-    json!({ "app_version": env!("CARGO_PKG_VERSION"), "addon_version": addon.version, "api": manifest::API })
+    json!({ "app_version": env!("CARGO_PKG_VERSION"), "addon_version": addon.version, "api": manifest::API, "fields": fields_of(&addon.id) })
+}
+
+/// A request address with the Addon's settings filled in (`{field:<id>}`, URL-encoded).
+fn with_fields(url: &str, fields: &serde_json::Map<String, Value>) -> String {
+    let mut out = url.to_string();
+    for (id, v) in fields {
+        let v = v.as_str().unwrap_or_default();
+        let enc: String = v.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+        out = out.replace(&format!("{{field:{id}}}"), &enc);
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +165,40 @@ struct Prefs {
     /// Why the last automatic update of an Addon failed, by id.
     #[serde(default)]
     update_errors: BTreeMap<String, String>,
+    /// The player's order per kind ("ports", "emulators"): earlier Addons are preferred when
+    /// several list a project. Addons not in it follow, in install order.
+    #[serde(default)]
+    kind_order: BTreeMap<String, Vec<String>>,
+    /// Each Addon's settings that aren't secret, by Addon then field id.
+    #[serde(default)]
+    fields: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// What the player has filled in for one Addon setting. Secrets never come back: `set`
+/// only says one is kept.
+#[derive(Debug, Clone, Serialize)]
+pub struct FieldView {
+    pub id: String,
+    pub label: String,
+    pub kind: manifest::FieldKind,
+    pub value: String,
+    pub set: bool,
+    pub required: bool,
+}
+
+/// The kinds of thing Addons list, as Settings names them.
+pub const KINDS: [(&str, crate::catalog::Kind); 2] = [("ports", crate::catalog::Kind::Port), ("emulators", crate::catalog::Kind::Emulator)];
+
+fn kind_name(k: crate::catalog::Kind) -> &'static str {
+    KINDS.iter().find(|(_, kind)| *kind == k).map(|(n, _)| *n).unwrap_or("ports")
+}
+
+fn secret_key(addon: &str, field: &str) -> String {
+    format!("addon:{addon}:{field}")
+}
+
+fn secrets(app: &AppHandle) -> Option<Arc<dyn crate::secrets::SecretStore>> {
+    app.try_state::<crate::library::Library>().map(|l| l.secrets())
 }
 
 /// An Addon's last catalog refresh, for Settings > Addons.
@@ -208,6 +260,73 @@ pub struct View {
     /// Why the last automatic update failed; the version in use stays.
     pub update_error: Option<String>,
     pub refresh_hours: Option<u32>,
+    /// What it gives: "ports" and/or "emulators" (what its catalog lists).
+    pub provides: Vec<&'static str>,
+    /// Its own settings, shown on its page in Settings.
+    pub fields: Vec<FieldView>,
+    /// Part of Romora itself: it can be switched off but not removed.
+    pub removable: bool,
+}
+
+/// libretro thumbnails: covers looked up online by name, built into Romora and shown as an
+/// Addon so it is switched on and off like one (Settings › Addons).
+pub const LIBRETRO: &str = "libretro-thumbnails";
+
+fn libretro_view(app: &AppHandle) -> Option<View> {
+    let on = app.try_state::<crate::library::Library>()?.settings().artwork().online;
+    Some(View {
+        id: LIBRETRO.into(),
+        name: "libretro thumbnails".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        description: "Box art for games that have none, found by name on libretro's thumbnail server.".into(),
+        author: "libretro".into(),
+        homepage: Some("https://github.com/libretro-thumbnails/libretro-thumbnails".into()),
+        license: None,
+        capabilities: Vec::new(),
+        hosts: vec!["thumbnails.libretro.com".into()],
+        enabled: on,
+        default: true,
+        origin: "built-in".into(),
+        report: Report::default(),
+        problem: None,
+        update_error: None,
+        refresh_hours: None,
+        provides: vec!["artwork"],
+        fields: Vec::new(),
+        removable: false,
+    })
+}
+
+/// Every Addon Settings lists: the built-in covers one first, then the installed ones.
+fn all_views(app: &AppHandle) -> Vec<View> {
+    libretro_view(app).into_iter().chain(app.state::<Addons>().views()).collect()
+}
+
+/// What an Addon's catalog gives, from its last entries (both kinds before the first read).
+fn provides(l: &Loaded) -> Vec<&'static str> {
+    if !l.pkg.manifest.lists() {
+        return Vec::new();
+    }
+    let found: Vec<&'static str> = KINDS.iter().filter(|(_, k)| l.entries.iter().any(|e| e.kind == *k)).map(|(n, _)| *n).collect();
+    if found.is_empty() { KINDS.iter().map(|(n, _)| *n).collect() } else { found }
+}
+
+impl Prefs {
+    /// The Addons giving `kind`, in the player's order for it.
+    fn ordered(&self, loaded: &[Loaded], kind: &str) -> Vec<String> {
+        let gives: Vec<&String> = loaded
+            .iter()
+            .filter(|l| l.problem.is_none() && !self.disabled.contains(&l.pkg.manifest.id) && provides(l).contains(&kind))
+            .map(|l| &l.pkg.manifest.id)
+            .collect();
+        let mut out: Vec<String> = self.kind_order.get(kind).into_iter().flatten().filter(|id| gives.contains(id)).cloned().collect();
+        for id in &self.order {
+            if gives.contains(&id) && !out.contains(id) {
+                out.push(id.clone());
+            }
+        }
+        out
+    }
 }
 
 impl Addons {
@@ -295,6 +414,9 @@ impl Addons {
 
     /// Merges the enabled Addons' entries and makes them what the app reads.
     fn publish(&self) {
+        let ids: Vec<String> = self.lock().0.iter().map(|l| l.pkg.manifest.id.clone()).collect();
+        let values = ids.into_iter().map(|id| { let v = self.field_values(&id); (id, v) }).collect();
+        *FIELD_VALUES.write_locked() = Some(values);
         let choices = source_choices(&self.app);
         let platform = crate::catalog::current_platform();
         let (merged, release_addons) = {
@@ -306,7 +428,12 @@ impl Addons {
                 .iter()
                 .map(|l| merge::Listed { addon: &l.pkg.manifest.id, name: &l.pkg.manifest.name, entries: &l.entries, lists: l.pkg.manifest.lists(), firmware: &l.firmware })
                 .collect();
-            let merged = merge::merge(&listed, &choices, platform);
+            let ranks: BTreeMap<&str, Vec<String>> = KINDS.iter().map(|(n, _)| (*n, prefs.ordered(loaded, n))).collect();
+            let rank = |i: usize, k: crate::catalog::Kind| {
+                let id = listed[i].addon;
+                ranks.get(kind_name(k)).and_then(|o| o.iter().position(|x| x == id)).unwrap_or(usize::MAX - listed.len() + i)
+            };
+            let merged = merge::merge_ranked(&listed, &rank, &choices, platform);
             let rel: HashMap<String, Manifest> = active
                 .iter()
                 .filter(|l| l.pkg.manifest.has(Capability::Releases))
@@ -322,6 +449,16 @@ impl Addons {
     /// Refreshes every enabled Addon whose catalog is due (all of them with `force`). Each runs
     /// on its own: one failing leaves the others' catalogs in place.
     pub async fn refresh_due(&self, force: bool) {
+        self.refresh(force, None).await
+    }
+
+    /// Reads one Addon's catalog now (after its settings changed).
+    pub async fn refresh_one(&self, id: &str) {
+        self.publish();
+        self.refresh(true, Some(id)).await
+    }
+
+    async fn refresh(&self, force: bool, only: Option<&str>) {
         let _one_at_a_time = self.refreshing.lock().await;
         let due: Vec<Package> = {
             let guard = self.lock();
@@ -333,7 +470,7 @@ impl Addons {
                     let every = l.pkg.manifest.catalog.as_ref().map_or(0, |c| c.refresh_hours as i64 * 3600);
                     force || l.report.refreshed_at.is_none_or(|t| now() - t >= every) || l.report.error.is_some()
                 })
-                .filter(|l| l.pkg.manifest.catalog.is_some())
+                .filter(|l| l.pkg.manifest.catalog.is_some() && only.is_none_or(|o| o == l.pkg.manifest.id))
                 .map(|l| l.pkg.clone())
                 .collect()
         };
@@ -400,6 +537,9 @@ impl Addons {
                     problem: l.problem.clone(),
                     update_error: prefs.update_errors.get(&m.id).cloned(),
                     refresh_hours: m.catalog.as_ref().map(|c| c.refresh_hours),
+                    provides: provides(l),
+                    fields: self.field_views(m, prefs),
+                    removable: true,
                 }
             })
             .collect();
@@ -424,21 +564,87 @@ impl Addons {
         Ok(())
     }
 
-    /// Moves an Addon earlier (`up`) or later in the order sources are preferred in.
-    pub fn move_addon(&self, id: &str, up: bool) {
+    /// The Addons giving `kind` ("ports" or "emulators"), in the order they're preferred.
+    pub fn order(&self, kind: &str) -> Vec<String> {
+        let guard = self.lock();
+        guard.1.ordered(&guard.0, kind)
+    }
+
+    /// Moves an Addon earlier (`up`) or later among those giving `kind`.
+    pub fn move_in(&self, kind: &str, id: &str, up: bool) -> Result<Vec<String>, String> {
+        if !KINDS.iter().any(|(n, _)| *n == kind) {
+            return Err(format!("Addons don't give {kind}"));
+        }
         {
             let mut guard = self.lock();
-            let prefs = &mut guard.1;
-            if let Some(i) = prefs.order.iter().position(|o| o == id) {
-                let j = if up { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < prefs.order.len()) };
-                if let Some(j) = j {
-                    prefs.order.swap(i, j);
-                }
+            let (loaded, prefs) = &mut *guard;
+            let mut list = prefs.ordered(loaded, kind);
+            let i = list.iter().position(|o| o == id).ok_or_else(|| format!("{id} doesn't give {kind}"))?;
+            if let Some(j) = if up { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < list.len()) } {
+                list.swap(i, j);
             }
+            prefs.kind_order.insert(kind.to_string(), list);
             let p = prefs.clone();
             self.save_prefs(&p);
         }
         self.publish();
+        Ok(self.order(kind))
+    }
+
+    fn field_views(&self, m: &Manifest, prefs: &Prefs) -> Vec<FieldView> {
+        let store = secrets(&self.app);
+        m.fields
+            .iter()
+            .map(|f| {
+                let secret = f.kind == manifest::FieldKind::Secret;
+                let value = if secret { String::new() } else { prefs.fields.get(&m.id).and_then(|v| v.get(&f.id)).cloned().unwrap_or_default() };
+                let set = if secret { store.as_ref().is_some_and(|s| s.get(&secret_key(&m.id, &f.id)).ok().flatten().is_some()) } else { !value.is_empty() };
+                FieldView { id: f.id.clone(), label: f.label.clone(), kind: f.kind, value, set, required: f.required }
+            })
+            .collect()
+    }
+
+    /// Every setting of an Addon, secrets included, for its scripts and request addresses.
+    fn field_values(&self, id: &str) -> serde_json::Map<String, Value> {
+        let guard = self.lock();
+        let Some(l) = guard.0.iter().find(|l| l.pkg.manifest.id == id) else { return Default::default() };
+        let store = secrets(&self.app);
+        l.pkg
+            .manifest
+            .fields
+            .iter()
+            .map(|f| {
+                let v = if f.kind == manifest::FieldKind::Secret {
+                    store.as_ref().and_then(|s| s.get(&secret_key(id, &f.id)).ok().flatten()).unwrap_or_default()
+                } else {
+                    guard.1.fields.get(id).and_then(|v| v.get(&f.id)).cloned().unwrap_or_default()
+                };
+                (f.id.clone(), Value::String(v))
+            })
+            .collect()
+    }
+
+    /// Saves one of an Addon's settings; a secret goes to the keychain, an empty one is cleared.
+    pub fn set_field(&self, id: &str, field: &str, value: &str) -> Result<(), String> {
+        let mut guard = self.lock();
+        let (loaded, prefs) = &mut *guard;
+        let l = loaded.iter().find(|l| l.pkg.manifest.id == id).ok_or_else(|| format!("No Addon {id}"))?;
+        let f = l.pkg.manifest.fields.iter().find(|f| f.id == field).ok_or_else(|| format!("{id} has no setting {field}"))?;
+        let value = if f.kind == manifest::FieldKind::Secret { value.to_string() } else { value.trim().to_string() };
+        if f.kind == manifest::FieldKind::Url && !value.is_empty() && !value.starts_with("https://") && !value.starts_with("http://") {
+            return Err(format!("{} must start with https://", f.label));
+        }
+        if f.kind == manifest::FieldKind::Secret {
+            let store = secrets(&self.app).ok_or("The keychain isn't available")?;
+            if value.is_empty() { store.delete(&secret_key(id, field))? } else { store.set(&secret_key(id, field), &value)? }
+        } else {
+            let map = prefs.fields.entry(id.to_string()).or_default();
+            if value.is_empty() { map.remove(field); } else { map.insert(field.to_string(), value); }
+        }
+        let p = prefs.clone();
+        drop(guard);
+        self.save_prefs(&p);
+        Ok(())
     }
 
     /// Installs (or replaces) an Addon, then reads its catalog. A replacement that can't
@@ -490,6 +696,7 @@ impl Addons {
             let mut guard = self.lock();
             let (loaded, prefs) = &mut *guard;
             let l = loaded.iter().position(|l| l.pkg.manifest.id == id).ok_or_else(|| format!("No Addon {id}"))?;
+            let loaded_fields: Vec<String> = loaded[l].pkg.manifest.fields.iter().map(|f| f.id.clone()).collect();
             if loaded[l].default && !prefs.removed.contains(&id.to_string()) {
                 prefs.removed.push(id.to_string());
             }
@@ -497,6 +704,15 @@ impl Addons {
             prefs.order.retain(|o| o != id);
             prefs.disabled.retain(|o| o != id);
             prefs.update_errors.remove(id);
+            for list in prefs.kind_order.values_mut() {
+                list.retain(|o| o != id);
+            }
+            prefs.fields.remove(id);
+            if let Some(store) = secrets(&self.app) {
+                for f in &loaded_fields {
+                    store.delete(&secret_key(id, f)).ok();
+                }
+            }
             let p = prefs.clone();
             self.save_prefs(&p);
         }
@@ -598,7 +814,11 @@ async fn run_catalog(pkg: &Package, cache: &Path) -> Result<(Vec<Entry>, Firmwar
     let mut responses = serde_json::Map::new();
     let mut offline = false;
     let mut fetch_error = None;
+    let fields = fields_of(&m.id);
     for req in &spec.requests {
+        let mut req = req.clone();
+        req.urls = req.urls.iter().map(|u| with_fields(u, &fields)).collect();
+        let req = &req;
         let f = fetch::request(&http, m, req, cache).await.map_err(|e| format!("{}: {e}", req.id))?;
         offline |= f.offline;
         if f.error.is_some() {
@@ -695,20 +915,86 @@ fn source_choices(app: &AppHandle) -> BTreeMap<String, String> {
 // Commands
 
 #[tauri::command]
-pub fn addons_list(addons: State<'_, Addons>) -> Vec<View> {
-    addons.views()
+pub fn addons_list(app: AppHandle) -> Vec<View> {
+    all_views(&app)
 }
 
 #[tauri::command]
-pub fn addon_set_enabled(addons: State<'_, Addons>, id: String, on: bool) -> Result<Vec<View>, String> {
-    addons.set_enabled(&id, on)?;
-    Ok(addons.views())
+pub fn addon_set_enabled(app: AppHandle, id: String, on: bool) -> Result<Vec<View>, String> {
+    if id == LIBRETRO {
+        let lib = app.state::<crate::library::Library>();
+        lib.update_config(|c| c.settings.folder_artwork = on)?;
+    } else {
+        app.state::<Addons>().set_enabled(&id, on)?;
+    }
+    Ok(all_views(&app))
+}
+
+/// One Addon or source in a per-kind order list.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct OrderItem {
+    pub id: String,
+    pub name: String,
+}
+
+/// Who gives one kind of thing, in the order they're asked (first wins): ports and emulators
+/// from Addons, games from the library sources, BIOS from RomM or the BIOS folder, covers
+/// from beside the game, RomM or libretro thumbnails.
+#[tauri::command]
+pub fn addon_order(app: AppHandle, kind: String) -> Result<Vec<OrderItem>, String> {
+    match kind.as_str() {
+        "ports" | "emulators" => {
+            let addons = app.state::<Addons>();
+            let names: HashMap<String, String> = addons.views().into_iter().map(|v| (v.id, v.name)).collect();
+            Ok(addons.order(&kind).into_iter().map(|id| OrderItem { name: names.get(&id).cloned().unwrap_or_else(|| id.clone()), id }).collect())
+        }
+        _ => crate::library::order::list(&app.state::<crate::library::Library>(), &kind),
+    }
 }
 
 #[tauri::command]
-pub fn addon_move(addons: State<'_, Addons>, id: String, up: bool) -> Vec<View> {
-    addons.move_addon(&id, up);
-    addons.views()
+pub fn addon_order_move(app: AppHandle, kind: String, id: String, up: bool) -> Result<Vec<OrderItem>, String> {
+    match kind.as_str() {
+        "ports" | "emulators" => {
+            app.state::<Addons>().move_in(&kind, &id, up)?;
+            addon_order(app, kind)
+        }
+        _ => {
+            let lib = app.state::<crate::library::Library>();
+            crate::library::order::move_in(&lib, &kind, &id, up)?;
+            crate::library::order::list(&lib, &kind)
+        }
+    }
+}
+
+/// Saves one of an Addon's settings, then reads its catalog again with it.
+#[tauri::command]
+pub async fn addon_set_field(app: AppHandle, id: String, field: String, value: String) -> Result<View, String> {
+    let addons = app.state::<Addons>();
+    addons.set_field(&id, &field, &value)?;
+    addons.refresh_one(&id).await;
+    addons.views().into_iter().find(|v| v.id == id).ok_or_else(|| format!("No Addon {id}"))
+}
+
+/// Reads an Addon's catalog now with its settings and says whether it worked.
+#[tauri::command]
+pub async fn addon_check(app: AppHandle, id: String) -> Result<Check, String> {
+    let addons = app.state::<Addons>();
+    addons.refresh_one(&id).await;
+    let v = addons.views().into_iter().find(|v| v.id == id).ok_or_else(|| format!("No Addon {id}"))?;
+    if let Some(f) = v.fields.iter().find(|f| f.required && !f.set) {
+        return Ok(Check { ok: false, message: format!("Fill in {} first", f.label) });
+    }
+    Ok(match (&v.problem, &v.report.error) {
+        (Some(e), _) | (None, Some(e)) => Check { ok: false, message: e.clone() },
+        _ => Check { ok: true, message: format!("Working: {} entries", v.report.entries) },
+    })
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Check {
+    pub ok: bool,
+    pub message: String,
 }
 
 /// Refreshes every enabled Addon's catalog now.
@@ -716,7 +1002,7 @@ pub fn addon_move(addons: State<'_, Addons>, id: String, up: bool) -> Vec<View> 
 pub async fn addons_refresh(app: AppHandle) -> Result<Vec<View>, String> {
     let addons = app.state::<Addons>();
     addons.refresh_due(true).await;
-    Ok(addons.views())
+    Ok(all_views(&app))
 }
 
 /// What an Addon at an address or in a file is, before installing it.
@@ -775,9 +1061,12 @@ pub fn addon_removal_impact(addons: State<'_, Addons>, id: String) -> Vec<String
 }
 
 #[tauri::command]
-pub fn addon_remove(addons: State<'_, Addons>, id: String) -> Result<Vec<View>, String> {
-    addons.remove(&id)?;
-    Ok(addons.views())
+pub fn addon_remove(app: AppHandle, id: String) -> Result<Vec<View>, String> {
+    if id == LIBRETRO {
+        return Err("libretro thumbnails is part of Romora: switch it off instead".into());
+    }
+    app.state::<Addons>().remove(&id)?;
+    Ok(all_views(&app))
 }
 
 /// One Addon in Romora's repository, for Browse Addons.

@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::State;
 
 use super::{sanitize, Library};
-use crate::config::{AppConfig, BiosSource, LibrarySource, RommAuth, SaveTarget, SourceConfig};
+use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget, SourceConfig};
 use crate::romm;
 use crate::storage::Place;
 
@@ -137,28 +137,61 @@ pub fn romm_account(lib: State<'_, Library>) -> Option<RommAccount> {
     Some(RommAccount { url: a.url.clone(), username: a.username.clone() })
 }
 
-/// Where BIOS, firmware and keys come from, and the folder they are kept in.
+/// What "Connect and verify" in Settings › RomM says.
 #[derive(Serialize)]
-pub struct BiosSetup {
-    source: BiosSource,
-    folder: String,
-    /// RomM is signed in, so `romm` can be chosen.
-    romm_available: bool,
+pub struct RommCheck {
+    ok: bool,
+    message: String,
 }
 
-#[tauri::command]
-pub fn bios_setup(lib: State<'_, Library>) -> BiosSetup {
-    let cfg = lib.config.locked();
-    let romm_available = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
-    let source = cfg.bios_source;
-    drop(cfg);
-    BiosSetup { source, folder: lib.folder(Place::Bios).to_string_lossy().into_owned(), romm_available }
+fn host_of(url: &str) -> &str {
+    url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/')
 }
 
-/// `folder`: only the BIOS folder. `romm`: also fetch missing files from RomM's firmware.
+/// Settings › RomM: signs in to a server (or the same one again). With RomM as the games
+/// source that sign-in is replaced, otherwise it becomes the RomM sign-in for saves, BIOS and
+/// covers. Games from a folder stay where they are.
 #[tauri::command]
-pub fn set_bios_source(lib: State<'_, Library>, source: BiosSource) -> Result<(), String> {
-    lib.update_config(|c| c.bios_source = source)
+pub async fn romm_connect(lib: State<'_, Library>, url: String, username: String, password: String) -> Result<RommCheck, String> {
+    let url = romm::normalize_url(&url)?;
+    let auth = romm::login(&url, username.trim(), &password).await?;
+    let server_changed = {
+        let cfg = lib.config.locked();
+        match &cfg.source {
+            Some(LibrarySource::Romm(a)) => Some(a.url != auth.url),
+            _ => None,
+        }
+    };
+    if server_changed == Some(true) {
+        lib.forget_roms();
+    }
+    lib.update_config(|c| match server_changed {
+        Some(_) => c.source = Some(LibrarySource::Romm(auth)),
+        None => c.romm = Some(auth),
+    })?;
+    romm_check(lib).await
+}
+
+/// Connects to the RomM server Romora is signed in to and says how it went: its version and
+/// the account, or what went wrong.
+#[tauri::command]
+pub async fn romm_check(lib: State<'_, Library>) -> Result<RommCheck, String> {
+    let auth = match lib.romm_auth().await {
+        Ok(a) => a,
+        Err(e) => return Ok(RommCheck { ok: false, message: e }),
+    };
+    Ok(match romm::probe(&auth.url).await {
+        Ok(info) => RommCheck {
+            ok: true,
+            message: format!(
+                "Connected to {}{}, signed in as {}",
+                host_of(&auth.url),
+                info.version.map(|v| format!(" · RomM {v}")).unwrap_or_default(),
+                auth.username
+            ),
+        },
+        Err(e) => RommCheck { ok: false, message: e },
+    })
 }
 
 impl Library {
@@ -167,8 +200,9 @@ impl Library {
         self.folder(Place::Bios).join(sanitize(system))
     }
 
-    pub fn bios_source(&self) -> BiosSource {
-        self.config.locked().bios_source
+    /// RomM first in the BIOS order: its copy replaces a different one in the folder.
+    pub fn bios_from_romm_first(&self) -> bool {
+        self.settings().bios().first() == Some(&crate::settings::BiosFrom::Romm)
     }
 }
 
@@ -212,17 +246,6 @@ pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
         c.romm = None;
         c.save_target = SaveTarget::default();
     })
-}
-
-/// Whether folder games look up box art online.
-#[tauri::command]
-pub fn folder_artwork(lib: State<'_, Library>) -> bool {
-    lib.settings().folder_artwork
-}
-
-#[tauri::command]
-pub fn set_folder_artwork(lib: State<'_, Library>, on: bool) -> Result<(), String> {
-    lib.update_config(|c| c.settings.folder_artwork = on)
 }
 
 /// How games open on a computer: fullscreen, borderless or windowed.

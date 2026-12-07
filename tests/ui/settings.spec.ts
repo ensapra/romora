@@ -5,6 +5,13 @@ import type { Page } from "@playwright/test";
 
 async function openSettings(page: Page, section: string) {
   await page.getByRole("button", { name: "Settings" }).click();
+  await openSettingsSection(page, section);
+}
+
+/** Another section, with Settings already open (on a phone, through the section list). */
+async function openSettingsSection(page: Page, section: string) {
+  const back = page.getByRole("button", { name: "All settings" });
+  if (await back.isVisible()) await back.click();
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section, exact: true }).click();
   await expect(page.locator(".settings h2").last()).toHaveText(section);
 }
@@ -55,7 +62,7 @@ test("button icons setting", async ({ library: page }) => {
 });
 
 test("game window setting, on computers only @phone", async ({ library: page }, info) => {
-  await openSettings(page, "Library");
+  await openSettings(page, "Appearance");
   const modes = page.getByRole("radiogroup", { name: "Game window" });
   if (info.project.name === "phone") {
     // Android hands games to other apps, which decide for themselves.
@@ -65,7 +72,7 @@ test("game window setting, on computers only @phone", async ({ library: page }, 
   await expect(modes.getByRole("radio", { name: "Fullscreen" })).toHaveAttribute("aria-checked", "true");
   await modes.getByRole("radio", { name: "Windowed" }).click();
   await expect(modes.getByRole("radio", { name: "Windowed" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText("Games open in a normal window.")).toBeVisible();
+  await expect(modes.getByRole("radio", { name: "Windowed" })).toHaveAttribute("title", "Games open in a normal window.");
 });
 
 test("moving the games folder asks first, shows progress and lists files kept back", async ({ library: page }) => {
@@ -81,7 +88,7 @@ test("moving the games folder asks first, shows progress and lists files kept ba
 });
 
 test("GitHub sign-in shows the device code, then the account, and signs out", async ({ library: page }) => {
-  await openSettings(page, "GitHub");
+  await openSettings(page, "Sync");
   await page.getByRole("button", { name: "Sign in with GitHub" }).click();
   await expect(page.getByText("R0M0-RA42")).toBeVisible();
   await expect(page.getByText("preview-player")).toBeVisible({ timeout: 15_000 });
@@ -89,11 +96,20 @@ test("GitHub sign-in shows the device code, then the account, and signs out", as
   await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toBeVisible();
 });
 
-test("About shows the version and Updates can't check in the preview", async ({ library: page }) => {
+test("About shows the version; Downloads holds updates and the queue's limits", async ({ library: page }) => {
   await openSettings(page, "About");
   await expect(page.locator(".settings")).toContainText("preview");
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Updates" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Downloads", exact: true }).click();
   await expect(page.getByRole("button", { name: "Check for updates" })).toBeDisabled();
+  const auto = page.getByRole("switch", { name: /Update automatically/ });
+  await expect(auto).toHaveAttribute("aria-checked", "true");
+  await auto.click();
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+  const atOnce = page.getByRole("spinbutton", { name: "Downloads at the same time" });
+  await expect(atOnce).toHaveValue("2");
+  await atOnce.fill("12");
+  await atOnce.press("Tab");
+  await expect(atOnce).toHaveValue("8");
 });
 
 // Sources become Addons with the new backend; this comes back as "removing the last games
@@ -110,63 +126,76 @@ test("on a phone, Settings opens on the section list and each section has a way 
   test.skip((page.viewportSize()?.width ?? 1280) > 600, "phone layout only");
   await page.getByRole("button", { name: "Settings" }).click();
   const sections = page.getByRole("navigation", { name: "Settings sections" });
-  await expect(sections.getByRole("group", { name: "Working" })).toBeVisible();
+  await expect(sections.getByRole("group", { name: "Settings" })).toBeVisible();
   await sections.getByRole("button", { name: "Library", exact: true }).click();
   await expect(sections).toBeHidden();
   await expect(page.locator(".settings h2").last()).toHaveText("Library");
   const group = page.getByRole("radiogroup", { name: "Group games by" });
   await expect(group.getByRole("radio").first()).toHaveText("Console");
-  await expect(group.getByRole("radio").last()).toHaveText("None");
+  await expect(group.getByRole("radio").last()).toHaveText("A–Z");
   await page.getByRole("button", { name: "All settings" }).click();
   await expect(sections).toBeVisible();
   await sections.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".settings")).toHaveCount(0);
 });
 
-test("Addons: one list for sources, covers, ports and emulators, each with its own settings @phone", async ({ library: page }) => {
+test("Addons: one line each with a switch, its own settings page and Remove @phone", async ({ library: page }) => {
   await openSettings(page, "Addons");
-  for (const name of ["RomM · Home server", "Folder · Games", "libretro thumbnails", "Quiver", "RecompLauncher"]) {
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+  for (const name of ["libretro thumbnails", "Quiver", "RecompLauncher"]) {
+    await expect(page.locator(".addon-name", { hasText: name }).first()).toBeVisible();
   }
+  // RomM has its own section, never in this list.
+  await expect(page.locator(".addon-name", { hasText: "RomM" })).toHaveCount(0);
   await expect(page.getByText("Couldn't refresh")).toBeVisible();
-  // Opening one shows only what it gives, each on its own switch; saves go to one place.
-  await page.getByRole("button", { name: "Open Folder · Games" }).click();
-  await expect(page.getByRole("switch", { name: "Ports" })).toHaveCount(0);
-  const saves = page.getByRole("switch", { name: /^Saves/ });
-  await expect(saves).toHaveAttribute("aria-checked", "false");
-  await saves.click();
-  await expect(saves).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "‹ Addons" }).click();
-  await page.getByRole("button", { name: "Open RomM · Home server" }).click();
-  await expect(page.getByRole("switch", { name: /^Saves/ })).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
-  await page.getByRole("button", { name: "‹ Addons" }).click();
-  // Addons are always up to date: no versions to pick or go back to.
-  await page.getByRole("button", { name: "Open Quiver" }).click();
-  await expect(page.getByRole("button", { name: /Update to|Back to/ })).toHaveCount(0);
+  // libretro thumbnails is part of Romora: a switch, no Remove.
+  await expect(page.getByRole("button", { name: "Remove libretro thumbnails" })).toHaveCount(0);
+  const libretro = page.getByRole("switch", { name: "Use libretro thumbnails" });
+  await libretro.click();
+  await expect(libretro).toHaveAttribute("aria-checked", "false");
   // Removing: the first tap arms it, the second removes.
   await page.getByRole("button", { name: "Remove Quiver" }).click();
   await page.getByRole("button", { name: "Remove?" }).click();
   await expect(page.getByRole("switch", { name: "Use Quiver" })).toHaveCount(0);
-  // The repository's Addons show without asking; one with a sign-in opens on it.
+  // The repository's Addons show without asking; one with settings opens on its page.
   const more = page.locator("section", { has: page.getByRole("heading", { name: "More Addons" }) });
-  await expect(more.getByText("Needs Romora 0.3.0 or newer")).toBeVisible();
-  await more.locator("li", { hasText: "Google Drive" }).getByRole("button", { name: "Add" }).click();
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("Signed in as pau@example.com")).toBeVisible();
-  await page.getByRole("button", { name: "‹ Addons" }).click();
-  // The green + adds a RomM server, a folder or an Addon by address.
+  await expect(more.getByText("Can't add")).toBeVisible();
+  await more.locator("li", { hasText: "SteamGridDB" }).getByRole("button", { name: "Add" }).click();
+  await expect(page.locator(".settings h2").last()).toHaveText("SteamGridDB");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText("Fill in API key first")).toBeVisible();
+  await page.getByLabel("API key").fill("secret");
+  await page.getByLabel("API key").press("Tab");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText(/^Working/)).toBeVisible();
+  // The + asks for an Addon's address.
+  await openSettingsSection(page, "Addons");
   await page.locator(".title-add").click();
-  await page.getByRole("button", { name: "RomM server" }).click();
-  await expect(page.getByLabel("Server address")).toHaveValue("");
-  await page.getByRole("button", { name: "‹ Addons" }).click();
-  await page.locator(".title-add").click();
-  await page.getByRole("button", { name: "By address" }).click();
   await page.getByLabel("Addon address").fill("someone/romora-homebrew");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const preview = page.locator(".addon", { hasText: "Reads example.org" });
   await preview.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Open romora-homebrew" })).toBeVisible();
+  await expect(page.locator(".addon-name", { hasText: "romora-homebrew" })).toBeVisible();
+});
+
+test("RomM: its own section signs in and says how the connection went @phone", async ({ library: page }) => {
+  await openSettings(page, "RomM");
+  await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
+  await page.getByRole("button", { name: "Connect and verify" }).click();
+  await expect(page.getByText(/Connected to romm\.home\.lan · RomM 4\.4, signed in as pau/)).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByRole("switch", { name: "Sync saves automatically" })).toBeVisible();
+});
+
+test("order lists: games and BIOS in Library, ports and emulators in Store, covers in Appearance", async ({ library: page }) => {
+  await openSettings(page, "Store");
+  const ports = page.getByRole("list", { name: "Ports order" });
+  await expect(ports.locator("li").first()).toContainText("Quiver");
+  await ports.getByRole("button", { name: "Move RecompLauncher up" }).click();
+  await expect(ports.locator("li").first()).toContainText("RecompLauncher");
+  await openSettingsSection(page, "Library");
+  const bios = page.getByRole("list", { name: "BIOS order" });
+  await expect(bios.locator("li").first()).toContainText("RomM");
+  await bios.getByRole("button", { name: "Move BIOS folder up" }).click();
+  await expect(bios.locator("li").first()).toContainText("BIOS folder");
 });
 
 test("Store settings offer pre-releases as an opt-in @phone", async ({ library: page }) => {

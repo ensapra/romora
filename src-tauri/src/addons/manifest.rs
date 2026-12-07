@@ -62,6 +62,32 @@ pub struct Manifest {
     pub catalog: Option<CatalogSpec>,
     #[serde(default)]
     pub releases: Option<ReleasesSpec>,
+    /// Settings the player fills in for this Addon (an address, an account, a key). Scripts
+    /// read them as `context.fields`, request addresses as `{field:<id>}`. Secret ones are
+    /// kept in the system keychain.
+    #[serde(default)]
+    pub fields: Vec<FieldSpec>,
+}
+
+/// One setting an Addon asks the player for.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldSpec {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub kind: FieldKind,
+    #[serde(default)]
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FieldKind {
+    #[default]
+    Text,
+    Url,
+    Secret,
 }
 
 /// How the Addon's catalog is fetched and read.
@@ -183,6 +209,11 @@ impl Manifest {
         }
         if self.capabilities.is_empty() {
             return Err(format!("{}: lists no capabilities", self.id));
+        }
+        for (i, f) in self.fields.iter().enumerate() {
+            if !id_ok(&f.id) || f.label.trim().is_empty() || self.fields[..i].iter().any(|o| o.id == f.id) {
+                return Err(format!("{}: field `{}` needs a unique id (lowercase letters, digits, `-`) and a label", self.id, f.id));
+            }
         }
         for host in &self.hosts {
             if !host_ok(host) {

@@ -30,7 +30,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Settings › Artwork. Provider caches are isolated; online artwork is opt-in. Custom PNG, JPEG or WebP images (up to 8 MB) are copied into Romora's cache |
 | Artwork at the size each view needs, live refresh, clear artwork cache | ✅ | unit (cache clearing), ui (clear button) | Cards and lists ask RomM for its small thumbnail, the info panel for the large cover. Changing any artwork setting, a game's artwork or clearing the cache updates open views at once. Settings › Artwork › "Clear artwork cache" empties Romora's own cache only; covers you picked yourself stay |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
-| Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: Settings › Library › "Find artwork online". Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
+| Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: the libretro thumbnails switch in Settings › Addons; its place among cover sources is in Settings › Appearance. Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
 | Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |
 | Not-downloaded games greyed out | ✅ | ui |  |
 | Remove local copy | ✅ | unit (path sanitising), ui |  |
@@ -51,11 +51,11 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | R logo is the Play tab (ready games only) | ✅ | ui | Accent tile when active, sliding indicator |
-| Library "Group by" (Settings › Library): Console folders (default), None, State (ready to play / needs a way to play / not downloaded), A–Z split by letter, Last played (this week / this month / earlier / never) | ✅ | unit (`libraryGroups.test.ts`), ui | Synced with the other harmless prefs. Never by release year (Pau) |
+| Library "Group by" (Settings › Library): Type (ROMs, emulators, ports, saves only), Console folders (default), State (ready to play / needs a way to play / not downloaded), A–Z split by letter, Last played (this week / this month / earlier / never) | ✅ | unit (`libraryGroups.test.ts`), ui | Synced with the other harmless prefs. Never by release year (Pau) |
 | Library console folders: same tiles as the Store; a folder holds the console's games (ready first), then installed ports, then installed emulators, with a Store link for ports not installed | ✅ | ui | Emulators only join folders of consoles you have games for; other apps are listed below the folders. Back, Esc or B returns to the folders. Searching shows matches under their console |
 | Installed recomps and emulators under "Ready to play" | ✅ | preview | |
 | Storage bar (games, recomps and emulators, artwork, free space) | ✅ | preview | |
-| Saves tab: latest save, backups, sync now, conflicts to settle | ✅ | ui | Backups can be restored; a restore is synced to RomM |
+| Saves in the game's info: every copy, backups per format, conflicts to settle | ✅ | ui | The Saves tab is gone. Backups can be restored; a restore is synced to RomM. Each save sent or brought shows in Downloads (kind "save") with Retry. RomM games with a save but not in the library show as "Save only" |
 | Store tab: install / remove recomps and emulators | ✅ | ui | Installs go through the download queue. Unpacks zip, 7z and tar; AppImages made executable |
 | Addons replace the catalog: Quiver, RecompLauncher, Scoop Emulators (Windows, SHA-256 checked) and Obtainium Emulation Pack (Android) list, Emulator setup, ES-DE and libretro firmware fill in setup (hidden), on by default; fetched on launch and on their own interval, conditional requests, cached, last good list kept offline | 🟡 | unit (scripts against saved answers, failure isolation, sandbox), daily live check in CI | Live sources are only reached from GitHub Actions ([Addons live check](../.github/workflows/addons-live.yml)) ([docs/addons.md](addons.md)) |
 | Settings › Addons: turn on/off, order, refresh, automatic updates with undo, tap-twice remove, add by address or folder after a preview (green +), every Addon in the repository listed live under More Addons | ✅ | unit, ui (settings) | |
@@ -113,7 +113,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Store: ports (recomps, decomp ports, other PC ports) grouped by game, with port art distinct from ROM art | ✅ | ui | Ribbon says Recomp / Decomp port / Port |
 | Store: consoles as tiles, greyed out until an emulator is installed; opening one lists its emulators | ✅ | ui | |
 | Chip bars scroll sideways: wheel, drag, arrows, controller focus | ✅ | preview | Library and Store console bars |
-| Library sections jump bar (A–Z letters, or consoles while searching with folders): sections under a sticky bar; a chip glides the page to its console, the chip of the section in view lights up and slides to the middle, back-to-top button once stuck | ✅ | ui | Replaces the Library console filter. Was the "Library by console" draft |
+| ~~Library sections jump bar~~ | Removed | | Pau 2026-12-07: lists just scroll, no letter or console chips |
 | Thin themed scrollbars, no arrows, starting under the title bar | ✅ | preview | Chromium/WebKit pseudo-elements; thin fallback elsewhere |
 | Install shown on the cover: red fills while the game downloads, green for the port or emulator, blue while setting up (BIOS, settings), with step and % | ✅ | preview | Stops on blue with a BIOS dialog when one is missing |
 | Missing BIOS dialog: which files, where they go, open folder, check again, sign in to RomM again if the old sign-in can't read firmware | ✅ | preview | Backend by the emulator-setup work (`setup_game`, `missing_bios`) |
@@ -172,7 +172,10 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Saves for folder games: kept in `<saves>/<console>/<game>/` on this device, or synced with RomM when the game is also on RomM | ✅ | unit (matching, folder names) | Same folder shape as RomM games, so a folder game and its RomM copy share saves |
 | Emulators and recomps matched to games across console names (`psx` = `ps`, `genesis` = `genesis-slash-megadrive`) | ✅ | unit | Older RomM servers use the old slugs |
 | Sync before play and after a confirmed desktop exit | ✅ | unit, device | On Android, close the external emulator and use "Sync now" for saves Romora can access |
-| Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit, ui | Settings › Saves; "Ask" lists the file in the Saves tab with both choices |
+| Conflict policy setting: newest (default), this device, RomM, ask | ✅ | unit, ui | Settings › Saves › "Save conflicts"; "Ask me" shows both choices in the game's info |
+| Download settings: downloads at the same time (1–8), total speed limit (MB/s), ports and emulators update themselves | ✅ | unit, ui | Settings › Downloads, kept by the core. Auto-update looks on launch and every 6 h, never while a game is open; not on Android (each install needs a tap) |
+| Order per kind: ports and emulators (Store), games and BIOS (Library), covers (Appearance) | ✅ | unit, ui | Replaces the global Addon order, the BIOS source choice and the artwork order list |
+| RomM section: server, account, Connect and verify, Sync saves automatically | ✅ | ui | Its own Settings section, not an Addon (an Addon SDK later) |
 | Backup before any save is replaced (last 5 per file) | ✅ | unit, live | Kept in `<saves>/.romora/backups/`, moves with the saves folder |
 | Sign-in asks for save write access (`assets.write`) | ✅ | live | Accounts signed in before this need to sign in again once |
 

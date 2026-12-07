@@ -6,7 +6,7 @@ export async function openLibrary(page: Page) {
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
 }
 
-export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store" | "Downloads") =>
+export const tab = (page: Page, name: "Play" | "Library" | "Store" | "Downloads") =>
   // Downloads also says how many are running ("Downloads, 2 running").
   page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: new RegExp(`^${name === "Play" ? "Home" : name}(,|$)`) });
 

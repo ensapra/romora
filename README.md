@@ -69,10 +69,15 @@ capability contract and the distinction between automated evidence and real-devi
 - **Your library, from several sources:** [RomM](https://github.com/rommapp/romm) servers and
   local folders in RomM's layout (only ever read), side by side. Games come in only through
   sources; on Android, folders come from the system folder picker. The Library opens on a folder
-  per console (its games, then its ports, then its emulators), or groups by state, A–Z or last played.
+  per console (its games, then its ports, then its emulators), or groups by type, state, A–Z or last played.
+  When two sources have the same game, the one first in your order wins.
 - **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
   plus custom covers.
-- **Save sync** with RomM, both ways, with backups.
+- **Save sync** with RomM, both ways, with backups per save format. A game's info shows every
+  copy and backup; each transfer shows in Downloads with Retry; games you only have a save for
+  show as "Save only".
+- **Downloads** run as many at once as you choose, under an optional speed limit, and ports and
+  emulators can update themselves.
 - **Ports and emulators from Addons:** Quiver, RecompLauncher, Scoop Emulators (Windows) and
   the Obtainium Emulation Pack (Android) are built in (plus a small Romora list of emulators no
   source has yet), kept fresh on their own, merged into one Store by repository, with each source's rating

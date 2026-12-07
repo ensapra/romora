@@ -193,10 +193,10 @@ fn two_way_sync_with_a_real_server() {
 fn bios_is_fetched_from_romm_firmware() {
     let auth = sign_in();
     let dir = tmp("bios");
-    let saved = block(crate::autosetup::firmware::sync(&auth, "psx", &dir)).expect("fetches firmware");
+    let saved = block(crate::autosetup::firmware::sync(&auth, "psx", &dir, true)).expect("fetches firmware");
     assert_eq!(saved, 1, "RomM's psx firmware was not found");
     assert_eq!(std::fs::read(dir.join("scph1001.bin")).unwrap(), seeded(64 * 1024, 3));
-    let again = block(crate::autosetup::firmware::sync(&auth, "psx", &dir)).expect("second sync");
+    let again = block(crate::autosetup::firmware::sync(&auth, "psx", &dir, true)).expect("second sync");
     assert_eq!(again, 0, "a file already there was downloaded again");
     let _ = std::fs::remove_dir_all(&dir);
 }

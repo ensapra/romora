@@ -73,6 +73,7 @@ The full schema is [`addons/schema/addon.schema.json`](../addons/schema/addon.sc
 | `capabilities` | `catalog` (lists entries), `releases` (gives a project's downloads), `profiles` (carries setup, saves, BIOS or launch data for entries other Addons list). An Addon with `profiles` but not `catalog` never lists anything itself: its entries only fill in projects a listing Addon has |
 | `hosts` | Every host the Addon's requests may reach. Anything else is refused. `https` only |
 | `update` | Where a newer `addon.json` is published. Optional |
+| `fields` | Settings the player fills in on the Addon's own page in Settings: `[{ "id", "label", "kind": "text" \| "url" \| "secret", "required" }]`. Scripts read them as `ctx.fields.<id>`; request and release addresses take `{field:<id>}` (URL-encoded). Secrets are kept in the system keychain and never shown again. **Check** on the page reads the catalog with them and says whether it worked |
 | `files` | SHA-256 of every other file in the folder. A file that doesn't match is refused, at install and at load. Generate with `node scripts/addon-files.mjs addons/my-addon/` |
 
 ### `catalog`
@@ -133,10 +134,25 @@ source says. Files with a `sha256` are checked after download.
   are separate identities.
 - **Sources stay visible.** A project's page lists every Addon that has it and what each can
   do. The player can pick which one to install from; otherwise the one with the most support
-  wins, then the Addon order in Settings.
+  wins, then the player's order for that kind: Settings › Store has one list for ports and one
+  for emulators.
 - **Gaps are filled.** Setup, saves, BIOS and launch data missing from the chosen source come
   from another source of the same project, then from setup-only Addons (Emulator setup, ES-DE)
   in Addon order.
+
+## Where each order lives
+
+Every kind of thing is asked for in an order the player sets, first wins:
+
+| Kind | Settings | Who is in it |
+| --- | --- | --- |
+| Ports, emulators | Store | Addons that list them, switched on |
+| Games | Library | Game sources (folders, RomM). The same game (console and title) in two sources shows once, from the first |
+| BIOS | Library | RomM (when signed in) and the BIOS folder. RomM first: its copy replaces a different one in the folder. Folder first: RomM only fills in missing files |
+| Covers | Appearance | Beside the game file, RomM, libretro thumbnails (while its switch in Addons is on) |
+
+RomM has its own Settings section for now (server, Connect and verify, Sync saves
+automatically); it is not an Addon yet. The plan is to move it into an Addon SDK later.
 - **Honest support.** Each source shows plainly whether Romora can install, launch, configure
   and sync saves for it. `unsupported` entries are listed with the reason and `manual_steps`.
 

@@ -248,6 +248,7 @@ impl FolderSource {
             downloaded: true,
             deletable: false,
             last_played: None,
+            save_only: false,
         }
     }
 }
