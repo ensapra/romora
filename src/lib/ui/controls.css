@@ -153,6 +153,23 @@
 .knob.on { background: var(--accent); }
 .knob.on::after { transform: translateX(16px); background: var(--accent-ink); }
 
+/* Shared bits of every settings page (Settings pages, and any screen using settings-page). */
+.settings-page .row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.settings-page .sub { display: block; font-size: 0.78rem; font-weight: 400; }
+.settings-page .small { font-size: 0.88rem; margin: 4px 0 0; }
+.settings-page .ok-note { color: var(--accent); }
+.settings-page .field.num { width: 100%; }
+/* A primary action with its result beside it ("Connect and verify", "Check"). */
+.settings-page .check-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: var(--space-2); }
+.settings-page .linkish { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
 .dialog-content {
   display: flex;
   flex-direction: column;
@@ -182,4 +199,5 @@
   .setting-label { font-size: 0.92rem; }
   .settings-page { --control-w: 62%; }
   .toggle { min-height: 52px; }
+  .settings-page .row { flex-wrap: wrap; align-items: center; }
 }

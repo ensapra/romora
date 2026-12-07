@@ -154,3 +154,9 @@ export function savePrefs() {
 }
 
 export const artRatio: Record<ArtShape, string> = { tall: "3 / 4", square: "1 / 1", wide: "16 / 9" };
+
+/** Change one preference and save it. */
+export function setPref<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
+  prefs[key] = value;
+  savePrefs();
+}
