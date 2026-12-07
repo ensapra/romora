@@ -5,7 +5,7 @@ packages that read a source (a launcher's public list, an API, a JSON file) and 
 entries Romora understands. Installing, checking downloads, launching, setting up emulators and
 syncing saves stay in the app; an Addon only describes things.
 
-Romora ships seven Addons, all on by default and all in [`addons/`](../addons). Four list
+Romora ships eight Addons, all on by default and all in [`addons/`](../addons). Five list
 projects; three only fill in setup for projects the others list, and are hidden from Settings:
 
 | Addon | Reads | Capabilities |
@@ -14,6 +14,7 @@ projects; three only fill in setup for projects the others list, and are hidden 
 | [RecompLauncher](../addons/recomplauncher) | `recomplauncher.com/pc-catalog.json` | catalog, profiles |
 | [Scoop Emulators](../addons/scoop-emulators) | the [Scoop Emulators](https://github.com/borger/scoop-emulators) bucket (MIT): Windows emulators, each with its current download and SHA-256 | catalog, releases |
 | [Obtainium Emulation Pack](../addons/obtainium-emulators) | the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (public domain): Android emulators on GitHub, with package names and APK filters | catalog |
+| [Romora emulators](../addons/romora-emulators) | its own `entries.json`: only emulators no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir), downloaded from their GitHub releases. An emulator leaves it once a source lists it | catalog |
 | [ES-DE](../addons/es-de) | ES-DE's `es_systems.xml` and `es_find_rules.xml` (launch arguments, Android packages and intents) | profiles |
 | [libretro firmware](../addons/libretro-firmware) | libretro-database `dat/System.dat` (known BIOS dumps: name, size, MD5) | profiles |
 | [Emulator setup](../addons/emulator-setup) | its own `entries.json`: emulator settings, BIOS, saves and port save folders no source has | profiles |

@@ -74,8 +74,8 @@ capability contract and the distinction between automated evidence and real-devi
   plus custom covers.
 - **Save sync** with RomM, both ways, with backups.
 - **Ports and emulators from Addons:** Quiver, RecompLauncher, Scoop Emulators (Windows) and
-  the Obtainium Emulation Pack (Android) are built in
-  and kept fresh on their own, merged into one Store by repository, with each source's rating
+  the Obtainium Emulation Pack (Android) are built in (plus a small Romora list of emulators no
+  source has yet), kept fresh on their own, merged into one Store by repository, with each source's rating
   and what Romora can do with it shown plainly. Install from the source you prefer, keep several
   versions side by side, and opt in to pre-releases. Anyone can [build an Addon](docs/addons.md).
   Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download

@@ -1,0 +1,177 @@
+[
+  {
+    "id": "mame4droid",
+    "name": "MAME4droid",
+    "kind": "emulator",
+    "description": "MAME for Android: arcade games.",
+    "source": {
+      "repo": "seleuco/MAME4droid-current"
+    },
+    "builds": [
+      {
+        "platform": "android",
+        "glob": "MAME4droid*.apk",
+        "android": {
+          "package": "com.seleuco.mame4d2024"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mesen2",
+    "name": "Mesen",
+    "kind": "emulator",
+    "description": "Multi-system emulator: NES, SNES, Game Boy, GBA, PC Engine, Master System, Game Gear and WonderSwan.",
+    "source": {
+      "repo": "SourMesen/Mesen2"
+    },
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "glob": "Mesen_*_Windows.zip"
+      },
+      {
+        "platform": "linux-x86_64",
+        "glob": "Mesen_*_Linux_x64.zip"
+      },
+      {
+        "platform": "linux-aarch64",
+        "glob": "Mesen_*_Linux_ARM64.zip"
+      },
+      {
+        "platform": "macos-aarch64",
+        "glob": "Mesen_*_macOS_ARM64_AppleSilicon.zip"
+      },
+      {
+        "platform": "macos-x86_64",
+        "glob": "Mesen_*_macOS_x64_Intel.zip"
+      }
+    ]
+  },
+  {
+    "id": "shadps4",
+    "name": "shadPS4",
+    "kind": "emulator",
+    "description": "PlayStation 4 emulator.",
+    "source": {
+      "repo": "shadps4-emu/shadPS4"
+    },
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "glob": "shadps4-win64-sdl-*.zip"
+      },
+      {
+        "platform": "linux-x86_64",
+        "glob": "shadps4-linux-sdl-*.zip"
+      },
+      {
+        "platform": "macos",
+        "glob": "shadps4-macos-sdl-*.zip"
+      }
+    ]
+  },
+  {
+    "id": "skyemu",
+    "name": "SkyEmu",
+    "kind": "emulator",
+    "description": "Game Boy, Game Boy Color, GBA and Nintendo DS emulator.",
+    "source": {
+      "repo": "skylersaleh/SkyEmu"
+    },
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "glob": "SkyEmu-*-Windows.exe"
+      },
+      {
+        "platform": "linux-x86_64",
+        "glob": "SkyEmu-*-Linux.zip"
+      },
+      {
+        "platform": "macos",
+        "glob": "SkyEmu-*-macOS.dmg"
+      },
+      {
+        "platform": "android",
+        "glob": "SkyEmu-*-Android.apk",
+        "android": {
+          "package": "com.sky.SkyEmu"
+        }
+      }
+    ]
+  },
+  {
+    "id": "stella",
+    "name": "Stella",
+    "kind": "emulator",
+    "description": "Atari 2600 emulator.",
+    "source": {
+      "repo": "stella-emu/stella"
+    },
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "glob": "Stella-*-windows.zip"
+      },
+      {
+        "platform": "macos",
+        "glob": "Stella-*-macos.dmg"
+      }
+    ]
+  },
+  {
+    "id": "supermodel",
+    "name": "Supermodel",
+    "kind": "emulator",
+    "description": "Sega Model 3 arcade emulator.",
+    "source": {
+      "repo": "trzy/Supermodel"
+    },
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "glob": "supermodel-*-windows.zip"
+      },
+      {
+        "platform": "linux-x86_64",
+        "glob": "supermodel-*-linux.tar.gz"
+      },
+      {
+        "platform": "macos",
+        "glob": "supermodel-*-macos.tar.gz"
+      }
+    ]
+  },
+  {
+    "id": "ymir",
+    "name": "Ymir",
+    "kind": "emulator",
+    "description": "Sega Saturn emulator.",
+    "source": {
+      "repo": "StrikerX3/Ymir"
+    },
+    "builds": [
+      {
+        "platform": "windows-x86_64",
+        "glob": "ymir-windows-x86_64-SSE2-*.zip"
+      },
+      {
+        "platform": "linux-x86_64",
+        "glob": "ymir-linux-x86_64-SSE2-*.tar.xz"
+      },
+      {
+        "platform": "linux-aarch64",
+        "glob": "ymir-linux-AArch64-NEON-*.tar.xz"
+      },
+      {
+        "platform": "macos-aarch64",
+        "glob": "ymir-macos-arm64-*.zip"
+      },
+      {
+        "platform": "macos-x86_64",
+        "glob": "ymir-macos-x64-*.zip"
+      }
+    ]
+  }
+]

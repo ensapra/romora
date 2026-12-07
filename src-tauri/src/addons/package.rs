@@ -396,7 +396,7 @@ pub mod tests {
         }
         let all = bundled();
         let ids: Vec<&str> = all.iter().map(|p| p.manifest.id.as_str()).collect();
-        for want in ["emulator-setup", "es-de", "libretro-firmware", "obtainium-emulators", "quiver", "recomplauncher", "scoop-emulators"] {
+        for want in ["emulator-setup", "es-de", "libretro-firmware", "obtainium-emulators", "quiver", "recomplauncher", "romora-emulators", "scoop-emulators"] {
             assert!(ids.contains(&want), "{want} missing from {ids:?}");
         }
     }

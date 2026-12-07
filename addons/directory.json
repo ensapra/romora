@@ -38,6 +38,15 @@
       "capabilities": [
         "catalog"
       ]
+    },
+    {
+      "id": "romora-emulators",
+      "name": "Romora emulators",
+      "description": "Emulators no other source lists yet, kept by Romora until one does. Downloads come from each project's own GitHub releases.",
+      "from": "https://raw.githubusercontent.com/ensapra/romora/main/addons/romora-emulators/addon.json",
+      "capabilities": [
+        "catalog"
+      ]
     }
   ]
 }
