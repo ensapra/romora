@@ -220,6 +220,18 @@ impl Bios {
     }
 }
 
+/// Emulators: the file a console's in-game save goes in, and its layout. Two emulators with
+/// the same `format` for a console can use each other's saves; Romora renames the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveFormat {
+    /// RomM platform slugs.
+    pub systems: Vec<String>,
+    /// File extension without the dot, e.g. `sav`, `srm`, `SaveRAM`.
+    pub ext: String,
+    /// Layout id. `raw`: the cartridge's save memory as it is, which most emulators read.
+    pub format: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveLocation {
     pub platform: String,
@@ -439,6 +451,10 @@ pub struct Manifest {
     /// The consoles it plays have no in-game saves, so there is nothing to sync.
     #[serde(default)]
     pub no_saves: bool,
+    /// Emulators: which save file and layout it uses per console, so the player can see
+    /// whether their current save carries over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub save_formats: Vec<SaveFormat>,
     /// Why Romora can't sync its saves (on the platforms where nothing points it at the save
     /// folder), shown to the player, e.g. "it keeps saves as folders per game.".
     #[serde(default)]
@@ -483,6 +499,7 @@ impl Manifest {
         };
         m.games.iter_mut().for_each(|g| slug(&mut g.platform));
         m.systems.iter_mut().for_each(slug);
+        m.save_formats.iter_mut().flat_map(|f| f.systems.iter_mut()).for_each(slug);
         m.validate()?;
         Ok(m)
     }
@@ -499,6 +516,12 @@ impl Manifest {
             return Err(format!("{who}: name is empty"));
         }
         crate::autosetup::validate(self).map_err(|e| format!("{who}: {e}"))?;
+        for f in &self.save_formats {
+            let word = |w: &str| !w.is_empty() && w.len() <= 32 && w.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+            if !word(&f.ext) || !word(&f.format) || f.systems.is_empty() {
+                return Err(format!("{who}: save_formats need systems, an ext like `sav` and a format like `raw`"));
+            }
+        }
         let parts: Vec<&str> = self.source.repo.split('/').collect();
         if parts.len() < 2 || parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
             return Err(format!("{who}: source.repo must be `owner/repo`"));

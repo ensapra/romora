@@ -438,6 +438,22 @@ pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String>
     Ok(report)
 }
 
+/// The file name of a game's most recent save: in `dir` on this device, else on RomM.
+pub async fn latest_save(lib: &Library, game_id: &str, dir: &Path) -> Option<String> {
+    let local = local_files(dir)
+        .into_iter()
+        .filter_map(|(name, path)| Some((std::fs::metadata(&path).ok().map(|m| mtime(&m))?, name)))
+        .max()
+        .map(|(_, name)| name);
+    if local.is_some() || !lib.saves_on_romm() {
+        return local;
+    }
+    let rom = synced_rom(lib, game_id).await.ok()??;
+    let auth = lib.romm_auth().await.ok()?;
+    let remote = newest_by_name(romm::list_saves(&auth, Some(rom.id)).await.ok()?);
+    remote.into_iter().max_by_key(|(_, s)| romm::parse_time(&s.updated_at).unwrap_or(0)).map(|(name, _)| name)
+}
+
 /// The folder a game's emulator or recomp should write its saves to.
 pub async fn save_dir(lib: &Library, game_id: &str) -> Result<PathBuf, String> {
     Ok(lib.game_file(game_id).await?.save_dir)

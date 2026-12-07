@@ -889,6 +889,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "play_options":
       return playOptions(args.platform, args.title) as T;
+    case "save_compat": {
+      // Preview: every game has a battery save; the first emulator reads it, ports don't.
+      const ids: string[] = args.options ?? [];
+      const kind = (id: string) => storeItems.find((i) => i.id === id)?.kind;
+      const firstEmu = ids.find((id) => kind(id) === "emulator");
+      const options = Object.fromEntries(ids.map((id) => [id, id === firstEmu ? "works" : kind(id) === "port" ? "new" : "unknown"]));
+      return { file: "Game.sav", options } as T;
+    }
     case "github_account":
       return { sign_in_available: true, login: githubLogin } as T;
     case "github_sign_in_start":

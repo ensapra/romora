@@ -17,7 +17,7 @@
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/romora-profiles/addon.json",
   "files": {
-    "entries.json": "c72884b62e77c0cda539cb95349c47d4ff864b26ef71bd2f0cdf0a597be0e404"
+    "entries.json": "e8c13a086a47bd09c97835d3ef052ebbc4475d0d63ef332fd8a0c28ee0b1e87c"
   },
   "catalog": {
     "refresh_hours": 168,

@@ -255,6 +255,28 @@
       "tg16",
       "atari2600"
     ],
+    "save_formats": [
+      {
+        "systems": [
+          "nes",
+          "snes",
+          "n64",
+          "gb",
+          "gbc",
+          "gba",
+          "nds",
+          "genesis",
+          "sms",
+          "gamegear",
+          "psx",
+          "saturn",
+          "tg16",
+          "atari2600"
+        ],
+        "ext": "SaveRAM",
+        "format": "bizhawk"
+      }
+    ],
     "builds": [
       {
         "platform": "windows-x86_64",
@@ -1126,6 +1148,15 @@
     "systems": [
       "nds"
     ],
+    "save_formats": [
+      {
+        "systems": [
+          "nds"
+        ],
+        "ext": "sav",
+        "format": "raw"
+      }
+    ],
     "builds": [
       {
         "platform": "windows-x86_64",
@@ -1238,6 +1269,17 @@
       "gba",
       "gb",
       "gbc"
+    ],
+    "save_formats": [
+      {
+        "systems": [
+          "gba",
+          "gb",
+          "gbc"
+        ],
+        "ext": "sav",
+        "format": "raw"
+      }
     ],
     "builds": [
       {
@@ -1561,6 +1603,20 @@
       "ws",
       "arcade"
     ],
+    "save_formats": [
+      {
+        "systems": [
+          "gba",
+          "gb",
+          "gbc",
+          "nes",
+          "famicom",
+          "snes"
+        ],
+        "ext": "srm",
+        "format": "raw"
+      }
+    ],
     "builds": [
       {
         "platform": "android",
@@ -1719,6 +1775,16 @@
       "gb",
       "gbc"
     ],
+    "save_formats": [
+      {
+        "systems": [
+          "gb",
+          "gbc"
+        ],
+        "ext": "sav",
+        "format": "raw"
+      }
+    ],
     "builds": [
       {
         "platform": "windows-x86_64",
@@ -1822,6 +1888,17 @@
       "gba",
       "nds"
     ],
+    "save_formats": [
+      {
+        "systems": [
+          "gba",
+          "gb",
+          "gbc"
+        ],
+        "ext": "sav",
+        "format": "raw"
+      }
+    ],
     "builds": [
       {
         "platform": "windows-x86_64",
@@ -1867,6 +1944,15 @@
     "homepage": "https://github.com/snes9xgit/snes9x",
     "systems": [
       "snes"
+    ],
+    "save_formats": [
+      {
+        "systems": [
+          "snes"
+        ],
+        "ext": "srm",
+        "format": "raw"
+      }
     ],
     "builds": [
       {

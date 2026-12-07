@@ -84,6 +84,9 @@ pub(super) async fn run(
     };
     std::fs::create_dir_all(&game.save_dir)
         .map_err(|e| format!("Could not create the save folder: {e}"))?;
+    // One save across emulators: another emulator's save with the same layout is copied to
+    // the name this one reads.
+    notes.extend(crate::save_formats::adopt(&crate::catalog::all(), &m, &game.platform, &game.save_dir, &game.path)?);
     let manifest_setup = {
         #[cfg(not(target_os = "android"))]
         {

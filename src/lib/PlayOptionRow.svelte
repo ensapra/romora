@@ -2,19 +2,29 @@
   // One way to play (a port or an emulator) as a row, the same in the game's Ways to play
   // and in the download picker: picture, name, kind, Recommended / Your pick, score, save warning.
   import type { Snippet } from "svelte";
-  import type { PlayOption } from "./api";
+  import type { PlayOption, SaveCompat } from "./api";
   import AppRow from "./AppRow.svelte";
   import { catalogItem } from "./catalog.svelte";
   import { ratingLine } from "./playOptions";
   import { kindLabel } from "./ports";
-  import { saveWarning } from "./saves";
+  import { compatNote, saveWarning } from "./saves";
 
   let {
     option: o,
     installed = false,
+    compat = null,
+    saveFile = null,
     lead,
     children,
-  }: { option: PlayOption; installed?: boolean; lead?: Snippet; children?: Snippet } = $props();
+  }: {
+    option: PlayOption;
+    installed?: boolean;
+    /** Whether the game's current save (`saveFile`) works with this way to play. */
+    compat?: SaveCompat | null;
+    saveFile?: string | null;
+    lead?: Snippet;
+    children?: Snippet;
+  } = $props();
 </script>
 
 <AppRow item={catalogItem(o.id)} title={o.name} {lead}>
@@ -22,6 +32,7 @@
     {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if installed}{" · Installed"}{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
   {/snippet}
   {#snippet note()}
+    {#if compatNote(compat)}<span class="save-compat" class:ok={compat === "works"} title={saveFile ?? undefined}>{compatNote(compat)}</span>{/if}
     {#if saveWarning(o)}<span class="save-warning" title={saveWarning(o)}>{saveWarning(o)}</span>{/if}
   {/snippet}
   {@render children?.()}

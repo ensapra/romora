@@ -31,6 +31,7 @@ mod romm;
 #[cfg(test)]
 mod romm_live;
 mod saves;
+mod save_formats;
 mod save_support;
 mod favourites;
 mod secrets;
@@ -227,6 +228,7 @@ pub fn run() {
             library::list_saves,
             saves::sync_game_saves,
             saves::sync_all_saves,
+            save_formats::save_compat,
             saves::resolve_save_conflict,
             saves::list_save_backups,
             saves::restore_save_backup,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Game, type PlayOption } from "./api";
+  import { api, type Game, type PlayOption, type SaveCompatReport } from "./api";
   import PlayOptionRow from "./PlayOptionRow.svelte";
 
   let {
@@ -14,6 +14,8 @@
   } = $props();
 
   let options = $state<PlayOption[] | null>(null);
+  /** Whether the game's current save works with each way to play. */
+  let compat = $state<SaveCompatReport | null>(null);
   // Play uses the player's pick when it is still offered, else the top option.
   const inUse = $derived(options?.find((o) => o.id === choice)?.id ?? options?.[0]?.id ?? null);
   let error = $state("");
@@ -24,6 +26,7 @@
       .playOptions(game.platform, game.name)
       .then((o) => {
         options = o;
+        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => (compat = c), () => {});
         favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
       })
       .catch((e) => (error = String(e)));
@@ -57,7 +60,7 @@
             aria-pressed={onChoose ? inUse === o.id : undefined}
             onclick={onChoose ? () => inUse !== o.id && onChoose(o.id) : undefined}
           >
-            <PlayOptionRow option={o} />
+            <PlayOptionRow option={o} compat={compat?.options[o.id]} saveFile={compat?.file} />
           </svelte:element>
           <button
             class="star"
