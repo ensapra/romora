@@ -256,7 +256,7 @@
             {/each}
           </ul>
           {#if !allVersions && shortVersions(versions).length < versions.length}
-            <button class="btn ghost mini-btn more" onclick={() => (allVersions = true)}>Show more ({versions.length - shortVersions(versions).length})</button>
+            <button class="btn ghost compact-btn more" onclick={() => (allVersions = true)}>Show more ({versions.length - shortVersions(versions).length})</button>
           {/if}
         {/if}
         {#if error}<p class="error small">{error}</p>{/if}
