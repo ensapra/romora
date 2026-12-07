@@ -20,8 +20,20 @@ use crate::settings::ConflictPolicy;
 use crate::storage::Place;
 use crate::sync::{decide, SaveState, SyncAction};
 
-/// Backups kept per save file; older ones are removed.
+/// Backups kept per save file unless Settings says otherwise; older ones are removed.
 pub const BACKUPS_PER_FILE: usize = 5;
+/// Backups kept per save file now (Settings > Saves). Each save file, so each emulator's
+/// format of a game's save, has its own backups.
+static BACKUPS_KEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(BACKUPS_PER_FILE);
+
+fn backups_kept() -> usize {
+    BACKUPS_KEPT.load(std::sync::atomic::Ordering::Relaxed).max(1)
+}
+
+/// Takes the backup count from the settings before saves are synced, restored or switched.
+fn apply_backup_limit(lib: &Library) {
+    BACKUPS_KEPT.store(lib.settings().backups_kept(), std::sync::atomic::Ordering::Relaxed);
+}
 const META_DIR: &str = ".romora";
 
 /// One sync at a time, so a game closing during a manual sync can't race it.
@@ -132,9 +144,13 @@ pub(crate) fn save_slot(name: &str) -> Option<String> {
 
 /// File names that lost to a newer copy of the same save in another format, on the device or
 /// on RomM. Within a slot, the most recently changed file wins; on a tie, one on this device.
-fn superseded(local: &BTreeMap<String, PathBuf>, remote: &BTreeMap<String, RemoteSave>) -> BTreeSet<String> {
+fn superseded(local: &BTreeMap<String, PathBuf>, remote: &BTreeMap<String, RemoteSave>, kept: &BTreeSet<String>) -> BTreeSet<String> {
     let mut slots: BTreeMap<String, Vec<(i64, bool, &String)>> = BTreeMap::new();
     for name in local.keys().chain(remote.keys()).collect::<BTreeSet<_>>() {
+        // Saves the player kept next to a converted copy sync as their own save.
+        if kept.contains(name) {
+            continue;
+        }
         let Some(slot) = save_slot(name) else { continue };
         let device = local.get(name).and_then(|p| std::fs::metadata(p).ok()).map(|m| mtime(&m));
         let romm = remote.get(name).and_then(|r| romm::parse_time(&r.updated_at));
@@ -168,7 +184,7 @@ fn backup_dir(saves_root: &Path, rom_id: i64, file: &str) -> PathBuf {
     meta_dir(saves_root).join("backups").join(rom_id.to_string()).join(sanitize(file))
 }
 
-/// Copies `bytes` into the backups and drops the oldest beyond [`BACKUPS_PER_FILE`].
+/// Copies `bytes` into the backups and drops the oldest beyond the backups kept per file.
 fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u8]) -> Result<(), String> {
     let dir = backup_dir(saves_root, rom_id, file);
     let tag = match origin {
@@ -183,7 +199,7 @@ fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u
         name = format!("{}-{tag}-{n}", romm::now());
     }
     write_atomic(&dir.join(name), bytes)?;
-    prune_backups(&dir, BACKUPS_PER_FILE);
+    prune_backups(&dir, backups_kept());
     Ok(())
 }
 
@@ -271,6 +287,33 @@ impl Remote for Romm {
     }
 }
 
+/// Hears about each save sent to or brought from RomM, so Downloads can show it.
+pub trait Transfers: Sync {
+    fn started(&self, game_id: &str, game: &str, file: &str, upload: bool, size: u64);
+    fn finished(&self, game_id: &str, file: &str, result: &Result<(), String>);
+}
+
+/// Nobody listening (tests, background checks).
+pub struct NoTransfers;
+
+impl Transfers for NoTransfers {
+    fn started(&self, _: &str, _: &str, _: &str, _: bool, _: u64) {}
+    fn finished(&self, _: &str, _: &str, _: &Result<(), String>) {}
+}
+
+/// Shows each transfer in Downloads (kind "save").
+struct InDownloads<'a>(&'a AppHandle);
+
+impl Transfers for InDownloads<'_> {
+    fn started(&self, game_id: &str, game: &str, file: &str, upload: bool, size: u64) {
+        let step = if upload { crate::downloads::Step::Upload } else { crate::downloads::Step::Download };
+        self.0.state::<crate::downloads::Downloads>().save_started(game_id, game, file, step, size);
+    }
+    fn finished(&self, game_id: &str, file: &str, result: &Result<(), String>) {
+        self.0.state::<crate::downloads::Downloads>().save_finished(game_id, file, result);
+    }
+}
+
 /// Syncs every save file of one game. `overrides` forces a choice for files the player
 /// already decided on (from an earlier conflict).
 pub async fn sync_rom(
@@ -279,6 +322,18 @@ pub async fn sync_rom(
     rom: &Rom,
     policy: ConflictPolicy,
     overrides: &HashMap<String, ConflictPolicy>,
+) -> Result<Report, String> {
+    sync_rom_reporting(remote, saves_root, rom, policy, overrides, &NoTransfers).await
+}
+
+/// `sync_rom`, telling `transfers` about each save sent or brought.
+pub async fn sync_rom_reporting(
+    remote: &impl Remote,
+    saves_root: &Path,
+    rom: &Rom,
+    policy: ConflictPolicy,
+    overrides: &HashMap<String, ConflictPolicy>,
+    transfers: &(dyn Transfers + Sync),
 ) -> Result<Report, String> {
     let dir = game_dir(saves_root, rom);
     let game_id = format!("romm:{}", rom.id);
@@ -290,7 +345,7 @@ pub async fn sync_rom(
 
     // One save per game: an older copy in another emulator's format is set aside (into the
     // backups, never just deleted) and is not synced, so it can't come back as a second save.
-    for name in superseded(&local, &remote_saves) {
+    for name in superseded(&local, &remote_saves, &crate::save_formats::kept(&dir)) {
         remote_saves.remove(&name);
         let Some(path) = local.remove(&name) else { continue };
         let bytes = std::fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
@@ -345,28 +400,40 @@ pub async fn sync_rom(
             }
             SyncAction::Upload => {
                 let bytes = local_bytes.expect("upload has a local file");
+                transfers.started(&game_id, &game, name, true, bytes.len() as u64);
                 let sha1 = local_state.as_ref().map(|s| s.sha1.clone()).unwrap_or_default();
-                if let Some(r) = r {
-                    let old = match remote_bytes.take() {
-                        Some(b) => b,
-                        None => remote.fetch(r).await?,
-                    };
-                    backup(saves_root, rom.id, name, Origin::Romm, &old)?;
+                let done: Result<String, String> = async {
+                    if let Some(r) = r {
+                        let old = match remote_bytes.take() {
+                            Some(b) => b,
+                            None => remote.fetch(r).await?,
+                        };
+                        backup(saves_root, rom.id, name, Origin::Romm, &old)?;
+                    }
+                    Ok(remote.store(rom.id, name, bytes).await?.updated_at)
                 }
-                let stored = remote.store(rom.id, name, bytes).await?;
-                records.insert(key, Record { sha1, remote_updated_at: stored.updated_at });
+                .await;
+                transfers.finished(&game_id, name, &done.as_ref().map(drop).map_err(Clone::clone));
+                records.insert(key, Record { sha1, remote_updated_at: done? });
                 report.uploaded.push(format!("{game}: {name}"));
             }
             SyncAction::Download => {
                 let r = r.expect("download has a remote save");
-                let bytes = match remote_bytes.take() {
-                    Some(b) => b,
-                    None => remote.fetch(r).await?,
-                };
-                if let Some(old) = &local_bytes {
-                    backup(saves_root, rom.id, name, Origin::Device, old)?;
+                transfers.started(&game_id, &game, name, false, 0);
+                let done: Result<Vec<u8>, String> = async {
+                    let bytes = match remote_bytes.take() {
+                        Some(b) => b,
+                        None => remote.fetch(r).await?,
+                    };
+                    if let Some(old) = &local_bytes {
+                        backup(saves_root, rom.id, name, Origin::Device, old)?;
+                    }
+                    write_atomic(&dir.join(sanitize(name)), &bytes)?;
+                    Ok(bytes)
                 }
-                write_atomic(&dir.join(sanitize(name)), &bytes)?;
+                .await;
+                transfers.finished(&game_id, name, &done.as_ref().map(drop).map_err(Clone::clone));
+                let bytes = done?;
                 records.insert(key, Record { sha1: sha1_hex(&bytes), remote_updated_at: r.updated_at.clone() });
                 report.downloaded.push(format!("{game}: {name}"));
             }
@@ -386,6 +453,7 @@ pub async fn sync_rom(
 
 async fn sync_games(lib: &Library, roms: Vec<Rom>, overrides: HashMap<String, ConflictPolicy>) -> Result<Report, String> {
     let _guard = SYNC_LOCK.lock().await;
+    apply_backup_limit(lib);
     if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("A storage folder is being moved. Saves will sync when it is done.".into());
     }
@@ -394,7 +462,7 @@ async fn sync_games(lib: &Library, roms: Vec<Rom>, overrides: HashMap<String, Co
     let policy = lib.settings().conflict_policy;
     let mut report = Report::default();
     for rom in roms {
-        match sync_rom(&remote, &root, &rom, policy, &overrides).await {
+        match sync_rom_reporting(&remote, &root, &rom, policy, &overrides, &InDownloads(&lib.app_handle)).await {
             Ok(r) => report.merge(r),
             Err(e) => {
                 let name = rom.name.clone().unwrap_or(rom.fs_name.clone());
@@ -467,32 +535,6 @@ pub async fn sync_game_saves(app: AppHandle, id: String) -> Result<Report, Strin
     sync_game(&app, &id).await
 }
 
-/// Syncs every game that has saves on this device or on RomM.
-#[tauri::command]
-pub async fn sync_all_saves(app: AppHandle, lib: State<'_, Library>) -> Result<Report, String> {
-    if !lib.saves_on_romm() {
-        return Ok(Report::default());
-    }
-    let mut roms = lib.roms().await?;
-    // Games from a folder: only the RomM games that are in that folder.
-    if let Some(crate::sources::Source::Folder(folder)) = lib.source() {
-        let entries = tauri::async_runtime::spawn_blocking(move || folder.scan()).await.map_err(|e| e.to_string())?;
-        let wanted: BTreeSet<i64> =
-            entries.iter().filter_map(|e| crate::sources::folder::find_twin(e, &roms)).map(|r| r.id).collect();
-        roms.retain(|r| wanted.contains(&r.id));
-    }
-    let auth = lib.romm_auth().await?;
-    let with_remote: BTreeSet<i64> = romm::list_saves(&auth, None).await?.iter().map(|s| s.rom_id).collect();
-    let root = lib.folder(Place::Saves);
-    let picked: Vec<Rom> = roms
-        .into_iter()
-        .filter(|r| with_remote.contains(&r.id) || !local_files(&game_dir(&root, r)).is_empty())
-        .collect();
-    let report = sync_games(&lib, picked, HashMap::new()).await?;
-    let _ = app.emit("saves-synced", &report);
-    Ok(report)
-}
-
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Keep {
@@ -559,6 +601,7 @@ pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_
     let rom = rom_for(&lib, &id).await?;
     let set_aside = {
         let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
         if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
@@ -651,6 +694,7 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
     let file = parts.next().ok_or("Unknown backup")?.to_string();
     {
         let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
         if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
@@ -678,16 +722,49 @@ pub async fn game_save_dir(lib: State<'_, Library>, id: String) -> Result<String
 pub struct SyncSettings {
     conflict_policy: ConflictPolicy,
     backups_per_file: usize,
+    save_conversion: crate::save_formats::SaveChoice,
 }
 
 #[tauri::command]
 pub fn sync_settings(lib: State<'_, Library>) -> SyncSettings {
-    SyncSettings { conflict_policy: lib.settings().conflict_policy, backups_per_file: BACKUPS_PER_FILE }
+    let s = lib.settings();
+    SyncSettings { conflict_policy: s.conflict_policy, backups_per_file: s.backups_kept(), save_conversion: s.save_conversion }
 }
 
 #[tauri::command]
 pub fn set_conflict_policy(lib: State<'_, Library>, policy: ConflictPolicy) -> Result<(), String> {
     lib.update_config(|c| c.settings.conflict_policy = policy)
+}
+
+/// How many backups each save file keeps on this device. Lowering it deletes the oldest
+/// backups beyond it right away (on this device only; RomM keeps its copies).
+#[tauri::command]
+pub async fn set_backups_per_save(lib: State<'_, Library>, count: usize) -> Result<(), String> {
+    if !crate::settings::BACKUPS_RANGE.contains(&count) {
+        return Err("Keep 1 to 50 backups per save".into());
+    }
+    lib.update_config(|c| c.settings.backups_per_save = count)?;
+    let _guard = SYNC_LOCK.lock().await;
+    apply_backup_limit(&lib);
+    prune_all_backups(&lib.folder(Place::Saves), count);
+    Ok(())
+}
+
+/// What to do when a save has to be converted for another emulator (`ask` asks each time).
+#[tauri::command]
+pub fn set_save_conversion(lib: State<'_, Library>, choice: crate::save_formats::SaveChoice) -> Result<(), String> {
+    lib.update_config(|c| c.settings.save_conversion = choice)
+}
+
+/// Keeps only the newest `keep` backups of every save file.
+fn prune_all_backups(saves_root: &Path, keep: usize) {
+    let Ok(games) = std::fs::read_dir(meta_dir(saves_root).join("backups")) else { return };
+    for game in games.flatten().filter(|e| e.path().is_dir()) {
+        let Ok(files) = std::fs::read_dir(game.path()) else { continue };
+        for file in files.flatten().filter(|e| e.path().is_dir()) {
+            prune_backups(&file.path(), keep);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -810,6 +887,34 @@ mod tests {
         assert_eq!(backups.len(), 1);
         assert_eq!(backups[0].origin, Origin::Device);
         assert_eq!(std::fs::read(backup_path(&root, &backups[0].id).unwrap()).unwrap(), b"v1");
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    /// Remembers what a sync told Downloads.
+    #[derive(Default)]
+    struct Seen(Mutex<Vec<String>>);
+
+    impl Transfers for Seen {
+        fn started(&self, game_id: &str, _: &str, file: &str, upload: bool, _: u64) {
+            self.0.locked().push(format!("{} {game_id}/{file}", if upload { "up" } else { "down" }));
+        }
+        fn finished(&self, game_id: &str, file: &str, result: &Result<(), String>) {
+            self.0.locked().push(format!("{} {game_id}/{file}", if result.is_ok() { "done" } else { "failed" }));
+        }
+    }
+
+    #[test]
+    fn each_transfer_shows_in_downloads() {
+        let root = tmp("transfers");
+        let fake = Fake::default();
+        let dir = game_dir(&root, &rom());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Zelda.srm"), b"v1").unwrap();
+        let seen = Seen::default();
+        block(sync_rom_reporting(&fake, &root, &rom(), ConflictPolicy::KeepNewest, &HashMap::new(), &seen)).unwrap();
+        fake.put(7, "Zelda.srm", b"v2");
+        block(sync_rom_reporting(&fake, &root, &rom(), ConflictPolicy::KeepLocal, &HashMap::new(), &seen)).unwrap();
+        assert_eq!(*seen.0.locked(), ["up romm:7/Zelda.srm", "done romm:7/Zelda.srm", "down romm:7/Zelda.srm", "done romm:7/Zelda.srm"]);
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -957,6 +1062,20 @@ mod tests {
         assert_eq!(fake.get("Zelda.SaveRAM").unwrap(), b"bizhawk");
         let newest = fake.saves.locked().iter().max_by_key(|(s, _)| s.updated_at.clone()).map(|(s, _)| s.file_name.clone());
         assert_eq!(newest.as_deref(), Some("Zelda.sav"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn each_save_file_keeps_its_own_backups_and_lowering_the_limit_prunes() {
+        let root = tmp("prune-all");
+        for i in 0..6 {
+            backup(&root, 7, "Zelda.sav", Origin::Device, format!("s{i}").as_bytes()).unwrap();
+            backup(&root, 7, "Zelda.SaveRAM", Origin::Device, format!("b{i}").as_bytes()).unwrap();
+        }
+        let count = |f: &str| list_backup_entries(&root, &[rom()]).iter().filter(|b| b.file_name == f).count();
+        assert_eq!((count("Zelda.sav"), count("Zelda.SaveRAM")), (BACKUPS_PER_FILE, BACKUPS_PER_FILE));
+        prune_all_backups(&root, 2);
+        assert_eq!((count("Zelda.sav"), count("Zelda.SaveRAM")), (2, 2));
         std::fs::remove_dir_all(root).ok();
     }
 

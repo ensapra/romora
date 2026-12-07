@@ -36,7 +36,6 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::catalog::{self, Kind, Manifest};
-use crate::config::BiosSource;
 use crate::library::{GameFile, Library};
 use crate::{autosetup, favourites, options, romm, save_support, saves};
 use status::{emit, emit_failure, emit_setup_status, Failure, Stage, Status};
@@ -60,6 +59,11 @@ pub struct Launcher {
 }
 
 impl Launcher {
+    /// A game is open now.
+    pub fn is_playing(&self) -> bool {
+        self.running().is_some()
+    }
+
     pub fn new(app: &AppHandle) -> Self {
         let data_dir = app.path().app_data_dir().expect("data dir");
         Self { records: Records::load(&data_dir), running: Mutex::new(None) }
@@ -229,10 +233,31 @@ pub fn running_game(launcher: State<'_, Launcher>) -> Option<String> {
     launcher.running().as_ref().map(|r| r.game_id.clone())
 }
 
+/// Before Play: the save Romora would have to convert for the game's way to play, so the
+/// player can choose what happens to it. None when nothing needs converting (a rename is not
+/// asked about). Syncs the game's saves first so the answer is about the latest save.
+#[tauri::command]
+pub async fn save_conversion(app: AppHandle, id: String, option: Option<String>) -> Result<Option<crate::save_formats::Plan>, String> {
+    let game = app.state::<Library>().game_file(&id).await?;
+    let m = choose(&app, &game, option).await?;
+    if m.kind != Kind::Emulator {
+        return Ok(None);
+    }
+    let _ = saves::sync_game(&app, &id).await;
+    let plan = crate::save_formats::plan(&catalog::all(), &m, &game.platform, &game.save_dir, &game.path);
+    Ok(plan.filter(|p| p.converts))
+}
+
 /// Plays a game with the chosen (or best) recomp or emulator. Returns at once; progress
 /// arrives as `game-status` events.
 #[tauri::command]
-pub async fn play_game(app: AppHandle, id: String, option: Option<String>, pad: Option<String>) -> Result<(), String> {
+pub async fn play_game(
+    app: AppHandle,
+    id: String,
+    option: Option<String>,
+    pad: Option<String>,
+    save_choice: Option<crate::save_formats::SaveChoice>,
+) -> Result<(), String> {
     {
         let launcher = app.state::<Launcher>();
         let mut running = launcher.running();
@@ -243,7 +268,7 @@ pub async fn play_game(app: AppHandle, id: String, option: Option<String>, pad: 
         *running = Some(Running { game_id: id.clone(), started: Instant::now(), session_started: false, finishing: false, left_app: false });
     }
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = play::run(&app, &id, option, pad).await {
+        if let Err(e) = play::run(&app, &id, option, pad, save_choice).await {
             app.state::<Launcher>().running().take();
             emit_failure(&app, &id, e);
         }
@@ -262,8 +287,9 @@ fn start_session(app: &AppHandle) -> (Instant, i64) {
 }
 
 /// Makes sure the BIOS, firmware and key files an emulator needs for a console are in the
-/// console's BIOS folder, fetching what RomM has when the BIOS source is RomM. Offline or
-/// without RomM, the files already there have to do.
+/// console's BIOS folder, fetching what RomM has when signed in: with RomM first in the BIOS
+/// order its copy replaces a different one, otherwise it only fills in missing files.
+/// Offline or without RomM, the files already there have to do.
 async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), autosetup::MissingBios> {
     if !autosetup::uses_bios(m, system) {
         return Ok(());
@@ -271,9 +297,9 @@ async fn ensure_bios(app: &AppHandle, m: &Manifest, system: &str) -> Result<(), 
     let lib = app.state::<Library>();
     let dir = lib.bios_dir(system);
     let mut not_allowed = false;
-    if lib.bios_source() == BiosSource::Romm {
+    {
         if let Ok(auth) = lib.romm_auth().await {
-            match autosetup::firmware::sync(&auth, system, &dir).await {
+            match autosetup::firmware::sync(&auth, system, &dir, lib.bios_from_romm_first()).await {
                 Err(romm::FirmwareError::NotAllowed) => not_allowed = true,
                 Err(romm::FirmwareError::Failed(e)) => eprintln!("Firmware from RomM for {system}: {e}"),
                 Ok(_) => {}

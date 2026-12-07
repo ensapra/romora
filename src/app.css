@@ -437,3 +437,30 @@ html::-webkit-scrollbar-track {
     transform: translateY(12px);
   }
 }
+
+/* A green "+ Add" at the end of a section title, for adding to that section. On narrow
+   screens it shrinks to a round "+". */
+.title-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 12px 0 10px;
+  border: none;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.title-add .plus { font-size: 1.1rem; line-height: 1; transition: transform 0.15s; }
+.title-add[aria-expanded="true"] .plus { transform: rotate(45deg); }
+@media (max-width: 600px) {
+  .title-add { width: 28px; padding: 0; justify-content: center; }
+  .title-add .label { display: none; }
+}

@@ -34,10 +34,12 @@ pub fn keep(dir: &Path, f: &Firmware, bytes: &[u8]) -> Result<(), String> {
 
 /// Downloads every firmware file the server has for `system` that `dir` lacks. Returns how
 /// many it saved. A file that fails its checksum is skipped, not fatal.
-pub async fn sync(auth: &RommAuth, system: &str, dir: &Path) -> Result<usize, FirmwareError> {
+pub async fn sync(auth: &RommAuth, system: &str, dir: &Path, replace: bool) -> Result<usize, FirmwareError> {
     let available = romm::list_firmware(auth, system).await?;
     let mut saved = 0;
-    for f in available.iter().filter(|f| !have(dir, f)) {
+    // The folder first: only names it doesn't have at all.
+    let wanted = |f: &&Firmware| if replace { !have(dir, f) } else { !dir.join(sanitize(&f.file_name)).exists() };
+    for f in available.iter().filter(wanted) {
         let bytes = romm::download_firmware(auth, f).await?;
         if keep(dir, f, &bytes).is_ok() {
             saved += 1;

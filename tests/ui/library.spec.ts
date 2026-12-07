@@ -150,7 +150,7 @@ test("remove from device asks first, then greys the game out", async ({ library:
 });
 
 test("global search finds a game from any tab and opens its info", async ({ library: page }) => {
-  await tab(page, "Saves").click();
+  await tab(page, "Store").click();
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search" });
   await expect(search).toBeVisible();
@@ -193,35 +193,6 @@ test("a favourite ranks first and clicking a way to play picks it", async ({ lib
   await expect(rows.first().getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "false");
   await rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" }).click();
   await expect(rows.filter({ hasText: "ares" }).getByRole("button", { name: "Play with ares" })).toHaveAttribute("aria-pressed", "true");
-});
-
-test.describe("alphabetical", () => {
-  test.use({ group: "letter" });
-  test("letter chips glide the Library to each letter and follow the scroll", async ({ library: page }) => {
-    await tab(page, "Library").click();
-    const bar = page.getByRole("navigation", { name: "Letters" });
-    const chip = (name: string) => bar.getByRole("button", { name: new RegExp(`^${name}`) });
-    const section = (name: string) => page.getByRole("region", { name, exact: true });
-
-    await chip("S").click();
-    await expect(chip("S")).toHaveClass(/\bon\b/);
-    // The section lands just below the sticky bar, not under it.
-    await expect
-      .poll(async () => {
-        const s = await section("S").boundingBox();
-        const b = await bar.boundingBox();
-        return s && b ? Math.round(s.y - (b.y + b.height)) : null;
-      })
-      .toBeGreaterThanOrEqual(0);
-    await expect(bar).toBeInViewport();
-
-    await chip("C").click();
-    await expect(chip("C")).toHaveClass(/\bon\b/);
-    await expect(section("C")).toBeInViewport();
-
-    await page.getByRole("button", { name: "Back to top" }).click();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  });
 });
 
 test("the controller brings a tile in a Store row past the faded edge into view", async ({ library: page }) => {

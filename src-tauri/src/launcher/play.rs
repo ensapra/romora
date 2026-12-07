@@ -7,6 +7,7 @@ pub(super) async fn run(
     id: &str,
     option: Option<String>,
     pad: Option<String>,
+    save_choice: Option<crate::save_formats::SaveChoice>,
 ) -> Result<(), Failure> {
     let lib = app.state::<Library>();
     let mut game = lib.game_file(id).await?;
@@ -86,7 +87,8 @@ pub(super) async fn run(
         .map_err(|e| format!("Could not create the save folder: {e}"))?;
     // One save across emulators: another emulator's save with the same layout is copied to
     // the name this one reads.
-    notes.extend(crate::save_formats::adopt(&crate::catalog::all(), &m, &game.platform, &game.save_dir, &game.path)?);
+    let choice = save_choice.unwrap_or(lib.settings().save_conversion);
+    notes.extend(crate::save_formats::adopt(&crate::catalog::all(), &m, &game.platform, &game.save_dir, &game.path, choice)?);
     let manifest_setup = {
         #[cfg(not(target_os = "android"))]
         {

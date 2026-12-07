@@ -16,8 +16,14 @@
     verify: "Verify",
     extract: "Unpack",
     install: "Install",
+    upload: "Upload",
   };
-  const kindLabel = { game: "Game", emulator: "Emulator", recomp: "Port" } as const;
+  const kindLabel = { game: "Game", emulator: "Emulator", recomp: "Port", save: "Save" } as const;
+
+  /** The game a job is for: a game job's own id, or the game in a save job's `save:<game>/<file>`. */
+  const gameIdOf = (j: DownloadJob) => (j.kind === "save" ? j.id.slice(5, j.id.lastIndexOf("/")) : j.id);
+  /** Saves say where they went, not how many bytes moved. */
+  const saveDone = (j: DownloadJob) => (j.step === "upload" ? "Sent to RomM" : "Brought from RomM");
 
   const q = $derived(query.trim().toLowerCase());
   const matches = (j: DownloadJob) => !q || j.title.toLowerCase().includes(q) || j.subtitle.toLowerCase().includes(q);
@@ -74,6 +80,10 @@
 
   function detail(j: DownloadJob) {
     if (j.status === "failed") return j.error ?? "Failed";
+    if (j.kind === "save") {
+      if (j.status === "queued") return j.step === "upload" ? "Waiting to send to RomM" : "Waiting to bring from RomM";
+      return j.step === "upload" ? "Sending to RomM…" : "Bringing from RomM…";
+    }
     const size = j.total > 0 ? `${bytes(j.received)} of ${bytes(j.total)}` : bytes(j.received);
     if (j.status === "queued") return `Waiting · ${size}`;
     if (j.status === "paused") return `Paused · ${size}`;
@@ -84,11 +94,11 @@
   }
 
   $effect(() => {
-    wantCovers(lib.jobs.flatMap((j) => (j.kind === "game" ? lib.games.filter((g) => g.id === j.id) : [])));
+    wantCovers(lib.jobs.flatMap((j) => (j.kind === "game" || j.kind === "save" ? lib.games.filter((g) => g.id === gameIdOf(j)) : [])));
   });
 
   /** The catalog entry of a port or emulator job ("app:<id>"), for its picture. */
-  const itemOf = (j: DownloadJob) => (j.kind === "game" ? undefined : catalogItem(j.id.replace(/^app:/, "")));
+  const itemOf = (j: DownloadJob) => (j.kind === "game" || j.kind === "save" ? undefined : catalogItem(j.id.replace(/^app:/, "")));
 
   // The speed graph: the last few minutes at a fixed second per step, so new data slides in on
   // the right and old data leaves on the left at a steady pace; scaled to its peak.
@@ -105,11 +115,13 @@
   });
 
   function cover(j: DownloadJob) {
-    const g = lib.games.find((x) => x.id === j.id);
+    const g = lib.games.find((x) => x.id === gameIdOf(j));
     return g ? gameCover(g) : null;
   }
 
   function cancel(j: DownloadJob) {
+    // A save stays on this device either way: dismissing its transfer needs no second press.
+    if (j.kind === "save") return cancelDownload(j.id);
     if (confirming !== j.id) {
       confirming = j.id;
       return;
@@ -121,7 +133,14 @@
 </script>
 
 {#snippet thumb(j: DownloadJob)}
-  <span class="thumb"><AppThumb item={itemOf(j)} cover={cover(j)} name={j.title} /></span>
+  <span class="thumb"
+    ><AppThumb item={itemOf(j)} cover={cover(j)} name={j.title} />{#if j.kind === "save"}<span
+        class="save-badge"
+        class:up={j.step === "upload"}
+        title={j.step === "upload" ? "Save sent to RomM" : "Save brought from RomM"}
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg></span
+      >{/if}</span
+  >
 {/snippet}
 
 {#snippet buttons(j: DownloadJob)}
@@ -130,7 +149,7 @@
       <button class="btn small primary" onclick={() => resumeDownload(j.id)}>Retry</button>
     {:else if j.status === "paused"}
       <button class="btn small primary" onclick={() => resumeDownload(j.id)}>Resume</button>
-    {:else}
+    {:else if j.kind !== "save"}
       <button class="btn small" onclick={() => pauseDownload(j.id)} disabled={j.status === "running" && j.step !== "download"}>Pause</button>
     {/if}
     <button
@@ -139,7 +158,7 @@
       onclick={() => cancel(j)}
       onblur={() => confirming === j.id && (confirming = null)}
     >
-      {confirming === j.id ? "Delete download?" : "Cancel"}
+      {j.kind === "save" ? (j.status === "failed" ? "Dismiss" : "Cancel") : confirming === j.id ? "Delete download?" : "Cancel"}
     </button>
   </div>
 {/snippet}
@@ -157,7 +176,7 @@
       </div>
       <div class="foot">
         {#if j.status === "done"}
-          <span class="detail muted"><span class="ok">{j.kind === "game" ? "Downloaded" : "Installed"}</span> · {bytes(j.total)} · {ago(j.finished)}</span>
+          <span class="detail muted"><span class="ok">{j.kind === "save" ? saveDone(j) : j.kind === "game" ? "Downloaded" : "Installed"}</span> · {bytes(j.total)} · {ago(j.finished)}</span>
         {:else}
           <span class="detail" class:error={j.status === "failed"}>{detail(j)}</span>
         {/if}
@@ -203,7 +222,7 @@
   <div class="empty">
     <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
     <p><strong>{q ? `Nothing matches “${query}”` : "No downloads"}</strong></p>
-    <p class="muted">Games from your Library and ports or emulators from the Store show up here. Closing Romora mid download is fine: it carries on next time.</p>
+    <p class="muted">Games from your Library, ports or emulators from the Store, and saves going to or coming from RomM show up here. Closing Romora mid download is fine: it carries on next time.</p>
   </div>
 {/if}
 
@@ -231,6 +250,28 @@
 {/if}
 
 <style>
+  /* A save's transfer: the game's cover with the save mark, in the save step's blue. */
+  .save-badge {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #4d8dff;
+    color: #fff;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .save-badge svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
   /* Top: the speed graph with its figures, then what is downloading now. */
   .now {
     background: var(--surface);
@@ -334,7 +375,9 @@
     padding: 12px 16px;
   }
   .thumb {
-    display: contents;
+    position: relative;
+    display: flex;
+    flex: none;
   }
   /* Waiting in the queue: black and white until its turn. */
   .waiting :global(.app-thumb) {

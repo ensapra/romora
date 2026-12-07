@@ -103,6 +103,8 @@ fn archive_id(id: &str) -> String {
 pub enum Compat {
     /// Same file, or the same layout under another name (Romora copies it over at start).
     Works,
+    /// Another layout Romora converts at start (asked first, unless Settings says what to do).
+    Converts,
     /// It keeps saves its own way: the game starts without the current save, which stays put.
     New,
     /// Its save layout isn't known.
@@ -123,7 +125,8 @@ pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> C
         return Compat::Works;
     }
     match format_of_ext(catalog, system, ext) {
-        Some(f) if f == target.format || convertible(system, &f, &target.format) => Compat::Works,
+        Some(f) if f == target.format => Compat::Works,
+        Some(f) if convertible(system, &f, &target.format) => Compat::Converts,
         Some(_) => Compat::New,
         None => Compat::Unknown,
     }
@@ -133,51 +136,121 @@ fn modified(path: &Path) -> Option<SystemTime> {
     path.metadata().ok()?.modified().ok()
 }
 
-/// Before an emulator starts: when the game's newest save is another emulator's file with the
-/// same layout, copy it to the name this emulator reads, so one save carries over. The other
-/// file stays (sync later moves it to the backups); an older file in the way is kept as
-/// `<name>.<time>.bak`. Returns a note for the player when it copied.
-pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, rom: &Path) -> Result<Option<String>, String> {
-    let Some(target) = of(m, system) else { return Ok(None) };
-    let Some(stem) = rom.file_stem().map(|s| s.to_string_lossy().to_lowercase()) else { return Ok(None) };
-    let Ok(entries) = std::fs::read_dir(save_dir) else { return Ok(None) };
-    let source = entries
+/// What to do when the game's save is another emulator's and has to be converted (not just
+/// renamed) for the one starting. Chosen by the player when asked, or in Settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SaveChoice {
+    /// Ask before the game starts.
+    #[default]
+    Ask,
+    /// Don't convert: the game starts without it; the old save stays as it is.
+    NewSave,
+    /// Convert it; the new copy becomes the save in use and the old one goes to the backups.
+    Replace,
+    /// Convert it, and keep the old one as its own save that keeps syncing.
+    Keep,
+}
+
+/// A save Romora would copy or convert for an emulator before it starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Plan {
+    /// The save it starts from, in the game's save folder.
+    pub from_file: String,
+    /// The file the emulator reads.
+    pub to_file: String,
+    /// True when the layout changes (asked about); false for a rename.
+    pub converts: bool,
+    /// The emulator starting.
+    pub emulator: String,
+    #[serde(skip)]
+    source: std::path::PathBuf,
+    #[serde(skip)]
+    from_format: String,
+}
+
+/// The save to bring over for `m`, if any: the game's newest save in another emulator's file
+/// with the same layout or one Romora converts, when it is newer than `m`'s own file.
+pub fn plan(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, rom: &Path) -> Option<Plan> {
+    let target = of(m, system)?;
+    let stem = rom.file_stem()?.to_string_lossy().to_lowercase();
+    let kept = kept(save_dir);
+    let (when, source, from_format) = std::fs::read_dir(save_dir)
+        .ok()?
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.is_file())
-        .filter(|p| {
-            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let Some((s, ext)) = name.rsplit_once('.') else { return false };
-            !name.starts_with('.')
+        .filter_map(|p| {
+            let name = p.file_name()?.to_string_lossy().into_owned();
+            let (s, ext) = name.rsplit_once('.')?;
+            let format = format_of_ext(catalog, system, ext)?;
+            let usable = !name.starts_with('.')
+                && !kept.contains(&name)
                 && s.to_lowercase() == stem
                 && !ext.eq_ignore_ascii_case(&target.ext)
-                && format_of_ext(catalog, system, ext).is_some_and(|f| f == target.format || convertible(system, &f, &target.format))
+                && (format == target.format || convertible(system, &format, &target.format));
+            usable.then(|| Some((modified(&p)?, p, format)))?
         })
-        .filter_map(|p| Some((modified(&p)?, p)))
-        .max();
-    let Some((when, source)) = source else { return Ok(None) };
-    let file_name = format!("{}.{}", source.file_stem().unwrap_or_default().to_string_lossy(), target.ext);
-    let dest = save_dir.join(&file_name);
-    if modified(&dest).is_some_and(|t| t >= when) {
-        return Ok(None);
+        .max_by_key(|(t, _, _)| *t)?;
+    let to_file = format!("{}.{}", source.file_stem()?.to_string_lossy(), target.ext);
+    if modified(&save_dir.join(&to_file)).is_some_and(|t| t >= when) {
+        return None;
     }
+    Some(Plan {
+        from_file: source.file_name()?.to_string_lossy().into_owned(),
+        to_file,
+        converts: from_format != target.format,
+        emulator: m.name.clone(),
+        source,
+        from_format,
+    })
+}
+
+/// Before an emulator starts: when the game's newest save is another emulator's file with the
+/// same layout, copy it to the name this emulator reads; when it needs converting, do what
+/// `choice` says (Ask counts as Keep: nothing is lost). An older file in the way is kept as
+/// `<name>.<time>.bak`. Returns a note for the player.
+pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, rom: &Path, choice: SaveChoice) -> Result<Option<String>, String> {
+    let Some(target) = of(m, system) else { return Ok(None) };
+    let Some(plan) = plan(catalog, m, system, save_dir, rom) else { return Ok(None) };
+    if plan.converts && choice == SaveChoice::NewSave {
+        return Ok(Some(format!("{} starts a new save. Your {} save stays as it is.", m.name, plan.from_file)));
+    }
+    let dest = save_dir.join(&plan.to_file);
+    let bytes = std::fs::read(&plan.source).map_err(|e| format!("Could not read your save for {}: {e}", m.name))?;
+    let Some(bytes) = convert(system, &plan.from_format, &target.format, bytes, rom) else { return Ok(None) };
     if dest.exists() {
         let secs = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let aside = save_dir.join(format!("{file_name}.{secs}.bak"));
-        std::fs::rename(&dest, &aside).map_err(|e| format!("Could not keep the old {file_name}: {e}"))?;
+        let aside = save_dir.join(format!("{}.{secs}.bak", plan.to_file));
+        std::fs::rename(&dest, &aside).map_err(|e| format!("Could not keep the old {}: {e}", plan.to_file))?;
     }
-    let ext = source.extension().unwrap_or_default().to_string_lossy().into_owned();
-    let from = format_of_ext(catalog, system, &ext).unwrap_or_default();
-    let bytes = std::fs::read(&source).map_err(|e| format!("Could not read your save for {}: {e}", m.name))?;
-    let Some(bytes) = convert(system, &from, &target.format, bytes, rom) else { return Ok(None) };
-    let tmp = save_dir.join(format!(".{file_name}.romora-tmp"));
+    let tmp = save_dir.join(format!(".{}.romora-tmp", plan.to_file));
     std::fs::write(&tmp, &bytes).map_err(|e| format!("Could not copy your save for {}: {e}", m.name))?;
     std::fs::rename(&tmp, &dest).map_err(|e| format!("Could not copy your save for {}: {e}", m.name))?;
-    // Newest now, so sync keeps this copy as the game's one save.
+    // Newest now, so sync keeps this copy as the game's save in use.
     let _ = std::fs::File::options().write(true).open(&dest).and_then(|f| f.set_modified(SystemTime::now()));
-    let from_name = source.file_name().unwrap_or_default().to_string_lossy();
-    let how = if from == target.format { "copied" } else { "converted" };
-    Ok(Some(format!("Your save ({from_name}) was {how} to {file_name} for {}.", m.name)))
+    if plan.converts && choice != SaveChoice::Replace {
+        keep(save_dir, &plan.from_file)?;
+        return Ok(Some(format!("Your save ({}) was converted to {} for {}. The original stays as its own save.", plan.from_file, plan.to_file, m.name)));
+    }
+    let how = if plan.converts { "converted" } else { "copied" };
+    Ok(Some(format!("Your save ({}) was {how} to {} for {}.", plan.from_file, plan.to_file, m.name)))
+}
+
+const KEEP_FILE: &str = ".romora-keep.json";
+
+/// Saves the player chose to keep as their own save next to a converted copy: sync keeps
+/// syncing them instead of setting them aside. Kept in the game's save folder (hidden, never
+/// synced).
+pub fn kept(save_dir: &Path) -> std::collections::BTreeSet<String> {
+    std::fs::read_to_string(save_dir.join(KEEP_FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn keep(save_dir: &Path, file: &str) -> Result<(), String> {
+    let mut list = kept(save_dir);
+    list.insert(file.to_string());
+    let text = serde_json::to_string(&list).map_err(|e| e.to_string())?;
+    std::fs::write(save_dir.join(KEEP_FILE), text).map_err(|e| format!("Could not note the kept save: {e}"))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -238,8 +311,8 @@ mod tests {
         let c = |id: &str, file: &str| compat(&cat, &by(&cat, id), "gba", file);
         assert_eq!(c("mgba", "Game.sav"), Compat::Works);
         assert_eq!(c("retroarch", "Game.sav"), Compat::Works, "same layout, other name");
-        assert_eq!(c("bizhawk", "Game.sav"), Compat::Works, "converted");
-        assert_eq!(c("mgba", "Game.SaveRAM"), Compat::Works, "converted");
+        assert_eq!(c("bizhawk", "Game.sav"), Compat::Converts);
+        assert_eq!(c("mgba", "Game.SaveRAM"), Compat::Converts);
         assert_eq!(c("bizhawk", "Game.saveram"), Compat::Works);
         assert_eq!(c("other", "Game.sav"), Compat::Unknown);
         assert_eq!(c("mgba", "Game.xyz"), Compat::Unknown);
@@ -262,16 +335,22 @@ mod tests {
         let old = SystemTime::now() - std::time::Duration::from_secs(3600);
         std::fs::File::options().write(true).open(dir.join("Game.SaveRAM")).unwrap().set_modified(old).unwrap();
 
-        let note = adopt(&cat, &by(&cat, "retroarch"), "gba", &dir, rom).unwrap();
+        let note = adopt(&cat, &by(&cat, "retroarch"), "gba", &dir, rom, SaveChoice::Replace).unwrap();
         assert!(note.is_some());
         assert_eq!(std::fs::read(dir.join("Game.srm")).unwrap(), b"progress");
         assert!(dir.join("Game.sav").is_file(), "the original stays");
         // Already in place: nothing more to do.
-        assert_eq!(adopt(&cat, &by(&cat, "retroarch"), "gba", &dir, rom).unwrap(), None);
+        assert_eq!(adopt(&cat, &by(&cat, "retroarch"), "gba", &dir, rom, SaveChoice::Replace).unwrap(), None);
         // BizHawk gets it converted to its own layout.
         let rom_file = dir.join("Game.gba");
         std::fs::write(&rom_file, b"....SRAM_V113....").unwrap();
-        assert!(adopt(&cat, &by(&cat, "bizhawk"), "gba", &dir, &rom_file).unwrap().is_some());
+        let p = plan(&cat, &by(&cat, "bizhawk"), "gba", &dir, &rom_file).unwrap();
+        assert!(p.converts && p.to_file == "Game.SaveRAM");
+        // A new save: nothing converted, nothing touched.
+        assert!(adopt(&cat, &by(&cat, "bizhawk"), "gba", &dir, &rom_file, SaveChoice::NewSave).unwrap().is_some());
+        assert_eq!(std::fs::read(dir.join("Game.SaveRAM")).unwrap(), b"bizhawk");
+        assert!(adopt(&cat, &by(&cat, "bizhawk"), "gba", &dir, &rom_file, SaveChoice::Keep).unwrap().is_some());
+        assert!(kept(&dir).contains(&p.from_file), "the original is kept as its own save");
         let biz = std::fs::read(dir.join("Game.SaveRAM")).unwrap();
         assert_eq!(biz.len(), 0x20000);
         assert_eq!(&biz[..8], b"progress");

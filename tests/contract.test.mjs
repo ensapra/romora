@@ -87,7 +87,7 @@ const handlers = registered();
 const calls = uiCalls();
 
 test("the UI calls at least the core commands", () => {
-  for (const cmd of ["setup_state", "list_games", "play_game", "sync_all_saves"]) assert.ok(calls.has(cmd), cmd);
+  for (const cmd of ["setup_state", "list_games", "play_game", "sync_game_saves"]) assert.ok(calls.has(cmd), cmd);
 });
 
 for (const [cmd, keys] of calls) {

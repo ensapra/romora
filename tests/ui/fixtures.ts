@@ -6,7 +6,7 @@ export async function openLibrary(page: Page) {
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
 }
 
-export const tab = (page: Page, name: "Play" | "Library" | "Saves" | "Store" | "Downloads") =>
+export const tab = (page: Page, name: "Play" | "Library" | "Store" | "Downloads") =>
   // Downloads also says how many are running ("Downloads, 2 running").
   page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: new RegExp(`^${name === "Play" ? "Home" : name}(,|$)`) });
 
@@ -38,7 +38,7 @@ export async function storeEmulator(page: Page, console: string, emulator: strin
   return info;
 }
 
-export type Group = "console" | "none" | "state" | "letter" | "played";
+export type Group = "console" | "type" | "state" | "letter" | "played";
 
 export const test = base.extend<{ library: Page; noErrors: void; group: Group | undefined }>({
   /** How the Library groups games; unset keeps the default (console folders). */

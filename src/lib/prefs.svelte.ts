@@ -112,6 +112,8 @@ function load(): Prefs {
     if (p.homeArtShape !== "portrait" && p.homeArtShape !== "square") p.homeArtShape = defaults.homeArtShape;
     if (!["crop", "frame", "adapt"].includes(p.artFit)) p.artFit = defaults.artFit;
     p.storeSections = cleanStoreSections(p.storeSections);
+    // "None" was replaced by "Type": a player who had it keeps a flat-ish view, sorted by kind.
+    if ((p.libraryGroup as string) === "none") p.libraryGroup = "type";
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];

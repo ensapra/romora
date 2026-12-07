@@ -19,10 +19,11 @@ mod queue;
 mod recipe;
 mod speed;
 mod stop;
+pub mod throttle;
 mod verify;
 
 pub use direct::download_verified;
-pub use job::View;
+pub use job::{Step, View};
 pub use manager::Downloads;
 pub use verify::Digest;
 
@@ -114,4 +115,45 @@ pub fn clear_finished_downloads(dl: State<'_, Downloads>) {
 /// Waits until job `id` is downloaded and installed: call `queue_game` / `queue_app` first.
 pub async fn wait(app: &AppHandle, id: &str) -> Result<(), String> {
     app.state::<Downloads>().wait(id).await
+}
+
+/// Settings › Downloads, kept by Romora's core so the queue does what the page says.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq)]
+pub struct DownloadSettings {
+    /// Downloads running at the same time (1 to 8).
+    pub max_downloads: usize,
+    /// Total speed limit in MB/s; 0 = no limit.
+    pub max_speed_mbps: u32,
+    /// Ports and emulators update themselves.
+    pub auto_update_apps: bool,
+}
+
+#[tauri::command]
+pub fn download_settings(lib: State<'_, Library>) -> DownloadSettings {
+    let s = lib.settings();
+    DownloadSettings { max_downloads: s.max_downloads(), max_speed_mbps: s.max_speed_mbps, auto_update_apps: s.auto_update_apps }
+}
+
+#[tauri::command]
+pub fn set_download_settings(app: AppHandle, settings: DownloadSettings) -> Result<DownloadSettings, String> {
+    if !crate::settings::DOWNLOADS_RANGE.contains(&settings.max_downloads) {
+        return Err("Run 1 to 8 downloads at the same time".into());
+    }
+    if settings.max_speed_mbps > 100_000 {
+        return Err("Give the speed limit in MB/s, or 0 for none".into());
+    }
+    let lib = app.state::<Library>();
+    let turned_on = settings.auto_update_apps && !lib.settings().auto_update_apps;
+    lib.update_config(|c| {
+        c.settings.max_downloads = settings.max_downloads;
+        c.settings.max_speed_mbps = settings.max_speed_mbps;
+        c.settings.auto_update_apps = settings.auto_update_apps;
+    })?;
+    throttle::set_limit_mbps(settings.max_speed_mbps);
+    // More room may let waiting downloads start now.
+    app.state::<Downloads>().pump();
+    if turned_on {
+        crate::apps::auto_update::run_now(&app);
+    }
+    Ok(download_settings(lib))
 }

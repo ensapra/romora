@@ -1,6 +1,6 @@
 <script lang="ts">
   import { github } from "./github.svelte";
-  import { pull, setPassphrase, setSyncEnabled, sync } from "./settingsSync.svelte";
+  import { pull, setPassphrase, sync } from "./settingsSync.svelte";
 
   let editing = $state(false);
   let passphrase = $state("");
@@ -13,9 +13,6 @@
 </script>
 
 {#if github.login}
-  <button class="toggle" role="switch" aria-checked={sync.enabled} onclick={() => setSyncEnabled(!sync.enabled)}>
-    <span>Sync settings with GitHub</span><span class="knob" class:on={sync.enabled}></span>
-  </button>
   {#if sync.enabled}
     <p class="muted small">
       Theme, grid and button icons are kept in a secret gist on your GitHub account. RomM sign-ins and folders
@@ -53,44 +50,6 @@
 {/if}
 
 <style>
-  .toggle {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    border: 0;
-    background: var(--surface);
-    border-radius: 10px;
-    padding: 12px 14px;
-    text-align: left;
-  }
-  .knob {
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: var(--surface-2);
-    position: relative;
-    transition: background 0.15s;
-    flex: none;
-  }
-  .knob::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform 0.15s, background 0.15s;
-  }
-  .knob.on {
-    background: var(--accent);
-  }
-  .knob.on::after {
-    transform: translateX(16px);
-    background: var(--accent-ink);
-  }
   .small {
     font-size: 0.85rem;
     margin: 0;

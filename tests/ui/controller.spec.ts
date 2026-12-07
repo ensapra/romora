@@ -48,7 +48,7 @@ test.describe("Xbox controller", () => {
     await press(page, B.RB);
     await expect(tab(page, "Library")).toHaveAttribute("aria-current", "page");
     await press(page, B.RB);
-    await expect(tab(page, "Saves")).toHaveAttribute("aria-current", "page");
+    await expect(tab(page, "Store")).toHaveAttribute("aria-current", "page");
     await press(page, B.LB);
     await expect(tab(page, "Library")).toHaveAttribute("aria-current", "page");
     await press(page, B.B);
@@ -134,7 +134,7 @@ test("keyboard: PageDown/PageUp switch tabs, Esc goes home, I opens info", async
   await page.keyboard.press("PageDown");
   await expect(tab(page, "Library")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("PageDown");
-  await expect(tab(page, "Saves")).toHaveAttribute("aria-current", "page");
+  await expect(tab(page, "Store")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("PageUp");
   await expect(tab(page, "Library")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");

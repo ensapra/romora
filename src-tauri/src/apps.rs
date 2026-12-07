@@ -465,6 +465,66 @@ fn newest_for(list: &[crate::addons::releases::Release], channel: Channel, prere
     list.iter().find(|r| r.channel == channel || (prereleases && channel == Channel::Stable && r.channel == Channel::Prerelease))
 }
 
+/// Ports and emulators updating themselves (Settings › Downloads › "Update ports and
+/// emulators"): on launch and every 6 hours, each install with a newer release in its channel
+/// is queued in Downloads. Never while a game is open, so its files don't change under it;
+/// the next look after it closes picks them up.
+pub mod auto_update {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    use std::time::Duration;
+
+    use tauri::{AppHandle, Manager};
+
+    use crate::library::Library;
+
+    const EVERY: i64 = 6 * 3600;
+    /// How often to look whether a run is due (or was held off by an open game).
+    const TICK: Duration = Duration::from_secs(10 * 60);
+    /// Unix seconds of the last run; 0 = not yet since launch.
+    static LAST: AtomicI64 = AtomicI64::new(0);
+
+    pub fn start(app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            // Let the Addons read their catalogs first.
+            tokio::time::sleep(Duration::from_secs(90)).await;
+            loop {
+                if crate::romm::now() - LAST.load(Ordering::Relaxed) >= EVERY {
+                    run(&app).await;
+                }
+                tokio::time::sleep(TICK).await;
+            }
+        });
+    }
+
+    /// Runs now (the switch was just turned on).
+    pub fn run_now(app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { run(&app).await });
+    }
+
+    async fn run(app: &AppHandle) {
+        // Android asks the player to confirm each install, so updates there stay a tap away.
+        if cfg!(target_os = "android") || !app.state::<Library>().settings().auto_update_apps {
+            return;
+        }
+        if app.try_state::<crate::launcher::Launcher>().is_some_and(|l| l.is_playing()) {
+            return;
+        }
+        LAST.store(crate::romm::now(), Ordering::Relaxed);
+        match super::app_updates(app.clone()).await {
+            Ok(updates) => {
+                for u in updates {
+                    if let Err(e) = crate::downloads::queue_app_version(app, &u.id, None, Some(u.latest.clone())) {
+                        log::warn!("Could not queue the update of {} to {}: {e}", u.id, u.latest);
+                    }
+                }
+            }
+            Err(e) => log::warn!("Could not look for port and emulator updates: {e}"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

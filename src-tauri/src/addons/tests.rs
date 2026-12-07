@@ -394,3 +394,18 @@ fn live_sources() {
     std::fs::remove_dir_all(cache).ok();
 }
 
+
+#[test]
+fn every_addon_in_the_repository_is_a_directory_line() {
+    // What Browse Addons shows for each folder: built-ins read as they are, broken ones with why.
+    for pkg in package::bundled() {
+        let text = std::fs::read_to_string(format!("{}/../addons/{}/addon.json", env!("CARGO_MANIFEST_DIR"), pkg.manifest.id)).unwrap();
+        let line = super::listing(&format!("https://raw.githubusercontent.com/ensapra/romora/main/addons/{}/addon.json", pkg.manifest.id), &text);
+        assert_eq!(line.id, pkg.manifest.id);
+        assert!(line.problem.is_none(), "{}: {:?}", line.id, line.problem);
+        assert_eq!(line.lists, pkg.manifest.lists());
+    }
+    let broken = super::listing("https://raw.githubusercontent.com/ensapra/romora/main/addons/oops/addon.json", "{");
+    assert_eq!(broken.id, "oops");
+    assert!(broken.problem.is_some());
+}

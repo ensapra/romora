@@ -29,6 +29,9 @@ pub enum Spec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         version: Option<String>,
     },
+    /// A save file synced with RomM (`save:<game id>/<file>`). Save sync does the transfer
+    /// itself and reports it here; retrying syncs the game again.
+    Save { game_id: String },
 }
 
 /// Where to fetch from, resolved fresh each time a job starts (tokens and release links expire).
@@ -59,6 +62,7 @@ impl Spec {
         match self {
             Spec::Game { rom } => game::source(app, rom).await,
             Spec::App { id, accepted, version } => app::source(app, id, accepted.as_deref(), version.as_deref()).await,
+            Spec::Save { .. } => Err(Error::Source("Saves sync on their own".into())),
         }
     }
 
@@ -67,6 +71,7 @@ impl Spec {
         match self {
             Spec::Game { rom } => game::install(app, rom, src, steps).await,
             Spec::App { id, .. } => app::install(app, id, src, steps).await,
+            Spec::Save { .. } => Ok(()),
         }
     }
 
@@ -75,6 +80,7 @@ impl Spec {
         match self {
             Spec::Game { rom } => game::discard(app, rom).await,
             Spec::App { id, .. } => app::discard(app, id).await,
+            Spec::Save { .. } => {}
         }
     }
 }

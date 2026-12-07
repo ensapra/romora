@@ -5,7 +5,6 @@ use serde::Serialize;
 use tauri::State;
 
 use super::Library;
-use crate::config::LibrarySource;
 use crate::romm;
 
 #[derive(Serialize)]
@@ -26,7 +25,8 @@ pub struct SaveEntry {
 /// Every save on RomM for this account, newest first, with which copy of each save is in use.
 #[tauri::command]
 pub async fn list_saves(lib: State<'_, Library>) -> Result<Vec<SaveEntry>, String> {
-    if !matches!(lib.config.locked().source, Some(LibrarySource::Romm(_))) {
+    // RomM as the games source, or a RomM sign-in for saves next to a games folder.
+    if !lib.saves_on_romm() {
         return Ok(Vec::new());
     }
     let auth = lib.romm_auth().await?;
