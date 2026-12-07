@@ -16,7 +16,6 @@
     wallpapers = [],
     actions,
     meta,
-    badges,
     status,
     primary,
     asideTitle,
@@ -36,7 +35,6 @@
     wallpapers?: string[];
     actions?: Snippet;
     meta?: Snippet;
-    badges?: Snippet;
     status?: Snippet;
     primary: Snippet;
     asideTitle?: string;
@@ -56,17 +54,17 @@
 {/if}
 <div class="modal info-pane" class:alone={!rail} class:walled={!!wall} data-game-id={id} data-nav-scope={rail ? undefined : ""} role="dialog" aria-label={title} style:z-index={layer + 1}>
   <div class="body">
-    <!-- Back sits beside the title only; the details line starts under the title, not the arrow. -->
+    <!-- One compact block: the arrow beside the title and the details line under it. -->
+    <!-- Back is the whole strip left of the title: from the pane's left edge, top to bottom. -->
     <header class="heading">
       <button class="back-arrow" onclick={onClose} aria-label={backLabel} title={backLabel}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
       </button>
-      <h2>{title}</h2>
-      <div class="actions">{@render actions?.()}</div>
-      <div class="metadata">
+      <div class="lead">
+        <h2>{title}</h2>
         <p class="platform">{@render meta?.()}</p>
-        <div class="metadata-badges">{@render badges?.()}</div>
       </div>
+      <div class="actions">{@render actions?.()}</div>
     </header>
     {@render status?.()}
   </div>
@@ -181,20 +179,33 @@
     top: calc(-1 * var(--pad-top));
     z-index: 3;
     margin: calc(-1 * var(--pad-top)) calc(-1 * var(--pad-x)) 0;
-    padding: var(--pad-top) var(--pad-x) 12px;
+    padding: 16px var(--pad-x);
     background: inherit;
     backdrop-filter: blur(22px);
     box-shadow: 0 1px 0 var(--line);
   }
-  .heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "back title actions" ". meta meta"; align-items: center; column-gap: 12px; row-gap: 8px; }
-  .heading > .back-arrow { grid-area: back; }
-  /* Trimmed to the letters (cap height to baseline), so the title's middle is the arrow's middle. */
-  h2 { grid-area: title; margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.8rem; line-height: 1.1; letter-spacing: -0.01em; text-box: trim-both cap alphabetic; }
-  .actions { grid-area: actions; display: flex; align-items: center; gap: 8px; min-height: 44px; }
-  .metadata { grid-area: meta; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .platform { margin: 0; flex-shrink: 0; color: var(--muted); font-size: var(--font-small); }
-  .metadata-badges { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
-  .metadata-badges:empty { display: none; }
+  .heading { display: flex; align-items: center; gap: 14px; }
+  .heading > .back-arrow {
+    align-self: stretch;
+    flex: none;
+    width: 60px;
+    height: auto;
+    margin: -16px 0 -16px calc(-1 * var(--pad-x));
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+  }
+  .heading > .back-arrow :global(svg) { width: 32px; height: 32px; stroke-width: 2.2; }
+  .heading > .back-arrow:hover, .heading > .back-arrow:focus-visible, .heading > .back-arrow:active { background: none; color: var(--text); }
+  .lead { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.01em; }
+  .actions { flex: none; display: flex; align-items: center; gap: 8px; }
+  .platform { margin: 0; min-width: 0; color: var(--muted); font-size: var(--font-small); }
+  /* Score and tags on the right of a section title (About). */
+  .info-pane :global(.section-tags) { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; font-weight: 400; text-transform: none; letter-spacing: normal; }
+  .info-pane :global(.section-tags:empty) { display: none; }
 
   .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   @container (min-width: 560px) {
