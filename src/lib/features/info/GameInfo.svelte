@@ -16,8 +16,11 @@
   import WaysToPlay from "./WaysToPlay.svelte";
   import GameSaves from "./GameSaves.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
+  import { recommendForSave } from "$lib/utils/playOptions";
   import GameAchievements from "./GameAchievements.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
+  import InfoPane from "./InfoPane.svelte";
+  import { bannerUrls } from "$lib/utils/storeArt";
 
   let {
     game,
@@ -100,7 +103,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
-    api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then((o) => (options = o)).catch(() => {});
+    api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then(async (o) => (options = recommendForSave(o, await api.saveCompat(game.id, o.map((x) => x.id)).catch(() => null)))).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => focusFirst("[data-primary]"));
@@ -150,67 +153,31 @@
   }
 </script>
 
-<div class="modal-scrim" class:home-focus={homeFocus} onclick={onClose} role="presentation"></div>
-<div class="panel modal" class:home-focus={homeFocus} data-game-id={game.id} data-nav-scope={homeFocus ? undefined : ""} role="dialog" aria-label={game.name}>
-  <div class="art" class:focus-hidden={homeFocus}>
-    {#if shownCover}<img src={shownCover} alt="" />{:else}<span>{game.name.slice(0, 1)}</span>{/if}
-  </div>
-
-  <div class="body">
-    <header class="game-heading">
-      <div class="title-row">
-        <button class="back-arrow" onclick={onClose} aria-label="Back to games" title="Back to games">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
-        </button>
-        <h2>{game.name}</h2>
-        <!-- One big button for the game itself: Play or Download. Installing a missing way to play
-             lives in the status row below, next to the step it fixes. -->
-        {#if game.downloaded && !downloading && !stage && !missingWay}
-          <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
-          </button>
-        {:else if !game.downloaded && !downloading && !game.save_only}
-          <button class="btn primary play-icon" data-primary onclick={onDownload} aria-label="Download" title="Download the game and what it needs to play">
-            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
-          </button>
-        {/if}
-      </div>
-      <div class="game-metadata">
-        <p class="platform">{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}</p>
-        <div class="metadata-badges">
-        <div class="tags">
-          {#each details?.genres?.slice(0, 3) ?? [] as genre}
-            <span class="tag">{genre}</span>
-          {/each}
-        </div>
-        {#if details?.rating != null}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}
-        </div>
-      </div>
-    </header>
-
-    {#if game.downloaded || downloading || stage}
-      {@const saveIssue = lib.saveIssues[game.id]}
-      {@const installing = downloading || !!stage}
-      {@const lv = fillOf(game.id)}
-      {@const steps = [
+{#snippet stepChips()}
+  {@const saveIssue = lib.saveIssues[game.id]}
+  {@const installing = downloading || !!stage}
+  {@const lv = fillOf(game.id)}
+  {@const steps = [
         { key: "game", label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a", attention: false },
         { key: "way", label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84", attention: !!stage?.problem },
         { key: "save", label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff", attention: !installing && !!saveIssue },
       ]}
-      <!-- The same three steps, and the same fill, as the cover: game, way to play, save. A step
-           fills in its colour and stays filled when done, so nothing jumps at the end. -->
-      <!-- Grey means not there yet, its own colour means done or filling, "!" means it needs you.
-           Red stays the game's colour only. -->
-      <div class="status-row" role="group" aria-label="Ready to play">
+  <!-- Game, way to play, save: same steps and fill as the cover. Grey: not there yet; own colour: done or filling; "!": needs you. -->
+  <div class="status-row steps" role="group" aria-label="Ready to play">
         {#each steps as st (st.key)}
-          <span
+          <!-- A step that needs you is the button that fixes it (sync the save, see what's missing). -->
+          <svelte:element
+            this={st.attention ? "button" : "span"}
+            role={st.attention ? undefined : "img"}
+            aria-label={st.attention ? (st.key === "save" ? "Sync save" : "What's missing?") : st.label}
+            onclick={st.attention ? () => (st.key === "save" ? syncSave(game.id) : lib.installs[game.id]?.problem && (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })) : undefined}
             class="chip"
             class:ok={st.ok}
             class:todo={!st.ok && (installing ? st.level <= 0.001 : true)}
             class:attention={st.attention}
             style:--level={`${Math.round((installing ? st.level : st.ok ? 1 : 0) * 100)}%`}
             style:--c={st.colour}
-            title={st.key === "save" && saveIssue && !installing ? saveIssue : st.label}
+            title={st.key === "save" && saveIssue && !installing ? `${saveIssue}: click to sync` : st.attention ? `${st.label}: click to see what's missing` : st.label}
           >
             {#if st.key === "game"}
               <svg class="kind" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 7h4M10 17h4" /></svg>
@@ -223,33 +190,42 @@
             <svg class="state" viewBox="0 0 24 24" aria-hidden="true">
               {#if st.attention}<path d="M12 5v9M12 19v.01" />{:else if st.ok}<path d="m5 12 5 5 9-10" />{/if}
             </svg>
-          </span>
+          </svelte:element>
         {/each}
-        <div class="fixes">
-          {#if installing}
-            <span class="doing" role="status">{stage?.label ?? "Downloading"}{#if stage?.pct != null}<span class="pct"> {Math.floor(stage.pct * 100)}%</span>{/if}</span>
-            {#if stage?.problem && lib.installs[game.id]?.problem}
-              <button class="btn primary" onclick={() => (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })}>What's missing?</button>
-            {/if}
-            {#if downloading}<button class="btn" data-primary onclick={onCancelDownload}>Cancel download</button>{/if}
-          {:else}
-            {#if missingWay && toInstall}
-              <button class="btn primary" data-primary onclick={() => installWay(toInstall)} title={`Install ${toInstall.name}`}>Install<span class="long">{toInstall.name}</span></button>
-            {/if}
-            {#if saveIssue}
-              <button class="btn" onclick={() => syncSave(game.id)}>Sync<span class="long">save</span></button>
-              <button class="btn ghost long" onclick={() => document.querySelector(".game-saves")?.scrollIntoView({ block: "start", behavior: "smooth" })}>See saves</button>
-            {/if}
-          {/if}
-        </div>
-      </div>
-    {/if}
-
-
   </div>
+{/snippet}
 
-  <div class="options-layout">
-    <div class="options-primary">
+<InfoPane title={game.name} backLabel="Back to games" {onClose} rail={homeFocus} id={game.id} asideTitle="Activity" wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
+  {#snippet actions()}
+        <!-- One big button, always top right: what the game needs next. Play; Download the game;
+             install a changed way to play; or, while it installs, its progress and Cancel. -->
+        {#if downloading || stage}
+          <span class="doing" role="status">{stage?.label ?? "Downloading"}{#if stage?.pct != null} {Math.floor(stage.pct * 100)}%{/if}</span>
+          {#if downloading}
+            <button class="btn play-icon" data-primary onclick={onCancelDownload} aria-label="Cancel download" title="Cancel download">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          {/if}
+        {:else if game.downloaded && missingWay && toInstall}
+          <button class="btn primary play-icon" data-primary onclick={() => installWay(toInstall)} aria-label={`Install ${toInstall.name}`} title={`Install ${toInstall.name}`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+          </button>
+        {:else if game.downloaded}
+          <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 13 8-13 8z" /></svg>
+          </button>
+        {:else if !game.save_only}
+          <button class="btn primary play-icon" data-primary onclick={onDownload} aria-label="Download" title="Download the game and what it needs to play">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+          </button>
+        {/if}
+  {/snippet}
+  {#snippet meta()}{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}{/snippet}
+  {#snippet badges()}
+    <div class="pane-tags">{#each details?.genres?.slice(0, 3) ?? [] as genre}<span class="pane-tag">{genre}</span>{/each}</div>
+    {#if details?.rating != null}<span class="pane-tag accent">★ {details.rating.toFixed(1)}</span>{/if}
+  {/snippet}
+  {#snippet primary()}
   {#if game.save_only}
     <!-- Only the save is known: RomM (or the saves folder) has it, the library has no ROM for it. -->
     <p class="save-only-note">
@@ -268,7 +244,7 @@
       <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
     </div>
   {/if}
-    <section class="about" aria-label="About">
+    <section class="pane-section" aria-label="About">
       <h3 class="section-title">About</h3>
       {#if error}
         <p class="error">{error}</p>
@@ -276,9 +252,9 @@
         <Loading />
       {:else}
         {#if details.summary}
-          <p class="summary" class:clamped={!expanded}>{details.summary}</p>
+          <p class="pane-summary" class:clamped={!expanded}>{details.summary}</p>
           {#if details.summary.length > 260}
-            <button class="more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
+            <button class="pane-more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
           {/if}
         {:else}
           <p class="muted">No description on RomM.</p>
@@ -286,11 +262,11 @@
 
       {/if}
     </section>
-    </div>
-    <aside class="game-activity" aria-label="Play history and achievements">
-      <h3 class="section-title">Activity</h3>
+  {/snippet}
+  {#snippet asideHead()}{#if game.downloaded || downloading || stage}{@render stepChips()}{/if}{/snippet}
+  {#snippet aside()}
       {#if details}
-        <dl class="stats">
+        <dl class="pane-card">
           <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
           <!-- Playing writes a save, so one line covers both; the save only shows when never played here. -->
           {#if details.last_played || !details.latest_save}
@@ -313,15 +289,14 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
           Saves folder
         </button>
+        {#if canRemove}
+          <!-- Removing frees space only; saves stay. -->
+          <RemoveFromDevice name={game.name} note="Saves stay." onRemove={onDelete} />
+        {/if}
       </div>
-      {#if canRemove}
-        <!-- Removing frees space only; saves stay. -->
-        <RemoveFromDevice name={game.name} note="Your saves stay." onRemove={onDelete} />
-      {/if}
       <GameAchievements gameId={game.id} compact />
-    </aside>
-  </div>
-</div>
+  {/snippet}
+</InfoPane>
 
 <HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
@@ -345,91 +320,7 @@
     stroke-width: 1.8;
     stroke-linejoin: round;
   }
-  .modal-scrim {
-    z-index: 10;
-  }
-  .panel {
-    z-index: 11;
-    width: min(860px, calc(100% - 32px));
-    display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
-    grid-template-areas:
-      "art body"
-      "ways body"
-      "ways actions";
-    gap: 20px 28px;
-    --pad-top: 28px;
-    --pad-x: 28px;
-    padding: var(--pad-top) var(--pad-x) 28px;
-  }
-  .modal-scrim.home-focus {
-    background: rgba(6, 7, 10, 0.38);
-    backdrop-filter: blur(8px);
-    animation: fade 0.28s ease;
-  }
-  .panel.home-focus {
-    inset: var(--titlebar, 0px) 0 0 max(calc(64px + var(--home-card-width)), calc((100vw - 1320px) / 2 + 64px + var(--home-card-width)));
-    margin: 0;
-    width: auto;
-    height: auto;
-    max-height: none;
-    display: flex;
-    flex-direction: column;
-    animation: focus-in 0.38s cubic-bezier(.22,.75,.2,1);
-    border: 0;
-    border-left: 1px solid var(--line);
-    border-radius: 0;
-    background: color-mix(in srgb, var(--surface) 80%, transparent);
-    backdrop-filter: blur(22px) saturate(1.2);
-    box-shadow: -24px 0 80px rgba(0,0,0,.28);
-  }
-  .art.focus-hidden { display: none; }
-  @keyframes focus-in {
-    from { opacity: 0; transform: translateX(20px) scale(.985); }
-  }
-  /* Phones: one column. Info first, then ways to play, with Play at the bottom. */
-  @media (max-width: 640px) {
-    .panel {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
-      grid-template-areas: "art" "body" "ways" "actions";
-      gap: 16px;
-    }
-    .art {
-      max-width: 180px;
-    }
-  }
-  /* Narrow screens (phones, landscape too): the games run in a strip along the top and the
-     options fill the rest of the screen below it. */
-  @media (max-width: 800px) {
-    .panel.home-focus {
-      position: relative;
-      inset: auto;
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      margin: 0 -28px;
-      --pad-top: 16px;
-      --pad-x: 20px;
-      padding: 16px 20px 24px;
-      gap: 14px;
-      border-left: 0;
-      border-top: 1px solid var(--line);
-      box-shadow: 0 -16px 48px rgba(0,0,0,.22);
-      animation: focus-up 0.32s cubic-bezier(.22,.75,.2,1);
-    }
-  }
-  @media (max-width: 600px) {
-    .panel.home-focus { margin: 0 -14px; --pad-top: 14px; --pad-x: 14px; padding: 14px 14px 20px; }
-  }
-  @keyframes focus-up {
-    from { opacity: 0; transform: translateY(20px); }
-  }
-  .panel, .panel.home-focus { display: flex; flex-direction: column; container-type: inline-size; overflow-x: hidden; }
-  .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .options-primary, .game-activity { display: flex; flex-direction: column; gap: 16px; min-width: 0; align-self: start; }
-  .options-primary .actions { align-self: stretch; }
+
   .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
   .status-row .chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
@@ -449,153 +340,22 @@
   .status-row .kind { color: var(--c); }
   .status-row .state { width: 13px; height: 13px; stroke-width: 2.6; transition: opacity 0.3s; }
   .status-row .state:empty { display: none; }
-  .status-row .fixes .btn { gap: 0.3em; padding: 7px 14px; font-size: 0.85rem; }
-  .status-row .fixes { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; }
-  .status-row .doing { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .status-row .doing .pct { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
   /* Narrow: one line. Each step is just its icon; the next step's button sits on the right. */
   @container (max-width: 560px) {
     .status-row { flex-wrap: nowrap; gap: 6px; padding: 8px; }
     .status-row .chip { padding: 6px 8px; gap: 4px; }
-    .status-row .chip .label, .status-row .long { display: none; }
-    .status-row .fixes { min-width: 0; gap: 6px; }
-    .status-row .fixes .btn { padding: 7px 12px; white-space: nowrap; }
+    .status-row .chip .label { display: none; }
   }
-  .about { display: flex; flex-direction: column; gap: 10px; }
-  .about .section-title, .game-activity .section-title { margin: 0; }
-  /* One compact card: a line per figure. */
-  .game-activity .stats { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 2px 12px; border-radius: 12px; background: var(--surface-2); }
-  .game-activity .stats div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; background: none; border-radius: 0; }
-  .game-activity .stats div + div { border-top: 1px solid var(--line); }
-  .game-activity dt { font-size: 0.8rem; }
-  .game-activity dd { margin: 0; font-size: 0.9rem; }
-  .folders { display: flex; flex-wrap: wrap; gap: 6px; }
+  .status-row.steps { padding: 0; background: none; gap: 6px; flex-wrap: nowrap; }
+  .status-row.steps .chip { padding: 4px 8px; gap: 4px; }
+  .status-row.steps .chip .label { display: none; }
+  button.chip { border: 0; font: inherit; cursor: pointer; }
+  .doing { margin-left: auto; font-size: 0.85rem; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .play-icon { margin-left: auto; }
+  .doing + .play-icon { margin-left: 0; }
+  .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
   .folders .compact-btn { gap: 6px; }
   .folders svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  @container (min-width: 560px) {
-    .options-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-  }
-  .art {
-    grid-area: art;
-    width: min(180px, 100%);
-    flex-shrink: 0;
-    aspect-ratio: 3 / 4;
-    border-radius: var(--radius);
-    overflow: hidden;
-    background: var(--surface-2);
-    display: grid;
-    place-items: center;
-    font-size: 3rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .art img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .ways {
-    grid-area: ways;
-    min-width: 0;
-  }
-  /* Title, back, play, details and the game/way/save row stay put; the rest scrolls under them. */
-  .body {
-    grid-area: body;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    position: sticky;
-    top: calc(-1 * var(--pad-top));
-    z-index: 3;
-    margin: calc(-1 * var(--pad-top)) calc(-1 * var(--pad-x)) 0;
-    padding: var(--pad-top) var(--pad-x) 12px;
-    background: inherit;
-    backdrop-filter: blur(22px);
-    box-shadow: 0 1px 0 var(--line);
-    border-radius: 0;
-  }
-  .game-heading { display: flex; flex-direction: column; gap: 12px; }
-  .title-row { display: flex; align-items: center; gap: 12px; }
-  .title-row h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-  .game-metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .game-metadata .platform { flex-shrink: 0; }
-  .metadata-badges { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
-  .game-metadata .tags { min-width: 0; }
-  .game-metadata .rating { flex-shrink: 0; }
-  .platform {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  h2 {
-    margin: -6px 0 0;
-    font-size: 1.8rem;
-    line-height: 1.1;
-    letter-spacing: -0.01em;
-  }
-  .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .tag,
-  .rating {
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .rating {
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .summary {
-    margin: 0;
-    line-height: 1.55;
-    color: var(--text-2);
-  }
-  .clamped {
-    display: -webkit-box;
-    -webkit-line-clamp: 5;
-    line-clamp: 5;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .more {
-    align-self: flex-start;
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 0.85rem;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    margin: 6px 0 0;
-  }
-  .stats div {
-    background: var(--surface-2);
-    border-radius: 12px;
-    padding: 12px 14px;
-  }
-  dt {
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  dd {
-    margin: 4px 0 0;
-    font-weight: 600;
-  }
-  .actions {
-    grid-area: actions;
-    align-self: end;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
+  .ways { min-width: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

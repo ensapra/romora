@@ -13,7 +13,8 @@
   import { edgeFade } from "$lib/utils/edgeFade";
   import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type Section } from "$lib/utils/libraryGroups";
   import { onMount, tick } from "svelte";
-  import { catalogItem, openApp } from "$lib/state/catalog.svelte";
+  import { appSheet, catalogItem, nav, openApp } from "$lib/state/catalog.svelte";
+  import AppRail from "$lib/components/AppRail.svelte";
 
   let {
     query,
@@ -127,10 +128,10 @@
   {@const ports = list.filter((x) => x.item.kind !== "emulator")}
   {@const emulators = list.filter((x) => x.item.kind === "emulator")}
   {#if ports.length}
-    <div class="tile-grid">{#each ports as x (x.app.id)}<AppTile item={x.item} sub={x.sub} onclick={() => openApp(x.app.id, x.item)} />{/each}</div>
+    <div class="tile-grid">{#each ports as x (x.app.id)}<AppTile item={x.item} sub={x.sub} onclick={() => openApp(x.app.id, x.item, ports.map((y) => y.item))} />{/each}</div>
   {/if}
   {#if emulators.length}
-    <div class="tile-grid square">{#each emulators as x (x.app.id)}<AppTile item={x.item} sub={x.sub} onclick={() => openApp(x.app.id, x.item)} />{/each}</div>
+    <div class="tile-grid square">{#each emulators as x (x.app.id)}<AppTile item={x.item} sub={x.sub} onclick={() => openApp(x.app.id, x.item, emulators.map((y) => y.item))} />{/each}</div>
   {/if}
 {/snippet}
 
@@ -158,7 +159,9 @@
   {/each}
 {/snippet}
 
-{#if lib.error}
+{#if appSheet.id && appSheet.rail}
+  <AppRail />
+{:else if lib.error}
   <div class="empty">
     <p class="error">{lib.error}</p>
     <button class="btn" onclick={() => loadGames(true)}>Try again</button>
@@ -188,7 +191,7 @@
       {@render appTiles(folder.ports.map((p) => ({ app: p.app, item: p.item, sub: p.title })))}
     {/if}
     {#if folder.morePorts}
-      <button class="more" onclick={onStore}>{plural(folder.morePorts, "more port")} for {folder.name} in the Store</button>
+      <button class="more" onclick={() => ((nav.storeConsole = folder!.id), onStore())}>{plural(folder.morePorts, "more port")} for {folder.name} in the Store</button>
     {/if}
   </section>
   {/if}
@@ -197,7 +200,7 @@
     {#if folder.emulators.length}
       {@render appTiles(folder.emulators.map((e) => ({ app: e.app, item: e.item, sub: e.app.version })))}
     {:else}
-      <button class="more" onclick={onStore}>No emulator installed. Romora gets one when a game needs it, or pick one in the Store</button>
+      <button class="more" onclick={() => ((nav.storeConsole = folder!.id), onStore())}>No emulator installed. Romora gets one when a game needs it, or pick one in the Store</button>
     {/if}
   </section>
 {:else if prefs.libraryGroup === "console" && !query.trim()}

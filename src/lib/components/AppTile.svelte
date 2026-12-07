@@ -9,6 +9,7 @@
   import StoreArt from "./StoreArt.svelte";
 
   let {
+    railed = false,
     item,
     console: inConsole,
     sub = "",
@@ -17,6 +18,8 @@
     installed = false,
     onclick,
   }: {
+    /** In the rail beside an opened item: its slot carries the card's place for the transition. */
+    railed?: boolean;
     item: StoreItem;
     console?: string;
     /** Emulators: the line under the name. Ports always show their game's name there. */
@@ -46,6 +49,8 @@
   class:stacked={stack > 1}
   data-card
   data-item={item.id}
+  data-home-card={railed ? undefined : ""}
+  data-game-id={railed ? undefined : item.id}
   role={onclick ? undefined : "group"}
   aria-label={onclick ? undefined : name}
   {onclick}
@@ -53,9 +58,9 @@
   <span class="art"><StoreArt {item} console={inConsole} ribbon={false} tall={port} /></span>
   {#if badge}
     <!-- Two overlapping squares (a copy, not the original) and what kind of port it is. -->
-    <span class="badge" title={stack > 1 ? `${stack} ports of ${name}` : `${badge}: a native PC version, not the original game`}>
+    <span class="badge" class:count={stack > 1} aria-label={badge} title={stack > 1 ? `${stack} ports of ${name}` : `${badge}: a native PC version, not the original game`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16" /></svg>
-      {badge}
+      {#if stack > 1}{stack}{/if}
     </span>
   {/if}
   <span class="details">
@@ -124,9 +129,11 @@
     left: 8px;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    /* Just the mark, no word: minimal, but it never passes for the game itself. */
+    justify-content: center;
+    gap: 3px;
     border-radius: 999px;
-    padding: 2px 8px 2px 5px;
+    padding: 4px;
     background: rgba(10, 12, 17, 0.78);
     color: #fff;
     font-size: 0.62rem;
@@ -135,6 +142,7 @@
     text-transform: uppercase;
     backdrop-filter: blur(4px);
   }
+  .badge.count { padding: 3px 7px 3px 5px; }
   .badge svg {
     width: 13px;
     height: 13px;

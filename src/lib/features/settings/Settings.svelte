@@ -448,6 +448,11 @@
         <RevealModeControl label={option.label} value={prefs[option.key]} onchange={(value) => set(option.key, value)} />
       {/each}
     </SettingGroup>
+    <SettingGroup heading="Info">
+      <Toggle checked={prefs.infoWallpaper} onclick={() => set("infoWallpaper", !prefs.infoWallpaper)}>
+        <span>Banner wallpaper<span class="muted sub">A blurred, darkened banner behind a game's or port's info</span></span>
+      </Toggle>
+    </SettingGroup>
     {#if platform.info.os !== "android" && platform.info.os !== "ios"}
     <SettingGroup heading="Games">
       <SettingRow>

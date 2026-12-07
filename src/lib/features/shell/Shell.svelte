@@ -12,7 +12,7 @@
   import HintBar from "$lib/ui/HintBar.svelte";
   import Search from "./Search.svelte";
   import type { Result, ResultKind } from "$lib/utils/search";
-  import { animateLayout, captureLayout } from "$lib/utils/focusMotion";
+  import { focusCard, morphFocus } from "$lib/state/focus.svelte";
   import { focusFirst, onAction, pad } from "$lib/state/gamepad.svelte";
   import { loadGithub } from "$lib/state/github.svelte";
   import { platform } from "$lib/platform/platform.svelte";
@@ -36,7 +36,7 @@
   import LibraryTab from "$lib/features/library/LibraryTab.svelte";
   import StoreTab from "$lib/features/store/StoreTab.svelte";
   import DownloadsTab from "$lib/features/downloads/DownloadsTab.svelte";
-  import { appSheet, catalog, catalogItem, closeApp, nav, setCatalog } from "$lib/state/catalog.svelte";
+  import { appSheet, catalog, catalogItem, closeApp, nav, openApp, setCatalog } from "$lib/state/catalog.svelte";
   import AppInfo from "$lib/features/info/AppInfo.svelte";
 
   let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: () => void } = $props();
@@ -78,7 +78,6 @@
   });
   let query = $state("");
   let info = $state<{ id: string; cover: string | null } | null>(null);
-  let homeCardWidth = $state(180);
   // The Store's entries live in one shared place (catalog.svelte.ts), so every list shows the same pictures.
   const storeItems = $derived(catalog.items);
 
@@ -88,32 +87,39 @@
 
   /** Home and Library open game options beside a column of their games; other tabs go to Library. */
   const railTab = $derived(tab === "play" || tab === "library");
+  /** A port or emulator opened from a list in the Store or Library: that list becomes its rail. */
+  const appRail = $derived((tab === "store" || tab === "library") && !!appSheet.id && !!appSheet.rail);
 
   async function openInfo(g: Game, cover: string | null) {
     if (!railTab) {
       go("library");
       await tick();
     }
-    const before = captureLayout(document, "[data-home-card]");
-    if (!info) {
-      homeCardWidth = document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(g.id)}"]`)?.getBoundingClientRect().width ?? homeCardWidth;
-    }
-    info = { id: g.id, cover };
-    await animateLayout(before);
+    // The same transition as a port's or emulator's info (state/focus.svelte.ts).
+    await morphFocus(() => (info = { id: g.id, cover }), info ? null : g.id);
   }
 
   async function closeInfo() {
-    const before = railTab ? captureLayout(document, "[data-home-card]") : [];
     const id = info?.id;
-    info = null;
-    if (railTab) {
-      await tick();
-      if (id) document.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(id)}"] [data-card]`)?.focus({ preventScroll: true });
-      await animateLayout(before);
+    if (!railTab) {
+      info = null;
+      return;
     }
+    await morphFocus(() => (info = null));
+    if (id) document.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(id)}"] [data-card]`)?.focus({ preventScroll: true });
   }
 
   let searching = $state(false);
+  /** Where a port's "every port of this game" link came from: Back returns there. */
+  let returnTo = $state<{ tab: Tab; query: string; id: string; rail: StoreItem[] | null } | null>(null);
+  function goBack() {
+    const r = returnTo;
+    returnTo = null;
+    if (!r) return;
+    go(r.tab);
+    query = r.query;
+    void openApp(r.id, undefined, r.rail ?? undefined, false);
+  }
   const installedIds = $derived(new Set(lib.apps.map((a) => a.id)));
 
   /** Shows one tab filtered by a search, e.g. a store entry or every game that matched. */
@@ -142,6 +148,7 @@
     const order = tabs.map((t) => t.id as Tab);
     dir = order.indexOf(next) > order.indexOf(tab) ? 1 : -1;
     tab = next;
+    returnTo = null; // a Back to an earlier list belongs to the tab it was made in
     info = null; // game options belong to the tab they were opened from
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
@@ -154,8 +161,17 @@
     if (!id && !title) return;
     untrack(() => {
       nav.game = nav.store = null;
-      closeApp();
-      if (title) return showFiltered("store", title);
+      // Remember the port that asked, so the Store's list of that game's ports can go back to it.
+      // Only the first hop is kept: port → game's ports → port → game's ports… and Back on that
+      // list always returns to where it started, never to a list in between.
+      const back = returnTo ?? (title && appSheet.id ? { tab, query, id: appSheet.id, rail: appSheet.rail } : null);
+      // Leaving for another screen: the window fades out instead of the tiles gliding back.
+      void closeApp(false);
+      if (title) {
+        showFiltered("store", title);
+        returnTo = back;
+        return;
+      }
       const g = lib.games.find((x) => x.id === id);
       if (g) void openInfo(g, coverSrc(g.cover));
     });
@@ -229,7 +245,7 @@
   const mac = $derived(platform.info.os === "macos");
 </script>
 
-  <div class="shell" class:home-focused={railTab && !!infoGame} style:--home-card-width={`${homeCardWidth}px`} data-nav-scope={railTab && !!infoGame ? "" : undefined}>
+  <div class="shell" class:home-focused={(railTab && !!infoGame) || appRail} style:--home-card-width={`${focusCard.width}px`} data-nav-scope={(railTab && !!infoGame) || appRail ? "" : undefined}>
   <header data-tauri-drag-region>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
@@ -285,7 +301,7 @@
     {:else if tab === "library"}
       <LibraryTab {query} {source} {storeNames} items={storeItems} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "store"}
-      <StoreTab {query} items={storeItems} />
+      <StoreTab {query} items={storeItems} onBack={returnTo ? goBack : undefined} />
     {:else}
       <DownloadsTab {query} />
     {/if}
@@ -307,14 +323,14 @@
       />
     {/key}
   {/if}
+  {#if appSheet.id}
+    {@const sheetItem = catalogItem(appSheet.id) ?? appSheet.item}
+    {#if sheetItem}
+      {#key sheetItem.id}<AppInfo item={sheetItem} rail={appRail} canInstall={!(inApp && !platform.info.capabilities.managed_app_installation)} onClose={() => closeApp()} />{/key}
+    {/if}
+  {/if}
 </div>
 
-{#if appSheet.id}
-  {@const sheetItem = catalogItem(appSheet.id) ?? appSheet.item}
-  {#if sheetItem}
-    {#key sheetItem.id}<AppInfo item={sheetItem} canInstall={!(inApp && !platform.info.capabilities.managed_app_installation)} onClose={closeApp} />{/key}
-  {/if}
-{/if}
 
 {#if lib.saveConvert}
   {@const ask = lib.saveConvert}

@@ -175,3 +175,24 @@ function scrollToSelected(): void {
     behavior: motion,
   });
 }
+
+/** Like captureLayout, but by key: the same item can be a different element after the change
+ * (a Store tile moving into the rail beside a port's details). */
+export function captureByKey(selector: string, key: string): Map<string, DOMRect> {
+  const out = new Map<string, DOMRect>();
+  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+    const k = el.dataset[key];
+    if (k && !out.has(k)) out.set(k, el.getBoundingClientRect());
+  }
+  return out;
+}
+
+/** Animates every item matching `selector` from where its key was before, like animateLayout. */
+export async function animateByKey(before: Map<string, DOMRect>, selector: string, key: string, duration = 380): Promise<void> {
+  const items: Position[] = [];
+  for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    const rect = before.get(element.dataset[key] ?? "");
+    if (rect) items.push({ element, rect });
+  }
+  await animateLayout(items, duration);
+}

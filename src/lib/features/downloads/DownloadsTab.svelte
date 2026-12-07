@@ -171,7 +171,7 @@
         <strong class="title">{j.title}</strong>
         <span class="muted sub">{kindLabel[j.kind]}{j.subtitle ? ` · ${j.subtitle}` : ""}</span>
       </div>
-      <div class="track" role="progressbar" aria-label="{j.title} progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((j.status === "done" ? 1 : pct(j)) * 100)}>
+      <div class="track" class:up={j.step === "upload"} role="progressbar" aria-label="{j.title} progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((j.status === "done" ? 1 : pct(j)) * 100)}>
         <span style="width: {(j.status === 'done' ? 1 : pct(j)) * 100}%"></span>
       </div>
       <div class="foot">
@@ -428,6 +428,10 @@
     background: var(--accent);
     transition: width 0.25s linear;
   }
+  /* Sending a save to RomM: its own colour, filling the other way (from the right), so up and
+     down never look alike. */
+  .track.up { display: flex; justify-content: flex-end; }
+  .track.up span { background: #4d8dff; }
   .paused .track span,
   .failed .track span {
     background: var(--faint);

@@ -70,7 +70,6 @@ test("Home options open below the strip of games and restore its position and fo
 
   await opener.click();
   await expect(dialog).toBeVisible();
-  const oldArtwork = await dialog.locator(".art img").getAttribute("src");
   const other = cardButton(page, "The Legend of Zelda: The Minish Cap");
   const otherOpener = other.locator("[data-card]");
   await otherOpener.click();
@@ -78,7 +77,8 @@ test("Home options open below the strip of games and restore its position and fo
   await expect(otherDialog).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toHaveCount(0);
   await expect(otherDialog.locator("h2")).toHaveText("The Legend of Zelda: The Minish Cap");
-  await expect.poll(async () => otherDialog.locator(".art img").getAttribute("src")).not.toBe(oldArtwork);
+  // The opened game is the selected card in the rail (the info window has no picture of its own).
+  await expect(other).toHaveClass(/selected/);
 });
 
 test("keyboard opens Home options and Escape returns to the focused game @phone", async ({ library: page }) => {

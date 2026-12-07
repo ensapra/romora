@@ -9,6 +9,7 @@
   import HintBar from "$lib/ui/HintBar.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
+  import { recommendForSave } from "$lib/utils/playOptions";
 
   let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null, name: string | null) => void; onClose: () => void } =
     $props();
@@ -34,9 +35,11 @@
   onMount(() => {
     const previous = document.activeElement as HTMLElement | null;
     Promise.all([api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, installed)), api.gameChoice(game.id).catch(() => null)])
-      .then(([o, saved]) => {
+      .then(async ([found, saved]) => {
+        compat = await api.saveCompat(game.id, found.map((x) => x.id)).catch(() => null);
+        // The preselected one must work with the game's save.
+        const o = recommendForSave(found, compat);
         options = o;
-        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => (compat = c), () => {});
         chosen = (saved && o.some((x) => x.id === saved) ? saved : o[0]?.id) ?? null;
         queueMicrotask(() => focusFirst("[data-chosen]"));
       })
