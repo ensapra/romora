@@ -1,0 +1,12 @@
+name: tmp release assets
+on:
+  push:
+    branches: ["claude/romora-emulator-list-*"]
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/release-assets.mjs seleuco/MAME4droid-current SourMesen/Mesen2 shadps4-emu/shadPS4 skylersaleh/SkyEmu stella-emu/stella trzy/Supermodel StrikerX3/Ymir
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
