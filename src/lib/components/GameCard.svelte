@@ -641,7 +641,7 @@
   /* One dark backing for the whole strip, so no cover peeks through between the buttons. */
   .meta { background: rgb(14, 16, 21); }
   .meta .mini { border-radius: 0; border: 0; box-shadow: none; backdrop-filter: none; }
-  .meta .mini:not(.delete):not(:hover) { background: transparent; }
+  .meta .mini:not(.delete):not(.danger):not(:hover) { background: transparent; }
   .meta .mini + .mini { margin-left: -1px; }
   .mini.delete { color: #ff7b86; background: rgba(72, 12, 24, 0.9); border-color: rgba(255, 123, 134, 0.5); }
   .mini:hover { background: rgba(36, 40, 50, 0.95); }
@@ -657,8 +657,10 @@
     stroke-linejoin: round;
     display: block;
   }
-  .mini.danger {
+  /* The armed "Remove": red and white, also on hover (the strip's rules above must not hide it). */
+  .mini.danger,
+  .mini.danger:hover {
     background: var(--danger);
-    color: var(--accent-ink);
+    color: var(--media-white);
   }
 </style>
