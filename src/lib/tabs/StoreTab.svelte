@@ -52,20 +52,29 @@
   /** Newest first, but only the relevant half, so new entries nobody plays don't fill the row. */
   const byNewest = $derived(ranked.slice(0, Math.ceil(ranked.length / 2)).map((r) => r.item).filter((i) => i.added).sort((a, b) => addedAt(b) - addedAt(a)));
 
-  /** Ports of games the player has, and emulators for consoles they have games for but nothing to play them with. */
+  /** Ports of games the player has, most relevant first; with none, the most relevant ports. */
   const forYou = $derived.by(() => {
-    const covered = new Set(items.filter((i) => i.kind === "emulator" && installed.has(i.id)).flatMap((i) => i.systems));
-    const out: { item: StoreItem; why: string; console?: string }[] = [];
+    const out: { item: StoreItem; console?: string }[] = [];
     for (const i of byRelevance) {
-      if (installed.has(i.id) || i.support?.install === false) continue;
-      if (i.kind !== "emulator") {
-        const g = i.games.find((g) => mine.games.has(gameKey(g.platform, g.title)));
-        if (g) out.push({ item: i, why: `You have ${g.title}`, console: g.platform });
-      } else {
-        const c = i.systems.find((s) => mine.perConsole.has(s) && !covered.has(s));
-        if (c && !out.some((o) => o.item.kind === "emulator" && o.console === c)) out.push({ item: i, why: "", console: c });
-      }
+      if (i.kind === "emulator" || installed.has(i.id) || i.support?.install === false) continue;
+      const g = i.games.find((g) => mine.games.has(gameKey(g.platform, g.title)));
+      if (g) out.push({ item: i, console: g.platform });
     }
+    if (out.length) return out;
+    return byRelevance.filter((i) => i.kind !== "emulator" && !installed.has(i.id)).slice(0, 12).map((i) => ({ item: i }));
+  });
+
+  /** The best emulator for each console the player has games for (most games first), then
+   * other well-rated ones; installed ones stay, marked, so the row shows what's covered. */
+  const usefulEmulators = $derived.by(() => {
+    const emus = byRelevance.filter((i) => i.kind === "emulator" && i.support?.install !== false);
+    const consoles = [...mine.perConsole.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+    const out: { item: StoreItem; console?: string }[] = [];
+    for (const c of consoles) {
+      const best = emus.find((e) => e.systems.includes(c) && !out.some((o) => o.item.id === e.id));
+      if (best) out.push({ item: best, console: c });
+    }
+    for (const e of emus) if (out.length < 12 && !out.some((o) => o.item.id === e.id)) out.push({ item: e });
     return out;
   });
 
@@ -213,7 +222,9 @@
     {#if section.id === "featured"}
       <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={(id) => openApp(id)} onInstall={installFromBanner} />
     {:else if section.id === "forYou"}
-      {@render row("For you", forYou.length ? forYou : byRelevance.filter((i) => !installed.has(i.id)).slice(0, 12).map((i) => ({ item: i })))}
+      {@render row("For you", forYou)}
+    {:else if section.id === "emulators"}
+      {@render row("Most useful emulators", usefulEmulators)}
     {:else if section.id === "popular"}
       {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i })))}
     {:else if section.id === "new"}

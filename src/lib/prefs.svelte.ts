@@ -10,11 +10,12 @@ export type Theme = "dark" | "light";
 export type RevealMode = "never" | "hover" | "always";
 export type HomeArtShape = "portrait" | "square";
 /** The Store's sections, in the order the player put them; `on: false` hides one. */
-export type StoreSectionId = "featured" | "forYou" | "popular" | "new" | "consoles";
+export type StoreSectionId = "featured" | "forYou" | "emulators" | "popular" | "new" | "consoles";
 export type StoreSection = { id: StoreSectionId; on: boolean };
 export const storeSectionInfo: Record<StoreSectionId, { label: string; hint: string }> = {
   featured: { label: "New and trending", hint: "Big banner at the top" },
-  forYou: { label: "For you", hint: "Ports and emulators for the games you have" },
+  forYou: { label: "For you", hint: "Ports of the games you have" },
+  emulators: { label: "Most useful emulators", hint: "Emulators for the consoles you have games for" },
   popular: { label: "Popular", hint: "What most players install" },
   new: { label: "Recently added", hint: "The newest from your Addons" },
   consoles: { label: "Consoles", hint: "Every port and emulator, by console" },
@@ -22,11 +23,13 @@ export const storeSectionInfo: Record<StoreSectionId, { label: string; hint: str
 const defaultStoreSections: StoreSection[] = [
   { id: "featured", on: true },
   { id: "forYou", on: true },
+  { id: "emulators", on: true },
   { id: "popular", on: false },
   { id: "new", on: false },
   { id: "consoles", on: true },
 ];
-/** Keeps the saved order, drops unknown ids and adds any new section at the end, hidden. */
+/** Keeps the saved order, drops unknown ids and adds any new section at the end, hidden; except
+ * the emulators row, which split off For you and so starts on, right after it. */
 export function cleanStoreSections(raw: unknown): StoreSection[] {
   const known = Object.keys(storeSectionInfo) as StoreSectionId[];
   const out: StoreSection[] = [];
@@ -34,6 +37,10 @@ export function cleanStoreSections(raw: unknown): StoreSection[] {
     for (const s of raw)
       if (s && known.includes(s.id) && !out.some((o) => o.id === s.id)) out.push({ id: s.id, on: s.on !== false });
   if (!out.length) return defaultStoreSections.map((s) => ({ ...s }));
+  if (!out.some((o) => o.id === "emulators")) {
+    const at = out.findIndex((o) => o.id === "forYou");
+    out.splice(at < 0 ? out.length : at + 1, 0, { id: "emulators", on: true });
+  }
   for (const id of known) if (!out.some((o) => o.id === id)) out.push({ id, on: false });
   return out;
 }
