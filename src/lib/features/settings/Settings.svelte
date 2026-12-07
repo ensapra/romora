@@ -177,6 +177,8 @@
     background: var(--bg);
     display: grid;
     grid-template-columns: 230px minmax(0, 1fr);
+    /* Pages use the whole width they get (window or full screen), no empty band on the right. */
+    --settings-width: none;
     animation: fade 0.15s ease-out;
   }
   .side {
