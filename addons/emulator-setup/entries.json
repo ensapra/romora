@@ -112,15 +112,6 @@
   },
   "systems": [
    "ps2"
-  ],
-  "builds": [
-   {
-    "platform": "android",
-    "android": {
-     "package": "com.armsx2",
-     "activity": "com.armsx2.MainActivity"
-    }
-   }
   ]
  },
  {
@@ -178,13 +169,6 @@
      "windowed": [
       "--windowed"
      ]
-    }
-   },
-   {
-    "platform": "android",
-    "android": {
-     "package": "org.azahar_emu.azahar",
-     "activity": "org.citra.citra_emu.activities.EmulationActivity"
     }
    },
    {
@@ -307,10 +291,6 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
@@ -322,10 +302,6 @@
    },
    {
     "platform": "linux-x86_64",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
@@ -337,10 +313,6 @@
    },
    {
     "platform": "macos",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
@@ -361,19 +333,6 @@
   },
   "systems": [
    "3ds"
-  ],
-  "builds": [
-   {
-    "platform": "android",
-    "android": {
-     "package": "org.citra.emu",
-     "activity": ".ui.EmulationActivity",
-     "data": "",
-     "extras": {
-      "GamePath": "{rom}"
-     }
-    }
-   }
   ]
  },
  {
@@ -486,11 +445,6 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "args": [
-     "-batch",
-     "--",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-fullscreen"
@@ -502,11 +456,6 @@
    },
    {
     "platform": "linux-x86_64",
-    "args": [
-     "-batch",
-     "--",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-fullscreen"
@@ -518,11 +467,6 @@
    },
    {
     "platform": "macos",
-    "args": [
-     "-batch",
-     "--",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-fullscreen"
@@ -586,10 +530,6 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
@@ -598,10 +538,6 @@
    },
    {
     "platform": "linux-x86_64",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
@@ -610,10 +546,6 @@
    },
    {
     "platform": "linux-aarch64",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
@@ -622,22 +554,10 @@
    },
    {
     "platform": "macos-aarch64",
-    "args": [
-     "-g",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-f"
      ]
-    }
-   },
-   {
-    "platform": "android",
-    "android": {
-     "package": "dev.eden.eden_emulator",
-     "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
-     "action": "android.nfc.action.TECH_DISCOVERED"
     }
    }
   ]
@@ -773,15 +693,6 @@
     "place": {
      "windows-x86_64": "{program_dir}/data/",
      "linux-x86_64": "{data_home}/flycast/"
-    }
-   }
-  ],
-  "builds": [
-   {
-    "platform": "android",
-    "android": {
-     "package": "com.flycast.emulator",
-     "activity": "com.flycast.emulator.MainActivity"
     }
    }
   ]
@@ -938,20 +849,6 @@
   },
   "systems": [
    "nds"
-  ],
-  "builds": [
-   {
-    "platform": "android",
-    "android": {
-     "package": "me.magnum.melonds",
-     "activity": ".ui.emulator.EmulatorActivity",
-     "action": "me.magnum.melonds.LAUNCH_ROM",
-     "data": "",
-     "extras": {
-      "uri": "{rom_uri}"
-     }
-    }
-   }
   ]
  },
  {
@@ -1195,11 +1092,6 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "args": [
-     "-batch",
-     "--",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-fullscreen"
@@ -1211,11 +1103,6 @@
    },
    {
     "platform": "linux-x86_64",
-    "args": [
-     "-batch",
-     "--",
-     "{rom}"
-    ],
     "window": {
      "fullscreen": [
       "-fullscreen"
@@ -1564,15 +1451,6 @@
     "platform": "*",
     "path": "{rom_dir}"
    }
-  ],
-  "builds": [
-   {
-    "platform": "android",
-    "android": {
-     "package": "com.sky.SkyEmu",
-     "activity": ".EnhancedNativeActivity"
-    }
-   }
   ]
  },
  {
@@ -1773,21 +1651,7 @@
   },
   "builds": [
    {
-    "platform": "windows-x86_64",
-    "args": [
-     "-dvd_path",
-     "{rom}"
-    ]
-   },
-   {
     "platform": "linux-x86_64",
-    "args": [
-     "-dvd_path",
-     "{rom}"
-    ]
-   },
-   {
-    "platform": "macos",
     "args": [
      "-dvd_path",
      "{rom}"
@@ -1848,6 +1712,1425 @@
   "saves_note": "Saturn saves share one backup memory file for every game.",
   "systems": [
    "saturn"
+  ]
+ },
+ {
+  "id": "2ship2harkinian",
+  "name": "2 Ship 2 Harkinian",
+  "kind": "port",
+  "source": {
+   "repo": "2ship2harkinian/2ship2harkinian"
+  },
+  "method": "decomp",
+  "aliases": [
+   "2S2H"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "The Legend of Zelda: Majora's Mask"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/2ship2harkinian.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 0
+      }
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 1
+      }
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "rom_beside_executable": true
+   }
+  ]
+ },
+ {
+  "id": "banjorecomp",
+  "name": "Banjo: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "BanjoRecomp/BanjoRecomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Banjo-Kazooie"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/BanjoRecompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/BanjoRecompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "blastcorps-recomp",
+  "name": "Blast Corps: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "SlaveOfIDO/blastcorps-recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Blast Corps"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/BlastCorpsRecompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "cbfd-recompiled",
+  "name": "Conker's Bad Fur Day: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "sciaschi/CBFD-Recompiled"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Conker's Bad Fur Day"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/ConkerRecompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/ConkerRecompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "donkey-kong-64-recompiled",
+  "name": "Donkey Kong 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "Rainchus/Donkey-Kong-64-Recompiled"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Donkey Kong 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/DK64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/DK64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "goemon64recomp",
+  "name": "Goemon 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "klorfmorf/Goemon64Recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Mystical Ninja Starring Goemon"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/Goemon64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/Goemon64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "harvestmoon64recomp",
+  "name": "Harvest Moon 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "HarvestMoon64Recomp/HarvestMoon64Recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Harvest Moon 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/HarvestMoon64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/HarvestMoon64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "mariokart64recomp",
+  "name": "Mario Kart 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "sonicdcer/MarioKart64Recomp"
+  },
+  "method": "recomp",
+  "aliases": [
+   "MK64 Recomp"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Mario Kart 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/MarioKart64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/MarioKart64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "paperboat",
+  "name": "PaperBoat",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/PaperBoat"
+  },
+  "method": "decomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Paper Mario"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/paperboat.cfg.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 0
+      }
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 1
+      }
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "rush2recompiled",
+  "name": "Rush 2 Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "bryantmh/rush2recompiled"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Rush 2: Extreme Racing USA"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "linux-x86_64": "{home}/.config/Rush2Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "shipwright",
+  "name": "Ship of Harkinian",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/Shipwright"
+  },
+  "method": "decomp",
+  "aliases": [
+   "SoH"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "The Legend of Zelda: Ocarina of Time"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/shipofharkinian.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 0
+      }
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSettings": {
+       "SdlWindowedFullscreen": 1
+      }
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "rom_beside_executable": true
+   }
+  ]
+ },
+ {
+  "id": "snowboardkids2-recomp",
+  "name": "Snowboard Kids 2: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "cdlewis/snowboardkids2-recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Snowboard Kids 2"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/SnowboardKids2Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/SnowboardKids2Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "spaghettikart",
+  "name": "SpaghettiKart",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/SpaghettiKart"
+  },
+  "method": "decomp",
+  "aliases": [
+   "MK64"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Mario Kart 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/spaghettify.cfg.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 0
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 1
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "starfox64recomp",
+  "name": "Starfox 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "sonicdcer/Starfox64Recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Star Fox 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/Starfox64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/Starfox64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "starship",
+  "name": "Starship",
+  "kind": "port",
+  "source": {
+   "repo": "HarbourMasters/Starship"
+  },
+  "method": "decomp",
+  "aliases": [
+   "SF64"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Star Fox 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "only_existing": true,
+   "config": {
+    "windows-x86_64": "{program_dir}/starship.cfg.json"
+   },
+   "window": {
+    "fullscreen": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 0
+     }
+    },
+    "borderless": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": true
+      }
+     },
+     "CVars": {
+      "gSdlWindowedFullscreen": 1
+     }
+    },
+    "windowed": {
+     "Window": {
+      "Fullscreen": {
+       "Enabled": false
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wave-race-64-recomp",
+  "name": "Wave Race 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "danielgomesvieira2000/wave-race-64-recomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Wave Race 64"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/WaveRace64Recomp/graphics.json",
+    "linux-x86_64": "{home}/.config/WaveRace64Recomp/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "zelda64recomp",
+  "name": "Zelda 64: Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "Zelda64Recomp/Zelda64Recomp"
+  },
+  "method": "recomp",
+  "aliases": [
+   "Z64 Recomp",
+   "MM Recomp"
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "The Legend of Zelda: Majora's Mask"
+   }
+  ],
+  "setup": {
+   "format": "json",
+   "config": {
+    "windows-x86_64": "{local_app_data}/Zelda64Recompiled/graphics.json",
+    "linux-x86_64": "{home}/.config/Zelda64Recompiled/graphics.json"
+   },
+   "window": {
+    "fullscreen": {
+     "wm_option": "Fullscreen"
+    },
+    "windowed": {
+     "wm_option": "Windowed"
+    }
+   }
+  }
+ },
+ {
+  "id": "banana-native",
+  "name": "Banana Native",
+  "kind": "port",
+  "source": {
+   "repo": "Wick3dPhant0m/BananaNative",
+   "forge": "git.eden-emu.dev"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "switch-2",
+    "title": "Donkey Kong Bananza"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Fast Fusion"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Fire Emblem Fortune's Weave"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Hyrule Warriors: Age of Imprisonment"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Mario Kart World"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Mario Tennis Fever"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Orbitals"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Pokémon Pokopia"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Splatoon Raiders"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Star Fox"
+   },
+   {
+    "platform": "switch-2",
+    "title": "Super Mario Bros. Wonder - Nintendo Switch 2 Edition"
+   },
+   {
+    "platform": "switch-2",
+    "title": "The Legend of Zelda: Ocarina of Time"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "dev.bananative.android",
+     "activity": "dev.bananative.android.Launch"
+    }
+   }
+  ]
+ },
+ {
+  "id": "peanuts-native",
+  "name": "Peanuts Native",
+  "kind": "port",
+  "source": {
+   "repo": "igawa6/peanuts-native"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "switch",
+    "title": "13 Sentinels: Aegis Rim"
+   },
+   {
+    "platform": "switch",
+    "title": "Advance Wars 1+2: Re-Boot Camp"
+   },
+   {
+    "platform": "switch",
+    "title": "AI: THE SOMNIUM FILES - nirvanA Initiative"
+   },
+   {
+    "platform": "switch",
+    "title": "Animal Crossing: New Horizons"
+   },
+   {
+    "platform": "switch",
+    "title": "ASTLIBRA Revision"
+   },
+   {
+    "platform": "switch",
+    "title": "Astral Chain"
+   },
+   {
+    "platform": "switch",
+    "title": "BALL x PIT"
+   },
+   {
+    "platform": "switch",
+    "title": "Batman: Arkham Knight"
+   },
+   {
+    "platform": "switch",
+    "title": "Battle Brothers"
+   },
+   {
+    "platform": "switch",
+    "title": "Bayonetta"
+   },
+   {
+    "platform": "switch",
+    "title": "Bayonetta 2"
+   },
+   {
+    "platform": "switch",
+    "title": "Bayonetta 3"
+   },
+   {
+    "platform": "switch",
+    "title": "Bluey: The Videogame"
+   },
+   {
+    "platform": "switch",
+    "title": "Broforce"
+   },
+   {
+    "platform": "switch",
+    "title": "Captain Toad: Treasure Tracker"
+   },
+   {
+    "platform": "switch",
+    "title": "Captain Tsubasa 2: World Fighters"
+   },
+   {
+    "platform": "switch",
+    "title": "Captain Tsubasa: Rise of New Champions"
+   },
+   {
+    "platform": "switch",
+    "title": "Castlevania: Belmont's Curse"
+   },
+   {
+    "platform": "switch",
+    "title": "Chained Echoes"
+   },
+   {
+    "platform": "switch",
+    "title": "Crash Bandicoot N. Sane Trilogy"
+   },
+   {
+    "platform": "switch",
+    "title": "Crash Team Racing Nitro-Fueled"
+   },
+   {
+    "platform": "switch",
+    "title": "CRISIS CORE –FINAL FANTASY VII– REUNION"
+   },
+   {
+    "platform": "switch",
+    "title": "Cult of the Lamb"
+   },
+   {
+    "platform": "switch",
+    "title": "DAVE THE DIVER"
+   },
+   {
+    "platform": "switch",
+    "title": "Dead Cells"
+   },
+   {
+    "platform": "switch",
+    "title": "DEAD OR ALIVE Xtreme 3 Scarlet"
+   },
+   {
+    "platform": "switch",
+    "title": "Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2"
+   },
+   {
+    "platform": "switch",
+    "title": "Diablo III: Eternal Collection"
+   },
+   {
+    "platform": "switch",
+    "title": "Digimon Story Time Stranger"
+   },
+   {
+    "platform": "switch",
+    "title": "Dispatch"
+   },
+   {
+    "platform": "switch",
+    "title": "Donkey Kong Country Returns HD"
+   },
+   {
+    "platform": "switch",
+    "title": "Double Dragon Revive"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON BALL FIGHTERZ"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON BALL Z: KAKAROT + A NEW POWER AWAKENS SET"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON BALL: Sparking! ZERO"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON QUEST III HD-2D Remake"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON QUEST VII Reimagined"
+   },
+   {
+    "platform": "switch",
+    "title": "DRAGON QUEST XI S"
+   },
+   {
+    "platform": "switch",
+    "title": "EA Sports FC 27"
+   },
+   {
+    "platform": "switch",
+    "title": "Europa"
+   },
+   {
+    "platform": "switch",
+    "title": "FANTASIAN Neo Dimension"
+   },
+   {
+    "platform": "switch",
+    "title": "FANTASY LIFE i: The Girl Who Steals Time"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY (Pixel Remaster)"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY RESONANCE"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY RESONANCE (Asian release)"
+   },
+   {
+    "platform": "switch",
+    "title": "FINAL FANTASY XII THE ZODIAC AGE"
+   },
+   {
+    "platform": "switch",
+    "title": "Fire Emblem Engage"
+   },
+   {
+    "platform": "switch",
+    "title": "Fire Emblem: Three Houses"
+   },
+   {
+    "platform": "switch",
+    "title": "GrimGrimoire OnceMore"
+   },
+   {
+    "platform": "switch",
+    "title": "Hades"
+   },
+   {
+    "platform": "switch",
+    "title": "Hades II"
+   },
+   {
+    "platform": "switch",
+    "title": "Hogwarts Legacy"
+   },
+   {
+    "platform": "switch",
+    "title": "Hollow Knight"
+   },
+   {
+    "platform": "switch",
+    "title": "Hollow Knight: Silksong"
+   },
+   {
+    "platform": "switch",
+    "title": "Hyrule Warriors: Age of Calamity"
+   },
+   {
+    "platform": "switch",
+    "title": "K-Pop Rising - Dream to Shine"
+   },
+   {
+    "platform": "switch",
+    "title": "Kirby and the Forgotten Land"
+   },
+   {
+    "platform": "switch",
+    "title": "Kirby Star Allies"
+   },
+   {
+    "platform": "switch",
+    "title": "Kirby's Return to Dream Land Deluxe"
+   },
+   {
+    "platform": "switch",
+    "title": "LEGO 2K Drive"
+   },
+   {
+    "platform": "switch",
+    "title": "LEGO CITY UNDERCOVER"
+   },
+   {
+    "platform": "switch",
+    "title": "LEGO MARVEL Super Heroes"
+   },
+   {
+    "platform": "switch",
+    "title": "Luigi's Mansion 3"
+   },
+   {
+    "platform": "switch",
+    "title": "Mario & Luigi: Brothership"
+   },
+   {
+    "platform": "switch",
+    "title": "Mario Kart 8 Deluxe"
+   },
+   {
+    "platform": "switch",
+    "title": "Master Detective Archives: RAIN CODE"
+   },
+   {
+    "platform": "switch",
+    "title": "Mega Man 11"
+   },
+   {
+    "platform": "switch",
+    "title": "Mega Man Star Force Legacy Collection"
+   },
+   {
+    "platform": "switch",
+    "title": "Metroid Dread"
+   },
+   {
+    "platform": "switch",
+    "title": "Metroid Prime Remastered"
+   },
+   {
+    "platform": "switch",
+    "title": "Mighty Morphin Power Rangers: Rita's Rewind"
+   },
+   {
+    "platform": "switch",
+    "title": "Mina the Hollower"
+   },
+   {
+    "platform": "switch",
+    "title": "Minecraft Dungeons II"
+   },
+   {
+    "platform": "switch",
+    "title": "Monster Sanctuary"
+   },
+   {
+    "platform": "switch",
+    "title": "MotoGP 25"
+   },
+   {
+    "platform": "switch",
+    "title": "My Time at Sandrock"
+   },
+   {
+    "platform": "switch",
+    "title": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS"
+   },
+   {
+    "platform": "switch",
+    "title": "NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release)"
+   },
+   {
+    "platform": "switch",
+    "title": "New Pokémon Snap"
+   },
+   {
+    "platform": "switch",
+    "title": "NieR:Automata The End of YoRHa Edition (Asian release)"
+   },
+   {
+    "platform": "switch",
+    "title": "No More Heroes 3"
+   },
+   {
+    "platform": "switch",
+    "title": "OCTOPATH TRAVELER"
+   },
+   {
+    "platform": "switch",
+    "title": "OCTOPATH TRAVELER 0"
+   },
+   {
+    "platform": "switch",
+    "title": "OCTOPATH TRAVELER II"
+   },
+   {
+    "platform": "switch",
+    "title": "Ōkami HD"
+   },
+   {
+    "platform": "switch",
+    "title": "One Piece Odyssey Deluxe Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "One Piece: Pirate Warriors 4"
+   },
+   {
+    "platform": "switch",
+    "title": "Ori and the Will of the Wisps"
+   },
+   {
+    "platform": "switch",
+    "title": "Paper Mario: The Thousand-Year Door"
+   },
+   {
+    "platform": "switch",
+    "title": "Pepper Grinder"
+   },
+   {
+    "platform": "switch",
+    "title": "Persona 5 Royal"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S GENESIS & Master System edition"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S2"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S3"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S4"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S5"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S6"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S7"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S8"
+   },
+   {
+    "platform": "switch",
+    "title": "PICROSS S9"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Brilliant Diamond"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Legends: Arceus"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Legends: Z-A"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Mystery Dungeon: Rescue Team DX"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Scarlet"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Shield"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Shining Pearl"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Sword"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon Violet"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon: Let's Go, Eevee!"
+   },
+   {
+    "platform": "switch",
+    "title": "Pokémon: Let's Go, Pikachu!"
+   },
+   {
+    "platform": "switch",
+    "title": "Resident Evil 4"
+   },
+   {
+    "platform": "switch",
+    "title": "Resident Evil 6"
+   },
+   {
+    "platform": "switch",
+    "title": "Sea of Stars"
+   },
+   {
+    "platform": "switch",
+    "title": "SHIN MEGAMI TENSEI V: Vengeance"
+   },
+   {
+    "platform": "switch",
+    "title": "SPY×ANYA: Operation Memories"
+   },
+   {
+    "platform": "switch",
+    "title": "Star Ocean The Second Story R"
+   },
+   {
+    "platform": "switch",
+    "title": "STEINS;GATE RE:BOOT"
+   },
+   {
+    "platform": "switch",
+    "title": "STORY OF SEASONS: Grand Bazaar"
+   },
+   {
+    "platform": "switch",
+    "title": "Stray"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario 3D World + Bowser's Fury"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario Bros. Wonder"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario Odyssey"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Mario RPG"
+   },
+   {
+    "platform": "switch",
+    "title": "Super Smash Bros. Ultimate"
+   },
+   {
+    "platform": "switch",
+    "title": "Tetris Effect: Connected"
+   },
+   {
+    "platform": "switch",
+    "title": "The Binding of Isaac: Afterbirth+"
+   },
+   {
+    "platform": "switch",
+    "title": "THE HOUSE OF THE DEAD 2: Remake"
+   },
+   {
+    "platform": "switch",
+    "title": "THE HOUSE OF THE DEAD: Remake"
+   },
+   {
+    "platform": "switch",
+    "title": "The Hundred Line -Last Defense Academy-"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Heroes: Trails through Daybreak II"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Breath of the Wild"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Echoes of Wisdom"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Link's Awakening"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Skyward Sword HD"
+   },
+   {
+    "platform": "switch",
+    "title": "The Legend of Zelda: Tears of the Kingdom"
+   },
+   {
+    "platform": "switch",
+    "title": "The Witcher 3: Wild Hunt — Complete Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "Tiebreak: Official Game of the ATP and WTA"
+   },
+   {
+    "platform": "switch",
+    "title": "Tomodachi Life: Living the Dream"
+   },
+   {
+    "platform": "switch",
+    "title": "Trails in the Sky 1st Chapter"
+   },
+   {
+    "platform": "switch",
+    "title": "Trails in the Sky 2nd Chapter"
+   },
+   {
+    "platform": "switch",
+    "title": "TRIANGLE STRATEGY"
+   },
+   {
+    "platform": "switch",
+    "title": "Unicorn Overlord"
+   },
+   {
+    "platform": "switch",
+    "title": "Untitled Goose Game"
+   },
+   {
+    "platform": "switch",
+    "title": "Viewfinder"
+   },
+   {
+    "platform": "switch",
+    "title": "WarioWare: Get It Together!"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles 2"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles 3"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles X: Definitive Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "Xenoblade Chronicles: Definitive Edition"
+   },
+   {
+    "platform": "switch",
+    "title": "Yoru, Tomosu"
+   },
+   {
+    "platform": "switch",
+    "title": "Yoshi's Crafted World"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "dev.nxnative.android.peanuts",
+     "activity": "dev.peanuts.launch.LaunchActivity"
+    }
+   }
+  ]
+ },
+ {
+  "id": "unleashedrecomp",
+  "name": "Unleashed Recompiled",
+  "kind": "port",
+  "source": {
+   "repo": "hedge-dev/UnleashedRecomp"
+  },
+  "method": "recomp",
+  "games": [
+   {
+    "platform": "xbox360",
+    "title": "Sonic Unleashed"
+   }
+  ],
+  "setup": {
+   "format": "toml",
+   "config": {
+    "windows-x86_64": "{app_data}/UnleashedRecomp/config.toml"
+   },
+   "window": {
+    "fullscreen": {
+     "Video": {
+      "Fullscreen": true
+     }
+    },
+    "windowed": {
+     "Video": {
+      "Fullscreen": false
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "perfect-dark",
+  "name": "Perfect Dark PC Port",
+  "kind": "port",
+  "source": {
+   "repo": "fgsfdsfgs/perfect_dark"
+  },
+  "method": "decomp",
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Perfect Dark"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "linux-x86_64",
+    "executable": "pd-x86_64-linux/pd.x86_64"
+   },
+   {
+    "platform": "macos-aarch64",
+    "executable": "pd-arm64-osx/pd.arm64"
+   },
+   {
+    "platform": "macos-x86_64",
+    "executable": "pd-x86_64-osx/pd.x86_64"
+   }
   ]
  }
 ]

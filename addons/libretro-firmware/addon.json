@@ -18,7 +18,9 @@
     "raw.githubusercontent.com"
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/libretro-firmware/addon.json",
-  "files": {},
+  "files": {
+    "catalog.rhai": "526a96f9350b2f272d135f825b44d00eb3856a856c2a78b520c58898021ef64b"
+  },
   "catalog": {
     "refresh_hours": 168,
     "requests": [

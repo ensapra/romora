@@ -18,7 +18,9 @@
     "gitlab.com"
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/es-de/addon.json",
-  "files": {},
+  "files": {
+    "catalog.rhai": "d56efedfaf57398ede3ec802ec50fd4edaa4bcf799fd181c48182decee02e1f1"
+  },
   "catalog": {
     "refresh_hours": 168,
     "requests": [

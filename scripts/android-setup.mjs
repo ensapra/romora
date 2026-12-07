@@ -40,7 +40,7 @@ console.log("Android FileProvider paths written.");
 // Android's uninstall screen. Android 11+ only lets Romora see whether an app is installed when
 // it may see that app. Romora reads each emulator's app id from the APK it downloads, which can
 // differ from the Addon's, so it asks to see all apps (QUERY_ALL_PACKAGES; Romora is not on
-// Google Play, whose policy limits it). Every Romora profiles package is also listed under <queries>.
+// Google Play, whose policy limits it). Every Emulator setup package is also listed under <queries>.
 const manifest = join("src-tauri", "gen", "android", "app", "src", "main", "AndroidManifest.xml");
 let manifestText = readFileSync(manifest, "utf8");
 const beforeApplication = (line) => {
@@ -59,14 +59,14 @@ for (const [permission, maxSdk] of [["MANAGE_EXTERNAL_STORAGE"], ["WRITE_EXTERNA
     beforeApplication(`<uses-permission android:name="android.permission.${permission}"${limit} />`);
   }
 }
-const packages = profilePackages(join("addons", "romora-profiles", "entries.json"));
+const packages = profilePackages(join("addons", "emulator-setup", "entries.json"));
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);
 }
 writeFileSync(manifest, manifestText);
 console.log(`Android install permissions and ${packages.length} app queries added.`);
 
-/** Every Android build's package in the Romora profiles Addon, sorted and without repeats.
+/** Every Android build's package in the Emulator setup Addon, sorted and without repeats.
  * Apps other Addons list are covered by QUERY_ALL_PACKAGES. */
 function profilePackages(file) {
   const found = new Set();

@@ -727,15 +727,15 @@ pub mod tests {
         entry(j)
     }
 
-    /// Every entry of the built-in Romora profiles Addon.
+    /// Every entry of the built-in Emulator setup Addon.
     pub fn profiles() -> Vec<Manifest> {
-        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "romora-profiles").unwrap();
+        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "emulator-setup").unwrap();
         let (entries, report) = crate::addons::read_catalog(&pkg, Default::default()).unwrap();
         assert_eq!(report.skipped, 0, "{:?}", report.problems);
         entries
     }
 
-    /// An entry of the built-in Romora profiles Addon, by its id there (`duckstation`).
+    /// An entry of the built-in Emulator setup Addon, by its id there (`duckstation`).
     pub fn profile(id: &str) -> Manifest {
         profiles().into_iter().find(|m| m.source_id == id).unwrap_or_else(|| panic!("no profile {id}"))
     }

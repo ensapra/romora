@@ -154,12 +154,10 @@ function sampleAddon(id: string, name: string, description: string, capabilities
 }
 const addons: AddonView[] = [
   { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), update: "1.1.0" },
-  sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270),
   {
-    ...sampleAddon("retro-launcher", "Retro Launcher", "Recompiled games from Retro Launcher's Retro-Catalog.", ["catalog"], true, 166),
-    report: { entries: 166, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "github.com could not be reached" },
+    ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270),
+    report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
   },
-  sampleAddon("romora-profiles", "Romora profiles", "How Romora sets up, launches and syncs saves for well-known emulators and ports.", ["catalog", "profiles"], true, 57),
 ];
 const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report } }));
 
@@ -280,12 +278,11 @@ const sampleRatings: Record<string, { score: number; count: number }> = {
   duckstation: { score: 4.6, count: 150 },
   mgba: { score: 4.5, count: 96 },
 };
-// Every sample is listed by Quiver; some by RecompLauncher too, and emulators by Romora profiles.
+// Every sample is listed by Quiver; ports by RecompLauncher too.
 const storeItems: StoreItem[] = storeList.map((i) => {
   const sources = [
     { addon: "quiver", addon_name: "Quiver", source_id: i.id, support: fullSupport, page: `https://quiverlauncher.com/apps/${i.id}` },
     ...(i.kind === "port" ? [{ addon: "recomplauncher", addon_name: "RecompLauncher", source_id: i.id, support: fullSupport, page: `https://recomplauncher.com/game/${i.id}` }] : []),
-    ...(i.kind === "emulator" ? [{ addon: "romora-profiles", addon_name: "Romora profiles", source_id: i.id, support: fullSupport }] : []),
   ];
   return { ...i, addon: "quiver", sources, support: fullSupport, rating: sampleRatings[i.id] ?? null };
 });

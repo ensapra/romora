@@ -373,19 +373,19 @@ pub mod tests {
     fn an_update_can_be_rolled_back_by_hand() {
         let root = std::env::temp_dir().join(format!("romora-addon-rollback-{}", std::process::id()));
         std::fs::remove_dir_all(&root).ok();
-        let v1 = bundled().into_iter().find(|p| p.manifest.id == "retro-launcher").unwrap();
+        let v1 = bundled().into_iter().find(|p| p.manifest.id == "es-de").unwrap();
         put(&root, &v1).unwrap();
-        commit(&root, "retro-launcher");
-        assert!(before(&root, "retro-launcher").is_none(), "nothing before the first install");
+        commit(&root, "es-de");
+        assert!(before(&root, "es-de").is_none(), "nothing before the first install");
         let mut v2 = v1.clone();
         v2.manifest.version = "9.0.0".into();
         put(&root, &v2).unwrap();
-        commit(&root, "retro-launcher");
-        assert_eq!(before(&root, "retro-launcher").unwrap().manifest.version, v1.manifest.version);
-        let back = restore_before(&root, "retro-launcher").unwrap();
+        commit(&root, "es-de");
+        assert_eq!(before(&root, "es-de").unwrap().manifest.version, v1.manifest.version);
+        let back = restore_before(&root, "es-de").unwrap();
         assert_eq!(back.manifest.version, v1.manifest.version);
-        assert_eq!(load(&root.join("retro-launcher")).unwrap().manifest.version, v1.manifest.version);
-        assert_eq!(before(&root, "retro-launcher").unwrap().manifest.version, "9.0.0");
+        assert_eq!(load(&root.join("es-de")).unwrap().manifest.version, v1.manifest.version);
+        assert_eq!(before(&root, "es-de").unwrap().manifest.version, "9.0.0");
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -396,7 +396,7 @@ pub mod tests {
         }
         let all = bundled();
         let ids: Vec<&str> = all.iter().map(|p| p.manifest.id.as_str()).collect();
-        for want in ["quiver", "recomplauncher", "retro-launcher", "romora-profiles"] {
+        for want in ["emulator-setup", "es-de", "libretro-firmware", "quiver", "recomplauncher"] {
             assert!(ids.contains(&want), "{want} missing from {ids:?}");
         }
     }

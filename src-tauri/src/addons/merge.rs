@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn profiles_only_fill_in_and_never_list() {
-        let listing = vec![entry(json!({ "id": "duck", "name": "DuckStation", "kind": "emulator", "systems": ["psx"], "source": { "repo": "stenzek/duckstation" },
+        let mut listing = vec![entry(json!({ "id": "duck", "name": "DuckStation", "kind": "emulator", "systems": ["psx"], "source": { "repo": "stenzek/duckstation" },
             "builds": [{ "platform": "windows-x86_64", "glob": "*.zip" }, { "platform": "android", "glob": "*.apk" }] }))];
         let profiles = vec![
             entry(json!({ "id": "duckstation", "name": "DuckStation", "kind": "emulator", "systems": ["psx"], "source": { "repo": "Stenzek/DuckStation" },
@@ -375,10 +375,11 @@ mod tests {
                            { "platform": "linux-x86_64", "args": ["{rom}"] }] })),
             entry(json!({ "id": "only-here", "name": "Only here", "kind": "emulator", "systems": ["psx"], "source": { "repo": "o/only-here" } })),
         ];
+        listing[0].addon = "quiver".into();
         let none = Firmware::new();
         let firmware = Firmware::from([("psx".to_string(), vec![crate::catalog::KnownFile { name: "scph5501.bin".into(), size: 524288, md5: Some("490f666e1afb15b7362b406ed1cea246".into()) }])]);
         let out = merge(
-            &[Listed { addon: "romora-profiles", name: "P", entries: &profiles, lists: false, firmware: &firmware },
+            &[Listed { addon: "emulator-setup", name: "P", entries: &profiles, lists: false, firmware: &firmware },
               Listed { addon: "quiver", name: "Q", entries: &listing, lists: true, firmware: &none }],
             &BTreeMap::new(), "windows-x86_64");
         assert_eq!(out.len(), 1, "a profile alone lists nothing");
