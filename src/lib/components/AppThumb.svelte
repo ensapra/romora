@@ -23,7 +23,7 @@
     position: relative;
     width: var(--thumb-w, 48px);
     aspect-ratio: 1;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--surface-2);
     display: flex;
     align-items: center;

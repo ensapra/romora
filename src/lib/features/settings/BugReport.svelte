@@ -155,12 +155,12 @@
     gap: 10px;
   }
   .small {
-    font-size: 0.88rem;
+    font-size: var(--font-small);
     margin: 4px 0 0;
   }
   .sub {
     display: block;
-    font-size: 0.78rem;
+    font-size: var(--font-caption);
     font-weight: 400;
   }
   .row {
@@ -169,7 +169,7 @@
     gap: 16px;
     padding: 12px 14px;
     background: var(--surface);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
   }
   .name {
     overflow: hidden;
@@ -183,8 +183,8 @@
     padding: 12px 14px;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    font-size: 0.78rem;
+    border-radius: var(--radius-control);
+    font-size: var(--font-caption);
     line-height: 1.45;
     white-space: pre-wrap;
     word-break: break-word;

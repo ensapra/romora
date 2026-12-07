@@ -154,7 +154,7 @@
     width: 78%;
     height: 78%;
     object-fit: contain;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+    filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--media-black) 35%, transparent));
   }
   /* No icon: the first letter on a rounded square, the icon's size. */
   .letter {
@@ -166,7 +166,7 @@
     background: linear-gradient(150deg, hsl(var(--h) 30% 30%), hsl(calc(var(--h) + 40) 35% 16%));
     font-size: 2.4rem;
     font-weight: 800;
-    color: rgba(255, 255, 255, 0.9);
+    color: color-mix(in srgb, var(--media-white) 90%, transparent);
   }
   .ribbon {
     position: absolute;
@@ -175,14 +175,14 @@
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-ink);
-    font-size: 0.64rem;
+    font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     padding: 2px 8px;
   }
   .emu-ribbon {
-    background: rgba(255, 255, 255, 0.9);
+    background: color-mix(in srgb, var(--media-white) 90%, transparent);
     color: #101217;
   }
   .store-art :global(.ribbon:empty) {

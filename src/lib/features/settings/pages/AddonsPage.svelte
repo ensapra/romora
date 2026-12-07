@@ -125,12 +125,12 @@
 </SettingGroup>
 
 <style>
-  .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 10px; margin-bottom: 8px; }
+  .addon { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: var(--radius-control); margin-bottom: 8px; }
   .addon .actions { display: flex; flex-wrap: wrap; gap: 6px; }
   /* Addons are card rows like every other setting: name left, its controls right in the
      shared control width. */
   .addon-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .addon-list li { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-w); align-items: center; gap: 12px; padding: 0 5px 0 14px; min-height: 48px; background: var(--surface); border-radius: 10px; }
+  .addon-list li { display: grid; grid-template-columns: minmax(0, 1fr) var(--control-w); align-items: center; gap: 12px; padding: 0 5px 0 14px; min-height: 48px; background: var(--surface); border-radius: var(--radius-control); }
   .line-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
   .addon-list :global(.toggle.compact) { background: none; padding: 0 9px 0 4px; min-height: 0; }
   .addon-list :global(.toggle:not(.compact)) { background: none; padding: 0; min-height: 0; }
@@ -138,10 +138,10 @@
   .compact-row { padding: 6px 6px 6px 12px; align-items: center; }
   .compact-row .field { flex: 1; min-width: 0; }
   /* Buttons in a card row stay small so every row is the same height as a switch row. */
-  .line-controls :global(.btn) { padding: 5px 10px; min-height: 0; font-size: 0.88rem; }
+  .line-controls :global(.btn) { padding: 5px 10px; min-height: 0; font-size: var(--font-small); }
   .addon-line .addon-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .addon-line.off .addon-name { color: var(--muted); }
-  .addon-line .issue { font-size: 0.85rem; }
+  .addon-line .issue { font-size: var(--font-small); }
   .icon-btn { padding: 6px; display: grid; place-items: center; }
   .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 </style>

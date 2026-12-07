@@ -26,7 +26,7 @@
     gap: 10px 22px;
     padding: 12px 28px;
     background: linear-gradient(to top, var(--bg) 60%, transparent);
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     color: var(--muted);
     z-index: 5;
     pointer-events: none;

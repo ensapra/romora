@@ -44,7 +44,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--bg);
-  font-size: 0.88rem;
+  font-size: var(--font-small);
 }
 .setting-control > * { flex: 1; min-width: 0; }
 .setting-control .field {
@@ -160,10 +160,10 @@
   gap: 16px;
   padding: 12px 14px;
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
-.settings-page .sub { display: block; font-size: 0.78rem; font-weight: 400; }
-.settings-page .small { font-size: 0.88rem; margin: 4px 0 0; }
+.settings-page .sub { display: block; font-size: var(--font-caption); font-weight: 400; }
+.settings-page .small { font-size: var(--font-small); margin: 4px 0 0; }
 .settings-page .ok-note { color: var(--accent); }
 .settings-page .field.num { width: 100%; }
 /* A primary action with its result beside it ("Connect and verify", "Check"). */
@@ -179,14 +179,14 @@
 .dialog-content .kicker {
   margin: 0;
   color: var(--accent);
-  font-size: 0.8rem;
+  font-size: var(--font-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 .dialog-content .kicker.danger-text { color: var(--danger); }
-.dialog-content h2 { margin: -4px 0 0; font-size: 1.3rem; line-height: 1.25; }
-.dialog-content .lead { margin: 0; font-size: 0.9rem; }
+.dialog-content h2 { margin: -4px 0 0; font-size: var(--font-title); line-height: 1.25; }
+.dialog-content .lead { margin: 0; font-size: var(--font-body-sm); }
 .action-row,
 .dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .action-row.end { justify-content: flex-end; }
@@ -196,7 +196,7 @@
 @media (max-width: 600px) {
   .setting-row { gap: var(--space-2); padding-block: 5px; }
   .settings-page { --settings-control-height: 42px; }
-  .setting-label { font-size: 0.92rem; }
+  .setting-label { font-size: var(--font-body-sm); }
   .settings-page { --control-w: 62%; }
   .toggle { min-height: 52px; }
   .settings-page .row { flex-wrap: wrap; align-items: center; }

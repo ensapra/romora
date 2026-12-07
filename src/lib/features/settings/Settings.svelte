@@ -182,7 +182,7 @@
     background: transparent;
     text-align: left;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     font-weight: 500;
     color: var(--muted);
     transition: background 0.15s, color 0.15s;
@@ -197,7 +197,7 @@
   .version {
     margin-top: auto;
     padding: 0 12px;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
   }
   .content {
     overflow-y: auto;
@@ -243,7 +243,7 @@
     .group {
       gap: 0;
       background: var(--surface);
-      border-radius: 12px;
+      border-radius: var(--radius-card);
       overflow: hidden;
     }
     .group + .group { border-top: 0; margin-top: 0; padding-top: 0; }
@@ -259,7 +259,7 @@
     }
     .chevron {
       color: var(--muted);
-      font-size: 1.3rem;
+      font-size: var(--font-title);
     }
     .page.on {
       background: transparent;
@@ -301,7 +301,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: var(--font-title);
   }
   @keyframes fade {
     from {

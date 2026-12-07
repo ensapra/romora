@@ -27,6 +27,17 @@ Rules:
 
 Use theme variables instead of literal colors. Reuse the spacing and radius variables for shared controls. Add a shared variant here when multiple screens need it, rather than copying its rules into each screen.
 
+## Tokens and the UI lint
+
+`src/app.css` defines every value a component may use:
+
+- **Text sizes:** `--font-2xs` 0.68, `--font-xs` 0.72, `--font-caption` 0.8, `--font-small` 0.85, `--font-body-sm` 0.9, `--font-body` 1, `--font-lg` 1.1, `--font-xl` 1.2, `--font-title` 1.3rem. Display sizes (1.5rem and up), `em` and `clamp()` are fine.
+- **Radii:** `--radius-xs` 6, `--radius-sm` 8, `--radius-control` 10, `--radius-card` 12, `--radius` 14, `--radius-dialog` 20px. Also `0`, `50%` and `999px` (pill).
+- **Theme colours:** `--bg`, `--surface`, `--surface-2`, `--line`, `--text`, `--text-2`, `--muted`, `--faint`, `--accent`, `--accent-ink`, `--danger`, `--caution`.
+- **Fixed colours:** `--step-rom`, `--step-app`, `--step-setup` (a game's setup steps), `--star`, and over artwork `--media-white`, `--media-black`, `--scrim`, `--scrim-ink`. For see-through, mix a token: `color-mix(in srgb, var(--scrim) 60%, transparent)`.
+
+`npm run lint:ui` (part of `npm test`) fails when a component adds a raw colour, text size or radius. Older one-off values are listed per file in `scripts/ui-lint-baseline.json`; a file's count may only go down. After removing some, run `npm run lint:ui -- --update` so the baseline shrinks with it. Need a new value? Add a token in `app.css` instead.
+
 ## Buttons and fields
 
 ```svelte

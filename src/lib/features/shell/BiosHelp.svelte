@@ -100,7 +100,7 @@
 <style>
   .small {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   ul {
     list-style: none;
@@ -115,9 +115,9 @@
     flex-direction: column;
     gap: 4px;
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     background: var(--surface-2);
-    font-size: 0.9rem;
+    font-size: var(--font-body-sm);
   }
   .files {
     display: flex;
@@ -127,9 +127,9 @@
   }
   code {
     font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     padding: 2px 6px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     background: var(--bg);
   }
   .path {
@@ -138,6 +138,6 @@
   .error {
     margin: 0;
     color: var(--danger);
-    font-size: 0.88rem;
+    font-size: var(--font-small);
   }
 </style>

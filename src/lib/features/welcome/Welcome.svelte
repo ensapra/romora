@@ -407,7 +407,7 @@
     margin: 0;
   }
   .small {
-    font-size: 0.88rem;
+    font-size: var(--font-small);
     line-height: 1.4;
   }
   .choices {
@@ -439,7 +439,7 @@
   }
   .label {
     font-weight: 600;
-    font-size: 1.05rem;
+    font-size: var(--font-lg);
   }
   .permissions {
     list-style: none;
@@ -504,17 +504,17 @@
   }
   .tree {
     background: var(--surface);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     padding: 14px 16px;
     margin: 0;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .choice.on {
     border-color: var(--accent);
   }
   .stage {
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     color: var(--muted);
     margin: -8px 0 0;
   }

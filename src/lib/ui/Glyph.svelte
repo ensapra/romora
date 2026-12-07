@@ -64,7 +64,7 @@
     min-width: 28px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     background: #2a2f3a;
     font-size: 0.66rem;
     font-weight: 700;

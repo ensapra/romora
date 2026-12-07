@@ -63,7 +63,7 @@
 <style>
   .reorder { display: flex; gap: 4px; margin-left: auto; }
   /* The toggle and its arrows share one card. */
-  .store-section { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 10px; padding-right: 6px; }
+  .store-section { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: var(--radius-control); padding-right: 6px; }
   .store-section :global(.toggle) { flex: 1; min-width: 0; background: transparent; }
   .reorder .btn { min-width: 36px; padding: 5px; }
 </style>

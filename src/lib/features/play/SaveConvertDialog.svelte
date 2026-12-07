@@ -90,9 +90,9 @@
 <style>
   code {
     font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     padding: 1px 5px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     background: var(--bg);
   }
   .choices > li {
@@ -105,13 +105,13 @@
     text-align: left;
   }
   .what .muted {
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .remember {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 0.9rem;
+    font-size: var(--font-body-sm);
   }
   .remember input {
     width: 18px;

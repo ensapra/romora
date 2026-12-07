@@ -27,7 +27,18 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
+  /* Type scale: every text size in a component is one of these. */
+  --font-2xs: 0.68rem;
+  --font-xs: 0.72rem;
+  --font-caption: 0.8rem;
   --font-small: 0.85rem;
+  --font-body-sm: 0.9rem;
+  --font-body: 1rem;
+  --font-lg: 1.1rem;
+  --font-xl: 1.2rem;
+  --font-title: 1.3rem;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
   --radius-control: 10px;
   --radius-card: 12px;
   --radius-dialog: 20px;
@@ -37,6 +48,16 @@
   --settings-group-gap: 24px;
   --settings-control-height: 36px;
   --duration-fast: 0.15s;
+  /* Same in both themes: a game's setup steps (ROM, emulator or port, saves and setup) and stars. */
+  --step-rom: #ff5a5a;
+  --step-app: #3ddc84;
+  --step-setup: #4d8dff;
+  --star: #f5c542;
+  /* Over artwork, which looks the same in both themes: text, shadows and dark fades. */
+  --media-white: #fff;
+  --media-black: #000;
+  --scrim: #0a0c11;
+  --scrim-ink: #0e1015;
   --radius: 14px;
   color-scheme: dark;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;

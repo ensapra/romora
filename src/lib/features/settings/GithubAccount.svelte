@@ -42,7 +42,7 @@
     flex-direction: column;
     gap: 10px;
     padding: 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     background: var(--surface-2);
   }
   .code {
@@ -51,7 +51,7 @@
     font-variant-numeric: tabular-nums;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--font-small);
     margin: 0;
   }
 </style>

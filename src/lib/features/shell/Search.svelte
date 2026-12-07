@@ -215,7 +215,7 @@
     display: flex;
     flex-direction: column;
     border-radius: 18px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 60px color-mix(in srgb, var(--media-black) 45%, transparent);
     overflow: hidden;
     outline: none;
   }
@@ -246,7 +246,7 @@
     border: 0;
     background: transparent;
     padding: 14px 0;
-    font-size: 1.1rem;
+    font-size: var(--font-lg);
     outline: none;
   }
   input::-webkit-search-cancel-button {
@@ -256,7 +256,7 @@
     border: 0;
     background: transparent;
     padding: 8px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     display: grid;
   }
   .clear:hover {
@@ -280,7 +280,7 @@
   }
   .hint {
     margin: 10px 10px 14px;
-    font-size: 0.92rem;
+    font-size: var(--font-body-sm);
     line-height: 1.5;
   }
   section + section {
@@ -297,12 +297,12 @@
     border: 0;
     background: transparent;
     color: var(--accent);
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
     padding: 4px 8px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
   }
   .all:hover {
     background: var(--surface-2);
@@ -321,7 +321,7 @@
     border: 0;
     background: transparent;
     padding: 8px 10px;
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     text-align: left;
     transition: background 0.12s;
   }
@@ -334,7 +334,7 @@
   }
   .ready {
     flex: none;
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
     font-weight: 600;
     color: var(--accent);
   }

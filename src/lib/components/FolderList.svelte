@@ -145,7 +145,7 @@
     align-items: center;
     gap: 8px 12px;
     background: var(--surface-2);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     padding: 10px 12px;
   }
   .info {
@@ -158,11 +158,11 @@
   }
   .size {
     font-weight: 400;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     margin-left: 8px;
   }
   .path {
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -175,7 +175,7 @@
     justify-content: flex-end;
   }
   .small {
-    font-size: 0.85rem;
+    font-size: var(--font-small);
   }
   .btn.small {
     padding: 6px 12px;
@@ -188,7 +188,7 @@
   }
   .confirm p {
     margin: 4px 0 8px;
-    font-size: 0.88rem;
+    font-size: var(--font-small);
   }
   .progress {
     height: 6px;

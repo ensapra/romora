@@ -97,7 +97,7 @@
   }
   .close:hover {
     background: #e81123;
-    color: #fff;
+    color: var(--media-white);
   }
   .glyph {
     font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";

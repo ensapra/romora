@@ -304,7 +304,7 @@
   .art:hover,
   .art:focus-visible {
     outline: none;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--media-black) 55%, transparent);
   }
   .card:has(.art:hover)::after,
   .card:has(.art:focus-visible)::after,
@@ -339,9 +339,9 @@
   .card.fit-frame::after { inset: var(--fy) var(--fx); }
   .fit-frame .meta { top: var(--fy); left: var(--fx); }
   .fit-frame .placeholder { width: 100%; border-radius: var(--radius); background: var(--surface); }
-  .cover.only-red { filter: url(#romora-only-r); background: #000; }
-  .cover.no-blue { filter: url(#romora-no-b); background: #000; }
-  .cover.no-green { filter: url(#romora-no-g); background: #000; }
+  .cover.only-red { filter: url(#romora-only-r); background: var(--media-black); }
+  .cover.no-blue { filter: url(#romora-no-b); background: var(--media-black); }
+  .cover.no-green { filter: url(#romora-no-g); background: var(--media-black); }
   img {
     width: 100%;
     height: 100%;
@@ -370,7 +370,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: rgba(14, 16, 21, 0.45);
+    background: color-mix(in srgb, var(--scrim-ink) 45%, transparent);
   }
   .save-only {
     position: absolute;
@@ -382,9 +382,9 @@
     gap: 5px;
     padding: 4px 9px 4px 7px;
     border-radius: 999px;
-    background: #4d8dff;
-    color: #fff;
-    font-size: 0.72rem;
+    background: var(--step-setup);
+    color: var(--media-white);
+    font-size: var(--font-xs);
     font-weight: 700;
     letter-spacing: 0.02em;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
@@ -410,7 +410,7 @@
   .channels {
     position: absolute;
     inset: 0;
-    background: #000;
+    background: var(--media-black);
     isolation: isolate;
   }
   .channels > span {
@@ -445,14 +445,14 @@
     width: 64px;
     height: 64px;
     transform: rotate(-90deg);
-    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+    filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--media-black) 50%, transparent));
   }
   .ring circle {
     fill: none;
     stroke-width: 5;
   }
   .track {
-    stroke: rgba(14, 16, 21, 0.55);
+    stroke: color-mix(in srgb, var(--scrim-ink) 55%, transparent);
   }
   .bar {
     stroke: var(--ring);
@@ -462,16 +462,16 @@
   .pct {
     grid-area: 1 / 1;
     font-weight: 700;
-    font-size: 0.85rem;
-    color: #fff;
-    text-shadow: 0 1px 6px #000;
+    font-size: var(--font-small);
+    color: var(--media-white);
+    text-shadow: 0 1px 6px var(--media-black);
   }
   .ch.r { filter: url(#romora-only-r); }
   .ch.g { filter: url(#romora-only-g); }
   .ch.b { filter: url(#romora-only-b); }
   .channels .placeholder {
     background: linear-gradient(150deg, #8a5cf6, #22c3a6);
-    color: #fff;
+    color: var(--media-white);
   }
   .steps {
     position: absolute;
@@ -482,7 +482,7 @@
     align-items: center;
     padding: 6px 10px;
     border-radius: 999px;
-    background: rgba(14, 16, 21, 0.72);
+    background: color-mix(in srgb, var(--scrim-ink) 72%, transparent);
     backdrop-filter: blur(8px);
     color: #eceef2;
     font-size: 0.74rem;
@@ -490,7 +490,7 @@
     min-width: 0;
   }
   .steps.problem {
-    background: color-mix(in srgb, var(--danger) 82%, #000);
+    background: color-mix(in srgb, var(--danger) 82%, var(--media-black));
   }
   .fix {
     position: absolute;
@@ -498,9 +498,9 @@
     right: 8px;
     padding: 4px 9px;
     border-radius: 999px;
-    background: rgba(14, 16, 21, 0.72);
+    background: color-mix(in srgb, var(--scrim-ink) 72%, transparent);
     color: #eceef2;
-    font-size: 0.72rem;
+    font-size: var(--font-xs);
     font-weight: 600;
   }
   /* Same pill as the other labels on a cover, in the Store's "Port" ribbon lettering. */
@@ -520,10 +520,10 @@
     margin-right: -10px;
     padding: 3px 10px 3px 7px;
     border-radius: 4px 0 0 4px;
-    background: rgba(14, 16, 21, 0.72);
+    background: color-mix(in srgb, var(--scrim-ink) 72%, transparent);
     backdrop-filter: blur(8px);
     color: #eceef2;
-    font-size: 0.64rem;
+    font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -542,8 +542,8 @@
     position: absolute;
     top: 8px;
     right: 10px;
-    text-shadow: 0 1px 4px #000;
-    font-size: 0.8rem;
+    text-shadow: 0 1px 4px var(--media-black);
+    font-size: var(--font-caption);
     color: var(--muted);
     opacity: 0;
     transition: opacity 0.15s;
@@ -569,7 +569,7 @@
     stroke-linejoin: round;
   }
   .size {
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     font-weight: 600;
   }
   .meta {
@@ -602,8 +602,8 @@
     gap: 0;
     padding: 16px 10px 9px;
     border-radius: 0;
-    background: linear-gradient(to bottom, rgba(10, 12, 17, 0), rgba(10, 12, 17, 0.7) 14px, rgba(10, 12, 17, 0.9) 100%);
-    color: #fff;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--scrim) 0%, transparent), color-mix(in srgb, var(--scrim) 70%, transparent) 14px, color-mix(in srgb, var(--scrim) 90%, transparent) 100%);
+    color: var(--media-white);
     text-align: left;
     pointer-events: none;
   }
@@ -619,7 +619,7 @@
     overflow-wrap: anywhere;
   }
   .platform {
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     line-height: 1.25;
     color: #d3d7df;
     white-space: nowrap;
@@ -627,15 +627,15 @@
     text-overflow: ellipsis;
   }
   .mini {
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(10, 12, 17, 0.82);
+    border: 1px solid color-mix(in srgb, var(--media-white) 22%, transparent);
+    background: color-mix(in srgb, var(--scrim) 82%, transparent);
     backdrop-filter: blur(6px);
-    color: #fff;
-    border-radius: 8px;
+    color: var(--media-white);
+    border-radius: var(--radius-sm);
     padding: 7px 9px;
-    font-size: 0.8rem;
+    font-size: var(--font-caption);
     font-weight: 600;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--media-black) 30%, transparent);
   }
   .mini.icon { padding: 7px; }
   /* One dark backing for the whole strip, so no cover peeks through between the buttons. */
@@ -645,7 +645,7 @@
   .meta .mini + .mini { margin-left: -1px; }
   .mini.delete { color: #ff7b86; background: rgba(72, 12, 24, 0.9); border-color: rgba(255, 123, 134, 0.5); }
   .mini:hover { background: rgba(36, 40, 50, 0.95); }
-  .mini.delete:hover { color: #fff; background: #bf354b; }
+  .mini.delete:hover { color: var(--media-white); background: #bf354b; }
   .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mini.icon svg {
     width: 18px;

@@ -1,0 +1,137 @@
+{
+  "src/app.css": {
+    "colours": 0,
+    "fontSizes": 11,
+    "radii": 3
+  },
+  "src/lib/components/AppTile.svelte": {
+    "colours": 9,
+    "fontSizes": 3,
+    "radii": 0
+  },
+  "src/lib/components/FolderList.svelte": {
+    "colours": 0,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/components/GameCard.svelte": {
+    "colours": 13,
+    "fontSizes": 1,
+    "radii": 2
+  },
+  "src/lib/components/RecompArt.svelte": {
+    "colours": 2,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/components/RemoveFromDevice.svelte": {
+    "colours": 1,
+    "fontSizes": 1,
+    "radii": 1
+  },
+  "src/lib/components/StoreArt.svelte": {
+    "colours": 3,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/features/downloads/DownloadsTab.svelte": {
+    "colours": 2,
+    "fontSizes": 7,
+    "radii": 1
+  },
+  "src/lib/features/info/AppInfo.svelte": {
+    "colours": 2,
+    "fontSizes": 10,
+    "radii": 3
+  },
+  "src/lib/features/info/GameAchievements.svelte": {
+    "colours": 0,
+    "fontSizes": 10,
+    "radii": 3
+  },
+  "src/lib/features/info/GameInfo.svelte": {
+    "colours": 7,
+    "fontSizes": 9,
+    "radii": 4
+  },
+  "src/lib/features/info/GameSaves.svelte": {
+    "colours": 2,
+    "fontSizes": 3,
+    "radii": 1
+  },
+  "src/lib/features/info/WaysToPlay.svelte": {
+    "colours": 0,
+    "fontSizes": 1,
+    "radii": 0
+  },
+  "src/lib/features/library/LibraryTab.svelte": {
+    "colours": 0,
+    "fontSizes": 4,
+    "radii": 0
+  },
+  "src/lib/features/play/PlayPicker.svelte": {
+    "colours": 0,
+    "fontSizes": 3,
+    "radii": 1
+  },
+  "src/lib/features/settings/StorageUsage.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/features/shell/Search.svelte": {
+    "colours": 0,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/features/shell/Shell.svelte": {
+    "colours": 0,
+    "fontSizes": 3,
+    "radii": 4
+  },
+  "src/lib/features/shell/TitleBar.svelte": {
+    "colours": 1,
+    "fontSizes": 1,
+    "radii": 0
+  },
+  "src/lib/features/store/StoreHero.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/features/welcome/SourceManager.svelte": {
+    "colours": 1,
+    "fontSizes": 2,
+    "radii": 0
+  },
+  "src/lib/features/welcome/Welcome.svelte": {
+    "colours": 0,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/ui/Glyph.svelte": {
+    "colours": 1,
+    "fontSizes": 1,
+    "radii": 0
+  },
+  "src/lib/ui/Logo.svelte": {
+    "colours": 1,
+    "fontSizes": 0,
+    "radii": 0
+  },
+  "src/lib/ui/OnScreenKeyboard.svelte": {
+    "colours": 0,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/lib/ui/controls.css": {
+    "colours": 0,
+    "fontSizes": 0,
+    "radii": 1
+  },
+  "src/routes/+page.svelte": {
+    "colours": 1,
+    "fontSizes": 4,
+    "radii": 4
+  }
+}

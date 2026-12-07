@@ -97,7 +97,7 @@
     width: 72%;
     height: 84%;
     object-fit: contain;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+    filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--media-black) 35%, transparent));
     opacity: 0;
     transform: translateY(4px) scale(0.98);
     transition: opacity 0.3s, transform 0.3s;

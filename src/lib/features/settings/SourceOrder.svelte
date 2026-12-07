@@ -50,11 +50,11 @@
 
 <style>
   .order-block { display: flex; flex-direction: column; gap: 6px; }
-  .order-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  .order-label { font-size: var(--font-small); color: var(--muted); font-weight: 600; }
   .order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .order li { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 10px; padding: 4px 6px 4px 12px; min-height: 42px; }
+  .order li { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--radius-control); padding: 4px 6px 4px 12px; min-height: 42px; }
   .pos { width: 1.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
   .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .order .btn { padding: 4px 10px; }
-  .small { font-size: 0.85rem; margin: 0; }
+  .small { font-size: var(--font-small); margin: 0; }
 </style>

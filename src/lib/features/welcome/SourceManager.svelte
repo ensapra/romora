@@ -158,21 +158,21 @@
 <style>
   .source-manager { display: flex; flex-direction: column; gap: 12px; }
   .sources { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 0; margin: 0; }
-  .sources li { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 10px; background: var(--surface); min-width: 0; }
+  .sources li { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--radius-control); background: var(--surface); min-width: 0; }
   .status { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: #cf6b70; }
   .status.on { background: var(--accent); }
   .source-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
   .source-copy strong { font-size: .94rem; }
   .source-copy .small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .kind { color: var(--muted); font-size: .78rem; }
-  .remove { padding: 6px 10px; font-size: .82rem; }
-  .add-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
-  h4 { margin: 0; font-size: 1rem; }
+  .kind { color: var(--muted); font-size: var(--font-caption); }
+  .remove { padding: 6px 10px; font-size: var(--font-caption); }
+  .add-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-card); }
+  h4 { margin: 0; font-size: var(--font-body); }
   form { display: flex; flex-direction: column; gap: 10px; }
   .field-label { display: flex; flex-direction: column; gap: 6px; font-size: .84rem; }
   .directory-field { display: flex; gap: 8px; }
   .directory-field .field { flex: 1; min-width: 0; }
   .action-row button:first-child { margin-right: auto; }
-  .small { font-size: .82rem; }
+  .small { font-size: var(--font-caption); }
   @media (max-width: 520px) { .kind { display: none; } .sources li { flex-wrap: wrap; } }
 </style>

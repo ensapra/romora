@@ -61,6 +61,6 @@
     text-overflow: ellipsis;
   }
   .sub {
-    font-size: 0.82rem;
+    font-size: var(--font-caption);
   }
 </style>
