@@ -43,6 +43,9 @@ test("Store: banner, For you and console folders; install and remove @phone", as
   await tab(page, "Store").click();
   await expect(page.getByRole("region", { name: "New and trending" })).toBeVisible();
   await expect(page.getByRole("region", { name: "For you" })).toBeVisible();
+  // For you is ports only; emulators have their own row.
+  await expect(page.getByRole("region", { name: "For you" }).locator(".app-tile.square")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Most useful emulators" }).locator(".app-tile.square")).not.toHaveCount(0);
 
   // A console folder counts its ports and emulators, and what is installed.
   await expect(storeTile(page, "Nintendo 64")).toContainText("ports");
