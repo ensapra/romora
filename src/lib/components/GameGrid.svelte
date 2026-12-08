@@ -102,7 +102,10 @@
   :global(.home-focused) .group + .group { margin-top: 14px; }
   /* The rail's column is a card plus the selected card's extra width. Other cards sit on its right
      edge, next to the panel; the selected one fills it. */
+  /* Shared with AppRail (ports and emulators), so it sets its own display: a rail's own scoped
+     grid rule would outrank the phone strip's flex below. */
   :global(.home-focused .home-grid) {
+    display: grid;
     grid-template-columns: calc(var(--home-card-width) + 18px);
     gap: 14px;
     width: calc(var(--home-card-width) + 18px);

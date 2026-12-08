@@ -74,6 +74,12 @@ describe("consoleFolders", () => {
     expect(folders.some((f) => f.id === "psx")).toBe(false);
     expect(others.map((a) => a.id)).toEqual(["mystery"]);
   });
+  it("names the Store's emulators for a console that has none installed", () => {
+    const { folders } = consoleFolders([game("Final Fantasy VII", "psx")], [app("ares")], items);
+    const psx = folders.find((f) => f.id === "psx")!;
+    expect(psx.emulators.map((e) => e.item.id)).toEqual(["ares"]);
+    expect(psx.moreEmulators.map((i) => i.id)).toEqual(["ds"]);
+  });
   it("lists an emulator that fits no folder with the others", () => {
     expect(consoleFolders([], [app("ds")], items).others.map((a) => a.id)).toEqual(["ds"]);
   });

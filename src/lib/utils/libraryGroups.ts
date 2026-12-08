@@ -95,6 +95,9 @@ export type ConsoleFolder = {
   emulators: { app: Installed; item: StoreItem }[];
   /** Ports in the Store for this console's games that aren't installed. */
   morePorts: number;
+  /** Emulators in the Store for this console that aren't installed, so an empty Emulators
+   * section can say which one the Store has instead of reading as "there is none". */
+  moreEmulators: StoreItem[];
 };
 
 /**
@@ -106,7 +109,7 @@ export function consoleFolders(games: Game[], apps: Installed[], items: StoreIte
   const catalog = new Map(items.map((i) => [i.id, i]));
   const folders = new Map<string, ConsoleFolder>();
   const folder = (id: string, name?: string) => {
-    if (!folders.has(id)) folders.set(id, { id, name: name ?? consoleName(id), games: [], ports: [], emulators: [], morePorts: 0 });
+    if (!folders.has(id)) folders.set(id, { id, name: name ?? consoleName(id), games: [], ports: [], emulators: [], morePorts: 0, moreEmulators: [] });
     return folders.get(id)!;
   };
   for (const g of games) folder(g.platform, g.platform_name).games.push(g);
@@ -129,12 +132,14 @@ export function consoleFolders(games: Game[], apps: Installed[], items: StoreIte
     }
   }
   const installed = new Set(apps.map((a) => a.id));
-  for (const i of items)
-    if (i.kind !== "emulator" && !installed.has(i.id) && availableHere(i, false))
-      for (const p of new Set(i.games.map((g) => g.platform))) {
-        const f = folders.get(p);
-        if (f) f.morePorts++;
-      }
+  for (const i of items) {
+    if (installed.has(i.id) || !availableHere(i, false)) continue;
+    if (i.kind === "emulator") for (const s of new Set(i.systems)) folders.get(s)?.moreEmulators.push(i);
+    else for (const p of new Set(i.games.map((g) => g.platform))) {
+      const f = folders.get(p);
+      if (f) f.morePorts++;
+    }
+  }
   return {
     folders: [...folders.values()].sort((a, b) => consoleRank(a.id) - consoleRank(b.id) || a.name.localeCompare(b.name)),
     others: apps.filter((a) => !placed.has(a.id)),

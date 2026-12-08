@@ -26,7 +26,6 @@
 </div>
 
 <style>
-  .grid { display: grid; }
   .home-card { min-width: 0; }
   /* The tile fills its rail slot, so the opened one grows like a game's card; just the picture,
      like the games' rail. */
