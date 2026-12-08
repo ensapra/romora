@@ -7,4 +7,7 @@
 {"id":"engage-pc-recomp","name":"Fire Emblem Engage Recomp","game":"Fire Emblem Engage","origin":"switch","repo":"engage-pc-recomp/engage-pc-recomp","systems":["windows"],"assets":{"windows":"Engage-Setup-*-windows.zip"},"host":"gitlab"},
 {"id":"empty-lists","name":"Empty lists","game":"Y","origin":"n64","repo":"someone/empty-lists","systems":[],"assets":[],"files":[],"boot":[],"launcher":[]},
 {"id":"broken","name":"No repository","game":"X","origin":"n64","repo":"","systems":["windows"],"assets":{"windows":"x.zip"}}
+],"apps_min":[
+{"min":"99.0.0","apps":[{"id":"nookery","name":"Nookery","game":"Animal Crossing","origin":"gc","repo":"example/nookery","systems":["android"],"assets":{"android":"Nookery-*-android-arm64.apk"},"android_package":"dev.example.nookery","blurb":"Animal Crossing on Android."}]},
+{"min":"0.90.0-beta.44","apps":[{"id":"rekarina","name":"Rekarina","game":"The Legend of Zelda: Ocarina of Time","origin":"switch2","repo":"git.rekarina.dev/rekarina/rekarina","host":"forgejo","systems":["windows","linux"],"assets":{"windows":"Rekarina-Setup-*-windows.zip","linux":"Rekarina-*-x86_64.AppImage"},"blurb":"A native PC port.","launcher":{"format":1,"name":"Rekarina","start":{"program":["Rekarina.exe"]}},"launcher_from":"release"},{"id":"bad-forge","name":"Bad","game":"Bad","origin":"n64","repo":"rekarina/rekarina","host":"forgejo","assets":{"windows":"x.zip"}},{"id":"zelda64recomp","name":"Duplicate","game":"Dup","origin":"n64","repo":"other/other","assets":{"windows":"y.zip"}}]}
 ]}

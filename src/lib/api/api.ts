@@ -540,6 +540,7 @@ export const api = {
   /** Which Addon a project installs from, when several list it. */
   setSourceChoice: (id: string, addon: string) => call<void>("set_source_choice", { id, addon }),
   appVersions: (id: string) => call<AppVersion[]>("app_versions", { id }),
+  appSupport: (id: string) => call<Support>("app_support", { id }),
   installAppVersion: (id: string, version: string) => call<void>("install_app_version", { id, version }),
   useAppVersion: (id: string, version: string) => call<void>("use_app_version", { id, version }),
   removeAppVersion: (id: string, version: string) => call<void>("remove_app_version", { id, version }),

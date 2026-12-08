@@ -4,7 +4,7 @@
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
   import { onMount } from "svelte";
-  import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "$lib/api/api";
+  import { api, openUrl, type AppVersion, type Scan, type StoreItem, type Support } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
   import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
@@ -22,8 +22,10 @@
   }: { item: StoreItem; canInstall?: boolean; /** The Store's list sits beside it as a rail. */ rail?: boolean; onClose: () => void } = $props();
 
   const port = $derived(item.kind !== "emulator");
-  // Never more than its Addons give: an entry Romora can't install here says why.
-  const support = $derived(item.support);
+  // Never more than its Addons give: an entry Romora can't install here says why. Opening it
+  // also reads a setup profile the project keeps in its own repository.
+  let checkedSupport = $state<Support | null>(null);
+  const support = $derived(checkedSupport ?? item.support);
   /** Null until checked: whether its newest release has a file for this device. */
   let hasFile = $state<boolean | null>(null);
   const installable = $derived(canInstall && support?.install !== false && hasFile !== false);
@@ -63,6 +65,7 @@
     const previous = document.activeElement as HTMLElement | null;
     downloadable(item.id).then((ok) => (hasFile = ok));
     refresh();
+    if (item.support && (!item.support.configure || !item.support.saves || item.support.launch !== "direct")) api.appSupport(item.id).then((s) => (checkedSupport = s)).catch(() => {});
     api.resolveDownload(item.id).then((d) => ((scan = d.scan), (sha = d.sha256))).catch(() => {});
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
     queueMicrotask(() => focusFirst());

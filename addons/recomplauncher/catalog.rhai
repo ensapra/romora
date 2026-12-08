@@ -25,12 +25,46 @@ fn start_for(boot, os) {
     }
 }
 
+// Every app the list has. Besides `apps`, the list keeps apps that only newer RecompLauncher
+// versions show in `apps_min` groups (e.g. Forgejo-hosted projects, Android apps), which
+// Romora reads just the same. An id is taken once.
+fn all_apps(list) {
+    let out = [];
+    let seen = #{};
+    let groups = [list.apps];
+    if type_of(list.apps_min) == "array" {
+        for g in list.apps_min {
+            if type_of(g) == "map" && type_of(g.apps) == "array" { groups.push(g.apps); }
+        }
+    }
+    for g in groups {
+        if type_of(g) != "array" { continue; }
+        for a in g {
+            if type_of(a) != "map" || type_of(a.id) != "string" || seen.contains(a.id) { continue; }
+            seen[a.id] = true;
+            out.push(a);
+        }
+    }
+    out
+}
+
+// Where the project lives. Forgejo projects come as `host/owner/repo`.
+fn source_of(a) {
+    if a.host == "gitlab" { return #{ repo: a.repo, gitlab: true }; }
+    if a.host == "forgejo" {
+        let p = a.repo.split("/");
+        if p.len() != 3 || !p[0].contains(".") { return (); }
+        return #{ repo: p[1] + "/" + p[2], forge: p[0] };
+    }
+    #{ repo: a.repo }
+}
+
 fn catalog(r, ctx) {
     let out = [];
-    for a in r.list.apps {
-        if a.soon == true || a.repo == () || a.repo == "" { continue; }
-        let source = #{ repo: a.repo };
-        if a.host == "gitlab" { source.gitlab = true; }
+    for a in all_apps(r.list) {
+        if a.soon == true || type_of(a.repo) != "string" || a.repo == "" { continue; }
+        let source = source_of(a);
+        if source == () { continue; }
         let e = #{
             id: a.id,
             name: a.name,

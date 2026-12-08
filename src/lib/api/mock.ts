@@ -829,6 +829,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_prereleases":
       prereleases = args.on;
       return undefined as T;
+    case "app_support":
+      return (storeItems.find((i) => i.id === args.id)?.support ?? null) as T;
     case "app_versions":
       return versionsFor(args.id).map((v) => ({ ...v })) as T;
     case "install_app_version": {

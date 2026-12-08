@@ -80,6 +80,16 @@ fn recomplauncher_lists_what_romora_can_and_cannot_install() {
     assert!(dusk.profile.is_some());
     assert_eq!(dusk.games[0].platform, "ngc", "consoles are named by RomM's slugs");
     assert!(!dusk.support("macos-aarch64").install, "no build for this device");
+
+    // Apps only newer RecompLauncher versions show (`apps_min`) are listed too, Forgejo
+    // projects on their own host; an id already listed is taken once.
+    let rekarina = find(&entries, "rekarina");
+    assert_eq!((rekarina.source.repo.as_str(), rekarina.source.forge.as_deref()), ("rekarina/rekarina", Some("git.rekarina.dev")));
+    assert!(rekarina.support("windows-x86_64").install);
+    assert!(find(&entries, "nookery").build_for("android").is_some());
+    assert!(entries.iter().all(|e| e.source_id != "bad-forge"), "a Forgejo repo without its host is left out");
+    assert_eq!(entries.iter().filter(|e| e.source_id == "zelda64recomp").count(), 1);
+    assert_eq!(find(&entries, "zelda64recomp").name, "Zelda 64: Recompiled");
 }
 
 #[test]
@@ -625,4 +635,22 @@ fn the_template_addon_works() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].games[0].platform, "n64");
     assert_eq!(entries[0].build_for("windows-x86_64").unwrap().glob.as_deref(), Some("MyPort-*-Windows.zip"));
+}
+
+#[test]
+fn a_project_profile_is_read_from_its_own_repository() {
+    let entries = recomplauncher();
+    let mut m = find(&entries, "zelda64recomp").clone();
+    assert_eq!(super::repo_profile_url(&m).as_deref(), Some("https://raw.githubusercontent.com/Zelda64Recomp/Zelda64Recomp/HEAD/recomplauncher.json"));
+    m.source.repo = "../x/y".into();
+    assert_eq!(super::repo_profile_url(&m), None);
+    assert_eq!(
+        super::repo_profile_url(find(&entries, "rekarina")).as_deref(),
+        Some("https://git.rekarina.dev/api/v1/repos/rekarina/rekarina/raw/recomplauncher.json"),
+        "Forgejo and Gitea"
+    );
+    assert_eq!(
+        super::repo_profile_url(find(&entries, "engage-pc-recomp")).as_deref(),
+        Some("https://gitlab.com/api/v4/projects/engage-pc-recomp%2Fengage-pc-recomp/repository/files/recomplauncher.json/raw?ref=HEAD")
+    );
 }
