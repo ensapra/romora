@@ -266,15 +266,18 @@ fn has_own_profile(dir: &Path, depth: usize) -> bool {
     })
 }
 
-/// Writes the Addon's copy of the setup profile as `recomplauncher.json` when the release
-/// has none of its own. A release's own profile always wins.
+/// Writes the Addon's copy of the setup profile (else the one in the project's repository) as
+/// `recomplauncher.json` when the release has none of its own. A release's own profile always wins.
 async fn write_profile(m: &Manifest, dir: &Path) {
     if has_own_profile(dir, 0) {
         return;
     }
     let profile = match crate::addons::addon_profile(m).await {
         Some(p) => Some(p),
-        None => m.profile.clone(),
+        None => match &m.profile {
+            Some(p) => Some(p.clone()),
+            None => crate::addons::repo_profile(m).await,
+        },
     };
     if let Some(p) = profile.filter(|p| p.is_object()) {
         if let Ok(text) = serde_json::to_string_pretty(&p) {

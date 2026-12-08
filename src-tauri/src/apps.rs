@@ -367,6 +367,14 @@ pub struct AppVersion {
     pub current: bool,
 }
 
+/// What Romora can do with `id` on this device, counting a setup profile the project keeps in
+/// its own repository, which the Store's list doesn't read up front.
+#[tauri::command]
+pub async fn app_support(id: String) -> Result<crate::catalog::Support, String> {
+    let m = crate::catalog::find(&id).ok_or_else(|| format!("{id} is not in any enabled Addon"))?;
+    Ok(crate::addons::with_profile(m).await.support(crate::catalog::current_platform()))
+}
+
 /// Every version of `id`: its releases (newest first) and the versions kept on this device.
 /// Offline, only the ones on this device.
 #[tauri::command]

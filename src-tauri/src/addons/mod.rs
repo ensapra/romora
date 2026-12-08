@@ -118,6 +118,52 @@ pub async fn addon_profile(m: &Entry) -> Option<Value> {
     }
 }
 
+/// Where a project keeps its own setup profile in its repository, when it does: RecompLauncher
+/// projects may ship `recomplauncher.json` at the root of their repository instead of (or
+/// before) any catalog copy. GitHub only for now; elsewhere `None`.
+fn repo_profile_url(m: &Entry) -> Option<String> {
+    let s = &m.source;
+    if s.forge.is_some() || s.gitlab || s.page.is_some() {
+        return None;
+    }
+    let repo = s.repo.trim_matches('/');
+    let mut parts = repo.split('/');
+    let ok = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && p != "." && p != "..");
+    (ok(parts.next()) && ok(parts.next()) && parts.next().is_none()).then(|| format!("https://raw.githubusercontent.com/{repo}/HEAD/recomplauncher.json"))
+}
+
+/// Profiles read from repositories this session, by entry id (`None`: it has none).
+static REPO_PROFILES: Mutex<Option<HashMap<String, Option<Value>>>> = Mutex::new(None);
+
+/// The setup profile the project keeps in its own repository (format 1), if any. Read once
+/// per session for each entry.
+pub async fn repo_profile(m: &Entry) -> Option<Value> {
+    if let Some(known) = REPO_PROFILES.locked().as_ref().and_then(|c| c.get(&m.id).cloned()) {
+        return known;
+    }
+    let url = repo_profile_url(m)?;
+    let found = async {
+        let r = crate::http::client().get(&url).timeout(Duration::from_secs(20)).send().await.ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        let v: Value = r.json().await.ok()?;
+        (v.is_object() && v.get("format").and_then(Value::as_u64) == Some(1)).then_some(v)
+    }
+    .await;
+    REPO_PROFILES.locked().get_or_insert_with(HashMap::new).insert(m.id.clone(), found.clone());
+    found
+}
+
+/// The entry with the best setup profile Romora can find for it: its Addon's, else the one in
+/// the project's repository.
+pub async fn with_profile(mut m: Entry) -> Entry {
+    if m.profile.is_none() {
+        m.profile = repo_profile(&m).await;
+    }
+    m
+}
+
 /// Where installed Addons' files live, for scripts read at release time.
 static ROOT: RwLock<Option<PathBuf>> = RwLock::new(None);
 

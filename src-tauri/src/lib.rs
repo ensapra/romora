@@ -203,6 +203,7 @@ pub fn run() {
             list_releases,
             apps::app_updates,
             apps::app_versions,
+            apps::app_support,
             apps::install_app_version,
             apps::use_app_version,
             apps::remove_app_version,
