@@ -13,6 +13,7 @@ pub mod fetch;
 pub mod manifest;
 pub mod merge;
 pub mod package;
+pub mod page;
 pub mod releases;
 pub mod script;
 

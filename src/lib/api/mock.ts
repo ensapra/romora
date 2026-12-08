@@ -913,7 +913,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
         9_000_000,
       );
-      return undefined as T;
+      return null as T;
     }
     case "android_permissions":
       return { install_apps: true, all_files: true } as T;

@@ -113,6 +113,7 @@ Planned, not started.
 - [x] Switch and Switch 2 ports from Awesome Switch Recomp in port discovery
 - [x] Switch and Switch 2 emulators (Eden, Eglantine, Lichii), Forgejo releases as a source
 - [x] Weekly emulator watch issue (Scoop emulators bucket, Obtainium Emulation Pack)
+- [x] Emulators from download pages and Forgejo servers (Obtainium's HTML sources: Eden, Dolphin, DuckStation, PPSSPP, Play!, Citron Neo); store-only Android apps (Pizza Boy A) open their store page and are found once installed; apps joined across Addons by Android app id
 - [x] Android ports: Peanuts Native and Banana Native (Switch/Switch 2 natively on Android), games kept in sync; discovery drafts Android builds
 - [x] Store: ports by game with port art, consoles as tiles, install and remove
 - [x] Install shown on the cover: red game, green port or emulator, blue setup, liquid fill

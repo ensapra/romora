@@ -44,8 +44,18 @@ pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choi
             }
         }
     }
+    // An app published only on a web page or an app store is known by its Android app id;
+    // when another Addon gives the same app's repository, that is the project.
+    let mut by_package: HashMap<String, String> = HashMap::new();
+    for l in listed {
+        for e in l.entries {
+            if let (false, Some(p)) = (e.source.repo.is_empty(), e.app_package()) {
+                by_package.entry(format!("android/{}", p.to_ascii_lowercase())).or_insert_with(|| e.source.key());
+            }
+        }
+    }
     let canonical = |key: String| -> String {
-        let mut k = key;
+        let mut k = by_package.get(&key).cloned().unwrap_or(key);
         for _ in 0..8 {
             match renamed.get(&k) {
                 Some(next) if *next != k => k = next.clone(),
@@ -61,7 +71,7 @@ pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choi
     let mut groups: HashMap<(String, Kind), Vec<(usize, Manifest)>> = HashMap::new();
     for (rank, l) in listed.iter().enumerate() {
         for e in l.entries {
-            let key = (canonical(e.source.key()), e.kind);
+            let key = (canonical(e.key()), e.kind);
             let group = groups.entry(key.clone()).or_insert_with(|| {
                 order.push(key.clone());
                 Vec::new()
@@ -83,10 +93,17 @@ pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choi
         .map(|key| {
             let group = groups.remove(key).unwrap_or_default();
             let (sources, profiles): (Vec<_>, Vec<_>) = group.into_iter().partition(|(rank, _)| listing(rank));
+            // An app known only by its Android app id (read off a web page, or from an app
+            // store) still belongs to the project's repository when another Addon names it.
+            let repo = sources.iter().chain(&profiles).map(|(_, m)| m).find(|m| !m.source.repo.is_empty()).map(|m| (m.id.clone(), m.source.clone()));
             let mut merged = merge_group(&key.0, sources, listed, &|i| rank(i, key.1), choices, platform);
             for (_, p) in &profiles {
                 fill_gaps(&mut merged, p);
                 fill_builds(&mut merged, p);
+            }
+            if let (true, Some((id, source))) = (merged.source.repo.is_empty(), repo) {
+                merged.id = id;
+                merged.source = crate::catalog::Source { page: merged.source.page.take(), ..source };
             }
             for b in &mut merged.bios {
                 if b.known.is_empty() {
@@ -208,6 +225,10 @@ fn fill_build(b: &mut Build, p: &Build) {
     b.rom_beside_executable |= p.rom_beside_executable;
     match (&mut b.android, &p.android) {
         (None, Some(a)) => b.android = Some(a.clone()),
+        // A source that names only the app takes the whole intent from the profile.
+        (Some(mine), Some(theirs)) if mine.activity.is_none() && mine.action.is_none() && mine.data.is_none() && mine.extras.is_empty() => {
+            *mine = crate::catalog::AndroidLaunch { package: std::mem::take(&mut mine.package), ..theirs.clone() };
+        }
         (Some(mine), Some(theirs)) => {
             if mine.activity.is_none() {
                 mine.activity = theirs.activity.clone();

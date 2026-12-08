@@ -8,6 +8,7 @@ import {
   onGameStatus,
   onProgress,
   onSavesSynced,
+  openUrl,
   type DownloadJob,
   type SyncReport,
   type SaveConflict,
@@ -418,7 +419,13 @@ export async function installApp(id: string, name: string, accepted: string | nu
   }
   lib.progress[`app:${id}`] ??= 0;
   try {
-    await api.installApp(id, accepted);
+    const store = await api.installApp(id, accepted);
+    if (store) {
+      // Romora can't download this one: say so first, then the player opens its store page.
+      delete lib.progress[`app:${id}`];
+      lib.notice = `${name} isn't downloaded by Romora. Install it from its store page, then come back: Romora finds it and starts your games with it.`;
+      lib.noticeAction = { for: lib.notice, label: "Open store page", run: () => void openUrl(store) };
+    }
   } catch (e) {
     delete lib.progress[`app:${id}`];
     lib.notice = `Could not install ${name}: ${e}`;

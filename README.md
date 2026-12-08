@@ -91,7 +91,9 @@ capability contract and the distinction between automated evidence and real-devi
   and what Romora can do with it shown plainly. Addons update themselves from this repository, with
   no app update needed. Recomps, decomps and other native ports are all just a **Port**. Keep several
   versions side by side, opt in to pre-releases, and hide ports and emulators their source says were
-  made with AI. Anyone can [build an Addon](docs/addons.md).
+  made with AI. Emulators published on their own download page or Forgejo server (Eden, Dolphin,
+  PPSSPP) install too, and store-only apps (Pizza Boy) open their store page, then play like any
+  other once installed. Anyone can [build an Addon](docs/addons.md).
   Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download
   in Romora too and install through Android's own install screen, and RetroArch's saves sync with
   RomM like on a computer.

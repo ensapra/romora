@@ -95,6 +95,10 @@ pub struct Build {
     /// signed by anyone else is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signer: Option<String>,
+    /// The page (an app store, https) the player installs it from themselves, for apps Romora
+    /// can't download. Romora opens it, then finds the app once it is installed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store: Option<String>,
 }
 
 /// How to start a game in a separate Android app, as an intent.
@@ -301,6 +305,47 @@ pub struct Source {
     /// the old name is still found.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub renamed_from: Vec<String>,
+    /// Releases read from a web page instead of a forge, for projects that publish their
+    /// builds on their own site. Such an entry may have no repository: its Android app id is
+    /// then its identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Page>,
+}
+
+/// A download page and how to find the newest build on it, the way Obtainium reads one.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Page {
+    /// https address of the page (HTML, or JSON listing download addresses).
+    pub url: String,
+    /// Regular expression a download address must match.
+    #[serde(default)]
+    pub links: String,
+    /// Pages to go through first: each pattern picks the link to open next.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub follow: Vec<String>,
+    /// Find addresses anywhere in the page's text, not only in links.
+    #[serde(default)]
+    pub anywhere: bool,
+    /// Take the first matching address as the page lists it instead of sorting them.
+    #[serde(default)]
+    pub no_sort: bool,
+    /// Take the lowest address after sorting rather than the highest.
+    #[serde(default)]
+    pub reverse: bool,
+    /// Sort by the address's last part (the file name) only.
+    #[serde(default)]
+    pub by_file: bool,
+    /// Regular expression for the version, matched against the address (or the whole page).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// How the version is put together from the expression's groups, e.g. `$1` (the default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_groups: Option<String>,
+    /// Match the version against the whole page instead of the address.
+    #[serde(default)]
+    pub version_from_page: bool,    /// The User-Agent the site wants, when it answers only some clients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_agent: Option<String>,
 }
 
 impl Source {
@@ -557,7 +602,10 @@ impl Manifest {
         m.source_id = std::mem::take(&mut m.id);
         m.addon = addon.to_string();
         m.sources.clear();
-        m.id = id_for(&m.source);
+        m.id = match m.app_package() {
+            Some(p) if m.source.repo.is_empty() => format!("android--{}", clean_id(p)),
+            _ => id_for(&m.source),
+        };
         // Sources name consoles their own way (`gc`, `x360`); Romora uses RomM's slugs.
         let slug = |p: &mut String| {
             if let Some(c) = crate::platforms::canonical(p) {
@@ -590,8 +638,18 @@ impl Manifest {
             }
         }
         let parts: Vec<&str> = self.source.repo.split('/').collect();
-        if parts.len() < 2 || parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
-            return Err(format!("{who}: source.repo must be `owner/repo`"));
+        // An app off any forge (a download page, an app store) is known by its Android app id.
+        let off_forge = self.source.repo.is_empty() && self.app_package().is_some();
+        if !off_forge && (parts.len() < 2 || parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..")) {
+            return Err(format!("{who}: source.repo must be `owner/repo` (or empty, for an Android app off any forge)"));
+        }
+        if let Some(page) = &self.source.page {
+            if !page.url.starts_with("https://") {
+                return Err(format!("{who}: source.page.url must start with https://"));
+            }
+            for re in std::iter::once(&page.links).chain(&page.follow).chain(&page.version) {
+                regex_lite::Regex::new(re).map_err(|e| format!("{who}: source.page pattern `{re}` is not valid: {e}"))?;
+            }
         }
         if let Some(host) = &self.source.forge {
             if !forge_host_ok(host) {
@@ -630,6 +688,9 @@ impl Manifest {
                         .map_err(|e| format!("{who}: asset pattern for {} is not valid: {e}", b.platform))?;
                 }
             }
+            if b.store.as_ref().is_some_and(|u| !u.starts_with("https://")) {
+                return Err(format!("{who}: store for {} must start with https://", b.platform));
+            }
             if let Some(a) = &b.android {
                 if let Some(c) = &a.config {
                     if !c.file.starts_with("{shared}/") || c.file.contains("..") {
@@ -655,6 +716,20 @@ impl Manifest {
     /// A Mac also takes a build listed for plain `macos` (universal, or one Rosetta runs).
     pub fn build_for(&self, platform: &str) -> Option<&Build> {
         platform_ids(platform).find_map(|p| self.builds.iter().find(|b| b.platform == p))
+    }
+
+    /// The Android app id its Android build names, if it has one.
+    pub fn app_package(&self) -> Option<&str> {
+        self.builds.iter().find(|b| b.platform == "android")?.android.as_ref().map(|a| a.package.as_str()).filter(|p| !p.is_empty())
+    }
+
+    /// The project's identity across Addons: its repository, else (an app published only on
+    /// a web page or an app store) its Android app id.
+    pub fn key(&self) -> String {
+        match self.app_package() {
+            Some(p) if self.source.repo.is_empty() => format!("android/{}", p.to_ascii_lowercase()),
+            _ => self.source.key(),
+        }
     }
 
     /// The repository that publishes `platform`'s builds: the build's own, else the project's.
@@ -689,6 +764,9 @@ impl Manifest {
                 None => true,
             },
         };
+        if build.is_some_and(|b| b.store.is_some()) {
+            notes.push("You install it from its store page; Romora finds it once it is installed.".into());
+        }
         let profile_start = self.profile.as_ref().is_some_and(|p| p.get("start").is_some());
         let launch = match (self.kind, build) {
             (_, None) => Launch::No,
@@ -725,14 +803,15 @@ impl Manifest {
 /// Romora's id for a project: `owner--repo` on GitHub, `host--owner--repo` elsewhere, lower
 /// case, other characters as `-`. GitHub owners can't hold `--`, so ids don't collide.
 pub fn id_for(source: &Source) -> String {
-    let clean = |s: &str| -> String {
-        s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '_' { c.to_ascii_lowercase() } else { '-' }).collect()
-    };
-    let path = source.repo.trim_matches('/').trim_end_matches(".git").split('/').map(clean).collect::<Vec<_>>().join("--");
+    let path = source.repo.trim_matches('/').trim_end_matches(".git").split('/').map(clean_id).collect::<Vec<_>>().join("--");
     match source.host() {
         "github.com" => path,
-        host => format!("{}--{path}", clean(host)),
+        host => format!("{}--{path}", clean_id(host)),
     }
+}
+
+fn clean_id(s: &str) -> String {
+    s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '_' { c.to_ascii_lowercase() } else { '-' }).collect()
 }
 
 fn id_ok(id: &str) -> bool {

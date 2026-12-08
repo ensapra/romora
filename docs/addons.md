@@ -137,8 +137,9 @@ source says. Files with a `sha256` are checked after download.
 
 - **One project per repo.** Entries from several Addons with the same `source.repo` (case
   ignored, following `renamed_from`) are one project, never merged by name. Its id is
-  `owner--repo`, or `host--owner--repo` off GitHub. A game, a project and an installed build
-  are separate identities.
+  `owner--repo`, or `host--owner--repo` off GitHub. An Android app off any forge (a download
+  page, an app store) is known by its Android app id and joins the project another Addon
+  lists with that app id. A game, a project and an installed build are separate identities.
 - **Sources stay visible.** A project's page lists every Addon that has it and what each can
   do. The player can pick which one to install from; otherwise the one with the most support
   wins, then the player's order for that kind: Settings › Store has one list for ports and one

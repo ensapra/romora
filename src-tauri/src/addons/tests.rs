@@ -242,12 +242,13 @@ fn scoop_releases_give_the_checked_windows_file() {
 fn obtainium_lists_android_emulators_from_github() {
     let entries = obtainium();
     let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
-    // Web-page sources, streaming, PC emulation, track-only items and nightly twins are left out.
-    for gone in ["Dolphin Emulator", "Moonlight", "malisx2", "MelonDS Nightly", "Winlator"] {
+    // Streaming, PC emulation, track-only items and nightly twins are left out.
+    for gone in ["Moonlight", "malisx2", "MelonDS Nightly", "Winlator", "RetroArch (AArch64)"] {
         assert!(!names.contains(&gone), "{gone} in {names:?}");
     }
     let aps3e = find(&entries, "aenu.aps3e");
     assert_eq!(aps3e.source.repo, "aenu1/aps3e");
+    assert_eq!(aps3e.systems, ["ps3"], "the consoles come from the pack's description");
     let b = aps3e.build_for("android").unwrap();
     assert_eq!(b.android.as_ref().unwrap().package, "aenu.aps3e");
     assert_eq!(b.glob.as_deref(), Some("*.apk"));
@@ -255,6 +256,63 @@ fn obtainium_lists_android_emulators_from_github() {
     let azahar = find(&entries, "org.azahar_emu.azahar").build_for("android").unwrap();
     assert!(releases::matches(azahar, "azahar-2127.1-android-vanilla.apk"));
     assert!(!releases::matches(azahar, "azahar-2127.1-android-googleplay.apk"));
+}
+
+#[test]
+fn obtainium_reads_download_pages_and_other_forges() {
+    let entries = obtainium();
+    // Eden publishes a JSON listing on its own site: addresses anywhere in it, version from it.
+    let eden = find(&entries, "dev.eden.eden_emulator");
+    assert_eq!(eden.source.repo, "");
+    assert_eq!(eden.id, "android--dev.eden.eden_emulator");
+    assert_eq!(eden.systems, ["switch"]);
+    let page = eden.source.page.as_ref().expect("a page source");
+    assert!(page.anywhere && page.version_from_page);
+    let listing = r#"{"tag_name":"v0.0.4","assets":[{"browser_download_url":"https://github.com/eden-emu/releases/releases/download/v0.0.4/Eden-Android-v0.0.4-standard.apk"},{"browser_download_url":"https://github.com/eden-emu/releases/releases/download/v0.0.4/Eden-Android-v0.0.4-legacy.apk"}]}"#;
+    let r = super::page::release_from(page, listing, &page.url).unwrap();
+    assert_eq!(r.version, "0.0.4");
+    let d = releases::pick(eden, &r, "android").unwrap();
+    assert_eq!(d.file, "Eden-Android-v0.0.4-standard.apk");
+    // Dolphin: a web page, two consoles in its description; Play!: a page reached through another.
+    let dolphin = find(&entries, "org.dolphinemu.dolphinemu");
+    assert_eq!(dolphin.systems, ["ngc", "wii"]);
+    assert_eq!(dolphin.source.page.as_ref().unwrap().user_agent.as_deref(), Some("Obtainium/1.0"));
+    let play = find(&entries, "com.virtualapplications.play");
+    assert_eq!(play.source.page.as_ref().unwrap().follow.len(), 1);
+    assert_eq!(play.systems, ["ps2"]);
+    // Citron Neo lives on a Forgejo server, whose releases Romora reads like GitHub's.
+    let citron = find(&entries, "org.citron.citron_emu");
+    assert_eq!((citron.source.repo.as_str(), citron.source.forge.as_deref()), ("Citron-NEO/emulator", Some("git.mythrax-rs.org")));
+}
+
+#[test]
+fn page_and_store_apps_join_their_project_by_android_app_id() {
+    let ob = obtainium();
+    let own = read_catalog(&addon("romora-emulators"), Map::new()).unwrap().0;
+    // Setup data that names Eden's repository and Pizza Boy's app id, as ES-DE's does.
+    let profile = |v: Value| Manifest::from_addon(v, "es-de").unwrap();
+    let setup = vec![
+        profile(json!({ "id": "eden", "name": "Eden", "kind": "emulator", "source": { "repo": "eden-emu/eden", "forge": "git.eden-emu.dev" }, "systems": ["switch"],
+            "builds": [{ "platform": "android", "android": { "package": "dev.eden.eden_emulator", "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity" } }] })),
+        profile(json!({ "id": "pb", "name": "Pizza Boy Gba", "kind": "emulator", "source": { "repo": "" }, "systems": ["gba"],
+            "builds": [{ "platform": "android", "android": { "package": "it.dbtecno.pizzaboygba", "activity": ".MainActivity", "data": "", "extras": { "rom_uri": "{rom_uri}" } } }] })),
+    ];
+    let none = super::Firmware::new();
+    let listed = [
+        merge::Listed { addon: "obtainium-emulators", name: "Obtainium", entries: &ob, lists: true, firmware: &none },
+        merge::Listed { addon: "romora-emulators", name: "Romora emulators", entries: &own, lists: true, firmware: &none },
+        merge::Listed { addon: "es-de", name: "ES-DE", entries: &setup, lists: false, firmware: &none },
+    ];
+    let all = merge::merge(&listed, &BTreeMap::new(), "android");
+    let eden = all.iter().find(|m| m.name == "Eden").expect("Eden is listed");
+    assert_eq!(eden.id, "git.eden-emu.dev--eden-emu--eden", "known by its repository");
+    assert!(eden.source.page.is_some(), "releases still come from its page");
+    assert_eq!(eden.build_for("android").unwrap().android.as_ref().unwrap().activity.as_deref(), Some("org.yuzu.yuzu_emu.activities.EmulationActivity"));
+    let pb = all.iter().find(|m| m.id == "android--it.dbtecno.pizzaboygba").expect("Pizza Boy A is listed");
+    let b = pb.build_for("android").unwrap();
+    assert!(b.store.as_deref().is_some_and(|s| s.starts_with("https://play.google.com/")));
+    assert_eq!(b.android.as_ref().unwrap().extras.get("rom_uri").map(String::as_str), Some("{rom_uri}"), "ES-DE says how to start it");
+    assert!(pb.support("android").install);
 }
 
 #[test]
@@ -270,7 +328,7 @@ fn romoras_own_list_has_only_emulators_no_source_lists() {
     for id in ["seleuco--mame4droid-current", "sourmesen--mesen2", "shadps4-emu--shadps4", "skylersaleh--skyemu", "stella-emu--stella", "trzy--supermodel", "strikerx3--ymir"] {
         let m = all.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id} is not listed"));
         assert!(!m.systems.is_empty(), "{id}: the setup data gives its consoles");
-        assert!(own.iter().all(|e| e.kind == Kind::Emulator && e.builds.iter().all(|b| b.glob.is_some())), "only emulators, each file by pattern");
+        assert!(own.iter().all(|e| e.kind == Kind::Emulator && e.builds.iter().all(|b| b.glob.is_some() || b.store.is_some())), "only emulators, each file by pattern or from its store");
     }
     let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").unwrap();
     assert_eq!(shad.build_for("windows-x86_64").unwrap().args.as_deref(), Some(&["-g".to_string(), "{rom}".to_string()][..]), "setup data fills in how to start it");
@@ -300,7 +358,8 @@ fn sources_merge_by_repository_and_fill_in_integration() {
     // DuckStation from Quiver gets Romora's setup and ES-DE's launch; neither is a source.
     let duck = all.iter().find(|m| m.id == "stenzek--duckstation").unwrap();
     assert!(duck.setup.is_some());
-    assert_eq!(duck.sources.iter().map(|s| s.addon.as_str()).collect::<Vec<_>>(), ["quiver"]);
+    // The Obtainium pack's DuckStation (read off its download page) joins by its Android app id.
+    assert_eq!(duck.sources.iter().map(|s| s.addon.as_str()).collect::<Vec<_>>(), ["quiver", "obtainium-emulators"]);
     // Emulators no port catalog lists come from the emulator lists, with the setup data filled in.
     let rpcs3 = all.iter().find(|m| m.id == "rpcs3--rpcs3").expect("RPCS3 is listed");
     assert_eq!(rpcs3.addon, "scoop-emulators");

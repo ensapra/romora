@@ -197,10 +197,24 @@ fn android_launch(w, from, app) {
     #{ launch: launch, core: core }
 }
 
+// "PIZZA-BOY-GBA" -> "Pizza Boy Gba": a readable name for an app no table names.
+fn emulator_name(name) {
+    let out = "";
+    for w in name.split("-") {
+        if out != "" { out += " "; }
+        let lower = w.to_lower();
+        out += if lower.len() > 0 { lower.sub_string(0, 1).to_upper() + lower.sub_string(1) } else { "" };
+    }
+    out
+}
+
 fn project_entry(projects, name, out) {
     let p = projects[name];
     let id = p.repo.to_lower();
     id.replace("/", "--");
+    // An app with no known repository (closed, or only in an app store) is matched to what
+    // other Addons list by its Android app id.
+    if id == "" { id = "android--" + p.pkg.to_lower(); }
     if !out.contains(id) {
         let source = #{ repo: p.repo };
         if p.forge != () { source.forge = p.forge; }
@@ -246,16 +260,21 @@ fn catalog(r, ctx) {
     // Android: the app and activity from the find rules, the intent from the commands.
     let android = android_projects();
     let apps = #{};
+    // Every app id a rule names (free and paid editions), for apps known only by their id.
+    let variants = #{};
     for emu in r.android_rules.children {
-        if emu.tag != "emulator" || !android.contains(emu.attrs.name) { continue; }
+        if emu.tag != "emulator" { continue; }
         for rule in emu.children {
             if rule.tag != "rule" || rule.attrs["type"] != "androidpackage" { continue; }
             for e in rule.children {
                 let t = trimmed(e.text);
                 let slash = t.index_of("/");
-                if e.tag == "entry" && slash > 0 && !apps.contains(emu.attrs.name) {
-                    apps[emu.attrs.name] = #{ pkg: t.sub_string(0, slash), activity: t.sub_string(slash + 1) };
-                }
+                if e.tag != "entry" || slash <= 0 { continue; }
+                let app = #{ pkg: t.sub_string(0, slash), activity: t.sub_string(slash + 1) };
+                if !apps.contains(emu.attrs.name) { apps[emu.attrs.name] = app; variants[emu.attrs.name] = []; }
+                let v = variants[emu.attrs.name];
+                v.push(app);
+                variants[emu.attrs.name] = v;
             }
         }
     }
@@ -273,12 +292,28 @@ fn catalog(r, ctx) {
     }
     for name in launches.keys() {
         let l = launches[name];
-        let entry = project_entry(android, name, found);
-        for sys in l.systems { if !entry.systems.contains(sys) { entry.systems.push(sys); } }
         let launch = l.launch;
         if l.cores.len() > 0 { launch.cores = l.cores; }
-        entry.builds.push(#{ platform: "android", android: launch });
-        found[entry.id] = entry;
+        if android.contains(name) {
+            let entry = project_entry(android, name, found);
+            for sys in l.systems { if !entry.systems.contains(sys) { entry.systems.push(sys); } }
+            entry.builds.push(#{ platform: "android", android: launch });
+            found[entry.id] = entry;
+            continue;
+        }
+        // No known repository: one entry per app id, each found by that id.
+        for app in variants[name] {
+            let key = name + "/" + app.pkg;
+            let projects = #{};
+            projects[key] = #{ repo: "", name: emulator_name(name), pkg: app.pkg };
+            let entry = project_entry(projects, key, found);
+            for sys in l.systems { if !entry.systems.contains(sys) { entry.systems.push(sys); } }
+            let mine = launch;
+            mine["package"] = app.pkg;
+            mine.activity = app.activity;
+            if entry.builds.len() == 0 { entry.builds.push(#{ platform: "android", android: mine }); }
+            found[entry.id] = entry;
+        }
     }
 
     let out = [];
