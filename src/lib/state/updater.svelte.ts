@@ -2,12 +2,13 @@
 //
 // Desktop (Windows, Linux): the Tauri updater reads latest.json from the newest GitHub
 // release, checks the signature inside it, installs and restarts.
+// With "Include betas", pre-releases count as the newest release too (desktop and Android).
 // Android: Romora downloads the newest release's APK itself (checksum and signing key checked in
 // Rust, src-tauri/src/apk_update.rs) and opens Android's install screen, where the player taps
 // Update. Android only accepts it when every release is signed with the same key.
 
 import type { Update } from "@tauri-apps/plugin-updater";
-import { downloadApkUpdate, inApp, installApkUpdate, onApkUpdateProgress } from "$lib/api/api";
+import { checkAppUpdate, downloadApkUpdate, inApp, installApkUpdate, onApkUpdateProgress } from "$lib/api/api";
 import { prefs } from "./prefs.svelte";
 import { platform, platformReady } from "$lib/platform/platform.svelte";
 import { latestApk } from "$lib/platform/updaterProvider";
@@ -40,6 +41,13 @@ let desktopUpdate: Update | null = null;
 /** Android: the version whose APK is downloaded and waiting for Android's installer. */
 let apkReady = "";
 
+/** Desktop: like the updater plugin's check(), but with `prerelease` betas are offered too (Rust picks the endpoint). */
+async function checkDesktop(prerelease: boolean): Promise<Update | null> {
+  const { Update } = await import("@tauri-apps/plugin-updater");
+  const metadata = await checkAppUpdate(prerelease);
+  return metadata ? new Update(metadata) : null;
+}
+
 export async function checkNow(): Promise<void> {
   try {
     await platformReady();
@@ -51,14 +59,13 @@ export async function checkNow(): Promise<void> {
     updates.notes = "";
     if (!updates.current) updates.current = await (await import("@tauri-apps/api/app")).getVersion();
     if (platform.info.capabilities.app_updates === "apk") {
-      const release = await latestApk(updates.current);
+      const release = await latestApk(updates.current, prefs.includeBeta);
       if (release) {
         updates.available = release.version;
         updates.notes = release.notes;
       }
     } else {
-      const { check } = await import("@tauri-apps/plugin-updater");
-      desktopUpdate = await check();
+      desktopUpdate = await checkDesktop(prefs.includeBeta);
       if (desktopUpdate) {
         updates.available = desktopUpdate.version;
         updates.notes = desktopUpdate.body ?? "";
@@ -88,7 +95,7 @@ export async function download({ install = true }: { install?: boolean } = {}): 
         updates.progress = 0;
         const stop = onApkUpdateProgress((p) => { updates.progress = p.total ? p.received / p.total : 0; });
         try {
-          apkReady = await downloadApkUpdate();
+          apkReady = await downloadApkUpdate(prefs.includeBeta);
         } finally {
           stop();
         }

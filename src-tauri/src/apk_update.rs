@@ -25,9 +25,10 @@ struct Progress {
 }
 
 /// Downloads the newest release's APK when it is newer than this app, and returns its version.
+/// With `prerelease`, beta pre-releases count too.
 #[tauri::command]
-pub async fn download_apk_update(app: AppHandle) -> Result<String, String> {
-    let release = crate::github::latest_asset(REPO, ASSET_SUFFIX).await?;
+pub async fn download_apk_update(app: AppHandle, prerelease: Option<bool>) -> Result<String, String> {
+    let release = crate::github::latest_asset(REPO, ASSET_SUFFIX, prerelease.unwrap_or(false)).await?;
     let version = release.version.trim_start_matches('v').to_owned();
     let current = app.package_info().version.to_string();
     if parse_version(&version).is_none() || !is_newer(&version, &current) {
@@ -120,17 +121,15 @@ fn version_of(file: &str) -> Option<&str> {
     parse_version(version).map(|_| version)
 }
 
-/// `1.2.3` → (1, 2, 3). Only plain release numbers, which also keeps file names safe.
-fn parse_version(v: &str) -> Option<(u64, u64, u64)> {
-    let mut parts = v
-        .split('.')
-        .map(|p| p.parse::<u64>().ok().filter(|_| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())));
-    let version = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some(version)
+/// `1.2.3` or a pre-release such as `1.2.3-beta.1`. Semver only allows letters, digits, dots and
+/// hyphens, which also keeps file names safe; build metadata (`+...`) is refused.
+fn parse_version(v: &str) -> Option<semver::Version> {
+    semver::Version::parse(v).ok().filter(|v| v.build.is_empty())
 }
 
+/// Semver order: a stable release is newer than its betas (0.1.37 > 0.1.37-beta.2 > 0.1.37-beta.1).
 fn is_newer(candidate: &str, current: &str) -> bool {
-    match (parse_version(candidate), parse_version(current.split(['-', '+']).next().unwrap_or(current))) {
+    match (parse_version(candidate), semver::Version::parse(current).ok()) {
         (Some(a), Some(b)) => a > b,
         (Some(_), None) => true,
         _ => false,
@@ -235,17 +234,25 @@ mod tests {
         assert!(!is_newer("0.1.30", "0.1.31"));
         assert!(!is_newer("0.1", "0.0.1"));
         assert!(!is_newer("../0.1.32", "0.1.31"));
+        assert!(is_newer("0.1.37", "0.1.37-beta.1"));
+        assert!(is_newer("0.1.37-beta.10", "0.1.37-beta.9"));
+        assert!(is_newer("0.1.37-beta.1", "0.1.36"));
+        assert!(!is_newer("0.1.37-beta.1", "0.1.37"));
     }
 
     #[test]
     fn only_plain_versions_become_file_names() {
-        assert_eq!(parse_version("0.1.32"), Some((0, 1, 32)));
+        assert_eq!(parse_version("0.1.32"), Some(semver::Version::new(0, 1, 32)));
+        assert!(parse_version("0.1.37-beta.1").is_some());
+        assert_eq!(parse_version("0.1.37-beta/../x"), None);
+        assert_eq!(parse_version("0.1.37+build"), None);
         assert_eq!(parse_version("0.1.32/../x"), None);
         assert_eq!(parse_version("0..1"), None);
         assert_eq!(parse_version("1.2.3.4"), None);
         assert_eq!(parse_version("+1.2.3"), None);
         assert_eq!(version_of("Romora_0.1.32.apk"), Some("0.1.32"));
         assert_eq!(version_of("Romora_0.1.32.apk.part"), Some("0.1.32"));
+        assert_eq!(version_of("Romora_0.1.37-beta.1.apk"), Some("0.1.37-beta.1"));
         assert_eq!(version_of("other.apk"), None);
     }
 

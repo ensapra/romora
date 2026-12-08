@@ -50,6 +50,9 @@
   <Toggle checked={prefs.autoInstall} onclick={() => setPref("autoInstall", !prefs.autoInstall)}>
     <span>Download updates automatically<span class="muted sub">{platform.info.capabilities.app_updates === "apk" ? "Then tap Install; Android asks you to confirm" : "Installed the next time you restart Romora"}</span></span>
   </Toggle>
+  <Toggle checked={prefs.includeBeta} onclick={() => { setPref("includeBeta", !prefs.includeBeta); void checkNow(); }}>
+    <span>Include betas<span class="muted sub">Get beta pre-releases early; they may have bugs</span></span>
+  </Toggle>
   {:else}
     <p class="muted small">App updates are unavailable on this device.</p>
 {/if}
