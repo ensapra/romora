@@ -174,10 +174,12 @@ dialog asks the player to sign in again.
 | `id` | no | Lets `[setup]` values use the file's path as `{bios.<id>}` |
 | `optional` | no | `true` when games start without it. Default `false` |
 | `hint` | no | Shown instead of the patterns, e.g. `scph5501.bin for US games` |
-| `place` | no | Table of platform id (or `*`) → where the emulator wants the file, for emulators that cannot be pointed at the BIOS folder (keys files). Romora copies it there before each game. A path ending in `/` keeps the file's name. Must start with a folder placeholder |
+| `place` | no | Table of platform id (or `*`) → where the emulator wants the file, for emulators that cannot be pointed at the BIOS folder (keys files). Romora copies it there before each game. A path ending in `/` keeps the file's name. Must start with a folder placeholder. In the player's own folders (`{home}`, `{app_data}`, `{local_app_data}`) a file already there is never replaced, and a failed copy never stops the game |
+| `known` | no | Good dumps of this file: `[{ name, size, md5 }]`. Left out, the console's known dumps are used |
+| `verified` | no | `true`: only a file matching one of `known` by checksum counts (several region files sharing one name). Default `false` |
 
-Romora also knows the good dumps for each console (name, size and MD5, from libretro's
-`System.dat` through the libretro firmware Addon). When several files match, a known dump wins,
+Romora also knows the good dumps for each console (name, size and MD5, from retrobios'
+metadata through the retrobios Addon). When several files match, a known dump wins,
 and the missing-file dialog names the known files when the entry has no `hint`.
 
 ## `[setup]`: emulator auto-setup (optional)

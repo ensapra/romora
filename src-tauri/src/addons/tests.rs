@@ -174,16 +174,24 @@ fn es_de_gives_launch_details_by_repository() {
 }
 
 #[test]
-fn libretro_firmware_lists_known_dumps_by_console() {
-    let dat = include_str!("testdata/System.dat");
-    let (entries, firmware, _) = super::read_catalog_full(&addon("libretro-firmware"), responses(json!({ "dat": dat }))).unwrap();
-    assert!(entries.is_empty());
+fn retrobios_lists_known_dumps_and_verified_bios_places() {
+    let (entries, firmware, report) = super::read_catalog_full(&addon("retrobios"), serde_json::Map::new()).unwrap();
+    assert!(report.problems.is_empty(), "{:?}", report.problems);
+    assert!(!entries.is_empty());
     let psx = &firmware["psx"];
-    let scph = psx.iter().find(|f| f.name == "scph5501.bin").expect("scph5501.bin");
+    let scph = psx.iter().find(|f| f.name.eq_ignore_ascii_case("scph5501.bin")).expect("scph5501.bin");
     assert_eq!(scph.size, 524_288);
-    assert_eq!(scph.md5.as_deref().map(str::len), Some(32));
-    let dc = &firmware["dc"];
-    assert!(dc.iter().any(|f| f.name == "dc_boot.bin"), "a core's sub-folder is dropped from the name");
+    assert_eq!(scph.md5.as_deref(), Some("490f666e1afb15b7362b406ed1cea246"));
+    for console in ["ps2", "saturn", "dc", "gba", "segacd", "neo-geo-cd", "amiga"] {
+        assert!(firmware.get(console).is_some_and(|f| !f.is_empty()), "no known {console} dumps");
+    }
+    // Places are only for real dumps, never block a game, and never land outside a folder placeholder.
+    for e in &entries {
+        for b in &e.bios {
+            assert!(b.optional && b.verified && !b.known.is_empty() && !b.place.is_empty(), "{}: {}", e.id, b.name);
+            assert!(b.place.keys().all(|p| p != "android"), "{}: Android apps' folders are private", e.id);
+        }
+    }
 }
 
 fn scoop() -> Vec<Manifest> {

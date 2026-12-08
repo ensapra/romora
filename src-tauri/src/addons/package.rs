@@ -19,6 +19,10 @@ pub struct Package {
     pub origin: String,
 }
 
+/// Default Addons the app no longer ships, removed from players' installs on launch so their
+/// lists stop counting: libretro-firmware (replaced by retrobios, 2026-12-08).
+pub const RETIRED: &[&str] = &["libretro-firmware"];
+
 /// The default Addons built into the app, from the repository's `addons/` folder.
 pub fn bundled() -> Vec<Package> {
     bundled_checked()
@@ -350,8 +354,11 @@ pub mod tests {
         }
         let all = bundled();
         let ids: Vec<&str> = all.iter().map(|p| p.manifest.id.as_str()).collect();
-        for want in ["emulator-setup", "es-de", "libretro-firmware", "obtainium-emulators", "quiver", "recomplauncher", "romora-emulators", "scoop-emulators"] {
+        for want in ["emulator-setup", "es-de", "obtainium-emulators", "quiver", "recomplauncher", "retrobios", "romora-emulators", "scoop-emulators"] {
             assert!(ids.contains(&want), "{want} missing from {ids:?}");
+        }
+        for gone in RETIRED {
+            assert!(!ids.contains(gone), "{gone} is retired but still bundled");
         }
     }
 }

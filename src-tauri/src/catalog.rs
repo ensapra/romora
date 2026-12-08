@@ -222,14 +222,19 @@ pub struct Bios {
     pub hint: Option<String>,
     /// Where the emulator wants the file, per platform id (`*` for all), when it cannot be
     /// pointed at the BIOS folder. Romora copies the file there before each game. A path
-    /// ending in `/` keeps the file's own name.
+    /// ending in `/` keeps the file's own name. A path in the player's own folders (`{home}`,
+    /// `{app_data}`, `{local_app_data}`) never replaces a file already there.
     #[serde(default)]
     pub place: BTreeMap<String, String>,
-    /// Known good dumps for the console, from a firmware list such as libretro's System.dat
-    /// (filled in when the Addons are merged). A file with one of these names counts, and among
-    /// several candidates one whose checksum matches is picked.
+    /// Known good dumps for the console, from a firmware list such as retrobios' (filled in
+    /// when the Addons are merged). A file with one of these names counts, and among several
+    /// candidates one whose checksum matches is picked.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub known: Vec<KnownFile>,
+    /// Only a file matching one of `known` by checksum counts, e.g. one of several region
+    /// BIOS files that share a name in the emulator's folder.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub verified: bool,
 }
 
 /// One known BIOS or firmware dump.

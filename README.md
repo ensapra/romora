@@ -165,7 +165,7 @@ static/             Files served as-is (favicon)
 
 Romora lists what its Addons list, so a port added to Quiver or RecompLauncher, or an emulator
 added to Scoop Emulators or the Obtainium Emulation Pack, shows up in Romora by itself. To add a whole new source, [build an Addon](docs/addons.md). Emulator launch
-details come from ES-DE and BIOS checksums from libretro's database, both read live; what no
+details come from ES-DE, read live, and BIOS checksums from retrobios' metadata (130 consoles); what no
 source has (emulator settings, where a port keeps its saves) is in the hidden
 [Emulator setup](addons/emulator-setup/entries.json) Addon ([fields](docs/addon-entries.md)).
 
