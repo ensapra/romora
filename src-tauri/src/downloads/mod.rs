@@ -74,9 +74,14 @@ pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
 /// `accepted` is the SHA-256 of a VirusTotal-flagged file the player chose to install anyway.
 /// An app the player installs from its store page instead answers with that page, for the
 /// player to open; Romora finds the app once Android has it.
+/// The store page catalog entry `id` installs from on this device, if Romora downloads nothing for it.
+pub fn store_page(id: &str) -> Option<String> {
+    crate::catalog::find(id)?.store_page(crate::catalog::current_platform()).map(String::from)
+}
+
 #[tauri::command]
 pub fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<Option<String>, String> {
-    if let Some(store) = crate::catalog::find(&id).and_then(|m| m.build_for(crate::catalog::current_platform()).and_then(|b| b.store.clone())) {
+    if let Some(store) = store_page(&id) {
         return Ok(Some(store));
     }
     queue_app_accepting(&app, &id, accepted).map(|_| None)

@@ -583,7 +583,7 @@ export const api = {
   playGame: (id: string, option: string | null = null, pad: string | null = null, saveChoice: SaveChoice | null = null) =>
     call<void>("play_game", { id, option, pad, saveChoice }),
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
-  prepareGame: (id: string, option: string | null) => call<void>("prepare_game", { id, option }),
+  prepareGame: (id: string, option: string | null) => call<string | null>("prepare_game", { id, option }),
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
   gameSetups: () => call<Record<string, GameSetup>>("game_setups"),
   portArt: (platform: string, title: string) => call<PortArt | null>("port_art", { platform, title }),
@@ -636,6 +636,20 @@ export async function openUrl(url: string): Promise<void> {
     return;
   }
   const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl(url);
+}
+
+/** Opens an app's store page: a Google Play link goes straight to the Play Store app
+ * (market://), falling back to the web page where no store app takes it. */
+export async function openStorePage(url: string): Promise<void> {
+  const id = /^https:\/\/play\.google\.com\/store\/apps\/details\?id=([\w.]+)/.exec(url)?.[1];
+  if (id && inApp) {
+    try {
+      return await openUrl(`market://details?id=${id}`);
+    } catch {
+      // No Play Store app here: the web page below.
+    }
+  }
   await openUrl(url);
 }
 
