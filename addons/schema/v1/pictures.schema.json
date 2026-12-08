@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/pictures.schema.json",
+  "title": "Romora picture Addons, v1",
+  "description": "What the scripts of `covers` and `icons` Addons are given and return. `covers(game, data)` gets a game; `icons(app, data)` gets an app; `data` is the Addon's optional data file. Both return addresses to try, best first, on the Addon's hosts.",
+  "$ref": "#/$defs/addresses",
+  "$defs": {
+    "addresses": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/https" }
+    },
+    "game": {
+      "type": "object",
+      "required": ["console", "names", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "console": { "$ref": "common.schema.json#/$defs/console" },
+        "names": { "type": "array", "items": { "type": "string" }, "description": "File names of the game's dump to try, best first (No-Intro / Redump names). Empty when only the title is known." },
+        "title": { "type": ["string", "null"], "description": "The game's title, when no file name is known (a ported game)." },
+        "kind": { "enum": ["boxart", "title"], "description": "The box, or a wide title screen." }
+      }
+    },
+    "app": {
+      "type": "object",
+      "required": ["id", "name", "kind", "repo", "forge"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "kind": { "enum": ["port", "emulator"] },
+        "repo": { "type": "string", "description": "owner/repo, or empty." },
+        "forge": { "$ref": "common.schema.json#/$defs/hostName", "description": "github.com, gitlab.com or the project's own forge." },
+        "android_package": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

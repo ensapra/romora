@@ -490,6 +490,10 @@ pub struct Manifest {
     /// The Addon this entry (its builds and releases) comes from.
     #[serde(default)]
     pub addon: String,
+    /// Only adds setup (settings, saves, BIOS, launch details) to a project another Addon
+    /// lists: it never shows up on its own. Entries of Addons without `catalog` always are.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub setup_only: bool,
     /// The entry's id in that Addon.
     #[serde(default)]
     pub source_id: String,
@@ -897,15 +901,21 @@ pub mod tests {
         entry(j)
     }
 
-    /// Every entry of the built-in Emulator setup Addon.
+    /// The setup entries of the built-in Romora Addon (`setup_only`).
     pub fn profiles() -> Vec<Manifest> {
-        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "emulator-setup").unwrap();
+        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "romora").unwrap();
         let (entries, report) = crate::addons::read_catalog(&pkg, Default::default()).unwrap();
         assert_eq!(report.skipped, 0, "{:?}", report.problems);
-        entries
+        entries.into_iter().filter(|e| e.setup_only).collect()
     }
 
-    /// An entry of the built-in Emulator setup Addon, by its id there (`duckstation`).
+    /// The entries the built-in Romora Addon lists itself (emulators no other source has).
+    pub fn own_list() -> Vec<Manifest> {
+        let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "romora").unwrap();
+        crate::addons::read_catalog(&pkg, Default::default()).unwrap().0.into_iter().filter(|e| !e.setup_only).collect()
+    }
+
+    /// An entry of the built-in Romora Addon, by its id there (`duckstation`).
     pub fn profile(id: &str) -> Manifest {
         profiles().into_iter().find(|m| m.source_id == id).unwrap_or_else(|| panic!("no profile {id}"))
     }

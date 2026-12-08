@@ -93,7 +93,8 @@ capability contract and the distinction between automated evidence and real-devi
   versions side by side, opt in to pre-releases, and hide ports and emulators their source says were
   made with AI. Emulators published on their own download page or Forgejo server (Eden, Dolphin,
   PPSSPP) install too, and store-only apps (Pizza Boy) open their store page, then play like any
-  other once installed. Anyone can [build an Addon](docs/addons.md).
+  other once installed. Every Addon, the defaults included, is its own folder you can switch off,
+  remove, or add back by address or from a file; anyone can [build an Addon](docs/addons.md).
   Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download
   in Romora too and install through Android's own install screen, and RetroArch's saves sync with
   RomM like on a computer.
@@ -166,8 +167,8 @@ static/             Files served as-is (favicon)
 Romora lists what its Addons list, so a port added to Quiver or RecompLauncher, or an emulator
 added to Scoop Emulators or the Obtainium Emulation Pack, shows up in Romora by itself. To add a whole new source, [build an Addon](docs/addons.md). Emulator launch
 details come from ES-DE, read live, and BIOS checksums from retrobios' metadata (130 consoles); what no
-source has (emulator settings, where a port keeps its saves) is in the hidden
-[Emulator setup](addons/emulator-setup/entries.json) Addon ([fields](docs/addon-entries.md)).
+source has (emulator settings, where a port keeps its saves) is in Romora's own
+[Romora](addons/romora/entries.json) Addon ([fields](docs/addon-entries.md)).
 
 ## Building from source
 
@@ -202,7 +203,7 @@ Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
 ## Permissions and privacy
 
 No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
-sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails and, if you sign
+sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (when its Addon is on) and, if you sign
 in, RetroAchievements and the Romora GitHub App (favourites and settings sync in a secret
 gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
 credential store where there is one.

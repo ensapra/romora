@@ -1,5 +1,5 @@
 // Sample backend for the web preview. Nothing here talks to a real server.
-import type { AddonView, AppVersion, DownloadJob, ArtworkOption, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
+import type { AddonView, AppVersion, CoverQuery, DownloadJob, ArtworkOption, Game, Installed, SetupState, SourceInfo, SourceTypeInfo, StoreItem, WindowMode } from "./api";
 import { createQueue } from "./mockQueue";
 import { consoleName } from "$lib/utils/consoles";
 
@@ -148,6 +148,31 @@ let conflictPolicy = "keep_newest";
 let windowMode: WindowMode = "fullscreen";
 let prereleases = false;
 
+// What the libretro thumbnails covers Addon answers in the app (addons/libretro-thumbnails/covers.rhai),
+// so previews show the same pictures. The preview has no Addon host.
+const PREVIEW_SYSTEMS: Record<string, string> = {
+  nes: "Nintendo - Nintendo Entertainment System", snes: "Nintendo - Super Nintendo Entertainment System", n64: "Nintendo - Nintendo 64",
+  gb: "Nintendo - Game Boy", gbc: "Nintendo - Game Boy Color", gba: "Nintendo - Game Boy Advance", nds: "Nintendo - Nintendo DS",
+  "3ds": "Nintendo - Nintendo 3DS", ngc: "Nintendo - GameCube", wii: "Nintendo - Wii", psx: "Sony - PlayStation", ps2: "Sony - PlayStation 2",
+  psp: "Sony - PlayStation Portable", genesis: "Sega - Mega Drive - Genesis", sms: "Sega - Master System - Mark III", dc: "Sega - Dreamcast",
+  saturn: "Sega - Saturn", tg16: "NEC - PC Engine - TurboGrafx 16",
+};
+function previewCovers(q: CoverQuery): string[] {
+  if (!addons.some((a) => a.enabled && a.capabilities.includes("covers"))) return [];
+  const system = PREVIEW_SYSTEMS[q.console];
+  if (!system) return [];
+  const folder = q.kind === "title" ? "Named_Titles" : "Named_Boxarts";
+  const regions = ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan, USA)", "(Japan)"].slice(0, q.kind === "title" ? 6 : 3);
+  const noIntro = (t: string) => {
+    const [main, ...rest] = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().split(/:\s+/);
+    const moved = /^The\s/i.test(main) ? `${main.slice(4)}, The` : main;
+    return [...new Set([[moved, ...rest].join(" - "), [main, ...rest].join(" - ")])];
+  };
+  const names = q.names?.length ? q.names : q.title ? noIntro(q.title).flatMap((n) => regions.map((r) => `${n} ${r}`)) : [];
+  const file = (n: string) => n.replace(/[&*/:`<>?\\|"]/g, "_");
+  return names.map((n) => `https://thumbnails.libretro.com/${encodeURIComponent(system)}/${folder}/${encodeURIComponent(file(n))}.png`);
+}
+
 // Addons, as Settings > Addons shows them: covers and the Store's lists in one place.
 type Kind = AddonView["provides"][number];
 function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0, provides: Kind[] = ["ports", "emulators"]): AddonView {
@@ -156,32 +181,34 @@ function sampleAddon(id: string, name: string, description: string, capabilities
     enabled: true, default: isDefault, origin: isDefault ? `built-in:${id}` : "preview",
     report: { entries, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 3_600, offline: false, error: null },
     problem: null, update_error: null, refresh_hours: 12,
-    provides, fields: [], removable: true,
+    provides, fields: [],
   };
 }
 const addons: AddonView[] = [
-  { ...sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art for games that have none, found by name on libretro's thumbnail server.", [], true, 0, ["artwork"]), removable: false, refresh_hours: null },
-  { ...sampleAddon("app-icons", "App icons", "Icons for emulators whose Addons give none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", [], true, 0, ["artwork"]), removable: false, refresh_hours: null },
+  sampleAddon("romora", "Romora", "Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators no other source lists yet.", ["catalog", "profiles"], true, 64, ["emulators"]),
+  { ...sampleAddon("es-de", "ES-DE", "How to start games in emulators, from ES-DE's systems and find rules: launch arguments, Android apps and intents.", ["profiles"], true, 25, []), },
+  sampleAddon("obtainium-emulators", "Obtainium Emulation Pack", "Android emulators from GitHub.", ["catalog"], true, 25, ["emulators"]),
   { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), },
   {
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
     report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
   },
+  sampleAddon("retrobios", "retrobios BIOS list", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
   sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
-  sampleAddon("obtainium-emulators", "Obtainium Emulation Pack", "Android emulators from GitHub.", ["catalog"], true, 25, ["emulators"]),
-  sampleAddon("romora-emulators", "Romora emulators", "Emulators no other source lists yet.", ["catalog"], true, 7, ["emulators"]),
+  { ...sampleAddon("app-icons", "App icons", "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", ["icons"], true, 0, ["icons"]), refresh_hours: null },
+  { ...sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
 ];
 /** Per kind, who is asked first (Settings › Store for ports and emulators, Library for games and BIOS, Appearance for covers). */
 const kindOrder: Record<string, string[]> = {};
 const builtinOrder: Record<string, { id: string; name: string }[]> = {
   roms: [{ id: "legacy", name: "romm.home.lan" }],
   bios: [{ id: "romm", name: "RomM" }, { id: "folder", name: "BIOS folder" }],
-  artwork: [{ id: "local", name: "Beside the game file" }, { id: "romm", name: "RomM" }, { id: "libretro", name: "libretro thumbnails" }],
+  artwork: [{ id: "local", name: "Beside the game file" }, { id: "romm", name: "RomM" }, { id: "online", name: "libretro thumbnails" }],
 };
 function orderFor(kind: Kind): { id: string; name: string }[] {
   if (builtinOrder[kind]) {
-    const libretroOn = addons.find((a) => a.id === "libretro-thumbnails")?.enabled;
-    return builtinOrder[kind].filter((x) => kind !== "artwork" || x.id !== "libretro" || libretroOn);
+    const coversOn = addons.some((a) => a.enabled && a.capabilities.includes("covers"));
+    return builtinOrder[kind].filter((x) => kind !== "artwork" || x.id !== "online" || coversOn);
   }
   const ids = addons.filter((a) => a.enabled && a.provides.includes(kind)).map((a) => a.id);
   const known = (kindOrder[kind] ?? []).filter((id) => ids.includes(id));
@@ -409,6 +436,9 @@ export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
 }
+export function pickAddonFile(): Promise<string | null> {
+  return Promise.resolve("C:\\Users\\you\\Downloads\\my-addon.zip");
+}
 export function pickImageFile(): Promise<string | null> {
   return Promise.resolve("C:\\Users\\you\\Pictures\\cover.webp");
 }
@@ -571,7 +601,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const opts: ArtworkOption[] = [
         { source: "local", label: "Beside the game file", path: null, selected: false },
         { source: "romm", label: "RomM artwork", path: null, selected: false },
-        { source: "libretro", label: "Libretro thumbnails", path: null, selected: false },
+        { source: "online", label: "Found online", path: null, selected: false },
       ];
       if (customArtwork.has(String(args.id))) opts.unshift({ source: "custom", label: "Custom image", path: customArtwork.get(String(args.id))!, selected: false });
       return opts.map((o) => ({ ...o, selected: o.source === chosen })) as T;
@@ -756,9 +786,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "addon_preview":
     case "addon_install": {
       const from = String(args.from ?? "").trim();
-      if (!/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
-      const parts = from.split("/").filter(Boolean);
-      const id = (from.endsWith("/addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.json$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
+      const file = /\.(zip|json)$/i.test(from) && !from.startsWith("https://");
+      if (!file && !/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
+      const parts = from.split(/[\\/]/).filter(Boolean);
+      const id = (from.endsWith("addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.(json|zip)$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
       const known: Record<string, string> = { steamgriddb: "SteamGridDB" };
       if (cmd === "addon_preview")
         return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
@@ -768,6 +799,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       addons.push(a);
       return addonViews().find((a) => a.id === id) as T;
     }
+    case "addon_covers":
+      return (args.queries as CoverQuery[]).map(previewCovers) as T;
     case "addon_removal_impact":
       return (args.id === "quiver" ? ["DuckStation"] : []) as T;
     case "addon_remove": {

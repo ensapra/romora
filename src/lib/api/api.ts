@@ -4,7 +4,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import type { PlatformInfo } from "$lib/platform/platform.svelte";
-import { pickImage, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
+import { pickAddon, pickImage, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -165,7 +165,7 @@ export type StoreItem = {
 };
 
 /** An Addon: a source of ports and emulators, in its own folder (docs/addons.md). */
-export type AddonCapability = "catalog" | "releases" | "profiles";
+export type AddonCapability = "catalog" | "releases" | "profiles" | "covers" | "icons";
 export type AddonReport = {
   entries: number;
   /** Entries it listed that Romora couldn't use, and why for the first few. */
@@ -179,8 +179,8 @@ export type AddonReport = {
 };
 /** Kinds of thing asked for in an order (first wins): ports and emulators from Addons, games
  * from the library's sources, BIOS from RomM or the BIOS folder, covers from beside the game,
- * RomM or libretro thumbnails. */
-export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork";
+ * RomM or the covers Addons. */
+export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork" | "covers" | "icons";
 /** One Addon or source in such an order. */
 export type OrderItem = { id: string; name: string };
 /** A setting an Addon asks for. Secrets are kept in the system keychain and never sent back:
@@ -210,9 +210,10 @@ export type AddonView = {
   provides: AddonKind[];
   /** Its own settings, on its page in Settings. */
   fields: AddonField[];
-  /** Part of Romora (libretro thumbnails): switched off, never removed. */
-  removable: boolean;
 };
+/** A game to find pictures for, through the covers Addons: its console, dump names to try
+ * (best first) or only its title, and whether the box or a wide title screen is wanted. */
+export type CoverQuery = { console: string; names?: string[]; title?: string | null; kind?: "boxart" | "title" };
 export type AddonPreview = {
   id: string;
   name: string;
@@ -398,7 +399,7 @@ export type SourceFieldInfo = { id: string; label: string; kind: "text" | "passw
 export type SourceTypeInfo = { id: string; label: string; fields: SourceFieldInfo[] };
 export type AndroidTreeSelection = { kind: "saf-tree"; uri: string; label: string };
 export type AndroidFileSelection = { kind: "saf-file"; uri: string; name: string; mimeType?: string | null; size?: number | null };
-export type ArtworkSource = "local" | "romm" | "libretro";
+export type ArtworkSource = "local" | "romm" | "online";
 export type ArtSize = "small" | "large";
 export type ArtworkOption = { source: ArtworkSource | "custom"; label: string; path: string | null; selected: boolean };
 export type FolderScan = { platforms: number; games: number };
@@ -526,6 +527,8 @@ export const api = {
   /** Installed ports and emulators only this Addon lists: they stay, but can't be updated. */
   addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
+  /** For each query, picture addresses to try, best first (empty with no covers Addon on). */
+  addonCovers: (queries: CoverQuery[]) => call<string[][]>("addon_covers", { queries }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
   setAddonField: (id: string, field: string, value: string) => call<AddonView>("addon_set_field", { id, field, value }),
   /** Which Addon a project installs from, when several list it. */
@@ -649,6 +652,11 @@ export async function pickLibraryFolder(title = "Choose your games folder"): Pro
 
 export async function pickImageFile(): Promise<string | null> {
   return pickImage(call, () => mock.pickImageFile());
+}
+
+/** Picks an Addon on this computer (its addon.json or a .zip of its folder). */
+export async function pickAddonFile(): Promise<string | null> {
+  return pickAddon(() => mock.pickAddonFile());
 }
 
 export function onProgress(cb: (p: Progress) => void): () => void {

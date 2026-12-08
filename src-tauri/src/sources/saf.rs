@@ -128,7 +128,7 @@ impl RomSource for SafFolderSource {
                 let id = self.game_id(&entry);
                 let cached = lib.cached_artwork(&id);
                 let has_cover = cached.is_some() || has_local_cover(&metadata, &entry)
-                    || (online && crate::platforms::libretro_system(&entry.platform).is_some())
+                    || (online && crate::addons::pictures::covers_known(&entry.platform))
                     || has_romm_source;
                 Game {
                     id,
@@ -233,9 +233,9 @@ impl RomSource for SafFolderSource {
             let found = match provider {
                 ArtworkSource::Local => local_cover(lib, id, &self.uri, &game).await.ok().flatten(),
                 ArtworkSource::Romm => romm_cover(lib, id, &game, size).await.ok().flatten(),
-                ArtworkSource::Libretro => {
+                ArtworkSource::Online => {
                     let names = artwork_names(&game);
-                    crate::sources::artwork::libretro_cover_named(lib, id, &game.platform, &names).await.ok().flatten()
+                    crate::sources::artwork::online_cover_named(lib, id, &game.platform, &names).await.ok().flatten()
                 }
             };
             if found.is_some() { return Ok(found); }

@@ -74,11 +74,13 @@ impl<T> PerWindowMode<T> {
 pub enum ArtworkSource {
     Local,
     Romm,
-    Libretro,
+    /// Looked up online by the covers Addons in use (Settings › Addons), in their order.
+    #[serde(alias = "libretro")]
+    Online,
 }
 
 pub fn default_artwork_order() -> Vec<ArtworkSource> {
-    vec![ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro]
+    vec![ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online]
 }
 
 pub fn valid_artwork_order(order: &[ArtworkSource]) -> bool {
@@ -126,11 +128,10 @@ pub struct Settings {
     /// Catalog ids the player always wants first when they apply, in order.
     #[serde(default)]
     pub preferred_ids: Vec<String>,
-    /// Look up box art for folder games on libretro-thumbnails. Off unless the player turns
-    /// it on; pictures kept next to the games are always used.
+    /// Before covers and icons came from Addons, these switched them; read once by the Addons
+    /// that took them over (their `legacy_switch`), then left alone.
     #[serde(default)]
     pub folder_artwork: bool,
-    /// Look up icons for ports and emulators whose Addons give none (the App icons Addon).
     #[serde(default = "yes")]
     pub app_icons: bool,
     /// Desktop: fullscreen, borderless or windowed games.
@@ -207,7 +208,7 @@ impl Settings {
     pub fn artwork(&self) -> ArtworkSettings {
         ArtworkSettings {
             order: if valid_artwork_order(&self.artwork_order) { self.artwork_order.clone() } else { default_artwork_order() },
-            online: self.folder_artwork,
+            online: crate::addons::pictures::covers_on(),
         }
     }
 }
@@ -246,13 +247,12 @@ mod tests {
 
     #[test]
     fn artwork_migrates_old_settings_and_rejects_duplicates() {
-        let old: Settings = serde_json::from_str(r#"{"folder_artwork":true}"#).unwrap();
-        assert_eq!(old.artwork().order, default_artwork_order());
-        assert!(old.artwork().online);
+        let old: Settings = serde_json::from_str(r#"{"folder_artwork":true,"artwork_order":["libretro","local","romm"]}"#).unwrap();
+        assert_eq!(old.artwork().order, [ArtworkSource::Online, ArtworkSource::Local, ArtworkSource::Romm]);
         assert!(!valid_artwork_order(&[ArtworkSource::Local; 3]));
         assert!(!valid_artwork_order(&[]));
         let mut settings = Settings::default();
-        settings.artwork_order = vec![ArtworkSource::Libretro, ArtworkSource::Local, ArtworkSource::Romm];
+        settings.artwork_order = vec![ArtworkSource::Online, ArtworkSource::Local, ArtworkSource::Romm];
         let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
         assert_eq!(restored.artwork().order, settings.artwork_order);
     }

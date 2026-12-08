@@ -37,7 +37,7 @@ const EXTRA_ALIASES: &[(&str, &str)] = &[
     ("saturn", "saturn"),
     ("32x", "sega32"),
     ("mame", "arcade"),
-    // Console ids the Addons' sources use (Quiver, RecompLauncher).
+    // Console ids Addon sources use.
     ("gc", "ngc"),
     ("gcn", "ngc"),
     ("x360", "xbox360"),
@@ -117,12 +117,6 @@ pub fn all_names() -> &'static [(&'static str, &'static str)] {
     romm_data::PLATFORMS
 }
 
-/// The libretro-thumbnails folder for a console, when libretro has one.
-pub fn libretro_system(name: &str) -> Option<&'static str> {
-    let slug = canonical(name)?;
-    romm_data::LIBRETRO.iter().find(|(s, _)| *s == slug).map(|(_, n)| *n)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,10 +150,8 @@ mod tests {
     }
 
     #[test]
-    fn names_and_thumbnail_systems() {
+    fn display_names() {
         assert_eq!(display_name("snes"), "Super Nintendo Entertainment System");
         assert_eq!(display_name("whatever"), "whatever");
-        assert_eq!(libretro_system("megadrive"), Some("Sega - Mega Drive - Genesis"));
-        assert_eq!(libretro_system("whatever"), None);
     }
 }

@@ -40,7 +40,7 @@ console.log("Android FileProvider paths written.");
 // Android's uninstall screen. Android 11+ only lets Romora see whether an app is installed when
 // it may see that app. Romora reads each emulator's app id from the APK it downloads, which can
 // differ from the Addon's, so it asks to see all apps (QUERY_ALL_PACKAGES; Romora is not on
-// Google Play, whose policy limits it). Every Emulator setup package is also listed under <queries>.
+// Google Play, whose policy limits it). Every package in the default Addons' data files is also listed under <queries>.
 const manifest = join("src-tauri", "gen", "android", "app", "src", "main", "AndroidManifest.xml");
 let manifestText = readFileSync(manifest, "utf8");
 const beforeApplication = (line) => {
@@ -59,18 +59,20 @@ for (const [permission, maxSdk] of [["MANAGE_EXTERNAL_STORAGE"], ["WRITE_EXTERNA
     beforeApplication(`<uses-permission android:name="android.permission.${permission}"${limit} />`);
   }
 }
-const packages = profilePackages(join("addons", "emulator-setup", "entries.json"));
+const packages = profilePackages();
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);
 }
 writeFileSync(manifest, manifestText);
 console.log(`Android install permissions and ${packages.length} app queries added.`);
 
-/** Every Android build's package in the Emulator setup Addon, sorted and without repeats.
- * Apps other Addons list are covered by QUERY_ALL_PACKAGES. */
-function profilePackages(file) {
+/** Every Android build's package in the data files (`entries.json`) of the default Addons,
+ * sorted and without repeats. Apps other Addons list are covered by QUERY_ALL_PACKAGES. */
+function profilePackages() {
   const found = new Set();
-  for (const entry of JSON.parse(readFileSync(file, "utf8"))) {
+  const { preinstalled } = JSON.parse(readFileSync(join("addons", "defaults.json"), "utf8"));
+  const files = preinstalled.map((id) => join("addons", id, "entries.json")).filter((f) => existsSync(f));
+  for (const entry of files.flatMap((f) => JSON.parse(readFileSync(f, "utf8")))) {
     for (const build of entry.builds ?? []) {
       const p = build.android?.package;
       if (typeof p === "string" && /^[A-Za-z0-9_.]+$/.test(p)) found.add(p);

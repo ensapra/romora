@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/entries.schema.json",
+  "title": "Romora Addon catalog, v1",
+  "description": "What an Addon's catalog gives: its `data` file, or what its `catalog(responses, context)` script returns. Either a list of entries, or the entries with a firmware list.",
+  "oneOf": [
+    { "type": "array", "items": { "$ref": "entry.schema.json" } },
+    {
+      "type": "object",
+      "required": ["entries"],
+      "properties": {
+        "entries": { "type": "array", "items": { "$ref": "entry.schema.json" } },
+        "firmware": { "$ref": "firmware.schema.json" }
+      }
+    }
+  ]
+}

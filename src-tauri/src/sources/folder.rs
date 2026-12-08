@@ -257,7 +257,7 @@ impl RomSource for FolderSource {
     async fn games(&self, lib: &Library, _refresh: bool) -> Result<Vec<Game>, String> {
         let root = self.root.clone();
         let entries = tauri::async_runtime::spawn_blocking(move || scan(&root)).await.map_err(|e| e.to_string())?;
-        let artwork_on = lib.settings().folder_artwork;
+        let artwork_on = crate::addons::pictures::covers_on();
         Ok(entries.iter().map(|e| { let mut e = e.clone(); e.id = self.routed_id(&e.id); self.to_game(lib, &e, artwork_on) }).collect())
     }
 
@@ -291,7 +291,7 @@ impl RomSource for FolderSource {
         for provider in order {
             let file = match provider {
                 crate::settings::ArtworkSource::Local => artwork::local_cover(lib, &entry).await.ok().flatten(),
-                crate::settings::ArtworkSource::Libretro => artwork::libretro_cover(lib, &entry).await.ok().flatten(),
+                crate::settings::ArtworkSource::Online => artwork::online_cover(lib, &entry).await.ok().flatten(),
                 crate::settings::ArtworkSource::Romm => {
                     let cached = artwork::cached_from(lib, id, provider, size);
                     if cached.is_some() && size == artwork::ArtSize::Small { cached } else {

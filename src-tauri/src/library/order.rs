@@ -16,11 +16,23 @@ fn romm_connected(cfg: &AppConfig) -> bool {
     matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some()
 }
 
-fn artwork_id(s: ArtworkSource) -> (&'static str, &'static str) {
+fn artwork_id(s: ArtworkSource) -> &'static str {
     match s {
-        ArtworkSource::Local => ("local", "Beside the game file"),
-        ArtworkSource::Romm => ("romm", "RomM"),
-        ArtworkSource::Libretro => ("libretro", "libretro thumbnails"),
+        ArtworkSource::Local => "local",
+        ArtworkSource::Romm => "romm",
+        ArtworkSource::Online => "online",
+    }
+}
+
+/// How the order list names a cover source; online covers by the Addons giving them.
+fn artwork_name(s: ArtworkSource) -> String {
+    match s {
+        ArtworkSource::Local => "Beside the game file".into(),
+        ArtworkSource::Romm => "RomM".into(),
+        ArtworkSource::Online => {
+            let names: Vec<String> = crate::addons::pictures::covers_names().into_iter().map(|(_, n)| n).collect();
+            if names.is_empty() { "Cover Addons".into() } else { names.join(", ") }
+        }
     }
 }
 
@@ -40,7 +52,7 @@ pub fn sources_in_order(cfg: &AppConfig) -> Vec<crate::config::SourceConfig> {
 }
 
 /// Who gives `kind` ("roms", "bios" or "artwork"), first asked first. Only what is in use
-/// shows: RomM once signed in, libretro thumbnails while its Addon is on.
+/// shows: RomM once signed in, online covers while a covers Addon is on.
 pub fn list(lib: &Library, kind: &str) -> Result<Vec<OrderItem>, String> {
     let cfg = lib.config();
     let romm = romm_connected(&cfg);
@@ -52,9 +64,9 @@ pub fn list(lib: &Library, kind: &str) -> Result<Vec<OrderItem>, String> {
             let shown = |s: &ArtworkSource| match s {
                 ArtworkSource::Local => true,
                 ArtworkSource::Romm => romm || cfg.all_sources().iter().any(|x| matches!(x.source, LibrarySource::Romm(_))),
-                ArtworkSource::Libretro => a.online,
+                ArtworkSource::Online => a.online,
             };
-            a.order.iter().filter(|s| shown(s)).map(|s| { let (id, n) = artwork_id(*s); item(id, n) }).collect()
+            a.order.iter().filter(|s| shown(s)).map(|s| item(artwork_id(*s), &artwork_name(*s))).collect()
         }
         "saves" => Vec::new(),
         _ => return Err(format!("Nothing gives {kind}")),
@@ -92,8 +104,8 @@ pub fn move_in(lib: &Library, kind: &str, id: &str, up: bool) -> Result<(), Stri
             c.settings.bios_order = order;
         }),
         "artwork" => lib.update_config(|c| {
-            let all = [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro];
-            let ids = |s: &[String]| s.iter().filter_map(|x| all.into_iter().find(|a| artwork_id(*a).0 == x)).collect::<Vec<_>>();
+            let all = [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online];
+            let ids = |s: &[String]| s.iter().filter_map(|x| all.into_iter().find(|a| artwork_id(*a) == x)).collect::<Vec<_>>();
             let mut order = c.settings.artwork().order;
             let target = ids(&[id.to_string()])[0];
             swap_shown(&mut order, &ids(&shown), target, up);
@@ -109,12 +121,12 @@ mod tests {
 
     #[test]
     fn moving_skips_hidden_items() {
-        let mut v = [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro];
+        let mut v = [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online];
         // RomM hidden: moving libretro up passes Local's neighbour, not RomM.
-        swap_shown(&mut v, &[ArtworkSource::Local, ArtworkSource::Libretro], ArtworkSource::Libretro, true);
-        assert_eq!(v, [ArtworkSource::Libretro, ArtworkSource::Romm, ArtworkSource::Local]);
+        swap_shown(&mut v, &[ArtworkSource::Local, ArtworkSource::Online], ArtworkSource::Online, true);
+        assert_eq!(v, [ArtworkSource::Online, ArtworkSource::Romm, ArtworkSource::Local]);
         // The first can't move up.
-        swap_shown(&mut v, &[ArtworkSource::Libretro, ArtworkSource::Local], ArtworkSource::Libretro, true);
-        assert_eq!(v[0], ArtworkSource::Libretro);
+        swap_shown(&mut v, &[ArtworkSource::Online, ArtworkSource::Local], ArtworkSource::Online, true);
+        assert_eq!(v[0], ArtworkSource::Online);
     }
 }

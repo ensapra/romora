@@ -1,0 +1,30 @@
+{
+  "$schema": "../schema/v1/addon.schema.json",
+  "api": 1,
+  "id": "app-icons",
+  "name": "App icons",
+  "version": "1.0.0",
+  "description": "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.",
+  "author": "Romora",
+  "homepage": "https://github.com/ensapra/romora/tree/main/addons/app-icons",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "icons"
+  ],
+  "hosts": [
+    "apt.izzysoft.de",
+    "f-droid.org",
+    "github.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/app-icons/addon.json",
+  "legacy_switch": "app_icons",
+  "files": {
+    "icons.rhai": "c50b22ed9f9930b9632b40354325ab40d44a96eeb35753cc6e2cafe58de9b567"
+  },
+  "icons": {
+    "script": "icons.rhai"
+  }
+}

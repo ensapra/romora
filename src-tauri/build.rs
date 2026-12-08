@@ -41,21 +41,31 @@ fn find_main_activity_dir(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Embeds the default Addons (`addons/<id>/…` of the repository) so a fresh install has them
-/// offline. Each is installed once and then updates on its own (see `src/addons/`).
+/// Embeds the default Addons so a fresh install has them offline: the folders
+/// `addons/defaults.json` names, in its order (the order they start in). Each is installed once
+/// and then updates on its own (see `src/addons/`). Other folders in `addons/` (the template,
+/// Addons players add by hand) are not bundled.
 fn bundle_addons() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../addons");
+    let list = root.join("defaults.json");
     println!("cargo:rerun-if-changed={}", root.display());
-    let mut files = Vec::new();
-    let mut addons: Vec<_> = std::fs::read_dir(&root).expect("addons directory exists").flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && e.path().join("addon.json").is_file())
+    println!("cargo:rerun-if-changed={}", list.display());
+    let text = std::fs::read_to_string(&list).expect("addons/defaults.json exists");
+    let ids: Vec<String> = serde_json::from_str::<serde_json::Value>(&text).expect("addons/defaults.json is JSON")["preinstalled"]
+        .as_array()
+        .expect("addons/defaults.json has a preinstalled list")
+        .iter()
+        .map(|v| v.as_str().expect("Addon ids are strings").to_string())
         .collect();
-    addons.sort_by_key(|e| e.path());
-    for addon in addons {
-        collect_addon(&addon.path(), &addon.path(), &addon.file_name().to_string_lossy(), &mut files);
+    let mut files = Vec::new();
+    for id in &ids {
+        let dir = root.join(id);
+        assert!(dir.join("addon.json").is_file(), "addons/defaults.json names {id}, which has no addons/{id}/addon.json");
+        collect_addon(&dir, &dir, id, &mut files);
     }
-    let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("addon_files.rs");
-    std::fs::write(out, format!("&[{}]", files.join(",\n"))).expect("write addon list");
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    std::fs::write(out.join("addon_files.rs"), format!("&[{}]", files.join(",\n"))).expect("write addon list");
+    std::fs::write(out.join("addon_defaults.rs"), format!("&{ids:?}")).expect("write addon order");
 }
 
 fn collect_addon(base: &Path, dir: &Path, id: &str, files: &mut Vec<String>) {
@@ -64,7 +74,9 @@ fn collect_addon(base: &Path, dir: &Path, id: &str, files: &mut Vec<String>) {
     entries.sort_by_key(|e| e.path());
     for entry in entries {
         let path = entry.path();
-        if entry.file_name().to_string_lossy().starts_with('.') {
+        // Hidden files, and an Addon's own maintenance tools (`tools/`), are not part of it.
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || (dir == base && name == "tools") {
             continue;
         }
         if path.is_dir() {

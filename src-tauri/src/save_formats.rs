@@ -2,7 +2,7 @@
 //! over to another way to play, and the copy that lets one save move between emulators that
 //! keep it the same way under different file names (mGBA `.sav` and RetroArch `.srm`).
 //!
-//! The data is each emulator entry's `save_formats` (Emulator setup Addon). Emulators without
+//! The data is each emulator entry's `save_formats` (the Romora Addon, or any Addon that gives it). Emulators without
 //! it are "unknown": Romora never guesses that a save carries over.
 
 use std::collections::BTreeMap;

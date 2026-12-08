@@ -3,6 +3,7 @@
   "id": "aps3e",
   "name": "aPS3e",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "aenu1/aps3e"
   },
@@ -29,6 +30,7 @@
   "id": "ares",
   "name": "ares",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "ares-emulator/ares"
   },
@@ -107,6 +109,7 @@
   "id": "armsx2",
   "name": "ARMSX2",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "ARMSX2/ARMSX2"
   },
@@ -118,6 +121,7 @@
   "id": "azahar",
   "name": "Azahar",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "azahar-emu/azahar"
   },
@@ -188,6 +192,7 @@
   "id": "bizhawk",
   "name": "BizHawk",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "TASEmulators/BizHawk"
   },
@@ -296,6 +301,7 @@
   "id": "cemu",
   "name": "Cemu",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "cemu-project/Cemu"
   },
@@ -362,6 +368,7 @@
   "id": "citra-mmj",
   "name": "Citra MMJ",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "weihuoya/citra"
   },
@@ -373,6 +380,7 @@
   "id": "cxbx-reloaded",
   "name": "Cxbx-Reloaded",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "Cxbx-Reloaded/Cxbx-Reloaded"
   },
@@ -385,6 +393,7 @@
   "id": "duckstation",
   "name": "DuckStation",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "stenzek/duckstation"
   },
@@ -516,6 +525,7 @@
   "id": "eden",
   "name": "Eden",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "eden-emu/eden",
    "forge": "git.eden-emu.dev"
@@ -600,6 +610,7 @@
   "id": "eglantine",
   "name": "Eglantine",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "Eglantine-Community/Eglantine"
   },
@@ -684,6 +695,7 @@
   "id": "flycast",
   "name": "Flycast",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "flyinghead/flycast"
   },
@@ -735,6 +747,7 @@
   "id": "gopher64",
   "name": "Gopher64",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "gopher64/gopher64"
   },
@@ -759,6 +772,7 @@
   "id": "lichii",
   "name": "Lichii",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "zortos293/Lichii"
   },
@@ -858,6 +872,7 @@
   "id": "mame4droid",
   "name": "MAME4droid",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "seleuco/MAME4droid-current"
   },
@@ -878,6 +893,7 @@
   "id": "melonds-android",
   "name": "melonDS Android",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "rafaelvcaetano/melonDS-android"
   },
@@ -889,6 +905,7 @@
   "id": "melonds",
   "name": "melonDS",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "melonDS-emu/melonDS"
   },
@@ -941,6 +958,7 @@
   "id": "mesen2",
   "name": "Mesen",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "SourMesen/Mesen2"
   },
@@ -979,6 +997,7 @@
   "id": "mgba",
   "name": "mGBA",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "mgba-emu/mgba"
   },
@@ -1052,6 +1071,7 @@
   "id": "pcsx2",
   "name": "PCSX2",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "PCSX2/pcsx2"
   },
@@ -1188,6 +1208,7 @@
   "id": "ppsspp",
   "name": "PPSSPP",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "hrydgard/ppsspp"
   },
@@ -1259,6 +1280,7 @@
   "id": "retroarch",
   "name": "RetroArch",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "libretro/RetroArch"
   },
@@ -1355,6 +1377,7 @@
   "id": "rmg",
   "name": "Rosalie's Mupen GUI",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "Rosalie241/RMG"
   },
@@ -1381,6 +1404,7 @@
   "id": "rpcs3",
   "name": "RPCS3",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "RPCS3/rpcs3",
    "renamed_from": [
@@ -1422,6 +1446,7 @@
   "id": "sameboy",
   "name": "SameBoy",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "LIJI32/SameBoy"
   },
@@ -1450,6 +1475,7 @@
   "id": "shadps4",
   "name": "shadPS4",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "shadps4-emu/shadPS4"
   },
@@ -1515,6 +1541,7 @@
   "id": "skyemu",
   "name": "SkyEmu",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "skylersaleh/SkyEmu"
   },
@@ -1546,6 +1573,7 @@
   "id": "snes9x",
   "name": "Snes9x",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "snes9xgit/snes9x"
   },
@@ -1584,6 +1612,7 @@
   "id": "stella",
   "name": "Stella",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "stella-emu/stella"
   },
@@ -1596,6 +1625,7 @@
   "id": "supermodel",
   "name": "Supermodel",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "trzy/Supermodel"
   },
@@ -1614,6 +1644,7 @@
   "id": "vita3k",
   "name": "Vita3K",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "Vita3K/Vita3K"
   },
@@ -1660,6 +1691,7 @@
   "id": "xemu",
   "name": "xemu",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "xemu-project/xemu"
   },
@@ -1761,6 +1793,7 @@
   "id": "xenia-canary",
   "name": "Xenia Canary",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "xenia-canary/xenia-canary",
    "renamed_from": [
@@ -1804,6 +1837,7 @@
   "id": "ymir",
   "name": "Ymir",
   "kind": "emulator",
+  "setup_only": true,
   "source": {
    "repo": "StrikerX3/Ymir"
   },
@@ -1816,6 +1850,7 @@
   "id": "2ship2harkinian",
   "name": "2 Ship 2 Harkinian",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "2ship2harkinian/2ship2harkinian"
   },
@@ -1880,6 +1915,7 @@
   "id": "banjorecomp",
   "name": "Banjo: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "BanjoRecomp/BanjoRecomp"
   },
@@ -1910,6 +1946,7 @@
   "id": "blastcorps-recomp",
   "name": "Blast Corps: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "SlaveOfIDO/blastcorps-recomp"
   },
@@ -1939,6 +1976,7 @@
   "id": "cbfd-recompiled",
   "name": "Conker's Bad Fur Day: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "sciaschi/CBFD-Recompiled"
   },
@@ -1969,6 +2007,7 @@
   "id": "donkey-kong-64-recompiled",
   "name": "Donkey Kong 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "Rainchus/Donkey-Kong-64-Recompiled"
   },
@@ -1999,6 +2038,7 @@
   "id": "goemon64recomp",
   "name": "Goemon 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "klorfmorf/Goemon64Recomp"
   },
@@ -2029,6 +2069,7 @@
   "id": "harvestmoon64recomp",
   "name": "Harvest Moon 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "HarvestMoon64Recomp/HarvestMoon64Recomp"
   },
@@ -2059,6 +2100,7 @@
   "id": "mariokart64recomp",
   "name": "Mario Kart 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "sonicdcer/MarioKart64Recomp"
   },
@@ -2092,6 +2134,7 @@
   "id": "paperboat",
   "name": "PaperBoat",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/PaperBoat"
   },
@@ -2147,6 +2190,7 @@
   "id": "rush2recompiled",
   "name": "Rush 2 Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "bryantmh/rush2recompiled"
   },
@@ -2176,6 +2220,7 @@
   "id": "shipwright",
   "name": "Ship of Harkinian",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/Shipwright"
   },
@@ -2240,6 +2285,7 @@
   "id": "snowboardkids2-recomp",
   "name": "Snowboard Kids 2: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "cdlewis/snowboardkids2-recomp"
   },
@@ -2270,6 +2316,7 @@
   "id": "spaghettikart",
   "name": "SpaghettiKart",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/SpaghettiKart"
   },
@@ -2324,6 +2371,7 @@
   "id": "starfox64recomp",
   "name": "Starfox 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "sonicdcer/Starfox64Recomp"
   },
@@ -2354,6 +2402,7 @@
   "id": "starship",
   "name": "Starship",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/Starship"
   },
@@ -2408,6 +2457,7 @@
   "id": "wave-race-64-recomp",
   "name": "Wave Race 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "danielgomesvieira2000/wave-race-64-recomp"
   },
@@ -2438,6 +2488,7 @@
   "id": "zelda64recomp",
   "name": "Zelda 64: Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "Zelda64Recomp/Zelda64Recomp"
   },
@@ -2472,6 +2523,7 @@
   "id": "banana-native",
   "name": "Banana Native",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "Wick3dPhant0m/BananaNative",
    "forge": "git.eden-emu.dev"
@@ -2541,6 +2593,7 @@
   "id": "peanuts-native",
   "name": "Peanuts Native",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "igawa6/peanuts-native"
   },
@@ -3173,6 +3226,7 @@
   "id": "unleashedrecomp",
   "name": "Unleashed Recompiled",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "hedge-dev/UnleashedRecomp"
   },
@@ -3206,6 +3260,7 @@
   "id": "perfect-dark",
   "name": "Perfect Dark PC Port",
   "kind": "port",
+  "setup_only": true,
   "source": {
    "repo": "fgsfdsfgs/perfect_dark"
   },
@@ -3228,6 +3283,225 @@
    {
     "platform": "macos-x86_64",
     "executable": "pd-x86_64-osx/pd.x86_64"
+   }
+  ]
+ },
+ {
+  "id": "mame4droid",
+  "name": "MAME4droid",
+  "kind": "emulator",
+  "description": "MAME for Android: arcade games.",
+  "source": {
+   "repo": "seleuco/MAME4droid-current"
+  },
+  "builds": [
+   {
+    "platform": "android",
+    "glob": "MAME4droid*.apk",
+    "android": {
+     "package": "com.seleuco.mame4d2024"
+    }
+   }
+  ]
+ },
+ {
+  "id": "mesen2",
+  "name": "Mesen",
+  "kind": "emulator",
+  "description": "Multi-system emulator: NES, SNES, Game Boy, GBA, PC Engine, Master System, Game Gear and WonderSwan.",
+  "source": {
+   "repo": "SourMesen/Mesen2"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "Mesen_*_Windows.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "Mesen_*_Linux_x64.zip"
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "Mesen_*_Linux_ARM64.zip"
+   },
+   {
+    "platform": "macos-aarch64",
+    "glob": "Mesen_*_macOS_ARM64_AppleSilicon.zip"
+   },
+   {
+    "platform": "macos-x86_64",
+    "glob": "Mesen_*_macOS_x64_Intel.zip"
+   }
+  ]
+ },
+ {
+  "id": "shadps4",
+  "name": "shadPS4",
+  "kind": "emulator",
+  "description": "PlayStation 4 emulator.",
+  "source": {
+   "repo": "shadps4-emu/shadPS4"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "shadps4-win64-sdl-*.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "shadps4-linux-sdl-*.zip"
+   },
+   {
+    "platform": "macos",
+    "glob": "shadps4-macos-sdl-*.zip"
+   }
+  ]
+ },
+ {
+  "id": "skyemu",
+  "name": "SkyEmu",
+  "kind": "emulator",
+  "description": "Game Boy, Game Boy Color, GBA and Nintendo DS emulator.",
+  "source": {
+   "repo": "skylersaleh/SkyEmu"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "SkyEmu-*-Windows.exe"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "SkyEmu-*-Linux.zip"
+   },
+   {
+    "platform": "macos",
+    "glob": "SkyEmu-*-macOS.dmg"
+   },
+   {
+    "platform": "android",
+    "glob": "SkyEmu-*-Android.apk",
+    "android": {
+     "package": "com.sky.SkyEmu"
+    }
+   }
+  ]
+ },
+ {
+  "id": "stella",
+  "name": "Stella",
+  "kind": "emulator",
+  "description": "Atari 2600 emulator.",
+  "source": {
+   "repo": "stella-emu/stella"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "Stella-*-windows.zip"
+   },
+   {
+    "platform": "macos",
+    "glob": "Stella-*-macos.dmg"
+   }
+  ]
+ },
+ {
+  "id": "supermodel",
+  "name": "Supermodel",
+  "kind": "emulator",
+  "description": "Sega Model 3 arcade emulator.",
+  "source": {
+   "repo": "trzy/Supermodel"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "supermodel-*-windows.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "supermodel-*-linux.tar.gz"
+   },
+   {
+    "platform": "macos",
+    "glob": "supermodel-*-macos.tar.gz"
+   }
+  ]
+ },
+ {
+  "id": "ymir",
+  "name": "Ymir",
+  "kind": "emulator",
+  "description": "Sega Saturn emulator.",
+  "source": {
+   "repo": "StrikerX3/Ymir"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "ymir-windows-x86_64-SSE2-*.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "ymir-linux-x86_64-SSE2-*.tar.xz"
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "ymir-linux-AArch64-NEON-*.tar.xz"
+   },
+   {
+    "platform": "macos-aarch64",
+    "glob": "ymir-macos-arm64-*.zip"
+   },
+   {
+    "platform": "macos-x86_64",
+    "glob": "ymir-macos-x64-*.zip"
+   }
+  ]
+ },
+ {
+  "id": "it.dbtecno.pizzaboygba",
+  "name": "Pizza Boy A",
+  "kind": "emulator",
+  "description": "Game Boy Advance emulator for Android (free edition). Closed source, only on Google Play.",
+  "homepage": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygba",
+  "source": {
+   "repo": ""
+  },
+  "systems": [
+   "gba"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "store": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygba",
+    "android": {
+     "package": "it.dbtecno.pizzaboygba"
+    }
+   }
+  ]
+ },
+ {
+  "id": "it.dbtecno.pizzaboygbapro",
+  "name": "Pizza Boy A Pro",
+  "kind": "emulator",
+  "description": "Game Boy Advance emulator for Android (paid edition). Closed source, only on Google Play.",
+  "homepage": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygbapro",
+  "source": {
+   "repo": ""
+  },
+  "systems": [
+   "gba"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "store": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygbapro",
+    "android": {
+     "package": "it.dbtecno.pizzaboygbapro"
+    }
    }
   ]
  }

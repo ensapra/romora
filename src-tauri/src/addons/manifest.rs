@@ -1,5 +1,5 @@
 //! `addon.json`: what an Addon is, what it can do and what it needs. Version 1 of the Addon
-//! interface (`api = 1`). See `docs/addons.md` and `addons/schema/addon.schema.json`.
+//! interface (`api = 1`). See `docs/addons.md` and `addons/schema/v1/`.
 
 use std::collections::BTreeMap;
 
@@ -23,6 +23,10 @@ pub enum Capability {
     /// entries. Without `catalog` as well, its entries only add to projects other Addons list:
     /// they never show up on their own.
     Profiles,
+    /// Says where to find box art and title screens for a game (`covers`).
+    Covers,
+    /// Says where to find an app's icon when its listing gives none (`icons`).
+    Icons,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,6 +71,31 @@ pub struct Manifest {
     /// kept in the system keychain.
     #[serde(default)]
     pub fields: Vec<FieldSpec>,
+    #[serde(default)]
+    pub covers: Option<PicturesSpec>,
+    #[serde(default)]
+    pub icons: Option<PicturesSpec>,
+    /// Starts switched off when Romora installs it by itself (a default Addon on first run).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub starts_off: bool,
+    /// Older Addons this one takes the place of: installing it removes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<String>,
+    /// A switch in Romora's settings that turned this feature on or off before it became an
+    /// Addon: its value becomes the Addon's on/off state the first time it is installed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_switch: Option<String>,
+}
+
+/// Where pictures are: a script whose function (`covers(game, data)` or `icons(app, data)`)
+/// returns addresses to try, best first, all on the Addon's `hosts`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PicturesSpec {
+    pub script: String,
+    /// A JSON file of the Addon handed to the script as `data` (a lookup table, say).
+    #[serde(default)]
+    pub data: Option<String>,
 }
 
 /// One setting an Addon asks the player for.
@@ -269,6 +298,20 @@ impl Manifest {
             (None, true) => return Err(format!("{}: the releases capability needs a releases section", self.id)),
             (Some(_), false) => return Err(format!("{}: a releases section needs the releases capability", self.id)),
             (None, false) => {}
+        }
+        for (spec, cap, what) in [(&self.covers, Capability::Covers, "covers"), (&self.icons, Capability::Icons, "icons")] {
+            match (spec, self.has(cap)) {
+                (Some(p), true) => {
+                    named(&Some(p.script.clone()), &format!("{what}.script"))?;
+                    named(&p.data, &format!("{what}.data"))?;
+                }
+                (None, true) => return Err(format!("{}: the {what} capability needs a {what} section", self.id)),
+                (Some(_), false) => return Err(format!("{}: a {what} section needs the {what} capability", self.id)),
+                (None, false) => {}
+            }
+        }
+        if let Some(r) = self.replaces.iter().find(|r| !id_ok(r) || **r == self.id) {
+            return Err(format!("{}: replaces `{r}`, which is not another Addon id", self.id));
         }
         Ok(())
     }

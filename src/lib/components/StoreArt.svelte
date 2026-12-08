@@ -10,7 +10,7 @@
   import type { StoreItem } from "$lib/api/api";
   import RecompArt from "./RecompArt.svelte";
   import { consoleName } from "$lib/utils/consoles";
-  import { bannerUrls, boxartUrls } from "$lib/utils/storeArt";
+  import { bannerUrls, boxartUrls } from "$lib/state/coverUrls.svelte";
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
 
   let {

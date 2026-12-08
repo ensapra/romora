@@ -1,9 +1,9 @@
 {
-  "$schema": "../schema/addon.schema.json",
+  "$schema": "../schema/v1/addon.schema.json",
   "api": 1,
   "id": "retrobios",
   "name": "retrobios BIOS list",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Known good BIOS and firmware dumps per console (names, sizes, MD5) and where emulators read them, from retrobios' MIT metadata. Lets Romora recognise a BIOS by its checksum and copy it where an emulator looks. Information only: it never downloads a BIOS.",
   "author": "Romora",
   "homepage": "https://github.com/Abdess/retrobios",
@@ -15,6 +15,9 @@
     "profiles"
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/retrobios/addon.json",
+  "replaces": [
+    "libretro-firmware"
+  ],
   "files": {
     "LICENSE-retrobios.txt": "4caf349722255530d2aa5ccb98447a8af89454ed5a1f8499faa674de969878f0",
     "data.json": "2d23ef5228519bf80315e54cf1d092e2bd9dd6330a58cd956546998e0c80b3c9"

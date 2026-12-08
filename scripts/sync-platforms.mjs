@@ -12,12 +12,11 @@ const fetchText = async (path) => {
   return res.text();
 };
 
-const [slugsPy, aliasesPy, migrationPy, igdbPy, libretroPy] = await Promise.all([
+const [slugsPy, aliasesPy, migrationPy, igdbPy] = await Promise.all([
   fetchText("utils/platform_slugs.py"),
   fetchText("utils/platform_aliases.py"),
   fetchText("alembic/versions/0046_migrate_platform_slugs.py"),
   fetchText("adapters/services/igdb.py"),
-  fetchText("handler/metadata/libretro_handler.py"),
 ]);
 
 // UniversalPlatformSlug: `    NAME = "slug"`
@@ -38,14 +37,6 @@ function dictToUps(source, dictName) {
   return out;
 }
 const aliases = new Map([...dictToUps(migrationPy, "OLD_SLUGS_TO_NEW_MAP"), ...dictToUps(aliasesPy, "PLATFORM_FS_ALIASES")]);
-
-// `UPS.ENUM: "Libretro - System",`
-const libretro = new Map();
-const lrStart = libretroPy.indexOf("LIBRETRO_PLATFORM_LIST");
-for (const [, en, name] of libretroPy.slice(lrStart).matchAll(/UPS\.(\w+):\s*"([^"]+)"/g)) {
-  const slug = slugByEnum.get(en);
-  if (slug && !libretro.has(slug)) libretro.set(slug, name);
-}
 
 // IGDB display names: `UPS.ENUM: { ... "name": "...", ... }`
 const names = new Map();
@@ -72,11 +63,6 @@ const lines = [
   ...sorted(aliases).map(([a, s]) => `    (${q(a)}, ${q(s)}),`),
   "];",
   "",
-  "/// libretro-thumbnails system folder per slug.",
-  "pub const LIBRETRO: &[(&str, &str)] = &[",
-  ...sorted(libretro).map(([s, n]) => `    (${q(s)}, ${q(n)}),`),
-  "];",
-  "",
 ];
 writeFileSync("src-tauri/src/platforms/romm_data.rs", lines.join("\n"));
-console.log(`${slugs.length} platforms, ${aliases.size} aliases, ${libretro.size} libretro systems`);
+console.log(`${slugs.length} platforms, ${aliases.size} aliases`);

@@ -141,19 +141,24 @@ test("on a phone, Settings opens on the section list and each section has a way 
   await expect(page.locator(".settings")).toHaveCount(0);
 });
 
-test("Addons: one line each with a switch, its own settings page and Remove @phone", async ({ library: page }) => {
+test("Addons: one line each with a switch, its own settings page and Remove @phone", async ({ library: page }, testInfo) => {
   await openSettings(page, "Addons");
-  for (const name of ["libretro thumbnails", "Quiver", "RecompLauncher"]) {
+  // Every Addon shows, the defaults included, each with its description under its name.
+  for (const name of ["Romora", "ES-DE", "retrobios BIOS list", "App icons", "libretro thumbnails", "Quiver", "RecompLauncher"]) {
     await expect(page.locator(".addon-name", { hasText: name }).first()).toBeVisible();
   }
+  await expect(page.locator(".addon-line", { hasText: "ES-DE" }).locator(".addon-sub")).toContainText("launch arguments");
   // RomM has its own section, never in this list.
   await expect(page.locator(".addon-name", { hasText: "RomM" })).toHaveCount(0);
   await expect(page.getByText("Couldn't refresh")).toBeVisible();
-  // libretro thumbnails is part of Romora: a switch, no Remove.
-  await expect(page.getByRole("button", { name: "Remove libretro thumbnails" })).toHaveCount(0);
+  // Any Addon switches off and can be removed, the defaults too.
   const libretro = page.getByRole("switch", { name: "Use libretro thumbnails" });
   await libretro.click();
   await expect(libretro).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("button", { name: "Remove libretro thumbnails" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove ES-DE" }).click();
+  await page.getByRole("button", { name: "Remove?" }).click();
+  await expect(page.getByRole("switch", { name: "Use ES-DE" })).toHaveCount(0);
   // Removing: the first tap arms it, the second removes.
   await page.getByRole("button", { name: "Remove Quiver" }).click();
   await page.getByRole("button", { name: "Remove?" }).click();
@@ -177,6 +182,11 @@ test("Addons: one line each with a switch, its own settings page and Remove @pho
   const preview = page.locator(".addon", { hasText: "Reads example.org" });
   await preview.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator(".addon-name", { hasText: "romora-homebrew" })).toBeVisible();
+  // Or, on a computer, an Addon folder or .zip on it.
+  if (testInfo.project.name === "phone") return;
+  await page.locator(".title-add").click();
+  await page.getByRole("button", { name: "From a file" }).click();
+  await expect(page.locator(".addon", { hasText: "my-addon" })).toBeVisible();
 });
 
 test("RomM: its own section signs in and says how the connection went @phone", async ({ library: page }) => {

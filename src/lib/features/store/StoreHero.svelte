@@ -4,7 +4,7 @@
   // itself, pauses while the player is on it, and is a native scroller, so a phone swipes it.
   import type { StoreItem } from "$lib/api/api";
   import StoreArt from "$lib/components/StoreArt.svelte";
-  import { famousCovers } from "$lib/utils/famousGames";
+  import { famousCovers } from "$lib/state/coverUrls.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";

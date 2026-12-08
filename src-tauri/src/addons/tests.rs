@@ -296,7 +296,7 @@ fn obtainium_reads_download_pages_and_other_forges() {
 #[test]
 fn page_and_store_apps_join_their_project_by_android_app_id() {
     let ob = obtainium();
-    let own = read_catalog(&addon("romora-emulators"), Map::new()).unwrap().0;
+    let own = crate::catalog::tests::own_list();
     // Setup data that names Eden's repository and Pizza Boy's app id, as ES-DE's does.
     let profile = |v: Value| Manifest::from_addon(v, "es-de").unwrap();
     let setup = vec![
@@ -308,7 +308,7 @@ fn page_and_store_apps_join_their_project_by_android_app_id() {
     let none = super::Firmware::new();
     let listed = [
         merge::Listed { addon: "obtainium-emulators", name: "Obtainium", entries: &ob, lists: true, firmware: &none },
-        merge::Listed { addon: "romora-emulators", name: "Romora emulators", entries: &own, lists: true, firmware: &none },
+        merge::Listed { addon: "romora", name: "Romora", entries: &own, lists: true, firmware: &none },
         merge::Listed { addon: "es-de", name: "ES-DE", entries: &setup, lists: false, firmware: &none },
     ];
     let all = merge::merge(&listed, &BTreeMap::new(), "android");
@@ -325,12 +325,12 @@ fn page_and_store_apps_join_their_project_by_android_app_id() {
 
 #[test]
 fn romoras_own_list_has_only_emulators_no_source_lists() {
-    let own = read_catalog(&addon("romora-emulators"), Map::new()).unwrap().0;
+    let own = crate::catalog::tests::own_list();
     let setup = crate::catalog::tests::profiles();
     let none = super::Firmware::new();
     let listed = [
-        merge::Listed { addon: "romora-emulators", name: "Romora emulators", entries: &own, lists: true, firmware: &none },
-        merge::Listed { addon: "emulator-setup", name: "Emulator setup", entries: &setup, lists: false, firmware: &none },
+        merge::Listed { addon: "romora", name: "Romora", entries: &own, lists: true, firmware: &none },
+        merge::Listed { addon: "romora-setup", name: "Romora (setup)", entries: &setup, lists: false, firmware: &none },
     ];
     let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
     for id in ["seleuco--mame4droid-current", "sourmesen--mesen2", "shadps4-emu--shadps4", "skylersaleh--skyemu", "stella-emu--stella", "trzy--supermodel", "strikerx3--ymir"] {
@@ -340,6 +340,21 @@ fn romoras_own_list_has_only_emulators_no_source_lists() {
     }
     let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").unwrap();
     assert_eq!(shad.build_for("windows-x86_64").unwrap().args.as_deref(), Some(&["-g".to_string(), "{rom}".to_string()][..]), "setup data fills in how to start it");
+}
+
+#[test]
+fn one_addon_can_list_projects_and_set_up_others() {
+    // The Romora Addon as it ships: its own small list and setup for what others list, in one
+    // catalog. Setup entries never show up on their own, and fill in its own listed ones.
+    let all_entries = read_catalog(&addon("romora"), Map::new()).unwrap().0;
+    let none = super::Firmware::new();
+    let listed = [merge::Listed { addon: "romora", name: "Romora", entries: &all_entries, lists: true, firmware: &none }];
+    let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
+    assert!(all.iter().all(|m| !m.setup_only), "setup alone never lists a project");
+    assert!(!all.iter().any(|m| m.source_id == "duckstation"), "DuckStation is only set up here, other Addons list it");
+    let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").expect("its own list has shadPS4");
+    assert_eq!(shad.build_for("windows-x86_64").unwrap().args.as_deref(), Some(&["-g".to_string(), "{rom}".to_string()][..]), "its own setup fills in how to start it");
+    assert!(!shad.systems.is_empty());
 }
 
 #[test]
@@ -353,7 +368,7 @@ fn sources_merge_by_repository_and_fill_in_integration() {
         merge::Listed { addon: "recomplauncher", name: "RecompLauncher", entries: &rl, lists: true, firmware: &none },
         merge::Listed { addon: "scoop-emulators", name: "Scoop Emulators", entries: &sc, lists: true, firmware: &none },
         merge::Listed { addon: "obtainium-emulators", name: "Obtainium Emulation Pack", entries: &ob, lists: true, firmware: &none },
-        merge::Listed { addon: "emulator-setup", name: "Emulator setup", entries: &setup, lists: false, firmware: &none },
+        merge::Listed { addon: "romora", name: "Romora", entries: &setup, lists: false, firmware: &none },
         merge::Listed { addon: "es-de", name: "ES-DE", entries: &launch, lists: false, firmware: &none },
     ];
     let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
@@ -475,4 +490,85 @@ fn every_addon_in_the_repository_is_a_directory_line() {
     let broken = super::listing("https://raw.githubusercontent.com/ensapra/romora/main/addons/oops/addon.json", "{");
     assert_eq!(broken.id, "oops");
     assert!(broken.problem.is_some());
+}
+
+#[test]
+fn libretro_thumbnails_addon_points_at_box_art_and_title_screens() {
+    let covers = super::pictures::load_for_test(&addon("libretro-thumbnails"), super::manifest::Capability::Covers);
+    let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)", "Tom & Jerry: Fists/Fury?"], "title": null, "kind": "boxart" }));
+    assert_eq!(urls, [
+        "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20%28USA%29.png",
+        "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png",
+    ]);
+    // A ported game known only by its title: dump names guessed, "The" moved to the end.
+    let titles = covers.run("covers", json!({ "console": "n64", "names": [], "title": "The Legend of Zelda: Majora's Mask", "kind": "title" }));
+    assert_eq!(titles.len(), 12, "two name forms, six regions");
+    assert!(titles[0].ends_with("/Named_Titles/Legend%20of%20Zelda%2C%20The%20-%20Majora%27s%20Mask%20%28USA%29.png"), "{}", titles[0]);
+    assert_eq!(covers.run("covers", json!({ "console": "boxes", "names": ["x"], "kind": "boxart" })), Vec::<String>::new(), "unknown console");
+}
+
+#[test]
+fn app_icons_addon_guesses_where_an_icon_is() {
+    let icons = super::pictures::load_for_test(&addon("app-icons"), super::manifest::Capability::Icons);
+    let app = |repo: &str, package: Value| json!({ "id": "x", "name": "X", "kind": "emulator", "repo": repo, "forge": "github.com", "android_package": package });
+    assert_eq!(icons.run("icons", app("azahar-emu/azahar", json!("io.github.lime3ds.android"))), [
+        "https://apt.izzysoft.de/fdroid/repo/io.github.lime3ds.android/en-US/icon.png",
+        "https://f-droid.org/repo/io.github.lime3ds.android/en-US/icon.png",
+        "https://github.com/azahar-emu.png?size=128",
+    ]);
+    for (o, r) in [("ppsspp", "ppsspp"), ("dolphin-emu", "dolphin"), ("RPCSX", "rpcsx-ui-android"), ("Vita3K", "Vita3K-builds"), ("ARMSX2", "ARMSX2"), ("melonDS-emu", "melonDS")] {
+        assert_eq!(icons.run("icons", app(&format!("{o}/{r}"), Value::Null)).len(), 1, "{o}/{r}");
+    }
+    for (o, r) in [("aenu1", "aps3e"), ("skylersaleh", "SkyEmu"), ("rafaelvcaetano", "melonDS-android"), ("libretro", "RetroArch"), ("izzy2lost", "xemu")] {
+        assert!(icons.run("icons", app(&format!("{o}/{r}"), Value::Null)).is_empty(), "{o}/{r} is a developer, not the project");
+    }
+    assert!(icons.run("icons", app("x/y", json!("bad/../package"))).is_empty(), "odd app ids are skipped");
+    let mut port = app("ppsspp/ppsspp", Value::Null);
+    port["kind"] = "port".into();
+    assert!(icons.run("icons", port).is_empty(), "only emulators");
+}
+
+#[test]
+fn defaults_start_as_the_setting_they_took_over() {
+    let covers = addon("libretro-thumbnails").manifest;
+    assert!(!super::starts_on(&covers, &json!({})), "starts off on a fresh install");
+    assert!(super::starts_on(&covers, &json!({ "folder_artwork": true })), "on when the old switch was on");
+    let icons = addon("app-icons").manifest;
+    assert!(super::starts_on(&icons, &json!({ "app_icons": true })));
+    assert!(!super::starts_on(&icons, &json!({ "app_icons": false })));
+    assert!(super::starts_on(&addon("quiver").manifest, &json!({})));
+}
+
+#[test]
+fn a_replacing_addon_takes_the_old_ones_place() {
+    let mut prefs = super::Prefs { order: vec!["emulator-setup".into(), "es-de".into(), "quiver".into()], ..Default::default() };
+    prefs.kind_order.insert("emulators".into(), vec!["quiver".into(), "romora-emulators".into()]);
+    let replaces = addon("romora").manifest.replaces;
+    assert!(replaces.contains(&"emulator-setup".to_string()) && replaces.contains(&"romora-emulators".to_string()));
+    prefs.place("romora", &replaces);
+    assert_eq!(prefs.order, ["romora", "emulator-setup", "es-de", "quiver"]);
+    assert_eq!(prefs.kind_order["emulators"], ["quiver", "romora", "romora-emulators"]);
+    let dir = std::env::temp_dir().join(format!("romora-retire-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("root/emulator-setup")).unwrap();
+    for r in &replaces {
+        super::retire(&dir.join("root"), &dir.join("cache"), &mut prefs, r);
+    }
+    assert!(!dir.join("root/emulator-setup").exists());
+    assert_eq!(prefs.order, ["romora", "es-de", "quiver"]);
+    assert_eq!(prefs.kind_order["emulators"], ["quiver", "romora"]);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn the_template_addon_works() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/addon-template");
+    let pkg = package::from_file(&dir).expect("the template is a valid Addon");
+    let list = json!([
+        { "slug": "my-port", "title": "My Port", "repo": "someone/my-port", "zip": "MyPort-*-Windows.zip", "console": "Nintendo 64", "game": "Some Game" },
+        { "slug": "broken" }
+    ]);
+    let (entries, _) = read_catalog(&pkg, responses(json!({ "list": list }))).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].games[0].platform, "n64");
+    assert_eq!(entries[0].build_for("windows-x86_64").unwrap().glob.as_deref(), Some("MyPort-*-Windows.zip"));
 }

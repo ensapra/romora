@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/defaults.schema.json",
+  "title": "Romora's preinstalled Addons (addons/defaults.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["preinstalled"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "preinstalled": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Folders of addons/ a fresh install puts in place, in the order they start in.",
+      "items": { "$ref": "common.schema.json#/$defs/addonId" }
+    }
+  }
+}

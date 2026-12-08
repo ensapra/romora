@@ -7,7 +7,7 @@ names, sizes, MD5s and where emulators look for files.
 
 The Addon gives Romora two things:
 - `firmware`: known good dumps per console (RomM slug), so a BIOS is recognised by checksum.
-- `entries`: BIOS rules for emulators Romora's own Emulator setup Addon has none for, with the
+- `entries`: BIOS rules for emulators Romora's own Addon (addons/romora) has none for, with the
   exact place retrobios found in the emulator's source. Every rule is optional (a game never
   waits on it) and `verified` (only a dump with one of its checksums is copied), so a file only
   ever lands under the name and folder that emulator reads it from.
@@ -15,7 +15,7 @@ The Addon gives Romora two things:
 Usage (needs Python 3.9+ and PyYAML; the checkout needs no BIOS files):
   git clone --filter=blob:none --no-checkout https://github.com/Abdess/retrobios /tmp/retrobios
   git -C /tmp/retrobios checkout <commit> -- LICENSE database.json platforms emulators
-  python3 scripts/retrobios.py /tmp/retrobios
+  python3 addons/retrobios/tools/build.py /tmp/retrobios
   node scripts/addon-files.mjs addons/retrobios
 """
 
@@ -28,9 +28,10 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "addons" / "retrobios" / "data.json"
-EMULATOR_SETUP = ROOT / "addons" / "emulator-setup" / "entries.json"
+# Emulators whose BIOS places Romora's own Addon already sets: retrobios fills in the rest.
+EMULATOR_SETUP = ROOT / "addons" / "romora" / "entries.json"
 PLATFORMS_RS = ROOT / "src-tauri" / "src" / "platforms"
 
 # retrobios console ids the name lookup would read wrongly ("ibm-ps1" is IBM's PS/1, not a
@@ -159,7 +160,7 @@ def main(src):
                 for md5, size in dumps_of(f, db):
                     know(slug(system), f.get("name"), size, md5)
 
-    setup = {e["source"]["repo"].lower(): e for e in json.loads(EMULATOR_SETUP.read_text())}
+    setup = {e["source"]["repo"].lower(): e for e in json.loads(EMULATOR_SETUP.read_text()) if e["source"].get("repo")}
     by_name = {r.split("/")[1].lower(): r for r in setup}
     entries = {}
     for path in sorted((src / "emulators").glob("*.yml")):
@@ -171,7 +172,7 @@ def main(src):
         repos = [r for r in (github_repo(first_url(y.get(k))) for k in ("upstream", "source")) if r]
         own = [r for r in repos if squash(path.stem.split("-")[0]) in squash(r.split("/")[1])]
         repo = (own or repos or [None])[0]
-        # Emulator setup's spelling of the repository (renamed projects keep their old owner there).
+        # The Romora Addon's spelling of the repository (renamed projects keep their old owner there).
         if repo and repo.lower() not in setup and repo.split("/")[1].lower() in by_name:
             repo = setup[by_name[repo.split("/")[1].lower()]]["source"]["repo"]
         hand_made = repo and (setup.get(repo.lower(), {}).get("bios") or setup.get(repo.lower(), {}).get("setup"))
@@ -218,5 +219,5 @@ def main(src):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: python3 scripts/retrobios.py <retrobios checkout>")
+        sys.exit("usage: python3 addons/retrobios/tools/build.py <retrobios checkout>")
     main(sys.argv[1])
