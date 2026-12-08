@@ -1142,9 +1142,15 @@ pub async fn addon_directory() -> Result<Vec<Listing>, String> {
         Some(listing(&from, &text))
         }
     });
-    let mut out: Vec<Listing> = futures_util::future::join_all(reads).await.into_iter().flatten().collect();
+    let mut out: Vec<Listing> = futures_util::future::join_all(reads).await.into_iter().flatten().filter(|l| !built_in_setup(l)).collect();
     out.sort_by(|a, b| b.lists.cmp(&a.lists).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     Ok(out)
+}
+
+/// Setup data that ships inside Romora (emulator setup, ES-DE rules, libretro firmware):
+/// always installed and hidden from Your Addons, so offering to add it only fails.
+fn built_in_setup(l: &Listing) -> bool {
+    !l.lists && package::bundled().iter().any(|p| p.manifest.id == l.id)
 }
 
 /// A directory line for one addon.json; a broken one is still shown, with why.
