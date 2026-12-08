@@ -271,6 +271,7 @@ jobs:
           node scripts/android-setup.mjs
           # A release build: the Rust library is optimized and stripped (the debug build was ~270 MB).
           npm run tauri android build -- --apk --target aarch64
+          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
           rm -f "$RUNNER_TEMP/romora.keystore"
       - name: Attach APK to the release
         env:

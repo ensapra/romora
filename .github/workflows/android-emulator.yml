@@ -1,0 +1,77 @@
+# Starts Romora's release APK on an Android emulator in the cloud: catches what only fails on a
+# phone (a Kotlin class missing from the APK, a crash on start) before a release ships it.
+# Runs on PRs that touch the Android side, and by hand (Actions > Android emulator > Run workflow).
+name: Android emulator
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src-tauri/android/**'
+      - 'src-tauri/src/launcher/android.rs'
+      - 'scripts/android-*.mjs'
+      - '.github/workflows/android-emulator.yml'
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: Start on an Android emulator
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: emulator
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci
+      - uses: gradle/actions/setup-gradle@v4
+      # The same release build players get (R8 included), for the emulator's x86_64 CPU.
+      - name: Build APK
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run tauri android init -- --ci
+          node scripts/android-setup.mjs
+          npm run tauri android build -- --apk --target x86_64
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
+          node scripts/android-check-apk.mjs "$apk"
+          cp "$apk" romora.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and start Romora
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash scripts/android-emulator-smoke.sh romora.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator-logcat
+          path: logcat.txt
+          if-no-files-found: ignore

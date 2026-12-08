@@ -118,7 +118,17 @@ console.log("Android autofill turned off for Romora's page.");
 //
 // Releases ship the release build: the debug build carries an unoptimized Rust library with full
 // debug info (about 275 MB of the APK). R8 shrinking stays off, because Romora's Kotlin plugins
-// are looked up by name at run time and the Java side is only a few MB anyway.
+// are looked up by name at run time and the Java side is only a few MB anyway. Tauri's release
+// build still ran R8 (0.1.37-beta.1 shipped without RomShare and ApkInstall, which only Rust
+// calls), so romora-keep.pro also keeps every Romora Kotlin class whole, whatever runs R8.
+// scripts/android-check-apk.mjs checks the built APK for them.
+writeFileSync(
+  join("src-tauri", "gen", "android", "app", "romora-keep.pro"),
+  `# Added by scripts/android-setup.mjs: Rust and Tauri look these up by name at run time.
+-keep class dev.romora.app.** { *; }
+-keep class androidx.core.content.FileProvider { *; }
+`,
+);
 const gradle = join("src-tauri", "gen", "android", "app", "build.gradle.kts");
 const gradleText = readFileSync(gradle, "utf8");
 if (!gradleText.includes("Added by scripts/android-setup.mjs")) {
@@ -146,6 +156,7 @@ android {${signingConfigs}
             signingConfig = signingConfigs.getByName("${signing}")
             isMinifyEnabled = false
             isShrinkResources = false
+            proguardFiles("romora-keep.pro")
         }
     }
 }
