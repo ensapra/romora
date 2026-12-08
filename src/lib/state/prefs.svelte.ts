@@ -77,7 +77,7 @@ type Prefs = {
   autoCheck: boolean;
   /** On by default. Desktop: download updates in the background, installed on "Restart now". Android: then tap Install. */
   autoInstall: boolean;
-  /** Opt-in. Updates include beta pre-releases. */
+  /** On by default while Romora only publishes betas. Updates include beta pre-releases. */
   includeBeta: boolean;
 };
 
@@ -107,7 +107,7 @@ const defaults: Prefs = {
   raSignedOutNote: true,
   autoCheck: true,
   autoInstall: true,
-  includeBeta: false,
+  includeBeta: true,
   ...platformDefaults,
 };
 

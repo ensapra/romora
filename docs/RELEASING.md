@@ -27,6 +27,11 @@ Update bundles are signed. The workflow needs two repository secrets:
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public
 key is in `src-tauri/tauri.conf.json`.
 
+Android's versionCode is set by `scripts/set-version.mjs` from the version (`scripts/lib/version-code.mjs`),
+so every release, beta or stable, gets a higher code than the one before; Android refuses an update with a lower one.
+Versions restarted at 0.1.0-beta.1 on 2026-12-08 (the old 0.1.x releases and tags were deleted); the codes start
+at 10,010,001, above every code the old releases had.
+
 Android APKs must all be signed with the same key, or Android refuses to install an update over
 the app. The workflow reads it from `ANDROID_KEYSTORE_BASE64` (the keystore, base64) and
 `ANDROID_KEYSTORE_PASSWORD` (key alias `romora`). Without them the APK gets a one-off debug key.
