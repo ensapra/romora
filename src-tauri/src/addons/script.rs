@@ -82,12 +82,13 @@ fn console_slug(name: &str) -> String {
     crate::platforms::canonical(name).or_else(|| crate::platforms::canonical(tail)).unwrap_or_default().to_string()
 }
 
-/// Text made safe for one part of an address (a path segment or a query value): everything
-/// but letters, digits and `-_.~` becomes `%XX` (UTF-8).
+/// Text made safe for one part of an address (a path segment or a query value), as
+/// JavaScript's `encodeURIComponent` does: everything but letters, digits and `-_.!~*'()`
+/// becomes `%XX` (UTF-8). Servers such as libretro's expect `(` and `)` as they are.
 pub fn url_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
             out.push(b as char);
         } else {
             out.push_str(&format!("%{b:02X}"));
@@ -207,7 +208,7 @@ mod tests {
     #[test]
     fn address_and_name_helpers() {
         let out = call(r#"fn f() { [url_encode("Sega - Mega Drive (USA).png"), strip_accents("Pokémon Café")] }"#, "f", vec![]).unwrap();
-        assert_eq!(out, json!(["Sega%20-%20Mega%20Drive%20%28USA%29.png", "Pokemon Cafe"]));
+        assert_eq!(out, json!(["Sega%20-%20Mega%20Drive%20(USA).png", "Pokemon Cafe"]));
     }
 
     #[test]

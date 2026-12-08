@@ -453,8 +453,8 @@ fn live_sources() {
             if let Some(covers) = super::pictures::Pictures::load(&pkg, super::manifest::Capability::Covers) {
                 let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)"], "title": null, "kind": "boxart" }));
                 let url = urls.first().unwrap_or_else(|| panic!("{}: no address for Chrono Trigger", pkg.manifest.id));
-                let ok = rt.block_on(async { crate::http::client().get(url).send().await.map(|r| r.status().is_success()) });
-                assert!(matches!(ok, Ok(true)), "{}: {url} is not there ({ok:?})", pkg.manifest.id);
+                let status = rt.block_on(async { crate::http::client().get(url).send().await.map(|r| r.status()) });
+                assert!(status.as_ref().is_ok_and(|s| s.is_success()), "{}: {url} is not there ({status:?})", pkg.manifest.id);
                 println!("{}: {url} answers", pkg.manifest.id);
             } else {
                 println!("{}: pictures only, nothing to list", pkg.manifest.id);
@@ -513,13 +513,13 @@ fn libretro_thumbnails_addon_points_at_box_art_and_title_screens() {
     let covers = super::pictures::load_for_test(&addon("libretro-thumbnails"), super::manifest::Capability::Covers);
     let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)", "Tom & Jerry: Fists/Fury?"], "title": null, "kind": "boxart" }));
     assert_eq!(urls, [
-        "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20%28USA%29.png",
+        "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20(USA).png",
         "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png",
     ]);
     // A ported game known only by its title: dump names guessed, "The" moved to the end.
     let titles = covers.run("covers", json!({ "console": "n64", "names": [], "title": "The Legend of Zelda: Majora's Mask", "kind": "title" }));
     assert_eq!(titles.len(), 12, "two name forms, six regions");
-    assert!(titles[0].ends_with("/Named_Titles/Legend%20of%20Zelda%2C%20The%20-%20Majora%27s%20Mask%20%28USA%29.png"), "{}", titles[0]);
+    assert!(titles[0].ends_with("/Named_Titles/Legend%20of%20Zelda%2C%20The%20-%20Majora's%20Mask%20(USA).png"), "{}", titles[0]);
     assert_eq!(covers.run("covers", json!({ "console": "boxes", "names": ["x"], "kind": "boxart" })), Vec::<String>::new(), "unknown console");
 }
 
