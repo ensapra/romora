@@ -24,6 +24,23 @@ struct Progress {
     total: Option<u64>,
 }
 
+#[derive(Serialize)]
+pub struct ApkUpdate {
+    version: String,
+    notes: String,
+}
+
+/// The newest release with an APK (betas too with `prerelease`) when it is newer than this app.
+/// Asked from Rust: the webview's content security policy only lets it talk to the app itself.
+#[tauri::command]
+pub async fn check_apk_update(app: AppHandle, prerelease: Option<bool>) -> Result<Option<ApkUpdate>, String> {
+    let release = crate::github::latest_asset(REPO, ASSET_SUFFIX, prerelease.unwrap_or(false)).await?;
+    let version = release.version.trim_start_matches('v').to_owned();
+    let current = app.package_info().version.to_string();
+    Ok((parse_version(&version).is_some() && is_newer(&version, &current))
+        .then(|| ApkUpdate { version, notes: release.notes.unwrap_or_default() }))
+}
+
 /// Downloads the newest release's APK when it is newer than this app, and returns its version.
 /// With `prerelease`, beta pre-releases count too.
 #[tauri::command]

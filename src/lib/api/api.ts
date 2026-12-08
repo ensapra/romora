@@ -436,6 +436,8 @@ export type Finished = { id: string; error: string | null; cancelled: boolean };
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformInfo = () => call<PlatformInfo>("platform_info");
 
+/** Android: the newest release with an APK (betas too with `prerelease`) when it is newer than this app. */
+export const checkApkUpdate = (prerelease = false) => call<{ version: string; notes: string } | null>("check_apk_update", { prerelease });
 /** Android: Romora downloads its newest APK (checksum and signature checked) and returns its version. */
 export const downloadApkUpdate = (prerelease = false) => call<string>("download_apk_update", { prerelease });
 /** Desktop: the newer release the updater would install (betas too with `prerelease`), as the
