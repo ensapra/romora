@@ -71,6 +71,16 @@ describe("Android APK updater", () => {
     expect(installApkUpdate).toHaveBeenCalledTimes(2);
   });
 
+  it("offers the stable release to a beta install of the same version", async () => {
+    setPlatform("android");
+    updates.current = "1.1.0-beta.2";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(release("v1.1.0")));
+
+    await checkNow();
+
+    expect(updates.available).toBe("1.1.0");
+  });
+
   it("does not offer an update when no newer APK is published", async () => {
     setPlatform("android");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(release("v1.0.0")));

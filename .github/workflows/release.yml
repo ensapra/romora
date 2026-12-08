@@ -12,6 +12,10 @@ name: Release
 #
 # Run by hand with "prune_only" ticked to just delete old releases.
 #
+# Tick "beta" for a pre-release: version <next>-beta.N (e.g. 0.1.37-beta.1, then -beta.2), published as a
+# GitHub pre-release. The in-app updaters read releases/latest, which never points at a pre-release, so
+# installs on a stable version are not offered betas. A beta install is offered the next stable release.
+#
 # The updater's signatures live inside latest.json, so the separate .sig files are removed.
 
 on:
@@ -22,6 +26,10 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      beta:
+        description: Publish a beta pre-release (next version with a -beta.N suffix); stable installs are not offered it
+        type: boolean
+        default: false
       prune_only:
         description: Only delete old releases (keep the newest KEEP_RELEASES), do not build a new one
         type: boolean
@@ -68,6 +76,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      beta: ${{ steps.version.outputs.beta }}
       release_id: ${{ steps.draft.outputs.release_id }}
     steps:
       - uses: actions/checkout@v5
@@ -78,8 +87,10 @@ jobs:
         id: version
         env:
           BUMP: ${{ inputs.bump || 'patch' }}
+          BETA: ${{ inputs.beta || false }}
         run: |
-          last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          # Bump from the newest stable tag (no "-" suffix); betas never move the base version.
+          last=$(git tag --list 'v*' --sort=-v:refname | grep -v '[-]' | head -1 || true)
           if [ -z "$last" ]; then
             next=$(node -p "require('./package.json').version")
           else
@@ -91,6 +102,15 @@ jobs:
               *)     next="$major.$minor.$((patch+1))" ;;
             esac
           fi
+          if [ "$BETA" = true ]; then
+            # Next beta number for this version (numeric, so beta.10 sorts after beta.9).
+            n=$(git tag --list "v$next-beta.*" | sed 's/.*-beta\.//' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+            prev_beta=${n:+v$next-beta.$n}
+            next="$next-beta.$(( ${n:-0} + 1 ))"
+            # Notes list the changes since the previous beta of this version, else since the last stable.
+            last=${prev_beta:-$last}
+          fi
+          echo "beta=$BETA" >> "$GITHUB_OUTPUT"
           echo "version=$next" >> "$GITHUB_OUTPUT"
           echo "last=$last" >> "$GITHUB_OUTPUT"
           echo "Next version: $next (previous: ${last:-none})"
@@ -99,9 +119,14 @@ jobs:
         env:
           LAST: ${{ steps.version.outputs.last }}
           VERSION: ${{ steps.version.outputs.version }}
+          BETA: ${{ steps.version.outputs.beta }}
         run: |
           range=${LAST:+$LAST..HEAD}
           {
+            if [ "$BETA" = true ]; then
+              echo "> **Beta pre-release** for testing. Installs on a stable version are not offered it; install it by hand. It updates to the next stable release."
+              echo
+            fi
             echo "## What's new"
             echo
             git log $range --no-merges --pretty='- %s' | grep -v '^- CI:' || true
@@ -118,7 +143,7 @@ jobs:
             echo
             echo "\`SHA256SUMS.txt\` lists checksums. \`latest.json\` is read by the in-app updater."
             echo
-            echo "Already installed on desktop? Romora offers this update on its next start."
+            [ "$BETA" = true ] || echo "Already installed on desktop? Romora offers this update on its next start."
             echo
             echo "macOS: the app is not notarized yet. The first time, open it once, then choose Open Anyway in System Settings > Privacy & Security."
             if [ -n "$LAST" ]; then
@@ -133,8 +158,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
+          BETA: ${{ steps.version.outputs.beta }}
         run: |
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+          pre=(); [ "$BETA" = true ] && pre=(--prerelease)
+          gh release create "v$VERSION" --draft "${pre[@]}" --target "$GITHUB_SHA" \
             --title "Romora $VERSION" --notes-file notes.md
           id=$(gh release view "v$VERSION" --json databaseId --jq .databaseId)
           test -n "$id" || { echo "Could not read the draft release id"; exit 1; }
@@ -267,8 +294,9 @@ jobs:
         run: |
           # Drop a half-finished macOS build: if a Mac job failed, latest.json has no entry for
           # that arch, so any .dmg or .app.tar.gz it managed to upload would never be offered.
-          gh release download "$TAG" -R "$REPO" -p latest.json -O latest.json
+          gh release download "$TAG" -R "$REPO" -p latest.json -O latest.json || echo '{}' > latest.json
           for pair in aarch64:aarch64 x86_64:x64; do
+            jq -e '.platforms' latest.json > /dev/null || { echo "::warning::No latest.json in this release."; break; }
             key=${pair%%:*}; file=${pair##*:}
             if ! jq -e --arg k "darwin-$key" '.platforms | has($k)' latest.json > /dev/null; then
               echo "::warning::No macOS $key build in this release (its job failed or was skipped)."
@@ -291,7 +319,16 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "v${{ needs.prepare.outputs.version }}" --draft=false --latest -R ${{ github.repository }}
+          TAG: v${{ needs.prepare.outputs.version }}
+          BETA: ${{ needs.prepare.outputs.beta }}
+        run: |
+          # A beta stays a pre-release and never becomes "latest", so releases/latest (read by the
+          # in-app updaters) keeps pointing at the newest stable release.
+          if [ "$BETA" = true ]; then
+            gh release edit "$TAG" --draft=false --prerelease --latest=false -R ${{ github.repository }}
+          else
+            gh release edit "$TAG" --draft=false --latest -R ${{ github.repository }}
+          fi
 
   prune:
     needs: [check, publish]
@@ -303,9 +340,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          # Published releases, newest first; drafts are left alone. --cleanup-tag removes the tag too.
-          gh release list -R "$REPO" --exclude-drafts --limit 1000 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | .[(env.KEEP_RELEASES | tonumber):] | .[].tagName' |
+          # Published releases; drafts are left alone. --cleanup-tag removes the tag too.
+          # Stable: keep the newest KEEP_RELEASES. Betas: keep only the newest KEEP_RELEASES betas made
+          # after the newest stable release (older betas are superseded by it).
+          gh release list -R "$REPO" --exclude-drafts --limit 1000 --json tagName,createdAt,isPrerelease \
+            --jq '(env.KEEP_RELEASES | tonumber) as $keep
+              | sort_by(.createdAt) | reverse
+              | (map(select(.isPrerelease | not))) as $stable
+              | ($stable[0].createdAt // "") as $newest
+              | ($stable[$keep:] | .[].tagName),
+                (map(select(.isPrerelease)) | (map(select(.createdAt > $newest))[$keep:] + map(select(.createdAt <= $newest))) | .[].tagName)' |
           while read -r tag; do
             echo "Deleting $tag"
             gh release delete "$tag" -R "$REPO" --cleanup-tag --yes
