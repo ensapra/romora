@@ -1,6 +1,7 @@
 mod achievements;
 mod addons;
 mod apk_update;
+mod desktop_update;
 mod system_insets;
 mod apps;
 mod archive;
@@ -203,6 +204,7 @@ pub fn run() {
             store_items,
             apk_update::download_apk_update,
             apk_update::install_apk_update,
+            desktop_update::check_app_update,
             android_storage::android_pick_tree,
             android_storage::android_pick_files,
             android_storage::android_pick_image,

@@ -437,7 +437,11 @@ export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in w
 export const platformInfo = () => call<PlatformInfo>("platform_info");
 
 /** Android: Romora downloads its newest APK (checksum and signature checked) and returns its version. */
-export const downloadApkUpdate = () => call<string>("download_apk_update");
+export const downloadApkUpdate = (prerelease = false) => call<string>("download_apk_update", { prerelease });
+/** Desktop: the newer release the updater would install (betas too with `prerelease`), as the
+ *  updater plugin's `Update` metadata, or null when up to date. */
+export type DesktopUpdateMetadata = { rid: number; currentVersion: string; version: string; date?: string; body?: string; rawJson: Record<string, unknown> };
+export const checkAppUpdate = (prerelease = false) => call<DesktopUpdateMetadata | null>("check_app_update", { prerelease });
 /** Android: opens the system install screen for an update `downloadApkUpdate` fetched. */
 export const installApkUpdate = (version: string) => call<void>("install_apk_update", { version });
 export type ApkUpdateProgress = { received: number; total: number | null };

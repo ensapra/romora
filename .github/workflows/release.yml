@@ -14,7 +14,7 @@ name: Release
 #
 # Tick "beta" for a pre-release: version <next>-beta.N (e.g. 0.1.37-beta.1, then -beta.2), published as a
 # GitHub pre-release. The in-app updaters read releases/latest, which never points at a pre-release, so
-# installs on a stable version are not offered betas. A beta install is offered the next stable release.
+# installs on a stable version are not offered betas unless "Include betas" is on in Settings. A beta install is offered the next stable release.
 #
 # The updater's signatures live inside latest.json, so the separate .sig files are removed.
 
@@ -124,7 +124,7 @@ jobs:
           range=${LAST:+$LAST..HEAD}
           {
             if [ "$BETA" = true ]; then
-              echo "> **Beta pre-release** for testing. Installs on a stable version are not offered it; install it by hand. It updates to the next stable release."
+              echo "> **Beta pre-release** for testing. Installs get it only with Settings > Downloads > Include betas on (or install it by hand). It updates to the next stable release."
               echo
             fi
             echo "## What's new"

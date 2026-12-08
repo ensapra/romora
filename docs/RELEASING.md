@@ -11,7 +11,7 @@ kept; older releases and their tags are deleted.
 Tick **beta** when running the workflow for a pre-release to test: it gets the next version with a
 `-beta.N` suffix (`0.1.37-beta.1`, then `-beta.2`, ...) and is published as a GitHub pre-release.
 The in-app updaters only read the latest stable release, so installs on a stable version are never
-offered a beta; install a beta by hand. A beta install is offered the next stable release. Betas
+offered a beta unless they turn on Settings > Downloads > Include betas (desktop and Android). A beta install is offered the next stable release. Betas
 older than the newest stable release are deleted, and at most the newest 3 newer ones are kept.
 
 - Installed copies of Romora on desktop see the new version on their next start and offer

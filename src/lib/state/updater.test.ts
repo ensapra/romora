@@ -7,12 +7,14 @@ vi.mock("$lib/api/api", () => ({
   downloadApkUpdate: vi.fn(async () => "1.1.0"),
   installApkUpdate: vi.fn(async () => {}),
   onApkUpdateProgress: vi.fn(() => () => {}),
+  checkAppUpdate: vi.fn(async () => null),
 }));
-vi.mock("./prefs.svelte", () => ({ prefs: { autoInstall: false } }));
+vi.mock("./prefs.svelte", () => ({ prefs: { autoInstall: false, includeBeta: false } }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));
 
 import { downloadApkUpdate, installApkUpdate } from "$lib/api/api";
 import { checkNow, download, updates } from "./updater.svelte";
+import { prefs } from "./prefs.svelte";
 
 function setPlatform(os: PlatformInfo["os"]) {
   platform.info = {
@@ -43,6 +45,7 @@ describe("Android APK updater", () => {
     updates.progress = 0;
     updates.error = "";
     updates.lastChecked = null;
+    prefs.includeBeta = false;
   });
 
   it("surfaces platform initialization failures without rejecting background checks", async () => {
@@ -79,6 +82,22 @@ describe("Android APK updater", () => {
     await checkNow();
 
     expect(updates.available).toBe("1.1.0");
+  });
+
+  it("offers a beta only when betas are included", async () => {
+    setPlatform("android");
+    const list = [{ tag_name: "v1.1.0-beta.1", assets: [{ name: "Romora_1.1.0-beta.1_android_arm64.apk" }] }];
+    const fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => (url.endsWith("/latest") ? { tag_name: "v1.0.0", assets: [{ name: "x.apk" }] } : list) }));
+    vi.stubGlobal("fetch", fetch);
+
+    await checkNow();
+    expect(updates.available).toBeNull();
+
+    prefs.includeBeta = true;
+    await checkNow();
+    expect(updates.available).toBe("1.1.0-beta.1");
+    await download({ install: false });
+    expect(downloadApkUpdate).toHaveBeenCalledWith(true);
   });
 
   it("does not offer an update when no newer APK is published", async () => {

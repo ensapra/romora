@@ -77,6 +77,8 @@ type Prefs = {
   autoCheck: boolean;
   /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
   autoInstall: boolean;
+  /** Opt-in. Updates include beta pre-releases. */
+  includeBeta: boolean;
 };
 
 const KEY = "romora-prefs";
@@ -105,6 +107,7 @@ const defaults: Prefs = {
   raSignedOutNote: true,
   autoCheck: true,
   autoInstall: false,
+  includeBeta: false,
   ...platformDefaults,
 };
 
@@ -128,7 +131,7 @@ function load(): Prefs {
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
-    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "raSignedOutNote", "hideAi", "infoWallpaper"] as const)
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "includeBeta", "raSignedOutNote", "hideAi", "infoWallpaper"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {
