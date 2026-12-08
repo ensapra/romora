@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A row that scrolls sideways: mouse wheel, drag, touch, arrow buttons at the edges, and the
+  // A row that scrolls sideways: mouse wheel (vertical wheel too), drag, touch, arrow buttons at the edges, and the
   // focused item (keyboard or controller) always scrolled into view.
   import type { Snippet } from "svelte";
 
@@ -35,11 +35,20 @@
     };
   });
 
-  function wheel(e: WheelEvent) {
-    if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    el.scrollLeft += e.deltaY;
-  }
+  // Over a row the wheel scrolls it sideways, never the page. Svelte's onwheel is passive (it
+  // can't stop the page scrolling), so listen directly.
+  $effect(() => {
+    if (!el) return;
+    const row = el;
+    const wheel = (e: WheelEvent) => {
+      if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * row.clientWidth : e.deltaY;
+      row.scrollBy({ left: px, behavior: "auto" });
+    };
+    row.addEventListener("wheel", wheel, { passive: false });
+    return () => row.removeEventListener("wheel", wheel);
+  });
 
   // Drag with the mouse; a drag doesn't count as a click on the chip under it.
   let drag: { x: number; left: number; moved: boolean } | null = null;
@@ -83,7 +92,6 @@
     aria-label={label}
     bind:this={el}
     onscroll={update}
-    onwheel={wheel}
     onpointerdown={down}
     onpointermove={move}
     onpointerup={up}
@@ -127,29 +135,42 @@
   .fade-start.fade-end .row {
     mask-image: linear-gradient(to right, transparent 0, var(--media-black) 56px, var(--media-black) calc(100% - 56px), transparent 100%);
   }
+  /* Round buttons centred on the cards (the row's bottom padding left out), clear of the faded edge. */
   .arrow {
     position: absolute;
-    top: 1px;
+    top: calc(50% - 2px);
+    transform: translateY(-50%);
     z-index: 2;
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     border: 1px solid var(--line);
     background: var(--surface-2);
     color: var(--text);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--media-black) 55%, transparent);
     display: grid;
     place-items: center;
     padding: 0;
+    cursor: pointer;
+    transition:
+      background var(--duration-fast),
+      border-color var(--duration-fast),
+      color var(--duration-fast);
+  }
+  .arrow:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
   }
   .arrow.start {
-    left: 0;
+    left: var(--space-1);
   }
   .arrow.end {
-    right: 0;
+    right: var(--space-1);
   }
   .arrow svg {
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2.2;
