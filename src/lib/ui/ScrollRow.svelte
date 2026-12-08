@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A row that scrolls sideways: mouse wheel, drag, touch, arrow buttons at the edges, and the
+  // A row that scrolls sideways: horizontal wheel/trackpad (the vertical wheel keeps scrolling the page), drag, touch, arrow buttons at the edges, and the
   // focused item (keyboard or controller) always scrolled into view.
   import type { Snippet } from "svelte";
+  import Chevron from "./Chevron.svelte";
 
   let { children, label, class: className = "" }: { children: Snippet; label: string; class?: string } = $props();
 
@@ -34,12 +35,6 @@
       ro.disconnect();
     };
   });
-
-  function wheel(e: WheelEvent) {
-    if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    el.scrollLeft += e.deltaY;
-  }
 
   // Drag with the mouse; a drag doesn't count as a click on the chip under it.
   let drag: { x: number; left: number; moved: boolean } | null = null;
@@ -75,7 +70,7 @@
 <div class="wrap {className}" class:fade-start={!atStart} class:fade-end={!atEnd}>
   {#if !atStart}
     <button class="arrow start" tabindex="-1" aria-label="Scroll left" onclick={() => page(-1)}>
-      <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+      <Chevron dir="left" />
     </button>
   {/if}
   <nav
@@ -83,7 +78,6 @@
     aria-label={label}
     bind:this={el}
     onscroll={update}
-    onwheel={wheel}
     onpointerdown={down}
     onpointermove={move}
     onpointerup={up}
@@ -95,7 +89,7 @@
   </nav>
   {#if !atEnd}
     <button class="arrow end" tabindex="-1" aria-label="Scroll right" onclick={() => page(1)}>
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+      <Chevron dir="right" />
     </button>
   {/if}
 </div>
@@ -127,33 +121,38 @@
   .fade-start.fade-end .row {
     mask-image: linear-gradient(to right, transparent 0, var(--media-black) 56px, var(--media-black) calc(100% - 56px), transparent 100%);
   }
+  /* Round buttons centred on the cards (the row's bottom padding left out), clear of the faded edge. */
   .arrow {
     position: absolute;
-    top: 1px;
+    top: calc(50% - 2px);
+    transform: translateY(-50%);
     z-index: 2;
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     border: 1px solid var(--line);
     background: var(--surface-2);
     color: var(--text);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--media-black) 55%, transparent);
     display: grid;
     place-items: center;
     padding: 0;
+    font-size: var(--font-body);
+    cursor: pointer;
+    transition:
+      background var(--duration-fast),
+      border-color var(--duration-fast),
+      color var(--duration-fast);
+  }
+  .arrow:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
   }
   .arrow.start {
-    left: 0;
+    left: var(--space-1);
   }
   .arrow.end {
-    right: 0;
-  }
-  .arrow svg {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    right: var(--space-1);
   }
 </style>
