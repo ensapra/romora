@@ -151,6 +151,8 @@ pub fn run() {
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
+            // Saves a game left waiting last time (Android can't see games close).
+            launcher::sync_waiting_saves(app.handle());
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
             #[cfg(target_os = "android")]

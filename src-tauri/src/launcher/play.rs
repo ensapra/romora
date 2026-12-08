@@ -68,12 +68,16 @@ pub(super) async fn run(
         install::ensure_rom(app, &game).await?;
         game.downloaded = true;
     }
+    emit(app, id, Stage::Syncing, name, None, None);
+    // Saves the last session left waiting (Android) come back first, from the emulator
+    // they were played with, before the choice changes.
+    let waiting = super::quiet_sync::settle(app, id).await.err().map(|e| format!("Saves from last time were not synced: {e}"));
     app.state::<Launcher>()
         .records
         .update(id, |r| r.choice = Some(m.id.clone()))?;
 
-    emit(app, id, Stage::Syncing, name, None, None);
     let mut notes = session::before_play(saves::sync_game(app, id).await)?;
+    notes.extend(waiting);
     #[cfg(not(target_os = "android"))]
     let native = if let Some(pending) = native_begin.and_then(|begun| begun.pending) {
         pending.saves.restore()?;

@@ -19,6 +19,10 @@ pub(super) enum Stage {
     /// Romora returned after handing the game to another app; exit and save state are unconfirmed.
     ReturnedToApp,
     Failed,
+    /// A game's saves, left waiting after play, are synced now. Not about what's playing.
+    SavesSynced,
+    /// A game's saves, left waiting after play, could not be synced; they stay waiting.
+    SavesNotSynced,
 }
 
 #[derive(Debug, Clone, Serialize)]

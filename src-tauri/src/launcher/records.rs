@@ -23,6 +23,10 @@ pub struct Record {
     /// Unix seconds when the last session ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_played: Option<i64>,
+    /// Unix seconds a session started whose saves are not synced yet (Android: Romora
+    /// can't see the game close). Cleared once they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_sync: Option<i64>,
 }
 
 impl Record {
@@ -97,6 +101,11 @@ impl Records {
         games.iter().filter_map(|(id, r)| Some((id.clone(), r.choice.clone()?))).collect()
     }
 
+    /// Games whose saves are waiting for a sync.
+    pub fn pending_syncs(&self) -> Vec<String> {
+        self.games.locked().iter().filter(|(_, r)| r.pending_sync.is_some()).map(|(id, _)| id.clone()).collect()
+    }
+
     /// Changes one game's record and saves the file.
     pub fn update<T>(&self, id: &str, f: impl FnOnce(&mut Record) -> T) -> Result<T, String> {
         let mut games = self.games.locked();
@@ -137,7 +146,7 @@ mod tests {
 
     #[test]
     fn merges_with_romm_details() {
-        let r = Record { seconds: 3 * 3600, sessions: 4, last_played: Some(2_000_000_000), choice: None };
+        let r = Record { seconds: 3 * 3600, sessions: 4, last_played: Some(2_000_000_000), ..Default::default() };
         let mut d = Details { minutes_played: Some(60), last_played: Some(iso(1_000_000_000)), ..Default::default() };
         r.merge_into(&mut d);
         assert_eq!(d.minutes_played, Some(180));

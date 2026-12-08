@@ -36,7 +36,7 @@ pub(super) fn android_focus_changed(
 #[derive(Clone, Copy)]
 pub(super) enum SessionCompletion {
     ProcessExited,
-    ReturnedToApp { observed_focus_loss: bool },
+    ReturnedToApp,
 }
 
 #[cfg(test)]

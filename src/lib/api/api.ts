@@ -326,7 +326,7 @@ export type GithubAccount = { sign_in_available: boolean; login: string | null }
 export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
-export type GameStage = "preparing" | "syncing" | "running" | "finished" | "returned_to_app" | "failed";
+export type GameStage = "preparing" | "syncing" | "running" | "finished" | "returned_to_app" | "failed" | "saves_synced" | "saves_not_synced";
 export type GameStatus = {
   id: string;
   stage: GameStage;

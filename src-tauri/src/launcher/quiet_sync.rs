@@ -1,0 +1,173 @@
+//! Android: after Romora comes back from an external game, its saves are synced quietly.
+//!
+//! Android can't tell Romora when the other app really closed, so Romora waits until the
+//! game's save files stop changing, then collects and syncs them. The game stays marked
+//! "saves pending" (in `play.json`) until that works, so the next app start and the next
+//! Play of that game try again. Uploads keep a backup of the RomM copy they replace.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use tauri::{AppHandle, Manager};
+
+use super::bridge::{self, Bridge};
+use super::status::{emit, Stage};
+use super::{manifest, session, Launcher};
+use crate::catalog;
+use crate::library::{GameFile, Library};
+use crate::saves;
+
+/// How long the save files must stay unchanged before Romora treats them as written.
+const STABLE: Duration = Duration::from_secs(45);
+const TICK: Duration = Duration::from_secs(10);
+/// After this, stop watching; the next app start or Play of the game picks it up.
+const GIVE_UP: Duration = Duration::from_secs(30 * 60);
+
+/// What the save files look like now: newest change, how many, total size. Any write
+/// changes at least one of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Fingerprint {
+    newest: Option<SystemTime>,
+    files: usize,
+    bytes: u64,
+}
+
+fn fingerprint(dirs: &[&Path]) -> Fingerprint {
+    fn walk(dir: &Path, depth: u8, out: &mut Fingerprint) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            let Ok(meta) = e.metadata() else { continue };
+            if meta.is_dir() {
+                // Romora's own sync state and backups aren't the game's writes.
+                if depth > 0 && e.file_name() != ".romora" {
+                    walk(&e.path(), depth - 1, out);
+                }
+            } else {
+                out.files += 1;
+                out.bytes += meta.len();
+                out.newest = out.newest.max(meta.modified().ok());
+            }
+        }
+    }
+    let mut out = Fingerprint::default();
+    for dir in dirs {
+        walk(dir, 4, &mut out);
+    }
+    out
+}
+
+/// Where the game's emulator keeps its saves on this device, as at launch.
+fn emulator_saves(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
+    let choice = app.state::<Launcher>().records.get(&game.id).choice?;
+    let m = manifest(&choice).ok()?;
+    let shared = crate::platform::applications::shared_root(app);
+    bridge::folder(
+        &m.saves,
+        catalog::current_platform(),
+        &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, shared: shared.as_deref() },
+    )
+}
+
+/// Marks a game's saves as waiting for a sync. `since`: unix seconds the session started.
+pub(super) fn mark_pending(app: &AppHandle, game_id: &str, since: i64) {
+    if let Err(e) = app.state::<Launcher>().records.update(game_id, |r| r.pending_sync = Some(since)) {
+        log::warn!("game {game_id}: could not note pending saves: {e}");
+    }
+}
+
+/// Collects the emulator's saves and syncs them with RomM, if the game has saves waiting.
+/// Clears the mark only when everything went through. Returns notes worth showing (a
+/// conflict, say); an error means the saves are still waiting.
+pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Vec<String>, String> {
+    let launcher = app.state::<Launcher>();
+    let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Vec::new()) };
+    let game = app.state::<Library>().game_file(game_id).await?;
+    if let Some(b) = emulator_saves(app, &game) {
+        let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
+        bridge::collect(&b, &game.save_dir, &game.path, since)
+            .map_err(|e| format!("Saves could not be collected: {e}"))?;
+    }
+    let report = saves::sync_game(app, game_id).await?;
+    if let Some(e) = report.errors.first() {
+        return Err(e.clone());
+    }
+    let notes = session::after_play(Ok(report));
+    launcher.records.update(game_id, |r| r.pending_sync = None)?;
+    Ok(notes)
+}
+
+/// Tells the UI how a quiet sync went, without touching what's playing.
+fn report(app: &AppHandle, game_id: &str, outcome: Result<Vec<String>, String>) {
+    match outcome {
+        Ok(notes) => emit(app, game_id, Stage::SavesSynced, None, (!notes.is_empty()).then(|| notes.join("\n")), None),
+        Err(e) => emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None),
+    }
+}
+
+/// After returning from the game: waits until its save files stop changing, then syncs.
+pub(super) fn after_return(app: AppHandle, game_id: String) {
+    tauri::async_runtime::spawn(async move {
+        let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
+        let bridge = emulator_saves(&app, &game);
+        let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
+        let look = || fingerprint(&dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+        let start = std::time::Instant::now();
+        let mut last = look();
+        let mut quiet_since = std::time::Instant::now();
+        loop {
+            tokio::time::sleep(TICK).await;
+            // Playing again (this game or another): that launch syncs what's waiting first.
+            if app.state::<Launcher>().is_playing() || app.state::<Launcher>().records.get(&game_id).pending_sync.is_none() {
+                return;
+            }
+            let now = look();
+            if now != last {
+                last = now;
+                quiet_since = std::time::Instant::now();
+            } else if quiet_since.elapsed() >= STABLE {
+                break;
+            }
+            if start.elapsed() >= GIVE_UP {
+                log::info!("game {game_id}: saves kept changing; syncing on the next start or Play");
+                return;
+            }
+        }
+        report(&app, &game_id, settle(&app, &game_id).await);
+    });
+}
+
+/// On app start: syncs every game whose saves were left waiting last time.
+pub fn on_start(app: &AppHandle) {
+    let pending = app.state::<Launcher>().records.pending_syncs();
+    if pending.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for id in pending {
+            report(&app, &id, settle(&app, &id).await);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fingerprint_sees_new_and_changed_saves_but_not_romora_state() {
+        let d = std::env::temp_dir().join(format!("romora-quiet-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join(".romora/backups")).unwrap();
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        let before = fingerprint(&[&d]);
+        std::fs::write(d.join(".romora/backups/x"), b"backup").unwrap();
+        assert_eq!(fingerprint(&[&d]), before);
+        std::fs::write(d.join("sub/Game.sav"), b"1").unwrap();
+        let one = fingerprint(&[&d]);
+        assert_ne!(one, before);
+        std::fs::write(d.join("sub/Game.sav"), b"12").unwrap();
+        assert_ne!(fingerprint(&[&d]), one);
+        std::fs::remove_dir_all(d).ok();
+    }
+}
