@@ -200,7 +200,9 @@
     {#if folder.emulators.length}
       {@render appTiles(folder.emulators.map((e) => ({ app: e.app, item: e.item, sub: e.app.version })))}
     {:else}
-      <button class="more" onclick={() => ((nav.storeConsole = folder!.id), onStore())}>No emulator installed. Romora gets one when a game needs it, or pick one in the Store</button>
+      {@const more = folder.moreEmulators}
+      <!-- Say what the Store has, so "none installed" never reads as "none exists". -->
+      <button class="more" onclick={() => ((nav.storeConsole = folder!.id), onStore())}>{more.length === 1 ? `${more[0].name} for ${folder.name} is in the Store, not installed yet. Romora gets it when a game needs it` : more.length ? `None installed yet. ${plural(more.length, "emulator")} for ${folder.name} in the Store; Romora gets one when a game needs it` : `No emulator for ${folder.name} in the Store yet`}</button>
     {/if}
   </section>
 {:else if prefs.libraryGroup === "console" && !query.trim()}
