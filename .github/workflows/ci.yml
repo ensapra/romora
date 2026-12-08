@@ -151,7 +151,7 @@ jobs:
             android:
               - 'src-tauri/**'
               - 'addons/**'
-              - 'scripts/android-setup.mjs'
+              - 'scripts/android-*.mjs'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
@@ -209,6 +209,7 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android build -- --apk --target aarch64
           ls -la src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk
+          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
       - uses: actions/upload-artifact@v4
         if: steps.run.outputs.build == 'true'
         with:
