@@ -65,13 +65,38 @@ pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choi
         k
     };
 
+    // A list may file a project under the wrong kind (a pack of native game ports listed among
+    // emulators). When setup data describes the project as exactly one kind, and the list
+    // names it only as another, the setup's kind wins.
+    let mut setup_kinds: HashMap<String, Vec<Kind>> = HashMap::new();
+    let mut listed_kinds: HashMap<String, Vec<Kind>> = HashMap::new();
+    for l in listed {
+        for e in l.entries {
+            let by = if e.setup_only || !l.lists { &mut setup_kinds } else { &mut listed_kinds };
+            let kinds = by.entry(canonical(e.key())).or_default();
+            if !kinds.contains(&e.kind) {
+                kinds.push(e.kind);
+            }
+        }
+    }
+    setup_kinds.retain(|project, kinds| kinds.len() == 1 && !listed_kinds.get(project).is_some_and(|l| l.contains(&kinds[0])));
+
     // Group by (project, kind), keeping first-seen order; one Addon's several entries for the
     // same project (one per game of a pack) become one.
     let mut order: Vec<(String, Kind)> = Vec::new();
     let mut groups: HashMap<(String, Kind), Vec<(usize, Manifest)>> = HashMap::new();
     for (rank, l) in listed.iter().enumerate() {
         for e in l.entries {
-            let key = (canonical(e.key()), e.kind);
+            let project = canonical(e.key());
+            let relabeled;
+            let e = match setup_kinds.get(&project) {
+                Some(kinds) if kinds[0] != e.kind => {
+                    relabeled = Manifest { kind: kinds[0], ..e.clone() };
+                    &relabeled
+                }
+                _ => e,
+            };
+            let key = (project, e.kind);
             let group = groups.entry(key.clone()).or_insert_with(|| {
                 order.push(key.clone());
                 Vec::new()
@@ -420,6 +445,32 @@ mod tests {
         let b = vec![entry(json!({ "id": "x", "name": "X emu", "kind": "emulator", "systems": ["n64"], "source": { "repo": "o/x" } }))];
         let out = run(a, b, &[]);
         assert_eq!(out.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["o--x", "o--x--emulator"]);
+    }
+
+    #[test]
+    fn setup_corrects_a_kind_the_list_got_wrong() {
+        let mut list = vec![entry(json!({ "id": "dev.pack", "name": "Pack", "kind": "emulator", "source": { "repo": "o/pack" },
+            "builds": [{ "platform": "android", "glob": "*.apk", "android": { "package": "dev.pack" } }] }))];
+        list[0].addon = "list".into();
+        let setup = vec![port("setup", "pack", "O/Pack", "Game", json!({ "setup_only": true, "description": "Native ports",
+            "builds": [{ "platform": "android", "android": { "package": "dev.pack", "activity": "dev.pack.Launch" } }] }))];
+        let none = Firmware::new();
+        let out = merge(&[Listed { addon: "setup", name: "S", entries: &setup, lists: true, firmware: &none },
+                          Listed { addon: "list", name: "L", entries: &list, lists: true, firmware: &none }], &BTreeMap::new(), "android");
+        assert_eq!(out.len(), 1, "an emulator with no consoles would be dropped; as a port it shows");
+        let m = &out[0];
+        assert_eq!(m.kind, Kind::Port);
+        assert_eq!(m.addon, "list");
+        assert_eq!(m.games[0].title, "Game");
+        assert_eq!(m.description.as_deref(), Some("Native ports"));
+        assert_eq!(m.builds[0].android.as_ref().unwrap().activity.as_deref(), Some("dev.pack.Launch"));
+        // A repository the lists name as both kinds is left alone.
+        let mut both = list.clone();
+        both.push(port("list", "pack-port", "o/pack", "Game", json!({})));
+        let out = merge(&[Listed { addon: "setup", name: "S", entries: &setup, lists: true, firmware: &none },
+                          Listed { addon: "list", name: "L", entries: &both, lists: true, firmware: &none }], &BTreeMap::new(), "android");
+        assert_eq!(out.len(), 1, "the emulator without consoles still drops out");
+        assert_eq!(out[0].kind, Kind::Port);
     }
 
     #[test]

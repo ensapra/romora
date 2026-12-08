@@ -107,7 +107,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
 | Emulator setup from sources: launch commands and Android intents from ES-DE, known BIOS dumps (size + MD5) from retrobios, and Romora's own Addon for settings and save folders no source has (34 emulators, 21 ports); setup entries (`setup_only`) never list a project on their own | ✅ | unit (saved ES-DE and System.dat files), daily live check | ([fields](addon-entries.md)) |
-| Android ports: Peanuts Native (Switch) and Banana Native (Switch 2) run your own dumps natively on Android; their game lists follow each project's own list, refreshed by port discovery. Discovery also drafts Android builds (APK) of new ports | ✅ | contract | A drafted Android build needs its app id added by hand before merging |
+| Android ports: Peanuts Native (Switch, listed by the Obtainium Emulation Pack) and Banana Native (Switch 2, listed by the Romora Addon) run your own dumps natively on Android; the Romora Addon gives their games and launch details. When a list files a project under the wrong kind (Peanuts as an emulator), the setup data's kind wins | ✅ | unit (saved Obtainium pack + Romora Addon) | Banana Native's maintainer hand-over may change its app id |
 | Downloads resolved live from the Addon's releases or GitHub Releases, checked against the source's SHA-256 when it gives one | ✅ | unit | |
 | RecompLauncher `recomplauncher.json` support | 🟡 | unit, device | Desktop setup and launch for supported profiles. See [RecompLauncher support](recomplauncher-support.md) |
 | Every option shown per game, ranked | ✅ | unit | |
