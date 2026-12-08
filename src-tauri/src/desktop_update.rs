@@ -40,7 +40,7 @@ mod imp {
         // Always resolve the release ourselves: the configured endpoint (releases/latest) 404s while
         // only betas exist, and a clear message beats the updater's "could not fetch release JSON".
         let asset = crate::github::latest_asset(REPO, "latest.json", prerelease).await.map_err(|e| {
-            if prerelease { e } else { format!("No stable release yet. Turn on Include betas to get beta updates. ({e})") }
+            if prerelease || e.starts_with("Could not reach") { e } else { format!("No stable release yet. Turn on Include betas to get beta updates. ({e})") }
         })?;
         if !asset.url.starts_with(RELEASE_DOWNLOADS) {
             return Err("The release points somewhere other than Romora's GitHub releases.".into());
