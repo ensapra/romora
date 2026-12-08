@@ -135,6 +135,7 @@ impl RomSource for SafFolderSource {
                     name: title(&entry.file_name, entry.is_folder),
                     platform_name: platforms::display_name(&entry.platform),
                     platform: entry.platform,
+                    igdb: None,
                     size: entry.size,
                     has_cover,
                     last_played: None,

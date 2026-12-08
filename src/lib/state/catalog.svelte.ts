@@ -2,7 +2,7 @@ import { morphFocus } from "./focus.svelte";
 // The Store's catalog entries, loaded once by the shell and shared, so any list of ports or
 // emulators can show the same pictures as the Store. Also the one details window for an entry,
 // which any screen can open (Store tiles, Library tiles, a game's ways to play).
-import { api, type StoreItem, type Support } from "$lib/api/api";
+import { api, type GameRef, type StoreItem, type Support } from "$lib/api/api";
 import { availableHere } from "$lib/utils/ports";
 
 // Raw state: thousands of entries that never change in place. A deep proxy over them made every
@@ -47,9 +47,9 @@ export async function openApp(id: string, item?: StoreItem, rail?: StoreItem[]) 
   if (rail?.length) await morphFocus(() => showApp(id, item, rail), appSheet.id ? null : id);
   else showApp(id, item, rail);
 }
-/** Where a details window asks the shell to go: a game's info (by game id), or the Store
- * searched for a game's title (every port of that game). */
-export const nav = $state({ game: null as string | null, store: null as string | null, storeConsole: null as string | null });
+/** Where a details window asks the shell to go: a game's info (by game id), or every port of
+ * exactly one game in the Store (same console and game, see `sameGame`). */
+export const nav = $state({ game: null as string | null, store: null as GameRef | null, storeConsole: null as string | null });
 
 export async function closeApp() {
   if (appSheet.rail) await morphFocus(hideApp);

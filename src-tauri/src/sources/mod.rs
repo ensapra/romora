@@ -24,6 +24,9 @@ pub struct Game {
     /// RomM platform slug (`snes`, `psx`), also for folder games.
     pub platform: String,
     pub platform_name: String,
+    /// IGDB game id, when RomM matched the game: the UI finds its ports by it too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub igdb: Option<u64>,
     pub size: u64,
     /// Cached cover on disk, if already fetched. Otherwise call `game_cover`.
     pub cover: Option<String>,

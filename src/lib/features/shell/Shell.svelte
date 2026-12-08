@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
-  import { api, inApp, onCatalogChanged, type Game, type SetupState, type StoreItem } from "$lib/api/api";
+  import { api, inApp, onCatalogChanged, type Game, type GameRef, type SetupState, type StoreItem } from "$lib/api/api";
   import { coverSrc } from "$lib/state/artwork.svelte";
   import { registerConsoleNames } from "$lib/utils/consoles";
   import Logo from "$lib/ui/Logo.svelte";
@@ -112,9 +112,12 @@
   let searching = $state(false);
   /** Where a port's "every port of this game" link came from: Back returns there. */
   let returnTo = $state<{ tab: Tab; query: string; id: string; rail: StoreItem[] | null } | null>(null);
+  /** The game whose ports the Store lists (that link), or none. */
+  let storeGame = $state<GameRef | null>(null);
   function goBack() {
     const r = returnTo;
     returnTo = null;
+    storeGame = null;
     if (!r) return;
     // A fade, like the hop there: another screen, not the same list gliding.
     void fadeSwap(() => {
@@ -152,6 +155,7 @@
     dir = order.indexOf(next) > order.indexOf(tab) ? 1 : -1;
     tab = next;
     returnTo = null; // a Back to an earlier list belongs to the tab it was made in
+    storeGame = null;
     info = null; // game options belong to the tab they were opened from
     query = "";
     if (pad.active) queueMicrotask(() => focusFirst("main [data-card], main button"));
@@ -160,19 +164,20 @@
   // A port's details window asks for a game's info, or for every port of a game in the Store.
   $effect(() => {
     const id = nav.game;
-    const title = nav.store;
-    if (!id && !title) return;
+    const game = nav.store;
+    if (!id && !game) return;
     untrack(() => {
       nav.game = nav.store = null;
       // Remember the port that asked, so the Store's list of that game's ports can go back to it.
       // Only the first hop is kept: port → game's ports → port → game's ports… and Back on that
       // list always returns to where it started, never to a list in between.
-      const back = returnTo ?? (title && appSheet.id ? { tab, query, id: appSheet.id, rail: appSheet.rail } : null);
-      if (title) {
+      const back = returnTo ?? (game && appSheet.id ? { tab, query, id: appSheet.id, rail: appSheet.rail } : null);
+      if (game) {
         // A fade to another screen (the game's ports), not a glide of this list.
         void fadeSwap(() => {
           hideApp();
-          showFiltered("store", title);
+          showFiltered("store", "");
+          storeGame = game;
           returnTo = back;
         });
         return;
@@ -307,7 +312,7 @@
     {:else if tab === "library"}
       <LibraryTab {query} {source} {storeNames} items={storeItems} focusId={info?.id} onInfo={openInfo} onStore={() => go("store")} />
     {:else if tab === "store"}
-      <StoreTab {query} items={storeItems} onBack={returnTo ? goBack : undefined} />
+      <StoreTab {query} game={storeGame} items={storeItems} onBack={returnTo ? goBack : storeGame ? () => (storeGame = null) : undefined} />
     {:else}
       <DownloadsTab {query} />
     {/if}

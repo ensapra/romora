@@ -58,6 +58,7 @@ fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
         name: title(rom),
         platform: rom.platform_slug.clone(),
         platform_name: rom.platform_display_name.clone().unwrap_or_else(|| rom.platform_slug.clone()),
+        igdb: rom.igdb_id(),
         size: rom.fs_size_bytes,
         cover: cover.map(|p| p.to_string_lossy().into_owned()),
         has_cover,
