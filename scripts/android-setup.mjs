@@ -8,7 +8,7 @@
 // content:// link through the FileProvider that Tauri's template declares. The template
 // only shares external storage and the cache; this lets it share any file Romora can read.
 // Nothing is shared until Romora grants a link for one file to the app starting the game.
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const res = join("src-tauri", "gen", "android", "app", "src", "main", "res");
@@ -79,6 +79,37 @@ function profilePackages(file) {
   return [...found].sort();
 }
 
+// Password managers see Romora's page as "tauri.localhost" (Tauri's fixed page address), so
+// their "Save password?" prompt on the RomM sign-in named the wrong site, and an entry saved
+// there would be offered to every other Tauri app. Romora keeps the sign-in itself, so the
+// WebView is left out of Android autofill (Pau, 2026-12-08).
+const activity = findFile(join("src-tauri", "gen", "android", "app", "src", "main", "java"), "MainActivity.kt");
+if (!activity) {
+  console.error("MainActivity.kt is missing: run `tauri android init` first.");
+  process.exit(1);
+}
+let activityText = readFileSync(activity, "utf8");
+if (!activityText.includes("IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS")) {
+  const opening = /class MainActivity\s*:\s*TauriActivity\(\)\s*\{/;
+  if (!opening.test(activityText)) {
+    console.error(`${activity}: unexpected MainActivity, cannot turn off autofill.`);
+    process.exit(1);
+  }
+  activityText = activityText.replace(
+    opening,
+    (m) => `${m}
+  override fun onWebViewCreate(webView: android.webkit.WebView) {
+    super.onWebViewCreate(webView)
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+      webView.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    }
+  }
+`,
+  );
+  writeFileSync(activity, activityText);
+}
+console.log("Android autofill turned off for Romora's page.");
+
 // Android only installs an update over the app when both are signed with the same key. When the
 // release workflow provides Romora's key, every build type signs with it. The passwords are read
 // from the environment at build time and never written into the project. Without the key, the
@@ -126,3 +157,17 @@ console.log(
     ? "Android release signing key set up."
     : "No Android signing key given: the APK gets a one-off debug key.",
 );
+
+/** The first file called `name` under `dir`. */
+function findFile(dir, name) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const found = findFile(path, name);
+      if (found) return found;
+    } else if (entry.name === name) {
+      return path;
+    }
+  }
+  return null;
+}
