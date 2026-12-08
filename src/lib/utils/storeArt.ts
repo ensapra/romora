@@ -3,11 +3,11 @@
 import type { StoreItem } from "$lib/api/api";
 import { libretroSystem } from "./consoles";
 
-/** An entry's app icon: the one Android shows for the installed app (`deviceIcon`, a PNG data
- * URL) when there is one, else the one its Addon gives (https). */
-export function appIconUrl(item: StoreItem, deviceIcon?: string | null): string | null {
-  if (deviceIcon && deviceIcon.startsWith("data:image/png;base64,")) return deviceIcon;
-  return item.art && /^https:\/\//.test(item.art) ? item.art : null;
+/** Where an entry's app icon may be, best first: the one Android shows for the app
+ * (`deviceIcon`, a PNG data URL), the one its Addon gives, then the App icons Addon's places. */
+export function appIconUrls(item: StoreItem, deviceIcon?: string | null): string[] {
+  const own = deviceIcon?.startsWith("data:image/png;base64,") ? [deviceIcon] : [];
+  return [...own, ...[item.art, ...(item.icons ?? [])].filter((u): u is string => !!u && /^https:\/\//.test(u))];
 }
 
 export const THUMBNAILS = "https://thumbnails.libretro.com/";

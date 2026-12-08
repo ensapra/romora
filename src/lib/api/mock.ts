@@ -161,6 +161,7 @@ function sampleAddon(id: string, name: string, description: string, capabilities
 }
 const addons: AddonView[] = [
   { ...sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art for games that have none, found by name on libretro's thumbnail server.", [], true, 0, ["artwork"]), removable: false, refresh_hours: null },
+  { ...sampleAddon("app-icons", "App icons", "Icons for emulators whose Addons give none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", [], true, 0, ["artwork"]), removable: false, refresh_hours: null },
   { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), },
   {
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
@@ -902,6 +903,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "installed_apps":
       return [...installedApps.values()] as T;
+    case "downloaded_app_icons":
+      return {} as T;
     case "install_app": {
       if (args.id === "melonds" && args.accepted !== "1".repeat(64)) throw "VirusTotal: 4 of 70 security engines flag this file";
       const item = storeItems.find((i) => i.id === args.id)!;

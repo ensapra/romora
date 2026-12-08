@@ -8,6 +8,7 @@
 //! player's choices; `<app cache>/addons/<id>/` its fetched responses, last good entries and
 //! last report, so the catalog works offline and one Addon's failure leaves the rest alone.
 
+pub mod app_icons;
 pub mod fetch;
 pub mod manifest;
 pub mod merge;
@@ -272,19 +273,37 @@ pub struct View {
 /// Addon so it is switched on and off like one (Settings › Addons).
 pub const LIBRETRO: &str = "libretro-thumbnails";
 
-fn libretro_view(app: &AppHandle) -> Option<View> {
-    let on = app.try_state::<crate::library::Library>()?.settings().artwork().online;
-    Some(View {
-        id: LIBRETRO.into(),
-        name: "libretro thumbnails".into(),
+/// Pictures Romora looks up itself, shown as Addons so they switch on and off like one:
+/// libretro thumbnails (game covers) and app icons (`app_icons`).
+fn builtin_views(app: &AppHandle) -> Vec<View> {
+    let Some(lib) = app.try_state::<crate::library::Library>() else { return Vec::new() };
+    let settings = lib.settings();
+    vec![
+        builtin_view(
+            LIBRETRO,
+            "libretro thumbnails",
+            "Box art for games that have none, found by name on libretro's thumbnail server.",
+            "libretro",
+            "https://github.com/libretro-thumbnails/libretro-thumbnails",
+            &["thumbnails.libretro.com"],
+            settings.artwork().online,
+        ),
+        builtin_view(app_icons::ID, app_icons::NAME, app_icons::DESCRIPTION, "Romora", "https://github.com/ensapra/romora", &app_icons::HOSTS, settings.app_icons),
+    ]
+}
+
+fn builtin_view(id: &str, name: &str, description: &str, author: &str, homepage: &str, hosts: &[&str], enabled: bool) -> View {
+    View {
+        id: id.into(),
+        name: name.into(),
         version: env!("CARGO_PKG_VERSION").into(),
-        description: "Box art for games that have none, found by name on libretro's thumbnail server.".into(),
-        author: "libretro".into(),
-        homepage: Some("https://github.com/libretro-thumbnails/libretro-thumbnails".into()),
+        description: description.into(),
+        author: author.into(),
+        homepage: Some(homepage.into()),
         license: None,
         capabilities: Vec::new(),
-        hosts: vec!["thumbnails.libretro.com".into()],
-        enabled: on,
+        hosts: hosts.iter().map(|h| h.to_string()).collect(),
+        enabled,
         default: true,
         origin: "built-in".into(),
         report: Report::default(),
@@ -294,12 +313,12 @@ fn libretro_view(app: &AppHandle) -> Option<View> {
         provides: vec!["artwork"],
         fields: Vec::new(),
         removable: false,
-    })
+    }
 }
 
-/// Every Addon Settings lists: the built-in covers one first, then the installed ones.
+/// Every Addon Settings lists: the built-in picture ones first, then the installed ones.
 fn all_views(app: &AppHandle) -> Vec<View> {
-    libretro_view(app).into_iter().chain(app.state::<Addons>().views()).collect()
+    builtin_views(app).into_iter().chain(app.state::<Addons>().views()).collect()
 }
 
 /// What an Addon's catalog gives, from its last entries (both kinds before the first read).
@@ -924,6 +943,11 @@ pub fn addon_set_enabled(app: AppHandle, id: String, on: bool) -> Result<Vec<Vie
     if id == LIBRETRO {
         let lib = app.state::<crate::library::Library>();
         lib.update_config(|c| c.settings.folder_artwork = on)?;
+    } else if id == app_icons::ID {
+        let lib = app.state::<crate::library::Library>();
+        lib.update_config(|c| c.settings.app_icons = on)?;
+        // The Store reads the icon places with its entries: it reads them again.
+        app.emit(CHANGED_EVENT, ()).ok();
     } else {
         app.state::<Addons>().set_enabled(&id, on)?;
     }
@@ -1062,8 +1086,8 @@ pub fn addon_removal_impact(addons: State<'_, Addons>, id: String) -> Vec<String
 
 #[tauri::command]
 pub fn addon_remove(app: AppHandle, id: String) -> Result<Vec<View>, String> {
-    if id == LIBRETRO {
-        return Err("libretro thumbnails is part of Romora: switch it off instead".into());
+    if let Some(v) = builtin_views(&app).into_iter().find(|v| v.id == id) {
+        return Err(format!("{} is part of Romora: switch it off instead", v.name));
     }
     app.state::<Addons>().remove(&id)?;
     Ok(all_views(&app))

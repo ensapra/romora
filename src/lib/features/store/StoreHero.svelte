@@ -5,9 +5,9 @@
   import type { StoreItem } from "$lib/api/api";
   import StoreArt from "$lib/components/StoreArt.svelte";
   import { famousCovers } from "$lib/utils/famousGames";
-  import { deviceIcon, lib } from "$lib/state/state.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
-  import { appIconUrl } from "$lib/utils/storeArt";
+  import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
   import { consoleName } from "$lib/utils/consoles";
 
   /** The player's games an emulator plays, for its slide. */
@@ -75,11 +75,11 @@
           {#if s.item.kind === "emulator"}
             <!-- An emulator: a fan of the player's games it plays (or the console's best-known games)
                  beside its icon over a glow of its own colours, centred where a port's picture sits. -->
-            {@const icon = appIconUrl(s.item, deviceIcon(s.item.id))}
+            {@const icon = appIcon(s.item)}
             {@const mine = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
             {@const covers = mine.length ? mine.map((g) => gameCover(g) as string) : famousCovers(s.item.systems[0] ?? "")}
             <div class="art emu-art">
-              {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" />{/if}
+              {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" onerror={() => appIconFailed(icon)} />{/if}
               {#if covers.length}
                 <span class="fan" aria-hidden="true">
                   {#each covers as src, n (src)}

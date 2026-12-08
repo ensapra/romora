@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -69,26 +70,51 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve(JSObject().apply { put("installed", found) })
   }
 
-  /** Icons already drawn, by package and the time it was last installed or updated. */
-  private val icons = HashMap<String, Pair<Long, String>>()
+  /**
+   * The launcher icon inside an APK Romora downloaded, for an emulator not installed yet
+   * (or whose install the player declined). Null when the APK has none Android can read.
+   */
+  @Command
+  fun apkIcon(invoke: Invoke) {
+    try {
+      val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+      val url = cachedIcon("apk:" + apk.path, apk.lastModified()) {
+        val app = archiveInfo(apk, 0)?.applicationInfo ?: return@cachedIcon null
+        // Android reads the icon from the file only when told where the file is.
+        app.sourceDir = apk.path
+        app.publicSourceDir = apk.path
+        activity.packageManager.getApplicationIcon(app)
+      }
+      invoke.resolve(JSObject().apply { url?.let { put("icon", it) } })
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not read the APK")
+    }
+  }
+
+  /** Icons already drawn, by package (or APK) and the time it was last changed. */
+  private val icons = HashMap<String, Pair<Long, String?>>()
 
   /** The app's own launcher icon as a small PNG data URL, as Android shows it. */
-  private fun iconOf(info: PackageInfo): String? {
-    icons[info.packageName]?.takeIf { it.first == info.lastUpdateTime }?.let { return it.second }
-    return try {
-      val drawable = activity.packageManager.getApplicationIcon(info.packageName)
-      val size = 96
-      val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-      drawable.setBounds(0, 0, size, size)
-      drawable.draw(Canvas(bitmap))
-      val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-      bitmap.recycle()
-      val url = "data:image/png;base64," + Base64.encodeToString(png, Base64.NO_WRAP)
-      icons[info.packageName] = info.lastUpdateTime to url
-      url
+  private fun iconOf(info: PackageInfo): String? =
+    cachedIcon(info.packageName, info.lastUpdateTime) { activity.packageManager.getApplicationIcon(info.packageName) }
+
+  private fun cachedIcon(key: String, changed: Long, load: () -> Drawable?): String? {
+    icons[key]?.takeIf { it.first == changed }?.let { return it.second }
+    val url = try {
+      load()?.let { drawable ->
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(Canvas(bitmap))
+        val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        bitmap.recycle()
+        "data:image/png;base64," + Base64.encodeToString(png, Base64.NO_WRAP)
+      }
     } catch (e: Exception) {
       null
     }
+    icons[key] = changed to url
+    return url
   }
 
   /**

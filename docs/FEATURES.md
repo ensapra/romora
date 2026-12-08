@@ -31,6 +31,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Artwork at the size each view needs, live refresh, clear artwork cache | ✅ | unit (cache clearing), ui (clear button) | Cards and lists ask RomM for its small thumbnail, the info panel for the large cover. Changing any artwork setting, a game's artwork or clearing the cache updates open views at once. Settings › Library › "Clear artwork cache" empties Romora's own cache only; covers you picked yourself stay |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
 | Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | Off by default: the libretro thumbnails switch in Settings › Addons; its place among cover sources is in Settings › Appearance. Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
+| Emulator icons when Addons give none | ✅ | unit (places) | Android: the installed app's own icon, else the icon inside its downloaded APK. Then the built-in App icons Addon (switch in Settings › Addons): IzzyOnDroid and F-Droid by Android app id, then the GitHub avatar of an owner named after the project. Tried in turn when shown, never kept |
 | Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |
 | Not-downloaded games greyed out | ✅ | ui |  |
 | Remove local copy | ✅ | unit (path sanitising), ui |  |
