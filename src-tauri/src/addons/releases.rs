@@ -252,6 +252,10 @@ pub async fn from_url(release: &Release, template: &str) -> Result<Download, Str
 
 /// What to download for `m` on `platform`, in `channel` (or at `version`).
 pub async fn resolve(m: &Manifest, platform: &str, channel: Option<Channel>, version: Option<&str>) -> Result<Download, String> {
+    // An app the player installs from its store: the store page is where it comes from.
+    if let Some(store) = m.build_for(platform).and_then(|b| b.store.clone()) {
+        return Ok(Download { version: String::new(), channel: Channel::Stable, file: String::new(), url: store, size: 0, digest: None });
+    }
     let releases = list(&for_platform(m, platform)).await?;
     let release = choose(&releases, channel, version).ok_or_else(|| match (channel, version) {
         (_, Some(v)) => format!("{} has no release {v}", m.name),
