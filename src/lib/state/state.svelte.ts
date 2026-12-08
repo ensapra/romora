@@ -8,7 +8,7 @@ import {
   onGameStatus,
   onProgress,
   onSavesSynced,
-  openUrl,
+  openStorePage,
   type DownloadJob,
   type SyncReport,
   type SaveConflict,
@@ -304,7 +304,14 @@ export async function prepareGame(g: Game, option: string | null, optionName: st
   // The green step still plays when the program is already installed, so every install shows all three.
   if (g.downloaded && !needApp) advance(g.id);
   try {
-    await api.prepareGame(g.id, option);
+    const store = await api.prepareGame(g.id, option);
+    if (store && option) {
+      // The emulator comes from its store page; the game itself still downloads here, and
+      // Play sets everything up once the emulator is installed.
+      delete lib.progress[`app:${option}`];
+      delete lib.installs[g.id];
+      sendToStore(optionName ?? "This emulator", store);
+    }
     void loadSetups();
   } catch (e) {
     delete lib.progress[g.id];
@@ -424,6 +431,14 @@ export async function removeGame(g: Game) {
   }
 }
 
+/** An app Romora can't download: a short note first, then its store page opens by itself.
+ * Back in Romora, the app list refreshes and finds it once it is installed. */
+function sendToStore(name: string, url: string) {
+  lib.notice = `${name} installs from its store page. Opening it now; come back once it's installed and Romora starts your games with it.`;
+  lib.noticeAction = { for: lib.notice, label: "Open store page", run: () => void openStorePage(url) };
+  setTimeout(() => void openStorePage(url).catch((e) => (lib.notice = `Could not open the store page for ${name}: ${e}`)), 1500);
+}
+
 export async function installApp(id: string, name: string, accepted: string | null = null) {
   if (inApp && !platform.info.capabilities.managed_app_installation) {
     lib.notice = `Installing ${name} is unavailable on this device.`;
@@ -433,10 +448,8 @@ export async function installApp(id: string, name: string, accepted: string | nu
   try {
     const store = await api.installApp(id, accepted);
     if (store) {
-      // Romora can't download this one: say so first, then the player opens its store page.
       delete lib.progress[`app:${id}`];
-      lib.notice = `${name} isn't downloaded by Romora. Install it from its store page, then come back: Romora finds it and starts your games with it.`;
-      lib.noticeAction = { for: lib.notice, label: "Open store page", run: () => void openUrl(store) };
+      sendToStore(name, store);
     }
   } catch (e) {
     delete lib.progress[`app:${id}`];

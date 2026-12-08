@@ -727,6 +727,11 @@ impl Manifest {
         platform_ids(platform).find_map(|p| self.builds.iter().find(|b| b.platform == p))
     }
 
+    /// The store page the player installs it from on `platform`, when Romora downloads nothing.
+    pub fn store_page(&self, platform: &str) -> Option<&str> {
+        self.build_for(platform)?.store.as_deref()
+    }
+
     /// The Android app id its Android build names, if it has one.
     pub fn app_package(&self) -> Option<&str> {
         self.builds.iter().find(|b| b.platform == "android")?.android.as_ref().map(|a| a.package.as_str()).filter(|p| !p.is_empty())

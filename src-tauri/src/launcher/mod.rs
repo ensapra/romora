@@ -100,8 +100,10 @@ async fn choose(app: &AppHandle, game: &GameFile, requested: Option<String>) -> 
 
 /// Starts getting a game ready: remembers the chosen way to play, then downloads the ROM
 /// and installs the recomp or emulator in the background. Called by the download picker.
+/// An emulator the player installs from its store page answers with that page instead, for
+/// the player to open; Romora finds the app once Android has it.
 #[tauri::command]
-pub async fn prepare_game(app: AppHandle, id: String, option: Option<String>) -> Result<(), String> {
+pub async fn prepare_game(app: AppHandle, id: String, option: Option<String>) -> Result<Option<String>, String> {
     let game = app.state::<Library>().game_file(&id).await?;
     let chosen = match &option {
         Some(o) => Some(choose(&app, &game, Some(o.clone())).await?),
@@ -116,10 +118,13 @@ pub async fn prepare_game(app: AppHandle, id: String, option: Option<String>) ->
     // On Android the queue fetches the emulator's APK and then opens Android's install screen.
     if let Some(m) = chosen {
         if install::installed(&app, &m.id).is_none() {
+            if let Some(store) = crate::downloads::store_page(&m.id) {
+                return Ok(Some(store));
+            }
             crate::downloads::queue_app(&app, &m.id)?;
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// The catalog id the player picked for a game, if any.

@@ -30,6 +30,9 @@ pub async fn ensure_app(app: &AppHandle, catalog_id: &str) -> Result<PathBuf, St
     if let Some(i) = installed(app, catalog_id) {
         return Ok(PathBuf::from(i.path));
     }
+    if downloads::store_page(catalog_id).is_some() {
+        return Err(format!("Install {} from its store page first, then press Play again.", app_name(catalog_id)));
+    }
     let job = downloads::queue_app(app, catalog_id)?;
     downloads::wait(app, &job).await?;
     installed(app, catalog_id).map(|i| PathBuf::from(i.path)).ok_or_else(|| {

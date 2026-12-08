@@ -30,7 +30,7 @@ fn manifest(id: &str) -> Result<Manifest, Error> {
 /// A new job for catalog entry `id`; `accepted` and `version` as in `Spec::App`.
 pub fn job(id: &str, accepted: Option<String>, version: Option<String>, now: i64) -> Result<Job, Error> {
     let m = manifest(id)?;
-    if m.build_for(catalog::current_platform()).is_some_and(|b| b.store.is_some()) {
+    if m.store_page(catalog::current_platform()).is_some() {
         return Err(Error::Source(format!("{} installs from its store page, not through Romora", m.name)));
     }
     if !m.support(catalog::current_platform()).install {
