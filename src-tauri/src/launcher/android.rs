@@ -33,27 +33,22 @@ fn with_android<T>(
     outcome.map_err(|e| e.to_string())
 }
 
-/// Share a ROM through Romora's FileProvider so another app can read it.
+/// Share a ROM through Romora's FileProvider so another app can read it (android/RomShare.kt).
 pub fn content_uri(path: &std::path::Path) -> Result<String, String> {
-    use jni::objects::{JClass, JObject, JString, JValue};
+    use jni::objects::{JClass, JString, JValue};
 
     with_android(|env, context| {
-        let package = env.call_method(context, "getPackageName", "()Ljava/lang/String;", &[])?.l()?;
-        let package: String = env.get_string(&JString::from(package))?.into();
-        let authority = env.new_string(format!("{package}.fileprovider"))?;
         let text = env.new_string(path.to_string_lossy())?;
-        let file = env.new_object("java/io/File", "(Ljava/lang/String;)V", &[JValue::from(&text)])?;
         // App classes are not visible to a native thread's default class loader.
         let loader = env.call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-        let name = env.new_string("androidx.core.content.FileProvider")?;
+        let name = env.new_string("dev.romora.app.RomShare")?;
         let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::from(&name)])?.l()?;
         let uri = env.call_static_method(
-            &JClass::from(class), "getUriForFile",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
-            &[JValue::from(context), JValue::from(&authority), JValue::from(&file)],
+            &JClass::from(class), "contentUri",
+            "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+            &[JValue::from(context), JValue::from(&text)],
         )?.l()?;
-        let text: JObject = env.call_method(&uri, "toString", "()Ljava/lang/String;", &[])?.l()?;
-        Ok(env.get_string(&JString::from(text))?.into())
+        Ok(env.get_string(&JString::from(uri))?.into())
     }).map_err(|e| format!("Could not share {} with the emulator: {e}", path.display()))
 }
 
