@@ -3,7 +3,7 @@
   // the one starting: a new save, convert and replace, or convert and keep the old one.
   import { onMount } from "svelte";
   import type { SaveChoice, SaveConversionPlan } from "$lib/api/api";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
 
   let {
@@ -36,7 +36,7 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      focusItem(previous, { preventScroll: true });
     };
   });
 

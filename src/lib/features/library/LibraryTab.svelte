@@ -9,7 +9,7 @@
   import AppTile from "$lib/components/AppTile.svelte";
   import { gameState, lib, loadGames } from "$lib/state/state.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { edgeFade } from "$lib/utils/edgeFade";
   import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type Section } from "$lib/utils/libraryGroups";
   import { onMount, tick } from "svelte";
@@ -83,7 +83,7 @@
   function closeFolder() {
     const id = view.console;
     view.console = null;
-    void tick().then(() => document.querySelector<HTMLElement>(`main .folder[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
+    void tick().then(() => focusItem(document.querySelector<HTMLElement>(`main .folder[data-id="${CSS.escape(id ?? "")}"]`)));
   }
   onMount(() =>
     onAction((a) => {

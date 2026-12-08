@@ -3,7 +3,7 @@
   // which files, where they go, and a way to try again once they are there.
   import { onMount } from "svelte";
   import { api, type MissingBios } from "$lib/api/api";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
 
   let {
@@ -30,7 +30,7 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      focusItem(previous, { preventScroll: true });
     };
   });
 

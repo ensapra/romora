@@ -307,8 +307,7 @@
     box-shadow: 0 10px 28px color-mix(in srgb, var(--media-black) 55%, transparent);
   }
   .card:has(.art:hover)::after,
-  .card:has(.art:focus-visible)::after,
-  :global(body.pad) .card:has(.art:focus)::after { border-color: var(--accent); }
+  .card:has(.art:focus-visible)::after { border-color: var(--accent); }
   /* The whole card lifts, so the info and delete buttons stay attached to the cover's corner. */
   .card { transition: transform 0.18s ease-out; }
   .card:has(.art:hover),

@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, sameGame, shortVersions } from "$lib/utils/ports";
   import { installApp, lib, prepareGame, uninstallApp } from "$lib/state/state.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
@@ -74,7 +74,7 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      focusItem(previous, { preventScroll: true });
     };
   });
   // A finished install shows up in the list.

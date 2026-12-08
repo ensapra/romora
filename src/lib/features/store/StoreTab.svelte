@@ -6,7 +6,7 @@
   import FolderHead from "$lib/components/FolderHead.svelte";
   import AppTile from "$lib/components/AppTile.svelte";
   import StoreHero from "./StoreHero.svelte";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { api, inApp, type StoreItem } from "$lib/api/api";
   import { consoleName, consoleRank } from "$lib/utils/consoles";
@@ -116,7 +116,7 @@
     const id = folder;
     folder = null;
     stackKey = null;
-    queueMicrotask(() => document.querySelector<HTMLElement>(`.folder[data-id="${CSS.escape(id ?? "")}"]`)?.focus());
+    queueMicrotask(() => focusItem(document.querySelector<HTMLElement>(`.folder[data-id="${CSS.escape(id ?? "")}"]`)));
   }
   function openStack(s: GameStack) {
     stackKey = s.key;
@@ -125,7 +125,7 @@
   function closeStack() {
     const first = shownStack?.ports[0]?.id;
     stackKey = null;
-    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(first ?? "")}"]`)?.focus());
+    queueMicrotask(() => focusItem(document.querySelector<HTMLElement>(`[data-item="${CSS.escape(first ?? "")}"]`)));
   }
   // A new search or folder starts from the first page again.
   $effect(() => {

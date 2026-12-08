@@ -13,7 +13,7 @@
   import Search from "./Search.svelte";
   import type { Result, ResultKind } from "$lib/utils/search";
   import { fadeSwap, focusCard, morphFocus } from "$lib/state/focus.svelte";
-  import { focusFirst, onAction, pad } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction, pad } from "$lib/state/gamepad.svelte";
   import { loadGithub } from "$lib/state/github.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import "$lib/state/settingsSync.svelte";
@@ -106,7 +106,7 @@
       return;
     }
     await morphFocus(() => (info = null));
-    if (id) document.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(id)}"] [data-card]`)?.focus({ preventScroll: true });
+    if (id) focusItem(document.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(id)}"] [data-card]`), { preventScroll: true });
   }
 
   let searching = $state(false);
@@ -214,7 +214,7 @@
       // The Home detail panel opens on its primary action. Left (or Up, where the games run in a
       // strip above the panel) from there hands focus to the selected cover rail; moving right from a cover still uses normal spatial focus.
       if ((a === "left" || (a === "up" && matchMedia("(max-width: 800px)").matches)) && railTab && info && (document.activeElement as HTMLElement | null)?.matches("[data-primary]")) {
-        document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(info.id)}"] [data-card]`)?.focus();
+        focusItem(document.querySelector<HTMLElement>(`[data-home-card][data-game-id="${CSS.escape(info.id)}"] [data-card]`));
         return true;
       }
       if (a === "menu") {
@@ -252,7 +252,7 @@
 </script>
 
   <div class="shell" class:home-focused={(railTab && !!infoGame) || appRail} style:--home-card-width={`${focusCard.width}px`} data-nav-scope={(railTab && !!infoGame) || appRail ? "" : undefined}>
-  <header data-tauri-drag-region>
+  <header data-tauri-drag-region data-nav-bar>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
         class="indicator"
@@ -396,9 +396,11 @@
     .home-focused header { display: none; }
     .home-focused main { flex: none; width: 100%; margin: 0; z-index: 12; }
   }
+  /* One row at every width: the tabs keep their size, the tools take what is left and the
+     search field shrinks, then folds to an icon (container query on .tools). */
   header {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 18px;
     margin-bottom: 26px;
@@ -458,6 +460,7 @@
     transition: color 0.25s;
   }
   .tab:hover,
+  .tab:focus-visible,
   .tab.on {
     color: var(--text);
   }
@@ -485,13 +488,44 @@
     margin: 0 6px;
   }
   .tools {
+    container: tools / inline-size;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
+    min-width: 0;
+  }
+  .tools > .btn {
+    flex: none;
   }
   .search {
     position: relative;
-    width: 240px;
+    flex: 0 1 240px;
+    min-width: 0;
+  }
+  /* Too little room for a field: just the magnifier, same size as the buttons beside it. */
+  @container tools (max-width: 230px) {
+    .search {
+      flex: none;
+    }
+    .trigger {
+      padding: 10px;
+      gap: 0;
+    }
+    .trigger .label,
+    .trigger kbd,
+    .trigger :global(.glyph),
+    .clear {
+      display: none;
+    }
+    .search:has(.clear) .trigger {
+      padding-right: 10px;
+      border-color: var(--accent);
+    }
+    .trigger svg {
+      width: 20px;
+      height: 20px;
+    }
   }
   .trigger {
     display: flex;
@@ -572,17 +606,9 @@
   .padded {
     padding-bottom: 56px;
   }
-  @media (max-width: 980px) {
-    .search {
-      width: 180px;
-    }
-  }
-  @media (max-width: 1050px) {
-    header { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .tools { justify-content: flex-end; }
-  }
-  @media (max-width: 800px) {
+  @media (max-width: 900px) {
     .tab .label { display: none; }
+    .tab { padding: 10px 14px; }
   }
   @media (pointer: coarse) {
     kbd {
@@ -602,7 +628,6 @@
     }
     .search {
       flex: 1;
-      width: auto;
     }
     /* Phones: the sections live in a bar along the bottom, in thumb reach; search, refresh
        and settings stay on top. */

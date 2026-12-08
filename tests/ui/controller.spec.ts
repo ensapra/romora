@@ -92,6 +92,32 @@ test.describe("Xbox controller", () => {
     await expect(page.getByRole("status")).toContainText("Playing");
   });
 
+  test("controller focus looks like mouse hover, even right after a click", async ({ page }) => {
+    const cards = page.locator("main [data-card]");
+    await cards.first().focus();
+    await page.mouse.click(2, 300); // a mouse click: the next focus would not count as visible
+    await cards.first().focus();
+    await press(page, B.RIGHT);
+    await expect(cards.nth(1)).toBeFocused();
+    expect(await cards.nth(1).evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  });
+
+  test("Up walks the page before it reaches the top bar", async ({ page }) => {
+    const cards = page.locator("main [data-card]");
+    await cards.last().focus();
+    const inBar = () => page.evaluate(() => !!document.activeElement?.closest("[data-nav-bar]"));
+    const top = await cards.first().evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    for (let i = 0; i < 40 && !(await inBar()); i++) {
+      const before = await page.evaluate(() => document.activeElement!.getBoundingClientRect().top + scrollY);
+      await press(page, B.UP);
+      if (await inBar()) {
+        // It left for the bar from the first row of the page.
+        expect(Math.round(before)).toBeLessThanOrEqual(Math.round(top) + 60);
+      }
+    }
+    expect(await inBar()).toBe(true);
+  });
+
   test("input is ignored while another window (a running game) is in front", async ({ page }) => {
     await page.evaluate(() => (document.hasFocus = () => false));
     await press(page, B.RB);
