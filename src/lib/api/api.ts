@@ -548,7 +548,8 @@ export const api = {
   /** Android: icons read from downloaded APKs whose app isn't installed, by catalog id. */
   downloadedAppIcons: () => call<Record<string, string>>("downloaded_app_icons"),
   /** `accepted`: SHA-256 of a VirusTotal-flagged file the player chose to install anyway. */
-  installApp: (id: string, accepted: string | null = null) => call<void>("install_app", { id, accepted }),
+  /** Queues the install; an app installed from its store page answers with that page instead. */
+  installApp: (id: string, accepted: string | null = null) => call<string | null>("install_app", { id, accepted }),
   listDownloads: () => call<DownloadJob[]>("list_downloads"),
   pauseDownload: (id: string) => call<void>("pause_download", { id }),
   resumeDownload: (id: string) => call<void>("resume_download", { id }),

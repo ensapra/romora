@@ -176,9 +176,12 @@ pub fn for_platform(m: &Manifest, platform: &str) -> Manifest {
 /// Every release of `m`, newest first: from its Addon when the Addon lists releases,
 /// else from its forge.
 pub async fn list(m: &Manifest) -> Result<Vec<Release>, String> {
-    let mut list = match super::addon_releases(m).await {
-        Some(r) => r?,
-        None => forge_releases(m).await?,
+    let mut list = match (super::addon_releases(m).await, &m.source.page) {
+        (Some(r), _) => r?,
+        (None, Some(page)) => super::page::releases(page).await?,
+        // An app the player installs from its store has nothing for Romora to download.
+        (None, None) if m.source.repo.is_empty() => Vec::new(),
+        (None, None) => forge_releases(m).await?,
     };
     list.sort_by(|a, b| b.published.unwrap_or(0).cmp(&a.published.unwrap_or(0)));
     Ok(list)

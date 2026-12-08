@@ -3,7 +3,7 @@
   "api": 1,
   "id": "romora-emulators",
   "name": "Romora emulators",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Emulators no other source lists yet, kept by Romora until one does. Downloads come from each project's own GitHub releases.",
   "author": "Romora",
   "homepage": "https://github.com/ensapra/romora/tree/main/addons/romora-emulators",
@@ -16,7 +16,7 @@
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/romora-emulators/addon.json",
   "files": {
-    "entries.json": "b043e2dd7c3ba7b9cb5ddae48019c63149802828336c60d954c6c4b9215d3f2c"
+    "entries.json": "f1e650dc941ef831a4b917ecb9f62891cd86bd1b99af17bdb128fceefc5f1870"
   },
   "catalog": {
     "refresh_hours": 168,

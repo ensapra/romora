@@ -173,5 +173,49 @@
         "glob": "ymir-macos-x64-*.zip"
       }
     ]
+  },
+  {
+    "id": "it.dbtecno.pizzaboygba",
+    "name": "Pizza Boy A",
+    "kind": "emulator",
+    "description": "Game Boy Advance emulator for Android (free edition). Closed source, only on Google Play.",
+    "homepage": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygba",
+    "source": {
+      "repo": ""
+    },
+    "systems": [
+      "gba"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "store": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygba",
+        "android": {
+          "package": "it.dbtecno.pizzaboygba"
+        }
+      }
+    ]
+  },
+  {
+    "id": "it.dbtecno.pizzaboygbapro",
+    "name": "Pizza Boy A Pro",
+    "kind": "emulator",
+    "description": "Game Boy Advance emulator for Android (paid edition). Closed source, only on Google Play.",
+    "homepage": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygbapro",
+    "source": {
+      "repo": ""
+    },
+    "systems": [
+      "gba"
+    ],
+    "builds": [
+      {
+        "platform": "android",
+        "store": "https://play.google.com/store/apps/details?id=it.dbtecno.pizzaboygbapro",
+        "android": {
+          "package": "it.dbtecno.pizzaboygbapro"
+        }
+      }
+    ]
   }
 ]

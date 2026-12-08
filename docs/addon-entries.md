@@ -42,10 +42,27 @@ emulators with setup, BIOS and saves, and ports with save folders.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `repo` | yes | `owner/repo`. This is the project's identity: entries from different Addons with the same repo (case ignored) are one project. A project id is `owner--repo` |
+| `repo` | yes | `owner/repo`. This is the project's identity: entries from different Addons with the same repo (case ignored) are one project. A project id is `owner--repo`. May be `""` for an Android app off any forge (a download `page` or a `store` build): its Android app id is then its identity (`android--<app id>`), and it joins any project another Addon lists with the same Android app id |
 | `forge` | no | Host of a Forgejo or Gitea server the repo lives on, e.g. `git.eden-emu.dev`. The project id becomes `host--owner--repo` |
 | `gitlab` | no | `true` for a GitLab project (listed; releases are not read yet) |
 | `renamed_from` | no | Former `owner/repo` names, so a renamed project still merges with older lists and installs |
+| `page` | no | Releases read off the project's own download page instead of a forge, below |
+
+### `source.page`: a download page
+
+Read the way Obtainium reads an HTML source: the newest matching link becomes a release with one
+file (give the build `glob: "*"`).
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `url` | yes | https address of the page (HTML, or a JSON listing) |
+| `links` | no | Regular expression a download address must match. Default: addresses ending in `.apk` |
+| `follow` | no | Patterns of links to open first, one per page on the way |
+| `anywhere` | no | `true` finds addresses anywhere in the text, not only in links (JSON listings) |
+| `no_sort`, `reverse`, `by_file` | no | Take the first match as listed; the lowest instead of the highest; sort by file name only |
+| `version` | no | Regular expression for the version, on the address (or the page with `version_from_page`) |
+| `version_groups` | no | How the groups make the version, e.g. `$1.$2`. Default `$1`. Without `version`, the file name is the version |
+| `user_agent` | no | User-Agent the site wants |
 
 ## `builds`: one per platform
 
@@ -68,6 +85,7 @@ build picks the file.
 | `abis` | no | Android: processor types the APK runs on (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`). Other devices don't see it in the Store |
 | `min_sdk` | no | Android: the oldest Android API level the APK runs on |
 | `signer` | no | Android: SHA-256 of the APK's signing certificate (hex). An APK signed by anyone else is refused |
+| `store` | no | https page (e.g. Google Play) the player installs the app from themselves, for apps Romora can't download. Install shows a short message and opens it; Romora finds the app once Android has it, by its `android.package` |
 
 ### `android`: starting an Android emulator app
 
