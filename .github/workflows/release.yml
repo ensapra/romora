@@ -306,6 +306,18 @@ jobs:
               done
             fi
           done
+          # tauri-action writes the download links while the release is still a draft, as
+          # releases/latest/download/... That 404s for a beta (a pre-release is never "latest") and
+          # would hand an older stable's files to anyone on a newer release, so point every link at
+          # this release's own tag. The signatures cover the files, not latest.json, so they stay valid.
+          if jq -e '.platforms' latest.json > /dev/null; then
+            jq --arg base "https://github.com/$REPO/releases/download/$TAG/" \
+              '.platforms |= map_values(.url |= sub("^https://github.com/[^/]+/[^/]+/releases/(latest/download|download/[^/]+)/"; $base))' \
+              latest.json > latest.fixed.json
+            mv latest.fixed.json latest.json
+            jq '.platforms | map_values(.url)' latest.json
+            gh release upload "$TAG" latest.json --clobber -R "$REPO"
+          fi
           rm latest.json
           # Signatures are embedded in latest.json; the .sig files are redundant. macOS keeps two
           # files: the .dmg to install and the .app.tar.gz the in-app updater downloads.
