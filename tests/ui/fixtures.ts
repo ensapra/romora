@@ -72,6 +72,50 @@ export const test = base.extend<{ library: Page; noErrors: void; group: Group | 
     await use(page);
   },
 });
+/** Replaces navigator.getGamepads with one standard-mapping controller the test presses buttons
+ * on, counting how often Romora reads it so a press can wait for Romora to see it. */
+export async function plugInPad(page: Page, id: string) {
+  await page.addInitScript((padId) => {
+    const state = {
+      id: padId,
+      index: 0,
+      connected: true,
+      mapping: "standard",
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    };
+    const w = window as any;
+    w.__pad = state;
+    w.__padReads = 0;
+    Object.defineProperty(navigator, "getGamepads", { value: () => (w.__padReads++, [state, null, null, null]) });
+  }, id);
+}
+
+/** Presses and releases a controller button, each held until Romora has read the controller,
+ * however slowly frames come: no timing to miss, and no auto-repeat from a long hold. */
+export async function pressPad(page: Page, button: number) {
+  for (const down of [true, false]) {
+    const reads = await page.evaluate(
+      ([b, d]) => {
+        const w = window as any;
+        w.__pad.buttons[b] = { pressed: d, touched: d, value: d ? 1 : 0 };
+        w.__pad.timestamp = performance.now();
+        return w.__padReads as number;
+      },
+      [button, down] as const,
+    );
+    await page.waitForFunction((n) => (window as any).__padReads > n, reads);
+  }
+}
+
+/** Waits until no finite animation or transition is running (looping ones don't count). */
+export async function settled(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity),
+  );
+}
+
 export { expect };
 
 

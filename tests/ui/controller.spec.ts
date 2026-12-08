@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, openLibrary, tab } from "./fixtures";
+import { test, expect, openLibrary, plugInPad, pressPad, tab } from "./fixtures";
 
 // Controller-first navigation with a fake gamepad (standard mapping), plus the keyboard equivalents.
 
@@ -8,35 +8,8 @@ const XBOX: Pad = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e
 const SWITCH: Pad = { id: "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)" };
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
 
-/** Replaces navigator.getGamepads with one controller the test presses buttons on. */
-async function plugIn(page: Page, pad: Pad) {
-  await page.addInitScript((id) => {
-    const state = {
-      id,
-      index: 0,
-      connected: true,
-      mapping: "standard",
-      timestamp: 0,
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
-    };
-    (window as any).__pad = state;
-    Object.defineProperty(navigator, "getGamepads", { value: () => [state, null, null, null] });
-  }, pad.id);
-}
-
-async function press(page: Page, button: number) {
-  await page.evaluate((b) => {
-    const p = (window as any).__pad;
-    p.buttons[b] = { pressed: true, touched: true, value: 1 };
-    p.timestamp = performance.now();
-  }, button);
-  await page.waitForTimeout(80); // a few animation frames, under the 380 ms repeat delay
-  await page.evaluate((b) => {
-    (window as any).__pad.buttons[b] = { pressed: false, touched: false, value: 0 };
-  }, button);
-  await page.waitForTimeout(60);
-}
+const plugIn = (page: Page, pad: Pad) => plugInPad(page, pad.id);
+const press = pressPad;
 
 test.describe("Xbox controller", () => {
   test.beforeEach(async ({ page }) => {
@@ -130,15 +103,15 @@ test.describe("Xbox controller", () => {
     await tab(page, "Library").click();
     await page.locator("main [data-card]").first().focus();
     // Android sends a d-pad press as both a gamepad button and an arrow key.
-    await page.evaluate(() => {
-      const p = (window as any).__pad;
-      p.buttons[15] = { pressed: true, touched: true, value: 1 };
-      p.timestamp = performance.now();
+    const reads = await page.evaluate(() => {
+      const w = window as any;
+      w.__pad.buttons[15] = { pressed: true, touched: true, value: 1 };
+      w.__pad.timestamp = performance.now();
+      return w.__padReads as number;
     });
-    await page.waitForTimeout(40);
+    await page.waitForFunction((n) => (window as any).__padReads > n, reads); // Romora saw the button first
     await page.keyboard.press("ArrowRight");
     await page.evaluate(() => ((window as any).__pad.buttons[15] = { pressed: false, touched: false, value: 0 }));
-    await page.waitForTimeout(60);
     const cards = page.locator("main [data-card]");
     // One step right: the second card, not the third.
     await expect(cards.nth(1)).toBeFocused();
