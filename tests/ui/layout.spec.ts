@@ -35,6 +35,6 @@ test("every screen fits the width @phone", async ({ library: page }) => {
 test("welcome fits the width @phone", async ({ page }) => {
   await page.goto("/?plainart");
   await noSideScroll(page, "Welcome");
-  await page.getByRole("button", { name: "Add source" }).click();
-  await noSideScroll(page, "Welcome › add source");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await noSideScroll(page, "Welcome › RomM address");
 });

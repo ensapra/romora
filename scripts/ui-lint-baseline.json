@@ -54,11 +54,6 @@
     "fontSizes": 0,
     "radii": 0
   },
-  "src/lib/features/welcome/SourceManager.svelte": {
-    "colours": 1,
-    "fontSizes": 0,
-    "radii": 0
-  },
   "src/lib/ui/Glyph.svelte": {
     "colours": 1,
     "fontSizes": 0,
