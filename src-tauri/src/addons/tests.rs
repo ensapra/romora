@@ -448,6 +448,26 @@ fn live_sources() {
     let cache = std::env::temp_dir().join(format!("romora-live-{}", std::process::id()));
     let mut lists = Vec::new();
     for pkg in package::bundled() {
+        if pkg.manifest.catalog.is_none() {
+            // A picture Addon: its first address for a well-known game must be a real picture.
+            if let Some(covers) = super::pictures::Pictures::load(&pkg, super::manifest::Capability::Covers) {
+                let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)"], "title": null, "kind": "boxart" }));
+                assert!(!urls.is_empty(), "{}: no address for Chrono Trigger", pkg.manifest.id);
+                let mut found = None;
+                for url in &urls {
+                    let status = rt.block_on(async { crate::http::client().get(url).send().await.map(|r| r.status()) });
+                    println!("{}: {url} -> {status:?}", pkg.manifest.id);
+                    if status.is_ok_and(|s| s.is_success()) {
+                        found = Some(url);
+                        break;
+                    }
+                }
+                assert!(found.is_some(), "{}: none of its addresses for Chrono Trigger answer", pkg.manifest.id);
+            } else {
+                println!("{}: pictures only, nothing to list", pkg.manifest.id);
+            }
+            continue;
+        }
         let dir = cache.join(&pkg.manifest.id);
         std::fs::create_dir_all(&dir).unwrap();
         let (entries, firmware, report) = rt.block_on(super::run_catalog(&pkg, &dir)).unwrap_or_else(|e| panic!("{}: {e}", pkg.manifest.id));
@@ -500,13 +520,15 @@ fn libretro_thumbnails_addon_points_at_box_art_and_title_screens() {
     let covers = super::pictures::load_for_test(&addon("libretro-thumbnails"), super::manifest::Capability::Covers);
     let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)", "Tom & Jerry: Fists/Fury?"], "title": null, "kind": "boxart" }));
     assert_eq!(urls, [
-        "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20%28USA%29.png",
+        "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20(USA).png",
+        "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Chrono%20Trigger%20(USA).png",
         "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png",
+        "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png",
     ]);
     // A ported game known only by its title: dump names guessed, "The" moved to the end.
     let titles = covers.run("covers", json!({ "console": "n64", "names": [], "title": "The Legend of Zelda: Majora's Mask", "kind": "title" }));
-    assert_eq!(titles.len(), 12, "two name forms, six regions");
-    assert!(titles[0].ends_with("/Named_Titles/Legend%20of%20Zelda%2C%20The%20-%20Majora%27s%20Mask%20%28USA%29.png"), "{}", titles[0]);
+    assert_eq!(titles.len(), 24, "two name forms, six regions, server and mirror");
+    assert!(titles[0].ends_with("/Named_Titles/Legend%20of%20Zelda%2C%20The%20-%20Majora's%20Mask%20(USA).png"), "{}", titles[0]);
     assert_eq!(covers.run("covers", json!({ "console": "boxes", "names": ["x"], "kind": "boxart" })), Vec::<String>::new(), "unknown console");
 }
 

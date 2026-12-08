@@ -3,7 +3,7 @@
   "api": 1,
   "id": "libretro-thumbnails",
   "name": "libretro thumbnails",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.",
   "author": "Romora",
   "homepage": "https://github.com/libretro-thumbnails/libretro-thumbnails",
@@ -15,13 +15,14 @@
     "covers"
   ],
   "hosts": [
-    "thumbnails.libretro.com"
+    "thumbnails.libretro.com",
+    "raw.githubusercontent.com"
   ],
   "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/libretro-thumbnails/addon.json",
   "starts_off": true,
   "legacy_switch": "folder_artwork",
   "files": {
-    "covers.rhai": "9db0a2cd4ddba68ae0274e7ac92d1775ed66ab7907d7f04860b0b688bf56aab8",
+    "covers.rhai": "8acd0b31c7878a585de22a7433cb71a33c3624be2a8d955b4e66b961c4d6af3b",
     "systems.json": "0ffaf25161bf0b8792677e749894549dc87126040cefb08fd4e5b108618822d1"
   },
   "covers": {

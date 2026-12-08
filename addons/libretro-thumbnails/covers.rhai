@@ -1,8 +1,10 @@
 // Box art and title screens from libretro's thumbnail server, found by console and by the
-// game's No-Intro / Redump name. `game` is #{ console, names, title, kind }; `data` is
+// game's No-Intro / Redump name, with libretro's GitHub copy of the same files after each
+// (the server doesn't answer everyone). `game` is #{ console, names, title, kind }; `data` is
 // systems.json (Romora's console slug -> libretro system folder).
 
 fn server() { "https://thumbnails.libretro.com/" }
+fn mirror() { "https://raw.githubusercontent.com/libretro-thumbnails/" }
 fn regions() { ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan, USA)", "(Japan)"] }
 
 // libretro swaps these characters for "_" in file names.
@@ -46,8 +48,12 @@ fn covers(game, data) {
         }
     }
     let out = [];
+    let repo = system;
+    repo.replace(" ", "_");
     for n in names {
-        out.push(server() + url_encode(system) + "/" + folder + "/" + url_encode(file_name(n) + ".png"));
+        let file = url_encode(file_name(n) + ".png");
+        out.push(server() + url_encode(system) + "/" + folder + "/" + file);
+        out.push(mirror() + url_encode(repo) + "/master/" + folder + "/" + file);
     }
     out
 }
