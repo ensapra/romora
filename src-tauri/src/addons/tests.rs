@@ -321,6 +321,9 @@ fn page_and_store_apps_join_their_project_by_android_app_id() {
     assert!(b.store.as_deref().is_some_and(|s| s.starts_with("https://play.google.com/")));
     assert_eq!(b.android.as_ref().unwrap().extras.get("rom_uri").map(String::as_str), Some("{rom_uri}"), "ES-DE says how to start it");
     assert!(pb.support("android").install);
+    // The Store offers it: what it "downloads" is its store page.
+    let d = tauri::async_runtime::block_on(releases::resolve(pb, "android", None, None)).unwrap();
+    assert!(d.url.starts_with("https://play.google.com/"));
 }
 
 #[test]

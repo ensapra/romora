@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, openLibrary, tab } from "./fixtures";
+import { test, expect, openLibrary, plugInPad, pressPad, settled, tab } from "./fixtures";
 
 const homeCards = (page: Page) => page.locator("main [data-home-card]");
 // By the artwork button's label: with options open the cover shows no text.
@@ -94,35 +94,14 @@ test("keyboard opens Home options and Escape returns to the focused game @phone"
 });
 
 test("controller opens and closes Home options @phone", async ({ page }) => {
-  await page.addInitScript(() => {
-    const pad = {
-      id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
-      index: 0,
-      connected: true,
-      mapping: "standard",
-      timestamp: 0,
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
-    };
-    (window as any).__homePad = pad;
-    Object.defineProperty(navigator, "getGamepads", { value: () => [pad, null, null, null] });
-  });
+  await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
   await openLibrary(page);
-  const press = async (button: number) => {
-    await page.evaluate((b) => {
-      const pad = (window as any).__homePad;
-      pad.buttons[b] = { pressed: true, touched: true, value: 1 };
-      pad.timestamp = performance.now();
-    }, button);
-    await page.waitForTimeout(80);
-    await page.evaluate((b) => ((window as any).__homePad.buttons[b] = { pressed: false, touched: false, value: 0 }), button);
-    await page.waitForTimeout(60);
-  };
+  const press = (button: number) => pressPad(page, button);
   await homeCards(page).first().locator("button").first().focus();
   await press(3); // Y opens options on Xbox.
   const dialog = page.getByRole("dialog", { name: /The Legend of Zelda: The Minish Cap/ });
   await expect(dialog).toBeVisible();
-  await page.waitForTimeout(450); // Let the collection settle into its controller rail.
+  await settled(page); // Let the collection settle into its controller rail.
   await press(14); // Left exits the details panel into the game column.
   await expect(homeCards(page).first().locator("[data-card]")).toBeFocused();
   // Down selects the next game in the column; on a phone the games run in a strip, so Right does.
