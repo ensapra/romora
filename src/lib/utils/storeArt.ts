@@ -3,8 +3,10 @@
 import type { StoreItem } from "$lib/api/api";
 import { libretroSystem } from "./consoles";
 
-/** An entry's app icon, as its Addon gives it (https). */
-export function appIconUrl(item: StoreItem): string | null {
+/** An entry's app icon: the one Android shows for the installed app (`deviceIcon`, a PNG data
+ * URL) when there is one, else the one its Addon gives (https). */
+export function appIconUrl(item: StoreItem, deviceIcon?: string | null): string | null {
+  if (deviceIcon && deviceIcon.startsWith("data:image/png;base64,")) return deviceIcon;
   return item.art && /^https:\/\//.test(item.art) ? item.art : null;
 }
 

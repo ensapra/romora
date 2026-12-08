@@ -45,6 +45,9 @@ pub struct Installed {
     /// is put in use; anything else in the folder is the program's own and stays.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+    /// Android: the app's own icon as Android shows it (a PNG data URL). Read live, never saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 impl Installed {
@@ -59,6 +62,7 @@ impl Installed {
             source_id: String::new(),
             channel: Channel::Stable,
             files: Vec::new(),
+            icon: None,
         }
     }
 }
@@ -285,9 +289,10 @@ fn on_android(recorded: Vec<Installed>, catalog: &[(String, Option<String>)], in
                 Some(r) => Installed {
                     version: if app.version.is_empty() { r.version.clone() } else { app.version.clone() },
                     package: app.package.clone(),
+                    icon: app.icon.clone(),
                     ..r.clone()
                 },
-                None => Installed { package: app.package.clone(), ..Installed::new(id, &app.version) },
+                None => Installed { package: app.package.clone(), icon: app.icon.clone(), ..Installed::new(id, &app.version) },
             })
         })
         .collect()
@@ -544,13 +549,16 @@ mod tests {
             Installed { file: "a.apk".into(), path: "/e/azahar/a.apk".into(), package: "org.azahar_emu.azahar".into(), ..Installed::new("azahar", "2") },
         ];
         let installed = [
-            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into() },
+            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into(), icon: Some("data:image/png;base64,AA".into()) },
             // Installed from a store, never through Romora.
-            AndroidApp { package: "org.ppsspp.ppsspp".into(), version: "".into() },
+            AndroidApp { package: "org.ppsspp.ppsspp".into(), version: "".into(), ..Default::default() },
         ];
         let apps = on_android(recorded, &catalog, &installed);
         assert_eq!(apps.iter().map(|a| (a.id.as_str(), a.version.as_str(), a.file.as_str())).collect::<Vec<_>>(), [("melonds", "1.1", "m.apk"), ("ppsspp", "", "")]);
         assert_eq!(apps[0].package, "me.magnum.melonds");
+        assert_eq!(apps[0].icon.as_deref(), Some("data:image/png;base64,AA"), "the icon Android shows comes along");
+        let saved = serde_json::to_value(Installed::new("x", "1")).unwrap();
+        assert!(saved.get("icon").is_none(), "no icon is written into romora.json");
     }
 
     #[test]
@@ -561,7 +569,7 @@ mod tests {
             Installed { file: "s.apk".into(), path: "/e/skyemu/s.apk".into(), package: "com.sky.SkyEmu".into(), ..Installed::new("skyemu", "3") },
             Installed { file: "n.apk".into(), path: "/e/newemu/n.apk".into(), package: "org.new.emu".into(), ..Installed::new("newemu", "1") },
         ];
-        let installed = [AndroidApp { package: "com.sky.SkyEmu".into(), version: "3.1".into() }, AndroidApp { package: "org.new.emu".into(), version: "".into() }];
+        let installed = [AndroidApp { package: "com.sky.SkyEmu".into(), version: "3.1".into(), ..Default::default() }, AndroidApp { package: "org.new.emu".into(), version: "".into(), ..Default::default() }];
         let apps = on_android(recorded, &catalog, &installed);
         assert_eq!(apps.iter().map(|a| (a.id.as_str(), a.package.as_str())).collect::<Vec<_>>(), [("skyemu", "com.sky.SkyEmu"), ("newemu", "org.new.emu")]);
     }

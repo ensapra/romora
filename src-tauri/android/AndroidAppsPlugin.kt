@@ -2,11 +2,15 @@ package dev.romora.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.util.Base64
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -16,6 +20,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 @InvokeArg
@@ -48,19 +53,42 @@ class AppApkArgs {
 @TauriPlugin
 class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
 
-  /** The asked-for packages that are installed, each with its version name. */
+  /** The asked-for packages that are installed, each with its version name and app icon. */
   @Command
   fun installedPackages(invoke: Invoke) {
     val asked = invoke.parseArgs(PackagesArgs::class.java).packages
     val found = JSArray()
     for (name in asked) {
-      val version = installedVersion(name) ?: continue
+      val info = installedInfo(name) ?: continue
       found.put(JSObject().apply {
         put("package", name)
-        put("version", version)
+        put("version", info.versionName ?: "")
+        iconOf(info)?.let { put("icon", it) }
       })
     }
     invoke.resolve(JSObject().apply { put("installed", found) })
+  }
+
+  /** Icons already drawn, by package and the time it was last installed or updated. */
+  private val icons = HashMap<String, Pair<Long, String>>()
+
+  /** The app's own launcher icon as a small PNG data URL, as Android shows it. */
+  private fun iconOf(info: PackageInfo): String? {
+    icons[info.packageName]?.takeIf { it.first == info.lastUpdateTime }?.let { return it.second }
+    return try {
+      val drawable = activity.packageManager.getApplicationIcon(info.packageName)
+      val size = 96
+      val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+      drawable.setBounds(0, 0, size, size)
+      drawable.draw(Canvas(bitmap))
+      val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+      bitmap.recycle()
+      val url = "data:image/png;base64," + Base64.encodeToString(png, Base64.NO_WRAP)
+      icons[info.packageName] = info.lastUpdateTime to url
+      url
+    } catch (e: Exception) {
+      null
+    }
   }
 
   /**
@@ -111,15 +139,9 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   fun apkPackage(invoke: Invoke) {
     try {
       val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
-      val pm = activity.packageManager
       @Suppress("DEPRECATION")
       val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-      @Suppress("DEPRECATION")
-      val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(flags.toLong()))
-      } else {
-        pm.getPackageArchiveInfo(apk.path, flags)
-      }
+      val info = archiveInfo(apk, flags)
       @Suppress("DEPRECATION")
       val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val s = info?.signingInfo
@@ -139,7 +161,11 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  /** Opens Android's install screen, first asking for "Install unknown apps" if needed. */
+  /**
+   * Opens Android's install screen, first asking for "Install unknown apps" if needed, and
+   * answers once the player has closed it: `installed` is whether Android now has this APK's
+   * version of the app (a declined install or update answers false).
+   */
   @Command
   fun installApk(invoke: Invoke) {
     try {
@@ -148,8 +174,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
         startActivityForResult(invoke, ApkInstall.permissionIntent(activity), "installPermissionResult")
         return
       }
-      ApkInstall.openInstaller(activity, apk)
-      invoke.resolve()
+      startActivityForResult(invoke, ApkInstall.installerIntent(activity, apk), "installResult")
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not open the installer")
     }
@@ -163,10 +188,38 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
       return
     }
     try {
-      ApkInstall.openInstaller(activity, ownApk(invoke.parseArgs(AppApkArgs::class.java).path))
-      invoke.resolve()
+      val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+      startActivityForResult(invoke, ApkInstall.installerIntent(activity, apk), "installResult")
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not open the installer")
+    }
+  }
+
+  /** The install screen closed. Its result code isn't trusted: Android itself is asked. */
+  @ActivityCallback
+  fun installResult(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+    try {
+      val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+      val archive = archiveInfo(apk, 0)
+      val have = archive?.packageName?.let { installedInfo(it) }
+      val installed = archive != null && have != null && versionCode(have) >= versionCode(archive)
+      invoke.resolve(JSObject().apply { put("installed", installed) })
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not check the install")
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun versionCode(info: PackageInfo): Long =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+
+  @Suppress("DEPRECATION")
+  private fun archiveInfo(apk: File, flags: Int): PackageInfo? {
+    val pm = activity.packageManager
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(flags.toLong()))
+    } else {
+      pm.getPackageArchiveInfo(apk.path, flags)
     }
   }
 
@@ -175,7 +228,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   fun uninstallPackage(invoke: Invoke) {
     try {
       val name = invoke.parseArgs(PackageArgs::class.java).packageName
-      if (installedVersion(name) == null) {
+      if (installedInfo(name) == null) {
         invoke.resolve()
         return
       }
@@ -188,15 +241,14 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Suppress("DEPRECATION")
-  private fun installedVersion(name: String): String? =
+  private fun installedInfo(name: String): PackageInfo? =
     try {
       val pm = activity.packageManager
-      val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0))
       } else {
         pm.getPackageInfo(name, 0)
       }
-      info.versionName ?: ""
     } catch (e: PackageManager.NameNotFoundException) {
       null
     }

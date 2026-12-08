@@ -5,7 +5,7 @@
   import type { StoreItem } from "$lib/api/api";
   import StoreArt from "$lib/components/StoreArt.svelte";
   import { famousCovers } from "$lib/utils/famousGames";
-  import { lib } from "$lib/state/state.svelte";
+  import { deviceIcon, lib } from "$lib/state/state.svelte";
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { appIconUrl } from "$lib/utils/storeArt";
   import { consoleName } from "$lib/utils/consoles";
@@ -75,7 +75,7 @@
           {#if s.item.kind === "emulator"}
             <!-- An emulator: a fan of the player's games it plays (or the console's best-known games)
                  beside its icon over a glow of its own colours, centred where a port's picture sits. -->
-            {@const icon = appIconUrl(s.item)}
+            {@const icon = appIconUrl(s.item, deviceIcon(s.item.id))}
             {@const mine = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
             {@const covers = mine.length ? mine.map((g) => gameCover(g) as string) : famousCovers(s.item.systems[0] ?? "")}
             <div class="art emu-art">
