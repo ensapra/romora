@@ -6,9 +6,9 @@
 //! profile, pictures) are taken from the others. Every source is kept, so the player can
 //! switch.
 //!
-//! Profiles-only Addons (`lists == false`) never make a project appear: their entries only
-//! fill in what the listing sources leave out, down to a build's launch details, and their
-//! firmware lists tell BIOS checks which dumps are good.
+//! Profiles-only Addons (`lists == false`) and `setup_only` entries never make a project
+//! appear: they only fill in what the listing sources leave out, down to a build's launch
+//! details, and firmware lists tell BIOS checks which dumps are good.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -76,15 +76,16 @@ pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choi
                 order.push(key.clone());
                 Vec::new()
             });
-            match group.iter_mut().find(|(r, _)| *r == rank) {
+            // (An Addon's own setup for a project it also lists stays apart, to fill in later.)
+            match group.iter_mut().find(|(r, m)| *r == rank && m.setup_only == e.setup_only) {
                 Some((_, same)) => absorb_games(same, e),
                 None => group.push((rank, e.clone())),
             }
         }
     }
-    // A project shows up only when an Addon that lists things has it.
-    let listing = |rank: &usize| listed.get(*rank).is_some_and(|l| l.lists);
-    order.retain(|key| groups.get(key).is_some_and(|g| g.iter().any(|(rank, _)| listing(rank))));
+    // A project shows up only when an Addon that lists things has it, as more than setup.
+    let listing = |rank: &usize, m: &Manifest| listed.get(*rank).is_some_and(|l| l.lists) && !m.setup_only;
+    order.retain(|key| groups.get(key).is_some_and(|g| g.iter().any(|(rank, m)| listing(rank, m))));
     let kinds_of = |key: &str| order.iter().filter(|(k, _)| k == key).count();
     let firmware = firmware_by_console(listed);
 
@@ -92,7 +93,7 @@ pub fn merge_ranked(listed: &[Listed], rank: &dyn Fn(usize, Kind) -> usize, choi
         .iter()
         .map(|key| {
             let group = groups.remove(key).unwrap_or_default();
-            let (sources, profiles): (Vec<_>, Vec<_>) = group.into_iter().partition(|(rank, _)| listing(rank));
+            let (sources, profiles): (Vec<_>, Vec<_>) = group.into_iter().partition(|(rank, m)| listing(rank, m));
             // An app known only by its Android app id (read off a web page, or from an app
             // store) still belongs to the project's repository when another Addon names it.
             let repo = sources.iter().chain(&profiles).map(|(_, m)| m).find(|m| !m.source.repo.is_empty()).map(|m| (m.id.clone(), m.source.clone()));
@@ -437,7 +438,7 @@ mod tests {
         let none = Firmware::new();
         let firmware = Firmware::from([("psx".to_string(), vec![crate::catalog::KnownFile { name: "scph5501.bin".into(), size: 524288, md5: Some("490f666e1afb15b7362b406ed1cea246".into()) }])]);
         let out = merge(
-            &[Listed { addon: "emulator-setup", name: "P", entries: &profiles, lists: false, firmware: &firmware },
+            &[Listed { addon: "setup", name: "P", entries: &profiles, lists: false, firmware: &firmware },
               Listed { addon: "quiver", name: "Q", entries: &listing, lists: true, firmware: &none }],
             &BTreeMap::new(), "windows-x86_64");
         assert_eq!(out.len(), 1, "a profile alone lists nothing");

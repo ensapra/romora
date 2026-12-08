@@ -19,11 +19,8 @@ pub struct Package {
     pub origin: String,
 }
 
-/// Default Addons the app no longer ships, removed from players' installs on launch so their
-/// lists stop counting: libretro-firmware (replaced by retrobios, 2026-12-08).
-pub const RETIRED: &[&str] = &["libretro-firmware"];
-
-/// The default Addons built into the app, from the repository's `addons/` folder.
+/// The default Addons built into the app (the folders `addons/defaults.json` names), in the
+/// order they start in.
 pub fn bundled() -> Vec<Package> {
     bundled_checked()
         .into_iter()
@@ -38,9 +35,10 @@ fn bundled_checked() -> Vec<(String, Result<Package, String>)> {
             by_addon.entry(addon).or_default().insert(file.to_string(), bytes.to_vec());
         }
     }
-    by_addon
-        .into_iter()
-        .filter_map(|(id, mut files)| {
+    DEFAULTS
+        .iter()
+        .filter_map(|id| {
+            let mut files = by_addon.remove(id)?;
             let text = files.remove(manifest::FILE)?;
             let pkg = Manifest::parse(&String::from_utf8_lossy(&text)).and_then(|m| {
                 let pkg = Package { manifest: m, files, origin: format!("built-in:{id}") };
@@ -53,6 +51,8 @@ fn bundled_checked() -> Vec<(String, Result<Package, String>)> {
 
 /// `addons/<id>/<file>` of the repository, listed by build.rs.
 const BUNDLED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/addon_files.rs"));
+/// The ids in `addons/defaults.json`, in order.
+const DEFAULTS: &[&str] = include!(concat!(env!("OUT_DIR"), "/addon_defaults.rs"));
 
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -350,15 +350,15 @@ pub mod tests {
     #[test]
     fn built_in_addons_are_valid() {
         for (id, r) in bundled_checked() {
-            assert!(r.is_ok(), "{id}: {}", r.err().unwrap_or_default());
+            let pkg = r.unwrap_or_else(|e| panic!("{id}: {e}"));
+            assert_eq!(pkg.manifest.id, id, "addons/{id}/addon.json names another id");
         }
         let all = bundled();
-        let ids: Vec<&str> = all.iter().map(|p| p.manifest.id.as_str()).collect();
-        for want in ["emulator-setup", "es-de", "obtainium-emulators", "quiver", "recomplauncher", "retrobios", "romora-emulators", "scoop-emulators"] {
-            assert!(ids.contains(&want), "{want} missing from {ids:?}");
-        }
-        for gone in RETIRED {
-            assert!(!ids.contains(gone), "{gone} is retired but still bundled");
+        assert_eq!(all.len(), DEFAULTS.len(), "every default Addon loads");
+        for p in &all {
+            for r in &p.manifest.replaces {
+                assert!(!DEFAULTS.contains(&r.as_str()), "{} replaces {r}, which is still a default", p.manifest.id);
+            }
         }
     }
 }

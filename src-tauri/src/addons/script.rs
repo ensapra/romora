@@ -35,6 +35,8 @@ fn engine(started: Instant) -> Engine {
     e.register_fn("iso_date", iso_date);
     e.register_fn("console_slug", console_slug);
     e.register_fn("parse_json", parse_json);
+    e.register_fn("url_encode", url_encode);
+    e.register_fn("strip_accents", strip_accents);
     // Sources written in JavaScript send times as floats.
     e.register_fn("iso_date", |ms: f64| iso_date(ms as i64));
     e
@@ -47,14 +49,23 @@ pub fn check(source: &str) -> Result<(), String> {
 
 /// Calls `function(args…)` in `source` and returns what it returns, as JSON.
 pub fn call(source: &str, function: &str, args: Vec<Value>) -> Result<Value, String> {
+    call_compiled(&compile(source)?, function, args)
+}
+
+/// A script compiled once, to call many times (picture Addons run once per game or app).
+pub fn compile(source: &str) -> Result<rhai::AST, String> {
+    engine(Instant::now()).compile(source).map_err(|e| format!("script: {e}"))
+}
+
+/// Calls `function(args…)` in a compiled script.
+pub fn call_compiled(ast: &rhai::AST, function: &str, args: Vec<Value>) -> Result<Value, String> {
     let engine = engine(Instant::now());
-    let ast = engine.compile(source).map_err(|e| format!("script: {e}"))?;
     let args: Vec<Dynamic> = args
         .into_iter()
         .map(|a| rhai::serde::to_dynamic(a).map_err(|e| e.to_string()))
         .collect::<Result<_, _>>()?;
     let out: Dynamic = engine
-        .call_fn(&mut Scope::new(), &ast, function, args)
+        .call_fn(&mut Scope::new(), ast, function, args)
         .map_err(|e| format!("script {function}: {e}"))?;
     rhai::serde::from_dynamic::<Value>(&out).map_err(|e| format!("script {function} returned {e}"))
 }
@@ -69,6 +80,27 @@ fn parse_json(text: &str) -> Dynamic {
 fn console_slug(name: &str) -> String {
     let tail = name.rsplit(" - ").next().unwrap_or(name);
     crate::platforms::canonical(name).or_else(|| crate::platforms::canonical(tail)).unwrap_or_default().to_string()
+}
+
+/// Text made safe for one part of an address (a path segment or a query value): everything
+/// but letters, digits and `-_.~` becomes `%XX` (UTF-8).
+pub fn url_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Latin letters without their accents ("Pokémon" -> "Pokemon"), as dump names write them.
+fn strip_accents(text: &str) -> String {
+    const FROM: &str = "àáâãäåèéêëìíîïòóôõöùúûüýÿñçÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝÑÇ";
+    const TO: &str = "aaaaaaeeeeiiiiooooouuuuyyncAAAAAAEEEEIIIIOOOOOUUUUYNC";
+    text.chars().map(|c| FROM.chars().position(|f| f == c).and_then(|i| TO.chars().nth(i)).unwrap_or(c)).collect()
 }
 
 /// `owner/repo` from a GitHub address (`https://github.com/o/r/...`), else "".
@@ -170,6 +202,12 @@ mod tests {
         for (name, slug) in [("psx", "psx"), ("Sony - PlayStation", "psx"), ("Nintendo - Game Boy Advance", "gba"), ("Sega - Dreamcast", "dc"), ("n3ds", "3ds"), ("gc", "ngc"), ("Nothing like this", "")] {
             assert_eq!(console_slug(name), slug, "{name}");
         }
+    }
+
+    #[test]
+    fn address_and_name_helpers() {
+        let out = call(r#"fn f() { [url_encode("Sega - Mega Drive (USA).png"), strip_accents("Pokémon Café")] }"#, "f", vec![]).unwrap();
+        assert_eq!(out, json!(["Sega%20-%20Mega%20Drive%20%28USA%29.png", "Pokemon Cafe"]));
     }
 
     #[test]

@@ -13,7 +13,7 @@ describe("source helpers", () => {
   });
 
   it("moves items one step and leaves boundary moves unchanged", () => {
-    expect(moveItem(["local", "romm", "libretro"], 1, -1)).toEqual(["romm", "local", "libretro"]);
+    expect(moveItem(["local", "romm", "online"], 1, -1)).toEqual(["romm", "local", "online"]);
     const original = ["one", "two"];
     expect(moveItem(original, 0, -1)).toBe(original);
   });

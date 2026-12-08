@@ -16,7 +16,8 @@ if (!dirs.length) {
 
 function walk(dir, root = dir) {
   return readdirSync(dir).flatMap((name) => {
-    if (name.startsWith(".")) return [];
+    // Hidden files, and an Addon's own maintenance tools (`tools/`), are not part of it.
+    if (name.startsWith(".") || (dir === root && name === "tools")) return [];
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return walk(path, root);
     const rel = relative(root, path).split(sep).join("/");

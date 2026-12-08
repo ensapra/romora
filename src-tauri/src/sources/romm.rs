@@ -52,7 +52,7 @@ fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
     let has_cover = cover.is_some()
         || rom.path_cover_large.as_deref().is_some_and(|p| !p.is_empty())
         || rom.path_cover_small.as_deref().is_some_and(|p| !p.is_empty())
-        || (lib.settings().artwork().online && crate::platforms::libretro_system(&rom.platform_slug).is_some());
+        || (lib.settings().artwork().online && crate::addons::pictures::covers_known(&rom.platform_slug));
     Game {
         id: id.clone(),
         name: title(rom),
@@ -115,9 +115,9 @@ impl RomSource for RommSource {
                         super::artwork::romm_cover(lib, id, &self.id, &rom, size).await
                     }
                 }
-                crate::settings::ArtworkSource::Libretro => {
+                crate::settings::ArtworkSource::Online => {
                     let names = artwork_names(&rom);
-                    super::artwork::libretro_cover_named(lib, id, &rom.platform_slug, &names).await.ok().flatten()
+                    super::artwork::online_cover_named(lib, id, &rom.platform_slug, &names).await.ok().flatten()
                 }
             };
             if found.is_some() { return Ok(found); }

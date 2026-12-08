@@ -13,12 +13,13 @@
     "tauri": "tauri",
     "build:preview": "vite build --config preview/vite.config.ts",
     "screenshots": "npm run build:preview && node scripts/screenshots.mjs",
-    "test": "vitest run && npm run test:contract && npm run lint:ui",
+    "test": "vitest run && npm run test:contract && npm run lint:ui && npm run check:addons",
     "test:unit": "vitest run",
     "test:contract": "node --test tests/contract.test.mjs tests/version-code.test.mjs",
     "test:ui": "playwright test",
     "test:romm": "node tests/romm/seed.mjs && cargo test --manifest-path src-tauri/Cargo.toml romm_live -- --ignored --test-threads=1",
-    "lint:ui": "node scripts/lint-ui.mjs"
+    "lint:ui": "node scripts/lint-ui.mjs",
+    "check:addons": "node scripts/check-addons.mjs"
   },
   "license": "MIT",
   "dependencies": {
@@ -34,6 +35,7 @@
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tauri-apps/cli": "^2",
+    "ajv": "^8.20.0",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
     "typescript": "~6.0.3",

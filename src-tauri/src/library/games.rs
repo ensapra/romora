@@ -127,7 +127,7 @@ pub async fn list_games(
 }
 
 /// Copies a game's cover into the cache (from RomM, or for folder games from the folder or
-/// libretro-thumbnails when that is on) and returns its file path. `size` is how big the view
+/// a covers Addon when one is on) and returns its file path. `size` is how big the view
 /// shows it (cards: small, the info panel: large), so RomM sends its thumbnail where that will do.
 #[tauri::command]
 pub async fn game_cover(lib: State<'_, Library>, id: String, size: Option<ArtSize>) -> Result<Option<String>, String> {
@@ -151,7 +151,7 @@ fn artwork_option(source: ArtworkSource, path: Option<PathBuf>, selected: bool) 
     let (id, label) = match source {
         ArtworkSource::Local => ("local", "In the games folder"),
         ArtworkSource::Romm => ("romm", "RomM server"),
-        ArtworkSource::Libretro => ("libretro", "Online thumbnails"),
+        ArtworkSource::Online => ("online", "Found online"),
     };
     ArtworkOption { source: id.into(), label: label.into(), path: path.map(|p| p.to_string_lossy().into_owned()), selected }
 }
@@ -173,7 +173,7 @@ pub fn artwork_options(lib: State<'_, Library>, id: String) -> Result<Vec<Artwor
     } else {
         pin.or_else(|| artwork::first_available_source(&order, |s| artwork::cached_from(&lib, &id, s, ArtSize::Small).is_some())).or(order.first().copied())
     };
-    for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro] {
+    for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online] {
         options.push(artwork_option(source, artwork::cached_from(&lib, &id, source, ArtSize::Small), selected == Some(source)));
     }
     Ok(options)

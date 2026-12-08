@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/entry.schema.json",
+  "title": "Romora Addon entry, v1",
+  "description": "One port or emulator as an Addon gives it: from a `catalog` (it lists the project) or `profiles` (it only adds setup to a project other Addons list). Entries are matched across Addons by repository, never by name. Field by field: docs/addon-entries.md.",
+  "type": "object",
+  "required": ["id", "name", "kind", "source"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 200, "description": "The entry's id in this Addon. Romora makes its own id from the repository." },
+    "name": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["port", "emulator"] },
+    "setup_only": { "type": "boolean", "description": "Only adds setup to a project another Addon lists; never shows up on its own. Entries of an Addon without `catalog` always are." },
+    "source": { "$ref": "#/$defs/source" },
+    "description": { "type": "string" },
+    "homepage": { "$ref": "common.schema.json#/$defs/https" },
+    "license": { "type": "string" },
+    "method": { "enum": ["recomp", "decomp", "runtime"], "description": "Ports: how the port was made." },
+    "requires": { "type": "string", "description": "What the player needs besides the port, in words (e.g. the original game)." },
+    "tier": { "enum": ["S", "A", "B", "C", "D"] },
+    "aliases": { "type": "array", "items": { "type": "string" } },
+    "added": { "type": "string", "description": "When the source added it, YYYY-MM-DD." },
+    "updated": { "type": "integer", "description": "When it last changed, Unix seconds." },
+    "ended": { "type": "string", "description": "Why it is no longer developed, when it isn't." },
+    "popularity": { "type": "integer", "minimum": 0 },
+    "rating": { "type": "object", "required": ["score", "count"], "additionalProperties": false, "properties": { "score": { "type": "number", "minimum": 0, "maximum": 5 }, "count": { "type": "integer", "minimum": 0 } } },
+    "reports": { "type": "object", "additionalProperties": false, "properties": { "broken": { "type": "integer", "minimum": 0 }, "issues": { "type": "integer", "minimum": 0 } } },
+    "ai": { "enum": ["generated", "assisted"], "description": "Made with AI, as the source says." },
+    "art": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon": { "$ref": "common.schema.json#/$defs/https" },
+        "cover": { "$ref": "common.schema.json#/$defs/https" },
+        "hero": { "$ref": "common.schema.json#/$defs/https" },
+        "logo": { "$ref": "common.schema.json#/$defs/https" }
+      }
+    },
+    "builds": { "type": "array", "items": { "$ref": "#/$defs/build" } },
+    "pins": { "type": "object", "description": "SHA-256 of release files the source checked, by file name.", "additionalProperties": { "$ref": "common.schema.json#/$defs/sha256" } },
+    "profile": { "type": "object", "description": "The project's recomplauncher.json (format 1), when the source keeps a copy." },
+    "unsupported": { "type": "string", "description": "Why Romora can't install it." },
+    "manual_steps": { "type": "array", "items": { "type": "string" } },
+    "games": { "type": "array", "items": { "$ref": "#/$defs/game" }, "description": "Ports: the games it plays." },
+    "systems": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/console" }, "description": "Emulators: the consoles it runs." },
+    "setup": { "$ref": "#/$defs/setup" },
+    "bios": { "type": "array", "items": { "$ref": "#/$defs/bios" } },
+    "saves": { "type": "array", "items": { "$ref": "#/$defs/saves" } },
+    "no_saves": { "type": "boolean", "description": "It keeps no saves Romora could sync." },
+    "saves_note": { "type": "string", "description": "Why its saves can't sync, in words, when they can't." },
+    "save_formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["systems", "ext", "format"],
+        "additionalProperties": false,
+        "properties": {
+          "systems": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/console" } },
+          "ext": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,32}$" },
+          "format": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,32}$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["repo"],
+      "additionalProperties": false,
+      "properties": {
+        "repo": { "type": "string", "pattern": "^$|^[^/\\s]+/[^/\\s]+$", "description": "owner/repo, or empty for an app known only by its Android app id." },
+        "forge": { "$ref": "common.schema.json#/$defs/hostName", "description": "A Forgejo or Gitea host; GitHub when left out." },
+        "gitlab": { "type": "boolean" },
+        "renamed_from": { "type": "array", "items": { "type": "string" } },
+        "page": { "$ref": "#/$defs/page" }
+      }
+    },
+    "page": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "description": "Releases read off the project's own download page.",
+      "properties": {
+        "url": { "$ref": "common.schema.json#/$defs/https" },
+        "links": { "type": "string", "description": "Regular expression the download links match." },
+        "follow": { "type": "array", "items": { "type": "string" } },
+        "anywhere": { "type": "boolean" },
+        "no_sort": { "type": "boolean" },
+        "reverse": { "type": "boolean" },
+        "by_file": { "type": "boolean" },
+        "version": { "type": "string" },
+        "version_groups": { "type": "string" },
+        "version_from_page": { "type": "boolean" },
+        "user_agent": { "type": "string" }
+      }
+    },
+    "build": {
+      "type": "object",
+      "required": ["platform"],
+      "additionalProperties": false,
+      "properties": {
+        "platform": { "$ref": "common.schema.json#/$defs/platform" },
+        "asset": { "type": "string", "description": "Release file name, exactly." },
+        "glob": { "type": "string", "description": "Release file name pattern, `*` and `?`." },
+        "url": { "$ref": "common.schema.json#/$defs/https" },
+        "repo": { "type": "string", "description": "Another repository the build is released from." },
+        "store": { "$ref": "common.schema.json#/$defs/https", "description": "Store page of an app that only installs from there." },
+        "executable": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" }, "description": "Launch arguments; {rom} and other placeholders are filled in." },
+        "window": { "$ref": "common.schema.json#/$defs/perWindowMode", "description": "Extra arguments per window mode." },
+        "rom_beside_executable": { "type": "boolean" },
+        "android": { "$ref": "#/$defs/android" },
+        "abis": { "type": "array", "items": { "type": "string" } },
+        "min_sdk": { "type": "integer", "minimum": 1 },
+        "signer": { "type": "string", "description": "SHA-256 of the APK signing certificate." }
+      }
+    },
+    "android": {
+      "type": "object",
+      "required": ["package"],
+      "additionalProperties": false,
+      "properties": {
+        "package": { "type": "string", "pattern": "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$" },
+        "activity": { "type": "string" },
+        "action": { "type": "string" },
+        "data": { "type": "string" },
+        "extras": { "$ref": "common.schema.json#/$defs/stringMap" },
+        "rom_path": { "type": "boolean" },
+        "cores": { "$ref": "common.schema.json#/$defs/stringMap", "description": "Per console, the core a multi-core app starts." },
+        "config": {
+          "type": "object",
+          "required": ["file", "values"],
+          "additionalProperties": false,
+          "properties": { "file": { "type": "string" }, "values": { "$ref": "common.schema.json#/$defs/stringMap" } }
+        }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Settings Romora writes into the emulator's config file.",
+      "properties": {
+        "format": { "enum": ["ini", "toml", "json"] },
+        "config": { "$ref": "common.schema.json#/$defs/perPlatform", "description": "The config file per platform." },
+        "portable": { "type": "array", "items": { "type": "string" } },
+        "always": { "type": "object", "description": "Written every launch." },
+        "defaults": { "type": "object", "description": "Written once, when not set." },
+        "only_existing": { "type": "boolean" },
+        "window": { "$ref": "common.schema.json#/$defs/perWindowMode" },
+        "achievements": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "values": { "type": "object" }, "token_file": { "type": "string" } }
+        }
+      }
+    },
+    "bios": {
+      "type": "object",
+      "required": ["system", "name", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "system": { "$ref": "common.schema.json#/$defs/console" },
+        "name": { "type": "string" },
+        "id": { "type": "string" },
+        "files": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "optional": { "type": "boolean" },
+        "hint": { "type": "string" },
+        "place": { "$ref": "common.schema.json#/$defs/perPlatform", "description": "Where the emulator reads it, per platform." },
+        "known": { "type": "array", "items": { "$ref": "firmware.schema.json#/$defs/knownFile" } },
+        "verified": { "type": "boolean", "description": "Only a file with one of the known checksums is copied." }
+      }
+    },
+    "saves": {
+      "type": "object",
+      "required": ["platform", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "platform": { "anyOf": [{ "$ref": "common.schema.json#/$defs/platform" }, { "const": "*" }] },
+        "path": { "type": "string" },
+        "matching": { "enum": ["rom", "changed", "tree"] }
+      }
+    },
+    "game": {
+      "type": "object",
+      "required": ["platform", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "platform": { "$ref": "common.schema.json#/$defs/console" },
+        "title": { "type": "string" },
+        "sha1": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-fA-F]{40}$" } },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "cover": { "$ref": "common.schema.json#/$defs/https" },
+        "igdb": { "type": "integer" }
+      }
+    }
+  }
+}

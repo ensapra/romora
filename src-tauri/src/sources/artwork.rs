@@ -2,8 +2,8 @@
 //!
 //! 1. An image next to the game with the same name (`Chrono Trigger (USA).png`), or inside a
 //!    multi-file game's folder (`cover.png`, or named like the folder). Always used.
-//! 2. Box art from libretro-thumbnails, looked up by console and file name (No-Intro / Redump
-//!    names match best). Off by default: Settings › Library › "Find artwork online".
+//! 2. Box art looked up online by the covers Addons in use (Settings › Addons), by console and
+//!    file name (No-Intro / Redump names match best).
 //!
 //! Either way the image is copied into Romora's cache; the games folder is only read.
 
@@ -11,9 +11,7 @@ use std::{path::{Path, PathBuf}, sync::OnceLock, time::{Duration, SystemTime}};
 
 use super::folder::{main_file, Entry};
 use crate::{library::Library, settings::ArtworkSource};
-use crate::platforms;
 
-const THUMBNAILS: &str = "https://thumbnails.libretro.com/";
 const IMAGES: &[&str] = &["png", "jpg", "jpeg", "webp"];
 /// Box art is small; anything bigger than this is not what we asked for.
 const MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -22,7 +20,7 @@ const MISS_TTL: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 static ONLINE_FETCHES: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
 
 fn source_name(source: ArtworkSource) -> &'static str {
-    match source { ArtworkSource::Local => "local", ArtworkSource::Romm => "romm", ArtworkSource::Libretro => "libretro" }
+    match source { ArtworkSource::Local => "local", ArtworkSource::Romm => "romm", ArtworkSource::Online => "online" }
 }
 
 fn key(id: &str, source: ArtworkSource) -> String {
@@ -98,7 +96,7 @@ pub fn first_available_source(order: &[ArtworkSource], mut available: impl FnMut
 /// Remove automatic covers and failure markers so refresh retries all configured providers.
 /// Custom artwork lives in a separate `custom` cache and is deliberately kept.
 pub fn clear_automatic_cache(lib: &Library, id: &str) {
-    for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Libretro] {
+    for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online] {
         for size in [ArtSize::Small, ArtSize::Large] {
             let _ = std::fs::remove_file(sized_cache_file(lib, id, source, size));
         }
@@ -183,16 +181,11 @@ pub fn beside(entry: &Entry) -> Option<PathBuf> {
     }
 }
 
-/// Whether an online lookup is worth trying: libretro knows the console and we have not
-/// already been told it has nothing.
+/// Whether an online lookup is worth trying: a covers Addon knows the console and has not
+/// already said it has nothing.
 pub fn may_have_thumbnail(lib: &Library, entry: &Entry) -> bool {
-    platforms::libretro_system(&entry.platform).is_some()
-        && !provider_missed_recently(lib, &entry.id, ArtworkSource::Libretro)
-}
-
-/// libretro-thumbnails replaces these characters in file names with `_`.
-fn thumbnail_name(name: &str) -> String {
-    name.chars().map(|c| if "&*/:`<>?\\|\"".contains(c) { '_' } else { c }).collect()
+    crate::addons::pictures::covers_known(&entry.platform)
+        && !provider_missed_recently(lib, &entry.id, ArtworkSource::Online)
 }
 
 /// Names to try, best first: the file (or folder) name, then a multi-file game's main file.
@@ -210,12 +203,6 @@ fn candidate_names(entry: &Entry) -> Vec<String> {
     }
     out.dedup();
     out
-}
-
-pub fn thumbnail_url(system: &str, name: &str) -> Option<reqwest::Url> {
-    let mut url = reqwest::Url::parse(THUMBNAILS).ok()?;
-    url.path_segments_mut().ok()?.pop_if_empty().push(system).push("Named_Boxarts").push(&format!("{}.png", thumbnail_name(name)));
-    Some(url)
 }
 
 /// Writes a cover into the cache.
@@ -250,20 +237,25 @@ pub async fn fetch_image(client: &reqwest::Client, url: reqwest::Url) -> Result<
     Ok((!bytes.is_empty() && bytes.len() <= MAX_BYTES).then(|| bytes.to_vec()))
 }
 
-async fn fetch_thumbnail(system: &str, names: &[String]) -> Result<Option<Vec<u8>>, String> {
-    let permit = ONLINE_FETCHES.get_or_init(|| tokio::sync::Semaphore::new(4)).acquire().await.map_err(|e| e.to_string())?;
+/// The first picture the covers Addons point at that is really there.
+async fn fetch_online(platform: &str, names: &[String]) -> Result<Option<Vec<u8>>, String> {
+    let query = crate::addons::pictures::CoverQuery { console: platform.to_string(), names: names.to_vec(), ..Default::default() };
+    let urls = crate::addons::pictures::cover_urls(&query);
+    if urls.is_empty() {
+        return Ok(None);
+    }
+    let _permit = ONLINE_FETCHES.get_or_init(|| tokio::sync::Semaphore::new(4)).acquire().await.map_err(|e| e.to_string())?;
     let client = reqwest::Client::builder()
         .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())?;
-    for name in names {
-        let Some(url) = thumbnail_url(system, name) else { continue };
+    for (_, url) in urls {
+        let Ok(url) = reqwest::Url::parse(&url) else { continue };
         if let Some(bytes) = fetch_image(&client, url).await?.filter(|b| valid_image(b)) {
             return Ok(Some(bytes));
         }
     }
-    drop(permit);
     Ok(None)
 }
 
@@ -289,28 +281,26 @@ pub async fn local_cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>
     Ok(None)
 }
 
-/// A libretro-thumbnails image, cached separately from local box art.
-pub async fn libretro_cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
+/// A cover found online by the covers Addons, cached separately from local box art.
+pub async fn online_cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
     let names = candidate_names(entry);
-    libretro_cover_named(lib, &entry.id, &entry.platform, &names).await
+    online_cover_named(lib, &entry.id, &entry.platform, &names).await
 }
 
-/// Look up and cache libretro art for a game from any source (including RomM games).
-pub async fn libretro_cover_named(lib: &Library, id: &str, platform: &str, names: &[String]) -> Result<Option<PathBuf>, String> {
-    let file = cache_file(lib, id, ArtworkSource::Libretro);
+/// Look up and cache an online cover for a game from any source (including RomM games).
+pub async fn online_cover_named(lib: &Library, id: &str, platform: &str, names: &[String]) -> Result<Option<PathBuf>, String> {
+    let file = cache_file(lib, id, ArtworkSource::Online);
     if file.is_file() { return Ok(Some(file)); }
-    if !lib.settings().artwork().online || platforms::libretro_system(platform).is_none()
-        || provider_missed_recently(lib, id, ArtworkSource::Libretro) {
+    if !crate::addons::pictures::covers_known(platform) || provider_missed_recently(lib, id, ArtworkSource::Online) {
         return Ok(None);
     }
-    let system = platforms::libretro_system(platform).unwrap_or_default();
-    match fetch_thumbnail(system, names).await? {
+    match fetch_online(platform, names).await? {
         Some(bytes) => {
             store(&file, &bytes).await?;
             Ok(Some(file))
         }
         None => {
-            record_miss(lib, id, ArtworkSource::Libretro).await?;
+            record_miss(lib, id, ArtworkSource::Online).await?;
             Ok(None)
         }
     }
@@ -324,8 +314,7 @@ pub async fn romm_cover(lib: &Library, id: &str, source_id: &str, rom: &crate::r
     if target.is_file() { return Some(target); }
     let fallback = cached_from(lib, id, ArtworkSource::Romm, size);
     if size == ArtSize::Small && fallback.is_some() { return fallback; }
-    // RomM is the player's own server, so its covers never wait for "Fetch artwork online"
-    // (that setting is for libretro-thumbnails only).
+    // RomM is the player's own server, so its covers never wait for a covers Addon.
     let some = |p: &Option<String>| p.clone().filter(|p| !p.is_empty());
     let (small, large) = (some(&rom.path_cover_small), some(&rom.path_cover_large));
     let path = match size { ArtSize::Small => small.or(large), ArtSize::Large => large.or(small) };
@@ -339,13 +328,13 @@ pub async fn romm_cover(lib: &Library, id: &str, source_id: &str, rom: &crate::r
     match fetched.await { Some(()) => Some(target), None => fallback }
 }
 
-/// Folder artwork for older callers: local art first, then libretro when enabled.
+/// Folder artwork for older callers: in the player's order, local art and online covers.
 pub async fn cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
     let order = lib.settings().artwork().order;
     for source in order {
         let candidate = match source {
             ArtworkSource::Local => local_cover(lib, entry).await?,
-            ArtworkSource::Libretro => libretro_cover(lib, entry).await?,
+            ArtworkSource::Online => online_cover(lib, entry).await?,
             ArtworkSource::Romm => None,
         };
         if candidate.is_some() { return Ok(candidate); }
@@ -359,22 +348,11 @@ mod tests {
     use std::fs::File;
 
     #[test]
-    fn builds_libretro_urls() {
-        let url = thumbnail_url("Nintendo - Super Nintendo Entertainment System", "Chrono Trigger (USA)").unwrap();
-        assert_eq!(
-            url.as_str(),
-            "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20(USA).png"
-        );
-        let odd = thumbnail_url("Sony - PlayStation", "Tom & Jerry: Fists/Fury?").unwrap();
-        assert!(odd.as_str().ends_with("/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png"), "{odd}");
-    }
-
-    #[test]
     fn provider_order_falls_back_and_cache_keys_are_namespaced() {
-        let order = [ArtworkSource::Romm, ArtworkSource::Local, ArtworkSource::Libretro];
+        let order = [ArtworkSource::Romm, ArtworkSource::Local, ArtworkSource::Online];
         assert_eq!(first_available_source(&order, |source| source == ArtworkSource::Local), Some(ArtworkSource::Local));
         assert_eq!(first_available_source(&order, |_| false), None);
-        assert_ne!(key("romm:library-a:42", ArtworkSource::Romm), key("romm:library-a:42", ArtworkSource::Libretro));
+        assert_ne!(key("romm:library-a:42", ArtworkSource::Romm), key("romm:library-a:42", ArtworkSource::Online));
         assert_ne!(key("romm:server-a:42", ArtworkSource::Romm), key("romm:server-b:42", ArtworkSource::Romm));
         assert_ne!(key("romm:library-a:42", ArtworkSource::Local), custom_key("romm:library-a:42"));
         assert_eq!(select_cover(Some("player"), &order, |_| Some("automatic")), Some("player"));
@@ -386,11 +364,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("romora-art-clear-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
-        for f in ["romm-a.img", "romm-a-small.img", "libretro-b.none", "custom-c.img", "notes.txt", "sub/romm-d.img", "port-x-1234.png"] {
+        for f in ["romm-a.img", "romm-a-small.img", "online-b.none", "custom-c.img", "notes.txt", "sub/romm-d.img", "port-x-1234.png"] {
             std::fs::write(dir.join(f), b"1234").unwrap();
         }
         assert_eq!(clear_cache(&dir), 16);
-        for gone in ["romm-a.img", "romm-a-small.img", "libretro-b.none", "port-x-1234.png"] { assert!(!dir.join(gone).exists(), "{gone}"); }
+        for gone in ["romm-a.img", "romm-a-small.img", "online-b.none", "port-x-1234.png"] { assert!(!dir.join(gone).exists(), "{gone}"); }
         for kept in ["custom-c.img", "notes.txt", "sub/romm-d.img"] { assert!(dir.join(kept).exists(), "{kept}"); }
         assert_eq!(clear_cache(&dir.join("missing")), 0);
         std::fs::remove_dir_all(dir).ok();

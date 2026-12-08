@@ -177,8 +177,6 @@ const iconNames: Record<string, string> = {
   "sharp-x68000": "Sharp - X68000",
 };
 
-/** libretro's name for a console ("Nintendo - Nintendo 64"), as its thumbnail folders use. */
-export const libretroSystem = (slug: string): string | null => iconNames[slug] ?? null;
 
 /** The console's picture, or null when libretro has none for it (Romora's drawn art shows instead). */
 export function consoleIcon(slug: string): string | null {

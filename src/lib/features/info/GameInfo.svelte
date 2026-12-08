@@ -20,7 +20,7 @@
   import GameAchievements from "./GameAchievements.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import InfoPane from "./InfoPane.svelte";
-  import { bannerUrls } from "$lib/utils/storeArt";
+  import { bannerUrls } from "$lib/state/coverUrls.svelte";
 
   let {
     game,

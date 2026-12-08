@@ -1,5 +1,5 @@
 {
-  "$schema": "../schema/addon.schema.json",
+  "$schema": "../schema/v1/addon.schema.json",
   "api": 1,
   "id": "recomplauncher",
   "name": "RecompLauncher",

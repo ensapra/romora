@@ -9,7 +9,7 @@ The fields are JSON. Where this page shows TOML-style headings, read them as JSO
 a build's `android` object, and `[setup.achievements]` the `achievements` object inside `setup`.
 Examples in TOML translate one to one (`[setup.always.Main]` is `"setup": {"always": {"Main": {...}}}`).
 
-The [Emulator setup](../addons/emulator-setup/entries.json) Addon is the reference: it has
+The [Romora](../addons/romora/entries.json) Addon is the reference: it has
 emulators with setup, BIOS and saves, and ports with save folders.
 
 ## Common fields
@@ -307,7 +307,7 @@ to set it up.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `systems` | yes* | RomM platform slugs this emulator runs, e.g. `["psx"]`. *A list that doesn't know may leave it out: another Addon's entry for the same project (Emulator setup, ES-DE) fills it in, and an emulator no Addon gives consoles for is not offered |
+| `systems` | yes* | RomM platform slugs this emulator runs, e.g. `["psx"]`. *A list that doesn't know may leave it out: another Addon's entry for the same project (Romora, ES-DE) fills it in, and an emulator no Addon gives consoles for is not offered |
 
 ### `[setup.achievements]`: RetroAchievements sign-in (optional)
 

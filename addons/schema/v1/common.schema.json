@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/common.schema.json",
+  "title": "Romora Addon format v1: shared definitions",
+  "description": "Shapes every other v1 schema reuses. Nothing validates against this file on its own.",
+  "$defs": {
+    "addonId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,39}$",
+      "description": "An Addon's id: 2 to 40 lowercase letters, digits and dashes, not starting with a dash."
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$",
+      "description": "A semantic version, e.g. 1.2.0."
+    },
+    "https": {
+      "type": "string",
+      "pattern": "^https://[^\\s@]+$",
+      "description": "A plain https address, without a user name or password."
+    },
+    "hostName": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$",
+      "description": "A host name such as api.example.org."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "filePath": {
+      "type": "string",
+      "pattern": "^(?!\\.)[A-Za-z0-9_-][A-Za-z0-9._-]*(/(?!\\.)[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+      "description": "A path inside the Addon folder: no `..`, no leading `/`, no hidden files."
+    },
+    "console": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A console, as RomM's platform slug (psx, snes, n64, genesis). Other spellings sources use (`gc`, `Sony - PlayStation`) are mapped to the slug when Romora reads them."
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "windows-x86_64",
+        "linux-x86_64",
+        "linux-aarch64",
+        "macos",
+        "macos-aarch64",
+        "macos-x86_64",
+        "android"
+      ],
+      "description": "Where a build runs: operating system and processor. `macos` is a universal Mac build."
+    },
+    "perPlatform": {
+      "type": "object",
+      "description": "A value per platform (a Mac also reads `macos`); `*` is for any platform not named.",
+      "propertyNames": {
+        "enum": [
+          "windows-x86_64",
+          "linux-x86_64",
+          "linux-aarch64",
+          "macos",
+          "macos-aarch64",
+          "macos-x86_64",
+          "android",
+          "*"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "perWindowMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Something per window mode. Borderless falls back to fullscreen.",
+      "properties": {
+        "fullscreen": {},
+        "borderless": {},
+        "windowed": {}
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/firmware.schema.json",
+  "title": "Romora Addon firmware list, v1",
+  "description": "Known good BIOS and firmware dumps per console, so Romora recognises a file by its checksum. Given by a `profiles` Addon next to its entries.",
+  "type": "object",
+  "propertyNames": { "$ref": "common.schema.json#/$defs/console" },
+  "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/knownFile" } },
+  "$defs": {
+    "knownFile": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 },
+        "md5": { "type": "string", "pattern": "^[0-9a-fA-F]{32}$" }
+      }
+    }
+  }
+}

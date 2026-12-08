@@ -83,7 +83,7 @@ jobs:
         if: runner.os == 'Linux'
       - name: Addon file hashes are current
         if: runner.os == 'Linux'
-        run: node scripts/addon-files.mjs --check addons/*/
+        run: node scripts/addon-files.mjs --check addons/*/ docs/addon-template
       - run: npm run build
       - name: Rust tests
         if: steps.run.outputs.rust == 'true'

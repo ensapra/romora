@@ -1,0 +1,15 @@
+{
+  "$schema": "./schema/v1/defaults.schema.json",
+  "description": "The Addons a fresh Romora installs on first run, in the order they start in (earlier ones win where two give the same thing; players reorder them in Settings). Each is an ordinary Addon: players can switch off or remove any of them.",
+  "preinstalled": [
+    "romora",
+    "es-de",
+    "obtainium-emulators",
+    "quiver",
+    "recomplauncher",
+    "retrobios",
+    "scoop-emulators",
+    "app-icons",
+    "libretro-thumbnails"
+  ]
+}

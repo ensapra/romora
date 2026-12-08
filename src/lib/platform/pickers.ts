@@ -67,3 +67,14 @@ export async function pickImage(call: Bridge, fallback: () => Promise<string | n
   const picked = await open({ directory: false, multiple: false, title: "Choose artwork", filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] });
   return typeof picked === "string" ? picked : null;
 }
+
+/** An Addon on this computer: its `addon.json` (files beside it) or a `.zip` of its folder.
+ * Desktop only: Android's picker gives links Romora can't read an Addon folder through. */
+export async function pickAddon(fallback: () => Promise<string | null>): Promise<string | null> {
+  await platformReady();
+  if (!inApp()) return fallback();
+  if (isAndroid()) throw new Error("Add Addons by address on Android.");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: false, multiple: false, title: "Choose an Addon", filters: [{ name: "Addon", extensions: ["json", "zip"] }] });
+  return typeof picked === "string" ? picked : null;
+}

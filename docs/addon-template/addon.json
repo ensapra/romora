@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/addon.schema.json",
+  "api": 1,
+  "id": "my-addon",
+  "name": "My Addon",
+  "version": "1.0.0",
+  "description": "What it gives, in one or two sentences. Shown under its name in Settings › Addons.",
+  "author": "You",
+  "homepage": "https://example.org",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "catalog"
+  ],
+  "hosts": [
+    "example.org"
+  ],
+  "update": "https://raw.githubusercontent.com/you/my-addon/main/addon.json",
+  "files": {
+    "catalog.rhai": "d9e26927d7da4c93da77ba8ac80266141c5fa5f29d038c562cc4e2b66ab4e00f"
+  },
+  "catalog": {
+    "refresh_hours": 24,
+    "requests": [
+      {
+        "id": "list",
+        "urls": [
+          "https://example.org/ports.json"
+        ]
+      }
+    ],
+    "script": "catalog.rhai"
+  }
+}

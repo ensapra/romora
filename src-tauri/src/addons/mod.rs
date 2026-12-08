@@ -8,12 +8,12 @@
 //! player's choices; `<app cache>/addons/<id>/` its fetched responses, last good entries and
 //! last report, so the catalog works offline and one Addon's failure leaves the rest alone.
 
-pub mod app_icons;
 pub mod fetch;
 pub mod manifest;
 pub mod merge;
 pub mod package;
 pub mod page;
+pub mod pictures;
 pub mod releases;
 pub mod script;
 
@@ -266,72 +266,51 @@ pub struct View {
     pub provides: Vec<&'static str>,
     /// Its own settings, shown on its page in Settings.
     pub fields: Vec<FieldView>,
-    /// Part of Romora itself: it can be switched off but not removed.
-    pub removable: bool,
 }
 
-/// libretro thumbnails: covers looked up online by name, built into Romora and shown as an
-/// Addon so it is switched on and off like one (Settings › Addons).
-pub const LIBRETRO: &str = "libretro-thumbnails";
-
-/// Pictures Romora looks up itself, shown as Addons so they switch on and off like one:
-/// libretro thumbnails (game covers) and app icons (`app_icons`).
-fn builtin_views(app: &AppHandle) -> Vec<View> {
-    let Some(lib) = app.try_state::<crate::library::Library>() else { return Vec::new() };
-    let settings = lib.settings();
-    vec![
-        builtin_view(
-            LIBRETRO,
-            "libretro thumbnails",
-            "Box art for games that have none, found by name on libretro's thumbnail server.",
-            "libretro",
-            "https://github.com/libretro-thumbnails/libretro-thumbnails",
-            &["thumbnails.libretro.com"],
-            settings.artwork().online,
-        ),
-        builtin_view(app_icons::ID, app_icons::NAME, app_icons::DESCRIPTION, "Romora", "https://github.com/ensapra/romora", &app_icons::HOSTS, settings.app_icons),
-    ]
-}
-
-fn builtin_view(id: &str, name: &str, description: &str, author: &str, homepage: &str, hosts: &[&str], enabled: bool) -> View {
-    View {
-        id: id.into(),
-        name: name.into(),
-        version: env!("CARGO_PKG_VERSION").into(),
-        description: description.into(),
-        author: author.into(),
-        homepage: Some(homepage.into()),
-        license: None,
-        capabilities: Vec::new(),
-        hosts: hosts.iter().map(|h| h.to_string()).collect(),
-        enabled,
-        default: true,
-        origin: "built-in".into(),
-        report: Report::default(),
-        problem: None,
-        update_error: None,
-        refresh_hours: None,
-        provides: vec!["artwork"],
-        fields: Vec::new(),
-        removable: false,
-    }
-}
-
-/// Every Addon Settings lists: the built-in picture ones first, then the installed ones.
+/// Every installed Addon, as Settings lists them.
 fn all_views(app: &AppHandle) -> Vec<View> {
-    builtin_views(app).into_iter().chain(app.state::<Addons>().views()).collect()
+    app.state::<Addons>().views()
 }
 
 /// What an Addon's catalog gives, from its last entries (both kinds before the first read).
 fn provides(l: &Loaded) -> Vec<&'static str> {
-    if !l.pkg.manifest.lists() {
-        return Vec::new();
+    let m = &l.pkg.manifest;
+    let mut out: Vec<&'static str> = Vec::new();
+    if m.lists() {
+        let listed = |k: &crate::catalog::Kind| l.entries.iter().any(|e| e.kind == *k && !e.setup_only);
+        let found: Vec<&'static str> = KINDS.iter().filter(|(_, k)| listed(k)).map(|(n, _)| *n).collect();
+        out = if found.is_empty() { KINDS.iter().map(|(n, _)| *n).collect() } else { found };
     }
-    let found: Vec<&'static str> = KINDS.iter().filter(|(_, k)| l.entries.iter().any(|e| e.kind == *k)).map(|(n, _)| *n).collect();
-    if found.is_empty() { KINDS.iter().map(|(n, _)| *n).collect() } else { found }
+    if m.has(Capability::Covers) {
+        out.push("covers");
+    }
+    if m.has(Capability::Icons) {
+        out.push("icons");
+    }
+    out
 }
 
 impl Prefs {
+    /// Puts a newly installed Addon in the order: where the first Addon it replaces stood,
+    /// else last.
+    fn place(&mut self, id: &str, replaces: &[String]) {
+        if self.order.iter().any(|o| o == id) {
+            return;
+        }
+        match replaces.iter().filter_map(|r| self.order.iter().position(|o| o == r)).min() {
+            Some(at) => self.order.insert(at, id.to_string()),
+            None => self.order.push(id.to_string()),
+        }
+        for list in self.kind_order.values_mut() {
+            if let Some(at) = list.iter().position(|o| replaces.contains(o)) {
+                if !list.iter().any(|o| o == id) {
+                    list.insert(at, id.to_string());
+                }
+            }
+        }
+    }
+
     /// The Addons giving `kind`, in the player's order for it.
     fn ordered(&self, loaded: &[Loaded], kind: &str) -> Vec<String> {
         let gives: Vec<&String> = loaded
@@ -361,6 +340,8 @@ impl Addons {
         *ROOT.write_locked() = Some(root.clone());
         let mut prefs: Prefs = fetch::read_json(&root.join("prefs.json")).unwrap_or_default();
         let defaults = package::bundled();
+        // Settings from before an Addon existed, for `legacy_switch`.
+        let settings = app.try_state::<crate::library::Library>().and_then(|l| serde_json::to_value(l.settings()).ok()).unwrap_or(Value::Null);
         // Default Addons: installed once, and brought up to the built-in version when that is
         // newer than the copy on disk (an app update carries fixes for offline players too).
         for pkg in &defaults {
@@ -369,21 +350,17 @@ impl Addons {
                 continue;
             }
             let have = package::load(&root.join(id)).ok().map(|p| p.manifest.version());
+            let first = have.is_none() && !prefs.order.contains(id);
             if have.is_none_or(|v| v < pkg.manifest.version()) {
                 match package::put(&root, pkg) {
                     Ok(_) => package::commit(&root, id),
                     Err(e) => log::error!("Could not install the {id} Addon: {e}"),
                 }
             }
-            if !prefs.order.contains(id) {
-                prefs.order.push(id.clone());
+            if first && !starts_on(&pkg.manifest, &settings) && !prefs.disabled.contains(id) {
+                prefs.disabled.push(id.clone());
             }
-        }
-        for id in package::RETIRED {
-            if root.join(id).is_dir() {
-                std::fs::remove_dir_all(root.join(id)).unwrap_or_else(|e| log::error!("Could not remove the retired {id} Addon: {e}"));
-            }
-            prefs.order.retain(|o| o != id);
+            prefs.place(id, &pkg.manifest.replaces);
         }
         let mut loaded = Vec::new();
         for dir in std::fs::read_dir(&root).into_iter().flatten().flatten() {
@@ -410,6 +387,12 @@ impl Addons {
                 }
                 Err(e) => log::error!("Skipping the Addon in {name}: {e}"),
             }
+        }
+        // An Addon that takes the place of older ones removes them.
+        let replaced: Vec<String> = loaded.iter().flat_map(|l: &Loaded| l.pkg.manifest.replaces.clone()).collect();
+        loaded.retain(|l| !replaced.contains(&l.pkg.manifest.id));
+        for id in &replaced {
+            retire(&root, &cache, &mut prefs, id);
         }
         prefs.order.retain(|id| loaded.iter().any(|l| l.pkg.manifest.id == *id));
         fetch::write_json(&root.join("prefs.json"), &prefs);
@@ -465,6 +448,7 @@ impl Addons {
                 .filter(|l| l.pkg.manifest.has(Capability::Releases))
                 .map(|l| (l.pkg.manifest.id.clone(), l.pkg.manifest.clone()))
                 .collect();
+            pictures::set(&active.iter().map(|l| &l.pkg).collect::<Vec<_>>());
             (merged, rel)
         };
         *RELEASE_ADDONS.write_locked() = Some(release_addons);
@@ -541,9 +525,6 @@ impl Addons {
         let (loaded, prefs) = &*guard;
         let mut views: Vec<View> = loaded
             .iter()
-            // Built-in profiles only add setup data to what the other Addons list; they are part
-            // of Romora rather than a source the player manages.
-            .filter(|l| !(l.default && !l.pkg.manifest.lists()))
             .map(|l| {
                 let m = &l.pkg.manifest;
                 View {
@@ -565,7 +546,6 @@ impl Addons {
                     refresh_hours: m.catalog.as_ref().map(|c| c.refresh_hours),
                     provides: provides(l),
                     fields: self.field_views(m, prefs),
-                    removable: true,
                 }
             })
             .collect();
@@ -702,10 +682,12 @@ impl Addons {
             let mut guard = self.lock();
             let (loaded, prefs) = &mut *guard;
             let default = package::bundled().iter().any(|d| d.manifest.id == id);
-            loaded.retain(|l| l.pkg.manifest.id != id);
+            let replaces = pkg.manifest.replaces.clone();
+            loaded.retain(|l| l.pkg.manifest.id != id && !replaces.contains(&l.pkg.manifest.id));
             loaded.push(Loaded { pkg, default, entries, firmware, report, problem: None });
-            if !prefs.order.contains(&id) {
-                prefs.order.push(id.clone());
+            prefs.place(&id, &replaces);
+            for r in &replaces {
+                retire(&self.root, &self.cache, prefs, r);
             }
             prefs.removed.retain(|r| *r != id);
             prefs.update_errors.remove(&id);
@@ -814,6 +796,29 @@ impl Addons {
                 (m.sources.len() == 1 && m.sources[0].addon == id).then(|| m.name.clone())
             })
             .collect()
+    }
+}
+
+/// Whether a default Addon starts switched on when Romora first installs it: as the setting it
+/// took over was (`legacy_switch`), else unless it `starts_off`.
+fn starts_on(m: &Manifest, settings: &Value) -> bool {
+    m.legacy_switch.as_ref().and_then(|k| settings.get(k)).and_then(Value::as_bool).unwrap_or(!m.starts_off)
+}
+
+/// Removes an Addon another one replaced: its folder, cache and every choice naming it.
+fn retire(root: &Path, cache: &Path, prefs: &mut Prefs, id: &str) {
+    if root.join(id).is_dir() {
+        match std::fs::remove_dir_all(root.join(id)) {
+            Ok(()) => log::info!("Removed the {id} Addon: another Addon replaces it"),
+            Err(e) => log::error!("Could not remove the replaced {id} Addon: {e}"),
+        }
+    }
+    std::fs::remove_dir_all(cache.join(id)).ok();
+    prefs.order.retain(|o| o != id);
+    prefs.disabled.retain(|o| o != id);
+    prefs.update_errors.remove(id);
+    for list in prefs.kind_order.values_mut() {
+        list.retain(|o| o != id);
     }
 }
 
@@ -945,19 +950,16 @@ pub fn addons_list(app: AppHandle) -> Vec<View> {
     all_views(&app)
 }
 
+/// Where to find pictures of games (box art or title screens), from the covers Addons in use:
+/// for each query, addresses to try, best first.
+#[tauri::command]
+pub fn addon_covers(queries: Vec<pictures::CoverQuery>) -> Vec<Vec<String>> {
+    queries.iter().take(500).map(|q| pictures::cover_urls(q).into_iter().map(|(_, u)| u).collect()).collect()
+}
+
 #[tauri::command]
 pub fn addon_set_enabled(app: AppHandle, id: String, on: bool) -> Result<Vec<View>, String> {
-    if id == LIBRETRO {
-        let lib = app.state::<crate::library::Library>();
-        lib.update_config(|c| c.settings.folder_artwork = on)?;
-    } else if id == app_icons::ID {
-        let lib = app.state::<crate::library::Library>();
-        lib.update_config(|c| c.settings.app_icons = on)?;
-        // The Store reads the icon places with its entries: it reads them again.
-        app.emit(CHANGED_EVENT, ()).ok();
-    } else {
-        app.state::<Addons>().set_enabled(&id, on)?;
-    }
+    app.state::<Addons>().set_enabled(&id, on)?;
     Ok(all_views(&app))
 }
 
@@ -1093,9 +1095,6 @@ pub fn addon_removal_impact(addons: State<'_, Addons>, id: String) -> Vec<String
 
 #[tauri::command]
 pub fn addon_remove(app: AppHandle, id: String) -> Result<Vec<View>, String> {
-    if let Some(v) = builtin_views(&app).into_iter().find(|v| v.id == id) {
-        return Err(format!("{} is part of Romora: switch it off instead", v.name));
-    }
     app.state::<Addons>().remove(&id)?;
     Ok(all_views(&app))
 }
@@ -1149,15 +1148,9 @@ pub async fn addon_directory() -> Result<Vec<Listing>, String> {
         Some(listing(&from, &text))
         }
     });
-    let mut out: Vec<Listing> = futures_util::future::join_all(reads).await.into_iter().flatten().filter(|l| !built_in_setup(l)).collect();
+    let mut out: Vec<Listing> = futures_util::future::join_all(reads).await.into_iter().flatten().collect();
     out.sort_by(|a, b| b.lists.cmp(&a.lists).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     Ok(out)
-}
-
-/// Setup data that ships inside Romora (emulator setup, ES-DE rules, libretro firmware):
-/// always installed and hidden from Your Addons, so offering to add it only fails.
-fn built_in_setup(l: &Listing) -> bool {
-    !l.lists && package::bundled().iter().any(|p| p.manifest.id == l.id)
 }
 
 /// A directory line for one addon.json; a broken one is still shown, with why.

@@ -3,8 +3,10 @@
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
-  import { api, type AddonListing, type AddonPreview, type AddonView } from "$lib/api/api";
+  import { api, pickAddonFile, type AddonListing, type AddonPreview, type AddonView } from "$lib/api/api";
   import { artworkChanged } from "$lib/state/artwork.svelte";
+  import { coversChanged } from "$lib/state/coverUrls.svelte";
+  import { isAndroid } from "$lib/platform/platform.svelte";
   import { addonDo, addons, hasSettings } from "../addons.svelte";
 
   /** Opens an Addon's own settings page. */
@@ -24,6 +26,21 @@
     if (a.update_error) return "Couldn't update";
     return null;
   }
+  /** Pictures shown elsewhere come from covers Addons: after one changes, they're asked again. */
+  function picturesChanged(a: AddonView) {
+    if (!a.capabilities.includes("covers")) return;
+    coversChanged();
+    void artworkChanged();
+  }
+  async function chooseAddonFile() {
+    await addonDo("preview", async () => {
+      const file = await pickAddonFile();
+      if (file) {
+        addonFrom = file;
+        addonPreview = await api.previewAddon(file);
+      }
+    });
+  }
   async function previewAddon(from = addonFrom) {
     addonFrom = from;
     addonPreview = null;
@@ -34,12 +51,14 @@
   async function addFromDirectory(from: string) {
     await addonDo("install", async () => {
       const v = await api.installAddon(from);
+      coversChanged();
       // One that needs a key or an account opens on its settings.
       if (v.fields.length) openPage(`addon:${v.id}`);
     });
   }
   async function installAddon() {
     await addonDo("install", () => api.installAddon(addonFrom.trim()));
+    coversChanged();
     if (!addons.error) {
       addonPreview = null;
       adding = false;
@@ -59,6 +78,7 @@
     <div class="row compact-row">
       <input class="field" placeholder="owner/repo or addon.json link" aria-label="Addon address" bind:value={addonFrom} onkeydown={(e) => e.key === "Enter" && addonFrom.trim() && previewAddon()} />
       <button class="btn compact-btn" disabled={!addonFrom.trim() || !!addons.busy} onclick={() => previewAddon()}>Check</button>
+      {#if !isAndroid()}<button class="btn ghost compact-btn" disabled={!!addons.busy} onclick={chooseAddonFile}>From a file</button>{/if}
     </div>
   {/if}
   {#if addonPreview}
@@ -84,21 +104,28 @@
   <ul class="addon-list">
     {#each addons.list ?? [] as a (a.id)}
       <li class="addon-line" class:off={!a.enabled}>
-        <span class="addon-name" title={a.description}>{a.name}{#if addonIssue(a)}<span class="error issue">&nbsp;· {addonIssue(a)}</span>{/if}</span>
+        <span class="addon-text">
+          <span class="addon-name">{a.name}{#if addonIssue(a)}<span class="error issue">&nbsp;· {addonIssue(a)}</span>{/if}</span>
+          {#if a.description}<span class="addon-sub" title={a.description}>{a.description}</span>{/if}
+        </span>
         <span class="line-controls">
         {#if hasSettings(a)}
           <button class="btn ghost icon-btn" disabled={!a.enabled} onclick={() => openPage(`addon:${a.id}`)} aria-label="{a.name} settings" title="Settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
           </button>
         {/if}
-        {#if a.removable}<ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addons.busy} onConfirm={() => addonDo(a.id, () => api.removeAddon(a.id))} />{/if}
+        <ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addons.busy} onConfirm={() => addonDo(a.id, async () => {
+          const out = await api.removeAddon(a.id);
+          picturesChanged(a);
+          return out;
+        })} />
         <Toggle
           checked={a.enabled}
           class="compact"
           aria-label="Use {a.name}"
           onclick={() => addonDo(a.id, async () => {
             const out = await api.setAddonEnabled(a.id, !a.enabled);
-            if (a.id === "libretro-thumbnails") void artworkChanged();
+            picturesChanged(a);
             return out;
           })}
         />
@@ -114,7 +141,10 @@
     <ul class="addon-list">
     {#each directory.filter((d) => !addons.list?.some((a) => a.id === d.id)) as d (d.id)}
       <li class="addon-line">
-        <span class="addon-name" title={d.problem ?? d.description}>{d.name}{#if d.problem}<span class="error issue"> · Can't add</span>{/if}</span>
+        <span class="addon-text">
+          <span class="addon-name">{d.name}{#if d.problem}<span class="error issue"> · Can't add</span>{/if}</span>
+          {#if d.problem || d.description}<span class="addon-sub" title={d.problem ?? d.description}>{d.problem ?? d.description}</span>{/if}
+        </span>
         <span class="line-controls">{#if !d.problem}<button class="btn compact-btn" disabled={!!addons.busy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}</span>
       </li>
     {:else}
@@ -139,7 +169,10 @@
   .compact-row .field { flex: 1; min-width: 0; }
   /* Buttons in a card row stay small so every row is the same height as a switch row. */
   .line-controls :global(.btn) { padding: 5px 10px; min-height: 0; font-size: var(--font-small); }
-  .addon-line .addon-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Name, and a one-line description under it. */
+  .addon-text { display: flex; flex-direction: column; min-width: 0; padding: 7px 0; }
+  .addon-line .addon-name, .addon-sub { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .addon-sub { color: var(--muted); font-size: var(--font-small); }
   .addon-line.off .addon-name { color: var(--muted); }
   .addon-line .issue { font-size: var(--font-small); }
   .icon-btn { padding: 6px; display: grid; place-items: center; }
