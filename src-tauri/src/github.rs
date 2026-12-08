@@ -8,6 +8,8 @@ struct Release {
     tag_name: String,
     #[serde(default)]
     draft: bool,
+    #[serde(default)]
+    body: Option<String>,
     assets: Vec<Asset>,
 }
 
@@ -27,6 +29,8 @@ pub struct Download {
     pub url: String,
     pub size: u64,
     pub digest: Option<String>,
+    /// The release notes.
+    pub notes: Option<String>,
 }
 
 /// The first file whose name ends with `suffix` in `repo`'s newest GitHub release. With
@@ -58,7 +62,7 @@ pub async fn latest_asset(repo: &str, suffix: &str, prerelease: bool) -> Result<
 fn pick(releases: Vec<Release>, suffix: &str) -> Option<Download> {
     releases.into_iter().filter(|r| !r.draft).find_map(|release| {
         let asset = release.assets.into_iter().find(|a| a.name.ends_with(suffix))?;
-        Some(Download { version: release.tag_name, file: asset.name, url: asset.browser_download_url, size: asset.size, digest: asset.digest })
+        Some(Download { version: release.tag_name, file: asset.name, url: asset.browser_download_url, size: asset.size, digest: asset.digest, notes: release.body })
     })
 }
 

@@ -207,6 +207,7 @@ pub fn run() {
             favourites::play_options,
             resolve_download,
             store_items,
+            apk_update::check_apk_update,
             apk_update::download_apk_update,
             apk_update::install_apk_update,
             desktop_update::check_app_update,

@@ -8,10 +8,9 @@
 // Update. Android only accepts it when every release is signed with the same key.
 
 import type { Update } from "@tauri-apps/plugin-updater";
-import { checkAppUpdate, downloadApkUpdate, inApp, installApkUpdate, onApkUpdateProgress } from "$lib/api/api";
+import { checkApkUpdate, checkAppUpdate, downloadApkUpdate, inApp, installApkUpdate, onApkUpdateProgress } from "$lib/api/api";
 import { prefs } from "./prefs.svelte";
 import { platform, platformReady } from "$lib/platform/platform.svelte";
-import { latestApk } from "$lib/platform/updaterProvider";
 
 const EVERY = 6 * 60 * 60 * 1000;
 
@@ -59,7 +58,7 @@ export async function checkNow(): Promise<void> {
     updates.notes = "";
     if (!updates.current) updates.current = await (await import("@tauri-apps/api/app")).getVersion();
     if (platform.info.capabilities.app_updates === "apk") {
-      const release = await latestApk(updates.current, prefs.includeBeta);
+      const release = await checkApkUpdate(prefs.includeBeta);
       if (release) {
         updates.available = release.version;
         updates.notes = release.notes;

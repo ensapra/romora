@@ -564,6 +564,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "download_apk_update":
     case "install_apk_update":
     case "check_app_update":
+    case "check_apk_update":
       throw new Error("App updates are unavailable in the preview.");
     case "artwork_options": {
       const chosen = artworkChoices.get(String(args.id)) ?? "local";

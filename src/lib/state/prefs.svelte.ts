@@ -75,7 +75,7 @@ type Prefs = {
   raSignedOutNote: boolean;
   /** Look for new versions at start and every few hours. */
   autoCheck: boolean;
-  /** Opt-in. Desktop: download updates in the background, installed on "Restart now". */
+  /** On by default. Desktop: download updates in the background, installed on "Restart now". Android: then tap Install. */
   autoInstall: boolean;
   /** Opt-in. Updates include beta pre-releases. */
   includeBeta: boolean;
@@ -106,7 +106,7 @@ const defaults: Prefs = {
   infoWallpaper: true,
   raSignedOutNote: true,
   autoCheck: true,
-  autoInstall: false,
+  autoInstall: true,
   includeBeta: false,
   ...platformDefaults,
 };
