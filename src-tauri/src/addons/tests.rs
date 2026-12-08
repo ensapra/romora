@@ -448,6 +448,19 @@ fn live_sources() {
     let cache = std::env::temp_dir().join(format!("romora-live-{}", std::process::id()));
     let mut lists = Vec::new();
     for pkg in package::bundled() {
+        if pkg.manifest.catalog.is_none() {
+            // A picture Addon: its first address for a well-known game must be a real picture.
+            if let Some(covers) = super::pictures::Pictures::load(&pkg, super::manifest::Capability::Covers) {
+                let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)"], "title": null, "kind": "boxart" }));
+                let url = urls.first().unwrap_or_else(|| panic!("{}: no address for Chrono Trigger", pkg.manifest.id));
+                let ok = rt.block_on(async { crate::http::client().get(url).send().await.map(|r| r.status().is_success()) });
+                assert!(matches!(ok, Ok(true)), "{}: {url} is not there ({ok:?})", pkg.manifest.id);
+                println!("{}: {url} answers", pkg.manifest.id);
+            } else {
+                println!("{}: pictures only, nothing to list", pkg.manifest.id);
+            }
+            continue;
+        }
         let dir = cache.join(&pkg.manifest.id);
         std::fs::create_dir_all(&dir).unwrap();
         let (entries, firmware, report) = rt.block_on(super::run_catalog(&pkg, &dir)).unwrap_or_else(|e| panic!("{}: {e}", pkg.manifest.id));
