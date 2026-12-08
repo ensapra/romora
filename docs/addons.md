@@ -141,7 +141,7 @@ data folder at runtime.
 | `update` | Where a newer `addon.json` is published. Optional |
 | `fields` | Settings the player fills in on the Addon's own page in Settings: `[{ "id", "label", "kind": "text" \| "url" \| "secret", "required" }]`. Scripts read them as `ctx.fields.<id>`; request and release addresses take `{field:<id>}` (URL-encoded). Secrets are kept in the system keychain and never shown again. **Check** on the page reads the catalog with them and says whether it worked |
 | `starts_off` | A default Addon that starts switched off (libretro thumbnails: pictures are only fetched once the player asks) |
-| `replaces` | Ids of older Addons this one takes the place of. Installing it removes them and puts it where the first stood in the player's order (the Romora Addon replaced `emulator-setup` and `romora-emulators`) |
+| `replaces` | Ids of older Addons this one takes the place of. Installing it removes them and puts it where the first stood in the player's order (the Romora Addon replaced `emulator-setup`, `romora-emulators` and the older `romora-profiles`, so players who installed any of them end up with just the one Romora Addon) |
 | `legacy_switch` | A Romora setting that switched this feature before it was an Addon; on first install the Addon starts on or off as that setting was |
 | `files` | SHA-256 of every other file in the folder. A file that doesn't match is refused, at install and at load. Generate with `node scripts/addon-files.mjs addons/my-addon/` |
 

@@ -596,7 +596,9 @@ fn a_replacing_addon_takes_the_old_ones_place() {
     let mut prefs = super::Prefs { order: vec!["emulator-setup".into(), "es-de".into(), "quiver".into()], ..Default::default() };
     prefs.kind_order.insert("emulators".into(), vec!["quiver".into(), "romora-emulators".into()]);
     let replaces = addon("romora").manifest.replaces;
-    assert!(replaces.contains(&"emulator-setup".to_string()) && replaces.contains(&"romora-emulators".to_string()));
+    for old in ["emulator-setup", "romora-emulators", "romora-profiles"] {
+        assert!(replaces.contains(&old.to_string()), "the Romora Addon must retire {old}");
+    }
     prefs.place("romora", &replaces);
     assert_eq!(prefs.order, ["romora", "emulator-setup", "es-de", "quiver"]);
     assert_eq!(prefs.kind_order["emulators"], ["quiver", "romora", "romora-emulators"]);
