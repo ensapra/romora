@@ -1,8 +1,8 @@
 //! Desktop self-update check, optionally counting beta pre-releases.
 //!
-//! The updater's configured endpoint (`releases/latest/download/latest.json`) only ever points at
-//! the newest stable release. With "Include betas" on, the check reads `latest.json` from the
-//! newest published release instead, pre-releases included. Either way the Tauri updater checks
+//! The check finds the newest release itself (stable only, or with "Include betas" pre-releases
+//! too) and reads that release's own `latest.json`; the configured endpoint
+//! (`releases/latest/download/latest.json`) 404s while only betas exist. Either way the Tauri updater checks
 //! the signature inside it, and the update is handed to the updater plugin's own JavaScript
 //! `Update` (download, install) through the webview's resource table, like its own `check`.
 
@@ -37,15 +37,16 @@ mod imp {
     const RELEASE_DOWNLOADS: &str = "https://github.com/ensapra/romora/releases/download/";
 
     pub async fn check<R: Runtime>(webview: Webview<R>, prerelease: bool) -> Result<Option<UpdateMetadata>, String> {
-        let mut builder = webview.updater_builder();
-        if prerelease {
-            let asset = crate::github::latest_asset(REPO, "latest.json", true).await?;
-            if !asset.url.starts_with(RELEASE_DOWNLOADS) {
-                return Err("The release points somewhere other than Romora's GitHub releases.".into());
-            }
-            let url = asset.url.parse().map_err(|e| format!("{e}"))?;
-            builder = builder.endpoints(vec![url]).map_err(|e| e.to_string())?;
+        // Always resolve the release ourselves: the configured endpoint (releases/latest) 404s while
+        // only betas exist, and a clear message beats the updater's "could not fetch release JSON".
+        let asset = crate::github::latest_asset(REPO, "latest.json", prerelease).await.map_err(|e| {
+            if prerelease || e.starts_with("Could not reach") { e } else { format!("No stable release yet. Turn on Include betas to get beta updates. ({e})") }
+        })?;
+        if !asset.url.starts_with(RELEASE_DOWNLOADS) {
+            return Err("The release points somewhere other than Romora's GitHub releases.".into());
         }
+        let url = asset.url.parse().map_err(|e| format!("{e}"))?;
+        let builder = webview.updater_builder().endpoints(vec![url]).map_err(|e| e.to_string())?;
         let update = builder.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
         Ok(update.map(|update| UpdateMetadata {
             current_version: update.current_version.clone(),
