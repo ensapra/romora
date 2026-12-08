@@ -217,6 +217,8 @@ pub async fn set_local_folder(lib: State<'_, Library>, path: serde_json::Value) 
     match crate::platform::storage::Selection::parse(&path)? {
         crate::platform::storage::Selection::Local(folder) => {
             let root = folder.into_path();
+            // A default folder may not exist yet: make it. Nothing already there is touched.
+            std::fs::create_dir_all(&root).map_err(|e| format!("Could not create {}: {e}", root.display()))?;
             if !root.is_dir() { return Err(format!("{} is not a folder", root.display())); }
             let games = crate::sources::folder::scan(&root);
             let platforms = games.iter().map(|g| &g.platform).collect::<std::collections::HashSet<_>>().len();
