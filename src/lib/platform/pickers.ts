@@ -4,10 +4,36 @@ import { isAndroid, platform, platformReady } from "./platform.svelte";
 type Bridge = <T>(command: string) => Promise<T>;
 const inApp = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-export async function pickStorageFolder(fallback: () => Promise<string | null>, title: string): Promise<string | null> {
+/**
+ * Android's folder picker answers with a tree URI. Romora reads and writes its folders by path
+ * (with All files access), so only folders on the device's own storage can be used:
+ * `.../tree/primary%3AGames` is `/storage/emulated/0/Games`, a card's `1234-ABCD:Games` is `/storage/1234-ABCD/Games`.
+ */
+export function androidTreePath(uri: string): string | null {
+  const match = /^content:\/\/com\.android\.externalstorage\.documents\/tree\/([^/]+)$/.exec(uri);
+  if (!match) return null;
+  let id: string;
+  try { id = decodeURIComponent(match[1]); } catch { return null; }
+  const colon = id.indexOf(":");
+  if (colon < 1) return null;
+  const volume = id.slice(0, colon);
+  const rest = id.slice(colon + 1).replace(/\/+$/, "");
+  if (!/^(primary|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})$/.test(volume) || rest.split("/").some((part) => part === "..")) return null;
+  const root = volume === "primary" ? "/storage/emulated/0" : `/storage/${volume}`;
+  return rest ? `${root}/${rest}` : root;
+}
+
+export async function pickStorageFolder(call: Bridge, fallback: () => Promise<string | null>, title: string): Promise<string | null> {
   await platformReady();
   if (!inApp()) return fallback();
   if (!platform.info.capabilities.storage_folder_selection) throw new Error("Choosing storage folders is unavailable on this device.");
+  if (isAndroid()) {
+    const picked = await call<AndroidTreeSelection | null>("android_pick_tree");
+    if (!picked) return null;
+    const path = androidTreePath(picked.uri);
+    if (!path) throw new Error("Choose a folder on this device's storage or SD card.");
+    return path;
+  }
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;

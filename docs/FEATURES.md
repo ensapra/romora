@@ -9,7 +9,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Welcome in steps: 1 games (RomM or folder, plus RomM download folder), 2 saves (this device only, or synced with RomM, with a saves folder), 3 emulators and recomps folders (computers only) | ✅ | ui | Saves can sync with RomM even when games come from a folder (separate RomM sign-in); folder games are matched to their RomM entry by console and file name, then title |
+| Welcome in two steps: 1 use RomM or not (address and sign-in), 2 local folders for games, saves, BIOS, emulators and ports (Android: games and saves) | ✅ | ui | With RomM, saves sync with it; without, games are read from the games folder and saves stay on the device. Nothing in a chosen folder is moved or deleted |
 | RomM address check (server probe) | ✅ | unit (URL normalising), live | |
 | RomM sign-in (OAuth2 password grant, refresh) | ✅ | live (sign-in, wrong password, refresh) | Falls back if extra scopes are refused |
 | Games folder in RomM's layout: `roms/<console>/`, `<console>/roms/`, or a folder per console | ✅ | unit | Console folders use RomM slugs or Batocera / RetroBat / ES-DE names (`megadrive`, `gc`, `Nintendo 64`), mapped with RomM's own tables (`scripts/sync-platforms.mjs`). `bios/` is skipped. On Android the folder comes from the system picker (SAF), is scanned by metadata and each game is copied in before it starts; needs a device check |

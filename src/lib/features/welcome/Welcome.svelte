@@ -1,7 +1,7 @@
 <script lang="ts">
   import Logo from "$lib/ui/Logo.svelte";
   import FolderList from "$lib/components/FolderList.svelte";
-  import { api, pickLibraryFolder, type AndroidPermission, type AndroidPermissions, type FolderScan, type ServerInfo } from "$lib/api/api";
+  import { api, type AndroidPermission, type AndroidPermissions, type ServerInfo } from "$lib/api/api";
   import { platform } from "$lib/platform/platform.svelte";
 
   import { onMount } from "svelte";
@@ -24,9 +24,6 @@
   let server = $state<ServerInfo | null>(null);
   let username = $state("");
   let password = $state("");
-
-  /** Without RomM, where games are read from: the games folder, or one picked where folders can't be changed. */
-  let picked = $state<{ label: string; scan: FolderScan } | null>(null);
 
   const android = $derived(platform.info.os === "android");
   const stages = $derived(["RomM", "Folders", ...(android ? ["Permissions"] : [])]);
@@ -105,25 +102,15 @@
       go("folders");
     });
 
-  /** Where folders can't be changed (Android), games without RomM come from a folder picked here. */
-  const pickGames = () =>
-    run(async () => {
-      const choice = await pickLibraryFolder();
-      if (!choice) return;
-      picked = { label: typeof choice === "string" ? choice : choice.label, scan: await api.setLocalFolder(choice) };
-    });
-
   /** RomM syncs saves; without it, games are read from the games folder and saves stay here. */
   const finish = () =>
     run(async () => {
       if (useRomm && signedIn) await api.setSaveTarget("romm");
       else {
         await api.setSaveTarget("folder");
-        if (!picked) {
-          const games = (await api.storageFolders()).find((f) => f.place === "roms");
-          if (!games) throw "Choose your games folder first.";
-          await api.setLocalFolder(games.path);
-        }
+        const games = (await api.storageFolders()).find((f) => f.place === "roms");
+        if (!games) throw "Choose your games folder first.";
+        await api.setLocalFolder(games.path);
       }
       if (!android) return onDone();
       permissions = await api.androidPermissions();
@@ -203,16 +190,10 @@
         to them and never moves, replaces or deletes anything that's there.
       </p>
       <FolderList canPick={canPickFolder} places={["roms", "saves", "bios", "emulators", "recomps"]} ask={false} />
-      {#if !useRomm && !canPickFolder}
-        {#if picked}
-          <p class="found">Found <strong>{picked.scan.games}</strong> games on <strong>{picked.scan.platforms}</strong> consoles in {picked.label}.</p>
-        {/if}
-        <button class="btn" onclick={pickGames} disabled={busy}>{picked ? "Choose another games folder" : "Choose your games folder"}</button>
-      {/if}
       {#if error}<p class="error">{error}</p>{/if}
       <div class="actions">
         <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={finish} disabled={busy || (!useRomm && !canPickFolder && !picked)}>Finish</button>
+        <button class="btn primary" onclick={finish} disabled={busy}>Finish</button>
       </div>
     {/if}
 
@@ -375,8 +356,5 @@
     font-size: var(--font-caption);
     color: var(--muted);
     margin: -8px 0 0;
-  }
-  .found strong {
-    color: var(--accent);
   }
 </style>

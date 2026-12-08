@@ -623,9 +623,9 @@ export async function openUrl(url: string): Promise<void> {
   await openUrl(url);
 }
 
-/** Picks a storage path that can be moved by filesystem commands. Android SAF URIs are not paths. */
+/** Picks a storage path that can be moved by filesystem commands. On Android the picked folder is turned into its path. */
 export async function pickFolder(title = "Choose a folder"): Promise<string | null> {
-  return pickStorageFolder(() => mock.pickFolder(), title);
+  return pickStorageFolder(call, () => mock.pickFolder(), title);
 }
 
 /** Picks a game library folder; Android returns a SAF selection that is handled by its storage bridge. */
