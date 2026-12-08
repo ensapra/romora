@@ -21,12 +21,17 @@ object ApkInstall {
   fun permissionIntent(activity: Activity): Intent =
     Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
 
-  fun openInstaller(activity: Activity, apk: File) {
+  /** Android's install screen for `apk`. Started for a result, it reports back when it closes. */
+  fun installerIntent(activity: Activity, apk: File): Intent {
     val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", apk)
-    val intent = Intent(Intent.ACTION_VIEW).apply {
+    return Intent(Intent.ACTION_VIEW).apply {
       setDataAndType(uri, "application/vnd.android.package-archive")
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      putExtra(Intent.EXTRA_RETURN_RESULT, true)
     }
-    activity.startActivity(intent)
+  }
+
+  fun openInstaller(activity: Activity, apk: File) {
+    activity.startActivity(installerIntent(activity, apk).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 }

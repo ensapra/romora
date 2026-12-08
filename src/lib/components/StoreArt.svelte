@@ -11,6 +11,7 @@
   import RecompArt from "./RecompArt.svelte";
   import { consoleName } from "$lib/utils/consoles";
   import { appIconUrl, bannerUrls, boxartUrls } from "$lib/utils/storeArt";
+  import { deviceIcon } from "$lib/state/state.svelte";
 
   let {
     item,
@@ -44,8 +45,12 @@
   });
   const banner = $derived(tries[attempt] ?? null);
 
-  const icon = $derived(appIconUrl(item));
+  const icon = $derived(appIconUrl(item, deviceIcon(item.id)));
   let iconFailed = $state(false);
+  $effect(() => {
+    void icon;
+    iconFailed = false;
+  });
   const hue = $derived([...item.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17));
 
   function missed() {

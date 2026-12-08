@@ -262,6 +262,8 @@ export type Installed = {
   /** The Addon it came from, and the release channel it follows. */
   addon?: string;
   channel?: AppVersion["channel"];
+  /** Android: the installed app's own icon, as a PNG data URL. */
+  icon?: string;
 };
 /** VirusTotal's result for a release file, from the catalog's scheduled check (docs/virustotal.md). */
 export type Scan = {

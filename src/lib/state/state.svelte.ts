@@ -225,6 +225,11 @@ export async function loadApps() {
   lib.apps = apps;
 }
 
+/** Android: the installed app's own icon, as Android shows it. */
+export function deviceIcon(id: string): string | null {
+  return lib.apps.find((a) => a.id === id)?.icon ?? null;
+}
+
 /** Re-reads each game's way to play, e.g. after one is picked. */
 export async function loadSetups() {
   lib.setupsLoading = true;

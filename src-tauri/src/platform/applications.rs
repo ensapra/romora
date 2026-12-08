@@ -27,12 +27,14 @@ impl Installation {
     }
 }
 
-/// An Android app that is installed, with its version name.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+/// An Android app that is installed, with its version name and its own icon (a PNG data URL).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 pub struct AndroidApp {
     pub package: String,
     #[serde(default)]
     pub version: String,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 /// Whether a downloaded file is an Android app to hand to Android's installer.
@@ -71,10 +73,10 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
     (!signers.is_empty()).then(|| signers.iter().any(|s| s.eq_ignore_ascii_case(expected)))
 }
 
-/// Opens Android's install screen for an APK the download queue fetched. Blocks until Android
-/// has opened it (or the player answered the "Install unknown apps" prompt), so call it off
-/// the async runtime.
-pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
+/// Opens Android's install screen for an APK the download queue fetched and blocks until the
+/// player has closed it, so call it off the async runtime. True when Android now has the APK's
+/// version of the app; false when the player declined.
+pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<bool, String> {
     native::open_installer(app, apk)
 }
 
@@ -179,10 +181,16 @@ mod native {
             .map_err(|e| e.to_string())
     }
 
-    pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct InstallResult {
+        #[serde(default)]
+        installed: bool,
+    }
+
+    pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<bool, String> {
         handle(app)?
-            .run_mobile_plugin::<serde_json::Value>("installApk", Apk { path: apk.to_string_lossy().into_owned() })
-            .map(drop)
+            .run_mobile_plugin::<InstallResult>("installApk", Apk { path: apk.to_string_lossy().into_owned() })
+            .map(|r| r.installed)
             .map_err(|e| e.to_string())
     }
 
@@ -229,7 +237,7 @@ mod native {
         Ok(Vec::new())
     }
 
-    pub fn open_installer(_app: &AppHandle, _apk: &Path) -> Result<(), String> {
+    pub fn open_installer(_app: &AppHandle, _apk: &Path) -> Result<bool, String> {
         Err("Installing APKs is only for Android.".into())
     }
 
