@@ -66,9 +66,11 @@ fn platform_info() -> platform::PlatformInfo {
 /// can do with it here (`support`), its app icon as `art` and a wide picture as `banner`
 /// (all its source's pictures stay in `pictures`). Entries Romora can't install here are
 /// listed too when a source has a build, marked so: the Store never hides what it can't do.
+/// `icons` are more places to look for an app icon, tried in turn (the App icons Addon).
 #[tauri::command]
-fn store_items() -> Vec<serde_json::Value> {
+fn store_items(app: tauri::AppHandle) -> Vec<serde_json::Value> {
     let platform = catalog::current_platform();
+    let guess_icons = app.state::<library::Library>().settings().app_icons;
     catalog::all()
         .iter()
         .filter(|m| m.build_for(platform).is_some())
@@ -77,6 +79,9 @@ fn store_items() -> Vec<serde_json::Value> {
             let o = v.as_object_mut()?;
             o.insert("pictures".into(), serde_json::to_value(&m.art).ok()?);
             o.insert("art".into(), m.art.icon.clone().into());
+            if guess_icons && m.kind == catalog::Kind::Emulator {
+                o.insert("icons".into(), addons::app_icons::guesses(m).into());
+            }
             o.insert("banner".into(), m.art.hero.clone().or_else(|| m.art.cover.clone()).into());
             o.insert("support".into(), serde_json::to_value(m.support(platform)).ok()?);
             Some(v)
@@ -253,6 +258,7 @@ pub fn run() {
             storage::storage_folders,
             storage::set_storage_folder,
             apps::installed_apps,
+            apps::downloaded_app_icons,
             downloads::install_app,
             apps::uninstall_app,
             platform::applications::android_permissions,

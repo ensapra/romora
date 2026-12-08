@@ -48,6 +48,7 @@ Romora never deletes or overwrites existing files in the folders you choose.
 | Other official download sites (for example buildbot.libretro.com, git.eden-emu.dev) | Installing a catalog entry hosted there | Ordinary download requests. |
 | Your RomM server | Only if you add one | Your RomM user name and password when you sign in, then requests for your games, artwork and saves. Romora warns before sending a password over plain `http`. |
 | libretro-thumbnails (thumbnails.libretro.com) | Looking up box art, if that artwork source is on | The game's name. |
+| App icons (apt.izzysoft.de, f-droid.org, github.com) | Showing an emulator icon its Addons don't give, while the App icons switch in Settings › Addons is on (default) | The app's Android id or GitHub owner, as part of the picture address. |
 | RetroAchievements (retroachievements.org) | Only if you sign in to RetroAchievements | Your user name and web API key, and game hashes to find achievement sets. |
 | Romora GitHub App | Only if you sign in with GitHub | See below. |
 

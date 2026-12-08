@@ -10,8 +10,8 @@
   import type { StoreItem } from "$lib/api/api";
   import RecompArt from "./RecompArt.svelte";
   import { consoleName } from "$lib/utils/consoles";
-  import { appIconUrl, bannerUrls, boxartUrls } from "$lib/utils/storeArt";
-  import { deviceIcon } from "$lib/state/state.svelte";
+  import { bannerUrls, boxartUrls } from "$lib/utils/storeArt";
+  import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
 
   let {
     item,
@@ -45,12 +45,7 @@
   });
   const banner = $derived(tries[attempt] ?? null);
 
-  const icon = $derived(appIconUrl(item, deviceIcon(item.id)));
-  let iconFailed = $state(false);
-  $effect(() => {
-    void icon;
-    iconFailed = false;
-  });
+  const icon = $derived(appIcon(item));
   const hue = $derived([...item.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17));
 
   function missed() {
@@ -64,8 +59,8 @@
 
 {#if item.kind === "emulator"}
   <div class="store-art emu" style="--h: {hue}">
-    {#if icon && !iconFailed}
-      <img class="icon" src={icon} alt="" loading="lazy" decoding="async" onerror={() => (iconFailed = true)} />
+    {#if icon}
+      {#key icon}<img class="icon" src={icon} alt="" loading="lazy" decoding="async" onerror={() => appIconFailed(icon)} />{/key}
     {:else}
       <span class="letter">{item.name.slice(0, 1)}</span>
     {/if}

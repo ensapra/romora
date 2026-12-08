@@ -138,6 +138,8 @@ export type StoreItem = {
   games: { platform: string; title: string; id?: string | null; cover?: string | null }[];
   /** Its app icon (https), from its Addon. */
   art?: string | null;
+  /** More places to look for its app icon when `art` is missing or fails (the App icons Addon). */
+  icons?: string[];
   /** A wide picture of it from its source (https), shown before any guessed title screen. */
   banner?: string | null;
   /** Every picture its Addons give. */
@@ -541,6 +543,8 @@ export const api = {
     call<void>("romm_login_saves", { url, username, password }),
   setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
+  /** Android: icons read from downloaded APKs whose app isn't installed, by catalog id. */
+  downloadedAppIcons: () => call<Record<string, string>>("downloaded_app_icons"),
   /** `accepted`: SHA-256 of a VirusTotal-flagged file the player chose to install anyway. */
   installApp: (id: string, accepted: string | null = null) => call<void>("install_app", { id, accepted }),
   listDownloads: () => call<DownloadJob[]>("list_downloads"),

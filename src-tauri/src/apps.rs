@@ -264,6 +264,22 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
     Ok(on_android(recorded, &catalog, &applications::installed_packages(&app, &packages)))
 }
 
+/// Android: the launcher icon of each downloaded APK whose app isn't installed (Romora shows
+/// installed apps' icons from `installed_apps`), by catalog id. Read live from the file, never
+/// saved. Empty off Android.
+#[tauri::command(async)]
+pub fn downloaded_app_icons(app: AppHandle) -> std::collections::BTreeMap<String, String> {
+    if !cfg!(target_os = "android") {
+        return Default::default();
+    }
+    let installed: Vec<String> = installed_apps(app.clone()).unwrap_or_default().into_iter().map(|i| i.id).collect();
+    installed_in(&app_dirs(&app.state::<Library>()))
+        .into_iter()
+        .filter(|(_, i)| applications::is_apk(&i.file) && !installed.contains(&i.id))
+        .filter_map(|(_, i)| Some((i.id.clone(), applications::apk_icon(&app, Path::new(&i.path))?)))
+        .collect()
+}
+
 /// Each catalog entry with an Android build, as `(catalog id, package the catalog names)`.
 fn android_packages() -> Vec<(String, Option<String>)> {
     crate::catalog::all()

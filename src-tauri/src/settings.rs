@@ -130,6 +130,9 @@ pub struct Settings {
     /// it on; pictures kept next to the games are always used.
     #[serde(default)]
     pub folder_artwork: bool,
+    /// Look up icons for ports and emulators whose Addons give none (the App icons Addon).
+    #[serde(default = "yes")]
+    pub app_icons: bool,
     /// Desktop: fullscreen, borderless or windowed games.
     #[serde(default)]
     pub window_mode: WindowMode,

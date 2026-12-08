@@ -33,6 +33,8 @@ export const lib = $state({
   /** The download queue, in order, plus recently finished items. */
   jobs: [] as DownloadJob[],
   apps: [] as Installed[],
+  /** Android: icons read from downloaded APKs not installed yet, by catalog id. */
+  apkIcons: {} as Record<string, string>,
   /** Recomps and emulators being removed, so their button shows it and can't be pressed twice. */
   removing: {} as Record<string, boolean>,
   notice: "",
@@ -221,13 +223,9 @@ export async function loadGames(refresh = false) {
 
 /** Installed apps, and with them which games are set up to play with what. */
 export async function loadApps() {
-  const [apps] = await Promise.all([api.installedApps().catch(() => []), loadSetups()]);
+  const [apps, apkIcons] = await Promise.all([api.installedApps().catch(() => []), api.downloadedAppIcons().catch(() => ({})), loadSetups()]);
   lib.apps = apps;
-}
-
-/** Android: the installed app's own icon, as Android shows it. */
-export function deviceIcon(id: string): string | null {
-  return lib.apps.find((a) => a.id === id)?.icon ?? null;
+  lib.apkIcons = apkIcons;
 }
 
 /** Re-reads each game's way to play, e.g. after one is picked. */

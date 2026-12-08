@@ -42,6 +42,11 @@ pub fn is_apk(file: &str) -> bool {
     file.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("apk"))
 }
 
+/// The launcher icon inside a downloaded APK, as a PNG data URL. None off Android.
+pub fn apk_icon(app: &AppHandle, apk: &Path) -> Option<String> {
+    native::apk_icon(app, apk).map_err(|e| log::warn!("Could not read the icon of {}: {e}", apk.display())).ok().flatten()
+}
+
 /// Which of `packages` are installed on this device. Always empty off Android.
 pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidApp> {
     native::installed_packages(app, packages).unwrap_or_else(|e| {
@@ -175,6 +180,19 @@ mod native {
         Ok(found.installed)
     }
 
+    #[derive(Deserialize)]
+    struct Icon {
+        #[serde(default)]
+        icon: Option<String>,
+    }
+
+    pub fn apk_icon(app: &AppHandle, apk: &Path) -> Result<Option<String>, String> {
+        let found: Icon = handle(app)?
+            .run_mobile_plugin("apkIcon", Apk { path: apk.to_string_lossy().into_owned() })
+            .map_err(|e| e.to_string())?;
+        Ok(found.icon)
+    }
+
     pub fn apk_file(app: &AppHandle, apk: &Path) -> Result<super::ApkFile, String> {
         handle(app)?
             .run_mobile_plugin("apkPackage", Apk { path: apk.to_string_lossy().into_owned() })
@@ -231,6 +249,10 @@ mod native {
 
     pub fn apk_file(_app: &AppHandle, _apk: &Path) -> Result<super::ApkFile, String> {
         Ok(super::ApkFile::default())
+    }
+
+    pub fn apk_icon(_app: &AppHandle, _apk: &Path) -> Result<Option<String>, String> {
+        Ok(None)
     }
 
     pub fn installed_packages(_app: &AppHandle, _packages: &[String]) -> Result<Vec<AndroidApp>, String> {
