@@ -45,7 +45,7 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     };
     let check = |text: &str| check_with(text, false, false);
     let check_path = |what: &str, path: &str| -> Result<(), String> {
-        check_with(path, false, what == "config path")?;
+        check_with(path, false, what == "config path" || what == "[[bios]] place")?;
         if !path.starts_with('{') || path.contains("..") {
             return Err(format!("{what} `{path}` must start with a folder placeholder such as {{program_dir}}"));
         }
@@ -327,9 +327,21 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
         let Some(template) = b.place_for(l.platform) else { continue };
         profile |= uses_profile(template);
         let Some(file) = bios::find(b, l.bios_dir) else { continue };
-        let filled = PathBuf::from(values.fill(template)?);
+        // In the player's own folders: skipped where this system has none, a file already
+        // there is theirs and stays, and a failure never stops the game.
+        let in_user_dir = values::names(template).iter().any(|n| values::USER_DIRS.contains(n));
+        let filled = match values.fill(template) {
+            Err(_) if in_user_dir => continue,
+            filled => PathBuf::from(filled?),
+        };
         let dest = if template.ends_with('/') { filled.join(file.file_name().unwrap_or_default()) } else { filled };
-        bios::place(&file, &dest)?;
+        if !in_user_dir {
+            bios::place(&file, &dest)?;
+        } else if !dest.exists() {
+            if let Err(e) = bios::place(&file, &dest) {
+                log::warn!("BIOS not placed for {}: {e}", l.manifest.name);
+            }
+        }
     }
 
     let mut env = Vec::new();

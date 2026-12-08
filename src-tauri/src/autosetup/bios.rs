@@ -36,6 +36,9 @@ pub fn find(entry: &Bios, dir: &Path) -> Option<PathBuf> {
     let by_name = || names.iter().find(|n| entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
     let candidates = names.iter().filter(|n| entry.files.iter().any(|p| matches(p, n)) || entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
     let verified = candidates.into_iter().find(|n| is_known_dump(&entry.known, &dir.join(n)));
+    if entry.verified {
+        return verified.map(|n| dir.join(n));
+    }
     verified.or(by_pattern).or_else(by_name).map(|n| dir.join(n))
 }
 
@@ -121,6 +124,7 @@ mod tests {
             hint: None,
             place: Default::default(),
             known: Vec::new(),
+            verified: false,
         }
     }
 
@@ -139,6 +143,12 @@ mod tests {
         let mut by_name = bios(&["nothing-like-this"], false);
         by_name.known = vec![crate::catalog::KnownFile { name: "A-JUNK.BIN".into(), size: 0, md5: None }];
         assert_eq!(find(&by_name, &dir), Some(dir.join("a-junk.bin")));
+        // `verified`: only a matching dump counts, never a file that only has the name.
+        let mut strict = b.clone();
+        strict.verified = true;
+        assert_eq!(find(&strict, &dir), Some(dir.join("b-real.bin")));
+        strict.known[0].md5 = Some(format!("{:x}", Md5::digest(b"another dump")));
+        assert_eq!(find(&strict, &dir), None);
         std::fs::remove_dir_all(&dir).ok();
     }
 

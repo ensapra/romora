@@ -378,6 +378,12 @@ impl Addons {
                 prefs.order.push(id.clone());
             }
         }
+        for id in package::RETIRED {
+            if root.join(id).is_dir() {
+                std::fs::remove_dir_all(root.join(id)).unwrap_or_else(|e| log::error!("Could not remove the retired {id} Addon: {e}"));
+            }
+            prefs.order.retain(|o| o != id);
+        }
         let mut loaded = Vec::new();
         for dir in std::fs::read_dir(&root).into_iter().flatten().flatten() {
             let name = dir.file_name().to_string_lossy().into_owned();

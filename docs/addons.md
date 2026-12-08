@@ -16,7 +16,7 @@ projects; three only fill in setup for projects the others list, and are hidden 
 | [Obtainium Emulation Pack](../addons/obtainium-emulators) | the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (public domain): Android emulators on GitHub, with package names and APK filters | catalog |
 | [Romora emulators](../addons/romora-emulators) | its own `entries.json`: only emulators no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir), downloaded from their GitHub releases. An emulator leaves it once a source lists it | catalog |
 | [ES-DE](../addons/es-de) | ES-DE's `es_systems.xml` and `es_find_rules.xml` (launch arguments, Android packages and intents) | profiles |
-| [libretro firmware](../addons/libretro-firmware) | libretro-database `dat/System.dat` (known BIOS dumps: name, size, MD5) | profiles |
+| [retrobios](../addons/retrobios) | its own `data.json`, built by `scripts/retrobios.py` from a pinned commit of [retrobios](https://github.com/Abdess/retrobios)' MIT metadata: known BIOS dumps (name, size, MD5) for 130 consoles, and verified BIOS places for emulators Emulator setup has no BIOS rules for. Information only: Romora never downloads BIOS files from it | profiles |
 | [Emulator setup](../addons/emulator-setup) | its own `entries.json`: emulator settings, BIOS, saves and port save folders no source has | profiles |
 
 **Use everything the source gives.** When you build or update an Addon, map every field the
