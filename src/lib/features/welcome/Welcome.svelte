@@ -1,8 +1,7 @@
 <script lang="ts">
   import Logo from "$lib/ui/Logo.svelte";
   import FolderList from "$lib/components/FolderList.svelte";
-  import SourceManager from "./SourceManager.svelte";
-  import { api, pickLibraryFolder, type AndroidPermission, type AndroidPermissions, type FolderScan, type ServerInfo } from "$lib/api/api";
+  import { api, type AndroidPermission, type AndroidPermissions, type ServerInfo } from "$lib/api/api";
   import { platform } from "$lib/platform/platform.svelte";
 
   import { onMount } from "svelte";
@@ -11,45 +10,24 @@
 
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
-  // 1. Games: a RomM server or a folder.  2. Saves: a folder, or synced with RomM.
-  // 3. BIOS: from RomM, or only a folder.  4. Ports and emulators folders (computers only).
-  // Android instead ends with the permissions emulators need, asked up front.
-  type Step = "games" | "romm-address" | "romm-signin" | "games-folder" | "local-folder" | "saves" | "bios" | "apps" | "permissions";
-  let step = $state<Step>("games");
+  // 1. RomM: yes (address, then sign-in) or no.  2. Local folders: games, saves, BIOS, emulators, ports.
+  // Android ends with the permissions emulators need, asked up front.
+  type Step = "romm" | "romm-address" | "romm-signin" | "folders" | "permissions";
+  let step = $state<Step>("romm");
   let history = $state<Step[]>([]);
   let busy = $state(false);
   let error = $state("");
 
-  /** What the RomM sign-in is for. */
-  let purpose = $state<"games" | "saves" | "bios">("games");
-  let gamesFrom = $state<"romm" | "folder" | null>(null);
-  // Saves of the first source can always sync: with its own RomM, or a sign-in just for saves.
-  let savesTo = $state<"romm" | "folder">("romm");
-  let savesSignedIn = $state(false);
-  let biosFrom = $state<"romm" | "folder">("romm");
-
+  let useRomm = $state(true);
+  let signedIn = $state(false);
   let address = $state("");
   let server = $state<ServerInfo | null>(null);
   let username = $state("");
   let password = $state("");
 
-  let folder = $state<string | null>(null);
-  let scan = $state<FolderScan | null>(null);
-  let sourceCount = $state(0);
-
   const android = $derived(platform.info.os === "android");
-  const stages = $derived(["Library", "Saves", ...(canPickFolder ? ["BIOS", "Ports and emulators"] : []), ...(android ? ["Permissions"] : [])]);
-  const stage = $derived(
-    step === "saves" || (purpose === "saves" && step.startsWith("romm"))
-      ? 1
-      : step === "bios" || (purpose === "bios" && step.startsWith("romm"))
-        ? 2
-        : step === "apps"
-          ? 3
-          : step === "permissions"
-            ? stages.length - 1
-            : 0,
-  );
+  const stages = $derived(["RomM", "Folders", ...(android ? ["Permissions"] : [])]);
+  const stage = $derived(step === "folders" ? 1 : step === "permissions" ? 2 : 0);
 
   /** Android: what the player has allowed so far. Re-read when they come back from settings. */
   let permissions = $state<AndroidPermissions | null>(null);
@@ -58,8 +36,6 @@
     { kind: "all_files", label: "All files access", why: "Games and saves go in a shared Romora folder, so emulators can open them and saves sync." },
   ];
   const refreshPermissions = () => api.androidPermissions().then((p) => (permissions = p)).catch(() => {});
-  /** Signed in to RomM in an earlier step (games or saves), so BIOS files can come from it. */
-  const rommReady = $derived(gamesFrom === "romm" || savesSignedIn || savesTo === "romm");
 
   function go(next: Step) {
     error = "";
@@ -106,10 +82,10 @@
     }
   }
 
-  function startRomm(p: "games" | "saves" | "bios") {
-    purpose = p;
-    password = "";
-    go("romm-address");
+  function confirmRomm() {
+    if (!useRomm) go("folders");
+    else if (signedIn) go("folders");
+    else go("romm-address");
   }
 
   const checkAddress = () =>
@@ -120,83 +96,29 @@
 
   const signIn = () =>
     run(async () => {
-      if (purpose === "games") {
-        await api.rommLogin(server!.url, username, password);
-        gamesFrom = "romm";
-        password = "";
-        go("games-folder");
-      } else {
-        // The same sign-in serves saves and BIOS files when games come from a folder.
-        await api.rommLoginSaves(server!.url, username, password);
-        savesSignedIn = true;
-        password = "";
-        if (purpose === "saves") finishSaves();
-        else await finishBios();
-      }
+      await api.rommLogin(server!.url, username, password);
+      password = "";
+      signedIn = true;
+      go("folders");
     });
 
-  const chooseFolder = () =>
+  /** RomM syncs saves; without it, games are read from the games folder and saves stay here. */
+  const finish = () =>
     run(async () => {
-      const picked = await pickLibraryFolder();
-      if (!picked) return;
-      folder = typeof picked === "string" ? picked : picked.label;
-      scan = await api.setLocalFolder(picked);
-      gamesFrom = "folder";
-    });
-
-  /** Saves step: RomM needs a sign-in when games come from a folder. */
-  const confirmSaves = () =>
-    run(async () => {
-      if (savesTo === "romm" && gamesFrom !== "romm" && !savesSignedIn) {
-        startRomm("saves");
-        return;
+      if (useRomm && signedIn) await api.setSaveTarget("romm");
+      else {
+        await api.setSaveTarget("folder");
+        const games = (await api.storageFolders()).find((f) => f.place === "roms");
+        if (!games) throw "Choose your games folder first.";
+        await api.setLocalFolder(games.path);
       }
-      await api.setSaveTarget(savesTo);
-      finishSaves();
-    });
-
-  function finishSaves() {
-    if (canPickFolder) {
-      biosFrom = rommReady ? "romm" : "folder";
-      go("bios");
-    } else finishSetup();
-  }
-
-  /** Android asks for its permissions last, and skips the step when both are allowed. */
-  function finishSetup() {
-    if (!android) return onDone();
-    void run(async () => {
+      if (!android) return onDone();
       permissions = await api.androidPermissions();
       if (permissions.install_apps && permissions.all_files) onDone();
       else go("permissions");
     });
-  }
 
   const allow = (kind: AndroidPermission) => run(() => api.openAndroidPermission(kind));
-
-  /** BIOS step: RomM needs a sign-in when neither games nor saves use it. */
-  const confirmBios = () =>
-    run(async () => {
-      if (biosFrom === "romm" && !rommReady) {
-        startRomm("bios");
-        return;
-      }
-      await finishBios();
-    });
-
-  async function finishBios() {
-    // The BIOS folder is always used; this only says which copy wins when RomM's differs.
-    if (biosFrom === "folder") await api.moveAddonIn("bios", "folder", true).catch(() => {});
-    go("apps");
-  }
-
-  function continueSources() {
-    gamesFrom = "romm";
-    void api.listSources().then((sources) => {
-      gamesFrom = sources.some((source) => source.kind === "romm") ? "romm" : "folder";
-      go("saves");
-    }).catch((e) => { error = String(e); });
-  }
 </script>
 
 <div class="welcome">
@@ -210,16 +132,24 @@
     </div>
     <p class="stage">Step {stage + 1} of {stages.length} · {stages[stage]}</p>
 
-    {#if step === "games"}
-      <h1>Add your game sources</h1>
-      <p class="muted">Add one or more RomM servers or local folders. You can add more later in Settings.</p>
-      <SourceManager allowFolder={canPickFolder} onCount={(count) => (sourceCount = count)} />
-      {#if error}<p class="error">{error}</p>{/if}
-      <div class="actions"><button class="btn primary" onclick={continueSources} disabled={!sourceCount}>Continue</button></div>
+    {#if step === "romm"}
+      <h1>Do you use RomM?</h1>
+      <p class="muted">A RomM server can hold your games, saves and BIOS files, and sync saves between devices.</p>
+      <div class="choices">
+        <button class="choice" class:on={useRomm} aria-pressed={useRomm} onclick={() => (useRomm = true)}>
+          <span class="label">Yes, use RomM</span>
+          <span class="muted small">Sign in next. Games, saves and BIOS files come from your server.</span>
+        </button>
+        <button class="choice" class:on={!useRomm} aria-pressed={!useRomm} onclick={() => (useRomm = false)}>
+          <span class="label">No, only this device</span>
+          <span class="muted small">Games come from a folder here. You can add RomM later in Settings.</span>
+        </button>
+      </div>
+      <div class="actions"><button class="btn primary" onclick={confirmRomm}>Continue</button></div>
     {/if}
 
     {#if step === "romm-address"}
-      <h1>{purpose === "games" ? "Connect to RomM" : purpose === "saves" ? "Connect to RomM for saves" : "Connect to RomM for BIOS files"}</h1>
+      <h1>Connect to RomM</h1>
       <p class="muted">The address you open RomM at in your browser.</p>
       <form onsubmit={(e) => (e.preventDefault(), checkAddress())}>
         <input class="field" placeholder="romm.example.com or 192.168.1.20:8080" bind:value={address} autocomplete="url" />
@@ -253,100 +183,17 @@
       </form>
     {/if}
 
-    {#if step === "games-folder"}
-      <h1>Where should downloads go?</h1>
+    {#if step === "folders"}
+      <h1>Where should your files go?</h1>
       <p class="muted">
-        Games are kept the way RomM lays them out, one folder per console. Pick a folder that already has games in that
-        layout and Romora uses them as they are. Nothing in it is moved or deleted.
+        Pick folders you already use if you like. Games keep RomM's layout, one folder per console. Romora only adds
+        to them and never moves, replaces or deletes anything that's there.
       </p>
-      <FolderList canPick={canPickFolder} places={["roms"]} ask={false} />
-      <div class="actions">
-        <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={() => go("saves")}>Continue</button>
-      </div>
-    {/if}
-
-    {#if step === "local-folder"}
-      <h1>Choose your games folder</h1>
-      <p class="muted">Romora reads it the way RomM lays out a library, one folder per console:</p>
-      <pre class="tree">Games/
-  snes/   Chrono Trigger.sfc
-  psx/    Spyro the Dragon.chd
-  n64/    Banjo-Kazooie.z64</pre>
-      <p class="muted small">Nothing in the folder is moved, renamed or deleted.</p>
-      {#if scan}
-        <p class="found">Found <strong>{scan.games}</strong> games on <strong>{scan.platforms}</strong> consoles in {folder}.</p>
-      {/if}
+      <FolderList canPick={canPickFolder} places={["roms", "saves", "bios", "emulators", "recomps"]} ask={false} />
       {#if error}<p class="error">{error}</p>{/if}
       <div class="actions">
         <button class="btn ghost" onclick={back}>Back</button>
-        {#if scan}
-          <button class="btn" onclick={chooseFolder} disabled={busy}>Choose another</button>
-          <button class="btn primary" onclick={() => go("saves")}>Continue</button>
-        {:else}
-          <button class="btn primary" onclick={chooseFolder} disabled={busy}>{busy ? "Scanning…" : "Choose folder"}</button>
-        {/if}
-      </div>
-    {/if}
-
-    {#if step === "saves"}
-      <h1>Where should saves go?</h1>
-      <p class="muted">Saves are always kept in a folder on this device. RomM can keep a copy and sync it between devices.</p>
-      <div class="choices">
-        <button class="choice" class:on={savesTo === "romm"} aria-pressed={savesTo === "romm"} onclick={() => (savesTo = "romm")}>
-            <span class="label">Sync with RomM</span>
-            <span class="muted small">Your connected RomM keeps a copy and syncs when a game closes.</span>
-          </button>
-        <button class="choice" class:on={savesTo === "folder"} aria-pressed={savesTo === "folder"} onclick={() => (savesTo = "folder")}>
-          <span class="label">Only on this device</span>
-          <span class="muted small">Nothing leaves this device. You can turn on sync later.</span>
-        </button>
-      </div>
-      {#if sourceCount > 1}<p class="muted small">Sync covers games from your first source. Games from the others keep their saves on this device.</p>{/if}
-      <FolderList canPick={canPickFolder} places={["saves"]} ask={false} />
-      {#if error}<p class="error">{error}</p>{/if}
-      <div class="actions">
-        <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={confirmSaves} disabled={busy}>Continue</button>
-      </div>
-    {/if}
-
-    {#if step === "bios"}
-      <h1>Where are your BIOS files?</h1>
-      <p class="muted">
-        Some emulators need a console's BIOS to start a game. Romora sets them up for you before a game starts, and tells
-        you if one is missing.
-      </p>
-      <div class="choices">
-        <button class="choice" class:on={biosFrom === "romm"} aria-pressed={biosFrom === "romm"} onclick={() => (biosFrom = "romm")}>
-          <span class="label">From RomM</span>
-          <span class="muted small">
-            {rommReady ? "Uses your RomM server's firmware." : "Sign in to a RomM server next."} Fetched into the folder below when a game needs them.
-          </span>
-        </button>
-        <button class="choice" class:on={biosFrom === "folder"} aria-pressed={biosFrom === "folder"} onclick={() => (biosFrom = "folder")}>
-          <span class="label">Only this folder</span>
-          <span class="muted small">Put them in yourself, one folder per console, like RomM's bios folder.</span>
-        </button>
-      </div>
-      <FolderList canPick={canPickFolder} places={["bios"]} ask={false} />
-      {#if error}<p class="error">{error}</p>{/if}
-      <div class="actions">
-        <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={confirmBios} disabled={busy}>Continue</button>
-      </div>
-    {/if}
-
-    {#if step === "apps"}
-      <h1>Ports and emulators</h1>
-      <p class="muted">
-        Where Romora installs them. Pick folders you already use if you like: Romora only adds its own folders and never
-        replaces or deletes anything that's there.
-      </p>
-      <FolderList canPick={canPickFolder} places={["recomps", "emulators"]} ask={false} />
-      <div class="actions">
-        <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={finishSetup}>Finish</button>
+        <button class="btn primary" onclick={finish} disabled={busy}>Finish</button>
       </div>
     {/if}
 
@@ -502,14 +349,6 @@
   .actions .ghost {
     margin-right: auto;
   }
-  .tree {
-    background: var(--surface);
-    border-radius: var(--radius-control);
-    padding: 14px 16px;
-    margin: 0;
-    color: var(--muted);
-    font-size: var(--font-small);
-  }
   .choice.on {
     border-color: var(--accent);
   }
@@ -517,8 +356,5 @@
     font-size: var(--font-caption);
     color: var(--muted);
     margin: -8px 0 0;
-  }
-  .found strong {
-    color: var(--accent);
   }
 </style>

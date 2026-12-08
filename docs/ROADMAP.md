@@ -86,14 +86,15 @@ Planned, not started.
 - [x] Hide AI-generated ports and emulators (Settings › Store)
 - [x] Game and port/emulator info share one window, with a blurred banner wallpaper ([#113](https://github.com/ensapra/romora/pull/113))
 - [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
-- [x] Several game sources at once (RomM servers and folders), added and removed in Welcome and Settings › Library
+- [x] Several game sources at once (RomM servers and folders), added and removed in Settings › Library
 - [x] ~~Add ROMs~~ removed from the UI (2026-12-06): games come in only through sources. Rust `imports` backend still to remove
 - [x] Android games folders through the system folder picker (needs a device check)
 - [x] Settings › Artwork: reorderable source list, online toggle, custom covers and refresh per game
 - [x] Settings in Working and Experimental groups, Saves under Experimental
 
 - [x] Android launcher icon uses the Romora logo (adaptive, with themed-icon monochrome layer)
-- [x] Welcome in steps: games (RomM or folder), saves, BIOS, emulators and ports folders
+- [x] Welcome in two steps: use RomM or not (address and sign-in), then local folders for games, saves, BIOS, emulators and ports
+- [x] Android: choose the games and saves folders (any folder on the device's storage or SD card)
 - [x] RomM sign-in, address check, token refresh
 - [x] Local games folder in RomM's layout, multi-file games, tag-free names; folder only ever read
 - [x] Changing a folder never deletes or replaces anything already there
