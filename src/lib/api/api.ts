@@ -23,6 +23,8 @@ export type Game = {
   id: string;
   name: string;
   platform: string;
+  /** IGDB game id, when RomM matched the game: finds its ports whatever the title says. */
+  igdb?: number | null;
   platform_name: string;
   size: number;
   cover: string | null;
@@ -35,6 +37,10 @@ export type Game = {
    * marked as a save, with its saves and backups in its info. */
   save_only?: boolean;
 };
+
+/** A game a port plays, as its Addon names it: the console it is for, its title, and its IGDB
+ * id when the source gives one. A remake or another console's version is another game. */
+export type GameRef = { platform: string; title: string; igdb?: number | null; id?: string | null; cover?: string | null };
 
 export type Details = {
   summary: string | null;
@@ -135,7 +141,7 @@ export type StoreItem = {
   description: string | null;
   homepage: string | null;
   systems: string[];
-  games: { platform: string; title: string; id?: string | null; cover?: string | null }[];
+  games: GameRef[];
   /** Its app icon (https), from its Addon. */
   art?: string | null;
   /** More places to look for its app icon when `art` is missing or fails (the App icons Addon). */

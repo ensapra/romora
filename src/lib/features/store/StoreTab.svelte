@@ -8,17 +8,29 @@
   import StoreHero from "./StoreHero.svelte";
   import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
-  import { api, inApp, type StoreItem } from "$lib/api/api";
+  import { api, inApp, type GameRef, type StoreItem } from "$lib/api/api";
   import { consoleName, consoleRank } from "$lib/utils/consoles";
   import { installApp, lib } from "$lib/state/state.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import { appSheet, nav, openApp } from "$lib/state/catalog.svelte";
   import AppRail from "$lib/components/AppRail.svelte";
-  import { inStore } from "$lib/utils/ports";
-  import { featured as pickFeatured, gameKey, rank, stackByGame, type GameStack, type Mine } from "$lib/utils/storeRank";
+  import { inStore, portsOf } from "$lib/utils/ports";
+  import { featured as pickFeatured, gameKey, owns, rank, stackByGame, type GameStack, type Mine } from "$lib/utils/storeRank";
   import { PAGE, revealMore } from "$lib/utils/reveal";
 
-  let { query, items: all, onBack }: { query: string; items: StoreItem[]; /** Back to the port that opened this list. */ onBack?: () => void } = $props();
+  let {
+    query,
+    game = null,
+    items: all,
+    onBack,
+  }: {
+    query: string;
+    /** Shows every port of exactly this game (a port's "every port of this game" link). */
+    game?: GameRef | null;
+    items: StoreItem[];
+    /** Back to the port that opened this list. */
+    onBack?: () => void;
+  } = $props();
 
   /** The console folder that is open, like the Library's, and the game whose ports are open in it. */
   let folder = $state<string | null>(null);
@@ -44,12 +56,13 @@
   const mine = $derived.by((): Mine => {
     const perConsole = new Map<string, number>();
     for (const g of lib.games) perConsole.set(g.platform, (perConsole.get(g.platform) ?? 0) + 1);
-    return { games: new Set(lib.games.map((g) => gameKey(g.platform, g.name))), perConsole };
+    const igdb = new Set(lib.games.filter((g) => g.igdb != null).map((g) => `${g.platform}|${g.igdb}`));
+    return { games: new Set(lib.games.map((g) => gameKey(g.platform, g.name))), igdb, perConsole };
   });
   /** Every entry, most relevant first: what every list below is ordered by. */
   const ranked = $derived(rank(items, mine));
   const byRelevance = $derived(ranked.map((r) => r.item));
-  const results = $derived(q ? byRelevance.filter((i) => haystacks.get(i.id)?.includes(q)) : []);
+  const results = $derived(q ? byRelevance.filter((i) => haystacks.get(i.id)?.includes(q)) : game ? portsOf(byRelevance, game) : []);
 
   const featured = $derived(pickFeatured(ranked));
   const addedAt = (i: StoreItem) => (i.added ? Date.parse(i.added) : 0);
@@ -62,7 +75,7 @@
     const out: { item: StoreItem; console?: string }[] = [];
     for (const i of byRelevance) {
       if (i.kind === "emulator" || installed.has(i.id) || i.support?.install === false) continue;
-      const g = i.games.find((g) => mine.games.has(gameKey(g.platform, g.title)));
+      const g = i.games.find((g) => owns(mine, g));
       if (g) out.push({ item: i, console: g.platform });
     }
     if (out.length) return out;
@@ -193,9 +206,9 @@
 
 {#if appSheet.id && appSheet.rail}
   <AppRail />
-{:else if q}
-  {#if onBack}
-    <FolderHead name={query.trim()} line={`${plural(results.length, "port")} of this game`} backLabel="Back" {onBack} />
+{:else if q || game}
+  {#if game && !q && onBack}
+    <FolderHead name={game.title} line={`${plural(results.length, "port")} · ${name(game.platform)}`} backLabel="Back" {onBack} />
   {/if}
   {#if results.length}
     {@const ports = results.filter((i) => i.kind !== "emulator")}

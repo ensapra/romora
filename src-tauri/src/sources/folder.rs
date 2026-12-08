@@ -238,6 +238,7 @@ impl FolderSource {
             name: title_from_file(&entry.file_name, entry.is_folder),
             platform_name: platforms::display_name(&entry.platform),
             platform: entry.platform.clone(),
+            igdb: None,
             size: if entry.is_folder {
                 dir_size(&entry.path)
             } else {

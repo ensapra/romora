@@ -1,17 +1,23 @@
 // How the Store picks and orders what it shows: relevance for the banner and For you, and ports
 // stacked by game in a console's folder. Pure functions, tested in storeRank.test.ts.
-import type { StoreItem } from "$lib/api/api";
+import type { GameRef, StoreItem } from "$lib/api/api";
 import { supportScore, titleKey } from "./ports";
 
 /** What the player has, as the Store weighs it. */
 export type Mine = {
   /** `platform|title` keys of the player's games (see `gameKey`). */
   games: Set<string>;
+  /** `platform|igdb` keys of the player's games RomM matched to IGDB. */
+  igdb?: Set<string>;
   /** How many games the player has per console. */
   perConsole: Map<string, number>;
 };
 
 export const gameKey = (platform: string, title: string) => `${platform}|${titleKey(title)}`;
+
+/** Whether the player has this game: same console, and the same IGDB game or title (`sameGame`). */
+export const owns = (mine: Mine, g: GameRef) =>
+  mine.games.has(gameKey(g.platform, g.title)) || (g.igdb != null && !!mine.igdb?.has(`${g.platform}|${g.igdb}`));
 
 /** Whether it has a picture of its own from its source (not a guessed one). */
 export const hasOwnArt = (i: StoreItem) =>
@@ -26,7 +32,7 @@ export function relevance(i: StoreItem, mine: Mine, maxPopularity: number): numb
   let r = 0;
   if (i.rating?.score) r += (i.rating.score / 5) * 2 * Math.min(1, (i.rating.count ?? 1) / 25);
   if (i.popularity) r += (2 * Math.log10(i.popularity + 1)) / Math.log10(Math.max(maxPopularity, 9) + 1);
-  if (i.kind === "emulator" ? i.systems.some((s) => mine.perConsole.has(s)) : i.games.some((g) => mine.games.has(gameKey(g.platform, g.title)))) r += 3;
+  if (i.kind === "emulator" ? i.systems.some((s) => mine.perConsole.has(s)) : i.games.some((g) => owns(mine, g))) r += 3;
   if (hasOwnArt(i)) r += 0.5;
   // Fully supported first: installs, Play starts the game, Romora sets it up and syncs saves.
   r += supportScore(i.support) * 0.2;

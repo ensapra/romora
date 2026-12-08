@@ -7,7 +7,7 @@
   import { api, openUrl, type AppVersion, type Scan, type StoreItem } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
   import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
-  import { kindLabel, portGames, sameGame, shortVersions } from "$lib/utils/ports";
+  import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
   import { installApp, lib, prepareGame, uninstallApp } from "$lib/state/state.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
@@ -177,7 +177,7 @@
   {#snippet meta()}
     {kindLabel(item)} · {consoles.map(consoleName).join(", ")}
     {#if port && item.games.length}
-      · <button class="game-link" onclick={() => (nav.store = item.games[0].title)} title="Every port of {item.games[0].title}">{item.games[0].title}{item.games.length > 1 ? ` +${item.games.length - 1}` : ""}</button>
+      · <button class="game-link" onclick={() => (nav.store = item.games[0])} title="Every port of {item.games[0].title}">{item.games[0].title}{item.games.length > 1 ? ` +${item.games.length - 1}` : ""}</button>
     {/if}
     {#if noGame}· <span class="no-game" title={item.requires ? `You need: ${item.requires}` : "It isn't in your library"}>You don't have this game</span>{/if}
   {/snippet}

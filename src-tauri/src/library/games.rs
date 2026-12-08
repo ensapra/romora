@@ -47,6 +47,7 @@ fn save_only_game(r: &romm::Rom, saves: &[romm::RemoteSave]) -> Game {
         name: r.name.clone().unwrap_or_else(|| r.fs_name.clone()),
         platform: r.platform_slug.clone(),
         platform_name: r.platform_display_name.clone().unwrap_or_else(|| r.platform_slug.clone()),
+        igdb: r.igdb_id(),
         size: 0,
         cover: None,
         has_cover: false,
