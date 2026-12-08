@@ -27,7 +27,7 @@
   $effect(() => { showNotice = !!noticePhase; });
   $effect(() => { showPlaying = !!playingPhase; });
   $effect(() => { showUpdate = !!updatePhase; });
-  const noticeIsError = $derived(/error|failed|could not|can't|cannot/i.test(lib.notice));
+  const noticeIsError = $derived(/error|failed|could not|can't|cannot|not synced/i.test(lib.notice));
 
   async function refreshSetup() {
     setup = await api.setupState();

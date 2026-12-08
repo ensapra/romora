@@ -379,6 +379,18 @@ export async function playGame(g: Game) {
 function onStatus(s: GameStatus) {
   if (s.setup_only) return;
   const name = lib.games.find((g) => g.id === s.id)?.name ?? "The game";
+  // Saves left waiting after play (Android) settle later; that's not about what's playing.
+  if (s.stage === "saves_synced") {
+    delete lib.saveIssues[s.id];
+    if (s.message) lib.notice = s.message;
+    return;
+  }
+  if (s.stage === "saves_not_synced") {
+    lib.notice = `${name}'s saves were not synced: ${s.message ?? "unknown error"}. Romora will try again next time.`;
+    lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
+    lib.saveIssues[s.id] = "Saves not synced after playing";
+    return;
+  }
   lib.playing = s;
   if (s.stage === "failed" && s.missing_bios) {
     lib.biosHelp = { gameId: s.id, game: name, missing: s.missing_bios };
@@ -394,9 +406,9 @@ function onStatus(s: GameStatus) {
     if (s.message) lib.notice = s.message;
   } else if (s.stage === "returned_to_app") {
     lib.playing = null;
-    lib.notice = `${name} returned to Romora. The external game may still be running; Romora cannot confirm that it closed or sync its saves.${s.message ? ` ${s.message}` : ""}`;
-    lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
-    lib.saveIssues[s.id] = "Saves not synced after playing";
+    // Short note only: the saves sync by themselves once the game has written them.
+    if (s.message) lib.notice = s.message;
+    lib.noticeAction = null;
   } else if (s.stage === "running" && s.message) {
     lib.notice = s.message;
   }

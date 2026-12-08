@@ -17,6 +17,8 @@ mod bundle;
 mod install;
 mod lifecycle;
 mod play;
+mod quiet_sync;
+pub use quiet_sync::on_start as sync_waiting_saves;
 #[cfg(not(target_os = "android"))]
 mod process;
 #[cfg(not(target_os = "android"))]
@@ -424,16 +426,19 @@ async fn finish(
     let launcher = app.state::<Launcher>();
     let failed = failure.is_some();
     let mut notes: Vec<String> = failure.into_iter().collect();
-    if let SessionCompletion::ReturnedToApp { observed_focus_loss } = completion {
-        let signal = if observed_focus_loss { "after the app lost focus" } else { "on a focus regain" };
-        notes.push(format!("Romora returned {signal}. Android cannot confirm that the game closed or collect its saves safely. Close the game, then review and sync this game's saves from Saves."));
-    }
     if let Err(e) = launcher.records.update(&game.id, |r| r.add_session(seconds, ended)) {
         notes.push(format!("Play time was not saved: {e}"));
     }
-    if matches!(completion, SessionCompletion::ReturnedToApp { .. }) {
+    if matches!(completion, SessionCompletion::ReturnedToApp) {
+        // Android can't tell whether the game closed: its saves sync once they stop
+        // changing, or on the next start or Play.
+        quiet_sync::mark_pending(app, &game.id, ended - seconds as i64);
+        if app.state::<Library>().saves_on_romm() {
+            notes.insert(0, format!("Welcome back. {}'s saves will sync with RomM in a moment.", game.title));
+        }
         launcher.running().take();
         emit(app, &game.id, Stage::ReturnedToApp, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));
+        quiet_sync::after_return(app.clone(), game.id.clone());
         return;
     }
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
@@ -474,22 +479,17 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
             app.state::<Launcher>().running().take();
             return;
         };
-        let rom = game.path.clone();
-        let shared = crate::platform::applications::shared_root(&app);
-        let emulator_saves = bridge::folder(
-            &m.saves,
-            catalog::current_platform(),
-            &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &rom, shared: shared.as_deref() },
-        );
+        log::info!("game {}: Romora is back (focus loss seen: {})", game.id, returned.observed_focus_loss);
+        // The saves are collected once they stop changing (see quiet_sync), not now.
         finish(
             &app,
             &game,
             &m,
-            emulator_saves.as_ref(),
+            None,
             returned.elapsed_seconds,
             crate::romm::now(),
             None,
-            SessionCompletion::ReturnedToApp { observed_focus_loss: returned.observed_focus_loss },
+            SessionCompletion::ReturnedToApp,
         )
         .await;
     });
