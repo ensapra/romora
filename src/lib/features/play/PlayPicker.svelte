@@ -5,7 +5,7 @@
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
   import { api, type Game, type PlayOption, type SaveCompatReport } from "$lib/api/api";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
@@ -56,7 +56,7 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      focusItem(previous, { preventScroll: true });
     };
   });
 

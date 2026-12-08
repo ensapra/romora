@@ -140,7 +140,8 @@ button:disabled {
   transition: background 0.15s, transform 0.1s;
 }
 
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled),
+.btn:focus-visible:not(:disabled) {
   background: var(--line);
 }
 
@@ -149,7 +150,8 @@ button:disabled {
   color: var(--accent-ink);
 }
 
-.btn.primary:hover:not(:disabled) {
+.btn.primary:hover:not(:disabled),
+.btn.primary:focus-visible:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 85%, var(--text));
 }
 
@@ -158,7 +160,8 @@ button:disabled {
   color: var(--muted);
 }
 
-.btn.ghost:hover:not(:disabled) {
+.btn.ghost:hover:not(:disabled),
+.btn.ghost:focus-visible:not(:disabled) {
   color: var(--text);
   background: var(--surface);
 }
@@ -263,7 +266,8 @@ textarea.field {
   color: var(--muted);
   font-size: var(--font-lg);
 }
-.star:hover {
+.star:hover,
+.star:focus-visible {
   background: var(--surface);
 }
 .star.on {
@@ -280,19 +284,12 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
-/* Controller in use: make focus obvious from the couch. */
+/* Controller in use. Its focus moves count as visible focus (focusItem in gamepad.svelte.ts), so
+   every item shows the same highlight as under the mouse: each component styles :hover and
+   :focus-visible together. */
 body.pad :focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
   /* Keep the focused item clear of the header and the button hint bar when scrolling to it. */
   scroll-margin: 24px 0 72px;
-}
-
-body.pad [data-card]:focus {
-  outline: none;
-  border-color: var(--accent);
-  transform: translateY(-3px) scale(1.03);
-  box-shadow: 0 10px 30px rgba(61, 220, 132, 0.18);
 }
 
 body.pad {

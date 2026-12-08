@@ -97,14 +97,26 @@ function visible(el: Element) {
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
 }
 
+/** Focus an element so it looks the same as under the mouse: a controller (or the keyboard) moving
+ * focus always counts as visible focus, even right after a click, so the hover-and-focus styles
+ * every card, tile and button shares apply. Use this for every focus move a controller can cause. */
+export function focusItem(el: HTMLElement | null | undefined, opts: { preventScroll?: boolean; visible?: boolean } = {}) {
+  const visible = opts.visible ?? document.body.classList.contains("pad");
+  el?.focus({ preventScroll: opts.preventScroll, focusVisible: visible } as FocusOptions);
+}
+
 /** Focus the first visible match in the open panel or page, or else the first focusable element. */
 export function focusFirst(selector = FOCUSABLE) {
   const usable = (el: HTMLElement) => visible(el) && !(el as HTMLButtonElement).disabled;
   const el =
     [...scope().querySelectorAll<HTMLElement>(selector)].find(usable) ??
     [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].find(usable);
-  el?.focus();
+  focusItem(el, { visible: true });
 }
+
+/** The top bar (tabs, search, settings) is only reached once nothing else lies that way, so Up
+ * walks through the page first and leaves for the bar from its top row. */
+const BAR = "[data-nav-bar]";
 
 function move(dir: "up" | "down" | "left" | "right") {
   const root = scope();
@@ -116,8 +128,11 @@ function move(dir: "up" | "down" | "left" | "right") {
   const from = current.getBoundingClientRect();
   const fx = from.left + from.width / 2;
   const fy = from.top + from.height / 2;
+  const inBar = !!current.closest(BAR);
   let best: HTMLElement | null = null;
   let bestScore = Infinity;
+  let bestBar: HTMLElement | null = null;
+  let bestBarScore = Infinity;
   for (const el of root.querySelectorAll<HTMLElement>(FOCUSABLE)) {
     if (el === current || !visible(el)) continue;
     const r = el.getBoundingClientRect();
@@ -129,14 +144,22 @@ function move(dir: "up" | "down" | "left" | "right") {
     const across = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
     if (along <= 4) continue;
     const score = along + across * 2.5;
-    if (score < bestScore) {
+    if (!inBar && el.closest(BAR)) {
+      if (score < bestBarScore) {
+        bestBarScore = score;
+        bestBar = el;
+      }
+    } else if (score < bestScore) {
       bestScore = score;
       best = el;
     }
   }
+  best ??= bestBar;
   if (best) {
-    best.focus({ preventScroll: true });
-    best.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    focusItem(best, { preventScroll: true, visible: true });
+    // Leaving for the top bar: show the page from its top, not halfway down.
+    if (best.closest(BAR) && !inBar) window.scrollTo({ top: 0, behavior: "smooth" });
+    else best.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }
 }
 

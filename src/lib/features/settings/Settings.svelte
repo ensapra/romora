@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import { inApp, type SetupState } from "$lib/api/api";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { updates } from "$lib/state/updater.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import { addons, hasSettings, watchAddons } from "./addons.svelte";
@@ -84,7 +84,7 @@
       phoneQuery.removeEventListener("change", onPhoneChange);
       offAddons();
       off();
-      previous?.focus({ preventScroll: true });
+      focusItem(previous, { preventScroll: true });
     };
   });
 

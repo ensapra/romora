@@ -11,7 +11,7 @@
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, syncSave } from "$lib/state/state.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
   import GameSaves from "./GameSaves.svelte";
@@ -117,7 +117,7 @@
       off();
       // Home manages focus as the selected game's card moves into and out of the rail.
       // Restoring the original trigger here can steal focus from a newly selected card.
-      if (!homeFocus) previous?.focus({ preventScroll: true });
+      if (!homeFocus) focusItem(previous, { preventScroll: true });
     };
   });
 

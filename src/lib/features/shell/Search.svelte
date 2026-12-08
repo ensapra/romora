@@ -4,7 +4,7 @@
   import { onMount, tick } from "svelte";
   import { api, type Game, type StoreItem } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { focusFirst, onAction, pad } from "$lib/state/gamepad.svelte";
+  import { focusFirst, focusItem, onAction, pad } from "$lib/state/gamepad.svelte";
   import { search, type Result, type ResultKind } from "$lib/utils/search";
   import AppRow from "$lib/components/AppRow.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
@@ -108,7 +108,7 @@
     });
     return () => {
       off();
-      previous?.focus({ preventScroll: true });
+      focusItem(previous, { preventScroll: true });
     };
   });
 
