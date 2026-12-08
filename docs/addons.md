@@ -23,7 +23,7 @@ every one can be switched off, removed, and added back.
 | [retrobios](../addons/retrobios) | Known good BIOS dumps (name, size, MD5) for 130 consoles, and verified BIOS places for emulators the Romora Addon has no rules for. Information only: never downloads a BIOS | its own `data.json`, built by [`tools/build.py`](../addons/retrobios/tools/build.py) from a pinned commit of [retrobios](https://github.com/Abdess/retrobios)' MIT metadata | profiles |
 | [Scoop Emulators](../addons/scoop-emulators) | Windows emulators, each with its current download and SHA-256 | the [Scoop Emulators](https://github.com/borger/scoop-emulators) bucket (MIT) | catalog, releases |
 | [App icons](../addons/app-icons) | Icons for emulators whose list gives none | IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project | icons |
-| [libretro thumbnails](../addons/libretro-thumbnails) | Box art and title screens for games, and for the games ports play. Off until the player switches it on | libretro's thumbnail server, by console ([`systems.json`](../addons/libretro-thumbnails/systems.json), from RomM's table via `tools/systems.mjs`) and game name | covers |
+| [libretro thumbnails](../addons/libretro-thumbnails) | Box art and title screens for games, and for the games ports play. Off until the player switches it on | libretro's thumbnail server (and its GitHub copy), by console ([`systems.json`](../addons/libretro-thumbnails/systems.json), from RomM's table via `tools/systems.mjs`) and game name | covers |
 
 **Use everything the source gives.** When you build or update an Addon, map every field the
 source offers that Romora can use, not only the ones needed to list a project. Builds and
