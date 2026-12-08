@@ -15,7 +15,7 @@ every one can be switched off, removed, and added back.
 
 | Addon | Gives | Reads | Capabilities |
 | --- | --- | --- | --- |
-| [Romora](../addons/romora) | Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir). An emulator leaves its list once a source lists it | its own `entries.json` | catalog, profiles |
+| [Romora](../addons/romora) | Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators and ports no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir, Banana Native). An entry leaves its list once a source lists it | its own `entries.json` | catalog, profiles |
 | [ES-DE](../addons/es-de) | Launch arguments, Android apps and intents | ES-DE's `es_systems.xml` and `es_find_rules.xml` | profiles |
 | [Obtainium Emulation Pack](../addons/obtainium-emulators) | Android emulators on GitHub, with app ids and APK filters | the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (public domain) | catalog |
 | [Quiver](../addons/quiver) | Ports and emulators with verified releases | Quiver's public API (`api.quiverlauncher.com/api/v1`) | catalog, releases |
@@ -213,6 +213,8 @@ source says. Files with a `sha256` are checked after download.
   (Romora, ES-DE, retrobios, …) in Addon order. Each piece (launch arguments, Android intent,
   config, save folders, BIOS places, consoles) comes from the first Addon that has it; when no
   installed Addon has a piece, that piece just isn't set up automatically.
+- **Setup knows the kind.** When setup data names a project as one kind (a port) and the lists
+  only name it as another (an emulator), the setup's kind wins.
 
 ## Where each order lives
 

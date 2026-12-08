@@ -2523,7 +2523,8 @@
   "id": "banana-native",
   "name": "Banana Native",
   "kind": "port",
-  "setup_only": true,
+  "description": "Runs Nintendo Switch 2 games natively on Android. Android only.",
+  "homepage": "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative",
   "source": {
    "repo": "Wick3dPhant0m/BananaNative",
    "forge": "git.eden-emu.dev"
@@ -2582,6 +2583,7 @@
   "builds": [
    {
     "platform": "android",
+    "glob": "*.apk",
     "android": {
      "package": "dev.bananative.android",
      "activity": "dev.bananative.android.Launch"
@@ -2594,6 +2596,7 @@
   "name": "Peanuts Native",
   "kind": "port",
   "setup_only": true,
+  "description": "Runs Nintendo Switch games natively on Android. Android only.",
   "source": {
    "repo": "igawa6/peanuts-native"
   },

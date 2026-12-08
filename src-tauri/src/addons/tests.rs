@@ -327,7 +327,7 @@ fn page_and_store_apps_join_their_project_by_android_app_id() {
 }
 
 #[test]
-fn romoras_own_list_has_only_emulators_no_source_lists() {
+fn romoras_own_list_has_only_apps_no_source_lists() {
     let own = crate::catalog::tests::own_list();
     let setup = crate::catalog::tests::profiles();
     let none = super::Firmware::new();
@@ -339,10 +339,37 @@ fn romoras_own_list_has_only_emulators_no_source_lists() {
     for id in ["seleuco--mame4droid-current", "sourmesen--mesen2", "shadps4-emu--shadps4", "skylersaleh--skyemu", "stella-emu--stella", "trzy--supermodel", "strikerx3--ymir"] {
         let m = all.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id} is not listed"));
         assert!(!m.systems.is_empty(), "{id}: the setup data gives its consoles");
-        assert!(own.iter().all(|e| e.kind == Kind::Emulator && e.builds.iter().all(|b| b.glob.is_some() || b.store.is_some())), "only emulators, each file by pattern or from its store");
     }
+    assert!(own.iter().all(|e| e.builds.iter().all(|b| b.glob.is_some() || b.store.is_some())), "each file by pattern or from its store");
+    // Ports only when no source lists them, and then with their games.
+    assert!(own.iter().filter(|e| e.kind == Kind::Port).all(|e| !e.games.is_empty()));
     let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").unwrap();
     assert_eq!(shad.build_for("windows-x86_64").unwrap().args.as_deref(), Some(&["-g".to_string(), "{rom}".to_string()][..]), "setup data fills in how to start it");
+}
+
+#[test]
+fn native_switch_ports_show_up_on_android() {
+    // The Obtainium pack files Peanuts Native among emulators, without consoles; the Romora
+    // Addon's setup says it is a port with its games. Banana Native is listed by Romora itself.
+    let ob = obtainium();
+    let own = read_catalog(&addon("romora"), Map::new()).unwrap().0;
+    let none = super::Firmware::new();
+    let listed = [
+        merge::Listed { addon: "romora", name: "Romora", entries: &own, lists: true, firmware: &none },
+        merge::Listed { addon: "obtainium-emulators", name: "Obtainium", entries: &ob, lists: true, firmware: &none },
+    ];
+    let all = merge::merge(&listed, &BTreeMap::new(), "android");
+    let peanuts = all.iter().find(|m| m.id == "igawa6--peanuts-native").expect("Peanuts Native is listed");
+    assert_eq!(peanuts.kind, Kind::Port);
+    assert_eq!(peanuts.addon, "obtainium-emulators");
+    assert!(peanuts.games.len() > 100);
+    let launch = peanuts.build_for("android").unwrap();
+    assert_eq!(launch.glob.as_deref(), Some("*.apk"));
+    assert_eq!(launch.android.as_ref().unwrap().activity.as_deref(), Some("dev.peanuts.launch.LaunchActivity"));
+    let banana = all.iter().find(|m| m.source_id == "banana-native").expect("Banana Native is listed");
+    assert_eq!(banana.kind, Kind::Port);
+    assert!(banana.games.iter().all(|g| g.platform == "switch-2"));
+    assert!(banana.build_for("android").unwrap().glob.is_some());
 }
 
 #[test]
