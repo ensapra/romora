@@ -120,16 +120,26 @@ pub async fn addon_profile(m: &Entry) -> Option<Value> {
 
 /// Where a project keeps its own setup profile in its repository, when it does: RecompLauncher
 /// projects may ship `recomplauncher.json` at the root of their repository instead of (or
-/// before) any catalog copy. GitHub only for now; elsewhere `None`.
+/// before) any catalog copy. Read from the default branch on GitHub, Forgejo/Gitea and GitLab.
 fn repo_profile_url(m: &Entry) -> Option<String> {
+    const FILE: &str = "recomplauncher.json";
     let s = &m.source;
-    if s.forge.is_some() || s.gitlab || s.page.is_some() {
+    if s.page.is_some() {
         return None;
     }
-    let repo = s.repo.trim_matches('/');
-    let mut parts = repo.split('/');
-    let ok = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && p != "." && p != "..");
-    (ok(parts.next()) && ok(parts.next()) && parts.next().is_none()).then(|| format!("https://raw.githubusercontent.com/{repo}/HEAD/recomplauncher.json"))
+    let repo = s.repo.trim_matches('/').trim_end_matches(".git");
+    let part_ok = |p: &str| !p.is_empty() && p != "." && p != ".." && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    let parts: Vec<&str> = repo.split('/').collect();
+    // GitLab groups can nest; elsewhere it is exactly `owner/repo`.
+    let shape_ok = parts.iter().all(|p| part_ok(p)) && if s.gitlab { parts.len() >= 2 } else { parts.len() == 2 };
+    if !shape_ok {
+        return None;
+    }
+    match (&s.forge, s.gitlab) {
+        (Some(host), _) => host.chars().all(|c| c.is_ascii_alphanumeric() || "-.".contains(c)).then(|| format!("https://{host}/api/v1/repos/{repo}/raw/{FILE}")),
+        (None, true) => Some(format!("https://gitlab.com/api/v4/projects/{}/repository/files/{FILE}/raw?ref=HEAD", parts.join("%2F"))),
+        (None, false) => Some(format!("https://raw.githubusercontent.com/{repo}/HEAD/{FILE}")),
+    }
 }
 
 /// Profiles read from repositories this session, by entry id (`None`: it has none).

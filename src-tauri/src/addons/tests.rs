@@ -636,10 +636,19 @@ fn the_template_addon_works() {
 }
 
 #[test]
-fn a_project_profile_is_read_from_its_github_repository_only() {
-    let mut m = find(&recomplauncher(), "zelda64recomp").clone();
+fn a_project_profile_is_read_from_its_own_repository() {
+    let entries = recomplauncher();
+    let mut m = find(&entries, "zelda64recomp").clone();
     assert_eq!(super::repo_profile_url(&m).as_deref(), Some("https://raw.githubusercontent.com/Zelda64Recomp/Zelda64Recomp/HEAD/recomplauncher.json"));
     m.source.repo = "../x/y".into();
     assert_eq!(super::repo_profile_url(&m), None);
-    assert_eq!(super::repo_profile_url(find(&recomplauncher(), "rekarina")), None, "Forgejo isn't read yet");
+    assert_eq!(
+        super::repo_profile_url(find(&entries, "rekarina")).as_deref(),
+        Some("https://git.rekarina.dev/api/v1/repos/rekarina/rekarina/raw/recomplauncher.json"),
+        "Forgejo and Gitea"
+    );
+    assert_eq!(
+        super::repo_profile_url(find(&entries, "engage-pc-recomp")).as_deref(),
+        Some("https://gitlab.com/api/v4/projects/engage-pc-recomp%2Fengage-pc-recomp/repository/files/recomplauncher.json/raw?ref=HEAD")
+    );
 }
