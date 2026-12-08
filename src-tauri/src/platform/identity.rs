@@ -83,7 +83,8 @@ pub fn from_os_arch(os: &str, arch: &str) -> PlatformInfo {
         HostOs::Android => Capabilities {
             window_controls: false,
             app_updates: AppUpdates::Apk,
-            storage_folder_selection: false,
+            // Games and saves only (Place::listable); the picked folder is used by path.
+            storage_folder_selection: true,
             library_folder_selection: true,
             managed_app_installation: true,
             session_completion: SessionCompletion::ReturnToApp,
@@ -118,7 +119,7 @@ mod tests {
         assert_eq!(info.capabilities.session_completion, SessionCompletion::ReturnToApp);
         // Emulator APKs go through the download queue, then Android's install screen.
         assert!(info.capabilities.managed_app_installation);
-        assert!(!info.capabilities.storage_folder_selection);
+        assert!(info.capabilities.storage_folder_selection);
         assert!(info.capabilities.library_folder_selection);
     }
 
