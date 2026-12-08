@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A row that scrolls sideways: mouse wheel (vertical wheel too), drag, touch, arrow buttons at the edges, and the
+  // A row that scrolls sideways: horizontal wheel/trackpad (the vertical wheel keeps scrolling the page), drag, touch, arrow buttons at the edges, and the
   // focused item (keyboard or controller) always scrolled into view.
   import type { Snippet } from "svelte";
+  import Chevron from "./Chevron.svelte";
 
   let { children, label, class: className = "" }: { children: Snippet; label: string; class?: string } = $props();
 
@@ -33,21 +34,6 @@
       mo.disconnect();
       ro.disconnect();
     };
-  });
-
-  // Over a row the wheel scrolls it sideways, never the page. Svelte's onwheel is passive (it
-  // can't stop the page scrolling), so listen directly.
-  $effect(() => {
-    if (!el) return;
-    const row = el;
-    const wheel = (e: WheelEvent) => {
-      if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * row.clientWidth : e.deltaY;
-      row.scrollBy({ left: px, behavior: "auto" });
-    };
-    row.addEventListener("wheel", wheel, { passive: false });
-    return () => row.removeEventListener("wheel", wheel);
   });
 
   // Drag with the mouse; a drag doesn't count as a click on the chip under it.
@@ -84,7 +70,7 @@
 <div class="wrap {className}" class:fade-start={!atStart} class:fade-end={!atEnd}>
   {#if !atStart}
     <button class="arrow start" tabindex="-1" aria-label="Scroll left" onclick={() => page(-1)}>
-      <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+      <Chevron dir="left" />
     </button>
   {/if}
   <nav
@@ -103,7 +89,7 @@
   </nav>
   {#if !atEnd}
     <button class="arrow end" tabindex="-1" aria-label="Scroll right" onclick={() => page(1)}>
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+      <Chevron dir="right" />
     </button>
   {/if}
 </div>
@@ -151,6 +137,7 @@
     display: grid;
     place-items: center;
     padding: 0;
+    font-size: var(--font-body);
     cursor: pointer;
     transition:
       background var(--duration-fast),
@@ -167,14 +154,5 @@
   }
   .arrow.end {
     right: var(--space-1);
-  }
-  .arrow svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 </style>

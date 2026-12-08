@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Chevron from "$lib/ui/Chevron.svelte";
   // The Store's banner: new and trending ports and emulators, one slide at a time. It slides on by
   // itself, pauses while the player is on it, and is a native scroller, so a phone swipes it.
   import type { StoreItem } from "$lib/api/api";
@@ -123,13 +124,13 @@
     </div>
     {#if slides.length > 1}
       <div class="nav">
-        <button class="arrow" aria-label="Previous" onclick={() => go(current - 1)}>‹</button>
+        <button class="arrow" aria-label="Previous" onclick={() => go(current - 1)}><Chevron dir="left" /></button>
         <div class="dots">
           {#each slides as s, n (s.item.id)}
             <button class="dot" class:on={n === current} aria-label="Show {s.item.name}" aria-current={n === current} onclick={() => go(n)}></button>
           {/each}
         </div>
-        <button class="arrow" aria-label="Next" onclick={() => go(current + 1)}>›</button>
+        <button class="arrow" aria-label="Next" onclick={() => go(current + 1)}><Chevron dir="right" /></button>
       </div>
     {/if}
   </section>
@@ -380,8 +381,10 @@
     border-radius: 50%;
     background: color-mix(in srgb, var(--media-black) 45%, transparent);
     color: var(--media-white);
-    font-size: var(--font-xl);
-    line-height: 1;
+    font-size: var(--font-body);
+    display: grid;
+    place-items: center;
+    padding: 0;
   }
   .dots {
     display: flex;
