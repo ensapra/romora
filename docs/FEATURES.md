@@ -67,6 +67,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Tab switch animation | ✅ | preview | |
 | Global search from any tab: games, ports and emulators in one grouped list (only what this device can have) | ✅ | unit (`npm test`), preview | Header field, Ctrl+K / ⌘K or `/`, controller View / Create / − button. Forgiving matching: words in any order, one typo, initials ("oot", "sm64"), letters in order, accents ignored. Console names and aliases ("ps1", "mega drive") and catalog `aliases` ("soh", "citra") count. A game opens its info; a port or emulator opens its Store entry; "Show all" filters the Library or Store, shown in the header with a clear button |
 | On-screen keyboard for search with a controller; Android soft keyboard otherwise | ✅ | preview | Shown when search opens from a controller. Y / △ / X deletes, Start jumps to results. Soft keyboard on Android needs a device check |
+| On-screen keyboard for every text field with a controller (A on the field), with Shift for capitals and symbols | ✅ | ui | RomM address and sign-in, welcome, Settings fields |
 | Built-in title bar on desktop (own minimise, maximise, close; drag anywhere in the header) | ✅ | preview | Native title bar off; double-click maximises. Windows 11 snap-layout flyout is not available with custom buttons |
 | Dark (default) and light theme | ✅ | ui | Settings › Appearance |
 | Settings as its own screen: side list of sections (Appearance, Library, RomM, Saves, Achievements, Store, Downloads, Addons, Sync, About, Report a bug), then each Addon's own page | ✅ | ui (incl. phone width) | One file per page (`features/settings/pages/`), every setting one card row. App version in the side list and About; on phones the list opens each page full screen |
@@ -93,7 +94,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | ui (fake gamepad, keyboard) | Keyboard works too (arrows, Esc, I, PageUp/PageDown) |
+| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | ui (fake gamepad, keyboard) | Keyboard works too (arrows, Esc, I, PageUp/PageDown). Rows stay rows, focus never falls off the page, panels and Settings sections take focus and give it back, Left/Right flip the Store banner |
 | Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | ui | Switch swaps confirm/back |
 | Button glyphs shown when a controller is connected | ✅ | ui | |
 | Back from any tab returns to Play; hint bar shows it | ✅ | ui | |

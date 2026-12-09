@@ -252,8 +252,10 @@
   </button>
 
   {#if prefs.homeActionsMode !== "never"}
+  <!-- Mouse shortcuts: a controller opens the info with Y (it has Remove too), so the d-pad
+       never stops on these small corner buttons. -->
   <div class="meta" class:always={prefs.homeActionsMode === "always"} class:actions-hidden={hideActions} inert={hideActions}>
-    <button class="mini icon" tabindex={home ? -1 : undefined} onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
+    <button class="mini icon" tabindex="-1" onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
     </button>
     {#if game.downloaded && game.deletable}
@@ -261,7 +263,7 @@
         <button class="mini danger" onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>
         <button class="mini" onclick={() => (confirmDelete = false)} aria-label="Keep">✕</button>
       {:else}
-        <button class="mini icon delete" tabindex={home ? -1 : undefined} onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
+        <button class="mini icon delete" tabindex="-1" onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
           <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
         </button>
       {/if}

@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { api, openUrl, type AppVersion, type Scan, type StoreItem, type Support } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
   import { installApp, lib, prepareGame, uninstallApp } from "$lib/state/state.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
@@ -62,23 +62,20 @@
   const withGame = $derived(mine.find((g) => !g.downloaded) ?? mine[0]);
 
   onMount(() => {
-    const previous = document.activeElement as HTMLElement | null;
     downloadable(item.id).then((ok) => (hasFile = ok));
     refresh();
     if (item.support && (!item.support.configure || !item.support.saves || item.support.launch !== "direct")) api.appSupport(item.id).then((s) => (checkedSupport = s)).catch(() => {});
     api.resolveDownload(item.id).then((d) => ((scan = d.scan), (sha = d.sha256))).catch(() => {});
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
-    queueMicrotask(() => focusFirst());
-    const off = onAction((a) => {
-      if (a === "back") {
-        onClose();
-        return true;
-      }
+    return openPanel({
+      first: ["[data-primary]", ".info-pane .body button"],
+      onAction: (a) => {
+        if (a === "back") {
+          onClose();
+          return true;
+        }
+      },
     });
-    return () => {
-      off();
-      focusItem(previous, { preventScroll: true });
-    };
   });
   // A finished install shows up in the list.
   $effect(() => {

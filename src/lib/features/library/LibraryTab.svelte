@@ -78,7 +78,7 @@
 
   function openFolder(id: string) {
     view.console = id;
-    void tick().then(() => (scrollTo({ top: 0 }), focusFirst()));
+    void tick().then(() => (scrollTo({ top: 0 }), focusFirst("main [data-card]")));
   }
   function closeFolder() {
     const id = view.console;

@@ -1,9 +1,9 @@
 <script lang="ts">
   import BackButton from "$lib/ui/BackButton.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { fly } from "svelte/transition";
   import { inApp, type SetupState } from "$lib/api/api";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { focusableIn, focusFirst, focusItem, openPanel } from "$lib/state/gamepad.svelte";
   import { updates } from "$lib/state/updater.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import { addons, hasSettings, watchAddons } from "./addons.svelte";
@@ -59,32 +59,45 @@
   function openPage(id: string) {
     page = id;
     showingPage = true;
+    // With a controller, choosing a section goes into it (the page beside the list, or the page
+    // that replaces it on a phone); Back returns to the list.
+    if (document.body.classList.contains("pad")) void tick().then(() => focusFirst(focusableIn(".settings-page"), { fallback: false }));
+  }
+  /** Back inside a page goes to its entry in the list first; Back in the list closes Settings. */
+  function backToList(): boolean {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el?.closest(".settings .content")) return false;
+    if (phone) showingPage = false;
+    void tick().then(() => focusItem(document.querySelector<HTMLElement>(".settings .page.on")));
+    return true;
   }
   const version = $derived(updates.current || (inApp ? "…" : "preview"));
 
   onMount(() => {
     const offAddons = watchAddons();
-    const previous = document.activeElement as HTMLElement | null;
-    queueMicrotask(() => focusFirst());
     const phoneQuery = window.matchMedia(PHONE);
     const onPhoneChange = () => (phone = phoneQuery.matches);
     onPhoneChange();
     phoneQuery.addEventListener("change", onPhoneChange);
-    const off = onAction((a) => {
-      if (a === "back" && phone && showingPage) {
-        showingPage = false;
-        return true;
-      }
-      if (a === "back" || a === "menu") {
-        onClose();
-        return true;
-      }
+    // Settings measures itself hidden first: the panel focuses its current section once it shows.
+    const closePanel = openPanel({
+      first: ".settings .page.on",
+      onAction: (a) => {
+        if (a === "back" && backToList()) return true;
+        if (a === "back" && phone && showingPage) {
+          showingPage = false;
+          return true;
+        }
+        if (a === "back" || a === "menu") {
+          onClose();
+          return true;
+        }
+      },
     });
     return () => {
       phoneQuery.removeEventListener("change", onPhoneChange);
       offAddons();
-      off();
-      focusItem(previous, { preventScroll: true });
+      closePanel();
     };
   });
 

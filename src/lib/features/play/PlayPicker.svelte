@@ -5,7 +5,7 @@
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
   import { api, type Game, type PlayOption, type SaveCompatReport } from "$lib/api/api";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { focusFirst, openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
@@ -33,7 +33,6 @@
   );
 
   onMount(() => {
-    const previous = document.activeElement as HTMLElement | null;
     Promise.all([api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, installed)), api.gameChoice(game.id).catch(() => null)])
       .then(async ([found, saved]) => {
         compat = await api.saveCompat(game.id, found.map((x) => x.id)).catch(() => null);
@@ -48,16 +47,16 @@
         options = [];
         queueMicrotask(() => focusFirst("[data-primary]"));
       });
-    const off = onAction((a) => {
-      if (a === "back") {
-        onClose();
-        return true;
-      }
+    // The ways to play load first: their focus moves come from the calls above.
+    return openPanel({
+      first: ["[data-chosen]", "[data-primary]"],
+      onAction: (a) => {
+        if (a === "back") {
+          onClose();
+          return true;
+        }
+      },
     });
-    return () => {
-      off();
-      focusItem(previous, { preventScroll: true });
-    };
   });
 
   function pick(id: string) {

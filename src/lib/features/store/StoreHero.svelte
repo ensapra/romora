@@ -9,6 +9,8 @@
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
   import { consoleName } from "$lib/utils/consoles";
+  import { focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { onMount, tick } from "svelte";
 
   /** The player's games an emulator plays, for its slide. */
   const yours = (i: StoreItem) => lib.games.filter((g) => i.systems.includes(g.platform));
@@ -39,14 +41,38 @@
 
   const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function go(n: number) {
+  /** The slide a controller asked for: it stays the current one while the track glides there,
+   * so the slides in between never take its focus away. */
+  let target: number | null = null;
+
+  function go(n: number, focus = false) {
     if (!track || !slides.length) return;
     const i = (n + slides.length) % slides.length;
+    if (focus) {
+      current = i;
+      target = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) === i ? null : i;
+      void tick().then(() => focusItem(track?.querySelectorAll<HTMLElement>(".open")[i], { preventScroll: true, visible: true }));
+    }
     track.scrollTo({ left: i * track.clientWidth, behavior: reduced ? "auto" : "smooth" });
   }
   function onScroll() {
-    if (track) current = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (!track) return;
+    const at = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (target !== null) {
+      if (at === target) target = null;
+      return;
+    }
+    current = at;
   }
+
+  // Left and right on a slide go to the previous and next slide (the arrows and dots are for the mouse).
+  onMount(() =>
+    onAction((a) => {
+      if ((a !== "left" && a !== "right") || !track?.contains(document.activeElement)) return;
+      go(current + (a === "left" ? -1 : 1), true);
+      return true;
+    }),
+  );
 
   $effect(() => {
     if (slides.length < 2 || held || reduced) return;
@@ -124,13 +150,13 @@
     </div>
     {#if slides.length > 1}
       <div class="nav">
-        <button class="arrow" aria-label="Previous" onclick={() => go(current - 1)}><Chevron dir="left" /></button>
+        <button class="arrow" tabindex="-1" aria-label="Previous" onclick={() => go(current - 1)}><Chevron dir="left" /></button>
         <div class="dots">
           {#each slides as s, n (s.item.id)}
-            <button class="dot" class:on={n === current} aria-label="Show {s.item.name}" aria-current={n === current} onclick={() => go(n)}></button>
+            <button class="dot" tabindex="-1" class:on={n === current} aria-label="Show {s.item.name}" aria-current={n === current} onclick={() => go(n)}></button>
           {/each}
         </div>
-        <button class="arrow" aria-label="Next" onclick={() => go(current + 1)}><Chevron dir="right" /></button>
+        <button class="arrow" tabindex="-1" aria-label="Next" onclick={() => go(current + 1)}><Chevron dir="right" /></button>
       </div>
     {/if}
   </section>

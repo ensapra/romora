@@ -1,4 +1,5 @@
 import { morphFocus } from "./focus.svelte";
+import { focusItem } from "./gamepad.svelte";
 // The Store's catalog entries, loaded once by the shell and shared, so any list of ports or
 // emulators can show the same pictures as the Store. Also the one details window for an entry,
 // which any screen can open (Store tiles, Library tiles, a game's ways to play).
@@ -52,8 +53,12 @@ export async function openApp(id: string, item?: StoreItem, rail?: StoreItem[]) 
 export const nav = $state({ game: null as string | null, store: null as GameRef | null, storeConsole: null as string | null });
 
 export async function closeApp() {
+  const id = appSheet.id;
   if (appSheet.rail) await morphFocus(hideApp);
   else hideApp();
+  // Back on the list: its tile has focus again, like a game's card after its info closes.
+  const tile = id && document.querySelector<HTMLElement>(`main [data-card][data-item="${CSS.escape(id)}"]`);
+  if (tile) focusItem(tile, { preventScroll: true });
 }
 
 /** Whether an entry has a file for this device, asked once per entry per catalog. A listed

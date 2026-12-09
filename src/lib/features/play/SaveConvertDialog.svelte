@@ -3,7 +3,7 @@
   // the one starting: a new save, convert and replace, or convert and keep the old one.
   import { onMount } from "svelte";
   import type { SaveChoice, SaveConversionPlan } from "$lib/api/api";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
 
   let {
@@ -25,20 +25,17 @@
   let chosen = $state<Exclude<SaveChoice, "ask">>("replace");
   let remember = $state(false);
 
-  onMount(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    queueMicrotask(() => focusFirst("[data-chosen]"));
-    const off = onAction((a) => {
-      if (a === "back") {
-        onAnswer(null, false);
-        return true;
-      }
-    });
-    return () => {
-      off();
-      focusItem(previous, { preventScroll: true });
-    };
-  });
+  onMount(() =>
+    openPanel({
+      first: "[data-chosen]",
+      onAction: (a) => {
+        if (a === "back") {
+          onAnswer(null, false);
+          return true;
+        }
+      },
+    }),
+  );
 
   function pick(id: Exclude<SaveChoice, "ask">) {
     // Picking the one already picked confirms it (one press on a controller).
