@@ -1,8 +1,7 @@
-//! Games from a folder on this device, laid out the way RomM lays out its library:
-//!
-//! - `<root>/roms/<console>/<game>` (RomM's structure A),
-//! - `<root>/<console>/roms/<game>` (structure B),
-//! - `<root>/<console>/<game>` (a plain folder per console, or the `roms` folder itself).
+//! Games from a folder on this device. Layouts are read by [`super::layout`]: RomM's
+//! (`roms/<console>/`, `<console>/roms/`), a plain or loosely named folder per console
+//! (`gba`, `romm_gba`, `Game Boy Advance`), games in sub-folders at any depth, and loose ROMs
+//! whose file type names their console.
 //!
 //! A game is a file, or a folder holding a multi-file game (discs plus optional `dlc`,
 //! `patch`, `manual`... sub-folders, as in RomM). Console folders may use RomM slugs or the
@@ -13,37 +12,21 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use super::layout::{self, Tree};
 use super::{artwork, save_folder_name, Game, GameFile, RomSource};
 use crate::library::{dir_size, Library};
 use crate::platforms;
 use crate::romm::{Details, Rom};
 use crate::storage::Place;
 
-pub const ID_PREFIX: &str = "local:";
+pub use super::layout::title_from_file;
 
-/// The sub-folder RomM keeps ROMs in.
-const ROMS_FOLDER: &str = "roms";
-/// Folders at the library root that never hold games.
-const NOT_CONSOLES: &[&str] = &["bios", "firmware", "saves", "states", "screenshots", "config", "assets", "resources"];
-/// Files that sit next to ROMs but are not games.
-const NOT_ROMS: &[&str] = &[
-    "txt", "nfo", "pdf", "jpg", "jpeg", "png", "webp", "gif", "bmp", "xml", "json", "dat", "db", "ini", "cfg",
-    "srm", "sav", "state", "eep", "fla", "sra", "mpk", "dsv", "mcd", "mcr", "rtc", "nv", "bak", "tmp", "romora-tmp",
-];
-/// Files that start a multi-file game, best first. Anything else falls back to the first file.
-const MAIN_FILES: &[&str] = &["m3u", "cue", "gdi", "ccd", "mds", "chd", "iso", "cso", "pbp"];
+pub const ID_PREFIX: &str = "local:";
 
 pub struct FolderSource {
     root: PathBuf,
     pub id: String,
     pub legacy_ids: bool,
-}
-
-/// A console folder: where its games are and which console it is.
-#[derive(Debug, PartialEq)]
-struct ConsoleDir {
-    games: PathBuf,
-    folder_name: String,
 }
 
 /// One game found in the folder.
@@ -56,84 +39,35 @@ pub struct Entry {
     pub platform: String,
 }
 
-fn ext_of(path: &Path) -> String {
-    path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
-}
-
-fn hidden(name: &str) -> bool {
-    name.starts_with('.')
-}
-
-fn subdirs(dir: &Path) -> Vec<PathBuf> {
-    let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
-    let mut out: Vec<PathBuf> = read
-        .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter(|e| !hidden(&e.file_name().to_string_lossy()))
-        .map(|e| e.path())
-        .collect();
-    out.sort();
-    out
-}
-
 fn name_of(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// Finds the console folders, whichever layout the library uses.
-fn console_dirs(root: &Path) -> Vec<ConsoleDir> {
-    let roms = root.join(ROMS_FOLDER);
-    // Structure A: everything lives under `roms/`. Like RomM, the layout is per library.
-    if roms.is_dir() {
-        return subdirs(&roms).into_iter().map(|d| ConsoleDir { folder_name: name_of(&d), games: d }).collect();
-    }
-    subdirs(root)
-        .into_iter()
-        .filter(|d| {
-            let n = name_of(d).to_lowercase();
-            !NOT_CONSOLES.contains(&n.as_str()) && n != ROMS_FOLDER
-        })
-        .map(|d| {
-            let folder_name = name_of(&d);
-            // Structure B keeps each console's games in its own `roms/`.
-            let nested = d.join(ROMS_FOLDER);
-            ConsoleDir { games: if nested.is_dir() { nested } else { d }, folder_name }
-        })
-        .collect()
-}
+/// The folder on disk, read lazily so game folders' insides are never walked.
+struct Disk<'a>(&'a Path);
 
-/// `local:` plus the game's path inside the library, with `/` between parts.
-fn id_for(root: &Path, path: &Path) -> Option<String> {
-    let rel = path.strip_prefix(root).ok()?;
-    let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-    Some(format!("{ID_PREFIX}{}", parts.join("/")))
+impl Tree for Disk<'_> {
+    fn list(&self, dir: &str) -> Vec<(String, bool)> {
+        let path = dir.split('/').filter(|p| !p.is_empty()).fold(self.0.to_path_buf(), |acc, p| acc.join(p));
+        let Ok(read) = std::fs::read_dir(path) else { return Vec::new() };
+        read.flatten()
+            .filter_map(|e| {
+                let kind = e.file_type().ok()?;
+                (kind.is_dir() || kind.is_file()).then(|| (e.file_name().to_string_lossy().into_owned(), kind.is_dir()))
+            })
+            .collect()
+    }
 }
 
 /// Every game in the library, sorted by name.
 pub fn scan(root: &Path) -> Vec<Entry> {
-    let mut out = Vec::new();
-    for console in console_dirs(root) {
-        let platform = platforms::slug_for_folder(&console.folder_name);
-        let Ok(read) = std::fs::read_dir(&console.games) else { continue };
-        for e in read.flatten() {
-            let file_name = e.file_name().to_string_lossy().into_owned();
-            let Ok(kind) = e.file_type() else { continue };
-            if hidden(&file_name) {
-                continue;
-            }
-            let path = e.path();
-            let is_folder = kind.is_dir();
-            if is_folder {
-                if main_file(&path).is_none() {
-                    continue;
-                }
-            } else if !kind.is_file() || NOT_ROMS.contains(&ext_of(&path).as_str()) {
-                continue;
-            }
-            let Some(id) = id_for(root, &path) else { continue };
-            out.push(Entry { id, path, file_name, is_folder, platform: platform.clone() });
-        }
-    }
+    let mut out: Vec<Entry> = layout::find_games(&Disk(root))
+        .into_iter()
+        .map(|f| {
+            let path = f.path.split('/').fold(root.to_path_buf(), |acc, p| acc.join(p));
+            Entry { id: format!("{ID_PREFIX}{}", f.path), file_name: name_of(&path), path, is_folder: f.is_folder, platform: f.platform }
+        })
+        .collect();
     out.sort_by_key(|e| title_from_file(&e.file_name, e.is_folder).to_lowercase());
     out
 }
@@ -141,39 +75,8 @@ pub fn scan(root: &Path) -> Vec<Entry> {
 /// The file to launch in a multi-file game folder: a playlist or disc sheet if there is
 /// one, otherwise the first file. Sub-folders (dlc, patch, manual...) are left alone.
 pub fn main_file(dir: &Path) -> Option<PathBuf> {
-    let Ok(read) = std::fs::read_dir(dir) else { return None };
-    let mut files: Vec<PathBuf> = read
-        .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-        .map(|e| e.path())
-        .filter(|p| !hidden(&name_of(p)) && !NOT_ROMS.contains(&ext_of(p).as_str()))
-        .collect();
-    files.sort();
-    MAIN_FILES
-        .iter()
-        .find_map(|want| files.iter().find(|p| ext_of(p) == *want).cloned())
-        .or_else(|| files.into_iter().next())
-}
-
-/// "Super Mario World (USA) [!].sfc" -> "Super Mario World", like RomM's name without tags.
-pub fn title_from_file(file_name: &str, is_folder: bool) -> String {
-    let stem = if is_folder {
-        file_name
-    } else {
-        Path::new(file_name).file_stem().and_then(|s| s.to_str()).unwrap_or(file_name)
-    };
-    let mut out = String::new();
-    let mut depth = 0i32;
-    for c in stem.chars() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = (depth - 1).max(0),
-            _ if depth == 0 => out.push(c),
-            _ => {}
-        }
-    }
-    let clean = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    if clean.is_empty() { stem.to_string() } else { clean }
+    let files: Vec<String> = Disk(dir).list("").into_iter().filter(|(_, d)| !d).map(|(n, _)| n).collect();
+    layout::choose_main(&files).map(|name| dir.join(name))
 }
 
 impl FolderSource {
@@ -202,8 +105,7 @@ impl FolderSource {
         let raw = self.raw_id(id)?;
         let rel = raw.strip_prefix(ID_PREFIX).ok_or_else(unknown)?;
         let parts: Vec<&str> = rel.split('/').collect();
-        let safe = parts.len() >= 2
-            && parts.iter().all(|p| {
+        let safe = parts.iter().all(|p| {
                 let mut c = Path::new(p).components();
                 matches!((c.next(), c.next()), (Some(Component::Normal(_)), None)) && !p.contains(['\\', ':'])
             });
@@ -212,12 +114,12 @@ impl FolderSource {
         }
         let path = parts.iter().fold(self.root.clone(), |acc, p| acc.join(p));
         let file_name = parts[parts.len() - 1].to_string();
-        // The console folder is the one holding the game, or the one above `roms/`.
-        let mut console = parts[parts.len() - 2];
-        if console.eq_ignore_ascii_case(ROMS_FOLDER) && parts.len() >= 3 {
-            console = parts[parts.len() - 3];
-        }
-        Ok(Entry { id: id.to_string(), is_folder: path.is_dir(), platform: platforms::slug_for_folder(console), path, file_name })
+        let is_folder = path.is_dir();
+        // The same console the scan gives: from the folders above the game and its file type.
+        let launch = if is_folder { main_file(&path).map(|p| name_of(&p)) } else { Some(file_name.clone()) };
+        let ext = launch.as_deref().map(layout::ext_of).unwrap_or_default();
+        let platform = layout::platform_for(&parts[..parts.len() - 1], &ext).unwrap_or_else(|| "unknown".into());
+        Ok(Entry { id: id.to_string(), is_folder, platform, path, file_name })
     }
 
     fn launch_path(entry: &Entry) -> PathBuf {
@@ -423,7 +325,7 @@ mod tests {
         assert!(ff7.is_folder);
         assert_eq!(FolderSource::launch_path(&ff7), t.0.join("roms/psx/FF7/FF7.m3u"));
         assert_eq!(src.entry("local:gba/roms/Zelda.gba").unwrap().platform, "gba");
-        for bad in ["local:../etc/passwd", "local:snes/../../x", "local:snes", "local:/abs/x", "romm:1", "local:a/C:x"] {
+        for bad in ["local:../etc/passwd", "local:snes/../../x", "local:", "local:snes//x", "local:/abs/x", "romm:1", "local:a/C:x"] {
             assert!(src.entry(bad).is_err(), "{bad}");
         }
     }

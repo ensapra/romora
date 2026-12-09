@@ -108,30 +108,15 @@ fn emit(
 
 fn inferred_platform(path: &Path) -> Option<String> {
     let parent = path.parent()?.file_name()?.to_string_lossy();
-    crate::platforms::canonical(&parent).map(str::to_string)
+    crate::platforms::console_in_name(&parent).map(|(slug, _)| slug.to_string())
 }
 
 fn platform_for_file(path: &Path) -> Option<String> {
     inferred_platform(path).or_else(|| {
-        let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
-        let slug = match ext.as_str() {
-            "nes" | "unf" | "unif" => "nes",
-            "sfc" | "smc" => "snes",
-            "gb" => "gb",
-            "gbc" => "gbc",
-            "gba" => "gba",
-            "nds" => "nds",
-            "3ds" | "cia" => "3ds",
-            "n64" | "z64" | "v64" => "n64",
-            // Disc images cross console boundaries, so ask unless the folder or UI already
-            // supplied a console. Treating every ISO/CHD as PS1 imports many games wrongly.
-            "cue" | "chd" | "iso" | "pbp" | "cso" => return None,
-            "gdi" => "dreamcast",
-            "md" | "gen" | "smd" => "genesis",
-            "a26" | "a78" => "atari2600",
-            _ => return None,
-        };
-        Some(slug.into())
+        // Disc images cross console boundaries, so ask unless the folder or UI already
+        // supplied a console. Treating every ISO/CHD as PS1 imports many games wrongly.
+        let ext = path.extension()?.to_string_lossy();
+        crate::platforms::for_extension(&ext).map(str::to_string)
     })
 }
 
