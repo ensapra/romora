@@ -100,6 +100,15 @@ impl Source {
     pub fn is_legacy(&self) -> bool {
         match self { Source::Romm(s) => s.legacy_ids, Source::Folder(s) => s.legacy_ids, Source::SafFolder(s) => s.legacy_ids }
     }
+
+    /// A picture the source keeps on its own server (a RomM screenshot from `Details`), as a
+    /// `data:` address for the slideshow: fetched when shown, never written to disk.
+    pub async fn picture(&self, lib: &Library, path: &str) -> Result<Option<String>, String> {
+        match self {
+            Source::Romm(s) => s.picture(lib, path).await.map(Some),
+            Source::Folder(_) | Source::SafFolder(_) => Ok(None),
+        }
+    }
 }
 
 impl RomSource for Source {

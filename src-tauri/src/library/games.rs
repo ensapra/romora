@@ -260,6 +260,16 @@ pub async fn game_details(
     Ok(details)
 }
 
+/// One of a game's screenshots (`Details::screenshots`) that lives on its source's server, as a
+/// `data:` address for the slideshow. Never kept on disk.
+#[tauri::command]
+pub async fn game_picture(lib: State<'_, Library>, id: String, path: String) -> Result<Option<String>, String> {
+    if !lib.cached_details(&id).is_some_and(|d| d.screenshots.contains(&path)) {
+        return Err("Not one of this game's pictures".into());
+    }
+    lib.source_for_game(&id)?.picture(&lib, &path).await
+}
+
 /// What the info panel showed last time, read from disk so it opens at once; `game_details`
 /// then refreshes it.
 #[tauri::command]

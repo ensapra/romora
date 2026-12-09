@@ -20,7 +20,7 @@
   import GameAchievements from "./GameAchievements.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import InfoPane from "./InfoPane.svelte";
-  import { bannerUrls } from "$lib/state/coverUrls.svelte";
+  import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
 
   let {
     game,
@@ -119,6 +119,23 @@
     });
   });
 
+  /** Its source's screenshots (RomM's), those on the server fetched for the session. */
+  let serverShots = $state<string[][]>([]);
+  let shotsFor = "";
+  $effect(() => {
+    const list = details?.screenshots ?? [];
+    const key = list.join("\n");
+    if (key === shotsFor) return;
+    shotsFor = key;
+    untrack(() => {
+      Promise.all(list.map((p) => (/^https:\/\//.test(p) ? Promise.resolve(p) : api.gamePicture(game.id, p).catch(() => null)))).then((urls) => {
+        if (shotsFor === key) serverShots = urls.filter((u): u is string => !!u).map((u) => [u]);
+      });
+    });
+  });
+  /** The slideshow: its source's screenshots, then an in-game picture and the title screen from the covers Addons. */
+  const pictures = $derived([...serverShots, snapUrls(game.platform, game.name), bannerUrls(game.platform, game.name)]);
+
   function played(minutes: number | null | undefined) {
     if (minutes == null) return "—";
     if (minutes < 60) return minutes === 0 ? "Not yet" : `${minutes} min`;
@@ -193,7 +210,7 @@
   </div>
 {/snippet}
 
-<InfoPane title={game.name} backLabel="Back to games" {onClose} rail={homeFocus} id={game.id} asideTitle="Activity" wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
+<InfoPane title={game.name} backLabel="Back to games" {onClose} rail={homeFocus} id={game.id} asideTitle="Activity" {pictures} wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
   {#snippet actions()}
         <!-- One big button, always top right: what the game needs next. Play; Download the game;
              install a changed way to play; or, while it installs, its progress and Cancel. -->

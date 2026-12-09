@@ -6,6 +6,7 @@
   import type { Snippet } from "svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import BackButton from "$lib/ui/BackButton.svelte";
+  import InfoPictures from "./InfoPictures.svelte";
 
   let {
     title,
@@ -15,6 +16,7 @@
     layer = 10,
     id,
     wallpapers = [],
+    pictures = [],
     actions,
     meta,
     status,
@@ -34,6 +36,8 @@
     id?: string;
     /** Pictures to try, in order, for the blurred backdrop (a port's or game's banner). */
     wallpapers?: string[];
+    /** Pictures of it for the slideshow under the main column, each a list of addresses to try. */
+    pictures?: string[][];
     actions?: Snippet;
     meta?: Snippet;
     status?: Snippet;
@@ -69,7 +73,10 @@
   </div>
 
   <div class="options-layout">
-    <div class="options-primary">{@render primary()}</div>
+    <div class="options-primary">
+      {@render primary()}
+      <InfoPictures {pictures} {title} />
+    </div>
     {#if aside}
       <aside class="side">
         {#if asideTitle}

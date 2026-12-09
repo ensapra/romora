@@ -85,13 +85,15 @@ pub fn covers_names() -> Vec<(String, String)> {
     covers_addons().iter().map(|p| (p.id.clone(), p.name.clone())).collect()
 }
 
-/// What a picture is wanted for: the box (`boxart`), or a wide title screen (`title`).
+/// What a picture is wanted for: the box (`boxart`), a wide title screen (`title`), or a
+/// picture of the game being played (`snap`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CoverKind {
     #[default]
     Boxart,
     Title,
+    Snap,
 }
 
 /// A game to find pictures for: its console (Romora's slug), file names to try (as a dump

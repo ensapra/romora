@@ -17,7 +17,7 @@
         "console": { "$ref": "common.schema.json#/$defs/console" },
         "names": { "type": "array", "items": { "type": "string" }, "description": "File names of the game's dump to try, best first (No-Intro / Redump names). Empty when only the title is known." },
         "title": { "type": ["string", "null"], "description": "The game's title, when no file name is known (a ported game)." },
-        "kind": { "enum": ["boxart", "title"], "description": "The box, or a wide title screen." }
+        "kind": { "enum": ["boxart", "title", "snap"], "description": "The box, a wide title screen, or a picture of the game being played." }
       }
     },
     "app": {

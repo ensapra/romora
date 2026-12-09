@@ -242,11 +242,19 @@ automatically); it is not an Addon yet. The plan is to move it into an Addon SDK
 
 `covers(game, data)` gets `#{ console, names, title, kind }`: the console (RomM slug), the
 game's dump file names to try (best first; empty when only a title is known, as for the game a
-port plays), the title, and `kind`, `"boxart"` or `"title"` (a wide title screen). `icons(app,
+port plays), the title, and `kind`: `"boxart"`, `"title"` (a wide title screen) or `"snap"` (a
+picture of the game being played, for the info page's slideshow). `icons(app,
 data)` gets `#{ id, name, kind, repo, forge, android_package }`. `data` is the parsed JSON file
 named by `data`, or `()`. Both return an array of `https` addresses to try, best first; any not
 on the Addon's `hosts` is dropped. Romora fetches them when a picture is shown, keeps game
 covers in its cache and nothing else. Shapes: [`pictures.schema.json`](../addons/schema/v1/pictures.schema.json).
+
+**Info page slideshow.** Every info page (game, port, emulator) shows a slideshow of pictures,
+fetched when shown and never kept: for a game, RomM's screenshots, then `snap` and `title`
+pictures from `covers` Addons; for a port or emulator, the entry's `art.screenshots` (every
+source's, added up), the pictures in its GitHub README (badges, logos and icons left out), and
+for a port its `art.hero` and its game's `snap` and `title` pictures. A source that has
+screenshots should give them in `art.screenshots`.
 
 ## Fetching and failures
 

@@ -280,6 +280,12 @@ fn fill_gaps(into: &mut Manifest, other: &Manifest) {
         ($($f:ident),*) => { $( if into.art.$f.is_none() { into.art.$f = other.art.$f.clone(); } )* };
     }
     take_art!(icon, cover, hero, logo);
+    // Screenshots add up across sources, each once.
+    for u in &other.art.screenshots {
+        if !into.art.screenshots.contains(u) {
+            into.art.screenshots.push(u.clone());
+        }
+    }
     if into.bios.is_empty() {
         into.bios = other.bios.clone();
     }

@@ -52,6 +52,9 @@ export type Details = {
   minutes_played: number | null;
   latest_save: string | null;
   latest_save_name: string | null;
+  /** Pictures of the game being played: https addresses, or paths on the RomM server to fetch
+   * with `gamePicture`. */
+  screenshots: string[];
 };
 
 export type SaveEntry = {
@@ -127,7 +130,7 @@ export type Support = {
 export type SourceRef = { addon: string; addon_name: string; source_id: string; support: Support; page?: string | null };
 /** A rating from the source's own players (0 to 5), not Romora's. */
 export type Rating = { score: number; count?: number };
-export type Pictures = { icon?: string | null; cover?: string | null; hero?: string | null; logo?: string | null };
+export type Pictures = { icon?: string | null; cover?: string | null; hero?: string | null; logo?: string | null; screenshots?: string[] };
 
 export type StoreItem = {
   /** Romora's id for the project, from its repository: `owner--repo`. */
@@ -220,7 +223,7 @@ export type AddonView = {
 };
 /** A game to find pictures for, through the covers Addons: its console, dump names to try
  * (best first) or only its title, and whether the box or a wide title screen is wanted. */
-export type CoverQuery = { console: string; names?: string[]; title?: string | null; kind?: "boxart" | "title" };
+export type CoverQuery = { console: string; names?: string[]; title?: string | null; kind?: "boxart" | "title" | "snap" };
 export type AddonPreview = {
   id: string;
   name: string;
@@ -503,6 +506,8 @@ export const api = {
   gameCover: (id: string, size: ArtSize = "small") => call<string | null>("game_cover", { id, size }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),
   cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
+  /** One of `Details.screenshots` kept on the game's server, as a `data:` address (never stored). */
+  gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   resolveSaveConflict: (id: string, fileName: string, keep: "device" | "romm") =>
@@ -597,6 +602,8 @@ export const api = {
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
   gameSetups: () => call<Record<string, GameSetup>>("game_setups"),
   portArt: (platform: string, title: string) => call<PortArt | null>("port_art", { platform, title }),
+  /** Pictures from a port's or emulator's own README (its project's screenshots). */
+  appPictures: (id: string) => call<string[]>("app_pictures", { id }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
   runningGame: () => call<string | null>("running_game"),
   raAccount: () => call<RaAccount>("ra_account"),

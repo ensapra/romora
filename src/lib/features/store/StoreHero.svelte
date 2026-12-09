@@ -1,7 +1,6 @@
 <script lang="ts">
-  import Chevron from "$lib/ui/Chevron.svelte";
-  // The Store's banner: new and trending ports and emulators, one slide at a time. It slides on by
-  // itself, pauses while the player is on it, and is a native scroller, so a phone swipes it.
+  // The Store's banner: new and trending ports and emulators, one slide at a time (Carousel).
+  import Carousel from "$lib/ui/Carousel.svelte";
   import type { StoreItem } from "$lib/api/api";
   import StoreArt from "$lib/components/StoreArt.svelte";
   import { famousCovers } from "$lib/state/coverUrls.svelte";
@@ -9,8 +8,6 @@
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
   import { consoleName } from "$lib/utils/consoles";
-  import { focusItem, onAction } from "$lib/state/gamepad.svelte";
-  import { onMount, tick } from "svelte";
 
   /** The player's games an emulator plays, for its slide. */
   const yours = (i: StoreItem) => lib.games.filter((g) => i.systems.includes(g.platform));
@@ -34,132 +31,64 @@
     onOpen: (id: string) => void;
     onInstall: (item: StoreItem) => void;
   } = $props();
-
-  let track = $state<HTMLElement>();
-  let current = $state(0);
-  let held = $state(false);
-
-  const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  /** The slide a controller asked for: it stays the current one while the track glides there,
-   * so the slides in between never take its focus away. */
-  let target: number | null = null;
-
-  function go(n: number, focus = false) {
-    if (!track || !slides.length) return;
-    const i = (n + slides.length) % slides.length;
-    if (focus) {
-      current = i;
-      target = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) === i ? null : i;
-      void tick().then(() => focusItem(track?.querySelectorAll<HTMLElement>(".open")[i], { preventScroll: true, visible: true }));
-    }
-    track.scrollTo({ left: i * track.clientWidth, behavior: reduced ? "auto" : "smooth" });
-  }
-  function onScroll() {
-    if (!track) return;
-    const at = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-    if (target !== null) {
-      if (at === target) target = null;
-      return;
-    }
-    current = at;
-  }
-
-  // Left and right on a slide go to the previous and next slide (the arrows and dots are for the mouse).
-  onMount(() =>
-    onAction((a) => {
-      if ((a !== "left" && a !== "right") || !track?.contains(document.activeElement)) return;
-      go(current + (a === "left" ? -1 : 1), true);
-      return true;
-    }),
-  );
-
-  $effect(() => {
-    if (slides.length < 2 || held || reduced) return;
-    const t = setInterval(() => go(current + 1), 6000);
-    return () => clearInterval(t);
-  });
 </script>
 
 {#if slides.length}
-  <section
-    class="hero"
-    aria-roledescription="carousel"
-    aria-label="New and trending"
-    onmouseenter={() => (held = true)}
-    onmouseleave={() => (held = false)}
-    onfocusin={() => (held = true)}
-    onfocusout={() => (held = false)}
-    ontouchstart={() => (held = true)}
-    ontouchend={() => setTimeout(() => (held = false), 4000)}
-  >
-    <div class="track" bind:this={track} onscroll={onScroll}>
-      {#each slides as s, n (s.item.id)}
-        <article class="slide" aria-roledescription="slide" aria-label="{n + 1} of {slides.length}: {s.item.name}" inert={n !== current}>
-          <!-- The whole slide opens the details; the download button installs straight away. -->
-          <button class="open" data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
-          {#if s.item.kind === "emulator"}
-            <!-- An emulator: a fan of the player's games it plays (or the console's best-known games)
-                 beside its icon over a glow of its own colours, centred where a port's picture sits. -->
-            {@const icon = appIcon(s.item)}
-            {@const mine = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
-            {@const covers = mine.length ? mine.map((g) => gameCover(g) as string) : famousCovers(s.item.systems[0] ?? "")}
-            <div class="art emu-art">
-              {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" onerror={() => appIconFailed(icon)} />{/if}
-              {#if covers.length}
-                <span class="fan" aria-hidden="true">
-                  {#each covers as src, n (src)}
-                    <img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" {src} alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
-                  {/each}
-                </span>
-              {/if}
-              <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
-            </div>
-          {:else if s.item.pictures?.hero}
-            <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
-            <img class="art hero-bg" src={s.item.pictures.hero} alt="" aria-hidden="true" />
-            {#if s.item.pictures.logo}
-              <img class="logo" src={s.item.pictures.logo} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+  <div class="hero">
+    <Carousel items={slides} key={(s) => s.item.id} label="New and trending" slideLabel={(s) => s.item.name}>
+      {#snippet slide(s)}
+        <!-- The whole slide opens the details; the download button installs straight away. -->
+        <button class="open" data-slide-focus data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
+        {#if s.item.kind === "emulator"}
+          <!-- An emulator: a fan of the player's games it plays (or the console's best-known games)
+               beside its icon over a glow of its own colours, centred where a port's picture sits. -->
+          {@const icon = appIcon(s.item)}
+          {@const mine = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
+          {@const covers = mine.length ? mine.map((g) => gameCover(g) as string) : famousCovers(s.item.systems[0] ?? "")}
+          <div class="art emu-art">
+            {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" onerror={() => appIconFailed(icon)} />{/if}
+            {#if covers.length}
+              <span class="fan" aria-hidden="true">
+                {#each covers as src, n (src)}
+                  <img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" {src} alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+                {/each}
+              </span>
             {/if}
-          {:else}
-            <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
-          {/if}
-          <div class="shade" class:emu={s.item.kind === "emulator"}></div>
-          <div class="text">
-            <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
-            <h2>{s.item.name}</h2>
-            {#if s.item.kind === "emulator"}
-              {@const n = yours(s.item).length}
-              <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
-            {:else}
-              <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
-            {/if}
-            {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
-            <!-- Download right under the name and what it is. -->
-            {#if installed(s.item.id)}
-              <span class="ok">Installed</span>
-            {:else if canInstall}
-              <button class="get" aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
-                Download
-              </button>
-            {/if}
+            <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
           </div>
-        </article>
-      {/each}
-    </div>
-    {#if slides.length > 1}
-      <div class="nav">
-        <button class="arrow" tabindex="-1" aria-label="Previous" onclick={() => go(current - 1)}><Chevron dir="left" /></button>
-        <div class="dots">
-          {#each slides as s, n (s.item.id)}
-            <button class="dot" tabindex="-1" class:on={n === current} aria-label="Show {s.item.name}" aria-current={n === current} onclick={() => go(n)}></button>
-          {/each}
+        {:else if s.item.pictures?.hero}
+          <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
+          <img class="art hero-bg" src={s.item.pictures.hero} alt="" aria-hidden="true" />
+          {#if s.item.pictures.logo}
+            <img class="logo" src={s.item.pictures.logo} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+          {/if}
+        {:else}
+          <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
+        {/if}
+        <div class="shade" class:emu={s.item.kind === "emulator"}></div>
+        <div class="text">
+          <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
+          <h2>{s.item.name}</h2>
+          {#if s.item.kind === "emulator"}
+            {@const n = yours(s.item).length}
+            <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
+          {:else}
+            <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
+          {/if}
+          {#if s.item.description}<p class="desc">{s.item.description}</p>{/if}
+          <!-- Download right under the name and what it is. -->
+          {#if installed(s.item.id)}
+            <span class="ok">Installed</span>
+          {:else if canInstall}
+            <button class="get" aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+              Download
+            </button>
+          {/if}
         </div>
-        <button class="arrow" tabindex="-1" aria-label="Next" onclick={() => go(current + 1)}><Chevron dir="right" /></button>
-      </div>
-    {/if}
-  </section>
+      {/snippet}
+    </Carousel>
+  </div>
 {/if}
 
 <style>
@@ -172,27 +101,7 @@
     margin-bottom: 30px;
     background: var(--surface);
   }
-  .track {
-    display: flex;
-    height: 100%;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-  }
-  .track::-webkit-scrollbar {
-    display: none;
-  }
-  .slide {
-    position: relative;
-    flex: 0 0 100%;
-    min-width: 0;
-    height: 100%;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-    overflow: hidden;
-  }
+
   .art {
     position: absolute;
     inset: 0 0 0 32%;
@@ -391,44 +300,6 @@
     font-weight: 600;
     font-size: var(--font-small);
   }
-  .nav {
-    position: absolute;
-    z-index: 2;
-    right: 16px;
-    bottom: 14px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .arrow {
-    width: 32px;
-    height: 32px;
-    border: 0;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--media-black) 45%, transparent);
-    color: var(--media-white);
-    font-size: var(--font-body);
-    display: grid;
-    place-items: center;
-    padding: 0;
-  }
-  .dots {
-    display: flex;
-    gap: 6px;
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--media-white) 45%, transparent);
-    transition: width 0.25s, background 0.25s;
-  }
-  .dot.on {
-    width: 22px;
-    background: var(--media-white);
-  }
 
   /* Phones: the picture fills the slide and the words sit on its faded foot; swipe to change. */
   @media (max-width: 600px) {
@@ -476,15 +347,6 @@
       color: #c9ced8;
     }
     .desc {
-      display: none;
-    }
-    .nav {
-      left: 0;
-      right: 0;
-      bottom: 12px;
-      justify-content: center;
-    }
-    .arrow {
       display: none;
     }
   }

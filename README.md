@@ -105,7 +105,8 @@ capability contract and the distinction between automated evidence and real-devi
   emulators first.
 - **Downloads like a game launcher:** live speed graph and time left, then the queue and what
   finished, resuming after you close Romora.
-- **One info window** for games, ports and emulators, over a blurred banner wallpaper.
+- **One info window** for games, ports and emulators, over a blurred banner wallpaper, with a
+  slideshow of pictures (RomM screenshots, in-game shots, the project's own README pictures).
 - **Settings in one place:** a page per section, RomM in its own section, the order of sources
   per kind (ports, emulators, games, BIOS, covers), and favourites and settings synced through an
   optional GitHub sign-in.

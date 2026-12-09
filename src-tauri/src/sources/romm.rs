@@ -29,6 +29,11 @@ impl RommSource {
     }
 
     async fn fresh_auth(&self, lib: &Library) -> Result<RommAuth, String> { lib.romm_auth_for_source(&self.id).await }
+
+    pub async fn picture(&self, lib: &Library, path: &str) -> Result<String, String> {
+        let auth = self.fresh_auth(lib).await?;
+        romm::picture_data_url(&auth, path).await
+    }
 }
 
 pub fn game_id(rom: &Rom) -> String {

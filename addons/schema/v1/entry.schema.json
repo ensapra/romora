@@ -32,7 +32,8 @@
         "icon": { "$ref": "common.schema.json#/$defs/https" },
         "cover": { "$ref": "common.schema.json#/$defs/https" },
         "hero": { "$ref": "common.schema.json#/$defs/https" },
-        "logo": { "$ref": "common.schema.json#/$defs/https" }
+        "logo": { "$ref": "common.schema.json#/$defs/https" },
+        "screenshots": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/https" }, "description": "Pictures of it in use, best first, shown as a slideshow on its info page." }
       }
     },
     "builds": { "type": "array", "items": { "$ref": "#/$defs/build" } },
