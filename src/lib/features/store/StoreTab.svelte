@@ -38,7 +38,7 @@
   /** Tiles shown in the open grid; more come as the player scrolls. */
   let shown = $state(PAGE);
 
-  const name = consoleName;
+  const name = (slug: string) => consoleName(slug);
 
   const installed = $derived(new Map(lib.apps.map((a) => [a.id, a])));
   /** Only what this device can have (a build Romora installs, or installed), minus hidden AI-built ones. */

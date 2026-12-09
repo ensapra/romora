@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The console's picture (libretro's icons, linked, not shipped) on a colour. Romora's own drawn
+  // The console's picture (RomM's icons, linked, not shipped) on a colour. Romora's own drawn
   // device shape shows instead when there's no picture or it can't load (offline).
   import { consoleIcon } from "$lib/utils/consoles";
   let { id }: { id: string } = $props();
