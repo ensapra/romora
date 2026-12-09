@@ -125,7 +125,7 @@
   "source": {
    "repo": "azahar-emu/azahar"
   },
-  "saves_note": "3DS saves are folders per game inside its SD card folder.",
+  "saves_note": "on this system it keeps saves inside its own user folder, which Romora doesn't reach yet.",
   "aliases": [
    "Citra",
    "Lime3DS"
@@ -184,6 +184,25 @@
      "windowed": [
       "--windowed"
      ]
+    }
+   }
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/user/sdmc/Nintendo 3DS/*/*/title/00040000",
+    "matching": "game_folders",
+    "layout": "3ds-titles"
+   },
+   {
+    "platform": "android",
+    "path": "{found}/sdmc/Nintendo 3DS/*/*/title/00040000",
+    "matching": "game_folders",
+    "layout": "3ds-titles",
+    "find": {
+     "marker": "sdmc/Nintendo 3DS",
+     "pick": "{storage}/Azahar",
+     "search": "{storage}"
     }
    }
   ]
@@ -1212,7 +1231,7 @@
   "source": {
    "repo": "hrydgard/ppsspp"
   },
-  "saves_note": "it keeps each game's saves as folders inside its memory stick folder.",
+  "saves_note": "on this system it keeps saves inside its own settings folder, which Romora doesn't reach yet.",
   "systems": [
    "psp"
   ],
@@ -1274,6 +1293,25 @@
      ]
     }
    }
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/memstick/PSP/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata"
+   },
+   {
+    "platform": "android",
+    "path": "{found}/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata",
+    "find": {
+     "marker": "SYSTEM/ppsspp.ini",
+     "pick": "{storage}/PSP",
+     "search": "{storage}"
+    }
+   }
   ]
  },
  {
@@ -1303,7 +1341,15 @@
    "wonderswan",
    "wonderswan-color",
    "ws",
-   "arcade"
+   "arcade",
+   "nds",
+   "psp",
+   "sega32",
+   "sg1000",
+   "virtualboy",
+   "ngpc",
+   "atari7800",
+   "supergrafx"
   ],
   "save_formats": [
    {
@@ -1320,6 +1366,15 @@
    }
   ],
   "saves": [
+   {
+    "platform": "android",
+    "path": "{shared}/retroarch/saves/PSP/SAVEDATA",
+    "matching": "game_folders",
+    "systems": [
+     "psp"
+    ],
+    "layout": "psp-savedata"
+   },
    {
     "platform": "android",
     "path": "{shared}/retroarch/saves"
@@ -1358,7 +1413,15 @@
       "wonderswan": "mednafen_wswan",
       "wonderswan-color": "mednafen_wswan",
       "ws": "mednafen_wswan",
-      "arcade": "fbneo"
+      "arcade": "fbneo",
+      "nds": "melonds",
+      "psp": "ppsspp",
+      "sega32": "picodrive",
+      "sg1000": "genesis_plus_gx",
+      "virtualboy": "mednafen_vb",
+      "ngpc": "mednafen_ngp",
+      "atari7800": "prosystem",
+      "supergrafx": "mednafen_supergrafx"
      },
      "config": {
       "file": "{shared}/retroarch/retroarch.cfg",

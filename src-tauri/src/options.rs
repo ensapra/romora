@@ -104,7 +104,8 @@ pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Setti
         _ => 1,
     };
     let fav = |id: &str| !mine.favourites.contains(id);
-    // Fully supported ways to play (install, direct start, setup, saves) before partial ones.
+    // The most compatible ways to play first: installs here, saves sync, Play starts the game,
+    // setup (`Support::score`).
     let full = |m: &Manifest| std::cmp::Reverse(m.support(platform).score());
     found.sort_by(|a, b| {
         pinned(&a.id)
