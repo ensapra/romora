@@ -46,6 +46,17 @@ class CopyDirectoryArgs {
 @InvokeArg
 class CancelCopyArgs { lateinit var jobId: String }
 
+@InvokeArg
+class ProviderArgs { lateinit var authority: String }
+
+@InvokeArg
+class MirrorArgs {
+  lateinit var treeUri: String
+  lateinit var subpath: String
+  lateinit var local: String
+  lateinit var direction: String
+}
+
 @TauriPlugin
 class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
   private val maxDepth = 32
@@ -244,6 +255,149 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         args.jobId?.let(cancelledCopies::remove)
       }
     }
+  }
+
+  /** The folder grant Romora holds for another app's shared folder (its DocumentsProvider), if any. */
+  @Command
+  fun providerAccess(invoke: Invoke) {
+    val args = invoke.parseArgs(ProviderArgs::class.java)
+    val held = activity.contentResolver.persistedUriPermissions.firstOrNull { p ->
+      p.isReadPermission && p.isWritePermission && p.uri.authority == args.authority && DocumentsContract.isTreeUri(p.uri)
+    }
+    invoke.resolve(JSObject().put("uri", held?.uri?.toString() ?: JSONObject.NULL))
+  }
+
+  /** Opens the system folder picker at another app's shared folder, so the player allows it once. */
+  @Command
+  fun pickProvider(invoke: Invoke) {
+    val args = invoke.parseArgs(ProviderArgs::class.java)
+    try {
+      val rootDoc = activity.contentResolver.query(DocumentsContract.buildRootsUri(args.authority),
+        arrayOf(DocumentsContract.Root.COLUMN_DOCUMENT_ID), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+      } ?: throw IOException("That app doesn't share its folder")
+      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+        putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(args.authority, rootDoc))
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+      }
+      startActivityForResult(invoke, intent, "pickProviderResult")
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not open the folder picker")
+    }
+  }
+
+  @ActivityCallback
+  fun pickProviderResult(invoke: Invoke, result: ActivityResult) {
+    if (result.resultCode != Activity.RESULT_OK) {
+      invoke.resolve(JSObject().put("uri", JSONObject.NULL))
+      return
+    }
+    try {
+      val uri = result.data?.data ?: throw IOException("The folder picker returned no folder")
+      persistGrant(uri, (result.data?.flags ?: 0) or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+      invoke.resolve(JSObject().put("uri", uri.toString()))
+    } catch (e: Exception) {
+      invoke.reject("Could not keep access to that folder: ${e.message ?: "permission was not granted"}")
+    }
+  }
+
+  /**
+   * Keeps a private copy of a folder inside another app's shared folder in step with it.
+   * pull: files there that are newer (or missing here) are copied here with their times.
+   * push: files here that are newer than there (or missing there) are written there.
+   * Nothing is ever deleted on either side.
+   */
+  @Command
+  fun mirrorProvider(invoke: Invoke) {
+    val args = invoke.parseArgs(MirrorArgs::class.java)
+    io.execute {
+      try {
+        val tree = Uri.parse(args.treeUri)
+        requirePersisted(tree)
+        val local = safeDestination(args.local)
+        val parts = args.subpath.split('/').filter { it.isNotEmpty() }
+        if (parts.any { it == "." || it == ".." || it.contains('\\') }) throw SecurityException("Unsafe folder path")
+        var docId = DocumentsContract.getTreeDocumentId(tree)
+        val count = intArrayOf(0)
+        for (part in parts) {
+          docId = childId(tree, docId, part) ?: if (args.direction == "push") {
+            DocumentsContract.createDocument(activity.contentResolver,
+              DocumentsContract.buildDocumentUriUsingTree(tree, docId), DocumentsContract.Document.MIME_TYPE_DIR, part)
+              ?.let { DocumentsContract.getDocumentId(it) } ?: throw IOException("Could not create $part")
+          } else {
+            invoke.resolve(JSObject().put("files", 0)); return@execute
+          }
+        }
+        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count) else pullTree(tree, docId, local, 0, count)
+        invoke.resolve(JSObject().put("files", files))
+      } catch (e: Exception) {
+        invoke.reject(accessError(e))
+      }
+    }
+  }
+
+  private data class Child(val id: String, val name: String, val dir: Boolean, val modified: Long)
+
+  private fun children(tree: Uri, parentId: String, count: IntArray): List<Child> {
+    val out = mutableListOf<Child>()
+    activity.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId),
+      arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+      while (c.moveToNext()) {
+        if (++count[0] > maxEntries) throw IOException("This folder holds too many files to sync")
+        val id = c.getString(0) ?: continue
+        val name = c.getString(1) ?: continue
+        if (name == "." || name == ".." || name.contains('/') || name.contains('\\')) continue
+        out.add(Child(id, name, c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR, if (c.isNull(3)) 0L else c.getLong(3)))
+      }
+    } ?: throw IOException("The app's folder is unavailable")
+    return out
+  }
+
+  private fun childId(tree: Uri, parentId: String, name: String): String? =
+    children(tree, parentId, intArrayOf(0)).firstOrNull { it.name == name }?.id
+
+  private fun pullTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray): Int {
+    if (depth > maxDepth) throw IOException("The folder is nested too deeply")
+    var copied = 0
+    for (child in children(tree, docId, count)) {
+      val target = File(local, child.name)
+      if (child.dir) {
+        copied += pullTree(tree, child.id, target, depth + 1, count)
+      } else if (!target.exists() || child.modified > target.lastModified()) {
+        copyUri(DocumentsContract.buildDocumentUriUsingTree(tree, child.id), target, null)
+        if (child.modified > 0) target.setLastModified(child.modified)
+        copied++
+      }
+    }
+    return copied
+  }
+
+  private fun pushTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray): Int {
+    if (depth > maxDepth) throw IOException("The folder is nested too deeply")
+    val there = children(tree, docId, count).associateBy { it.name }
+    var written = 0
+    for (file in local.listFiles() ?: emptyArray()) {
+      val name = file.name
+      if (name.startsWith(".") || name.endsWith(".part")) continue
+      val existing = there[name]
+      if (file.isDirectory) {
+        val dirId = existing?.takeIf { it.dir }?.id ?: DocumentsContract.createDocument(activity.contentResolver,
+          DocumentsContract.buildDocumentUriUsingTree(tree, docId), DocumentsContract.Document.MIME_TYPE_DIR, name)
+          ?.let { DocumentsContract.getDocumentId(it) } ?: throw IOException("Could not create $name")
+        written += pushTree(tree, dirId, file, depth + 1, count)
+      } else if (file.isFile && (existing == null || file.lastModified() > existing.modified)) {
+        if (existing?.dir == true) continue
+        val uri = existing?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it.id) }
+          ?: DocumentsContract.createDocument(activity.contentResolver,
+            DocumentsContract.buildDocumentUriUsingTree(tree, docId), "application/octet-stream", name)
+          ?: throw IOException("Could not create $name")
+        activity.contentResolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } }
+          ?: throw IOException("Could not write $name")
+        written++
+      }
+    }
+    return written
   }
 
   private fun validateDocumentUnderTree(treeUri: Uri, documentUri: Uri) {

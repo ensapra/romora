@@ -57,15 +57,23 @@ fn fingerprint(dirs: &[&Path]) -> Fingerprint {
 }
 
 /// Where the game's emulator keeps its saves on this device, as at launch.
+/// Saves in the app's own shared folder are pulled into Romora's copy first.
 fn emulator_saves(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
     let choice = app.state::<Launcher>().records.get(&game.id).choice?;
     let m = manifest(&choice).ok()?;
+    let platform = catalog::current_platform();
     let shared = crate::platform::applications::shared_root(app);
-    bridge::folder(
-        &m.saves,
-        catalog::current_platform(),
-        &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref() },
-    )
+    let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None };
+    match bridge::location(&m.saves, platform, &game.platform).filter(|l| l.provider.is_some()) {
+        Some(loc) => {
+            let package = super::app_folders::package(app, &m, platform)?;
+            let folder = super::app_folders::open(app, loc, &package, false)
+                .map_err(|e| log::warn!("game {}: app folder unavailable: {e}", game.id))
+                .ok()??;
+            bridge::folder(std::slice::from_ref(loc), platform, &bridge::Where { provider: Some(&folder.copy), ..at })
+        }
+        None => bridge::folder(&m.saves, platform, &at),
+    }
 }
 
 /// Marks a game's saves as waiting for a sync. `since`: unix seconds the session started.

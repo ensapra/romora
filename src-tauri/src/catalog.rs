@@ -286,6 +286,11 @@ pub struct SaveLocation {
     /// The folder is one the player picks in the program itself, found by a file in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub find: Option<SaveFind>,
+    /// Android: the app shares its own folder through Android's file picker (its document
+    /// provider, e.g. `{package}.user`). `path` starts with `{provider}`, that folder; the
+    /// player allows Romora to see it once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
 }
 
 /// A save folder the player chooses inside the program (its storage or user folder), which
@@ -316,6 +321,12 @@ impl SaveLocation {
 
     /// Android: whether it lies in shared storage (Romora's folder or the storage root), which
     /// Romora reads with "All files access", rather than in an app's own storage.
+    /// Android: whether Romora can reach it, in shared storage or through the app's shared
+    /// folder, rather than it being locked in the app's own storage.
+    pub fn reachable_on_android(&self) -> bool {
+        self.in_shared_storage() || (self.provider.is_some() && self.path.starts_with("{provider}"))
+    }
+
     pub fn in_shared_storage(&self) -> bool {
         let shared = |p: &str| p.contains("{shared}") || p.contains("{storage}");
         shared(&self.path) || self.find.as_ref().is_some_and(|f| shared(&f.pick) && f.search.as_deref().is_none_or(shared))
@@ -855,6 +866,9 @@ impl Manifest {
         }
         if let Some(find) = self.saves.iter().filter(|l| platform_ids(platform).any(|p| p == l.platform)).find_map(|l| l.find.as_ref()) {
             notes.push(format!("Its saves sync once you choose \"{}\" as its folder in the app.", find.pick_label()));
+        }
+        if self.saves.iter().any(|l| platform_ids(platform).any(|p| p == l.platform) && l.provider.is_some()) {
+            notes.push("Its saves sync once you let Romora see its folder (asked the first time you play).".into());
         }
         let configure = self.setup.is_some() || !self.bios.is_empty() || self.profile.as_ref().is_some_and(|p| p.get("inputs").is_some() || p.get("game").is_some() || p.get("settings").is_some());
         let saves = self.no_saves

@@ -8,6 +8,7 @@
 //! - `install`: waits for the ROM and app downloads
 //! - `process`: starts the program or the Android intent
 
+mod app_folders;
 mod bridge;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod shared;

@@ -71,7 +71,7 @@ pub fn of(m: &Manifest, platform: &str) -> SaveSupport {
         // Android apps keep saves in their own storage, which another app cannot read, unless
         // the entry puts them in shared storage (Romora's folder or the storage root, which
         // Romora reads with "All files access") for Android specifically.
-        if m.saves.iter().any(|l| l.platform == "android" && l.in_shared_storage()) {
+        if m.saves.iter().any(|l| l.platform == "android" && l.reachable_on_android()) {
             return SaveSupport::Synced;
         }
         return SaveSupport::NotSynced {
@@ -91,6 +91,25 @@ pub fn of(m: &Manifest, platform: &str) -> SaveSupport {
     }
     SaveSupport::NotSynced {
         reason: "Romora doesn't know where it keeps saves on this system yet, so they stay on this device.".into(),
+    }
+}
+
+/// How `m` handles saves for a game of `system` on `platform`: as `of`, except that save
+/// folders given only for other consoles don't count (Dolphin's Wii saves for a GameCube game).
+pub fn for_game(m: &Manifest, platform: &str, system: &str) -> SaveSupport {
+    let support = of(m, platform);
+    if support != SaveSupport::Synced {
+        return support;
+    }
+    let here: Vec<_> = m.saves.iter().filter(|l| crate::catalog::platform_ids(platform).chain(["*"]).any(|p| p == l.platform)).collect();
+    if here.is_empty() || here.iter().any(|l| l.covers(system)) {
+        return support;
+    }
+    if platform != "android" && (setup_writes_saves(m, platform) || args_name_saves(m, platform)) {
+        return support;
+    }
+    SaveSupport::NotSynced {
+        reason: m.saves_note.clone().unwrap_or_else(|| "Romora doesn't know where it keeps saves for this console yet, so they stay on this device.".into()),
     }
 }
 
@@ -152,6 +171,13 @@ mod tests {
         assert_eq!(of(&explained, "windows-x86_64"), SaveSupport::NotSynced { reason: "saves are folders.".into() });
         let none = manifest(&format!("no_saves = true\n{BASE}"));
         assert!(of(&none, "android").synced());
+    }
+
+    #[test]
+    fn console_save_folders_only_cover_their_consoles() {
+        let m = manifest(&format!("{BASE}\n[[saves]]\nplatform = \"*\"\npath = \"{{rom_dir}}\"\nsystems = [\"gba\"]\n"));
+        assert_eq!(for_game(&m, "linux-x86_64", "gba"), SaveSupport::Synced);
+        assert!(!for_game(&m, "linux-x86_64", "gb").synced());
     }
 
     #[test]

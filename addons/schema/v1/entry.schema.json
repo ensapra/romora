@@ -200,6 +200,11 @@
             "pick": { "type": "string", "minLength": 1, "description": "The folder Romora suggests (and creates), e.g. {storage}/PSP." },
             "search": { "type": "string", "description": "Where to look for it, two folders deep; the suggested folder's parent when left out." }
           }
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._{}-]{1,120}$",
+          "description": "Android: the app shares its own folder through Android's file picker (its document provider, e.g. {package}.user). path then starts with {provider}; the player allows Romora to see it once."
         }
       }
     },
