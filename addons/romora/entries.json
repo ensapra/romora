@@ -2006,6 +2006,13 @@
     "platform": "windows-x86_64",
     "rom_beside_executable": true
    }
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/saves",
+    "matching": "tree"
+   }
   ]
  },
  {
@@ -2375,6 +2382,13 @@
    {
     "platform": "windows-x86_64",
     "rom_beside_executable": true
+   }
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/Save",
+    "matching": "tree"
    }
   ]
  },
