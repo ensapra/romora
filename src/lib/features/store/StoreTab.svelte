@@ -9,7 +9,7 @@
   import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { api, inApp, type GameRef, type StoreItem } from "$lib/api/api";
-  import { consoleName, consoleRank } from "$lib/utils/consoles";
+  import { consoleName, consoleRank, inRomm } from "$lib/utils/consoles";
   import { installApp, lib } from "$lib/state/state.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import { appSheet, nav, openApp } from "$lib/state/catalog.svelte";
@@ -96,12 +96,12 @@
     return out;
   });
 
-  /** Every console with its ports and emulators (most relevant first); an emulator for several consoles is in each. */
+  /** Every console RomM presents (see `inRomm`) with its ports and emulators (most relevant first); an emulator for several consoles is in each. */
   const consoles = $derived.by(() => {
     const by = new Map<string, { id: string; ports: StoreItem[]; emulators: StoreItem[]; have: number }>();
     const of = (id: string) => by.get(id) ?? by.set(id, { id, ports: [], emulators: [], have: 0 }).get(id)!;
     for (const i of byRelevance) {
-      for (const c of consolesOf(i)) {
+      for (const c of consolesOf(i).filter(inRomm)) {
         const f = of(c);
         (i.kind === "emulator" ? f.emulators : f.ports).push(i);
         if (installed.has(i.id)) f.have++;

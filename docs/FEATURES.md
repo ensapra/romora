@@ -129,6 +129,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Click a game that's set up to play it; otherwise (or right click / options button) open its options | ✅ | preview | |
 | Game info cached (memory and disk) so the panel opens instantly and works offline, refreshed on open | ✅ | unit (file names), preview | |
 | Console tiles (Store and Library) show RomM's own platform icons, looked up by RomM slug from a list `scripts/sync-platforms.mjs` generates; linked from GitHub at a pinned commit, credited in About; drawn shape offline or when RomM has none | ✅ | preview | |
+| Store console folders only for consoles RomM presents (has an icon for); computers and phones always. Emulators for other consoles stay findable by search | ✅ | preview | `inRomm()` in `utils/consoles.ts` |
 | One console name everywhere (Library folders, game cards, game info, search, Store): Romora's short curated names first, then RomM's; names RomM leaves blank are filled from its other metadata sources, never a bare slug | ✅ | preview | `consoleName()` in `utils/consoles.ts`; games are renamed once as they load (`api.listGames`) |
 | Ports labelled just "Port"; recomp or decomp is said in the description | ✅ | preview | |
 | Hide AI-generated ports and emulators (Settings › Store › What the Store shows) | ✅ | unit, ui | Uses what the source says ("Made with AI" in the details); ones you installed stay. Off by default, synced |
