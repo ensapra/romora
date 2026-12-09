@@ -193,17 +193,17 @@ const addons: AddonView[] = [
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
     report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
   },
-  sampleAddon("retrobios", "retrobios BIOS list", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
+  sampleAddon("retrobios", "RetroBIOS BIOS List", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
   sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
-  { ...sampleAddon("app-icons", "App icons", "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", ["icons"], true, 0, ["icons"]), refresh_hours: null },
-  { ...sampleAddon("libretro-thumbnails", "libretro thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
+  { ...sampleAddon("app-icons", "App Icons", "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", ["icons"], true, 0, ["icons"]), refresh_hours: null },
+  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
 ];
 /** Per kind, who is asked first (Settings › Store for ports and emulators, Library for games and BIOS, Appearance for covers). */
 const kindOrder: Record<string, string[]> = {};
 const builtinOrder: Record<string, { id: string; name: string }[]> = {
   roms: [{ id: "legacy", name: "romm.home.lan" }],
   bios: [{ id: "romm", name: "RomM" }, { id: "folder", name: "BIOS folder" }],
-  artwork: [{ id: "local", name: "Beside the game file" }, { id: "romm", name: "RomM" }, { id: "online", name: "libretro thumbnails" }],
+  artwork: [{ id: "local", name: "Beside the game file" }, { id: "romm", name: "RomM" }, { id: "online", name: "Libretro Thumbnails" }],
 };
 function orderFor(kind: Kind): { id: string; name: string }[] {
   if (builtinOrder[kind]) {
