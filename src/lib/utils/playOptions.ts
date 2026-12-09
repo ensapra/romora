@@ -31,3 +31,10 @@ export function recommendForSave(options: PlayOption[], compat: SaveCompatReport
     .sort((a, b) => rank(a.o) - rank(b.o) || Number(b.o.recommended) - Number(a.o.recommended) || a.i - b.i)
     .map((x) => x.o);
 }
+
+/** How many ways to play show before "Show more" (game info and the play picker alike). */
+export const FIRST_OPTIONS = 4;
+
+/** The top few ways to play, or all of them when `all`; the one picked (`keep`) always shows. */
+export const firstOptions = (options: PlayOption[], all: boolean, keep: string | null) =>
+  all ? options : options.filter((o, i) => i < FIRST_OPTIONS || o.id === keep);
