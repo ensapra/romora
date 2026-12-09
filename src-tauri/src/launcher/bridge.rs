@@ -21,6 +21,8 @@ pub struct Where<'a> {
     pub system: &'a str,
     /// Android: Romora's shared folder, for `{shared}`.
     pub shared: Option<&'a Path>,
+    /// Android: Romora's private copy of the app's shared folder, for `{provider}`.
+    pub provider: Option<&'a Path>,
 }
 
 /// Where an emulator keeps this game's saves, and how to tell them apart.
@@ -37,7 +39,7 @@ pub struct Bridge {
 const FIND_DEPTH: usize = 2;
 
 /// The entry's save location for this platform and console.
-fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str) -> Option<&'l SaveLocation> {
+pub fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str) -> Option<&'l SaveLocation> {
     crate::catalog::platform_ids(platform)
         .chain(["*"])
         // One made for this console wins over the general one.
@@ -51,6 +53,10 @@ fn fill(path: &str, at: &Where) -> Option<String> {
         .replace("{install}", &at.install.to_string_lossy())
         .replace("{program_dir}", &at.program_dir.to_string_lossy())
         .replace("{rom_dir}", &rom_dir.to_string_lossy());
+    let path = match at.provider {
+        Some(copy) => path.replace("{provider}", &copy.to_string_lossy()),
+        None => path,
+    };
     // Android: `{shared}` is Romora's folder in shared storage, `{storage}` that storage's root.
     let path = match at.shared {
         Some(shared) => {
@@ -318,7 +324,7 @@ mod tests {
 
     #[test]
     fn resolves_save_folders() {
-        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), system: "snes", shared: None };
+        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), system: "snes", shared: None, provider: None };
         let locs = [loc("windows-x86_64", "{install}/Saves"), loc("*", "{rom_dir}")];
         let dir = |p: &str| Some(Bridge { dir: PathBuf::from(p), matching: SaveMatching::Rom, archive: None });
         assert_eq!(folder(&locs, "windows-x86_64", &at), dir("/emu/snes9x/Saves"));
@@ -330,7 +336,7 @@ mod tests {
 
     #[test]
     fn android_storage_folders_sync_as_a_tree() {
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), system: "n64", shared: Some(Path::new("/storage/emulated/0/Romora")) };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), system: "n64", shared: Some(Path::new("/storage/emulated/0/Romora")), provider: None };
         let tree = SaveLocation { platform: "android".into(), path: "{storage}/Snap64/saves".into(), matching: SaveMatching::Tree, ..Default::default() };
         let b = folder(&[tree.clone()], "android", &at).unwrap();
         assert_eq!(b.dir, PathBuf::from("/storage/emulated/0/Snap64/saves"));
@@ -414,7 +420,7 @@ mod tests {
         let storage = tmp("storage");
         let shared = storage.join("Romora");
         std::fs::create_dir_all(&shared).unwrap();
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared) };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared), provider: None };
         let psp = SaveLocation {
             platform: "android".into(),
             path: "{found}/SAVEDATA".into(),
@@ -446,7 +452,7 @@ mod tests {
         let general = loc("*", "{rom_dir}");
         let three_ds = SaveLocation { systems: vec!["3ds".into()], path: format!("{}/sdmc/Nintendo 3DS/*/*/title/00040000", root.display()), matching: SaveMatching::GameFolders, ..loc("*", "") };
         let locs = [general, three_ds];
-        let at = |system| Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/games/x/Game.bin"), system, shared: None };
+        let at = |system| Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/games/x/Game.bin"), system, shared: None, provider: None };
         assert_eq!(folder(&locs, "linux-x86_64", &at("3ds")).unwrap().dir, root.join("sdmc/Nintendo 3DS/abc123/def456/title/00040000"));
         assert_eq!(folder(&locs, "linux-x86_64", &at("nds")).unwrap().dir, PathBuf::from("/games/x"));
         assert!(wildcard("ULUS*", "ulus10041DATA") && !wildcard("ULUS*", "NPJH5") && wildcard("a*c", "abc"));

@@ -130,7 +130,7 @@ pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Setti
             tier: m.tier,
             recommended: i == 0,
             favourite: mine.favourites.contains(&m.id),
-            saves: crate::save_support::of(m, platform),
+            saves: crate::save_support::for_game(m, platform, &game.platform),
             support: m.support(platform),
             addon: m.addon.clone(),
         })

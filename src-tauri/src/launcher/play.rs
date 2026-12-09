@@ -117,7 +117,7 @@ pub(super) async fn run(
     let support = if m.kind == Kind::Port {
         save_support::for_port(&m, platform, manifest_setup.then_some(native_owns_saves))
     } else {
-        save_support::of(&m, platform)
+        save_support::for_game(&m, platform, &game.platform)
     };
     if lib.saves_on_romm() {
         notes.extend(support.note(&m.name));
@@ -218,8 +218,23 @@ pub(super) async fn run(
         }
         // Saves the app keeps in the shared folder go there before the game, and come back on return.
         let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.in_shared_storage()).cloned().collect();
-        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref() };
-        if let Some(bridge) = bridge::folder(&shared_saves, platform, &at) {
+        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None };
+        let app_saves = bridge::location(&m.saves, platform, &game.platform).filter(|l| l.provider.is_some()).cloned();
+        if let Some(loc) = app_saves {
+            // Saves in the app's own folder, which it shares through Android's file picker:
+            // the first time, the player allows Romora to see it.
+            match self::app_folders::open(app, &loc, &android.package, true) {
+                Ok(Some(folder)) => {
+                    let at = bridge::Where { provider: Some(&folder.copy), ..at };
+                    if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
+                        bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+                        folder.push(app)?;
+                    }
+                }
+                Ok(None) => notes.push(format!("Saves from {} sync once you let Romora see its folder: press Play again and choose \"Use this folder\".", m.name)),
+                Err(e) => notes.push(format!("Saves from {} could not be reached: {e}", m.name)),
+            }
+        } else if let Some(bridge) = bridge::folder(&shared_saves, platform, &at) {
             bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
         } else if let Some(pick) = bridge::unpicked(&shared_saves, platform, &at) {
             // Its save folder is one the player picks in the app; until then saves stay there.
@@ -301,7 +316,7 @@ pub(super) async fn run(
             bridge::folder(
                 &m.saves,
                 platform,
-                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None },
+                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None, provider: None },
             )
         };
         if let Some(bridge) = &emulator_saves {

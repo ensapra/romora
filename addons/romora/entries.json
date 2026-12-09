@@ -409,6 +409,40 @@
   ]
  },
  {
+  "id": "dolphin",
+  "name": "Dolphin",
+  "kind": "emulator",
+  "setup_only": true,
+  "source": {
+   "repo": "dolphin-emu/dolphin"
+  },
+  "systems": [
+   "ngc",
+   "wii"
+  ],
+  "saves_note": "its GameCube memory cards hold every game's saves together, which Romora doesn't split yet, and on computers Romora doesn't reach its save folder yet.",
+  "saves": [
+   {
+    "platform": "android",
+    "systems": [
+     "wii"
+    ],
+    "path": "{provider}/Wii/title/00010000",
+    "matching": "game_folders",
+    "layout": "wii-titles",
+    "provider": "{package}.user"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "android": {
+     "package": "org.dolphinemu.dolphinemu"
+    }
+   }
+  ]
+ },
+ {
   "id": "duckstation",
   "name": "DuckStation",
   "kind": "emulator",

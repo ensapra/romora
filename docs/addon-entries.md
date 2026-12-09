@@ -128,6 +128,8 @@ either, its saves stay where Romora never looks and are never synced.
 | `layout` | no | A name for the save folder's layout, e.g. `psp-savedata`. Entries with the same layout (an emulator and its libretro core, or one emulator on two systems) share the game's archive, so a save made in one is there in the other. Lowercase letters, digits and `-` |
 | `find` | no | The folder is one the player picks in the program itself (PPSSPP's memory stick, Azahar's user folder). `marker`: a file or folder inside it that proves it is the one (`SYSTEM/ppsspp.ini`); `pick`: the folder Romora suggests and creates (`{storage}/PSP`); `search`: where else to look, two folders deep (the suggested folder's parent when left out). Use `{found}` in `path` for the folder found. Until it is found, Play tells the player which folder to pick |
 
+| `provider` | no | Android: the app shares its own folder through Android's file picker (its document provider; Dolphin's is `{package}.user`). `path` then starts with `{provider}`, e.g. `{provider}/Wii/title/00010000`. The first time the game is played, Android's folder picker opens at that folder and the player taps "Use this folder"; Romora then keeps a private copy of that part of the folder in step (copied in before the game, back after it; nothing is deleted there) |
+
 `path` may also hold `*` segments for folders whose names differ per device (3DS
 `Nintendo 3DS/*/*/title/00040000`): the folder there is used, the most recently changed one
 when there are several.

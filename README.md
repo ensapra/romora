@@ -97,7 +97,7 @@ capability contract and the distinction between automated evidence and real-devi
   remove, or add back by address or from a file; anyone can [build an Addon](docs/addons.md).
   Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download
   in Romora too and install through Android's own install screen. Saves sync with RomM from
-  RetroArch (most consoles, DS and PSP included), PPSSPP and Azahar, and ways to play whose saves
+  RetroArch (most consoles, DS and PSP included), PPSSPP, Azahar and Dolphin (Wii), and ways to play whose saves
   sync are offered first.
 - **A Store to browse them:** a New and trending banner, a For you row built from the games
   you have, the most useful emulators, and a folder per console. Its sections can be hidden and
