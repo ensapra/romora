@@ -175,7 +175,7 @@
     {/if}
   {/snippet}
   {#snippet meta()}
-    {kindLabel(item)} · {consoles.map(consoleName).join(", ")}
+    {kindLabel(item)} · {consoles.map((c) => consoleName(c)).join(", ")}
     {#if port && item.games.length}
       · <button class="game-link" onclick={() => (nav.store = item.games[0])} title="Every port of {item.games[0].title}">{item.games[0].title}{item.games.length > 1 ? ` +${item.games.length - 1}` : ""}</button>
     {/if}

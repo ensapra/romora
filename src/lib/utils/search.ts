@@ -155,7 +155,7 @@ export function search(query: string, games: Game[], items: StoreItem[], install
       detail = i.games.map((g) => g.title).join(", ");
     } else {
       for (const s of i.systems) fields.push(...consoleFields(s));
-      detail = i.systems.map(consoleName).join(" · ");
+      detail = i.systems.map((s) => consoleName(s)).join(" · ");
     }
     const score = entryScore(query, fields);
     if (score < MIN_SCORE) continue;

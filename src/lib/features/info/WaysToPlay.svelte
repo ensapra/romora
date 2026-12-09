@@ -4,7 +4,7 @@
   import PlayOptionRow from "$lib/components/PlayOptionRow.svelte";
   import { openApp, withFiles } from "$lib/state/catalog.svelte";
   import { lib } from "$lib/state/state.svelte";
-  import { recommendForSave } from "$lib/utils/playOptions";
+  import { recommendForSave, firstOptions } from "$lib/utils/playOptions";
 
   let {
     game,
@@ -25,9 +25,8 @@
   let error = $state("");
   let favourites = $state<Record<string, boolean>>({});
   /** The first few, like a port's versions; the one in use always shows. */
-  const FIRST = 4;
   let all = $state(false);
-  const shown = $derived(all || !options ? (options ?? []) : options.filter((o, i) => i < FIRST || o.id === inUse));
+  const shown = $derived(firstOptions(options ?? [], all, inUse));
 
   $effect(() => {
     api

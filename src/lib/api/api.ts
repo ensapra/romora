@@ -3,6 +3,7 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
+import { consoleName } from "$lib/utils/consoles";
 import type { PlatformInfo } from "$lib/platform/platform.svelte";
 import { pickAddon, pickImage, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
 
@@ -495,7 +496,9 @@ export const api = {
     call<void>("romm_login", { url, username, password }),
   setLocalFolder: (path: string | AndroidTreeSelection) => call<FolderScan>("set_local_folder", { path }),
   resetSetup: () => call<void>("reset_setup"),
-  listGames: (refresh = false) => call<Game[]>("list_games", { refresh }),
+  /** Games with the same console names the Store shows (see `consoleName`). */
+  listGames: async (refresh = false) =>
+    (await call<Game[]>("list_games", { refresh })).map((g) => ({ ...g, platform_name: consoleName(g.platform, g.platform_name) })),
   /** A game's cached cover. `small` for cards and lists, `large` for the info panel. */
   gameCover: (id: string, size: ArtSize = "small") => call<string | null>("game_cover", { id, size }),
   gameDetails: (id: string) => call<Details>("game_details", { id }),

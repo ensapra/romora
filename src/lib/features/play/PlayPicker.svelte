@@ -9,7 +9,8 @@
   import HintBar from "$lib/ui/HintBar.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
-  import { recommendForSave } from "$lib/utils/playOptions";
+  import { firstOptions, recommendForSave } from "$lib/utils/playOptions";
+  import MoreToggle from "$lib/ui/MoreToggle.svelte";
 
   let { game, onConfirm, onClose }: { game: Game; onConfirm: (option: string | null, name: string | null) => void; onClose: () => void } =
     $props();
@@ -18,6 +19,9 @@
   let compat = $state<SaveCompatReport | null>(null);
   let chosen = $state<string | null>(null);
   let error = $state("");
+  /** The top few, the rest under "Show more" (like Ways to play); the chosen one always shows. */
+  let all = $state(false);
+  const shown = $derived(firstOptions(options ?? [], all, chosen));
 
   const installed = (id: string) => lib.apps.some((a) => a.id === id);
   const chosenName = $derived(options?.find((o) => o.id === chosen)?.name ?? null);
@@ -78,7 +82,7 @@
     <p class="muted">{error || "No port or emulator plays this console on this device yet. The game still downloads."}</p>
   {:else}
     <ul role="radiogroup">
-      {#each options as o (o.id)}
+      {#each shown as o (o.id)}
         <li>
           <button
             role="radio"
@@ -94,6 +98,9 @@
         </li>
       {/each}
     </ul>
+    {#if all || shown.length < options.length}
+      <MoreToggle open={all} hidden={options.length - shown.length} onToggle={() => (all = !all)} />
+    {/if}
   {/if}
 
   <div class="actions">
