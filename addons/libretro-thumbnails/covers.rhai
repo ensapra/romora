@@ -1,4 +1,4 @@
-// Box art and title screens from libretro's thumbnail server, found by console and by the
+// Box art, title screens and in-game pictures from libretro's thumbnail server, found by console and by the
 // game's No-Intro / Redump name, with libretro's GitHub copy of the same files after each
 // (the server doesn't answer everyone). `game` is #{ console, names, title, kind }; `data` is
 // systems.json (Romora's console slug -> libretro system folder).
@@ -36,12 +36,12 @@ fn no_intro_names(title) {
 fn covers(game, data) {
     let system = data[game.console];
     if system == () { return []; }
-    let folder = if game.kind == "title" { "Named_Titles" } else { "Named_Boxarts" };
+    let folder = switch game.kind { "title" => "Named_Titles", "snap" => "Named_Snaps", _ => "Named_Boxarts" };
     let names = game.names;
     if names.is_empty() && game.title != () {
         // Only a title is known (a ported game): guess the dump names, fewer for box art,
         // since a tile waits on each miss.
-        let regions = if game.kind == "title" { regions() } else { regions().extract(0, 3) };
+        let regions = if game.kind == "boxart" { regions().extract(0, 3) } else { regions() };
         names = [];
         for n in no_intro_names(game.title) {
             for r in regions { names.push(n + " " + r); }

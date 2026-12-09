@@ -476,11 +476,14 @@ pub struct Art {
     pub hero: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo: Option<String>,
+    /// Pictures of it in use (screenshots), best first, for the info window's slideshow.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub screenshots: Vec<String>,
 }
 
 impl Art {
     fn urls(&self) -> impl Iterator<Item = &String> {
-        [&self.icon, &self.cover, &self.hero, &self.logo].into_iter().flatten()
+        [&self.icon, &self.cover, &self.hero, &self.logo].into_iter().flatten().chain(&self.screenshots)
     }
 }
 

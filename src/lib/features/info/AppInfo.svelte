@@ -12,7 +12,7 @@
   import { downloadable, nav } from "$lib/state/catalog.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import InfoPane from "./InfoPane.svelte";
-  import { bannerUrls } from "$lib/state/coverUrls.svelte";
+  import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
 
   let {
     item,
@@ -43,6 +43,8 @@
   let scan = $state<Scan | null>(null);
   let sha = $state<string | null>(null);
   let favourite = $state(false);
+  /** Pictures from its project's README, asked for when it opens. */
+  let readmeShots = $state<string[]>([]);
   let confirmAnyway = $state(false);
   let busy = $state<string | null>(null);
   let error = $state("");
@@ -66,6 +68,7 @@
     refresh();
     if (item.support && (!item.support.configure || !item.support.saves || item.support.launch !== "direct")) api.appSupport(item.id).then((s) => (checkedSupport = s)).catch(() => {});
     api.resolveDownload(item.id).then((d) => ((scan = d.scan), (sha = d.sha256))).catch(() => {});
+    api.appPictures(item.id).then((p) => (readmeShots = p)).catch(() => {});
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
     return openPanel({
       first: ["[data-primary]", ".info-pane .body button"],
@@ -157,13 +160,24 @@
     const own = (u: string | null | undefined) => (u && /^https:\/\//.test(u) ? [u] : []);
     return [...own(item.pictures?.hero), ...own(item.banner), ...(g ? bannerUrls(g.platform, g.title) : []), ...own(item.pictures?.cover), ...own(g?.cover)];
   });
+  /** The slideshow: its sources' screenshots, its README's, then for a port its banner and its game's in-game picture and title screen. */
+  const pictures = $derived.by(() => {
+    const own = (u: string | null | undefined) => (u && /^https:\/\//.test(u) ? [[u]] : []);
+    const g = port ? item.games[0] : undefined;
+    return [
+      ...(item.pictures?.screenshots ?? []).flatMap(own),
+      ...readmeShots.flatMap(own),
+      ...own(port ? item.pictures?.hero : null),
+      ...(g ? [snapUrls(g.platform, g.title), bannerUrls(g.platform, g.title)] : []),
+    ];
+  });
   /** A port whose game the player doesn't have: it installs, but can't play anything yet. */
   const noGame = $derived(port && !mine.length);
   const installTitle = $derived(withGame && !withGame.downloaded ? `Get ${withGame.name} and ${item.name}` : `Install ${item.name}`);
 </script>
 
 <!-- The same window as a game's info (InfoPane), filled with what a port or emulator has. -->
-<InfoPane title={item.name} backLabel="Back" {onClose} {rail} layer={rail ? 10 : 30} id={item.id} {wallpapers}>
+<InfoPane title={item.name} backLabel="Back" {onClose} {rail} layer={rail ? 10 : 30} id={item.id} {wallpapers} {pictures}>
   {#snippet actions()}
     <button class="star" class:on={favourite} aria-label="Favourite" aria-pressed={favourite} title="Favourite: always ranked first for you" onclick={toggleFavourite}>{favourite ? "★" : "☆"}</button>
     {#if progress !== undefined}

@@ -26,6 +26,7 @@ mod recomp;
 mod platforms;
 mod published;
 mod port_art;
+mod readme_pictures;
 mod platform;
 mod report;
 mod romm;
@@ -241,6 +242,7 @@ pub fn run() {
             library::clear_artwork_cache,
             library::game_details,
             library::cached_game_details,
+            library::game_picture,
             library::window_mode,
             system_insets::system_insets,
             library::set_window_mode,
@@ -293,6 +295,7 @@ pub fn run() {
             launcher::set_game_choice,
             launcher::game_setups,
             port_art::port_art,
+            readme_pictures::app_pictures,
             launcher::running_game,
             launcher::open_bios_folder,
             launcher::open_game_folder,

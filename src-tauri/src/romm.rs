@@ -440,6 +440,10 @@ pub struct Details {
     /// ISO 8601 time of the newest save on RomM.
     pub latest_save: Option<String>,
     pub latest_save_name: Option<String>,
+    /// Pictures of the game being played, best first: https addresses, or paths on the RomM
+    /// server (fetched through `game_picture`, since they need the sign-in).
+    #[serde(default)]
+    pub screenshots: Vec<String>,
 }
 
 async fn json(auth: &RommAuth, path: &str) -> Option<serde_json::Value> {
@@ -476,6 +480,7 @@ pub async fn details(auth: &RommAuth, rom_id: i64) -> Result<Details, String> {
             .map(|t| if t > 100_000_000_000 { t / 1000 } else { t })
             .map(|secs| 1970 + (secs as f64 / 31_556_952.0) as i32);
     }
+    d.screenshots = screenshots(&rom);
     d.last_played = rom
         .pointer("/rom_user/last_played")
         .and_then(|v| v.as_str())
@@ -498,6 +503,54 @@ pub async fn details(auth: &RommAuth, rom_id: i64) -> Result<Details, String> {
         }
     }
     Ok(d)
+}
+
+/// The most pictures a game's slideshow shows.
+pub const MAX_SCREENSHOTS: usize = 10;
+
+/// A game's screenshots from its RomM entry: the ones RomM keeps itself (`merged_screenshots`,
+/// from every metadata provider), else the metadata provider's own addresses.
+fn screenshots(rom: &serde_json::Value) -> Vec<String> {
+    let list = |key: &str, ok: fn(&str) -> bool| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for s in rom.get(key).and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str()) {
+            if ok(s) && !out.iter().any(|x| x == s) {
+                out.push(s.to_string());
+            }
+        }
+        out.truncate(MAX_SCREENSHOTS);
+        out
+    };
+    let kept = list("merged_screenshots", |s| s.starts_with('/') && !s.starts_with("//"));
+    if !kept.is_empty() {
+        return kept;
+    }
+    list("url_screenshots", |s| s.starts_with("https://"))
+}
+
+/// A picture on the RomM server as a `data:` address, so the app can show it whatever the
+/// server's address (plain http on a home network included). Only images, and not huge ones.
+pub async fn picture_data_url(auth: &RommAuth, path: &str) -> Result<String, String> {
+    use base64::Engine;
+    const MAX: usize = 8 * 1024 * 1024;
+    let r = get_bounded(auth, path).await?;
+    let mime = r
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.split(';').next().unwrap_or("").trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    if !mime.starts_with("image/") || mime.contains("svg") {
+        return Err(format!("RomM sent no picture for {path}"));
+    }
+    if r.content_length().is_some_and(|n| n as usize > MAX) {
+        return Err(format!("The picture at {path} is too big"));
+    }
+    let bytes = r.bytes().await.map_err(|e| short_error(&e))?;
+    if bytes.len() > MAX {
+        return Err(format!("The picture at {path} is too big"));
+    }
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
 }
 
 // ---------- Saves ----------
@@ -638,6 +691,18 @@ mod tests {
         assert_eq!(parse_time("2026-12-03T22:37:02+02:00"), Some(1_796_330_222));
         assert_eq!(parse_time("2024-02-29 12:00:00"), Some(1_709_208_000));
         assert_eq!(parse_time("not a time"), None);
+    }
+
+    #[test]
+    fn screenshots_prefer_the_servers_own_copies() {
+        let rom = serde_json::json!({
+            "merged_screenshots": ["/assets/romm/resources/roms/1/2/screenshots/0.jpg", "//evil.host/x.jpg", "/assets/romm/resources/roms/1/2/screenshots/0.jpg"],
+            "url_screenshots": ["https://images.igdb.com/a.jpg"],
+        });
+        assert_eq!(screenshots(&rom), vec!["/assets/romm/resources/roms/1/2/screenshots/0.jpg"]);
+        let rom = serde_json::json!({ "url_screenshots": ["http://x/a.jpg", "https://images.igdb.com/a.jpg"] });
+        assert_eq!(screenshots(&rom), vec!["https://images.igdb.com/a.jpg"]);
+        assert!(screenshots(&serde_json::json!({})).is_empty());
     }
 
     #[test]

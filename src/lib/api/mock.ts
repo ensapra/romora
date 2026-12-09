@@ -161,8 +161,8 @@ function previewCovers(q: CoverQuery): string[] {
   if (!addons.some((a) => a.enabled && a.capabilities.includes("covers"))) return [];
   const system = PREVIEW_SYSTEMS[q.console];
   if (!system) return [];
-  const folder = q.kind === "title" ? "Named_Titles" : "Named_Boxarts";
-  const regions = ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan, USA)", "(Japan)"].slice(0, q.kind === "title" ? 6 : 3);
+  const folder = q.kind === "title" ? "Named_Titles" : q.kind === "snap" ? "Named_Snaps" : "Named_Boxarts";
+  const regions = ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan, USA)", "(Japan)"].slice(0, q.kind === "boxart" || !q.kind ? 3 : 6);
   const noIntro = (t: string) => {
     const [main, ...rest] = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().split(/:\s+/);
     const moved = /^The\s/i.test(main) ? `${main.slice(4)}, The` : main;
@@ -672,10 +672,14 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "cached_game_details":
       return null as T;
+    case "game_picture":
+    case "app_pictures":
+      // The preview's pictures come from the covers Addons (in-game shots, title screens).
+      return (args.path ? null : []) as T;
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
       if (games[i]?.save_only)
-        return { summary: "The third generation remake of the first Pokémon games, for the Game Boy Advance.", rating: 8.8, genres: ["RPG"], release_year: 2004, last_played: null, minutes_played: 1980, latest_save: new Date(Date.now() - 60 * 86_400_000).toISOString(), latest_save_name: "Pokemon FireRed.sav" } as T;
+        return { summary: "The third generation remake of the first Pokémon games, for the Game Boy Advance.", rating: 8.8, genres: ["RPG"], release_year: 2004, last_played: null, minutes_played: 1980, latest_save: new Date(Date.now() - 60 * 86_400_000).toISOString(), latest_save_name: "Pokemon FireRed.sav", screenshots: [] } as T;
       const played = [520, 754, 95, 0, 1312, 48, 610, 2210, 12, 35, 380, 64][i];
       const day = 86_400_000;
       return {
@@ -687,6 +691,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         minutes_played: played,
         latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,
         latest_save_name: played ? `${games[i].name}.${games[i].platform === "gba" ? "sav" : "srm"}` : null,
+        screenshots: [],
       } as T;
     }
     case "list_saves": {

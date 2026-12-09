@@ -42,6 +42,9 @@ export function coversChanged() {
 /** Title-screen pictures to try for a game known only by its title, best guess first. */
 export const bannerUrls = (platform: string, title: string) => coverUrls({ console: platform, title, kind: "title" });
 
+/** In-game pictures to try for a game known only by its title. */
+export const snapUrls = (platform: string, title: string) => coverUrls({ console: platform, title, kind: "snap" });
+
 /** Box art to try for a game known only by its title. */
 export const boxartUrls = (platform: string, title: string) => coverUrls({ console: platform, title, kind: "boxart" });
 

@@ -25,6 +25,21 @@ fn start_for(boot, os) {
     }
 }
 
+// The pictures in an app's `media` list (its screenshots): plain addresses, or items with a
+// `url` (or `src`), leaving out videos.
+fn media_pictures(media) {
+    let out = [];
+    if type_of(media) != "array" { return out; }
+    for m in media {
+        let url = if type_of(m) == "string" { m } else if type_of(m) == "map" { if type_of(m.url) == "string" { m.url } else if type_of(m.src) == "string" { m.src } else { "" } } else { "" };
+        let kind = if type_of(m) == "map" && type_of(m["type"]) == "string" { m["type"].to_lower() } else { "" };
+        let lower = url.to_lower();
+        if !url.starts_with("https://") || kind == "video" || lower.contains("youtube.") || lower.contains("youtu.be") || lower.ends_with(".mp4") || lower.ends_with(".webm") { continue; }
+        if !out.contains(url) { out.push(url); }
+    }
+    out
+}
+
 // Every app the list has. Besides `apps`, the list keeps apps that only newer RecompLauncher
 // versions show in `apps_min` groups (e.g. Forgejo-hosted projects, Android apps), which
 // Romora reads just the same. An id is taken once.
@@ -85,6 +100,8 @@ fn catalog(r, ctx) {
             let v = a[k];
             if type_of(v) == "string" && v.starts_with("https://") { e.art[k] = v; }
         }
+        let shots = media_pictures(a.media);
+        if shots.len() > 0 { e.art.screenshots = shots; }
         let origin = if a.origin == () { "" } else { a.origin };
         let profile_games = if type_of(a.launcher) == "map" && type_of(a.launcher.games) == "array" { a.launcher.games } else { [] };
         if profile_games.len() > 0 {
