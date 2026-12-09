@@ -99,6 +99,80 @@ pub fn slug_for_folder(name: &str) -> String {
     canonical(name).map(str::to_string).unwrap_or_else(|| name.trim().to_lowercase())
 }
 
+/// Words that are console names but far more often part of a folder's ordinary name, so
+/// they only count when they are the whole folder name.
+const COMMON_WORDS: &[&str] = &[
+    "doom", "bubble", "luna", "zodiac", "hugo", "triton", "kindle", "flash", "palm", "tutor", "atom", "apple",
+    "brew", "plato", "dice", "pebble", "jolt", "newton", "nimrod", "tim", "zinc", "pico", "atmos", "pippin",
+    "coco", "adam", "mobile", "type", "vis", "beena", "mugen", "steam", "windows", "win", "mac", "linux", "dos",
+    "pc", "zod", "exen", "glulx", "doja", "tads", "gloud", "roku", "stadia", "thomson", "orao",
+];
+
+/// The console a folder name stands for, and whether the whole name is that console.
+/// Besides exact names it finds a console inside a longer name: `romm_gba`, `GBA ROMs`,
+/// `Game Boy Advance (USA)`, trying the longest run of words first.
+pub fn console_in_name(name: &str) -> Option<(&'static str, bool)> {
+    if let Some(slug) = canonical(name) {
+        return Some((slug, true));
+    }
+    let words: Vec<String> = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    for len in (1..words.len()).rev() {
+        for window in words.windows(len) {
+            if len == 1 && (COMMON_WORDS.contains(&window[0].as_str()) || window[0].chars().all(|c| c.is_ascii_digit())) {
+                continue;
+            }
+            if let Some(slug) = canonical(&window.join(" ")) {
+                return Some((slug, false));
+            }
+        }
+    }
+    None
+}
+
+/// The console a ROM's file type belongs to, when only one console uses it. Disc images
+/// (`iso`, `chd`, `cue`...) and archives are shared by many consoles, so they give none.
+pub fn for_extension(ext: &str) -> Option<&'static str> {
+    Some(match ext.to_ascii_lowercase().as_str() {
+        "nes" | "unf" | "unif" => "nes",
+        "fds" => "fds",
+        "sfc" | "smc" => "snes",
+        "gb" => "gb",
+        "gbc" => "gbc",
+        "gba" => "gba",
+        "nds" => "nds",
+        "3ds" | "cia" => "3ds",
+        "n64" | "z64" | "v64" => "n64",
+        "nsp" | "xci" => "switch",
+        "wbfs" => "wii",
+        "vpk" => "psvita",
+        "gdi" => "dc",
+        "md" | "gen" | "smd" => "genesis",
+        "32x" => "sega32",
+        "sms" => "sms",
+        "gg" => "gamegear",
+        "pce" => "tg16",
+        "ngp" => "neo-geo-pocket",
+        "ngc" => "neo-geo-pocket-color",
+        "ws" => "wonderswan",
+        "wsc" => "wonderswan-color",
+        "lnx" => "lynx",
+        "vb" => "virtualboy",
+        "a26" => "atari2600",
+        "a52" => "atari5200",
+        "a78" => "atari7800",
+        "col" => "colecovision",
+        "vec" => "vectrex",
+        "min" => "pokemon-mini",
+        "d64" => "c64",
+        "adf" => "amiga",
+        _ => return None,
+    })
+}
+
 /// Whether two names mean the same console.
 pub fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b) || matches!((canonical(a), canonical(b)), (Some(x), Some(y)) if x == y)
@@ -120,6 +194,30 @@ pub fn all_names() -> &'static [(&'static str, &'static str)] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_consoles_inside_longer_folder_names() {
+        assert_eq!(console_in_name("gba"), Some(("gba", true)));
+        assert_eq!(console_in_name("romm_gba"), Some(("gba", false)));
+        assert_eq!(console_in_name("GBA ROMs"), Some(("gba", false)));
+        assert_eq!(console_in_name("Game Boy Advance (USA)"), Some(("gba", false)));
+        assert_eq!(console_in_name("Nintendo 64 games"), Some(("n64", false)));
+        assert_eq!(console_in_name("ps2-collection"), Some(("ps2", false)));
+        for plain in ["Zelda games", "Hacks", "RPGs", "Doom mods", "Final Fantasy VII", "Disc 1", "Japan", "Favourites", "roms_extra", "Pokemon", "Mario", "Sonic", "Translations", "Homebrew", "New folder", "Zelda II", "Mother 3"] {
+            assert_eq!(console_in_name(plain), None, "{plain}");
+        }
+    }
+
+    #[test]
+    fn rom_file_types_name_real_consoles() {
+        for ext in ["nes", "fds", "sfc", "gb", "gbc", "gba", "nds", "3ds", "n64", "nsp", "wbfs", "vpk", "gdi", "md", "32x", "sms", "gg", "pce", "ngp", "ngc", "ws", "wsc", "lnx", "vb", "a26", "a52", "a78", "col", "vec", "min", "d64", "adf"] {
+            let slug = for_extension(ext).unwrap();
+            assert_eq!(canonical(slug), Some(slug), "{ext}");
+        }
+        assert_eq!(for_extension("GBA"), Some("gba"));
+        assert_eq!(for_extension("iso"), None);
+        assert_eq!(for_extension("zip"), None);
+    }
 
     #[test]
     fn folder_names_become_romm_slugs() {

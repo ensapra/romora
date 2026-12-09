@@ -4,6 +4,7 @@
 
 pub mod artwork;
 pub mod folder;
+pub mod layout;
 pub mod romm;
 pub mod registry;
 pub mod saf;

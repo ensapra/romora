@@ -5,64 +5,18 @@
 //! and playlists.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
 };
 
 use tauri::{AppHandle, Wry};
 
+use super::layout::{self, title_from_file as title, Tree};
 use super::{Game, GameFile, RomSource, save_folder_name};
 use crate::platforms;
 use crate::platform::storage::{self, SafEntry, SafUri};
 use crate::{library::Library, romm::Details, storage::Place};
 use crate::settings::ArtworkSource;
-
-const ROMS_FOLDER: &str = "roms";
-const NOT_CONSOLES: &[&str] = &[
-    "bios",
-    "firmware",
-    "saves",
-    "states",
-    "screenshots",
-    "config",
-    "assets",
-    "resources",
-];
-const NOT_ROMS: &[&str] = &[
-    "txt",
-    "nfo",
-    "pdf",
-    "jpg",
-    "jpeg",
-    "png",
-    "webp",
-    "gif",
-    "bmp",
-    "xml",
-    "json",
-    "dat",
-    "db",
-    "ini",
-    "cfg",
-    "srm",
-    "sav",
-    "state",
-    "eep",
-    "fla",
-    "sra",
-    "mpk",
-    "dsv",
-    "mcd",
-    "mcr",
-    "rtc",
-    "nv",
-    "bak",
-    "tmp",
-    "romora-tmp",
-];
-const MAIN_FILES: &[&str] = &[
-    "m3u", "cue", "gdi", "ccd", "mds", "chd", "iso", "cso", "pbp",
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SafGame {
@@ -258,7 +212,7 @@ fn has_local_cover(entries: &[SafEntry], game: &SafGame) -> bool {
         vec![Path::new(&game.file_name).file_stem().unwrap_or_default().to_string_lossy().to_lowercase()]
     };
     entries.iter().any(|entry| !entry.is_dir && parent_path(&entry.relative_path) == parent
-        && IMAGE_EXTS.contains(&extension(&entry.name).as_str())
+        && IMAGE_EXTS.contains(&layout::ext_of(&entry.name).as_str())
         && stems.iter().any(|stem| Path::new(&entry.name).file_stem().unwrap_or_default().to_string_lossy().eq_ignore_ascii_case(stem)))
 }
 
@@ -287,7 +241,7 @@ async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) ->
     wanted.sort();
     let candidate = entries.iter().find(|entry| {
         !entry.is_dir && parent_path(&entry.relative_path) == folder
-            && IMAGE_EXTS.contains(&extension(&entry.name).as_str())
+            && IMAGE_EXTS.contains(&layout::ext_of(&entry.name).as_str())
             && wanted.iter().any(|stem| Path::new(&entry.name).file_stem().unwrap_or_default().to_string_lossy().eq_ignore_ascii_case(stem))
     });
     let Some(candidate) = candidate else { return Ok(None); };
@@ -339,53 +293,8 @@ fn normalized(value: &str) -> String {
     value.trim_matches('/').replace('\\', "/")
 }
 
-fn extension(name: &str) -> String {
-    name.rsplit_once('.')
-        .map(|(_, ext)| ext.to_ascii_lowercase())
-        .unwrap_or_default()
-}
-
 fn is_rom_file(entry: &SafEntry) -> bool {
-    !entry.name.starts_with('.') && !NOT_ROMS.contains(&extension(&entry.name).as_str())
-}
-
-fn main_file<'a>(files: &[&'a SafEntry]) -> Option<&'a SafEntry> {
-    MAIN_FILES
-        .iter()
-        .find_map(|want| {
-            files
-                .iter()
-                .copied()
-                .find(|entry| extension(&entry.name) == *want)
-        })
-        .or_else(|| files.first().copied())
-}
-
-fn title(file_name: &str, is_folder: bool) -> String {
-    let stem = if is_folder {
-        file_name
-    } else {
-        file_name
-            .rsplit_once('.')
-            .map(|(stem, _)| stem)
-            .unwrap_or(file_name)
-    };
-    let mut out = String::new();
-    let mut depth = 0_i32;
-    for ch in stem.chars() {
-        match ch {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = (depth - 1).max(0),
-            _ if depth == 0 => out.push(ch),
-            _ => {}
-        }
-    }
-    let clean = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    if clean.is_empty() {
-        stem.to_string()
-    } else {
-        clean
-    }
+    layout::is_rom_name(&entry.name)
 }
 
 fn parent_path(path: &str) -> &str {
@@ -411,11 +320,13 @@ fn safe_relative_path(path: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
-fn children<'a>(entries: &'a [SafEntry], parent: &str) -> Vec<&'a SafEntry> {
-    entries
-        .iter()
-        .filter(|entry| parent_path(&entry.relative_path) == parent)
-        .collect()
+/// A document tree's entries by folder, for [`layout::find_games`].
+struct Listing(HashMap<String, Vec<(String, bool)>>);
+
+impl Tree for Listing {
+    fn list(&self, dir: &str) -> Vec<(String, bool)> {
+        self.0.get(dir).cloned().unwrap_or_default()
+    }
 }
 
 /// Apply the same console folder layouts and file filtering as the desktop folder scanner.
@@ -428,122 +339,46 @@ pub fn scan_entries(source_id: &str, input: &[SafEntry]) -> Vec<SafGame> {
             safe_relative_path(&entry.relative_path).then_some(entry)
         })
         .collect();
-    let directories: HashSet<&str> = entries
-        .iter()
-        .filter(|e| e.is_dir)
-        .map(|e| e.relative_path.as_str())
-        .collect();
-    let root_console_dirs: Vec<&SafEntry> = entries
-        .iter()
-        .filter(|e| {
-            e.is_dir && parent_path(&e.relative_path).is_empty() && !e.name.starts_with('.')
-        })
-        .collect();
-
-    let roms_root = root_console_dirs
-        .iter()
-        .find(|e| e.name.eq_ignore_ascii_case(ROMS_FOLDER));
-    let consoles: Vec<(String, String)> = if let Some(roms) = roms_root {
-        entries
-            .iter()
-            .filter(|e| {
-                e.is_dir
-                    && parent_path(&e.relative_path) == roms.relative_path
-                    && !e.name.starts_with('.')
-            })
-            .map(|e| (e.relative_path.clone(), e.name.clone()))
-            .collect()
-    } else {
-        root_console_dirs
-            .iter()
-            .filter(|e| {
-                let lower = e.name.to_lowercase();
-                lower != ROMS_FOLDER && !NOT_CONSOLES.contains(&lower.as_str())
-            })
-            .map(|console| {
-                let nested = format!("{}/{}", console.relative_path, ROMS_FOLDER);
-                if directories.contains(nested.as_str()) {
-                    (nested, console.name.clone())
-                } else {
-                    (console.relative_path.clone(), console.name.clone())
-                }
-            })
-            .collect()
-    };
+    let mut listing: HashMap<String, Vec<(String, bool)>> = HashMap::new();
+    let mut by_path: HashMap<&str, &SafEntry> = HashMap::new();
+    for entry in &entries {
+        listing
+            .entry(parent_path(&entry.relative_path).to_string())
+            .or_default()
+            .push((base(&entry.relative_path).to_string(), entry.is_dir));
+        by_path.insert(entry.relative_path.as_str(), entry);
+    }
 
     let mut out = Vec::new();
-    for (games_dir, console_name) in consoles {
-        let platform = platforms::slug_for_folder(&console_name);
-        for entry in children(&entries, &games_dir) {
-            if entry.name.starts_with('.') {
-                continue;
-            }
-            let is_folder = entry.is_dir;
-            let mut files: Vec<&SafEntry> = if is_folder {
-                entries
-                    .iter()
-                    .filter(|f| {
-                        !f.is_dir
-                            && parent_path(&f.relative_path) == entry.relative_path
-                            && is_rom_file(f)
-                    })
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            files.sort_by_key(|file| file.relative_path.to_lowercase());
-            let launch_file = if is_folder { main_file(&files) } else { None };
-            if is_folder && launch_file.is_none() {
-                continue;
-            }
-            if !is_folder && !is_rom_file(entry) {
-                continue;
-            }
-
-            let size = if is_folder {
-                entries
-                    .iter()
-                    .filter(|candidate| {
-                        !candidate.is_dir
-                            && is_rom_file(candidate)
-                            && (candidate.relative_path == entry.relative_path
-                                || is_parent_path(&entry.relative_path, &candidate.relative_path))
-                    })
-                    .fold(0_u64, |sum, candidate| {
-                        sum.saturating_add(candidate.size.unwrap_or(0))
-                    })
-            } else {
-                entry.size.unwrap_or(0)
-            };
-            let mut fingerprint_entries: Vec<String> = entries.iter().filter(|candidate| {
-                candidate.relative_path == entry.relative_path
-                    || (is_folder && !candidate.is_dir && is_parent_path(&entry.relative_path, &candidate.relative_path))
-            }).map(|candidate| format!("{}\0{}\0{}\0{}", candidate.relative_path, candidate.uri,
-                candidate.size.unwrap_or(0), candidate.modified_ms.unwrap_or(0))).collect();
-            fingerprint_entries.sort();
-            let fingerprint = sha1_smol::Sha1::from(fingerprint_entries.join("\n").as_str()).digest().to_string();
-            let relative = entry.relative_path.clone();
-            let launch_relative = launch_file.map(|file| {
-                file.relative_path
-                    .strip_prefix(&format!("{relative}/"))
-                    .unwrap_or(&file.name)
-                    .to_string()
-            });
-            out.push(SafGame {
-                id: format!(
-                    "source:{source_id}:saf:{}",
-                    sha1_smol::Sha1::from(relative.as_str()).digest()
-                ),
-                relative_path: relative,
-                uri: entry.uri.clone(),
-                file_name: entry.name.clone(),
-                platform: platform.clone(),
-                size,
-                is_folder,
-                launch_relative,
-                fingerprint,
-            });
-        }
+    for found in layout::find_games(&Listing(listing)) {
+        let Some(entry) = by_path.get(found.path.as_str()) else { continue };
+        let is_folder = found.is_folder;
+        let inside = |candidate: &SafEntry| {
+            candidate.relative_path == entry.relative_path
+                || (is_folder && !candidate.is_dir && is_parent_path(&entry.relative_path, &candidate.relative_path))
+        };
+        let size = entries
+            .iter()
+            .filter(|c| inside(c) && !c.is_dir && is_rom_file(c))
+            .fold(0_u64, |sum, c| sum.saturating_add(c.size.unwrap_or(0)));
+        let mut fingerprint_entries: Vec<String> = entries
+            .iter()
+            .filter(|c| inside(c))
+            .map(|c| format!("{}\0{}\0{}\0{}", c.relative_path, c.uri, c.size.unwrap_or(0), c.modified_ms.unwrap_or(0)))
+            .collect();
+        fingerprint_entries.sort();
+        let fingerprint = sha1_smol::Sha1::from(fingerprint_entries.join("\n").as_str()).digest().to_string();
+        out.push(SafGame {
+            id: format!("source:{source_id}:saf:{}", sha1_smol::Sha1::from(found.path.as_str()).digest()),
+            relative_path: found.path,
+            uri: entry.uri.clone(),
+            file_name: entry.name.clone(),
+            platform: found.platform,
+            size,
+            is_folder,
+            launch_relative: found.launch,
+            fingerprint,
+        });
     }
     out.sort_by_key(|game| title(&game.file_name, game.is_folder).to_lowercase());
     out
@@ -667,7 +502,8 @@ mod tests {
         ];
         let games = scan_entries("sd", &entries);
         assert_eq!(games.len(), 1);
-        assert_eq!(games[0].platform, "nintendo");
+        // The folder names no console, so the file type does.
+        assert_eq!(games[0].platform, "snes");
         assert_eq!(games[0].relative_path, "Nintendo/roms/Mario.sfc");
         assert_eq!(games[0].launch_relative, None);
     }

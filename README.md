@@ -124,7 +124,9 @@ Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md)
 | iOS | Not yet | |
 
 - **Games:** a [RomM](https://github.com/rommapp/romm) server (tested against RomM 5.4) or a
-  local folder in RomM's layout. Batocera, RetroBat and ES-DE console folder names work too.
+  local folder in RomM's layout or any other: games are found in sub-folders at any depth, console
+  folders can be named loosely (`gba`, `romm_gba`, `Game Boy Advance ROMs`), and loose ROMs are
+  placed by file type.
 - **Emulators:** whatever your Addons list, from the Atari 2600 to the PS3 and Xbox 360. On
   Android, Romora installs and starts the Android builds of emulators (such as RetroArch,
   Azahar, melonDS and Vita3K).
