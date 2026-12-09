@@ -123,7 +123,14 @@ either, its saves stay where Romora never looks and are never synced.
 | --- | --- | --- |
 | `platform` | yes | Same values as in `[[builds]]`, or `*` for all |
 | `path` | yes | Folder holding the saves. May use `{install}` (install folder), `{program_dir}` (the program's folder, also its working folder), `{rom_dir}` (the ROM's folder) and, on Android, `{shared}` (Romora's shared folder) or `{storage}` (the root of shared storage, read with "All files access"). `{data}` is not supported yet. An Android app's saves sync only with an `android` entry under `{shared}` or `{storage}` |
-| `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back. `tree`: the folder, sub-folders included, is this game's alone (a port's own save folder); it syncs as one archive in the game's save folder |
+| `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back. `tree`: the folder, sub-folders included, is this game's alone (a port's own save folder); it syncs as one archive in the game's save folder. `game_folders`: each sub-folder is one game's saves (PSP `SAVEDATA`, 3DS and Wii title folders); the game's are the ones it wrote while it ran plus the ones it already had, synced as one archive per game |
+| `systems` | no | Only for these consoles (a multi-console emulator whose PSP core saves elsewhere). A location for the game's console wins over the general one |
+| `layout` | no | A name for the save folder's layout, e.g. `psp-savedata`. Entries with the same layout (an emulator and its libretro core, or one emulator on two systems) share the game's archive, so a save made in one is there in the other. Lowercase letters, digits and `-` |
+| `find` | no | The folder is one the player picks in the program itself (PPSSPP's memory stick, Azahar's user folder). `marker`: a file or folder inside it that proves it is the one (`SYSTEM/ppsspp.ini`); `pick`: the folder Romora suggests and creates (`{storage}/PSP`); `search`: where else to look, two folders deep (the suggested folder's parent when left out). Use `{found}` in `path` for the folder found. Until it is found, Play tells the player which folder to pick |
+
+`path` may also hold `*` segments for folders whose names differ per device (3DS
+`Nintendo 3DS/*/*/title/00040000`): the folder there is used, the most recently changed one
+when there are several.
 
 ### Saves must be declared
 

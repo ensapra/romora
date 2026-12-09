@@ -2,10 +2,10 @@
 // ports and other native ports. The player never sees which: they are all just ports.
 import type { GameRef, Support } from "$lib/api/api";
 
-/** How much Romora does with an entry here, higher first: installs, Play starts the game, sets
- * it up, syncs its saves (the same weights as the core's `Support::score`). */
+/** How much Romora does with an entry here, higher first: installs, syncs its saves, Play starts
+ * the game, sets it up (the same weights as the core's `Support::score`). */
 export const supportScore = (s?: Support | null) =>
-  s ? (s.install ? 8 : 0) + (s.launch === "direct" ? 4 : 0) + (s.configure ? 2 : 0) + (s.saves ? 1 : 0) : 0;
+  s ? (s.install ? 8 : 0) + (s.saves ? 4 : 0) + (s.launch === "direct" ? 2 : 0) + (s.configure ? 1 : 0) : 0;
 
 /** Whether an entry can be had on this device: it's installed, or it has a build here Romora
  * can install. The Store, the Library's "more in the Store" counts and ways to play all use it. */

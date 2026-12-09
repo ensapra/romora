@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::catalog::{SaveLocation, SaveMatching};
+use crate::catalog::{SaveFind, SaveLocation, SaveMatching};
 
 /// Extensions of in-game save files (battery saves, memory cards). Save states are left
 /// out on purpose: they belong to one emulator version.
@@ -17,6 +17,8 @@ pub struct Where<'a> {
     /// The folder of the program Romora starts (its working folder).
     pub program_dir: &'a Path,
     pub rom: &'a Path,
+    /// The game's console (RomM slug), for locations that only cover some consoles.
+    pub system: &'a str,
     /// Android: Romora's shared folder, for `{shared}`.
     pub shared: Option<&'a Path>,
 }
@@ -26,18 +28,26 @@ pub struct Where<'a> {
 pub struct Bridge {
     pub dir: PathBuf,
     pub matching: SaveMatching,
-    /// `Tree`: the archive's file name in the game's save folder, the same on every device.
+    /// `Tree` and `GameFolders`: the archive's file name in the game's save folder, the same
+    /// on every device.
     pub archive: Option<String>,
 }
 
-/// The emulator's save folder for this platform, or None when the entry has no usable one.
-pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<Bridge> {
-    let loc = crate::catalog::platform_ids(platform)
+/// How deep `find` looks under its search folder.
+const FIND_DEPTH: usize = 2;
+
+/// The entry's save location for this platform and console.
+fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str) -> Option<&'l SaveLocation> {
+    crate::catalog::platform_ids(platform)
         .chain(["*"])
-        .find_map(|p| locations.iter().find(|l| l.platform == p))?;
+        // One made for this console wins over the general one.
+        .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(system)).min_by_key(|l| l.systems.is_empty()))
+}
+
+/// `path` with the folder placeholders filled in, or None when one is unknown here.
+fn fill(path: &str, at: &Where) -> Option<String> {
     let rom_dir = at.rom.parent()?;
-    let path = loc
-        .path
+    let path = path
         .replace("{install}", &at.install.to_string_lossy())
         .replace("{program_dir}", &at.program_dir.to_string_lossy())
         .replace("{rom_dir}", &rom_dir.to_string_lossy());
@@ -52,13 +62,140 @@ pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<
         }
         None => path,
     };
-    // Named after the location as the entry gives it, so every device finds the same archive.
-    let archive = (loc.matching == SaveMatching::Tree).then(|| {
-        let hash = loc.path.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
-        format!("port-{hash:016x}.romora-saves.zip")
-    });
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.
-    (!path.contains('{') && !path.contains("..")).then(|| Bridge { dir: PathBuf::from(path), matching: loc.matching, archive })
+    (!path.contains('{') && !path.contains("..")).then_some(path)
+}
+
+/// Whether `name` matches a pattern where `*` stands for any run of characters.
+fn wildcard(pattern: &str, name: &str) -> bool {
+    let parts: Vec<&str> = pattern.split('*').collect();
+    if parts.len() == 1 {
+        return pattern.eq_ignore_ascii_case(name);
+    }
+    let name = name.to_lowercase();
+    let mut rest = name.as_str();
+    for (i, part) in parts.iter().map(|p| p.to_lowercase()).enumerate() {
+        if i == 0 {
+            let Some(r) = rest.strip_prefix(part.as_str()) else { return false };
+            rest = r;
+        } else if i == parts.len() - 1 {
+            return rest.ends_with(part.as_str());
+        } else {
+            let Some(at) = rest.find(part.as_str()) else { return false };
+            rest = &rest[at + part.len()..];
+        }
+    }
+    true
+}
+
+/// `path` with each `*` segment replaced by the folder there that matches (the most recently
+/// changed one when several do). None when a segment matches nothing yet.
+fn expand(path: &str) -> Option<PathBuf> {
+    if !path.contains('*') {
+        return Some(PathBuf::from(path));
+    }
+    let mut out = PathBuf::new();
+    for part in Path::new(path).components() {
+        let text = part.as_os_str().to_string_lossy();
+        if !text.contains('*') {
+            out.push(part);
+            continue;
+        }
+        let best = std::fs::read_dir(&out)
+            .ok()?
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && wildcard(&text, &e.file_name().to_string_lossy()))
+            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?;
+        out.push(best.file_name());
+    }
+    Some(out)
+}
+
+/// The folder the player picked in the program: the suggested one when it has the marker,
+/// else the first folder under the search folder (two deep) that does.
+fn find_picked(find: &SaveFind, at: &Where) -> Option<PathBuf> {
+    let pick = PathBuf::from(fill(&find.pick, at)?);
+    let has = |dir: &Path| dir.join(&find.marker).exists();
+    if has(&pick) {
+        return Some(pick);
+    }
+    let search = match &find.search {
+        Some(s) => PathBuf::from(fill(s, at)?),
+        None => pick.parent()?.to_path_buf(),
+    };
+    fn walk(dir: &Path, depth: usize, has: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                // Hidden folders and apps' own storage (unreadable on Android 11+) are skipped.
+                !name.starts_with('.') && name != "Android"
+            })
+            .map(|e| e.path())
+            .collect();
+        dirs.sort();
+        if let Some(found) = dirs.iter().find(|d| has(d)) {
+            return Some(found.clone());
+        }
+        if depth > 1 {
+            return dirs.iter().find_map(|d| walk(d, depth - 1, has));
+        }
+        None
+    }
+    if has(&search) {
+        return Some(search);
+    }
+    walk(&search, FIND_DEPTH, &has)
+}
+
+/// The emulator's save folder for this platform, or None when the entry has no usable one
+/// (or the player hasn't picked the folder in the program yet: see `unpicked`).
+pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<Bridge> {
+    let loc = location(locations, platform, at.system)?;
+    let path = match loc.path.contains("{found}") {
+        true => loc.path.replace("{found}", &find_picked(loc.find.as_ref()?, at)?.to_string_lossy()),
+        false => loc.path.clone(),
+    };
+    let path = fill(&path, at)?;
+    let dir = expand(&path)?;
+    // Named after the layout, or the location as the entry gives it, so every device (and
+    // every entry with the same layout) finds the same archive.
+    let archive = matches!(loc.matching, SaveMatching::Tree | SaveMatching::GameFolders).then(|| match loc.layout.as_deref().filter(|l| valid_layout(l)) {
+        Some(layout) => format!("{layout}.romora-saves.zip"),
+        None => {
+            let hash = loc.path.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+            format!("port-{hash:016x}.romora-saves.zip")
+        }
+    });
+    Some(Bridge { dir, matching: loc.matching, archive })
+}
+
+/// A layout name safe to use in a file name.
+fn valid_layout(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 40 && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// When the entry's save folder is one the player picks in the program and Romora can't find
+/// it yet: the folder to suggest, created so it can be picked (nothing in it is touched).
+pub fn unpicked(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<PathBuf> {
+    let loc = location(locations, platform, at.system)?;
+    let find = loc.find.as_ref()?;
+    if find_picked(find, at).is_some() {
+        return None;
+    }
+    let pick = PathBuf::from(fill(&find.pick, at)?);
+    let _ = std::fs::create_dir_all(&pick);
+    Some(pick)
+}
+
+/// How a suggested folder reads for the player: from the storage root, "Storage/PSP".
+pub fn pick_label(pick: &Path, shared: Option<&Path>) -> String {
+    match shared.and_then(Path::parent).and_then(|storage| pick.strip_prefix(storage).ok()) {
+        Some(rel) => format!("Storage/{}", rel.to_string_lossy().replace('\\', "/")),
+        None => pick.to_string_lossy().into_owned(),
+    }
 }
 
 /// Whether a file name is one sync and the bridge leave alone (hidden, temporary, archives
@@ -129,10 +266,10 @@ fn copy_if_newer(from: &Path, to: &Path) -> Result<bool, String> {
 /// Before launch: puts the game's synced saves where the emulator reads them.
 pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<usize, String> {
     let files = match (bridge.matching, &bridge.archive) {
-        (SaveMatching::Tree, Some(archive)) => return super::tree_saves::unpack(&save_dir.join(archive), &bridge.dir),
+        (SaveMatching::Tree | SaveMatching::GameFolders, Some(archive)) => return super::tree_saves::unpack(&save_dir.join(archive), &bridge.dir),
         (SaveMatching::Rom, _) => game_saves(save_dir, rom),
         // The game's own folder only holds this game's saves.
-        (SaveMatching::Changed | SaveMatching::Tree, _) => all_saves(save_dir),
+        (SaveMatching::Changed | SaveMatching::Tree | SaveMatching::GameFolders, _) => all_saves(save_dir),
     };
     let mut n = 0;
     for file in files {
@@ -149,8 +286,11 @@ pub fn collect(bridge: &Bridge, save_dir: &Path, rom: &Path, since: SystemTime) 
         (SaveMatching::Tree, Some(archive)) => {
             return super::tree_saves::pack(&bridge.dir, &save_dir.join(archive)).map(usize::from);
         }
+        (SaveMatching::GameFolders, Some(archive)) => {
+            return super::tree_saves::pack_game_folders(&bridge.dir, &save_dir.join(archive), since).map(usize::from);
+        }
         (SaveMatching::Rom, _) => game_saves(&bridge.dir, rom),
-        (SaveMatching::Changed | SaveMatching::Tree, _) => {
+        (SaveMatching::Changed | SaveMatching::Tree | SaveMatching::GameFolders, _) => {
             all_saves(&bridge.dir).into_iter().filter(|f| modified(f).is_some_and(|t| t >= since)).collect()
         }
     };
@@ -173,12 +313,12 @@ mod tests {
     }
 
     fn loc(platform: &str, path: &str) -> SaveLocation {
-        SaveLocation { platform: platform.into(), path: path.into(), matching: SaveMatching::Rom }
+        SaveLocation { platform: platform.into(), path: path.into(), ..Default::default() }
     }
 
     #[test]
     fn resolves_save_folders() {
-        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), shared: None };
+        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), system: "snes", shared: None };
         let locs = [loc("windows-x86_64", "{install}/Saves"), loc("*", "{rom_dir}")];
         let dir = |p: &str| Some(Bridge { dir: PathBuf::from(p), matching: SaveMatching::Rom, archive: None });
         assert_eq!(folder(&locs, "windows-x86_64", &at), dir("/emu/snes9x/Saves"));
@@ -190,8 +330,8 @@ mod tests {
 
     #[test]
     fn android_storage_folders_sync_as_a_tree() {
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), shared: Some(Path::new("/storage/emulated/0/Romora")) };
-        let tree = SaveLocation { platform: "android".into(), path: "{storage}/Snap64/saves".into(), matching: SaveMatching::Tree };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), system: "n64", shared: Some(Path::new("/storage/emulated/0/Romora")) };
+        let tree = SaveLocation { platform: "android".into(), path: "{storage}/Snap64/saves".into(), matching: SaveMatching::Tree, ..Default::default() };
         let b = folder(&[tree.clone()], "android", &at).unwrap();
         assert_eq!(b.dir, PathBuf::from("/storage/emulated/0/Snap64/saves"));
         let name = b.archive.unwrap();
@@ -267,5 +407,49 @@ mod tests {
 
         std::fs::remove_dir_all(saves).ok();
         std::fs::remove_dir_all(emu).ok();
+    }
+
+    #[test]
+    fn finds_the_folder_the_player_picked() {
+        let storage = tmp("storage");
+        let shared = storage.join("Romora");
+        std::fs::create_dir_all(&shared).unwrap();
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared) };
+        let psp = SaveLocation {
+            platform: "android".into(),
+            path: "{found}/SAVEDATA".into(),
+            matching: SaveMatching::GameFolders,
+            layout: Some("psp-savedata".into()),
+            find: Some(SaveFind { marker: "SYSTEM/ppsspp.ini".into(), pick: "{storage}/PSP".into(), search: Some("{storage}".into()) }),
+            ..Default::default()
+        };
+        let locs = [psp];
+        // Not picked yet: no folder, and the suggested one is made so it can be picked.
+        assert_eq!(folder(&locs, "android", &at), None);
+        assert_eq!(unpicked(&locs, "android", &at), Some(storage.join("PSP")));
+        assert!(storage.join("PSP").is_dir());
+        assert_eq!(pick_label(&storage.join("PSP"), Some(&shared)), "Storage/PSP");
+        // The player picked another folder, two deep: it is found by its marker.
+        std::fs::create_dir_all(storage.join("Games/PSP/SYSTEM")).unwrap();
+        std::fs::write(storage.join("Games/PSP/SYSTEM/ppsspp.ini"), b"").unwrap();
+        let b = folder(&locs, "android", &at).unwrap();
+        assert_eq!(b.dir, storage.join("Games/PSP/SAVEDATA"));
+        assert_eq!(b.archive.as_deref(), Some("psp-savedata.romora-saves.zip"));
+        assert_eq!(unpicked(&locs, "android", &at), None);
+        std::fs::remove_dir_all(storage).ok();
+    }
+
+    #[test]
+    fn console_locations_and_wildcard_folders() {
+        let root = tmp("wild");
+        std::fs::create_dir_all(root.join("sdmc/Nintendo 3DS/abc123/def456/title/00040000")).unwrap();
+        let general = loc("*", "{rom_dir}");
+        let three_ds = SaveLocation { systems: vec!["3ds".into()], path: format!("{}/sdmc/Nintendo 3DS/*/*/title/00040000", root.display()), matching: SaveMatching::GameFolders, ..loc("*", "") };
+        let locs = [general, three_ds];
+        let at = |system| Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/games/x/Game.bin"), system, shared: None };
+        assert_eq!(folder(&locs, "linux-x86_64", &at("3ds")).unwrap().dir, root.join("sdmc/Nintendo 3DS/abc123/def456/title/00040000"));
+        assert_eq!(folder(&locs, "linux-x86_64", &at("nds")).unwrap().dir, PathBuf::from("/games/x"));
+        assert!(wildcard("ULUS*", "ulus10041DATA") && !wildcard("ULUS*", "NPJH5") && wildcard("a*c", "abc"));
+        std::fs::remove_dir_all(root).ok();
     }
 }

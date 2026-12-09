@@ -175,8 +175,32 @@
       "additionalProperties": false,
       "properties": {
         "platform": { "anyOf": [{ "$ref": "common.schema.json#/$defs/platform" }, { "const": "*" }] },
-        "path": { "type": "string" },
-        "matching": { "enum": ["rom", "changed", "tree"] }
+        "path": { "type": "string", "description": "The folder. {found} is the folder `find` located; a * path segment stands for the one folder there (the newest when several)." },
+        "matching": {
+          "enum": ["rom", "changed", "tree", "game_folders"],
+          "description": "rom: <ROM name>.<save ext>. changed: files written while the game ran. tree: the whole folder is this game's. game_folders: one sub-folder per game (the ones it wrote, plus the ones it had)."
+        },
+        "systems": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/console" },
+          "description": "Only for these consoles; a location for the game's console wins over the general one."
+        },
+        "layout": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "Entries whose save folders share one layout (an emulator and its libretro core) name it the same, so their saves are one."
+        },
+        "find": {
+          "type": "object",
+          "required": ["marker", "pick"],
+          "additionalProperties": false,
+          "description": "The folder is one the player picks in the program itself: Romora suggests `pick`, then finds the folder by `marker`.",
+          "properties": {
+            "marker": { "type": "string", "minLength": 1, "description": "A file or folder inside the picked folder that proves it is the one." },
+            "pick": { "type": "string", "minLength": 1, "description": "The folder Romora suggests (and creates), e.g. {storage}/PSP." },
+            "search": { "type": "string", "description": "Where to look for it, two folders deep; the suggested folder's parent when left out." }
+          }
+        }
       }
     },
     "game": {

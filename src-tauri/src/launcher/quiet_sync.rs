@@ -64,7 +64,7 @@ fn emulator_saves(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
     bridge::folder(
         &m.saves,
         catalog::current_platform(),
-        &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, shared: shared.as_deref() },
+        &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref() },
     )
 }
 

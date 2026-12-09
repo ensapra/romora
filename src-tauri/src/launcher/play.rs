@@ -191,7 +191,7 @@ pub(super) async fn run(
         // Saves in shared storage alone don't block Play: without "All files access" they
         // just stay on this device.
         let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
-        let shared = if !needs_shared && m.saves.iter().any(|s| s.path.contains("{storage}")) {
+        let shared = if !needs_shared && m.saves.iter().any(|s| s.in_shared_storage()) {
             crate::platform::applications::shared_root(app)
         } else if needs_shared {
             let Some(shared) = crate::platform::applications::shared_root(app) else {
@@ -217,13 +217,17 @@ pub(super) async fn run(
             self::shared::write_config(&file, &filled)?;
         }
         // Saves the app keeps in the shared folder go there before the game, and come back on return.
-        let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.path.contains("{shared}") || s.path.contains("{storage}")).cloned().collect();
-        if let Some(bridge) = bridge::folder(
-            &shared_saves,
-            platform,
-            &bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, shared: shared.as_deref() },
-        ) {
+        let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.in_shared_storage()).cloned().collect();
+        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref() };
+        if let Some(bridge) = bridge::folder(&shared_saves, platform, &at) {
             bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+        } else if let Some(pick) = bridge::unpicked(&shared_saves, platform, &at) {
+            // Its save folder is one the player picks in the app; until then saves stay there.
+            notes.push(format!(
+                "Saves from {} sync once you choose \"{}\" as its folder when it asks (or in its settings).",
+                m.name,
+                bridge::pick_label(&pick, shared.as_deref())
+            ));
         }
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds.
@@ -297,7 +301,7 @@ pub(super) async fn run(
             bridge::folder(
                 &m.saves,
                 platform,
-                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, shared: None },
+                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None },
             )
         };
         if let Some(bridge) = &emulator_saves {

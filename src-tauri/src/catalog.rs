@@ -267,13 +267,59 @@ pub struct SaveFormat {
     pub format: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SaveLocation {
     pub platform: String,
+    /// The folder. `{found}` is the folder `find` located; a `*` path segment stands for
+    /// the one folder there (the newest, when there are several).
     pub path: String,
     /// Which files in that folder are this game's.
     #[serde(default)]
     pub matching: SaveMatching,
+    /// Only for these consoles (RomM slugs); every console it plays when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub systems: Vec<String>,
+    /// Entries whose save folders share one layout (an emulator and its libretro core) name
+    /// it the same, so their archives match and either one finds the other's saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
+    /// The folder is one the player picks in the program itself, found by a file in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub find: Option<SaveFind>,
+}
+
+/// A save folder the player chooses inside the program (its storage or user folder), which
+/// Romora finds afterwards by a file only that folder has.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveFind {
+    /// A file or folder, relative to the picked folder, that proves it is the one.
+    pub marker: String,
+    /// The folder Romora suggests (and creates, so it can be picked).
+    pub pick: String,
+    /// Where to look for it, two folders deep; the suggested folder's parent when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<String>,
+}
+
+impl SaveFind {
+    /// The suggested folder as the player sees it: "Storage/PSP".
+    pub fn pick_label(&self) -> String {
+        self.pick.replace("{shared}", "{storage}/Romora").replace("{storage}", "Storage")
+    }
+}
+
+impl SaveLocation {
+    /// Whether it applies to games of `system`.
+    pub fn covers(&self, system: &str) -> bool {
+        self.systems.is_empty() || self.systems.iter().any(|s| crate::platforms::same(s, system))
+    }
+
+    /// Android: whether it lies in shared storage (Romora's folder or the storage root), which
+    /// Romora reads with "All files access", rather than in an app's own storage.
+    pub fn in_shared_storage(&self) -> bool {
+        let shared = |p: &str| p.contains("{shared}") || p.contains("{storage}");
+        shared(&self.path) || self.find.as_ref().is_some_and(|f| shared(&f.pick) && f.search.as_deref().is_none_or(shared))
+    }
 }
 
 /// How the files of one game are told apart in an emulator's save folder.
@@ -290,6 +336,11 @@ pub enum SaveMatching {
     /// The whole folder, sub-folders included, is this game's (a port's own save folder).
     /// It syncs as one archive (`launcher::tree_saves`).
     Tree,
+    /// Each sub-folder is one game's saves (PSP `SAVEDATA`, 3DS and Wii title folders). The
+    /// game's are those it wrote while it ran plus those it had before; they sync as one
+    /// archive per game.
+    #[serde(rename = "game_folders")]
+    GameFolders,
 }
 
 /// A game a recomp is built from. The player's ROM of this game is used to set it up.
@@ -448,10 +499,11 @@ pub struct Support {
 }
 
 impl Support {
-    /// How much Romora does with it, higher first: installs, then Play starts the game, then
-    /// setup, then saves. Fully supported entries come first wherever options are ranked.
+    /// How much Romora does with it, higher first: installs here, then its saves sync (so
+    /// progress is never stuck on one device), then Play starts the game, then setup. The
+    /// most compatible entries come first wherever options are ranked, on every device.
     pub fn score(&self) -> u8 {
-        (self.install as u8) * 8 + (self.launch == Launch::Direct) as u8 * 4 + (self.configure as u8) * 2 + self.saves as u8
+        (self.install as u8) * 8 + (self.saves as u8) * 4 + (self.launch == Launch::Direct) as u8 * 2 + self.configure as u8
     }
 }
 
@@ -800,6 +852,9 @@ impl Manifest {
         if let Some(r) = self.reports.filter(|r| r.broken > 0) {
             let players = |n: u32| if n == 1 { "1 player reports".to_string() } else { format!("{n} players report") };
             notes.push(format!("{} it doesn't work here.", players(r.broken)));
+        }
+        if let Some(find) = self.saves.iter().filter(|l| platform_ids(platform).any(|p| p == l.platform)).find_map(|l| l.find.as_ref()) {
+            notes.push(format!("Its saves sync once you choose \"{}\" as its folder in the app.", find.pick_label()));
         }
         let configure = self.setup.is_some() || !self.bios.is_empty() || self.profile.as_ref().is_some_and(|p| p.get("inputs").is_some() || p.get("game").is_some() || p.get("settings").is_some());
         let saves = self.no_saves
