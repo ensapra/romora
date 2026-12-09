@@ -11,7 +11,7 @@
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, syncSave } from "$lib/state/state.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
   import GameSaves from "./GameSaves.svelte";
@@ -105,20 +105,18 @@
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
     api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then(async (o) => (options = recommendForSave(o, await api.saveCompat(game.id, o.map((x) => x.id)).catch(() => null)))).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
-    const previous = document.activeElement as HTMLElement | null;
-    queueMicrotask(() => focusFirst("[data-primary]"));
-    const off = onAction((a) => {
-      if (a === "back" || a === "options") {
-        onClose();
-        return true;
-      }
-    });
-    return () => {
-      off();
+    return openPanel({
+      first: ["[data-primary]", ".info-pane .body button"],
       // Home manages focus as the selected game's card moves into and out of the rail.
       // Restoring the original trigger here can steal focus from a newly selected card.
-      if (!homeFocus) focusItem(previous, { preventScroll: true });
-    };
+      restore: !homeFocus,
+      onAction: (a) => {
+        if (a === "back" || a === "options") {
+          onClose();
+          return true;
+        }
+      },
+    });
   });
 
   function played(minutes: number | null | undefined) {

@@ -3,7 +3,7 @@
   // which files, where they go, and a way to try again once they are there.
   import { onMount } from "svelte";
   import { api, type MissingBios } from "$lib/api/api";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
 
   let {
@@ -19,20 +19,17 @@
   let current = $state<MissingBios | null>(null);
   const m = $derived(current ?? missing);
 
-  onMount(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    queueMicrotask(() => focusFirst("[data-primary]"));
-    const off = onAction((a) => {
-      if (a === "back") {
-        onClose();
-        return true;
-      }
-    });
-    return () => {
-      off();
-      focusItem(previous, { preventScroll: true });
-    };
-  });
+  onMount(() =>
+    openPanel({
+      first: "[data-primary]",
+      onAction: (a) => {
+        if (a === "back") {
+          onClose();
+          return true;
+        }
+      },
+    }),
+  );
 
   async function retry() {
     busy = true;

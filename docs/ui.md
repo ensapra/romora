@@ -11,7 +11,7 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
-| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Glyph`, `Logo` | `ui/`, plus `state/` for controller focus and prefs |
+| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Glyph`, `Logo`, `OnScreenKeyboard`, `TextEntry` | `ui/`, plus `state/` for controller focus and prefs |
 | `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `state/`, `api/`, `utils/` |
 | `lib/features/<screen>/` | A screen and the parts only it uses: `shell`, `store`, `library`, `play`, `downloads`, `info`, `settings`, `welcome` | anything above, never another feature's internals |
 | `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, gamepad, updater, sync | `api/`, `utils/`, `platform/` |
@@ -111,6 +111,13 @@ Use `action-row` to group buttons with consistent wrapping and spacing; add `end
 
 ## Dialog content
 
-Use `modal-scrim` for the backdrop, `modal dialog-content` for the panel, `kicker` and `lead` for introductory text, and `dialog-actions` for wrapping footer buttons. A ghost action moves to the far edge. Keep focus management, controller handlers and dismissal behavior in the owning component.
+Use `modal-scrim` for the backdrop, `modal dialog-content` for the panel, `kicker` and `lead` for introductory text, and `dialog-actions` for wrapping footer buttons. A ghost action moves to the far edge. Start every panel's controller handling with `openPanel()` from `state/gamepad.svelte.ts` (in `onMount`, returning what it returns): it focuses the panel's preferred item once it shows, runs the panel's Back/menu handler before anything under it, and gives focus back when the panel closes. The panel's own dismissal behavior stays in the component.
+
+## Controller navigation
+
+- Spatial moves (`gamepad.svelte.ts`) measure edge to edge: Left/Right stay in their row, Up/Down step to the nearest item of the next row, and the top bar is only reached going Up.
+- Focus that disappears (a list re-renders, Play becomes Install) comes back to the same spot on its own; a component never needs to work around a lost focus.
+- Mouse-only shortcuts (a card's corner buttons, carousel arrows and dots) take `tabindex="-1"` so the d-pad never stops on them; the same action must be reachable another way (Y for info, Left/Right on the banner).
+- A on any text field opens the shared on-screen keyboard (`TextEntry`), unless its panel has its own (Search).
 
 Validate shared changes with `npm run check`, `npm run build`, and the relevant Playwright settings, dialog, controller and phone layout tests. Check both themes when changing colors.

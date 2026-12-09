@@ -176,3 +176,94 @@ test("controller changes narrow settings dropdowns and moves between them @phone
   await press(page, B.A);
   await expect(icons).toHaveValue("xbox");
 });
+
+test.describe("navigation everywhere", () => {
+  test.beforeEach(async ({ page }) => {
+    await plugIn(page, XBOX);
+    await openLibrary(page);
+  });
+
+  test("an Xbox Wireless Controller shows Xbox glyphs", async ({ page }) => {
+    await press(page, B.DOWN);
+    await expect(page.locator(".bar").last()).toContainText("A");
+    await expect(page.locator(".bar").last()).not.toContainText("CREATE");
+  });
+
+  test("the first press lands on the page, not the top bar; a row's end stays put", async ({ page }) => {
+    await press(page, B.DOWN);
+    const cards = page.locator("main [data-card]");
+    await expect(cards.first()).toBeFocused();
+    await press(page, B.RIGHT);
+    await expect(cards.nth(1)).toBeFocused();
+    // Home's last card: nothing to its right, so Right doesn't jump to the tabs or another row.
+    const last = cards.last();
+    await last.focus();
+    await press(page, B.RIGHT);
+    await expect(last).toBeFocused();
+  });
+
+  test("a Library folder opens on its first game and Back returns to it", async ({ page }) => {
+    await press(page, B.RB);
+    const folder = page.locator("main .folder").first();
+    await expect(folder).toBeFocused();
+    await press(page, B.A);
+    await expect(page.locator("main [data-card]").first()).toBeFocused();
+    await press(page, B.B);
+    await expect(folder).toBeFocused();
+  });
+
+  test("Store banner: Down reaches the first row, Left and Right change slides", async ({ page }) => {
+    await press(page, B.RB);
+    await press(page, B.RB);
+    const slide = page.locator(".hero .open");
+    await expect(slide.first()).toBeFocused();
+    await press(page, B.RIGHT);
+    await expect(slide.nth(1)).toBeFocused();
+    await press(page, B.LEFT);
+    await expect(slide.first()).toBeFocused();
+    await press(page, B.DOWN);
+    const firstRow = page.locator("main .store-row").first().locator("[data-card]").first();
+    await expect(firstRow).toBeFocused();
+    // A tile's details take focus, and Back gives it to the same tile.
+    await press(page, B.A);
+    await expect(page.locator(".info-pane [data-primary]")).toBeFocused();
+    await press(page, B.B);
+    await expect(page.locator(".info-pane")).toHaveCount(0);
+    await expect(page.locator("main .store-row").first().locator("[data-card]").first()).toBeFocused();
+  });
+
+  test("Settings: A enters a section, Back returns to the list, Back again closes", async ({ page }) => {
+    await press(page, B.START);
+    const list = page.getByRole("navigation", { name: "Settings sections" });
+    await expect(list.getByRole("button", { name: "Appearance" })).toBeFocused();
+    await press(page, B.DOWN);
+    await press(page, B.DOWN);
+    await expect(list.getByRole("button", { name: "RomM" })).toBeFocused();
+    await press(page, B.A);
+    await expect(page.locator(".settings-page :focus")).toHaveCount(1);
+    await press(page, B.B);
+    await expect(list.getByRole("button", { name: "RomM" })).toBeFocused();
+    await press(page, B.B);
+    await expect(list).toBeHidden();
+  });
+
+  test("A on a text field types with the on-screen keyboard", async ({ page }) => {
+    await press(page, B.START);
+    const list = page.getByRole("navigation", { name: "Settings sections" });
+    await list.getByRole("button", { name: "RomM" }).focus();
+    await press(page, B.A);
+    const field = page.locator(".settings-page :focus");
+    await expect(field).toHaveJSProperty("tagName", "INPUT");
+    await expect(field).not.toHaveValue(""); // the saved address has loaded
+    const before = await field.inputValue();
+    await press(page, B.A);
+    const keyboard = page.getByRole("group", { name: "On-screen keyboard" });
+    await expect(keyboard).toBeVisible();
+    await expect(keyboard.getByRole("button", { name: "1", exact: true })).toBeFocused();
+    await press(page, B.A); // types "1"
+    await press(page, B.B); // done: back on the field
+    await expect(keyboard).toBeHidden();
+    await expect(page.locator(".settings-page input").first()).toHaveValue(before + "1");
+    await expect(page.locator(".settings-page input").first()).toBeFocused();
+  });
+});

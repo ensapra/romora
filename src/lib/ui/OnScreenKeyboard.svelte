@@ -6,18 +6,26 @@
     onDone,
   }: { onKey: (ch: string) => void; onBackspace: () => void; onDone: () => void } = $props();
 
-  const rows = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-:."].map((r) => [...r]);
+  // Shift swaps in capitals and symbols (passwords, addresses with a path) until pressed again.
+  const lower = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-:."].map((r) => [...r]);
+  const upper = ["!@#$%^&*()", "QWERTYUIOP", 'ASDFGHJKL"', "ZXCVBNM_/?"].map((r) => [...r]);
+  let shift = $state(false);
+  const rows = $derived(shift ? upper : lower);
 </script>
 
 <div class="osk" role="group" aria-label="On-screen keyboard">
   {#each rows as row, r (r)}
     <div class="row">
-      {#each row as ch (ch)}
+      <!-- Keyed by place, so the key in focus stays focused when Shift changes its letter. -->
+      {#each row as ch, i (i)}
         <button type="button" class="key" data-osk onclick={() => onKey(ch)}>{ch}</button>
       {/each}
     </div>
   {/each}
   <div class="row">
+    <button type="button" class="key wide" class:on={shift} data-osk onclick={() => (shift = !shift)} aria-label="Shift" aria-pressed={shift}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4 12h4.5v7h7v-7H20z" /></svg>
+    </button>
     <button type="button" class="key wide" data-osk onclick={onBackspace} aria-label="Delete">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11v12H9l-5-6zM12.5 9.5l5 5M17.5 9.5l-5 5" /></svg>
     </button>
@@ -63,6 +71,10 @@
   }
   .wide {
     flex: 2;
+  }
+  .key.on {
+    background: var(--line);
+    color: var(--accent);
   }
   .space {
     flex: 5;

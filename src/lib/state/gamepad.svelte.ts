@@ -21,6 +21,9 @@ export function family(): Family {
 
 function detect(id: string): Family {
   const s = id.toLowerCase();
+  // Xbox first: its pads are called "Xbox Wireless Controller", which the PlayStation test below
+  // would otherwise match (Sony's pads report "Wireless Controller" alone).
+  if (/045e|xbox|xinput/.test(s)) return "xbox";
   if (/054c|dualshock|dualsense|wireless controller|playstation|ps4|ps5/.test(s)) return "playstation";
   if (/057e|pro controller|joy-con|nintendo|switch/.test(s)) return "switch";
   return "xbox";
@@ -74,7 +77,8 @@ function defaultAction(a: Action) {
       move(a);
       break;
     case "confirm":
-      if (el && el !== document.body) el.click();
+      if (wantsKeyboard(el)) typing.field = el;
+      else if (el && el !== document.body) el.click();
       break;
     case "options":
       el?.dispatchEvent(new CustomEvent("romora-options", { bubbles: true }));
@@ -86,6 +90,9 @@ function defaultAction(a: Action) {
 
 // Buttons taken out of the tab order (title bar, scroll arrows) are mouse-only.
 const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
+
+/** What a controller can focus inside `root` (a selector), for focusFirst. */
+export const focusableIn = (root: string) => FOCUSABLE.split(", ").map((s) => `${root} ${s}`).join(", ");
 
 function scope(): ParentNode {
   const scopes = document.querySelectorAll("[data-nav-scope]");
@@ -105,29 +112,61 @@ export function focusItem(el: HTMLElement | null | undefined, opts: { preventScr
   el?.focus({ preventScroll: opts.preventScroll, focusVisible: visible } as FocusOptions);
 }
 
-/** Focus the first visible match in the open panel or page, or else the first focusable element. */
-export function focusFirst(selector = FOCUSABLE) {
-  const usable = (el: HTMLElement) => visible(el) && !(el as HTMLButtonElement).disabled;
-  const el =
-    [...scope().querySelectorAll<HTMLElement>(selector)].find(usable) ??
-    [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].find(usable);
+/** Focus the first visible match in the open panel or page, or else the first focusable element.
+ * The top bar comes last: a page's own items are where a controller starts. With `fallback:
+ * false` only a match counts. Returns whether something got focus. */
+export function focusFirst(selector = FOCUSABLE, opts: { fallback?: boolean } = {}): boolean {
+  const el = firstUsable(selector) ?? (opts.fallback === false ? undefined : firstUsable(FOCUSABLE));
   focusItem(el, { visible: true });
+  return !!el;
+}
+
+/** The first visible, enabled match in the open panel or page; the top bar only if nothing else. */
+function firstUsable(selector: string): HTMLElement | undefined {
+  const list = [...scope().querySelectorAll<HTMLElement>(selector)].filter((el) => visible(el) && !(el as HTMLButtonElement).disabled);
+  return list.find((el) => !el.closest(BAR)) ?? list[0];
 }
 
 /** The top bar (tabs, search, settings) is only reached once nothing else lies that way, so Up
  * walks through the page first and leaves for the bar from its top row. */
 const BAR = "[data-nav-bar]";
 
-function move(dir: "up" | "down" | "left" | "right") {
+type Dir = "up" | "down" | "left" | "right";
+
+/** How far `r` lies from `from` going `dir`, or null when it isn't that way. Measured edge to
+ * edge, so a wide item (the Store's banner, a full-width button) and the cards under it line up
+ * by what they overlap, not by their centres. An item must lie past the current one: a card at
+ * the end of a row has nothing to its right, rather than jumping to the row below. */
+function distance(from: DOMRect, r: DOMRect, dir: Dir): number | null {
+  const horizontal = dir === "left" || dir === "right";
+  // Overlap allowed between neighbours: the focused card grows a little (hover scale).
+  const slack = Math.min(horizontal ? Math.min(from.width, r.width) : Math.min(from.height, r.height), 40) * 0.3;
+  const gap =
+    dir === "right" ? r.left - from.right : dir === "left" ? from.left - r.right : dir === "down" ? r.top - from.bottom : from.top - r.bottom;
+  if (gap < -slack) return null;
+  // Its far edge must also be past ours, so an item inside the current one isn't "beside" it.
+  const past = dir === "right" ? r.right > from.right : dir === "left" ? r.left < from.left : dir === "down" ? r.bottom > from.bottom : r.top < from.top;
+  if (!past) return null;
+  // Sideways: zero while the two overlap across the direction, else the gap between them. Left
+  // and right stay in their row (a row's last card has nothing beside it); up and down may step
+  // to the nearest item of a shorter row.
+  const across = horizontal
+    ? Math.max(0, r.top - from.bottom, from.top - r.bottom)
+    : Math.max(0, r.left - from.right, from.left - r.right);
+  if (horizontal && across > 0) return null;
+  // Among items that overlap, prefer the one lined up with this one's start (same column or row).
+  const align = horizontal ? Math.abs(r.top - from.top) : Math.abs(r.left - from.left);
+  return Math.max(0, gap) + across * 3 + align * 0.3;
+}
+
+function move(dir: Dir) {
   const root = scope();
   const current = document.activeElement as HTMLElement | null;
   if (!current || current === document.body || !(root as Node).contains(current)) {
-    focusFirst();
+    if (!recoverFocus()) focusFirst();
     return;
   }
   const from = current.getBoundingClientRect();
-  const fx = from.left + from.width / 2;
-  const fy = from.top + from.height / 2;
   const inBar = !!current.closest(BAR);
   let best: HTMLElement | null = null;
   let bestScore = Infinity;
@@ -135,17 +174,11 @@ function move(dir: "up" | "down" | "left" | "right") {
   let bestBarScore = Infinity;
   for (const el of root.querySelectorAll<HTMLElement>(FOCUSABLE)) {
     if (el === current || !visible(el)) continue;
-    const r = el.getBoundingClientRect();
-    const x = r.left + r.width / 2;
-    const y = r.top + r.height / 2;
-    const dx = x - fx;
-    const dy = y - fy;
-    const along = dir === "left" ? -dx : dir === "right" ? dx : dir === "up" ? -dy : dy;
-    const across = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
-    if (along <= 4) continue;
-    const score = along + across * 2.5;
+    const score = distance(from, el.getBoundingClientRect(), dir);
+    if (score === null) continue;
     if (!inBar && el.closest(BAR)) {
-      if (score < bestBarScore) {
+      // The page leaves for the top bar only going up.
+      if (dir === "up" && score < bestBarScore) {
         bestBarScore = score;
         bestBar = el;
       }
@@ -161,6 +194,107 @@ function move(dir: "up" | "down" | "left" | "right") {
     if (best.closest(BAR) && !inBar) window.scrollTo({ top: 0, behavior: "smooth" });
     else best.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }
+}
+
+// ---------- Lost focus ----------
+
+/** The last element a controller or keyboard had focused, and where it was. When it disappears
+ * (a list re-renders, Play turns into Install, a dialog closes), focus goes back to the same
+ * spot instead of falling off the page, so the next press never lands in the top bar. */
+let lastFocus: { el: HTMLElement; rect: DOMRect; primary: boolean; key: string | undefined } | null = null;
+let lostSince = 0;
+
+function remember(e: FocusEvent) {
+  const el = e.target;
+  if (!(el instanceof HTMLElement) || el === document.body) return;
+  lastFocus = { el, rect: el.getBoundingClientRect(), primary: el.hasAttribute("data-primary"), key: el.dataset.item ?? el.closest<HTMLElement>("[data-game-id]")?.dataset.gameId };
+}
+
+/** Puts focus back where it was lost: the same element if it is still there, else its twin (the
+ * new primary action, the same game or item), else the nearest item to where it was. */
+function recoverFocus(): boolean {
+  const last = lastFocus;
+  if (!last) return false;
+  const root = scope();
+  const usable = (el: HTMLElement) => visible(el) && !(el as HTMLButtonElement).disabled && (root as Node).contains(el);
+  if (last.el.isConnected && usable(last.el) && last.el.matches(FOCUSABLE)) {
+    focusItem(last.el, { preventScroll: true, visible: true });
+    return true;
+  }
+  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(usable);
+  if (!items.length) return false;
+  const twin =
+    (last.primary && items.find((el) => el.hasAttribute("data-primary"))) ||
+    (last.key && items.find((el) => (el.dataset.item ?? el.closest<HTMLElement>("[data-game-id]")?.dataset.gameId) === last.key && el.matches("[data-card]")));
+  const cx = last.rect.left + last.rect.width / 2;
+  const cy = last.rect.top + last.rect.height / 2;
+  const near = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy) + (el.closest(BAR) ? 1e6 : 0);
+  };
+  const el = twin || items.reduce((a, b) => (near(b) < near(a) ? b : a));
+  focusItem(el, { preventScroll: true, visible: true });
+  el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  return true;
+}
+
+/** Each frame while a controller is in use: once focus has been lost for a moment (long enough
+ * for a closing panel or a gliding card to put it somewhere itself), recover it. */
+function watchFocus(now: number) {
+  const lost = document.body.classList.contains("pad") && (!document.activeElement || document.activeElement === document.body);
+  if (!lost) {
+    lostSince = 0;
+    return;
+  }
+  if (!lostSince) lostSince = now;
+  else if (now - lostSince > 450) {
+    lostSince = 0;
+    recoverFocus();
+  }
+}
+
+// ---------- Panels ----------
+
+/** A panel over the app (dialog, details, settings, search) takes the controller: it focuses its
+ * first item matching `first` as soon as one shows (some panels measure themselves hidden first),
+ * runs `onAction` before anything under it, and gives focus back to what had it when it closes.
+ * Call from onMount and return what it returns. */
+export function openPanel(opts: { first?: string | string[]; onAction?: Handler; restore?: boolean } = {}): () => void {
+  const previous = document.activeElement as HTMLElement | null;
+  const wanted = [opts.first ?? []].flat();
+  let tries = 0;
+  let frame = 0;
+  // Its preferred items first (they may arrive a moment later, e.g. Play once the ways to play
+  // load); after a few frames anything in the panel.
+  const focusSoon = () => {
+    for (const sel of wanted) {
+      const el = firstUsable(sel);
+      if (el) return focusItem(el, { visible: true });
+    }
+    if ((!wanted.length || tries > 20) && focusFirst()) return;
+    if (++tries < 90) frame = requestAnimationFrame(focusSoon);
+  };
+  queueMicrotask(focusSoon);
+  const off = opts.onAction ? onAction(opts.onAction) : () => {};
+  return () => {
+    cancelAnimationFrame(frame);
+    off();
+    if (opts.restore === false) return;
+    if (previous && previous !== document.body && previous.isConnected) focusItem(previous, { preventScroll: true });
+    // What had focus is gone (a list re-rendered): the next frames find its spot (recoverFocus).
+  };
+}
+
+// ---------- Typing with a controller ----------
+
+/** The text field a controller is typing into with the on-screen keyboard, if any. */
+export const typing = $state({ field: null as HTMLInputElement | HTMLTextAreaElement | null });
+
+const TEXT = 'input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], input[type="number"], textarea';
+
+/** A text field gets the on-screen keyboard when A is pressed on it, unless its panel has its own. */
+function wantsKeyboard(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement {
+  return !!el && el.matches(TEXT) && !(el as HTMLInputElement).readOnly && !el.closest("[data-nav-scope]")?.querySelector("[data-osk]");
 }
 
 // ---------- Gamepad polling ----------
@@ -258,6 +392,7 @@ function poll(now: number) {
     pad.active = false;
     document.body.classList.remove("pad");
   }
+  watchFocus(now);
   pollFrame = requestAnimationFrame(poll);
 }
 
@@ -335,6 +470,7 @@ export function startInput(): () => void {
       pad.active = true;
     };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("focusin", remember);
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("gamepadconnected", onGamepadConnected);
     pollFrame = requestAnimationFrame(poll);
@@ -348,6 +484,7 @@ export function startInput(): () => void {
       started = false;
       activeOwner = undefined;
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("focusin", remember);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("gamepadconnected", onGamepadConnected);
       cancelAnimationFrame(pollFrame);

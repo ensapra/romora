@@ -4,7 +4,7 @@
   import { onMount, tick } from "svelte";
   import { api, type Game, type StoreItem } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { focusFirst, focusItem, onAction, pad } from "$lib/state/gamepad.svelte";
+  import { focusFirst, openPanel, pad } from "$lib/state/gamepad.svelte";
   import { search, type Result, type ResultKind } from "$lib/utils/search";
   import AppRow from "$lib/components/AppRow.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
@@ -88,28 +88,26 @@
   }
 
   onMount(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    queueMicrotask(() => (keyboard ? focusFirst("[data-osk]") : (input?.focus(), input?.select())));
-    const off = onAction((a) => {
-      if (a === "back" || a === "search") {
-        onClose();
-        return true;
-      }
-      if (a === "options") {
-        backspace();
-        return true;
-      }
-      if (a === "menu") {
-        toResults();
-        return true;
-      }
-      // Tabs stay put while searching.
-      if (a === "prev" || a === "next") return true;
+    if (!keyboard) queueMicrotask(() => (input?.focus(), input?.select()));
+    return openPanel({
+      first: keyboard ? "[data-osk]" : "input",
+      onAction: (a) => {
+        if (a === "back" || a === "search") {
+          onClose();
+          return true;
+        }
+        if (a === "options") {
+          backspace();
+          return true;
+        }
+        if (a === "menu") {
+          toResults();
+          return true;
+        }
+        // Tabs stay put while searching.
+        if (a === "prev" || a === "next") return true;
+      },
     });
-    return () => {
-      off();
-      focusItem(previous, { preventScroll: true });
-    };
   });
 
   /** Typing on a physical keyboard while a result has focus goes into the search field. */

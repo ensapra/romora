@@ -8,7 +8,8 @@
   import TitleBar from "$lib/features/shell/TitleBar.svelte";
   import Shell from "$lib/features/shell/Shell.svelte";
   import Settings from "$lib/features/settings/Settings.svelte";
-  import { startInput } from "$lib/state/gamepad.svelte";
+  import { startInput, typing } from "$lib/state/gamepad.svelte";
+  import TextEntry from "$lib/ui/TextEntry.svelte";
   import { applyTheme } from "$lib/state/prefs.svelte";
   import { lib, loadGames } from "$lib/state/state.svelte";
   import { followSystemInsets } from "$lib/utils/insets";
@@ -80,6 +81,10 @@
       onSourcesChanged={onSourcesChanged}
     />
   {/if}
+{/if}
+
+{#if typing.field}
+  {#key typing.field}<TextEntry field={typing.field} />{/key}
 {/if}
 
 {#snippet timer(onDone: () => void, hold = false, phase = "")}

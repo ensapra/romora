@@ -110,7 +110,17 @@
     return [...by.values()].sort((a, b) => consoleRank(a.id) - consoleRank(b.id) || name(a.id).localeCompare(name(b.id)));
   });
   const shownFolder = $derived(folder && !q ? consoles.find((c) => c.id === folder) : undefined);
-  const stacks = $derived(shownFolder ? stackByGame(shownFolder.ports, shownFolder.id) : []);
+  // A console's ports are listed A to Z by the name each tile shows (Pau, 2026-12-09): a port's
+  // own name, or the game's for a stack of several ports of one game. Inside a stack too.
+  const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+  const stackLabel = (s: GameStack) => (s.ports.length > 1 ? s.title : s.ports[0].name);
+  const stacks = $derived(
+    shownFolder
+      ? stackByGame(shownFolder.ports, shownFolder.id)
+          .map((s) => ({ ...s, ports: [...s.ports].sort((a, b) => byName(a.name, b.name)) }))
+          .sort((a, b) => byName(stackLabel(a), stackLabel(b)))
+      : [],
+  );
   const shownStack = $derived(stackKey ? stacks.find((s) => s.key === stackKey) : undefined);
 
   // The Library's "more ports in the Store" opens its console here.
@@ -123,7 +133,7 @@
   function openFolder(id: string) {
     folder = id;
     stackKey = null;
-    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst()));
+    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst("main [data-card]")));
   }
   function closeFolder() {
     const id = folder;
@@ -133,7 +143,7 @@
   }
   function openStack(s: GameStack) {
     stackKey = s.key;
-    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst()));
+    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst("main [data-card]")));
   }
   function closeStack() {
     const first = shownStack?.ports[0]?.id;
