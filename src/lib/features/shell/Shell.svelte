@@ -96,7 +96,9 @@
       await tick();
     }
     // The same transition as a port's or emulator's info (state/focus.svelte.ts).
-    await morphFocus(() => (info = { id: g.id, cover }), info ? null : g.id);
+    const next = { id: g.id, cover };
+    if (info) info = next;
+    else await morphFocus(() => (info = next), g.id);
   }
 
   async function closeInfo() {

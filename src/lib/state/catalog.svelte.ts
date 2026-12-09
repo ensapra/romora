@@ -44,8 +44,8 @@ export function hideApp() {
   appSheet.rail = null;
 }
 export async function openApp(id: string, item?: StoreItem, rail?: StoreItem[]) {
-  // From a list: exactly an opened game's transition (the list's cards glide into the rail).
-  if (rail?.length) await morphFocus(() => showApp(id, item, rail), appSheet.id ? null : id);
+  // From a list: exactly an opened game's transition (the list fades into the rail).
+  if (rail?.length && !appSheet.id) await morphFocus(() => showApp(id, item, rail), id);
   else showApp(id, item, rail);
 }
 /** Where a details window asks the shell to go: a game's info (by game id), or every port of
