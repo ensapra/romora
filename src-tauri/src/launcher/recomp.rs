@@ -24,7 +24,7 @@ pub async fn needs_original(install: &Path, game: &Path, repo: &str) -> Result<b
 struct ProfileLocation { source: PathBuf, runtime: PathBuf, data_parent: PathBuf, metadata_root: PathBuf, persistent_data: bool }
 struct ProfileDiscovery { locations: Vec<ProfileLocation>, appimage_root: Option<PathBuf> }
 
-fn metadata_root(install: &Path) -> &Path {
+pub(super) fn metadata_root(install: &Path) -> &Path {
     if install.join("romora.json").is_file() { install }
     else { install.parent().filter(|parent| parent.join("romora.json").is_file()).unwrap_or(install) }
 }
@@ -126,7 +126,7 @@ pub async fn begin(app: &AppHandle, install: &Path, game: &crate::library::GameF
 
 /// The type-2 AppImage runtime's extract-only operation handles its own SquashFS or
 /// DwarFS compression without FUSE. Never use it for files merely named .AppImage.
-fn extract_appimage(owner: &Path) -> Result<Option<PathBuf>, String> {
+pub(super) fn extract_appimage(owner: &Path) -> Result<Option<PathBuf>, String> {
     // Prefer the embedded profile for the AppImage currently recorded by Romora. Old
     // versioned assets can remain beside it after an overlay update.
     if cfg!(target_os = "linux") {

@@ -12,6 +12,7 @@ mod config;
 mod downloads;
 mod gist;
 mod github;
+mod handoff;
 mod http;
 mod launcher;
 mod library;
@@ -171,7 +172,8 @@ pub fn run() {
         .plugin(android_storage::plugin())
         .plugin(apk_update::plugin())
         .plugin(system_insets::plugin())
-        .plugin(platform::applications::plugin());
+        .plugin(platform::applications::plugin())
+        .plugin(handoff::android::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]

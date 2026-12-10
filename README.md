@@ -72,6 +72,9 @@ capability contract and the distinction between automated evidence and real-devi
   BIOS, applies sensible settings and launches the game. Ports that ship a
   [`recomplauncher.json`](docs/recomplauncher-support.md) profile get their setup (game files,
   extraction, first build) and saves handled the same way.
+- **[Handoff](https://github.com/ensapra/handoff) support.** Games and emulators that ship a
+  `handoff.json` are started, given their files and BIOS, and have their saves synced with RomM
+  through their own commands, on desktop and Android ([details](docs/handoff-support.md)).
 - **Your library, from several sources:** [RomM](https://github.com/rommapp/romm) servers and
   local folders in RomM's layout (only ever read), side by side. Games come in only through
   sources; on Android, folders come from the system folder picker. The Library opens on a folder
