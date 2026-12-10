@@ -86,6 +86,8 @@ Planned, not started.
 - [x] Hide AI-generated ports and emulators (Settings › Store)
 - [x] Game and port/emulator info share one window, with a blurred banner wallpaper ([#113](https://github.com/ensapra/romora/pull/113))
 - [x] Ports with a `recomplauncher.json` profile: guided setup, extraction and checks, first build, launch and save archive ([details](recomplauncher-support.md), [play validation](play-validation.md))
+- [x] Handoff (`handoff.json`) support: launch, file/BIOS import, save sync through the game's own commands, desktop and Android ([details](handoff-support.md))
+- [ ] Handoff: check with a real game shipping `handoff.json`; `settings` export/import; language option
 - [x] Several game sources at once (RomM servers and folders), added and removed in Settings › Library
 - [x] ~~Add ROMs~~ removed from the UI (2026-12-06): games come in only through sources. Rust `imports` backend still to remove
 - [x] Android games folders through the system folder picker (needs a device check)

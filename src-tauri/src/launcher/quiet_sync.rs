@@ -90,7 +90,15 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Vec<String>
     let launcher = app.state::<Launcher>();
     let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Vec::new()) };
     let game = app.state::<Library>().game_file(game_id).await?;
-    if let Some(b) = emulator_saves(app, &game) {
+    // A game with Handoff saves exports them itself; else the emulator's folder is read.
+    let choice = launcher.records.get(game_id).choice.and_then(|c| manifest(&c).ok());
+    let handoff = match &choice {
+        Some(m) => super::handoff::saves_for(app, m, &game).await,
+        None => None,
+    };
+    if let Some((found, saves)) = &handoff {
+        found.collect(saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+    } else if let Some(b) = emulator_saves(app, &game) {
         let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
         bridge::collect(&b, &game.save_dir, &game.path, since)
             .map_err(|e| format!("Saves could not be collected: {e}"))?;

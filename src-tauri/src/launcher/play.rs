@@ -28,9 +28,12 @@ pub(super) async fn run(
     } else {
         install_path.clone()
     };
+    // The program's own handoff.json, when it ships one, says how to start it and move its
+    // files and saves; it replaces a port's recomplauncher.json setup.
+    let handoff = super::handoff::locate(app, &m, &build, &install_dir).await;
     // A port with a recomplauncher profile may extract what it needs itself, or not need the ROM.
     #[cfg(not(target_os = "android"))]
-    let native_begin = if m.kind == Kind::Port {
+    let native_begin = if m.kind == Kind::Port && handoff.is_none() {
         Some(
             recomp::begin(
                 app,
@@ -48,7 +51,9 @@ pub(super) async fn run(
     };
     #[cfg(target_os = "android")]
     let _ = pad;
-    let needs_original = {
+    let needs_original = if let Some(h) = &handoff {
+        h.needs_rom()
+    } else {
         #[cfg(not(target_os = "android"))]
         {
             native_begin
@@ -78,6 +83,15 @@ pub(super) async fn run(
 
     let mut notes = session::before_play(saves::sync_game(app, id).await)?;
     notes.extend(waiting);
+    // Handoff: the files it needs, then the latest synced saves, before it starts.
+    let handoff_saves = handoff.as_ref().and_then(|h| h.game_saves(&m, &game));
+    if let Some(h) = &handoff {
+        notes.extend(h.set_up(app, &m, &game).await?);
+        if let Some(s) = &handoff_saves {
+            std::fs::create_dir_all(&game.save_dir).map_err(|e| format!("Could not create the save folder: {e}"))?;
+            h.restore(s).await?;
+        }
+    }
     #[cfg(not(target_os = "android"))]
     let native = if let Some(pending) = native_begin.and_then(|begun| begun.pending) {
         pending.saves.restore()?;
@@ -114,7 +128,9 @@ pub(super) async fn run(
         }
     };
     // Saves that will stay where the program keeps them: say so, never lose them silently.
-    let support = if m.kind == Kind::Port {
+    let support = if handoff_saves.is_some() {
+        save_support::SaveSupport::Synced
+    } else if m.kind == Kind::Port {
         save_support::for_port(&m, platform, manifest_setup.then_some(native_owns_saves))
     } else {
         save_support::for_game(&m, platform, &game.platform)
@@ -135,6 +151,7 @@ pub(super) async fn run(
     let window = lib.settings().window_mode;
     let args = spec::args(&build, m.kind, window, &values);
     if !manifest_setup
+        && handoff.is_none()
         && m.kind == Kind::Port
         && !args
             .iter()
@@ -146,6 +163,16 @@ pub(super) async fn run(
             m.name,
             game.path.display()
         ));
+    }
+
+    #[cfg(target_os = "android")]
+    if let Some(h) = &handoff {
+        // Saves come back once Romora is in front again (quiet_sync), through the game itself.
+        start_session(app);
+        h.launch(app, &game, window)?;
+        emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
+        let _ = (native_owns_saves, args, handoff_saves);
+        return Ok(());
     }
 
     #[cfg(target_os = "android")]
@@ -264,7 +291,8 @@ pub(super) async fn run(
 
     #[cfg(not(target_os = "android"))]
     {
-        let native_command = native.as_ref().and_then(|native| native.command.clone());
+        let handoff_command = handoff.as_ref().map(|h| h.command(&game, window)).transpose()?;
+        let native_command = handoff_command.clone().or_else(|| native.as_ref().and_then(|native| native.command.clone()));
         let image_fallback = appimage_root
             .as_ref()
             .map(|root| recomp::appimage_fallback(root))
@@ -277,7 +305,7 @@ pub(super) async fn run(
         } else {
             spec::resolve_program(&install_path, &build, &m.id, &m.name)?
         };
-        if native_command.is_none() && build.rom_beside_executable {
+        if native_command.is_none() && handoff.is_none() && build.rom_beside_executable {
             let beside = program
                 .parent()
                 .unwrap_or(&install_dir)
@@ -287,7 +315,14 @@ pub(super) async fn run(
                     .map_err(|e| format!("Could not put the ROM next to {}: {e}", m.name))?;
             }
         }
-        let (env, args) = if let Some(native) = &native {
+        let (env, args) = if handoff_command.is_some() {
+            // Without Handoff saves, the Addon's emulator setup still points its saves at Romora's folder.
+            if handoff_saves.is_none() && m.kind == Kind::Emulator {
+                (set_up(app, &m, &game, &program, &install_dir, &[]).await?.0, args)
+            } else {
+                (Default::default(), args)
+            }
+        } else if let Some(native) = &native {
             (
                 if native.command.is_none() {
                     native.fallback_env.clone()
@@ -310,7 +345,7 @@ pub(super) async fn run(
             .await?
         };
         let cwd = program.parent().unwrap_or(&install_dir).to_path_buf();
-        let emulator_saves = if native_owns_saves {
+        let emulator_saves = if native_owns_saves || handoff_saves.is_some() {
             None
         } else {
             bridge::folder(
@@ -322,13 +357,15 @@ pub(super) async fn run(
         if let Some(bridge) = &emulator_saves {
             bridge::put_in_place(&game.save_dir, bridge, &game.path)?;
         }
-        let cmd = native_command.unwrap_or(spec::Command {
-            program,
-            args,
-            cwd,
-            env,
-            completion: None,
-        });
+        let cmd = match native_command {
+            Some(mut cmd) => {
+                if handoff_command.is_some() {
+                    cmd.env.extend(env);
+                }
+                cmd
+            }
+            None => spec::Command { program, args, cwd, env, completion: None },
+        };
         // BIOS downloads and configuration are preparation, not time spent playing.
         let (started, started_unix) = start_session(app);
         emit(
@@ -379,6 +416,13 @@ pub(super) async fn run(
                 return Err(format!("The port's saves were not collected or synced: {e}").into());
             }
         }
+        let failure = match (&handoff, &handoff_saves) {
+            (Some(h), Some(s)) => match h.collect(s).await {
+                Ok(_) => failure,
+                Err(e) => Some(failure.map_or_else(|| format!("Saves were not collected: {e}"), |f| format!("{f}\nSaves were not collected: {e}"))),
+            },
+            _ => failure,
+        };
         // Even a short failed session may have written a save: collect it before reporting
         // the failure, without counting the attempt as play time.
         finish(

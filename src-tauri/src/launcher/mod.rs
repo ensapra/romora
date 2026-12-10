@@ -7,6 +7,7 @@
 //! - `bundle`: the program inside a macOS `.app`
 //! - `install`: waits for the ROM and app downloads
 //! - `process`: starts the program or the Android intent
+//! - `handoff`: a port or emulator's own `handoff.json` (launch, files, saves)
 
 mod app_folders;
 mod bridge;
@@ -15,6 +16,7 @@ mod shared;
 #[cfg(target_os = "android")]
 mod android;
 mod bundle;
+mod handoff;
 mod install;
 mod lifecycle;
 mod play;
@@ -359,6 +361,18 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
 pub async fn setup_game(app: AppHandle, id: String, option: Option<String>) -> Result<Option<autosetup::MissingBios>, String> {
     let game = app.state::<Library>().game_file(&id).await?;
     let m = choose(&app, &game, option).await?;
+    // A handoff.json imports its own files; the game file comes with Play when it isn't here yet.
+    if let (Some(installed), Some(build)) = (install::installed(&app, &m.id), m.build_for(catalog::current_platform())) {
+        let path = PathBuf::from(installed.path);
+        let dir = if path.is_file() { path.parent().unwrap_or(Path::new("")).to_path_buf() } else { path };
+        if let Some(h) = handoff::locate(&app, &m, build, &dir).await {
+            app.state::<Launcher>().records.update(&id, |r| r.choice = Some(m.id.clone()))?;
+            if !h.needs_rom() || game.downloaded {
+                h.set_up(&app, &m, &game).await?;
+            }
+            return Ok(None);
+        }
+    }
     #[cfg(not(target_os = "android"))]
     if m.kind == Kind::Port {
         app.state::<Launcher>().records.update(&id, |r| r.choice = Some(m.id.clone()))?;
