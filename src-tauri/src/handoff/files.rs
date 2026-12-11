@@ -66,6 +66,10 @@ fn find(file: &File, lib: &Library) -> Result<Option<PathBuf>, String> {
     Ok(None)
 }
 
+fn still_open(name: &str) -> String {
+    format!("{name} is still open (maybe in the background). Close it, then press Play again.")
+}
+
 /// Imports every file the game still needs, then runs `ready`. `imported` is what earlier
 /// runs already handed over (file id to stamp); it is updated as files are imported.
 /// Returns notes for the player; an error means the game can't start yet.
@@ -93,6 +97,7 @@ pub fn set_up(handoff: &Handoff, game: Option<&Game>, lib: &Library, runner: &dy
             }
             Outcome::Unsupported => notes.push(format!("{} can't take {} from Romora; add it in the game.", handoff.name, file.label)),
             Outcome::BadFile(e) => return Err(format!("{} refused {} ({}): {e}", handoff.name, file.label, path.display())),
+            Outcome::Busy => return Err(still_open(&handoff.name)),
             Outcome::Denied => return Err(format!("{} didn't allow Romora to add {}. Allow it when {} asks, then press Play again.", handoff.name, file.label, handoff.name)),
             other => return Err(format!("{} could not add {}: {other:?}", handoff.name, file.label)),
         }
@@ -110,6 +115,7 @@ pub fn set_up(handoff: &Handoff, game: Option<&Game>, lib: &Library, runner: &dy
                 let names: Vec<String> = ids.iter().map(|id| label(id)).collect();
                 Err(format!("{} still needs: {}. Put them in {}, then press Play again.", handoff.name, names.join(", "), missing.first().map_or("the BIOS folder".into(), |f| where_(f))))
             }
+            Outcome::Busy => Err(still_open(&handoff.name)),
             Outcome::Denied => Err(format!("{} didn't allow Romora to check its files. Allow it when {} asks, then press Play again.", handoff.name, handoff.name)),
             // A failed check doesn't block Play: the game will say what it lacks itself.
             other => {

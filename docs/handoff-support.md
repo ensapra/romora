@@ -1,11 +1,11 @@
 # Handoff support
 
-[Handoff](https://github.com/ensapra/handoff) is an open, launcher-neutral format: a game or
+[Handoff](https://github.com/ensapra/handoff-spec) is an open, launcher-neutral format: a game or
 emulator ships a `handoff.json` in its own build that says how to start it and which of its
 own commands move files in (the game, BIOS, keys) and saves in and out. Commands only, never
 paths, so it works the same on every platform, Android's private app storage included.
 
-Romora reads Handoff draft 0.1 (`"handoff": 1`). The code is in `src-tauri/src/handoff/`
+Romora reads Handoff draft 0.1 (`"handoff": 1`), including exit code `6` (busy) and the Android close notice. The code is in `src-tauri/src/handoff/`
 (the format, commands, files and saves, all unit-tested) and `src-tauri/src/launcher/handoff.rs`
 (where Play uses it). The Android side is `src-tauri/android/HandoffPlugin.kt`.
 
@@ -51,8 +51,17 @@ by piece over what its Addon says:
 - **Android.** Commands go to the app's `handoff.action.COMMAND` activity with
   `startActivityForResult`, one file shared per command (read for imports, write for exports),
   the game file as the `rom` extra (read only). The player allows Romora once in the game.
-  Saves are exported when Romora is back in front and the save folder has been quiet (the same
-  quiet sync as other Android saves), or before the next Play.
+  When the game has `"close_notice": true`, Romora passes it a `handoff_closed`
+  `PendingIntent` (immutable, only reaching Romora's own unexported receiver) and exports its
+  saves within about 10 seconds of the notice. Without it, or when the game is killed before it
+  can send it, saves are exported once Romora is back in front and the save folder has been
+  quiet for 45 seconds (the same quiet sync as other Android saves), on the next start, or
+  before the next Play.
+- **Busy.** A command answered `6` (Android `RESULT_FIRST_USER + 6`) means the game is still
+  running, maybe in the background. It is never a failure: after a session the saves stay
+  waiting and Romora asks again every minute (up to 30 minutes), then on the next start or
+  Play. Before Play, a busy game stops the restore and the player is asked to close it first,
+  so an older save never replaces a newer one.
 
 ## Not used yet
 

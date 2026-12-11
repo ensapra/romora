@@ -8,7 +8,8 @@
 //!   through `saves.export` / `saves.import` and syncs with RomM like any save file. Without
 //!   it, the Addon's save rules still apply.
 //!
-//! A port with a handoff.json no longer runs its recomplauncher.json setup.
+//! A port with a handoff.json no longer runs its recomplauncher.json setup. A command answered
+//! "busy" (the game is still running, which Android can't always see) is tried again later.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,7 +20,7 @@ use tauri::{AppHandle, Manager};
 use crate::catalog::{Build, Manifest};
 use crate::handoff::files::{self, Library as FileLibrary};
 use crate::handoff::manifest::{fill, FileType, Handoff, Values};
-use crate::handoff::saves::{archive_name, GameSaves};
+use crate::handoff::saves::{archive_name, Collected, GameSaves};
 use crate::handoff::Runner;
 use crate::library::{GameFile, Library};
 use crate::settings::WindowMode;
@@ -169,7 +170,7 @@ impl Found {
     pub fn launch(&self, app: &AppHandle, game: &GameFile, window: WindowMode) -> Result<(), String> {
         let args = self.start_args(game, window)?;
         let rom = (self.handoff.kind == crate::handoff::manifest::Kind::Emulator).then_some(game.path.as_path());
-        crate::handoff::android::launch(app, &self.package, &args, rom).map_err(|e| format!("Android could not open {}: {e}", self.handoff.name))
+        crate::handoff::android::launch(app, &self.package, &args, rom, self.handoff.launch.close_notice).map_err(|e| format!("Android could not open {}: {e}", self.handoff.name))
     }
 
     /// Imports the files the game needs (BIOS from RomM first, when it has them) and runs
@@ -214,8 +215,19 @@ impl Found {
         tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref())).await.map_err(|e| e.to_string())?
     }
 
+    /// Android: whether the game said it has closed (games with `close_notice`). Answered once.
+    pub async fn closed(&self, app: &AppHandle) -> bool {
+        #[cfg(target_os = "android")]
+        if self.handoff.launch.close_notice {
+            let (app, package) = (app.clone(), self.package.clone());
+            return tauri::async_runtime::spawn_blocking(move || crate::handoff::android::closed(&app, &package)).await.unwrap_or(false);
+        }
+        let _ = app;
+        false
+    }
+
     /// After playing: puts the game's saves in its save folder when they changed.
-    pub async fn collect(&self, saves: &GameSaves) -> Result<bool, String> {
+    pub async fn collect(&self, saves: &GameSaves) -> Result<Collected, String> {
         let (runner, saves) = (self.runner.clone(), saves.clone());
         tauri::async_runtime::spawn_blocking(move || saves.collect(runner.as_ref())).await.map_err(|e| e.to_string())?
     }

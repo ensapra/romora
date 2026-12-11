@@ -38,6 +38,10 @@ pub struct Launch {
     pub options: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub env: BTreeMap<String, String>,
+    /// Android: the game sends the launcher's `handoff_closed` notice when it closes.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    #[serde(default)]
+    pub close_notice: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -318,7 +322,8 @@ mod tests {
         "program": { "windows": "Dusklight.exe", "linux": "Dusklight", "macos": "Dusklight.app", "android": "com.example.dusklight" },
         "args": ["--handoff"],
         "options": { "fullscreen": ["--fullscreen"], "windowed": ["--windowed"], "language": ["--lang", "{value}"] },
-        "env": { "GAME_MODE": "1", "LD_PRELOAD": "evil.so", "PATH": "x" }
+        "env": { "GAME_MODE": "1", "LD_PRELOAD": "evil.so", "PATH": "x" },
+        "close_notice": true
       },
       "files": [ { "id": "game", "type": "game", "label": "Your copy", "extensions": ["iso", "RVZ"],
                    "sha256": ["AA00000000000000000000000000000000000000000000000000000000000000"], "import": ["--import-game", "{file}"] } ],
@@ -334,6 +339,7 @@ mod tests {
         assert_eq!(h.files[0].kind, FileType::Game);
         assert!(h.saves.as_ref().unwrap().same_on_all);
         assert!(h.saves_per_game().is_some());
+        assert!(h.launch.close_notice);
     }
 
     #[test]

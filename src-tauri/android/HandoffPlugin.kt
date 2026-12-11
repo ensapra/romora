@@ -1,10 +1,15 @@
 package dev.romora.app
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import androidx.activity.result.ActivityResult
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -15,6 +20,7 @@ import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 @InvokeArg
 class HandoffPackageArgs {
@@ -26,6 +32,7 @@ class HandoffLaunchArgs {
   lateinit var packageName: String
   var args: Array<String> = arrayOf()
   var rom: String? = null
+  var closeNotice: Boolean = false
 }
 
 @InvokeArg
@@ -43,9 +50,35 @@ class HandoffCommandArgs {
  * app's handoff.action.COMMAND activity with startActivityForResult, so the game knows who asks
  * and the player allows Romora once; the one file it needs is shared as a content:// link that
  * Android withdraws when the game's activity finishes.
+ *
+ * Games with "close_notice" get a handoff_closed PendingIntent at launch and send it once when
+ * the player closes them; Romora notes the package here and Rust asks for it (closed), so saves
+ * sync right away instead of after the quiet wait. The PendingIntent is immutable and only
+ * reaches Romora's own unexported receiver.
  */
 @TauriPlugin
 class HandoffPlugin(private val activity: Activity) : Plugin(activity) {
+
+  companion object {
+    private const val CLOSED = "dev.romora.app.HANDOFF_CLOSED"
+    private val closedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+  }
+
+  init {
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("package")?.let { closedPackages.add(it) }
+      }
+    }
+    ContextCompat.registerReceiver(activity.applicationContext, receiver, IntentFilter(CLOSED), ContextCompat.RECEIVER_NOT_EXPORTED)
+  }
+
+  /** Whether the game sent its close notice since it was started (answered once). */
+  @Command
+  fun closed(invoke: Invoke) {
+    val pkg = invoke.parseArgs(HandoffPackageArgs::class.java).packageName
+    invoke.resolve(JSObject().apply { put("closed", closedPackages.remove(pkg)) })
+  }
 
   private fun uriOf(path: String): Uri =
     FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(path))
@@ -79,6 +112,12 @@ class HandoffPlugin(private val activity: Activity) : Plugin(activity) {
       }
       intent.putExtra("args", a.args).putExtra("HANDOFF", true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+      closedPackages.remove(a.packageName)
+      if (a.closeNotice) {
+        val notice = Intent(CLOSED).setPackage(activity.packageName).putExtra("package", a.packageName)
+        intent.putExtra("handoff_closed", PendingIntent.getBroadcast(activity, a.packageName.hashCode(), notice,
+          PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+      }
       activity.startActivity(intent)
       invoke.resolve()
     } catch (e: Exception) {
