@@ -76,7 +76,11 @@ pub(super) async fn run(
     emit(app, id, Stage::Syncing, name, None, None);
     // Saves the last session left waiting (Android) come back first, from the emulator
     // they were played with, before the choice changes.
-    let waiting = super::quiet_sync::settle(app, id).await.err().map(|e| format!("Saves from last time were not synced: {e}"));
+    let waiting = match super::quiet_sync::settle(app, id).await {
+        Ok(super::quiet_sync::Settled::StillOpen) => Some(format!("{} is still open from last time, so its saves sync once it closes.", m.name)),
+        Ok(super::quiet_sync::Settled::Synced(_)) => None,
+        Err(e) => Some(format!("Saves from last time were not synced: {e}")),
+    };
     app.state::<Launcher>()
         .records
         .update(id, |r| r.choice = Some(m.id.clone()))?;
@@ -418,6 +422,12 @@ pub(super) async fn run(
         }
         let failure = match (&handoff, &handoff_saves) {
             (Some(h), Some(s)) => match h.collect(s).await {
+                // Another copy is still running (it started a second process): the next
+                // session's export picks these saves up.
+                Ok(crate::handoff::saves::Collected::Busy) => {
+                    log::info!("game {id}: {} still busy after it exited; saves collected next time", m.name);
+                    failure
+                }
                 Ok(_) => failure,
                 Err(e) => Some(failure.map_or_else(|| format!("Saves were not collected: {e}"), |f| format!("{f}\nSaves were not collected: {e}"))),
             },

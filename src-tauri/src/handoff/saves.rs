@@ -26,6 +26,23 @@ struct State {
     info: Option<serde_json::Value>,
 }
 
+enum Export {
+    Written,
+    Nothing,
+    Busy,
+}
+
+/// What collecting the saves after a session did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Collected {
+    /// The archive in the save folder is new.
+    Changed,
+    /// Nothing new to store.
+    Unchanged,
+    /// The game is still running (Android can't always tell): try again once it has closed.
+    Busy,
+}
+
 /// One game's saves through Handoff.
 #[derive(Debug, Clone)]
 pub struct GameSaves {
@@ -71,6 +88,7 @@ impl GameSaves {
 
     fn explain(&self, what: &str, outcome: Outcome) -> String {
         match outcome {
+            Outcome::Busy => format!("{} is still open (maybe in the background). Close it, then try again.", self.label),
             Outcome::Denied => format!("{} didn't allow Romora to {what}. Allow it when {} asks, then try again.", self.label, self.label),
             Outcome::Unsupported => format!("{} can't {what} in this version.", self.label),
             Outcome::BadFile(e) => format!("{} refused the saves: {e}", self.label),
@@ -79,26 +97,20 @@ impl GameSaves {
         }
     }
 
-    /// Exports the game's current saves into `to`. False when it has none yet.
-    fn export_to(&self, runner: &dyn Runner, to: &Path) -> Result<bool, String> {
+    /// Exports the game's current saves into `to`.
+    fn export_to(&self, runner: &dyn Runner, to: &Path) -> Result<Export, String> {
         let _ = std::fs::remove_file(to);
-        match runner.run(&self.call(&self.saves.export, Some((to, Access::Write))))? {
-            Outcome::Done(_) => {
-                if to.metadata().map(|m| m.len()).unwrap_or(0) == 0 {
-                    // Some games answer "done" without writing anything when they have no saves.
-                    let _ = std::fs::remove_file(to);
-                    return Ok(false);
-                }
-                Ok(true)
-            }
-            Outcome::Nothing => {
-                let _ = std::fs::remove_file(to);
-                Ok(false)
-            }
-            other => {
-                let _ = std::fs::remove_file(to);
-                Err(self.explain("export its saves", other))
-            }
+        let outcome = runner.run(&self.call(&self.saves.export, Some((to, Access::Write))))?;
+        let written = matches!(outcome, Outcome::Done(_)) && to.metadata().map(|m| m.len()).unwrap_or(0) > 0;
+        if !written {
+            let _ = std::fs::remove_file(to);
+        }
+        match outcome {
+            Outcome::Done(_) if written => Ok(Export::Written),
+            // Some games answer "done" without writing anything when they have no saves.
+            Outcome::Done(_) | Outcome::Nothing => Ok(Export::Nothing),
+            Outcome::Busy => Ok(Export::Busy),
+            other => Err(self.explain("export its saves", other)),
         }
     }
 
@@ -135,8 +147,10 @@ impl GameSaves {
         std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
         let to = dir.join(format!("{}-{stamp}.zip", self.name));
-        if !self.export_to(runner, &to).map_err(|e| format!("{e} Romora keeps a copy before restoring, so nothing was changed."))? {
-            return Ok(());
+        match self.export_to(runner, &to).map_err(|e| format!("{e} Romora keeps a copy before restoring, so nothing was changed."))? {
+            Export::Written => {}
+            Export::Nothing => return Ok(()),
+            Export::Busy => return Err(self.explain("restore its saves", Outcome::Busy)),
         }
         let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)
             .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("{}-", self.name)))).collect())
@@ -157,17 +171,19 @@ impl GameSaves {
     }
 
     /// After playing: exports the saves into the save folder when they changed, for save
-    /// sync to upload. Returns whether the archive there changed.
-    pub fn collect(&self, runner: &dyn Runner) -> Result<bool, String> {
+    /// sync to upload.
+    pub fn collect(&self, runner: &dyn Runner) -> Result<Collected, String> {
         let archive = self.archive();
         let mut state = self.state();
         let info = self.info(runner);
         if info.is_some() && info == state.info && archive.is_file() {
-            return Ok(false);
+            return Ok(Collected::Unchanged);
         }
         let temp = self.temp("export");
-        if !self.export_to(runner, &temp)? {
-            return Ok(false);
+        match self.export_to(runner, &temp)? {
+            Export::Written => {}
+            Export::Nothing => return Ok(Collected::Unchanged),
+            Export::Busy => return Ok(Collected::Busy),
         }
         let digest = match archive::check(&temp) {
             Ok(d) => d,
@@ -185,7 +201,7 @@ impl GameSaves {
         state.digest = Some(digest);
         state.info = info;
         self.save_state(&state)?;
-        Ok(changed)
+        Ok(if changed { Collected::Changed } else { Collected::Unchanged })
     }
 }
 
@@ -200,12 +216,16 @@ mod tests {
     struct FakeGame {
         saves: RefCell<Vec<(String, Vec<u8>)>>,
         calls: RefCell<Vec<String>>,
+        running: std::cell::Cell<bool>,
     }
 
     impl Runner for FakeGame {
         fn run(&self, call: &Call) -> Result<Outcome, String> {
             let verb = call.command[0].clone();
             self.calls.borrow_mut().push(verb.clone());
+            if self.running.get() {
+                return Ok(Outcome::Busy);
+            }
             match verb.as_str() {
                 "--export" => {
                     let saves = self.saves.borrow();
@@ -252,12 +272,12 @@ mod tests {
         assert_eq!(g.archive(), dir.join("dusk_light.handoff.zip"));
         let game = FakeGame::default();
         // No saves yet: nothing to collect, nothing to restore.
-        assert!(!g.collect(&game).unwrap());
+        assert_eq!(g.collect(&game).unwrap(), Collected::Unchanged);
         assert!(!g.restore(&game).unwrap());
         game.saves.borrow_mut().push(("0/slot.sav".into(), b"level 1".to_vec()));
-        assert!(g.collect(&game).unwrap());
+        assert_eq!(g.collect(&game).unwrap(), Collected::Changed);
         // Same saves again: no new archive, and the game already has this one.
-        assert!(!g.collect(&game).unwrap());
+        assert_eq!(g.collect(&game).unwrap(), Collected::Unchanged);
         assert!(!g.restore(&game).unwrap());
         // Another device's newer archive arrives through RomM: imported once, after a backup.
         write_zip(&g.archive(), &[("0/slot.sav", b"level 9")]);
@@ -269,6 +289,24 @@ mod tests {
         // Hidden state and temporary files never sit where sync would upload them.
         let visible: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).collect();
         assert_eq!(visible, ["dusk_light.handoff.zip"]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_game_still_running_is_retried_later_and_nothing_changes() {
+        let dir = temp("busy");
+        let s = saves();
+        let g = GameSaves { saves: s, dir: dir.clone(), name: "x.handoff".into(), rom: None, game: None, label: "X".into() };
+        let game = FakeGame::default();
+        game.saves.borrow_mut().push(("a.sav".into(), b"1".to_vec()));
+        game.running.set(true);
+        assert_eq!(g.collect(&game).unwrap(), Collected::Busy);
+        assert!(!g.archive().exists());
+        // A restore never goes ahead without its backup.
+        write_zip(&g.archive(), &[("a.sav", b"2")]);
+        assert!(g.restore(&game).unwrap_err().contains("still open"));
+        game.running.set(false);
+        assert!(g.restore(&game).unwrap());
         std::fs::remove_dir_all(dir).ok();
     }
 

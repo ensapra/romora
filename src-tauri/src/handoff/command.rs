@@ -35,6 +35,9 @@ pub enum Outcome {
     BadFile(String),
     /// Exit 5 (`ready`): these `files` ids are missing.
     Missing(Vec<String>),
+    /// Exit 6: the game (or another command) is still running. Nothing changed; try again
+    /// once it has closed.
+    Busy,
     /// Android: the player didn't allow Romora.
     Denied,
     Failed(String),
@@ -53,6 +56,7 @@ impl Outcome {
             Some(3) => Outcome::Unsupported,
             Some(4) => Outcome::BadFile(message()),
             Some(5) => Outcome::Missing(missing_ids(stdout)),
+            Some(6) => Outcome::Busy,
             _ => Outcome::Failed(message()),
         }
     }
@@ -69,6 +73,7 @@ impl Outcome {
             4 => Outcome::Unsupported,
             5 => Outcome::BadFile(error()),
             6 => Outcome::Missing(missing),
+            7 => Outcome::Busy,
             _ => Outcome::Failed(error()),
         }
     }
@@ -162,6 +167,7 @@ mod tests {
         assert_eq!(Outcome::from_exit(Some(3), "", ""), Outcome::Unsupported);
         assert_eq!(Outcome::from_exit(Some(4), "", "bad bios"), Outcome::BadFile("bad bios".into()));
         assert_eq!(Outcome::from_exit(Some(5), r#"{"missing": ["bios", 3]}"#, ""), Outcome::Missing(vec!["bios".into()]));
+        assert_eq!(Outcome::from_exit(Some(6), "", ""), Outcome::Busy);
         assert!(matches!(Outcome::from_exit(Some(1), "", ""), Outcome::Failed(_)));
         assert!(matches!(Outcome::from_exit(None, "", ""), Outcome::Failed(_)));
     }
@@ -174,6 +180,7 @@ mod tests {
         assert_eq!(Outcome::from_android(4, None, None, vec![]), Outcome::Unsupported);
         assert_eq!(Outcome::from_android(5, None, Some("wrong".into()), vec![]), Outcome::BadFile("wrong".into()));
         assert_eq!(Outcome::from_android(6, None, None, vec!["keys".into()]), Outcome::Missing(vec!["keys".into()]));
+        assert_eq!(Outcome::from_android(7, None, None, vec![]), Outcome::Busy);
         assert!(matches!(Outcome::from_android(2, None, None, vec![]), Outcome::Failed(_)));
     }
 

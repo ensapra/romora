@@ -14,12 +14,15 @@ use super::bridge::{self, Bridge};
 use super::status::{emit, Stage};
 use super::{manifest, session, Launcher};
 use crate::catalog;
+use crate::handoff::saves::{Collected, GameSaves};
 use crate::library::{GameFile, Library};
 use crate::saves;
 
 /// How long the save files must stay unchanged before Romora treats them as written.
 const STABLE: Duration = Duration::from_secs(45);
 const TICK: Duration = Duration::from_secs(10);
+/// How often a Handoff game that answered "busy" (still open) is asked again.
+const RETRY: Duration = Duration::from_secs(60);
 /// After this, stop watching; the next app start or Play of the game picks it up.
 const GIVE_UP: Duration = Duration::from_secs(30 * 60);
 
@@ -83,21 +86,29 @@ pub(super) fn mark_pending(app: &AppHandle, game_id: &str, since: i64) {
     }
 }
 
+/// How a quiet sync went.
+#[derive(Debug)]
+pub(super) enum Settled {
+    /// Synced (or nothing was waiting); notes worth showing, such as a conflict.
+    Synced(Vec<String>),
+    /// The game answered "busy" (Handoff): it is still running, maybe in the background.
+    /// The saves stay waiting and nothing changed.
+    StillOpen,
+}
+
 /// Collects the emulator's saves and syncs them with RomM, if the game has saves waiting.
-/// Clears the mark only when everything went through. Returns notes worth showing (a
-/// conflict, say); an error means the saves are still waiting.
-pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Vec<String>, String> {
+/// Clears the mark only when everything went through; an error means the saves are still
+/// waiting.
+pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, String> {
     let launcher = app.state::<Launcher>();
-    let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Vec::new()) };
+    let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Settled::Synced(Vec::new())) };
     let game = app.state::<Library>().game_file(game_id).await?;
     // A game with Handoff saves exports them itself; else the emulator's folder is read.
-    let choice = launcher.records.get(game_id).choice.and_then(|c| manifest(&c).ok());
-    let handoff = match &choice {
-        Some(m) => super::handoff::saves_for(app, m, &game).await,
-        None => None,
-    };
-    if let Some((found, saves)) = &handoff {
-        found.collect(saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+    if let Some((found, saves)) = handoff_saves(app, &game).await {
+        let collected = found.collect(&saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+        if collected == Collected::Busy {
+            return Ok(Settled::StillOpen);
+        }
     } else if let Some(b) = emulator_saves(app, &game) {
         let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
         bridge::collect(&b, &game.save_dir, &game.path, since)
@@ -109,46 +120,69 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Vec<String>
     }
     let notes = session::after_play(Ok(report));
     launcher.records.update(game_id, |r| r.pending_sync = None)?;
-    Ok(notes)
+    Ok(Settled::Synced(notes))
 }
 
-/// Tells the UI how a quiet sync went, without touching what's playing.
-fn report(app: &AppHandle, game_id: &str, outcome: Result<Vec<String>, String>) {
+/// The game's Handoff saves, for the way to play it was last played with.
+async fn handoff_saves(app: &AppHandle, game: &GameFile) -> Option<(super::handoff::Found, GameSaves)> {
+    let choice = app.state::<Launcher>().records.get(&game.id).choice?;
+    let m = manifest(&choice).ok()?;
+    super::handoff::saves_for(app, &m, game).await
+}
+
+/// Tells the UI how a quiet sync went, without touching what's playing. A game still open
+/// says nothing: its saves sync once it closes, on the next start, or before the next Play.
+fn report(app: &AppHandle, game_id: &str, outcome: Result<Settled, String>) {
     match outcome {
-        Ok(notes) => emit(app, game_id, Stage::SavesSynced, None, (!notes.is_empty()).then(|| notes.join("\n")), None),
+        Ok(Settled::Synced(notes)) => emit(app, game_id, Stage::SavesSynced, None, (!notes.is_empty()).then(|| notes.join("\n")), None),
+        Ok(Settled::StillOpen) => log::info!("game {game_id}: still open; saves sync later"),
         Err(e) => emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None),
     }
 }
 
-/// After returning from the game: waits until its save files stop changing, then syncs.
+/// After returning from the game: syncs once its save files stop changing, or right away
+/// when a Handoff game says it closed. A Handoff game that is still open ("busy") is asked
+/// again every `RETRY` until `GIVE_UP`.
 pub(super) fn after_return(app: AppHandle, game_id: String) {
     tauri::async_runtime::spawn(async move {
         let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
+        let handoff = handoff_saves(&app, &game).await;
         let bridge = emulator_saves(&app, &game);
         let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
         let look = || fingerprint(&dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
         let start = std::time::Instant::now();
         let mut last = look();
         let mut quiet_since = std::time::Instant::now();
+        let mut wait = STABLE;
         loop {
             tokio::time::sleep(TICK).await;
             // Playing again (this game or another): that launch syncs what's waiting first.
             if app.state::<Launcher>().is_playing() || app.state::<Launcher>().records.get(&game_id).pending_sync.is_none() {
                 return;
             }
+            let closed = match &handoff {
+                Some((found, _)) => found.closed(&app).await,
+                None => false,
+            };
             let now = look();
             if now != last {
                 last = now;
                 quiet_since = std::time::Instant::now();
-            } else if quiet_since.elapsed() >= STABLE {
-                break;
+            }
+            if closed || quiet_since.elapsed() >= wait {
+                match settle(&app, &game_id).await {
+                    Ok(Settled::StillOpen) => {
+                        quiet_since = std::time::Instant::now();
+                        wait = RETRY;
+                    }
+                    outcome => return report(&app, &game_id, outcome),
+                }
             }
             if start.elapsed() >= GIVE_UP {
-                log::info!("game {game_id}: saves kept changing; syncing on the next start or Play");
+                log::info!("game {game_id}: saves not settled yet; syncing on the next start or Play");
                 return;
             }
         }
-        report(&app, &game_id, settle(&app, &game_id).await);
     });
 }
 
