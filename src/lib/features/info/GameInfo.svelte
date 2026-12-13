@@ -11,7 +11,6 @@
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, syncSave } from "$lib/state/state.svelte";
   import { makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
-  import { isAndroid } from "$lib/platform/platform.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
@@ -295,18 +294,16 @@
       {/if}
       <!-- Where the game's files are, in the file manager. -->
       <div class="folders">
-        {#if game.downloaded && !isAndroid()}
+        {#if game.downloaded}
           <button class="btn ghost compact-btn" onclick={() => api.openGameFolder(game.id, "rom").catch((e) => (error = String(e)))}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
             Game folder
           </button>
         {/if}
-        {#if !isAndroid()}
         <button class="btn ghost compact-btn" onclick={() => api.openGameFolder(game.id, "saves").catch((e) => (error = String(e)))}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
           Saves folder
         </button>
-        {/if}
         {#if game.downloaded && shortcutsAvailable()}
           <!-- For other front ends: it starts the game through Romora, so saves still sync. -->
           <button class="btn ghost compact-btn" title="Make a shortcut other front ends can start this game with" onclick={async () => (lib.notice = await makeShortcuts([game]))}>

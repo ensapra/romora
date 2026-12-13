@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { isAndroid } from "$lib/platform/platform.svelte";
   // Shown when a game can't be set up or played because BIOS files are missing:
   // which files, where they go, and a way to try again once they are there.
   import { onMount } from "svelte";
@@ -88,7 +87,7 @@
     <button class="btn primary" data-primary onclick={retry} disabled={busy}>
       {busy ? "Checking…" : m.sign_in ? "Sign in and check" : "Check again"}
     </button>
-    {#if !isAndroid()}<button class="btn" onclick={() => api.openBiosFolder(m.system).catch((e) => (error = String(e)))}>Open BIOS folder</button>{/if}
+    <button class="btn" onclick={() => api.openBiosFolder(m.system).catch((e) => (error = String(e)))}>Open BIOS folder</button>
     <button class="btn ghost" onclick={onClose}>Close</button>
   </div>
 </div>

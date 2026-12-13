@@ -21,6 +21,11 @@ when you sign in to something or choose to send a bug report.
 Folders you pick as a game source go through Android's own folder picker (Storage Access
 Framework); Romora only gets access to the folders you choose there.
 
+Romora's own folders (games, imported games, saves, BIOS, shortcuts) show in Android's Files app
+under "Romora", so you can copy, move, rename and delete files there; the game and saves folder
+buttons open them. Only Android's Files app and pickers can reach them, and nothing else in
+Romora's storage (settings, sign-ins, caches) is shown.
+
 Romora is not distributed on Google Play. APKs come from this repository's
 [releases](https://github.com/ensapra/romora/releases) and are all signed with the same key.
 

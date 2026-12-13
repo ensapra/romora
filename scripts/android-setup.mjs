@@ -74,6 +74,12 @@ if (!manifestText.includes('android:scheme="romora"')) {
   }
   manifestText = manifestText.replace(main[0], main[0].replace(/<\/activity>$/, `${filter}</activity>`));
 }
+// Romora's own folders (games, saves, BIOS) in the Files app, so players can copy and move
+// files there (RomoraDocumentsProvider.kt). Only the system's Files app and pickers may bind it.
+if (!manifestText.includes("RomoraDocumentsProvider")) {
+  const provider = `<provider android:name="dev.romora.app.RomoraDocumentsProvider" android:authorities="\${applicationId}.documents" android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS"><intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter></provider>`;
+  manifestText = manifestText.replace(/<\/application>/, `${provider}</application>`);
+}
 writeFileSync(manifest, manifestText);
 console.log(`Android install permissions and ${packages.length} app queries added.`);
 
