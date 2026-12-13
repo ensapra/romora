@@ -51,7 +51,7 @@ jobs:
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
           node scripts/android-container.mjs
-          npm run tauri android build -- --apk --target x86_64 --features app-container
+          for i in 1 2 3; do npm run tauri android build -- --apk --target x86_64 --features app-container && break; sleep 60; done
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
           cp "$apk" romora-container.apk
           unzip -l romora-container.apk | grep -E 'lib/' 

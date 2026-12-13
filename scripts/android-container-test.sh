@@ -97,13 +97,6 @@ romdir="$files/games/gba"
 adb shell mkdir -p "$romdir"
 adb push "$rom" "$romdir/" >/dev/null || exit 1
 name=$(basename "$rom")
-# Before the game, Romora puts the synced save into the app's own folder ({app_files}).
-own="$storage/Android/data/$guest_pkg/files"
-seed="$own/${name%.*}.sav"
-adb shell mkdir -p "$own"
-head -c 32768 /dev/zero | tr '\0' '\252' > out/seed.sav
-adb push out/seed.sav "$seed" >/dev/null
-seed_sum=$(adb shell md5sum "$seed" | cut -d' ' -f1)
 adb logcat -c
 t0=$(now_ms)
 adb shell am broadcast -n "$receiver" -a dev.romora.container.START --es package "$guest_pkg" \
@@ -130,12 +123,22 @@ adb shell "find $files/whitebox -newer $romdir/$name -type f 2>/dev/null" | grep
 echo "::endgroup::"
 save=$(adb shell "find $files/whitebox -name '${name%.*}*.sav' 2>/dev/null" | tr -d '\r' | head -1)
 if [ -n "$save" ]; then echo "SAVE=$save"; else echo "::error::No save file from the game in the container."; fail=1; fi
-# Both ways: the game used the save Romora put there, and wrote back to that same file,
-# which Romora collects after the game.
-after_sum=$(adb shell md5sum "$seed" 2>/dev/null | cut -d' ' -f1)
-if [ "$save" != "$seed" ]; then echo "::error::The game saved to $save, not to the file Romora put in place ($seed)."; fail=1
-elif [ "$after_sum" = "$seed_sum" ]; then echo "::error::The game did not write to the save Romora put in place."; fail=1
-else echo "SAVE_ROUND_TRIP=ok ($seed)"; fi
+# Up: the save is in the app's own folder ({app_files}), where Romora collects it after the game.
+own="$storage/Android/data/$guest_pkg/files/${name%.*}.sav"
+if [ "$save" != "$own" ]; then echo "::error::The game saved to $save, not to its own folder ($own) where Romora collects it."; fail=1; fi
+# Down: Romora puts a synced save in that same place before the game, and the game reads it.
+# A different save (here one filled with 0xAA) must change what the test ROM shows.
+adb shell am force-stop "$app"; sleep 2
+head -c 32768 /dev/zero | tr '\0' '\252' > out/other.sav
+adb push out/other.sav "$own" >/dev/null
+adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 8
+adb shell am broadcast -n "$receiver" -a dev.romora.container.START --es package "$guest_pkg" \
+  --es action android.intent.action.VIEW --es activity "$rom_activity" --es rom "$romdir/$name" >/dev/null
+sleep 20
+check_screen "3-other-save" "the game with another save"
+if cmp -s "out/2-game.b64" "out/3-other-save.b64"; then echo "::error::The game looked the same with another save in place: it did not read the save Romora put there."; fail=1
+else echo "SAVE_BOTH_WAYS=ok ($own)"; fi
 
 [ "$fail" = 0 ] && echo "$guest_pkg played a game inside the container and saved it."
 exit "$fail"
