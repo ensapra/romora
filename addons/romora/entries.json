@@ -3969,19 +3969,35 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "glob": "Dusklight-*-win32-x86_64.zip"
+    "glob": "Dusklight-*-win32-x86_64.zip",
+    "args": [
+     "--dvd",
+     "{rom}"
+    ]
    },
    {
     "platform": "linux-x86_64",
-    "glob": "Dusklight-*-linux-x86_64.AppImage"
+    "glob": "Dusklight-*-linux-x86_64.AppImage",
+    "args": [
+     "--dvd",
+     "{rom}"
+    ]
    },
    {
     "platform": "linux-aarch64",
-    "glob": "Dusklight-*-linux-arm64.AppImage"
+    "glob": "Dusklight-*-linux-arm64.AppImage",
+    "args": [
+     "--dvd",
+     "{rom}"
+    ]
    },
    {
     "platform": "macos-aarch64",
-    "glob": "Dusklight-*-macos-arm64.zip"
+    "glob": "Dusklight-*-macos-arm64.zip",
+    "args": [
+     "--dvd",
+     "{rom}"
+    ]
    },
    {
     "platform": "android",
@@ -3990,7 +4006,13 @@
      "arm64-v8a"
     ],
     "android": {
-     "package": "dev.twilitrealm.dusk"
+     "package": "dev.twilitrealm.dusk",
+     "activity": "dev.twilitrealm.dusk.DuskActivity",
+     "action": "android.intent.action.MAIN",
+     "data": "",
+     "extras": {
+      "dusk_args": "--dvd {rom_uri}"
+     }
     }
    }
   ]
