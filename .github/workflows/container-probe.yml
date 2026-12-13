@@ -1,0 +1,23 @@
+# Temporary: release file names for the Romora list.
+name: Container probe
+on:
+  push:
+    branches: [claude/project-thread-g7cy2c]
+    paths: [.github/workflows/container-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          for r in azahar-emu/azahar HarbourMasters/Lighthouse HarbourMasters/PaperBoat PCSX2/pcsx2 ARMSX2/ARMSX2 stenzek/duckstation; do
+            echo "== $r latest"; gh api "repos/$r/releases/latest" --jq '.tag_name+" | "+([.assets[].name]|join(" "))' 2>&1 | cut -c1-2500 || true
+          done
+          for u in https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z https://buildbot.libretro.com/stable/1.22.2/android/RetroArch_aarch64.apk https://buildbot.libretro.com/stable/1.22.2/android/RetroArch.apk https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/RetroArch.7z; do
+            echo "$(curl -s -o /dev/null -w '%{http_code}' -I "$u") $u"; done
+          curl -sL https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/ | grep -oE 'href="[^"]*"' | head; 
+          echo "== ppsspp"; curl -sL https://www.ppsspp.org/download/ | grep -oE '[^"]*\.apk' | sort -u | head
+          echo "== dolphin"; curl -sL https://dolphin-emu.org/download/ | grep -oE 'https://dl\.dolphin-emu\.org/[^"]*' | sort -u | head -8
