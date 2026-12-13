@@ -109,7 +109,7 @@ focus
 echo "::group::2-game: the activity's intent and the app's own messages"
 adb shell dumpsys activity activities | grep -E "Intent \{|dat=|ProxyActivity" | head -12
 grep -E "SkyEmu|FilePicker|getFileName|loadURI|content://" out/logcat.txt 2>/dev/null | head -40
-adb logcat -d | grep -E " (SkyEmu|FilePicker)[ :]|loadURI|getFileName|Selected file|Copied file" | head -40
+adb logcat -d | grep -E " (SkyEmu|FilePicker|System.err)[ :]|loadURI|getFileName|Selected file|Copied file|ContentProvider|FileProvider|Permission Denial" | grep -v AiAiEcho | head -60
 echo "::endgroup::"
 check_screen "2-game" "the game"
 dump_logs "2-game"
