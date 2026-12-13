@@ -253,7 +253,7 @@ pub(super) async fn run(
         let shared_saves: Vec<catalog::SaveLocation> =
             m.saves.iter().filter(|s| s.in_shared_storage() || (app_files.is_some() && s.in_app_files())).cloned().collect();
         let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_deref() };
-        let app_saves = bridge::location(&m.saves, platform, &game.platform).filter(|l| l.provider.is_some()).cloned();
+        let app_saves = bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()).cloned();
         if let Some(loc) = app_saves {
             // Saves in the app's own folder, which it shares through Android's file picker:
             // the first time, the player allows Romora to see it.

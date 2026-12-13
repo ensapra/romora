@@ -49,6 +49,21 @@ pub fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str)
         .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(system)).min_by_key(|l| l.systems.is_empty()))
 }
 
+/// The save location to use here: for an app in Romora's app container, its own files folder
+/// (`{app_files}`) wins when the entry gives one; elsewhere that folder is locked, so such
+/// locations are left out.
+pub fn reachable<'l>(locations: &'l [SaveLocation], platform: &str, at: &Where) -> Option<&'l SaveLocation> {
+    let pick = |own: bool| {
+        crate::catalog::platform_ids(platform)
+            .chain(["*"])
+            .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(at.system) && l.in_app_files() == own).min_by_key(|l| l.systems.is_empty()))
+    };
+    match at.app_files {
+        Some(_) => pick(true).or_else(|| pick(false)),
+        None => pick(false),
+    }
+}
+
 /// `path` with the folder placeholders filled in, or None when one is unknown here.
 fn fill(path: &str, at: &Where) -> Option<String> {
     let rom_dir = at.rom.parent()?;
@@ -166,7 +181,7 @@ fn find_picked(find: &SaveFind, at: &Where) -> Option<PathBuf> {
 /// The emulator's save folder for this platform, or None when the entry has no usable one
 /// (or the player hasn't picked the folder in the program yet: see `unpicked`).
 pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<Bridge> {
-    let loc = location(locations, platform, at.system)?;
+    let loc = reachable(locations, platform, at)?;
     let path = match loc.path.contains("{found}") {
         true => loc.path.replace("{found}", &find_picked(loc.find.as_ref()?, at)?.to_string_lossy()),
         false => loc.path.clone(),
@@ -362,7 +377,13 @@ mod tests {
         let b = folder(std::slice::from_ref(&loc), "android", &at).unwrap();
         assert_eq!((b.dir, b.matching), (own.to_path_buf(), SaveMatching::Rom));
         // An app installed in Android itself: its own folder is locked, so nothing is guessed.
-        assert_eq!(folder(&[loc], "android", &Where { app_files: None, ..at }), None);
+        assert_eq!(folder(std::slice::from_ref(&loc), "android", &Where { app_files: None, ..at }), None);
+        // Beside a location for the app installed in Android, the container's own folder wins
+        // in the container, and the other one is used outside it.
+        let picked = SaveLocation { platform: "android".into(), path: "{storage}/Emu".into(), ..Default::default() };
+        let both = [picked.clone(), loc.clone()];
+        assert_eq!(reachable(&both, "android", &at).map(|l| l.path.as_str()), Some("{app_files}"));
+        assert_eq!(reachable(&both, "android", &Where { app_files: None, ..at }).map(|l| l.path.as_str()), Some("{storage}/Emu"));
     }
 
     #[test]
