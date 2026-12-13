@@ -42,8 +42,6 @@ private class RomoraContainerConfig(private val host: String) : ClientConfigurat
   override fun getHostPackageName(): String = host
   // No always-on foreground service and notification; the engine starts its server on demand.
   override fun isEnableDaemonService(): Boolean = false
-  // Start the game straight away, without the engine's own splash screen in between.
-  override fun isEnableLauncherActivity(): Boolean = false
   override fun isHideRoot(): Boolean = false
   // Apps inside the container may not install other apps through it.
   override fun requestInstallPackage(file: java.io.File?, userId: Int): Boolean = false
