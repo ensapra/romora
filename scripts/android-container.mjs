@@ -151,6 +151,8 @@ android {
     // Installs next to the normal Romora instead of over it, with its own folders.
     defaultConfig { applicationIdSuffix = ".container" }
     packaging { jniLibs { useLegacyPackaging = true } }
+    // The old target SDK is on purpose (see ROMORA_CONTAINER_TARGET_SDK); this build never goes to Google Play.
+    lint { disable += "ExpiredTargetSdkVersion" }
 }
 `;
 }
