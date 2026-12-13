@@ -140,6 +140,24 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve(JSObject().apply { put("running", alive) })
   }
 
+  /**
+   * EXPERIMENTAL: this app's recent log (container apps run as this app, so their lines are in
+   * it). Romora writes it into its own log a while after a launch, so "Report a bug" carries why
+   * a contained app didn't start. Webview lines are left out.
+   */
+  @Command
+  fun log(invoke: Invoke) {
+    val lines = try {
+      val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "4000", "*:I"))
+      proc.inputStream.bufferedReader().readLines()
+        .filterNot { it.contains("chromium") || it.contains("Tauri/Console") || it.contains("cr_") }
+        .takeLast(250)
+    } catch (e: Throwable) {
+      listOf("Could not read the log: ${e.message}")
+    }
+    invoke.resolve(JSObject().apply { put("text", lines.joinToString("\n")) })
+  }
+
   @Command
   fun dataDir(invoke: Invoke) {
     val pkg = invoke.parseArgs(ContainerPackageArgs::class.java).packageName

@@ -108,6 +108,8 @@ if (!kotlinDir) {
 for (const file of readdirSync(join("src-tauri", "android-container")).filter((f) => f.endsWith(".kt"))) {
   cpSync(join("src-tauri", "android-container", file), join(kotlinDir, file));
 }
+// Romora's look for the engine's launch splash (Android lets the app override library colors).
+cpSync(join("src-tauri", "android-container", "res"), join(project, "app", "src", "main", "res"), { recursive: true });
 console.log(`App container wired in${targetSdk ? ` (target SDK ${targetSdk})` : ""}.`);
 
 /** The first file called `name` under `dir`. */

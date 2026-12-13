@@ -126,8 +126,20 @@ pub fn running(app: &AppHandle, package: &str) -> Option<bool> {
 }
 
 /// Starts an app in the container with the launch Romora would give Android.
+/// EXPERIMENTAL: 20 s after a start, the device log goes into Romora's log, so "Report a bug"
+/// shows why a contained app stayed on its splash or closed.
 pub fn start(app: &AppHandle, intent: &crate::launcher::Intent) -> Result<(), String> {
-    native::start(app, intent)
+    native::start(app, intent)?;
+    let (app, package) = (app.clone(), intent.package.clone());
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        let running = native::running(&app, &package).ok();
+        match native::log(&app) {
+            Ok(text) => log::info!("container: {package} running={running:?} 20 s after start; device log:\n{text}"),
+            Err(e) => log::warn!("container: could not read the device log: {e}"),
+        }
+    });
+    Ok(())
 }
 
 /// Settings: whether this build has the container, and whether it's on.
@@ -229,6 +241,15 @@ mod native {
         handle(app)?.run_mobile_plugin::<Running>("running", Package { package_name: package }).map(|r| r.running).map_err(|e| e.to_string())
     }
 
+    #[derive(Deserialize)]
+    struct Log {
+        text: String,
+    }
+
+    pub fn log(app: &AppHandle) -> Result<String, String> {
+        handle(app)?.run_mobile_plugin::<Log>("log", serde_json::json!({})).map(|l| l.text).map_err(|e| e.to_string())
+    }
+
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Start<'a> {
@@ -281,6 +302,9 @@ mod native {
         Err("The app container is Android only".into())
     }
     pub fn start(_app: &AppHandle, _i: &crate::launcher::Intent) -> Result<(), String> {
+        Err("The app container is Android only".into())
+    }
+    pub fn log(_app: &AppHandle) -> Result<String, String> {
         Err("The app container is Android only".into())
     }
 }
