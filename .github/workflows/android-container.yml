@@ -53,6 +53,8 @@ jobs:
           node scripts/android-setup.mjs
           node scripts/android-container.mjs
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Build APK
         env:
           CARGO_PROFILE_RELEASE_LTO: "off"
@@ -60,7 +62,7 @@ jobs:
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          npm run tauri android build -- --apk --target aarch64 --features app-container
+          for i in 1 2 3 4; do npm run tauri android build -- --apk --target aarch64 --features app-container && break; sleep 120; done
           apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
           ls -la "$apk"
           node scripts/android-check-apk.mjs "$apk" src-tauri/android-container

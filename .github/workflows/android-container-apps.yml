@@ -49,6 +49,8 @@ jobs:
           key: container-apps-${{ matrix.abi }}
       - run: npm ci
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Build the container APK
         env:
           CARGO_PROFILE_RELEASE_LTO: "off"
@@ -61,7 +63,7 @@ jobs:
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
           node scripts/android-container.mjs
-          for i in 1 2; do npm run tauri android build -- --apk --target ${{ matrix.target }} --features app-container && break; sleep 30; done
+          for i in 1 2 3 4; do npm run tauri android build -- --apk --target ${{ matrix.target }} --features app-container && break; sleep 120; done
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
           cp "$apk" romora-container.apk
       - name: Download the apps
