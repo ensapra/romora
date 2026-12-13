@@ -20,6 +20,7 @@
     emulators: { name: "Emulators", hint: "Installed emulators" },
     recomps: { name: "Ports", hint: "Installed recomps, decomp ports and other ports" },
     bios: { name: "BIOS", hint: "BIOS, firmware and keys, one folder per console" },
+    shortcuts: { name: "Shortcuts", hint: "Game shortcuts for other front ends, one folder per console" },
   };
 
   let folders = $state<Folder[]>([]);

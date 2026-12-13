@@ -85,12 +85,16 @@ tauri-plugin-updater = "2"
 # Sign-in tokens go to the system credential store on desktop. See src/secrets.rs.
 keyring = { version = "3.6", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 tauri-plugin-process = "2"
+# Game shortcuts reach the open window instead of starting a second Romora (shortcuts.rs).
+tauri-plugin-single-instance = "2"
 # Finding the folders of an earlier app id (see migrate.rs).
 dirs = "6"
 
 # Leaving a link at an old folder's path (see migrate.rs).
 [target.'cfg(windows)'.dependencies]
 junction = "1"
+# Writing game shortcuts (.lnk) for other front ends (shortcuts.rs).
+mslnk = "0.1"
 
 # Handing games to emulator apps with Android intents.
 [target.'cfg(target_os = "android")'.dependencies]

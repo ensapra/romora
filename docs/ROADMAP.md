@@ -12,7 +12,7 @@ Asked for, not started yet.
 - [x] Check recomps and emulators with VirusTotal before installing them, and show the result in the Store
 - [ ] Clearer download UI while unpacking, so it's obvious a game isn't stuck (progress or activity, file count, elapsed time)
 - [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
-- [ ] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
+- [x] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
 - [x] Fetch recomps from [recomphaven.com](https://recomphaven.com) as an extra catalog source (new ports, updates and quality tiers)
 - [x] ~~Load the catalog remotely~~ (replaced by Addons), so new and updated ports and emulators reach players without an app update: CI signs the checked catalog and publishes it to the `catalog-data` branch; the app fetches it on launch, verifies and caches it, and falls back to the built-in copy. Settings > Store: update now + automatic toggle
 - [ ] ROM sources as plugins: RomM, local folder, WebDAV, Google Drive, and a user-defined source (several RomM servers and folders at once is done; WebDAV, Google Drive and user-defined are not)

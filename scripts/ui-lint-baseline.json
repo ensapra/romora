@@ -14,11 +14,6 @@
     "fontSizes": 0,
     "radii": 1
   },
-  "src/lib/components/PlayOptionRow.svelte": {
-    "colours": 1,
-    "fontSizes": 0,
-    "radii": 0
-  },
   "src/lib/components/RecompArt.svelte": {
     "colours": 2,
     "fontSizes": 0,

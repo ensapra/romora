@@ -63,6 +63,17 @@ const packages = profilePackages();
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);
 }
+// Game shortcuts (src/shortcuts.rs): `romora://play/<game id>` links open Romora. Front ends
+// that open a `.romora` file name MainActivity directly, so they need no filter.
+if (!manifestText.includes('android:scheme="romora"')) {
+  const filter = `<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="romora" android:host="play" /></intent-filter>`;
+  const main = manifestText.match(/<activity[^>]*\.MainActivity"[\s\S]*?<\/activity>/);
+  if (!main) {
+    console.error(`${manifest}: MainActivity not found, cannot add the romora:// link.`);
+    process.exit(1);
+  }
+  manifestText = manifestText.replace(main[0], main[0].replace(/<\/activity>$/, `${filter}</activity>`));
+}
 writeFileSync(manifest, manifestText);
 console.log(`Android install permissions and ${packages.length} app queries added.`);
 
