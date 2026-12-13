@@ -64,7 +64,9 @@ android {
     ${ndkVersion ? `ndkVersion "${ndkVersion}"` : ""}
     defaultConfig {
         minSdk 24
-        consumerProguardFiles 'romora-engine-keep.pro'
+        // The engine's own keep rules (its framework stand-ins under android.**, reflection
+        // annotations) plus Romora's: R8 runs on Romora's release build.
+        consumerProguardFiles 'proguard-rules.pro', 'romora-engine-keep.pro'
         ndk { abiFilters 'arm64-v8a' }
     }
     buildFeatures { aidl true; buildConfig false }
@@ -88,12 +90,17 @@ dependencies {
 }
 `,
 );
-// The engine looks its classes up by name everywhere: R8 must keep them whole.
+// The engine looks its classes up by name everywhere, and ships its own copies of Android's
+// hidden classes (android.**, com.android.**): R8 must keep them all whole, or it rewrites calls
+// to those stand-ins and the real framework classes are never reached ("parser apk error").
 writeFileSync(
   join(engine, "Bcore", "romora-engine-keep.pro"),
   `-keep class top.niunaijun.** { *; }
 -keep class black.** { *; }
 -keep class me.weishu.reflection.** { *; }
+-keep class mirror.** { *; }
+-keep class android.** { *; }
+-keep class com.android.** { *; }
 -dontwarn **
 `,
 );
@@ -171,6 +178,9 @@ writeFileSync(
 -keep class top.niunaijun.** { *; }
 -keep class black.** { *; }
 -keep class me.weishu.reflection.** { *; }
+-keep class mirror.** { *; }
+-keep class android.** { *; }
+-keep class com.android.** { *; }
 -dontwarn **
 `,
 );

@@ -13,6 +13,7 @@ import app.tauri.plugin.Plugin
 import java.io.File
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.core.env.BEnvironment
+import top.niunaijun.blackbox.utils.compat.PackageParserCompat
 
 @InvokeArg
 class ContainerApkArgs {
@@ -59,11 +60,44 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
       if (result.success && !result.packageName.isNullOrEmpty()) {
         invoke.resolve(JSObject().apply { put("package", result.packageName) })
       } else {
-        invoke.reject(result.msg ?: "The app container refused the app")
+        invoke.reject((result.msg ?: "The app container refused the app") + diagnose(path))
       }
     } catch (e: Throwable) {
       invoke.reject(e.message ?: "The app container refused the app")
     }
+  }
+
+  /**
+   * EXPERIMENTAL diagnostics: the engine swallows why it couldn't read an APK. Parse it here the
+   * same way to get the real exception, and add the engine's last errors from this app's own log
+   * (Android only shows an app its own lines), so the player can send us the reason.
+   */
+  private fun diagnose(path: String): String {
+    val out = StringBuilder("\n\nAndroid ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+    try {
+      val file = File(path)
+      val parser = PackageParserCompat.createParser(file)
+      PackageParserCompat.parsePackage(parser, file, 0)
+      out.append("\nParse here: OK")
+    } catch (t: Throwable) {
+      var e: Throwable? = t
+      var depth = 0
+      while (e != null && depth < 4) {
+        out.append("\nParse here: ${e.javaClass.name}: ${e.message}")
+        e.stackTrace.firstOrNull()?.let { out.append(" at $it") }
+        e = e.cause
+        depth++
+      }
+    }
+    try {
+      val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "brief", "-t", "600"))
+      val lines = proc.inputStream.bufferedReader().readLines()
+        .filter { it.contains("Exception") || it.contains("Error") || it.contains("\tat ") || it.contains("Caused by") }
+        .takeLast(12)
+      if (lines.isNotEmpty()) out.append("\nLog:\n").append(lines.joinToString("\n"))
+    } catch (_: Throwable) {
+    }
+    return out.toString()
   }
 
   @Command
