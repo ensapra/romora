@@ -1,6 +1,7 @@
 # EXPERIMENTAL: installs the must-work emulators and ports into Romora's app container on an
-# x86_64 emulator and checks each starts to its own screen. The arm64 job runs an arm64
-# Romora under the emulator's ARM translation, for apps that ship arm64 code only.
+# x86_64 emulator and checks each starts to its own screen. Apps with arm64 code only need a
+# real phone: under the emulator's ARM translation, the engine's code hooks crash Romora
+# itself at start (SIGSEGV, tried 2026-12-13).
 name: Android container apps (experimental)
 
 on:
@@ -27,9 +28,6 @@ jobs:
           - abi: x86_64
             target: x86_64
             rust: x86_64-linux-android
-          - abi: arm64-v8a
-            target: aarch64
-            rust: aarch64-linux-android
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

@@ -31,7 +31,10 @@ add() { # <name> <command...>
     info=$("$aapt" dump badging "apps/$name.apk" 2>/dev/null)
     pkg=$(echo "$info" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
     act=$(echo "$info" | sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" | head -1)
-    abis=$(unzip -l "apps/$name.apk" | grep -oE 'lib/[^/]+/' | sort -u | sed 's#lib/##;s#/##' | paste -sd, -)
+    # Processor types with all of the app's native libraries (some APKs carry only a few
+    # helper libraries for the others, as Cemu's x86_64 folder does).
+    abis=$(unzip -Z1 "apps/$name.apk" | grep -oE '^lib/[^/]+/[^/]+\.so$' | cut -d/ -f2 | sort | uniq -c \
+      | awk '{n[$2]=$1; if ($1>m) m=$1} END {for (a in n) if (n[a]==m) print a}' | sort | paste -sd, -)
     echo "APP $name package=$pkg activity=$act abis=${abis:-none} size=$(stat -c %s "apps/$name.apk")"
     echo "$name apps/$name.apk $pkg ${abis:-none}" >> apps/list.txt
   else
