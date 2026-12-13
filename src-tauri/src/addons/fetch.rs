@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::manifest::{Format, Manifest, Request};
 
 /// Far above any real catalog page, so a broken server can't fill memory.
-const MAX_BYTES: usize = 48 * 1024 * 1024;
+pub(crate) const MAX_BYTES: usize = 48 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(45);
 
 /// Kept beside each cached response.

@@ -16,13 +16,17 @@ const MAX_TIME: Duration = Duration::from_secs(if cfg!(debug_assertions) { 180 }
 /// Items in one array or map. Quiver's release status alone has well over 50,000; answers are
 /// already capped at 48 MB when fetched.
 const MAX_ITEMS: usize = 2_000_000;
+/// One string can be as large as anything fetched for the script (RecompLauncher's catalog
+/// passed the old 8 MB limit in December 2026), so a source growing never breaks its Addon
+/// before the fetch limit does.
+const MAX_STRING: usize = super::fetch::MAX_BYTES;
 
 fn engine(started: Instant) -> Engine {
     let mut e = Engine::new();
     e.set_max_operations(MAX_OPERATIONS)
         .set_max_call_levels(48)
         .set_max_expr_depths(96, 48)
-        .set_max_string_size(8 * 1024 * 1024)
+        .set_max_string_size(MAX_STRING)
         .set_max_array_size(MAX_ITEMS)
         .set_max_map_size(MAX_ITEMS)
         .set_strict_variables(true);
@@ -160,6 +164,14 @@ mod tests {
         let src = r#"fn catalog(r, ctx) { let out = []; for a in r.list { out.push(#{ id: a.slug, name: a.title + "!", n: ctx.n }); } out }"#;
         let v = call(src, "catalog", vec![json!({"list":[{"slug":"a","title":"A"}]}), json!({"n": 2})]).unwrap();
         assert_eq!(v, json!([{ "id": "a", "name": "A!", "n": 2 }]));
+    }
+
+    #[test]
+    fn large_catalog_strings_fit() {
+        // RecompLauncher's catalog text passed the old 8 MB string limit.
+        let big = "x".repeat(12 * 1024 * 1024);
+        let v = call("fn catalog(r) { (r.text + \"!\").len() }", "catalog", vec![json!({ "text": big })]).unwrap();
+        assert_eq!(v, json!(12 * 1024 * 1024 + 1));
     }
 
     #[test]
