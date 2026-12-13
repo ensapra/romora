@@ -142,6 +142,11 @@ pub fn start(app: &AppHandle, intent: &crate::launcher::Intent) -> Result<(), St
     Ok(())
 }
 
+/// The device's recent log, in builds with the container (None elsewhere).
+pub fn device_log(app: &AppHandle) -> Option<String> {
+    available(app).then(|| native::log(app).ok()).flatten()
+}
+
 /// Settings: whether this build has the container, and whether it's on.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct State {
