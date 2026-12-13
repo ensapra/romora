@@ -11,9 +11,9 @@ import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
-import top.niunaijun.blackbox.BlackBoxCore
-import top.niunaijun.blackbox.core.env.BEnvironment
-import top.niunaijun.blackbox.utils.compat.PackageParserCompat
+import com.ensapra.whitebox.WhiteBoxCore
+import com.ensapra.whitebox.core.env.BEnvironment
+import com.ensapra.whitebox.utils.compat.PackageParserCompat
 
 @InvokeArg
 class ContainerApkArgs {
@@ -56,7 +56,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   fun install(invoke: Invoke) {
     val path = invoke.parseArgs(ContainerApkArgs::class.java).path
     try {
-      val result = BlackBoxCore.get().installPackageAsUser(File(path), user)
+      val result = WhiteBoxCore.get().installPackageAsUser(File(path), user)
       if (result.success && !result.packageName.isNullOrEmpty()) {
         invoke.resolve(JSObject().apply { put("package", result.packageName) })
       } else {
@@ -104,7 +104,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   fun packages(invoke: Invoke) {
     val list = JSArray()
     try {
-      for (p in BlackBoxCore.get().getInstalledPackages(0, user)) {
+      for (p in WhiteBoxCore.get().getInstalledPackages(0, user)) {
         list.put(JSObject().apply {
           put("package", p.packageName)
           put("version", p.versionName ?: "")
@@ -121,7 +121,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   fun uninstall(invoke: Invoke) {
     val pkg = invoke.parseArgs(ContainerPackageArgs::class.java).packageName
     try {
-      BlackBoxCore.get().uninstallPackageAsUser(pkg, user)
+      WhiteBoxCore.get().uninstallPackageAsUser(pkg, user)
       invoke.resolve()
     } catch (e: Throwable) {
       invoke.reject(e.message ?: "Could not remove the app")
@@ -146,7 +146,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
         val full = if (activityName.startsWith(".")) a.packageName + activityName else activityName
         intent.setClassName(a.packageName, full)
       } else if (a.action == Intent.ACTION_MAIN) {
-        val launch = BlackBoxCore.getBPackageManager().getLaunchIntentForPackage(a.packageName, user)
+        val launch = WhiteBoxCore.getBPackageManager().getLaunchIntentForPackage(a.packageName, user)
           ?: throw IllegalStateException("${a.packageName} has no start screen")
         intent.component = launch.component
         intent.addCategory(Intent.CATEGORY_LAUNCHER)
@@ -155,7 +155,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
       }
       for ((k, v) in a.extras) intent.putExtra(k, v)
       intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-      BlackBoxCore.get().startActivity(intent, user)
+      WhiteBoxCore.get().startActivity(intent, user)
       invoke.resolve()
     } catch (e: Throwable) {
       invoke.reject(e.message ?: "Could not start ${a.packageName} in the app container")

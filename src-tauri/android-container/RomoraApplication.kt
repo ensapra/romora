@@ -3,8 +3,8 @@ package dev.romora.app
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import top.niunaijun.blackbox.BlackBoxCore
-import top.niunaijun.blackbox.app.configuration.ClientConfiguration
+import com.ensapra.whitebox.WhiteBoxCore
+import com.ensapra.whitebox.app.configuration.ClientConfiguration
 
 /**
  * EXPERIMENTAL container build only (scripts/android-container.mjs sets it as the app's
@@ -17,7 +17,7 @@ class RomoraApplication : Application() {
   override fun attachBaseContext(base: Context) {
     super.attachBaseContext(base)
     try {
-      BlackBoxCore.get().doAttachBaseContext(base, RomoraContainerConfig(base.packageName))
+      WhiteBoxCore.get().doAttachBaseContext(base, RomoraContainerConfig(base.packageName))
     } catch (e: Throwable) {
       Log.e(TAG, "Could not start the app container", e)
     }
@@ -26,7 +26,7 @@ class RomoraApplication : Application() {
   override fun onCreate() {
     super.onCreate()
     try {
-      BlackBoxCore.get().doCreate()
+      WhiteBoxCore.get().doCreate()
     } catch (e: Throwable) {
       Log.e(TAG, "Could not create the app container", e)
     }
