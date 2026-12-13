@@ -329,10 +329,10 @@ impl SaveLocation {
             || (self.in_app_files() && crate::platform::container::is_active())
     }
 
-    /// Android: whether it lies in the app's own files folder (`{app_files}`), which Romora
-    /// reads only for apps in its app container (experimental build).
+    /// Android: whether it lies in the app's own folders (`{app_files}`, `{app_data}`), which
+    /// Romora reads only for apps in its app container (experimental build).
     pub fn in_app_files(&self) -> bool {
-        self.path.starts_with("{app_files}")
+        self.path.starts_with("{app_files}") || self.path.starts_with("{app_data}")
     }
 
     pub fn in_shared_storage(&self) -> bool {

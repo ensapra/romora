@@ -467,6 +467,15 @@
     "matching": "game_folders",
     "layout": "wii-titles",
     "provider": "{package}.user"
+   },
+   {
+    "platform": "android",
+    "systems": [
+     "wii"
+    ],
+    "path": "{app_files}/Wii/title/00010000",
+    "matching": "game_folders",
+    "layout": "wii-titles"
    }
   ],
   "builds": [
@@ -614,6 +623,13 @@
     "platform": "linux-aarch64",
     "glob": "DuckStation-arm64.AppImage"
    }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/memcards",
+    "matching": "changed"
+   }
   ]
  },
  {
@@ -708,6 +724,14 @@
     "android": {
      "package": "dev.eden.eden_emulator"
     }
+   }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/nand/user/save/0000000000000000/*",
+    "matching": "game_folders",
+    "layout": "switch-saves"
    }
   ]
  },
@@ -1890,6 +1914,14 @@
     "android": {
      "package": "org.vita3k.emulator"
     }
+   }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/vita/ux0/user/00/savedata",
+    "matching": "game_folders",
+    "layout": "vita-savedata"
    }
   ]
  },

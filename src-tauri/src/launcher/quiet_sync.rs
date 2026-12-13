@@ -70,8 +70,8 @@ fn emulator_saves(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
         Some(package) => crate::platform::applications::shared_root_for(app, &package),
         None => crate::platform::applications::shared_root(app),
     };
-    let app_files = super::app_folders::package(app, &m, platform).and_then(|p| crate::platform::container::app_files(app, &p));
-    let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_deref() };
+    let app_files = super::app_folders::package(app, &m, platform).and_then(|p| crate::platform::container::app_folders(app, &p));
+    let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
     match bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()) {
         Some(loc) => {
             let package = super::app_folders::package(app, &m, platform)?;

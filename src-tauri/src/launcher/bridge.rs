@@ -23,9 +23,9 @@ pub struct Where<'a> {
     pub shared: Option<&'a Path>,
     /// Android: Romora's private copy of the app's shared folder, for `{provider}`.
     pub provider: Option<&'a Path>,
-    /// Android: the app's own files folder, for `{app_files}`; known only for apps in
-    /// Romora's app container.
-    pub app_files: Option<&'a Path>,
+    /// Android: the app's own folders, for `{app_files}` and `{app_data}`; known only for
+    /// apps in Romora's app container.
+    pub app_files: Option<&'a crate::platform::container::AppFolders>,
 }
 
 /// Where an emulator keeps this game's saves, and how to tell them apart.
@@ -76,7 +76,7 @@ fn fill(path: &str, at: &Where) -> Option<String> {
         None => path,
     };
     let path = match at.app_files {
-        Some(own) => path.replace("{app_files}", &own.to_string_lossy()),
+        Some(own) => path.replace("{app_files}", &own.files.to_string_lossy()).replace("{app_data}", &own.data.to_string_lossy()),
         None => path,
     };
     // Android: `{shared}` is Romora's folder in shared storage, `{storage}` that storage's root.
@@ -371,11 +371,16 @@ mod tests {
 
     #[test]
     fn container_app_files_are_known_only_for_container_apps() {
-        let own = Path::new("/c/storage/emulated/0/Android/data/com.sky.SkyEmu/files");
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Golden Sun.gba"), system: "gba", shared: None, provider: None, app_files: Some(own) };
+        let own = crate::platform::container::AppFolders {
+            files: PathBuf::from("/c/storage/emulated/0/Android/data/com.sky.SkyEmu/files"),
+            data: PathBuf::from("/c/data/user/0/com.sky.SkyEmu"),
+        };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Golden Sun.gba"), system: "gba", shared: None, provider: None, app_files: Some(&own) };
         let loc = SaveLocation { platform: "android".into(), path: "{app_files}".into(), ..Default::default() };
         let b = folder(std::slice::from_ref(&loc), "android", &at).unwrap();
-        assert_eq!((b.dir, b.matching), (own.to_path_buf(), SaveMatching::Rom));
+        assert_eq!((b.dir, b.matching), (own.files.clone(), SaveMatching::Rom));
+        let private = SaveLocation { platform: "android".into(), path: "{app_data}/files/saves".into(), ..Default::default() };
+        assert_eq!(folder(&[private], "android", &at).unwrap().dir, PathBuf::from("/c/data/user/0/com.sky.SkyEmu/files/saves"));
         // An app installed in Android itself: its own folder is locked, so nothing is guessed.
         assert_eq!(folder(std::slice::from_ref(&loc), "android", &Where { app_files: None, ..at }), None);
         // Beside a location for the app installed in Android, the container's own folder wins

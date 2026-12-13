@@ -249,10 +249,10 @@ pub(super) async fn run(
         }
         // Saves the app keeps in the shared folder go there before the game, and come back on return.
         // Experimental: an app in Romora's app container keeps its own folder where Romora reads it.
-        let app_files = crate::platform::container::app_files(app, &android.package);
+        let app_files = crate::platform::container::app_folders(app, &android.package);
         let shared_saves: Vec<catalog::SaveLocation> =
             m.saves.iter().filter(|s| s.in_shared_storage() || (app_files.is_some() && s.in_app_files())).cloned().collect();
-        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_deref() };
+        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
         let app_saves = bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()).cloned();
         if let Some(loc) = app_saves {
             // Saves in the app's own folder, which it shares through Android's file picker:

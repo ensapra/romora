@@ -57,18 +57,29 @@ pub fn remember(app: &AppHandle) {
     ACTIVE.store(active(app), std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether apps go into the container, so their own folders (`{app_files}`) are Romora's to read.
+/// Whether apps go into the container, so their own folders (`{app_files}`, `{app_data}`) are
+/// Romora's to read.
 pub fn is_active() -> bool {
     ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Android: the folder an app in the container keeps as its own files (`{app_files}`,
-/// `Android/data/<package>/files`), or None when the app isn't in the container.
-pub fn app_files(app: &AppHandle, package: &str) -> Option<PathBuf> {
+/// Android: an app's own folders in the container, or None when the app isn't in it.
+pub fn app_folders(app: &AppHandle, package: &str) -> Option<AppFolders> {
     if !has(app, package) {
         return None;
     }
-    Some(roots(app)?.storage.join("Android").join("data").join(package).join("files"))
+    let files = roots(app)?.storage.join("Android").join("data").join(package).join("files");
+    let data = native::data_dir(app, package).map_err(|e| log::warn!("Could not read {package}'s data folder: {e}")).ok()?;
+    Some(AppFolders { files, data })
+}
+
+/// The folders an app in the container keeps as its own, which Romora can read there.
+#[derive(Debug, Clone)]
+pub struct AppFolders {
+    /// `Android/data/<package>/files` (`{app_files}`).
+    pub files: PathBuf,
+    /// `/data/data/<package>`, the app's private folder (`{app_data}`).
+    pub data: PathBuf,
 }
 
 /// Installs a downloaded APK into the container. Returns its app id.
@@ -205,6 +216,15 @@ mod native {
         running: bool,
     }
 
+    #[derive(serde::Deserialize)]
+    struct DataDir {
+        path: std::path::PathBuf,
+    }
+
+    pub fn data_dir(app: &AppHandle, package: &str) -> Result<std::path::PathBuf, String> {
+        handle(app)?.run_mobile_plugin::<DataDir>("dataDir", Package { package_name: package }).map(|d| d.path).map_err(|e| e.to_string())
+    }
+
     pub fn running(app: &AppHandle, package: &str) -> Result<bool, String> {
         handle(app)?.run_mobile_plugin::<Running>("running", Package { package_name: package }).map(|r| r.running).map_err(|e| e.to_string())
     }
@@ -255,6 +275,9 @@ mod native {
         Err("The app container is Android only".into())
     }
     pub fn running(_app: &AppHandle, _package: &str) -> Result<bool, String> {
+        Err("The app container is Android only".into())
+    }
+    pub fn data_dir(_app: &AppHandle, _package: &str) -> Result<std::path::PathBuf, String> {
         Err("The app container is Android only".into())
     }
     pub fn start(_app: &AppHandle, _i: &crate::launcher::Intent) -> Result<(), String> {
