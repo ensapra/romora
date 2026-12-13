@@ -542,9 +542,8 @@ pub fn bug_report_fallback(app: AppHandle, title: String, body: String) -> Resul
 /// Opens the folder that holds saved reports.
 #[tauri::command]
 pub fn open_bug_report_folder(app: AppHandle) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     let dir = reports_dir(&app)?;
-    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+    crate::platform::open_folder(&app, &dir)
 }
 
 #[cfg(test)]

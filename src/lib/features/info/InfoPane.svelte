@@ -174,8 +174,8 @@
   }
   .wall img.on { opacity: 1; }
   .info-pane.walled { background: color-mix(in srgb, var(--surface) 45%, transparent); }
-  .walled .body { background: color-mix(in srgb, var(--surface) 45%, transparent); }
-  /* Title, back, actions and details stay put; the rest scrolls under them. */
+  /* Title, back, actions and details stay put; the rest scrolls under them, hidden: nearly
+     opaque, because Android's WebView doesn't blur behind it and the text showed through. */
   .body {
     display: flex;
     flex-direction: column;
@@ -186,7 +186,7 @@
     z-index: 3;
     margin: calc(-1 * var(--pad-top)) calc(-1 * var(--pad-x)) 0;
     padding: 16px var(--pad-x);
-    background: inherit;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
     backdrop-filter: blur(22px);
     box-shadow: 0 1px 0 var(--line);
   }
