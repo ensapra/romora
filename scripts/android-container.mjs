@@ -16,7 +16,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } 
 import { join } from "node:path";
 
 const ENGINE_REPO = "https://github.com/ensapra/WhiteBox.git";
-const ENGINE_COMMIT = "43ce1780f5e9f0f77af17b377e9bf2c4875da402"; // 2026-12-13
+const ENGINE_COMMIT = "1d3d2c20a9bc3774182d85d45464bb609439147c"; // 2026-12-13
 
 const project = join("src-tauri", "gen", "android");
 const engine = join(project, "container-engine");
