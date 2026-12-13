@@ -44,6 +44,10 @@ class ContainerIntentArgs {
 class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   private val user = 0
 
+  init {
+    ContainerTaskService.start(activity)
+  }
+
   @Command
   fun info(invoke: Invoke) {
     invoke.resolve(JSObject().apply {

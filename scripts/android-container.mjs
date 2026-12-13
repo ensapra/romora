@@ -100,7 +100,9 @@ if (!manifestText.includes("RomoraApplication")) {
   // Test hook for the CI emulator (ContainerTestReceiver.kt); only the shell and system may call it.
   manifestText = manifestText.replace(
     /<\/application>/,
-    `    <receiver android:name="dev.romora.app.ContainerTestReceiver" android:exported="true" android:permission="android.permission.DUMP" />\n    </application>`,
+    `    <receiver android:name="dev.romora.app.ContainerTestReceiver" android:exported="true" android:permission="android.permission.DUMP" />\n` +
+      // Ends the engine once every card of Romora is swiped away (ContainerTaskService.kt).
+      `    <service android:name="dev.romora.app.ContainerTaskService" android:exported="false" android:stopWithTask="false" />\n    </application>`,
   );
   writeFileSync(manifest, manifestText);
 }
