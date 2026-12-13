@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Romora's colors (src/app.css --bg, --text, --accent) for the container's launch splash. -->
+<!-- Romora colors (src/app.css bg, text, accent) for the container launch splash. -->
 <resources>
     <color name="whitebox_splash_background">#0E1015</color>
     <color name="whitebox_splash_text">#ECEEF2</color>
