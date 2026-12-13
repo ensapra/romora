@@ -65,7 +65,10 @@ fn emulator_saves(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
     let choice = app.state::<Launcher>().records.get(&game.id).choice?;
     let m = manifest(&choice).ok()?;
     let platform = catalog::current_platform();
-    let shared = crate::platform::applications::shared_root(app);
+    let shared = match super::app_folders::package(app, &m, platform) {
+        Some(package) => crate::platform::applications::shared_root_for(app, &package),
+        None => crate::platform::applications::shared_root(app),
+    };
     let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None };
     match bridge::location(&m.saves, platform, &game.platform).filter(|l| l.provider.is_some()) {
         Some(loc) => {

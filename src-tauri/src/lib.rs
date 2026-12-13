@@ -173,7 +173,8 @@ pub fn run() {
         .plugin(apk_update::plugin())
         .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin())
-        .plugin(handoff::android::plugin());
+        .plugin(handoff::android::plugin())
+        .plugin(platform::container::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]
@@ -271,6 +272,8 @@ pub fn run() {
             downloads::install_app,
             apps::uninstall_app,
             platform::applications::android_permissions,
+            platform::container::app_container,
+            platform::container::set_app_container,
             platform::applications::open_android_permission,
             downloads::download_game,
             downloads::list_downloads,

@@ -223,9 +223,9 @@ pub(super) async fn run(
         // just stay on this device.
         let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
         let shared = if !needs_shared && m.saves.iter().any(|s| s.in_shared_storage()) {
-            crate::platform::applications::shared_root(app)
+            crate::platform::applications::shared_root_for(app, &android.package)
         } else if needs_shared {
-            let Some(shared) = crate::platform::applications::shared_root(app) else {
+            let Some(shared) = crate::platform::applications::shared_root_for(app, &android.package) else {
                 let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
                 return Err(format!(
                     "{} needs Romora's shared folder. Allow \"All files access\" for Romora, then press Play again.",
@@ -278,7 +278,13 @@ pub(super) async fn run(
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds.
         start_session(app);
-        self::android::start_intent(&spec::intent(android, &values))?;
+        // Experimental: an app in Romora's app container starts there.
+        let intent = spec::intent(android, &values);
+        if crate::platform::container::has(app, &android.package) {
+            crate::platform::container::start(app, &intent)?;
+        } else {
+            self::android::start_intent(&intent)?;
+        }
         emit(
             app,
             id,

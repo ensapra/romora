@@ -50,6 +50,7 @@ use lifecycle::{android_focus_changed, SessionCompletion};
 pub use records::Records;
 #[cfg(test)]
 pub use spec::arg_templates;
+pub(crate) use spec::Intent;
 
 /// A game being played right now. One at a time.
 struct Running {

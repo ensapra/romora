@@ -47,12 +47,17 @@ pub fn apk_icon(app: &AppHandle, apk: &Path) -> Option<String> {
     native::apk_icon(app, apk).map_err(|e| log::warn!("Could not read the icon of {}: {e}", apk.display())).ok().flatten()
 }
 
-/// Which of `packages` are installed on this device. Always empty off Android.
+/// Which of `packages` are installed on this device, in Android or in Romora's app container
+/// (experimental; the container's copy wins). Always empty off Android.
 pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidApp> {
-    native::installed_packages(app, packages).unwrap_or_else(|e| {
+    let mut found = native::installed_packages(app, packages).unwrap_or_else(|e| {
         log::warn!("Could not ask Android which apps are installed: {e}");
         Vec::new()
-    })
+    });
+    let contained: Vec<AndroidApp> = super::container::installed(app).into_iter().filter(|a| packages.contains(&a.package)).collect();
+    found.retain(|a| !contained.iter().any(|c| c.package == a.package));
+    found.extend(contained);
+    found
 }
 
 /// What a downloaded APK says about itself: its app id and who signed it.
@@ -81,7 +86,16 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
 /// Opens Android's install screen for an APK the download queue fetched and blocks until the
 /// player has closed it, so call it off the async runtime. True when Android now has the APK's
 /// version of the app; false when the player declined.
+///
+/// Experimental: with Romora's app container on, the APK goes into the container instead, with
+/// no install screen.
 pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<bool, String> {
+    if super::container::active(app) {
+        return super::container::install(app, apk).map(|package| {
+            log::info!("{package} installed in Romora's app container");
+            true
+        });
+    }
     native::open_installer(app, apk)
 }
 
@@ -105,6 +119,16 @@ pub fn shared_root(app: &AppHandle) -> Option<std::path::PathBuf> {
     p.all_files.then(|| Path::new(&storage).join("Romora"))
 }
 
+/// Romora's shared folder as `package` sees it: inside the app container for an app installed
+/// there (where Romora needs no permission to reach it), else [`shared_root`].
+pub fn shared_root_for(app: &AppHandle, package: &str) -> Option<std::path::PathBuf> {
+    if super::container::has(app, package) {
+        let shared = super::container::roots(app)?.storage.join("Romora");
+        return std::fs::create_dir_all(&shared).map(|_| shared).map_err(|e| log::warn!("Could not make the container's Romora folder: {e}")).ok();
+    }
+    shared_root(app)
+}
+
 #[tauri::command(async)]
 pub fn android_permissions(app: AppHandle) -> Result<Permissions, String> {
     native::permissions(&app)
@@ -121,6 +145,9 @@ pub fn open_android_permission(app: AppHandle, kind: String) -> Result<(), Strin
 
 /// Opens Android's uninstall screen for an installed app.
 pub fn open_uninstaller(app: &AppHandle, package: &str) -> Result<(), String> {
+    if super::container::has(app, package) {
+        return super::container::uninstall(app, package);
+    }
     native::open_uninstaller(app, package)
 }
 

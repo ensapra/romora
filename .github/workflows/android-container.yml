@@ -1,0 +1,76 @@
+# EXPERIMENTAL: builds the "app container" Android APK (scripts/android-container.mjs), where
+# emulator APKs run inside Romora so their saves can sync. It installs next to the normal Romora
+# (app id com.ensapra.romora.container). Never part of releases.
+name: Android container (experimental)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sdk:
+        description: "Target SDK override (empty = Romora's usual one; the engine's demo uses 28)"
+        required: false
+        default: ""
+  push:
+    branches: [claude/project-thread-g7cy2c]
+    paths:
+      - 'src-tauri/**'
+      - 'scripts/android-*.mjs'
+      - '.github/workflows/android-container.yml'
+  pull_request:
+    paths:
+      - 'src-tauri/android-container/**'
+      - 'scripts/android-container.mjs'
+      - '.github/workflows/android-container.yml'
+
+concurrency:
+  group: android-container-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Container APK
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # The engine's Java sources are compiled for Java 21.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          save-if: false
+      - run: npm ci
+      - name: Generate the Android project with the app container
+        env:
+          ROMORA_CONTAINER_TARGET_SDK: ${{ inputs.target_sdk }}
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run tauri android init -- --ci
+          node scripts/android-setup.mjs
+          node scripts/android-container.mjs
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run tauri android build -- --apk --target aarch64
+          apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
+          ls -la "$apk"
+          node scripts/android-check-apk.mjs "$apk" src-tauri/android-container
+          cp "$apk" "Romora-container-${GITHUB_SHA::7}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: romora-android-container
+          path: Romora-container-*.apk
