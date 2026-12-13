@@ -4,7 +4,8 @@
 //! the container moves into Romora's own folder) are ones Romora can read and write: save sync
 //! reaches every app without "All files access", pickers or Shizuku.
 //!
-//! Only the experimental build (`scripts/android-container.mjs`) has the plugin. Everywhere else
+//! Only the experimental build (`scripts/android-container.mjs`, Cargo feature `app-container`)
+//! has the plugin. Everywhere else
 //! `available` is false and nothing here changes how Romora works. With the plugin, the player
 //! still switches it on in Settings (`android_container`).
 
@@ -25,7 +26,7 @@ pub struct Roots {
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::<Wry>::new("app-container")
         .setup(|_app, _api| {
-            #[cfg(target_os = "android")]
+            #[cfg(all(target_os = "android", feature = "app-container"))]
             match _api.register_android_plugin("dev.romora.app", "ContainerPlugin") {
                 Ok(handle) => {
                     _app.manage(native::Container(handle));

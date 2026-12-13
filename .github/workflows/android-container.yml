@@ -65,7 +65,7 @@ jobs:
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          npm run tauri android build -- --apk --target aarch64
+          npm run tauri android build -- --apk --target aarch64 --features app-container
           apk="$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
           ls -la "$apk"
           node scripts/android-check-apk.mjs "$apk" src-tauri/android-container
