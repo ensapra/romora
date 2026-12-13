@@ -42,6 +42,20 @@ sleep 30
 
 adb logcat -d > out/logcat.txt
 adb exec-out screencap -p > out/screen.png
+# How much of the screen is drawn (not black), and a small copy of it for the job log, so the
+# result can be read without downloading artifacts.
+python3 - out/screen.png > out/screen.txt <<'PY'
+import sys, base64, io
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+w, h = im.size
+px = list(im.resize((w // 4, h // 4)).getdata())
+lit = sum(1 for r, g, b in px if r + g + b > 60) / len(px)
+print(f"LIT={lit:.3f}")
+small = im.resize((w // 6, h // 6))
+buf = io.BytesIO(); small.save(buf, "PNG", optimize=True)
+print("SCREEN_PNG_B64=" + base64.b64encode(buf.getvalue()).decode())
+PY
 adb shell dumpsys window > out/window.txt
 adb shell dumpsys activity activities > out/activities.txt
 adb shell ps -A -o PID,NAME > out/ps.txt
@@ -49,6 +63,10 @@ adb shell ps -A -o PID,NAME > out/ps.txt
 echo "::group::What is on screen"
 grep -E "mCurrentFocus|mFocusedApp" out/window.txt
 grep -E "topResumedActivity|ResumedActivity" out/activities.txt | head -5
+echo "::endgroup::"
+grep LIT out/screen.txt
+echo "::group::Screenshot (base64 PNG)"
+grep SCREEN_PNG_B64 out/screen.txt
 echo "::endgroup::"
 echo "::group::Container processes"
 grep -E "$app|$guest_pkg" out/ps.txt
@@ -71,6 +89,11 @@ if ! grep -E " ($guest_pkg|$app:p[0-9]+)$" out/ps.txt >/dev/null; then
 fi
 if grep -qE "FATAL EXCEPTION|Fatal signal" out/logcat.txt; then
   echo "::error::A crash was logged."
+  fail=1
+fi
+lit=$(sed -n 's/^LIT=//p' out/screen.txt)
+if python3 -c "import sys; sys.exit(0 if float('${lit:-0}') < 0.02 else 1)"; then
+  echo "::error::The screen is black (${lit:-?} of it drawn)."
   fail=1
 fi
 [ "$fail" = 0 ] && echo "$guest_pkg started inside the container and is on screen."

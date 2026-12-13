@@ -64,6 +64,7 @@ jobs:
           pkg=$("$aapt" dump badging skyemu.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           echo "SkyEmu package: $pkg"
           echo "GUEST_PKG=$pkg" >> "$GITHUB_ENV"
+      - run: python3 -m pip install --quiet --user pillow
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
