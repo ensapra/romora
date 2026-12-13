@@ -722,7 +722,9 @@
     "platform": "android",
     "glob": "Eden-Android-*-standard.apk",
     "android": {
-     "package": "dev.eden.eden_emulator"
+     "package": "dev.eden.eden_emulator",
+     "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+     "action": "android.nfc.action.TECH_DISCOVERED"
     }
    }
   ],
