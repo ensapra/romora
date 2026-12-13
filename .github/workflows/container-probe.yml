@@ -1,0 +1,31 @@
+# Temporary: lists release files of apps to test in the container.
+name: Container probe
+on:
+  push:
+    branches: [claude/project-thread-g7cy2c]
+    paths: [.github/workflows/container-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          for r in TwilitRealm/dusklight ZeldaWWHDRecomp/ZeldaWWHDRecomp Nycolazs/WindWakerHD-Android-Plus; do
+            echo "== $r"; gh api "repos/$r/releases?per_page=2" --jq '.[]|.tag_name+" | "+([.assets[]|.name+" ("+(.size|tostring)+")"]|join(" "))' || true
+          done
+          echo "== eden forge"
+          curl -sL "https://git.eden-emu.dev/api/v1/repos/eden-emu/eden/releases?limit=1" | python3 -c "import json,sys;[print(r['tag_name'],[a['name'] for a in r['assets']]) for r in json.load(sys.stdin)]" || true
+          echo "== recomplauncher"
+          curl -sL https://recomplauncher.com/pc-catalog.json -o cat.json && python3 - <<'PY'
+          import json
+          d=json.load(open('cat.json'))
+          apps=d if isinstance(d,list) else d.get('apps',d.get('entries',[]))
+          for a in apps:
+              s=json.dumps(a).lower()
+              if 'dusklight' in s or 'wwhd' in s or 'windwaker' in s:
+                  keep={k:a.get(k) for k in ('id','name','repo','github','assets','android_saves','android_saves_shared','launcher','android','files','requirements')}
+                  print(json.dumps(keep)[:1500])
+          PY
