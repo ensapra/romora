@@ -192,7 +192,8 @@ pub fn run() {
         .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin())
         .plugin(handoff::android::plugin())
-        .plugin(shortcuts::android::plugin());
+        .plugin(shortcuts::android::plugin())
+        .plugin(platform::folders::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]
