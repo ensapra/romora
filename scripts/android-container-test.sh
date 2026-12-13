@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# EXPERIMENTAL: on a running emulator, installs the container build of Romora, installs an
+# emulator APK into its app container, starts it there and checks that it shows on screen.
+# Used by .github/workflows/android-container-test.yml.
+# Usage: android-container-test.sh <romora-container.apk> <guest.apk> <guest package>
+set -u
+apk="$1"; guest="$2"; guest_pkg="$3"
+app=com.ensapra.romora.container
+receiver="$app/dev.romora.app.ContainerTestReceiver"
+mkdir -p out
+
+adb install -r "$apk" || exit 1
+adb logcat -c
+# Start Romora once so the engine sets itself up, as on a phone.
+adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 20
+
+# The APK goes where Romora's own downloads go (its external files folder).
+dir="/sdcard/Android/data/$app/files"
+adb shell mkdir -p "$dir"
+adb push "$guest" "$dir/guest.apk" >/dev/null || exit 1
+
+wait_for() { # <pattern> <seconds>
+  for _ in $(seq 1 "$2"); do
+    adb logcat -d -s RomoraContainerTest:* | grep -q "$1" && return 0
+    sleep 1
+  done
+  return 1
+}
+
+adb shell am broadcast -n "$receiver" -a dev.romora.container.INSTALL --es path "$dir/guest.apk"
+wait_for "INSTALL\|FAILED" 180 || echo "::warning::No install result after 3 minutes."
+adb logcat -d -s RomoraContainerTest:*
+
+adb shell input keyevent KEYCODE_HOME
+adb logcat -c
+adb shell am broadcast -n "$receiver" -a dev.romora.container.START --es package "$guest_pkg"
+sleep 30
+
+adb logcat -d > out/logcat.txt
+adb exec-out screencap -p > out/screen.png
+adb shell dumpsys window > out/window.txt
+adb shell dumpsys activity activities > out/activities.txt
+adb shell ps -A -o PID,NAME > out/ps.txt
+
+echo "::group::What is on screen"
+grep -E "mCurrentFocus|mFocusedApp" out/window.txt
+grep -E "topResumedActivity|ResumedActivity" out/activities.txt | head -5
+echo "::endgroup::"
+echo "::group::Container processes"
+grep -E "$app" out/ps.txt
+echo "::endgroup::"
+echo "::group::Errors in the log"
+grep -nE "RomoraContainerTest|FATAL|AndroidRuntime|Exception|WhiteBox|BActivityManager|ProxyActivity|UnsatisfiedLink|SIGSEGV|DEBUG   :" out/logcat.txt | head -150
+echo "::endgroup::"
+
+fail=0
+if ! grep -qE "mCurrentFocus=.*$app" out/window.txt; then
+  echo "::error::Nothing from the container is in focus after start."
+  fail=1
+fi
+if ! grep -E "$app:p[0-9]+" out/ps.txt >/dev/null; then
+  echo "::error::No container app process is running."
+  fail=1
+fi
+if grep -qE "FATAL EXCEPTION|Fatal signal" out/logcat.txt; then
+  echo "::error::A crash was logged."
+  fail=1
+fi
+[ "$fail" = 0 ] && echo "$guest_pkg started inside the container and is on screen."
+exit "$fail"

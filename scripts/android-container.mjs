@@ -16,7 +16,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } 
 import { join } from "node:path";
 
 const ENGINE_REPO = "https://github.com/ensapra/WhiteBox.git";
-const ENGINE_COMMIT = "cd3d423"; // 2026-12-13
+const ENGINE_COMMIT = "ea8df67"; // 2026-12-13
 
 const project = join("src-tauri", "gen", "android");
 const engine = join(project, "container-engine");
@@ -56,7 +56,9 @@ const props = join(project, "gradle.properties");
 writeFileSync(
   props,
   readFileSync(props, "utf8").replace(/org\.gradle\.configuration-cache=true/, "org.gradle.configuration-cache=false") +
-    "\nandroid.useAndroidX=true\nandroid.enableJetifier=true\n",
+    "\nandroid.useAndroidX=true\nandroid.enableJetifier=true\n" +
+    // ROMORA_CONTAINER_ABIS=x86_64 builds the engine for the CI emulator instead of phones.
+    (process.env.ROMORA_CONTAINER_ABIS ? `whitebox.abis=${process.env.ROMORA_CONTAINER_ABIS}\n` : ""),
 );
 
 // 4. The app depends on the engine; optionally an older target SDK.
@@ -90,6 +92,11 @@ const manifest = join(project, "app", "src", "main", "AndroidManifest.xml");
 let manifestText = readFileSync(manifest, "utf8");
 if (!manifestText.includes("RomoraApplication")) {
   manifestText = manifestText.replace(/<application(\s)/, `<application android:name="dev.romora.app.RomoraApplication"$1`);
+  // Test hook for the CI emulator (ContainerTestReceiver.kt); only the shell and system may call it.
+  manifestText = manifestText.replace(
+    /<\/application>/,
+    `    <receiver android:name="dev.romora.app.ContainerTestReceiver" android:exported="true" android:permission="android.permission.DUMP" />\n    </application>`,
+  );
   writeFileSync(manifest, manifestText);
 }
 const activity = findFile(join(project, "app", "src", "main", "java"), "MainActivity.kt");

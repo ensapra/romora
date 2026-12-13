@@ -139,26 +139,33 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   fun start(invoke: Invoke) {
     val a = invoke.parseArgs(ContainerIntentArgs::class.java)
     try {
-      val intent = Intent(a.action)
-      a.data?.let { intent.data = Uri.parse(it) }
-      val activityName = a.activity
-      if (activityName != null) {
-        val full = if (activityName.startsWith(".")) a.packageName + activityName else activityName
-        intent.setClassName(a.packageName, full)
-      } else if (a.action == Intent.ACTION_MAIN) {
-        val launch = WhiteBoxCore.getBPackageManager().getLaunchIntentForPackage(a.packageName, user)
-          ?: throw IllegalStateException("${a.packageName} has no start screen")
-        intent.component = launch.component
-        intent.addCategory(Intent.CATEGORY_LAUNCHER)
-      } else {
-        intent.setPackage(a.packageName)
-      }
-      for ((k, v) in a.extras) intent.putExtra(k, v)
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-      WhiteBoxCore.get().startActivity(intent, user)
+      ContainerLaunch.start(a.packageName, a.action, a.activity, a.data, a.extras)
       invoke.resolve()
     } catch (e: Throwable) {
       invoke.reject(e.message ?: "Could not start ${a.packageName} in the app container")
     }
+  }
+}
+
+/** Builds the intent for an app in the container and starts it; shared with ContainerTestReceiver. */
+object ContainerLaunch {
+  fun start(packageName: String, action: String, activity: String?, data: String?, extras: Map<String, String>) {
+    val user = 0
+    val intent = Intent(action)
+    data?.let { intent.data = Uri.parse(it) }
+    if (activity != null) {
+      val full = if (activity.startsWith(".")) packageName + activity else activity
+      intent.setClassName(packageName, full)
+    } else if (action == Intent.ACTION_MAIN) {
+      val launch = WhiteBoxCore.getBPackageManager().getLaunchIntentForPackage(packageName, user)
+        ?: throw IllegalStateException("$packageName has no start screen")
+      intent.component = launch.component
+      intent.addCategory(Intent.CATEGORY_LAUNCHER)
+    } else {
+      intent.setPackage(packageName)
+    }
+    for ((k, v) in extras) intent.putExtra(k, v)
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    WhiteBoxCore.get().startActivity(intent, user)
   }
 }
