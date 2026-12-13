@@ -49,12 +49,18 @@ pub fn apk_icon(app: &AppHandle, apk: &Path) -> Option<String> {
 
 /// Which of `packages` are installed on this device, in Android or in Romora's app container
 /// (experimental; the container's copy wins). Always empty off Android.
+///
+/// With the container switched on, only apps in the container count: an emulator already
+/// installed in Android would otherwise hide the container's own copy from the Store.
 pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidApp> {
+    let contained: Vec<AndroidApp> = super::container::installed(app).into_iter().filter(|a| packages.contains(&a.package)).collect();
+    if super::container::active(app) {
+        return contained;
+    }
     let mut found = native::installed_packages(app, packages).unwrap_or_else(|e| {
         log::warn!("Could not ask Android which apps are installed: {e}");
         Vec::new()
     });
-    let contained: Vec<AndroidApp> = super::container::installed(app).into_iter().filter(|a| packages.contains(&a.package)).collect();
     found.retain(|a| !contained.iter().any(|c| c.package == a.package));
     found.extend(contained);
     found
