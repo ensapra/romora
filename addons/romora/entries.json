@@ -109,19 +109,35 @@
   "id": "armsx2",
   "name": "ARMSX2",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "ARMSX2/ARMSX2"
   },
   "systems": [
    "ps2"
-  ]
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "glob": "ARMSX2-*-a11-armv8.2-sdk30.apk",
+    "abis": [
+     "arm64-v8a"
+    ],
+    "min_sdk": 30,
+    "android": {
+     "package": "com.armsx2"
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "ARMSX2-*-Linux-arm64.AppImage"
+   }
+  ],
+  "saves_note": "on Linux Romora does not point it at the save folder yet."
  },
  {
   "id": "azahar",
   "name": "Azahar",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "azahar-emu/azahar"
   },
@@ -162,7 +178,8 @@
      "windowed": [
       "--windowed"
      ]
-    }
+    },
+    "glob": "azahar-windows-msvc-*[0-9].zip"
    },
    {
     "platform": "linux-x86_64",
@@ -173,7 +190,8 @@
      "windowed": [
       "--windowed"
      ]
-    }
+    },
+    "glob": "azahar.AppImage"
    },
    {
     "platform": "macos",
@@ -184,6 +202,13 @@
      "windowed": [
       "--windowed"
      ]
+    }
+   },
+   {
+    "platform": "android",
+    "glob": "azahar-android-vanilla-*.apk",
+    "android": {
+     "package": "org.azahar_emu.azahar"
     }
    }
   ],
@@ -320,7 +345,6 @@
   "id": "cemu",
   "name": "Cemu",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "cemu-project/Cemu"
   },
@@ -357,7 +381,8 @@
      "windowed": [
       "--fullscreen=false"
      ]
-    }
+    },
+    "glob": "cemu-*-windows-x64.zip"
    },
    {
     "platform": "linux-x86_64",
@@ -368,7 +393,8 @@
      "windowed": [
       "--fullscreen=false"
      ]
-    }
+    },
+    "glob": "Cemu-*-x86_64.AppImage"
    },
    {
     "platform": "macos",
@@ -379,6 +405,17 @@
      "windowed": [
       "--fullscreen=false"
      ]
+    }
+   },
+   {
+    "platform": "android",
+    "repo": "SapphireRhodonite/cemu",
+    "glob": "Cemu.DualScreen.*.apk",
+    "abis": [
+     "arm64-v8a"
+    ],
+    "android": {
+     "package": "info.cemu.cemu"
     }
    }
   ]
@@ -412,7 +449,6 @@
   "id": "dolphin",
   "name": "Dolphin",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "dolphin-emu/dolphin"
   },
@@ -446,7 +482,6 @@
   "id": "duckstation",
   "name": "DuckStation",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "stenzek/duckstation"
   },
@@ -471,7 +506,8 @@
    "config": {
     "windows-x86_64": "{program_dir}/settings.ini",
     "linux-x86_64": "{config_home}/duckstation/settings.ini",
-    "macos": "{profile_home}/Library/Application Support/DuckStation/settings.ini"
+    "macos": "{profile_home}/Library/Application Support/DuckStation/settings.ini",
+    "linux-aarch64": "{config_home}/duckstation/settings.ini"
    },
    "always": {
     "BIOS": {
@@ -548,7 +584,8 @@
      "windowed": [
       "-nofullscreen"
      ]
-    }
+    },
+    "glob": "duckstation-windows-x64-release.zip"
    },
    {
     "platform": "linux-x86_64",
@@ -559,7 +596,8 @@
      "windowed": [
       "-nofullscreen"
      ]
-    }
+    },
+    "glob": "DuckStation-x64.AppImage"
    },
    {
     "platform": "macos",
@@ -571,6 +609,10 @@
       "-nofullscreen"
      ]
     }
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "DuckStation-arm64.AppImage"
    }
   ]
  },
@@ -578,7 +620,6 @@
   "id": "eden",
   "name": "Eden",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "eden-emu/eden",
    "forge": "git.eden-emu.dev"
@@ -631,7 +672,8 @@
      "fullscreen": [
       "-f"
      ]
-    }
+    },
+    "glob": "Eden-Windows-*-amd64-msvc-standard.zip"
    },
    {
     "platform": "linux-x86_64",
@@ -639,7 +681,8 @@
      "fullscreen": [
       "-f"
      ]
-    }
+    },
+    "glob": "Eden-Linux-*-amd64-gcc-standard.AppImage"
    },
    {
     "platform": "linux-aarch64",
@@ -647,7 +690,8 @@
      "fullscreen": [
       "-f"
      ]
-    }
+    },
+    "glob": "Eden-Linux-*-aarch64-gcc-standard.AppImage"
    },
    {
     "platform": "macos-aarch64",
@@ -655,6 +699,14 @@
      "fullscreen": [
       "-f"
      ]
+    },
+    "glob": "Eden-macOS-*.dmg"
+   },
+   {
+    "platform": "android",
+    "glob": "Eden-Android-*-standard.apk",
+    "android": {
+     "package": "dev.eden.eden_emulator"
     }
    }
   ]
@@ -958,7 +1010,6 @@
   "id": "melonds",
   "name": "melonDS",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "melonDS-emu/melonDS"
   },
@@ -987,7 +1038,8 @@
      "fullscreen": [
       "--fullscreen"
      ]
-    }
+    },
+    "glob": "melonDS-*-windows-x86_64.zip"
    },
    {
     "platform": "linux-x86_64",
@@ -995,7 +1047,8 @@
      "fullscreen": [
       "--fullscreen"
      ]
-    }
+    },
+    "glob": "melonDS-*-appimage-x86_64.zip"
    },
    {
     "platform": "macos",
@@ -1003,6 +1056,14 @@
      "fullscreen": [
       "--fullscreen"
      ]
+    }
+   },
+   {
+    "platform": "android",
+    "repo": "rafaelvcaetano/melonDS-android",
+    "glob": "app-gitHub-prod-release.apk",
+    "android": {
+     "package": "me.magnum.melonds"
     }
    }
   ]
@@ -1124,7 +1185,6 @@
   "id": "pcsx2",
   "name": "PCSX2",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "PCSX2/pcsx2"
   },
@@ -1226,7 +1286,8 @@
      "windowed": [
       "-nofullscreen"
      ]
-    }
+    },
+    "glob": "pcsx2-*-windows-x64-Qt.7z"
    },
    {
     "platform": "linux-x86_64",
@@ -1237,7 +1298,8 @@
      "windowed": [
       "-nofullscreen"
      ]
-    }
+    },
+    "glob": "pcsx2-*-linux-appimage-x64-Qt.AppImage"
    },
    {
     "platform": "macos",
@@ -1261,7 +1323,6 @@
   "id": "ppsspp",
   "name": "PPSSPP",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "hrydgard/ppsspp"
   },
@@ -1303,7 +1364,8 @@
      "windowed": [
       "--windowed"
      ]
-    }
+    },
+    "glob": "PPSSPP-*-Windows-x64.zip"
    },
    {
     "platform": "linux-x86_64",
@@ -1314,7 +1376,8 @@
      "windowed": [
       "--windowed"
      ]
-    }
+    },
+    "glob": "PPSSPP-*-anylinux-x86_64.AppImage"
    },
    {
     "platform": "macos",
@@ -1325,6 +1388,16 @@
      "windowed": [
       "--windowed"
      ]
+    }
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "PPSSPP-*-anylinux-aarch64.AppImage"
+   },
+   {
+    "platform": "android",
+    "android": {
+     "package": "org.ppsspp.ppsspp"
     }
    }
   ],
@@ -1352,7 +1425,6 @@
   "id": "retroarch",
   "name": "RetroArch",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "libretro/RetroArch"
   },
@@ -1412,6 +1484,14 @@
    {
     "platform": "android",
     "path": "{shared}/retroarch/saves"
+   },
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/saves"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{program_dir}/RetroArch-Linux-x86_64.AppImage.home/.config/retroarch/saves"
    }
   ],
   "builds": [
@@ -1466,7 +1546,19 @@
        "sort_savefiles_by_content_enable": "false"
       }
      }
-    }
+    },
+    "url": "https://buildbot.libretro.com/stable/{version}/android/RetroArch_aarch64.apk",
+    "abis": [
+     "arm64-v8a"
+    ]
+   },
+   {
+    "platform": "windows-x86_64",
+    "url": "https://buildbot.libretro.com/stable/{version}/windows/x86_64/RetroArch.7z"
+   },
+   {
+    "platform": "linux-x86_64",
+    "url": "https://buildbot.libretro.com/stable/{version}/linux/x86_64/RetroArch.7z"
    }
   ]
  },
@@ -1501,7 +1593,6 @@
   "id": "rpcs3",
   "name": "RPCS3",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "RPCS3/rpcs3",
    "renamed_from": [
@@ -1523,7 +1614,9 @@
      "fullscreen": [
       "--fullscreen"
      ]
-    }
+    },
+    "repo": "RPCS3/rpcs3-binaries-win",
+    "glob": "rpcs3-*_win64*.7z"
    },
    {
     "platform": "linux-x86_64",
@@ -1535,7 +1628,9 @@
      "fullscreen": [
       "--fullscreen"
      ]
-    }
+    },
+    "repo": "RPCS3/rpcs3-binaries-linux",
+    "glob": "rpcs3-*_linux64.AppImage"
    }
   ]
  },
@@ -1664,7 +1759,8 @@
     "platform": "*",
     "path": "{rom_dir}"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "snes9x",
@@ -1716,7 +1812,8 @@
   "no_saves": true,
   "systems": [
    "atari2600"
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "supermodel",
@@ -1741,7 +1838,6 @@
   "id": "vita3k",
   "name": "Vita3K",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "Vita3K/Vita3K"
   },
@@ -1756,7 +1852,8 @@
      "fullscreen": [
       "--fullscreen"
      ]
-    }
+    },
+    "glob": "windows-latest.zip"
    },
    {
     "platform": "linux-x86_64",
@@ -1764,7 +1861,8 @@
      "fullscreen": [
       "--fullscreen"
      ]
-    }
+    },
+    "glob": "Vita3K-x86_64.AppImage"
    },
    {
     "platform": "macos-aarch64",
@@ -1781,6 +1879,17 @@
       "--fullscreen"
      ]
     }
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "Vita3K-aarch64.AppImage"
+   },
+   {
+    "platform": "android",
+    "glob": "android-latest.apk",
+    "android": {
+     "package": "org.vita3k.emulator"
+    }
    }
   ]
  },
@@ -1788,7 +1897,6 @@
   "id": "xemu",
   "name": "xemu",
   "kind": "emulator",
-  "setup_only": true,
   "source": {
    "repo": "xemu-project/xemu"
   },
@@ -1882,7 +1990,16 @@
     "args": [
      "-dvd_path",
      "{rom}"
-    ]
+    ],
+    "glob": "xemu-*[0-9]-x86_64.AppImage"
+   },
+   {
+    "platform": "windows-x86_64",
+    "glob": "xemu-*-windows-x86_64.zip"
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "xemu-*[0-9]-aarch64.AppImage"
    }
   ]
  },
@@ -1947,7 +2064,6 @@
   "id": "2ship2harkinian",
   "name": "2 Ship 2 Harkinian",
   "kind": "port",
-  "setup_only": true,
   "source": {
    "repo": "2ship2harkinian/2ship2harkinian"
   },
@@ -2004,7 +2120,12 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "rom_beside_executable": true
+    "rom_beside_executable": true,
+    "glob": "2Ship-*-Win64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "2Ship-*-Linux.zip"
    }
   ],
   "saves": [
@@ -2238,7 +2359,6 @@
   "id": "paperboat",
   "name": "PaperBoat",
   "kind": "port",
-  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/PaperBoat"
   },
@@ -2288,7 +2408,17 @@
      }
     }
    }
-  }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "Paperboat-*-Win64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "Paperboat-*-Linux.zip"
+   }
+  ]
  },
  {
   "id": "rush2recompiled",
@@ -2324,7 +2454,6 @@
   "id": "shipwright",
   "name": "Ship of Harkinian",
   "kind": "port",
-  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/Shipwright"
   },
@@ -2381,7 +2510,12 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "rom_beside_executable": true
+    "rom_beside_executable": true,
+    "glob": "SoH-*-Win64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "SoH-*.appimage"
    }
   ],
   "saves": [
@@ -2427,7 +2561,6 @@
   "id": "spaghettikart",
   "name": "SpaghettiKart",
   "kind": "port",
-  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/SpaghettiKart"
   },
@@ -2476,7 +2609,17 @@
      }
     }
    }
-  }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "spaghetti-windows.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "spaghetti-linux.zip"
+   }
+  ]
  },
  {
   "id": "starfox64recomp",
@@ -2513,7 +2656,6 @@
   "id": "starship",
   "name": "Starship",
   "kind": "port",
-  "setup_only": true,
   "source": {
    "repo": "HarbourMasters/Starship"
   },
@@ -2562,7 +2704,17 @@
      }
     }
    }
-  }
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "Starship-*-Windows.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "Starship-*-Linux.zip"
+   }
+  ]
  },
  {
   "id": "wave-race-64-recomp",
@@ -2706,7 +2858,6 @@
   "id": "peanuts-native",
   "name": "Peanuts Native",
   "kind": "port",
-  "setup_only": true,
   "description": "Runs Nintendo Switch games natively on Android. Android only.",
   "source": {
    "repo": "igawa6/peanuts-native"
@@ -3332,7 +3483,8 @@
     "android": {
      "package": "dev.nxnative.android.peanuts",
      "activity": "dev.peanuts.launch.LaunchActivity"
-    }
+    },
+    "glob": "PeanutsNative-*.apk"
    }
   ]
  },
@@ -3447,7 +3599,8 @@
     "platform": "macos-x86_64",
     "glob": "Mesen_*_macOS_x64_Intel.zip"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "shadps4",
@@ -3470,7 +3623,8 @@
     "platform": "macos",
     "glob": "shadps4-macos-sdl-*.zip"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "skyemu",
@@ -3506,7 +3660,8 @@
     "platform": "android",
     "path": "{app_files}"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "stella",
@@ -3525,7 +3680,8 @@
     "platform": "macos",
     "glob": "Stella-*-macos.dmg"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "supermodel",
@@ -3548,7 +3704,8 @@
     "platform": "macos",
     "glob": "supermodel-*-macos.tar.gz"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "ymir",
@@ -3579,7 +3736,8 @@
     "platform": "macos-x86_64",
     "glob": "ymir-macos-x64-*.zip"
    }
-  ]
+  ],
+  "saves_note": "on this system Romora doesn't know where it keeps saves yet, so they stay on this device."
  },
  {
   "id": "it.dbtecno.pizzaboygba",
@@ -3622,6 +3780,110 @@
     "android": {
      "package": "it.dbtecno.pizzaboygbapro"
     }
+   }
+  ]
+ },
+ {
+  "id": "armsx3",
+  "name": "ARMSX3",
+  "kind": "emulator",
+  "description": "PlayStation 3 emulator for Android.",
+  "source": {
+   "repo": "ARMSX2/ARMSX3"
+  },
+  "systems": [
+   "ps3"
+  ],
+  "builds": [
+   {
+    "platform": "android",
+    "glob": "ARMSX3-*-a11-armv8.2-sdk30.apk",
+    "abis": [
+     "arm64-v8a"
+    ],
+    "min_sdk": 30,
+    "android": {
+     "package": "com.armsx3"
+    }
+   }
+  ]
+ },
+ {
+  "id": "ppsspp-android",
+  "name": "PPSSPP",
+  "kind": "emulator",
+  "description": "PSP emulator.",
+  "systems": [
+   "psp"
+  ],
+  "source": {
+   "repo": "",
+   "page": {
+    "url": "https://www.ppsspp.org/download/",
+    "links": "ppsspp\\.org/files/[0-9_]+/ppsspp\\.apk$",
+    "version": "files/([0-9_]+)/"
+   }
+  },
+  "builds": [
+   {
+    "platform": "android",
+    "glob": "*",
+    "android": {
+     "package": "org.ppsspp.ppsspp"
+    }
+   }
+  ]
+ },
+ {
+  "id": "ghostship",
+  "name": "Ghostship",
+  "kind": "port",
+  "method": "decomp",
+  "description": "HarbourMasters PC port of Super Mario 64.",
+  "requires": "Your own copy of the game.",
+  "source": {
+   "repo": "HarbourMasters/Ghostship"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "*-Win64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "*-Linux.zip"
+   }
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Super Mario 64"
+   }
+  ]
+ },
+ {
+  "id": "lighthouse",
+  "name": "Lighthouse",
+  "kind": "port",
+  "description": "HarbourMasters PC port of Banjo-Kazooie.",
+  "requires": "Your own copy of the game.",
+  "source": {
+   "repo": "HarbourMasters/Lighthouse"
+  },
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "Lighthouse-*-Win64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "lighthouse.appimage"
+   }
+  ],
+  "games": [
+   {
+    "platform": "n64",
+    "title": "Banjo-Kazooie"
    }
   ]
  }

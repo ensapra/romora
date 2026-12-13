@@ -324,7 +324,7 @@ fn page_and_store_apps_join_their_project_by_android_app_id() {
     let all = merge::merge(&listed, &BTreeMap::new(), "android");
     let eden = all.iter().find(|m| m.name == "Eden").expect("Eden is listed");
     assert_eq!(eden.id, "git.eden-emu.dev--eden-emu--eden", "known by its repository");
-    assert!(eden.source.page.is_some(), "releases still come from its page");
+    assert!(eden.build_for("android").unwrap().glob.is_some(), "Romora's own list picks its APK off the forge");
     assert_eq!(eden.build_for("android").unwrap().android.as_ref().unwrap().activity.as_deref(), Some("org.yuzu.yuzu_emu.activities.EmulationActivity"));
     let pb = all.iter().find(|m| m.id == "android--it.dbtecno.pizzaboygba").expect("Pizza Boy A is listed");
     let b = pb.build_for("android").unwrap();
@@ -350,7 +350,11 @@ fn romoras_own_list_has_only_apps_no_source_lists() {
         let m = all.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id} is not listed"));
         assert!(!m.systems.is_empty(), "{id}: the setup data gives its consoles");
     }
-    assert!(own.iter().all(|e| e.builds.iter().all(|b| b.glob.is_some() || b.store.is_some())), "each file by pattern or from its store");
+    // Each entry it lists downloads somewhere by itself (a file pattern, an address or a store
+    // page). Dolphin is the exception: only its own site has its files, read by other Addons.
+    let downloads = |b: &crate::catalog::Build| b.glob.is_some() || b.store.is_some() || b.url.is_some();
+    let without: Vec<_> = own.iter().filter(|e| e.source.repo != "dolphin-emu/dolphin" && !e.builds.iter().any(downloads)).map(|e| e.source_id.clone()).collect();
+    assert!(without.is_empty(), "{without:?}");
     // Ports only when no source lists them, and then with their games.
     assert!(own.iter().filter(|e| e.kind == Kind::Port).all(|e| !e.games.is_empty()));
     let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").unwrap();
@@ -371,10 +375,10 @@ fn native_switch_ports_show_up_on_android() {
     let all = merge::merge(&listed, &BTreeMap::new(), "android");
     let peanuts = all.iter().find(|m| m.id == "igawa6--peanuts-native").expect("Peanuts Native is listed");
     assert_eq!(peanuts.kind, Kind::Port);
-    assert_eq!(peanuts.addon, "obtainium-emulators");
+    assert_eq!(peanuts.addon, "romora", "Romora's own list has it (a must-work app)");
     assert!(peanuts.games.len() > 100);
     let launch = peanuts.build_for("android").unwrap();
-    assert_eq!(launch.glob.as_deref(), Some("*.apk"));
+    assert_eq!(launch.glob.as_deref(), Some("PeanutsNative-*.apk"));
     assert_eq!(launch.android.as_ref().unwrap().activity.as_deref(), Some("dev.peanuts.launch.LaunchActivity"));
     let banana = all.iter().find(|m| m.source_id == "banana-native").expect("Banana Native is listed");
     assert_eq!(banana.kind, Kind::Port);
@@ -391,7 +395,8 @@ fn one_addon_can_list_projects_and_set_up_others() {
     let listed = [merge::Listed { addon: "romora", name: "Romora", entries: &all_entries, lists: true, firmware: &none }];
     let all = merge::merge(&listed, &BTreeMap::new(), "windows-x86_64");
     assert!(all.iter().all(|m| !m.setup_only), "setup alone never lists a project");
-    assert!(!all.iter().any(|m| m.source_id == "duckstation"), "DuckStation is only set up here, other Addons list it");
+    assert!(!all.iter().any(|m| m.source_id == "flycast"), "Flycast is only set up here, other Addons list it");
+    assert!(all.iter().any(|m| m.source_id == "duckstation"), "DuckStation is a must-work app, in its own list");
     let shad = all.iter().find(|m| m.id == "shadps4-emu--shadps4").expect("its own list has shadPS4");
     assert_eq!(shad.build_for("windows-x86_64").unwrap().args.as_deref(), Some(&["-g".to_string(), "{rom}".to_string()][..]), "its own setup fills in how to start it");
     assert!(!shad.systems.is_empty());
