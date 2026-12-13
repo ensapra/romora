@@ -32,7 +32,9 @@ adb shell am broadcast -n "$receiver" -a dev.romora.container.INSTALL --es path 
 wait_for "INSTALL\|FAILED" 180 || echo "::warning::No install result after 3 minutes."
 adb logcat -d -s RomoraContainerTest:*
 
-adb shell input keyevent KEYCODE_HOME
+# Romora stays in front, as when a player presses Play.
+adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 5
 adb logcat -c
 adb shell am broadcast -n "$receiver" -a dev.romora.container.START --es package "$guest_pkg"
 sleep 30
@@ -50,8 +52,9 @@ echo "::endgroup::"
 echo "::group::Container processes"
 grep -E "$app" out/ps.txt
 echo "::endgroup::"
-echo "::group::Errors in the log"
-grep -nE "RomoraContainerTest|FATAL|AndroidRuntime|Exception|WhiteBox|BActivityManager|ProxyActivity|UnsatisfiedLink|SIGSEGV|DEBUG   :" out/logcat.txt | head -150
+pids=$(awk -v a="$app" 'index($2, a) == 1 { print $1 }' out/ps.txt | paste -sd'|')
+echo "::group::Log of the container's processes ($pids) and the activity manager"
+grep -E "^[0-9-]+ [0-9:.]+ +($pids) |ActivityTaskManager|ActivityManager|Background activity|FATAL|Fatal signal|DEBUG   :" out/logcat.txt | grep -vE "CorpusConfigHelper|Conscrypt" | head -300
 echo "::endgroup::"
 
 fail=0
