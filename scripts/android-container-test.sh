@@ -122,6 +122,9 @@ check_screen "2-game" "the game"
 dump_logs "2-game"
 
 # 3. The save. GBA emulators write <rom name>.sav; it must be inside the container's folders.
+# Leaving the game (as a player does to return to Romora) makes the emulator write it out.
+adb shell input keyevent KEYCODE_HOME
+sleep 8
 echo "::group::Files the game left in the container"
 adb shell "find $files/whitebox -newer $romdir/$name -type f 2>/dev/null" | grep -v "/cache/" | head -50
 echo "::endgroup::"
