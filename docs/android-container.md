@@ -15,7 +15,7 @@ So Romora reads and writes their saves directly. It needs no "All files access",
 
 | Piece | Where |
 | --- | --- |
-| Engine | [NewBlackbox](https://github.com/ALEX5402/NewBlackbox) (Apache-2.0), pinned commit, built from source |
+| Engine | [WhiteBox](https://github.com/ensapra/WhiteBox) (Apache-2.0), Romora's fork of [NewBlackbox](https://github.com/ALEX5402/NewBlackbox), pinned commit, built from source |
 | Build wiring | `scripts/android-container.mjs`, run after `android-setup.mjs`, only by `.github/workflows/android-container.yml` |
 | Kotlin | `src-tauri/android-container/`: `RomoraApplication` starts the engine, `ContainerPlugin` installs, lists, starts and removes apps |
 | Rust | `src-tauri/src/platform/container.rs`; `applications.rs` sends installs and uninstalls there when it's on; the launcher starts container apps there; `shared_root_for` points `{shared}` and `{storage}` into the container |
@@ -27,13 +27,13 @@ Normal builds don't include the engine or the plugin. `container::available` is 
 
 ## Choices made for safety
 
-- The engine uploads logcat and device details to a third-party server when something crashes, unless the host turns that off. Romora turns it off (`getLogSenderChatId` returns null).
-- Its VPN, daemon service (an always-on notification) and in-container installs are also off.
+- WhiteBox removes NewBlackbox's crash log upload (it sent logcat and device details to a third-party server), its VPN service and the demo app.
+- Romora also turns off the engine's daemon service (an always-on notification) and installs from inside the container.
 
 ## Known gaps and risks
 
 - Every Android release can break the engine, because it hooks Android internals. Play Protect and antivirus apps may flag the build.
-- The engine's manifest asks for 226 permissions. The build keeps the 13 that emulators and ports use (network, Bluetooth controllers, sound and microphone, staying awake, notifications, the engine's own service) and drops the rest: SMS, calls, contacts, calendar, location, accounts, launcher badges and hardware requirements. Romora's own permissions stay as they are. The engine's roughly 300 placeholder components remain, because apps inside run in them.
+- NewBlackbox's manifest asks for 226 permissions. WhiteBox keeps the 13 that emulators and ports use (network, Bluetooth controllers, sound and microphone, staying awake, notifications, the engine's own service) and drops the rest: SMS, calls, contacts, calendar, location, accounts, launcher badges and hardware requirements. Romora's own permissions stay as they are. The engine's roughly 300 placeholder components remain, because apps inside run in them.
 - The container build targets SDK 28, as the engine's demo does. On Romora's usual target, the engine couldn't read APKs ("parser apk error"), because Android blocks the internal APK parser it uses for apps that target newer versions.
 - Saves only sync for apps whose Addon gives an Android save path (`{shared}` or `{storage}`). Private-folder saves (`/data/data/<app>`) need a new placeholder, which isn't added yet.
 - A game handed over as a `content://` link may not open inside the container. Apps that open games by path (RetroArch) get a copy in the container's Romora folder.
