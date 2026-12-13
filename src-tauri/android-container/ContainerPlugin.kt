@@ -193,6 +193,16 @@ object ContainerLaunch {
       intent.addCategory(Intent.CATEGORY_LAUNCHER)
     } else {
       intent.setPackage(packageName)
+      // An app with no screen for this action (a port that picks its game itself) would leave
+      // the engine's splash up forever: open its start screen instead, with the same data.
+      val type = intent.data?.let { runCatching { WhiteBoxCore.getContext().contentResolver.getType(it) }.getOrNull() }
+      val pm = WhiteBoxCore.getBPackageManager()
+      if (pm.queryIntentActivities(intent, 0, type, user).isNullOrEmpty()) {
+        val launch = pm.getLaunchIntentForPackage(packageName, user)
+          ?: throw IllegalStateException("$packageName has no start screen")
+        android.util.Log.i("RomoraContainer", "$packageName has no $action screen; opening its start screen")
+        intent.component = launch.component
+      }
     }
     for ((k, v) in extras) intent.putExtra(k, v)
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
