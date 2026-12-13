@@ -176,7 +176,7 @@
       "additionalProperties": false,
       "properties": {
         "platform": { "anyOf": [{ "$ref": "common.schema.json#/$defs/platform" }, { "const": "*" }] },
-        "path": { "type": "string", "description": "The folder. {found} is the folder `find` located; a * path segment stands for the one folder there (the newest when several)." },
+        "path": { "type": "string", "description": "The folder. {found} is the folder `find` located; {app_files} (Android) is the app's own files folder, which Romora reads only for apps in its experimental app container; a * path segment stands for the one folder there (the newest when several)." },
         "matching": {
           "enum": ["rom", "changed", "tree", "game_folders"],
           "description": "rom: <ROM name>.<save ext>. changed: files written while the game ran. tree: the whole folder is this game's. game_folders: one sub-folder per game (the ones it wrote, plus the ones it had)."

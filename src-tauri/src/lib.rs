@@ -150,6 +150,7 @@ pub fn run() {
             app.manage(addons::Addons::new(app.handle()));
             addons::Addons::start(app.handle());
             apps::auto_update::start(app.handle());
+            platform::container::remember(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));

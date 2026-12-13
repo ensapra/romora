@@ -49,6 +49,28 @@ pub fn active(app: &AppHandle) -> bool {
     available(app) && app.state::<crate::library::Library>().settings().android_container
 }
 
+/// `active`, kept for code that has no app handle (what a catalog entry's saves support).
+static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Notes whether the container is on. Called at start and when the setting changes.
+pub fn remember(app: &AppHandle) {
+    ACTIVE.store(active(app), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether apps go into the container, so their own folders (`{app_files}`) are Romora's to read.
+pub fn is_active() -> bool {
+    ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Android: the folder an app in the container keeps as its own files (`{app_files}`,
+/// `Android/data/<package>/files`), or None when the app isn't in the container.
+pub fn app_files(app: &AppHandle, package: &str) -> Option<PathBuf> {
+    if !has(app, package) {
+        return None;
+    }
+    Some(roots(app)?.storage.join("Android").join("data").join(package).join("files"))
+}
+
 /// Installs a downloaded APK into the container. Returns its app id.
 pub fn install(app: &AppHandle, apk: &std::path::Path) -> Result<String, String> {
     native::install(app, apk)
@@ -102,7 +124,9 @@ pub fn app_container(app: AppHandle) -> State {
 
 #[tauri::command]
 pub fn set_app_container(app: AppHandle, on: bool) -> Result<(), String> {
-    app.state::<crate::library::Library>().update_config(|c| c.settings.android_container = on)
+    app.state::<crate::library::Library>().update_config(|c| c.settings.android_container = on)?;
+    remember(&app);
+    Ok(())
 }
 
 #[cfg(target_os = "android")]

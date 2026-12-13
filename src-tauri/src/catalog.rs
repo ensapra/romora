@@ -324,7 +324,15 @@ impl SaveLocation {
     /// Android: whether Romora can reach it, in shared storage or through the app's shared
     /// folder, rather than it being locked in the app's own storage.
     pub fn reachable_on_android(&self) -> bool {
-        self.in_shared_storage() || (self.provider.is_some() && self.path.starts_with("{provider}"))
+        self.in_shared_storage()
+            || (self.provider.is_some() && self.path.starts_with("{provider}"))
+            || (self.in_app_files() && crate::platform::container::is_active())
+    }
+
+    /// Android: whether it lies in the app's own files folder (`{app_files}`), which Romora
+    /// reads only for apps in its app container (experimental build).
+    pub fn in_app_files(&self) -> bool {
+        self.path.starts_with("{app_files}")
     }
 
     pub fn in_shared_storage(&self) -> bool {

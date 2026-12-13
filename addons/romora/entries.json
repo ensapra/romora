@@ -3500,6 +3500,12 @@
      "package": "com.sky.SkyEmu"
     }
    }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}"
+   }
   ]
  },
  {
