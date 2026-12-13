@@ -1,0 +1,86 @@
+# EXPERIMENTAL: installs the must-work emulators and ports into Romora's app container on an
+# x86_64 emulator and checks each starts to its own screen. The arm64 job runs an arm64
+# Romora under the emulator's ARM translation, for apps that ship arm64 code only.
+name: Android container apps (experimental)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-g7cy2c]
+    paths:
+      - 'scripts/android-container-apps*'
+      - '.github/workflows/android-container-apps.yml'
+
+concurrency:
+  group: android-container-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps:
+    name: Apps in the container (${{ matrix.abi }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: x86_64
+            target: x86_64
+            rust: x86_64-linux-android
+          - abi: arm64-v8a
+            target: aarch64
+            rust: aarch64-linux-android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: container-apps-${{ matrix.abi }}
+      - run: npm ci
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the container APK
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+          ROMORA_CONTAINER_TARGET_SDK: "28"
+          ROMORA_CONTAINER_ABIS: ${{ matrix.abi }}
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm run tauri android init -- --ci
+          node scripts/android-setup.mjs
+          node scripts/android-container.mjs
+          for i in 1 2; do npm run tauri android build -- --apk --target ${{ matrix.target }} --features app-container && break; sleep 30; done
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
+          cp "$apk" romora-container.apk
+      - name: Download the apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/android-container-apps-download.sh
+      - run: python3 -m pip install --quiet --user --break-system-packages pillow
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and start each app in the container
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash scripts/android-container-apps.sh romora-container.apk ${{ matrix.abi }}
