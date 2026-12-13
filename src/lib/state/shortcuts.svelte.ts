@@ -1,0 +1,57 @@
+// Game shortcuts for other front ends (src-tauri/src/shortcuts.rs, docs/shortcuts.md): making
+// them, and playing the game one asks for when it opens Romora.
+import { api, onLaunchRequest, type Game } from "$lib/api/api";
+import { platform } from "$lib/platform/platform.svelte";
+import { lib, playOrShow } from "./state.svelte";
+
+/** Windows (.lnk), Linux (.desktop) and Android (.romora files); not macOS yet. */
+export const shortcutsAvailable = () => ["windows", "linux", "android"].includes(platform.info.os);
+
+/** Makes shortcuts for `games` and says what happened, as a notice. */
+export async function makeShortcuts(games: Game[]): Promise<string> {
+  const list = games.filter((g) => !g.save_only);
+  if (!list.length) return "No games on this device to make shortcuts for yet.";
+  try {
+    const r = await api.createShortcuts(list);
+    const made = r.written === 1 && list.length === 1 ? `Shortcut for ${list[0].name} made` : `${r.written} shortcut${r.written === 1 ? "" : "s"} made`;
+    const kept = r.kept.length ? `; ${r.kept.length} file${r.kept.length === 1 ? "" : "s"} already there kept as they were` : "";
+    return `${made} in ${r.folder}${kept}.`;
+  } catch (e) {
+    return `Couldn't make shortcuts: ${e}`;
+  }
+}
+
+/** Plays (or shows) the game a shortcut asked for, now and whenever another one arrives. The
+ * game list may still be loading at start, so a request waits for it. Returns a stop function. */
+export function followLaunchRequests(onInfo: (g: Game, cover: string | null) => void): () => void {
+  let waiting: string | null = null;
+  const serve = () => {
+    if (!waiting || !lib.games.length) return;
+    const g = lib.games.find((x) => x.id === waiting);
+    if (!g) lib.notice = "That shortcut's game is no longer in your library.";
+    else void playOrShow(g, onInfo);
+    waiting = null;
+  };
+  const check = () =>
+    api
+      .takeLaunchRequest()
+      .then((id) => {
+        if (id) (waiting = id), serve();
+      })
+      .catch(() => {});
+  check();
+  // Android brings Romora back to the front for a shortcut: ask again then.
+  const onVisible = () => document.visibilityState === "visible" && check();
+  document.addEventListener("visibilitychange", onVisible);
+  const off = onLaunchRequest(check);
+  const stopGames = $effect.root(() => {
+    $effect(() => {
+      if (lib.games.length) serve();
+    });
+  });
+  return () => {
+    off();
+    stopGames();
+    document.removeEventListener("visibilitychange", onVisible);
+  };
+}

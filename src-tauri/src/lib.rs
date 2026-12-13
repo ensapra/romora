@@ -39,6 +39,7 @@ mod save_support;
 mod favourites;
 mod secrets;
 mod settings;
+mod shortcuts;
 mod sources;
 mod storage;
 mod sync;
@@ -125,7 +126,18 @@ pub fn run() {
     #[cfg(desktop)]
     migrate::old_folders(&context.config().identifier);
 
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A shortcut started while Romora runs hands its game to the open window (shortcuts.rs).
+    // Registered first, as the plugin asks, so a second copy quits before doing anything.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        shortcuts::LaunchRequests::offer(app, args.iter().skip(1).map(String::as_str));
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    let builder = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -141,6 +153,12 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let secrets = secrets::open(&config_dir);
             app.manage(library::Library::new(app.handle(), secrets.clone()));
+            app.manage(shortcuts::LaunchRequests::default());
+            #[cfg(desktop)]
+            {
+                let args: Vec<String> = std::env::args().skip(1).collect();
+                shortcuts::LaunchRequests::offer(app.handle(), args.iter().map(String::as_str));
+            }
             // Before the download queue starts: installs check VirusTotal results.
             app.manage(virustotal::VirusTotal::new(app.handle()));
             app.manage(downloads::Downloads::new(app.handle()));
@@ -173,7 +191,8 @@ pub fn run() {
         .plugin(apk_update::plugin())
         .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin())
-        .plugin(handoff::android::plugin());
+        .plugin(handoff::android::plugin())
+        .plugin(shortcuts::android::plugin());
 
     // In-app updates come from GitHub releases; mobile updates go through the stores.
     #[cfg(desktop)]
@@ -183,6 +202,8 @@ pub fn run() {
 
     builder
         .invoke_handler(tauri::generate_handler![
+            shortcuts::create_shortcuts,
+            shortcuts::take_launch_request,
             console_names,
             addons::addons_list,
             addons::addon_set_enabled,

@@ -259,7 +259,9 @@ export type PortArt = { path: string; kind: "cover" | "logo" };
 export type GameSetup = { option: string; kind: "port" | "emulator"; installed: boolean };
 
 export type SaveTarget = "folder" | "romm";
-export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios";
+export type Place = "roms" | "saves" | "emulators" | "recomps" | "bios" | "shortcuts";
+/** What making shortcuts did: the folder, how many were written, and files left alone because Romora didn't write them. */
+export type ShortcutReport = { folder: string; written: number; kept: string[] };
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
@@ -594,6 +596,10 @@ export const api = {
   favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
   mergeFavouriteChoices: (choices: Record<string, Choice>) =>
     call<Record<string, Choice>>("merge_favourite_choices", { choices }),
+  /** Shortcuts other front ends open to play these games through Romora, one folder per console. */
+  createShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_shortcuts", { games: shortcutGames(games) }),
+  /** The game a shortcut asked to play since the last call, once. */
+  takeLaunchRequest: () => call<string | null>("take_launch_request"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
   playGame: (id: string, option: string | null = null, pad: string | null = null, saveChoice: SaveChoice | null = null) =>
     call<void>("play_game", { id, option, pad, saveChoice }),
@@ -733,6 +739,20 @@ export function onSavesSynced(cb: (r: SyncReport) => void): () => void {
   if (!inApp) return mock.on("saves-synced", cb);
   const un = listen<SyncReport>("saves-synced", (e) => cb(e.payload));
   return () => void un.then((f) => f());
+}
+
+/** Only what a shortcut needs from each game. */
+const shortcutGames = (games: Pick<Game, "id" | "name" | "platform">[]) => games.map((g) => ({ id: g.id, name: g.name, platform: g.platform }));
+
+/** A game shortcut opened Romora (or reached the open window): ask `takeLaunchRequest` which game. */
+export function onLaunchRequest(cb: () => void): () => void {
+  if (!inApp) return () => {};
+  const un = listen("launch-request", () => cb());
+  window.addEventListener("romora-launch-request", cb); // Android
+  return () => {
+    void un.then((f) => f());
+    window.removeEventListener("romora-launch-request", cb);
+  };
 }
 
 /** Where a game is on its way to being played, and when it closes. */

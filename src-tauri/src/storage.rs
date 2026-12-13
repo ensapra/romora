@@ -18,6 +18,8 @@ pub enum Place {
     Recomps,
     /// BIOS, firmware and key files, one folder per console.
     Bios,
+    /// Game shortcuts for other front ends, one folder per console (see shortcuts.rs).
+    Shortcuts,
 }
 
 impl Place {
@@ -26,10 +28,12 @@ impl Place {
     pub fn listable() -> &'static [Place] {
         let platform = crate::platform::current();
         match platform.os {
-            crate::platform::HostOs::Windows | crate::platform::HostOs::Linux | crate::platform::HostOs::Macos => {
-                &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios]
+            crate::platform::HostOs::Windows | crate::platform::HostOs::Linux => {
+                &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios, Place::Shortcuts]
             }
-            crate::platform::HostOs::Android | crate::platform::HostOs::Ios => &[Place::Roms, Place::Saves],
+            // No shortcuts on macOS yet (shortcuts.rs).
+            crate::platform::HostOs::Macos => &[Place::Roms, Place::Saves, Place::Emulators, Place::Recomps, Place::Bios],
+            crate::platform::HostOs::Android | crate::platform::HostOs::Ios => &[Place::Roms, Place::Saves, Place::Shortcuts],
             crate::platform::HostOs::Unknown => &[],
         }
     }
@@ -47,6 +51,7 @@ impl Place {
             Place::Emulators => "emulators",
             Place::Recomps => "recomps",
             Place::Bios => "bios",
+            Place::Shortcuts => "shortcuts",
         }
     }
 }

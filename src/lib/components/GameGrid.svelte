@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Section } from "$lib/utils/libraryGroups";
-  import { api, type Game } from "$lib/api/api";
+  import type { Game } from "$lib/api/api";
   import GameCard from "./GameCard.svelte";
-  import { askDownload, cardJob, installStage, jobFor, lib, playGame, removeGame, toggleDownload } from "$lib/state/state.svelte";
+  import { askDownload, cardJob, installStage, jobFor, lib, playOrShow, removeGame, toggleDownload } from "$lib/state/state.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { byRecentPlay } from "$lib/utils/order";
 
@@ -24,16 +24,7 @@
   } = $props();
 
   /** Plays a game whose way to play is chosen and installed; otherwise opens its options to pick one. */
-  async function open(g: Game, cover: string | null) {
-    const stopped = lib.installs[g.id]?.problem;
-    if (stopped) {
-      lib.biosHelp = { gameId: g.id, game: g.name, missing: stopped };
-      return;
-    }
-    const choice = await api.gameChoice(g.id).catch(() => null);
-    if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
-    else onInfo(g, cover);
-  }
+  const open = (g: Game, cover: string | null) => playOrShow(g, onInfo, cover);
   /** "Port" or "Emu" once the game and the way it plays are both on this device. */
   function tagFor(g: Game): "Port" | "Emu" | null {
     const s = lib.setups[g.id];
