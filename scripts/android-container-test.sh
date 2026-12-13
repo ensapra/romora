@@ -49,7 +49,7 @@ dump_logs() { # <title>
   pids=$(awk -v a="$app" -v g="$guest_pkg" 'index($2, a) == 1 || index($2, g) == 1 { print $1 }' out/ps.txt | paste -sd'|')
   echo "::group::$1: log of the container ($pids)"
   grep -E "^[0-9-]+ [0-9:.]+ +($pids) |ActivityTaskManager: (START|Displayed)|FATAL|Fatal signal|DEBUG   :" out/logcat.txt \
-    | grep -vE "CrashMonitor|SystemCallProvider|RustStdoutStderr|TransactionThrottler" | tail -150
+    | grep -vE "CrashMonitor|SystemCallProvider|RustStdoutStderr|TransactionThrottler|libOpenSLES|HookManager: hook|AudioTrack|PlayerBase" | head -200
   echo "::endgroup::"
 }
 check_screen() { # <name> <what>
@@ -106,6 +106,11 @@ t1=$(now_ms)
 echo "GAME_START_TO_FOCUS_MS=$((t1 - t0))"
 sleep 15
 focus
+echo "::group::2-game: the activity's intent and the app's own messages"
+adb shell dumpsys activity activities | grep -E "Intent \{|dat=|ProxyActivity" | head -12
+grep -E "SkyEmu|FilePicker|getFileName|loadURI|content://" out/logcat.txt 2>/dev/null | head -40
+adb logcat -d | grep -E " (SkyEmu|FilePicker)[ :]|loadURI|getFileName|Selected file|Copied file" | head -40
+echo "::endgroup::"
 check_screen "2-game" "the game"
 dump_logs "2-game"
 
