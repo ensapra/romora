@@ -51,20 +51,22 @@ grep -E "mCurrentFocus|mFocusedApp" out/window.txt
 grep -E "topResumedActivity|ResumedActivity" out/activities.txt | head -5
 echo "::endgroup::"
 echo "::group::Container processes"
-grep -E "$app" out/ps.txt
+grep -E "$app|$guest_pkg" out/ps.txt
 echo "::endgroup::"
-pids=$(awk -v a="$app" 'index($2, a) == 1 { print $1 }' out/ps.txt | paste -sd'|')
+pids=$(awk -v a="$app" -v g="$guest_pkg" 'index($2, a) == 1 || index($2, g) == 1 { print $1 }' out/ps.txt | paste -sd'|')
 echo "::group::Log of the container's processes ($pids) and the activity manager"
 grep -E "^[0-9-]+ [0-9:.]+ +($pids) |ActivityTaskManager|ActivityManager|Background activity|FATAL|Fatal signal|DEBUG   :" out/logcat.txt | grep -vE "CorpusConfigHelper|Conscrypt" | head -300
 echo "::endgroup::"
 
 fail=0
-if ! grep -qE "mCurrentFocus=.*$app" out/window.txt; then
-  echo "::error::Nothing from the container is in focus after start."
+# Android shows the app's own name on the container's window.
+if ! grep -qE "mCurrentFocus=.*$guest_pkg/" out/window.txt; then
+  echo "::error::$guest_pkg is not in focus after start."
   fail=1
 fi
-if ! grep -E "$app:p[0-9]+" out/ps.txt >/dev/null; then
-  echo "::error::No container app process is running."
+# The container renames its app process after the app inside.
+if ! grep -E " ($guest_pkg|$app:p[0-9]+)$" out/ps.txt >/dev/null; then
+  echo "::error::No process of $guest_pkg is running."
   fail=1
 fi
 if grep -qE "FATAL EXCEPTION|Fatal signal" out/logcat.txt; then
