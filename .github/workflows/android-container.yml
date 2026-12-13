@@ -25,6 +25,8 @@ jobs:
   apk:
     name: Container APK
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -71,3 +73,20 @@ jobs:
         with:
           name: romora-android-container
           path: Romora-container-*.apk
+      # A phone can't download Actions artifacts, so the newest test APK also sits on the
+      # "container-test" pre-release at a fixed link. Its file name doesn't end with
+      # _android_arm64.apk and it is never "latest", so Romora's updaters never offer it.
+      - name: Publish the test APK to the container-test pre-release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp Romora-container-*.apk Romora-container.apk
+          notes="Experimental app-container test build (not a release; never offered as an update). Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}."
+          if gh release view container-test -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit container-test -R "$GITHUB_REPOSITORY" --prerelease --latest=false --notes "$notes"
+          else
+            gh release create container-test -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Container test build" --notes "$notes"
+          fi
+          gh release upload container-test Romora-container.apk -R "$GITHUB_REPOSITORY" --clobber
