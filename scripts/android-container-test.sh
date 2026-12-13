@@ -9,7 +9,8 @@ app=com.ensapra.romora.container
 receiver="$app/dev.romora.app.ContainerTestReceiver"
 mkdir -p out
 
-adb install -r "$apk" || exit 1
+# -g grants runtime permissions up front, so no permission dialog covers the screen.
+adb install -r -g "$apk" || exit 1
 adb logcat -c
 # Start Romora once so the engine sets itself up, as on a phone.
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
