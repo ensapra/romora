@@ -97,6 +97,13 @@ romdir="$files/games/gba"
 adb shell mkdir -p "$romdir"
 adb push "$rom" "$romdir/" >/dev/null || exit 1
 name=$(basename "$rom")
+# Before the game, Romora puts the synced save into the app's own folder ({app_files}).
+own="$storage/Android/data/$guest_pkg/files"
+seed="$own/${name%.*}.sav"
+adb shell mkdir -p "$own"
+head -c 32768 /dev/zero | tr '\0' '\252' > out/seed.sav
+adb push out/seed.sav "$seed" >/dev/null
+seed_sum=$(adb shell md5sum "$seed" | cut -d' ' -f1)
 adb logcat -c
 t0=$(now_ms)
 adb shell am broadcast -n "$receiver" -a dev.romora.container.START --es package "$guest_pkg" \
@@ -120,6 +127,12 @@ adb shell "find $files/whitebox -newer $romdir/$name -type f 2>/dev/null" | grep
 echo "::endgroup::"
 save=$(adb shell "find $files/whitebox -name '${name%.*}*.sav' 2>/dev/null" | tr -d '\r' | head -1)
 if [ -n "$save" ]; then echo "SAVE=$save"; else echo "::error::No save file from the game in the container."; fail=1; fi
+# Both ways: the game used the save Romora put there, and wrote back to that same file,
+# which Romora collects after the game.
+after_sum=$(adb shell md5sum "$seed" 2>/dev/null | cut -d' ' -f1)
+if [ "$save" != "$seed" ]; then echo "::error::The game saved to $save, not to the file Romora put in place ($seed)."; fail=1
+elif [ "$after_sum" = "$seed_sum" ]; then echo "::error::The game did not write to the save Romora put in place."; fail=1
+else echo "SAVE_ROUND_TRIP=ok ($seed)"; fi
 
 [ "$fail" = 0 ] && echo "$guest_pkg played a game inside the container and saved it."
 exit "$fail"
