@@ -1,7 +1,8 @@
 //! Android: after Romora comes back from an external game, its saves are synced quietly.
 //!
 //! Android can't tell Romora when the other app really closed, so Romora waits until the
-//! game's save files stop changing, then collects and syncs them. The game stays marked
+//! game's save files stop changing, then collects and syncs them. Apps in Romora's app
+//! container (experimental) are the exception: Romora sees when they close and syncs then. The game stays marked
 //! "saves pending" (in `play.json`) until that works, so the next app start and the next
 //! Play of that game try again. Uploads keep a backup of the RomM copy they replace.
 
@@ -152,6 +153,8 @@ pub(super) fn after_return(app: AppHandle, game_id: String) {
         let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
         let handoff = handoff_saves(&app, &game).await;
         let bridge = emulator_saves(&app, &game);
+        // Experimental: an app in Romora's app container says when it closed.
+        let contained = app.state::<Launcher>().records.get(&game_id).choice.and_then(|c| manifest(&c).ok()).and_then(|m| super::app_folders::package(&app, &m, catalog::current_platform()));
         let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
         let look = || fingerprint(&dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
         let start = std::time::Instant::now();
@@ -164,10 +167,22 @@ pub(super) fn after_return(app: AppHandle, game_id: String) {
             if app.state::<Launcher>().is_playing() || app.state::<Launcher>().records.get(&game_id).pending_sync.is_none() {
                 return;
             }
-            let closed = match &handoff {
-                Some((found, _)) => found.closed(&app).await,
-                None => false,
+            let running = match &contained {
+                Some(package) => {
+                    let (app, package) = (app.clone(), package.clone());
+                    tauri::async_runtime::spawn_blocking(move || crate::platform::container::running(&app, &package)).await.ok().flatten()
+                }
+                None => None,
             };
+            // Still running in the container: its saves may be half written, so wait.
+            if running == Some(true) {
+                continue;
+            }
+            let closed = running == Some(false)
+                || match &handoff {
+                    Some((found, _)) => found.closed(&app).await,
+                    None => false,
+                };
             let now = look();
             if now != last {
                 last = now;

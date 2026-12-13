@@ -94,13 +94,17 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
 /// version of the app; false when the player declined.
 ///
 /// Experimental: with Romora's app container on, the APK goes into the container instead, with
-/// no install screen.
+/// no install screen and no permission. An app the container can't take is installed in
+/// Android as usual, which asks for "Install unknown apps" only then.
 pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<bool, String> {
     if super::container::active(app) {
-        return super::container::install(app, apk).map(|package| {
-            log::info!("{package} installed in Romora's app container");
-            true
-        });
+        match super::container::install(app, apk) {
+            Ok(package) => {
+                log::info!("{package} installed in Romora's app container");
+                return Ok(true);
+            }
+            Err(e) => log::warn!("The app container could not take {}: {e}; installing it in Android", apk.display()),
+        }
     }
     native::open_installer(app, apk)
 }

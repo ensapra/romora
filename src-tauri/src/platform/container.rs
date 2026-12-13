@@ -105,6 +105,15 @@ pub fn uninstall(app: &AppHandle, package: &str) -> Result<(), String> {
     native::uninstall(app, package)
 }
 
+/// Whether an app in the container still runs: Some(false) once it has closed, None when
+/// it isn't in the container (Android doesn't tell Romora about apps it runs itself).
+pub fn running(app: &AppHandle, package: &str) -> Option<bool> {
+    if !has(app, package) {
+        return None;
+    }
+    native::running(app, package).map_err(|e| log::warn!("Could not ask whether {package} runs: {e}")).ok()
+}
+
 /// Starts an app in the container with the launch Romora would give Android.
 pub fn start(app: &AppHandle, intent: &crate::launcher::Intent) -> Result<(), String> {
     native::start(app, intent)
@@ -191,6 +200,15 @@ mod native {
         handle(app)?.run_mobile_plugin("info", serde_json::json!({})).map_err(|e| e.to_string())
     }
 
+    #[derive(serde::Deserialize)]
+    struct Running {
+        running: bool,
+    }
+
+    pub fn running(app: &AppHandle, package: &str) -> Result<bool, String> {
+        handle(app)?.run_mobile_plugin::<Running>("running", Package { package_name: package }).map(|r| r.running).map_err(|e| e.to_string())
+    }
+
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Start<'a> {
@@ -234,6 +252,9 @@ mod native {
         Err("The app container is Android only".into())
     }
     pub fn uninstall(_app: &AppHandle, _package: &str) -> Result<(), String> {
+        Err("The app container is Android only".into())
+    }
+    pub fn running(_app: &AppHandle, _package: &str) -> Result<bool, String> {
         Err("The app container is Android only".into())
     }
     pub fn start(_app: &AppHandle, _i: &crate::launcher::Intent) -> Result<(), String> {

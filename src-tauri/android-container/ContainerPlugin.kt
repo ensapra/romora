@@ -128,6 +128,18 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /** Whether any process of an app in the container is alive, so Romora knows it closed. */
+  @Command
+  fun running(invoke: Invoke) {
+    val pkg = invoke.parseArgs(ContainerPackageArgs::class.java).packageName
+    val alive = try {
+      WhiteBoxCore.getBActivityManager().getRunningAppProcesses(pkg, user)?.mAppProcessInfoList?.isNotEmpty() == true
+    } catch (e: Throwable) {
+      true // Unknown: treat it as still open, so saves aren't read mid-game.
+    }
+    invoke.resolve(JSObject().apply { put("running", alive) })
+  }
+
   @Command
   fun dataDir(invoke: Invoke) {
     val pkg = invoke.parseArgs(ContainerPackageArgs::class.java).packageName
