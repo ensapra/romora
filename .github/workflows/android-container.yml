@@ -51,10 +51,10 @@ jobs:
       - name: Generate the Android project with the app container
         env:
           ROMORA_CONTAINER_TARGET_SDK: ${{ inputs.target_sdk || '28' }}
-          ROMORA_CONTAINER_VERSION_CODE: ${{ 1000000 + github.run_number }}
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          export ROMORA_CONTAINER_VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
           if [ -n "$KEYSTORE_BASE64" ]; then
             export ROMORA_ANDROID_KEYSTORE="$RUNNER_TEMP/romora.keystore"
             echo "$KEYSTORE_BASE64" | base64 -d > "$ROMORA_ANDROID_KEYSTORE"
