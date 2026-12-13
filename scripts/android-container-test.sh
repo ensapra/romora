@@ -21,7 +21,7 @@ wait_for() { # <pattern> <seconds>
   for _ in $(seq 1 "$2"); do log | grep -q "$1" && return 0; sleep 1; done
   return 1
 }
-now_ms() { adb shell 'echo $(($(date +%s%N)/1000000))' | tr -d '\r'; }
+now_ms() { date +%s%3N; }
 # Screenshot: how much is drawn, how much changes between two shots, and a small copy for the log.
 shot() { # <name>
   adb exec-out screencap -p > "out/$1.png"
@@ -32,7 +32,7 @@ import sys, base64, io
 from PIL import Image, ImageChops
 a = Image.open(sys.argv[1]).convert("RGB"); b = Image.open(sys.argv[2]).convert("RGB")
 w, h = a.size
-px = list(a.resize((w // 4, h // 4)).getdata())
+px = list(a.resize((w // 4, h // 4)).get_flattened_data()) if hasattr(a, 'get_flattened_data') else list(a.resize((w // 4, h // 4)).getdata())
 lit = sum(1 for r, g, bl in px if max(r, g, bl) > 40) / len(px)
 colors = len(set(px))
 diff = ImageChops.difference(a, b).getbbox() is not None
@@ -71,7 +71,7 @@ adb shell mkdir -p "$files"
 adb push "$guest" "$files/guest.apk" >/dev/null || exit 1
 adb shell am broadcast -n "$receiver" -a dev.romora.container.INSTALL --es path "$files/guest.apk" >/dev/null
 wait_for "INSTALL\|FAILED" 180 || echo "::warning::No install result after 3 minutes."
-log | grep -E "INSTALL|FAILED"
+log
 
 # 1. The emulator on its own, with Romora in front as when a player presses Play.
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
