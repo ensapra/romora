@@ -34,7 +34,7 @@ Normal builds don't include the engine or the plugin. `container::available` is 
 
 - Every Android release can break the engine, because it hooks Android internals. Play Protect and antivirus apps may flag the build.
 - The engine's manifest asks for 226 permissions. The build keeps the 13 that emulators and ports use (network, Bluetooth controllers, sound and microphone, staying awake, notifications, the engine's own service) and drops the rest: SMS, calls, contacts, calendar, location, accounts, launcher badges and hardware requirements. Romora's own permissions stay as they are. The engine's roughly 300 placeholder components remain, because apps inside run in them.
-- Its demo app targets SDK 28. If apps fail on Romora's usual target, run the workflow with `target_sdk` = 28.
+- The container build targets SDK 28, as the engine's demo does. On Romora's usual target, the engine couldn't read APKs ("parser apk error"), because Android blocks the internal APK parser it uses for apps that target newer versions.
 - Saves only sync for apps whose Addon gives an Android save path (`{shared}` or `{storage}`). Private-folder saves (`/data/data/<app>`) need a new placeholder, which isn't added yet.
 - A game handed over as a `content://` link may not open inside the container. Apps that open games by path (RetroArch) get a copy in the container's Romora folder.
 - Apps already installed in Android stay there. Only new installs go into the container.

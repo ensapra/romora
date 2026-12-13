@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       target_sdk:
-        description: "Target SDK override (empty = Romora's usual one; the engine's demo uses 28)"
+        description: "Target SDK (the engine reads APKs through Android internals that newer targets block; its demo uses 28)"
         required: false
-        default: ""
+        default: "28"
   push:
     branches: [claude/project-thread-g7cy2c]
     paths:
@@ -46,7 +46,7 @@ jobs:
       - run: npm ci
       - name: Generate the Android project with the app container
         env:
-          ROMORA_CONTAINER_TARGET_SDK: ${{ inputs.target_sdk }}
+          ROMORA_CONTAINER_TARGET_SDK: ${{ inputs.target_sdk || '28' }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
