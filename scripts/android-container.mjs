@@ -120,6 +120,8 @@ engineText = engineText.replace(/<uses-permission[\s\S]*?\/>/g, (tag) => {
   return "";
 });
 engineText = engineText.replace(/<uses-feature[\s\S]*?\/>/g, "");
+// Romora's own choice wins: no plain-HTTP traffic from Romora's Java side.
+engineText = engineText.replace(/\s+android:usesCleartextTraffic="[^"]*"/g, "");
 engineText = engineText.replace(/<service[^>]*BIND_VPN_SERVICE[\s\S]*?<\/service>/g, "");
 writeFileSync(engineManifest, engineText);
 console.log(`Container engine manifest: kept ${KEEP_PERMISSIONS.size} permissions, dropped ${dropped} entries.`);
