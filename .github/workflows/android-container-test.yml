@@ -1,5 +1,5 @@
-# EXPERIMENTAL: installs SkyEmu into Romora's app container on an x86_64 emulator, starts it
-# there and checks it shows on screen. The engine is built for x86_64 only for this test.
+# EXPERIMENTAL: installs SkyEmu into Romora's app container on an x86_64 emulator, plays a
+# homebrew test ROM in it the way Play does, and checks the screen and the save. The engine is built for x86_64 only for this test.
 name: Android container test (experimental)
 
 on:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   test:
-    name: SkyEmu in the app container
+    name: Play a game in the app container
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -64,6 +64,11 @@ jobs:
           pkg=$("$aapt" dump badging skyemu.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           echo "SkyEmu package: $pkg"
           echo "GUEST_PKG=$pkg" >> "$GITHUB_ENV"
+      # A homebrew test ROM (MIT, github.com/jsmolka/gba-tests) that writes SRAM and shows the result.
+      - name: Download a test ROM
+        run: |
+          git clone --quiet --depth 1 https://github.com/jsmolka/gba-tests /tmp/gba-tests
+          cp /tmp/gba-tests/save/sram.gba sram.gba
       - run: python3 -m pip install --quiet --user --break-system-packages pillow
       - name: Enable KVM
         run: |
@@ -78,7 +83,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: bash scripts/android-container-test.sh romora-container.apk skyemu.apk "$GUEST_PKG"
+          script: bash scripts/android-container-test.sh romora-container.apk skyemu.apk "$GUEST_PKG" sram.gba com.sky.SkyEmu.EnhancedNativeActivity
       - uses: actions/upload-artifact@v4
         if: always()
         with:

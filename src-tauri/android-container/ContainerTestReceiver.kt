@@ -14,6 +14,9 @@ import com.ensapra.whitebox.WhiteBoxCore
  *
  *   am broadcast -n <app>/dev.romora.app.ContainerTestReceiver -a dev.romora.container.INSTALL --es path <apk>
  *   am broadcast -n <app>/dev.romora.app.ContainerTestReceiver -a dev.romora.container.START --es package <pkg>
+ *       [--es action <action>] [--es activity <activity>] [--es rom <path>] [--es data <uri>]
+ *
+ * With rom, the game goes as a content:// link from Romora's FileProvider, as Play sends it.
  *
  * Results go to logcat under the tag RomoraContainerTest.
  */
@@ -30,8 +33,11 @@ class ContainerTestReceiver : BroadcastReceiver() {
           }
           "dev.romora.container.START" -> {
             val pkg = intent.getStringExtra("package") ?: error("missing package")
-            ContainerLaunch.start(pkg, Intent.ACTION_MAIN, null, null, emptyMap())
-            Log.i(TAG, "START sent package=$pkg")
+            val action = intent.getStringExtra("action") ?: Intent.ACTION_MAIN
+            val data = intent.getStringExtra("rom")?.let { RomShare.contentUri(context, it) }
+              ?: intent.getStringExtra("data")
+            ContainerLaunch.start(pkg, action, intent.getStringExtra("activity"), data, emptyMap())
+            Log.i(TAG, "START sent package=$pkg action=$action data=$data")
           }
           else -> Log.w(TAG, "unknown action ${intent.action}")
         }
