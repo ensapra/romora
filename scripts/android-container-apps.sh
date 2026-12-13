@@ -44,6 +44,14 @@ while read -r -u 3 name path pkg abis; do
   if [ "$abis" != none ] && ! echo ",$abis," | grep -q ",$abi,"; then
     echo "::notice::$name has no $abi code ($abis); skipped here."
     summary="$summary\n$name: skipped (only $abis)"
+    # What the phone will meet: manifest flags and native libraries, for apps CI can't run.
+    echo "::group::$name manifest (not run here)"
+    aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)"
+    "$aapt2" dump badging "$path" 2>/dev/null | grep -E "^(package|sdkVersion|targetSdkVersion|launchable-activity|native-code|uses-feature)" || true
+    "$aapt2" dump xmltree "$path" --file AndroidManifest.xml 2>/dev/null \
+      | grep -E "E: (application|activity|meta-data|service|provider)|A: .*(name|extractNativeLibs|hasCode|appComponentFactory|zygotePreloadName|isolatedProcess|process|useEmbeddedDex|value)" | head -120 || true
+    unzip -l "$path" | grep -E "lib/|\.dex$" | head -40 || true
+    echo "::endgroup::"
     continue
   fi
   echo "::group::$name ($pkg)"
