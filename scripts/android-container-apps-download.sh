@@ -23,7 +23,7 @@ url_apk() { # <name> <url>
 }
 # The newest link on a page matching a pattern.
 page_link() { # <page> <pattern>
-  curl -sfL --retry 3 "$1" | grep -oE "$2" | sort -uV | tail -1
+  curl -sfL --retry 3 -A "Obtainium/1.0" "$1" | grep -oE "$2" | sort -uV | tail -1
 }
 add() { # <name> <command...>
   name=$1; shift

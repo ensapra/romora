@@ -3821,7 +3821,8 @@
    "page": {
     "url": "https://www.ppsspp.org/download/",
     "links": "ppsspp\\.org/files/[0-9_]+/ppsspp\\.apk$",
-    "version": "files/([0-9_]+)/"
+    "version": "files/([0-9_]+)/",
+    "user_agent": "Obtainium/1.0"
    }
   },
   "builds": [
@@ -3884,6 +3885,124 @@
    {
     "platform": "n64",
     "title": "Banjo-Kazooie"
+   }
+  ]
+ },
+ {
+  "id": "dolphin-android",
+  "name": "Dolphin",
+  "kind": "emulator",
+  "description": "GameCube and Wii emulator.",
+  "systems": [
+   "ngc",
+   "wii"
+  ],
+  "source": {
+   "repo": "",
+   "page": {
+    "url": "https://dolphin-emu.org/download/",
+    "links": "https://dl\\.dolphin-emu\\.org/releases/.+/dolphin-.+\\.apk$",
+    "version": "/releases/.+/dolphin-(.+)\\.apk",
+    "user_agent": "Obtainium/1.0"
+   }
+  },
+  "builds": [
+   {
+    "platform": "android",
+    "glob": "*",
+    "android": {
+     "package": "org.dolphinemu.dolphinemu"
+    }
+   }
+  ]
+ },
+ {
+  "id": "dusklight",
+  "name": "Dusklight",
+  "kind": "port",
+  "method": "decomp",
+  "description": "PC and mobile port of The Legend of Zelda: Twilight Princess with fixes and improvements.",
+  "requires": "Your own copy of the game.",
+  "source": {
+   "repo": "TwilitRealm/dusklight"
+  },
+  "games": [
+   {
+    "platform": "ngc",
+    "title": "The Legend of Zelda: Twilight Princess"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "Dusklight-*-win32-x86_64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "Dusklight-*-linux-x86_64.AppImage"
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "Dusklight-*-linux-arm64.AppImage"
+   },
+   {
+    "platform": "macos-aarch64",
+    "glob": "Dusklight-*-macos-arm64.zip"
+   },
+   {
+    "platform": "android",
+    "glob": "Dusklight-*-android-arm64.apk",
+    "abis": [
+     "arm64-v8a"
+    ],
+    "android": {
+     "package": "dev.twilitrealm.dusk"
+    }
+   }
+  ]
+ },
+ {
+  "id": "zeldawwhdrecomp",
+  "name": "Wind Waker HD Recomp",
+  "kind": "port",
+  "method": "recomp",
+  "description": "Native PC and Android port of The Legend of Zelda: The Wind Waker HD, by static recompilation.",
+  "requires": "Your own copy of the game.",
+  "source": {
+   "repo": "ZeldaWWHDRecomp/ZeldaWWHDRecomp"
+  },
+  "games": [
+   {
+    "platform": "wiiu",
+    "title": "The Legend of Zelda: The Wind Waker HD"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "WindWakerHD-*-windows-x86_64.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "WindWakerHD-*-linux-x86_64.AppImage"
+   },
+   {
+    "platform": "linux-aarch64",
+    "glob": "WindWakerHD-*-linux-aarch64.AppImage"
+   },
+   {
+    "platform": "macos-aarch64",
+    "glob": "WindWakerHD-*-macos-arm64.zip"
+   },
+   {
+    "platform": "android",
+    "glob": "WindWakerHD-*-android-arm64.apk",
+    "abis": [
+     "arm64-v8a"
+    ],
+    "android": {
+     "package": "org.wwhdrecomp.wwhd"
+    }
    }
   ]
  }

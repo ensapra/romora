@@ -34,7 +34,7 @@ adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 20
 adb shell mkdir -p "$files"
 
-while read -r name path pkg abis; do
+while read -r -u 3 name path pkg abis; do
   [ -z "$name" ] && continue
   if [ "$abis" != none ] && ! echo ",$abis," | grep -q ",$abi,"; then
     echo "::notice::$name has no $abi code ($abis); skipped here."
@@ -71,6 +71,6 @@ while read -r name path pkg abis; do
   adb shell am force-stop "$app"; sleep 2
   adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
   sleep 8
-done < apps/list.txt
+done 3< apps/list.txt
 
 echo "SUMMARY ($abi):"; echo -e "$summary"
