@@ -36,6 +36,11 @@ adb shell mkdir -p "$files"
 
 while read -r -u 3 name path pkg abis; do
   [ -z "$name" ] && continue
+  # Under ARM translation, only apps the x86_64 run can't cover (no x86_64 code) are tried.
+  if [ "$abi" != x86_64 ] && echo ",$abis," | grep -q ",x86_64,"; then
+    echo "::notice::$name has x86_64 code; the x86_64 run covers it."
+    continue
+  fi
   if [ "$abis" != none ] && ! echo ",$abis," | grep -q ",$abi,"; then
     echo "::notice::$name has no $abi code ($abis); skipped here."
     summary="$summary\n$name: skipped (only $abis)"
@@ -53,7 +58,7 @@ while read -r -u 3 name path pkg abis; do
   adb shell am broadcast -n "$receiver" -a dev.romora.container.START --es package "$pkg" >/dev/null
   front=no
   for _ in $(seq 1 60); do focus | grep -q "$pkg/" && { front=yes; break; }; sleep 0.5; done
-  sleep 20
+  sleep 30
   focus
   focus | grep -q "$pkg/" || front=no
   c=$(colors "$name" 2> "out/$name.b64")
@@ -66,8 +71,11 @@ while read -r -u 3 name path pkg abis; do
   adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|ANR in" -A4 | head -20
   echo "::endgroup::"
   echo "::group::$name screenshot (base64 PNG)"; cat "out/$name.b64"; echo "::endgroup::"
-  verdict=fail; [ "$front" = yes ] && [ "${c:-0}" -ge 4 ] && verdict=ok
-  summary="$summary\n$name: $verdict (front=$front colors=$c)"
+  # Window focus can stay on an earlier app's dead window, so the screen and the log decide.
+  broke=$(adb logcat -d | grep -cE "FATAL EXCEPTION|Fatal signal|ANR in|isn't responding")
+  verdict=fail; [ "${c:-0}" -ge 4 ] && [ "$broke" = 0 ] && verdict=ok
+  summary="$summary\n$name: $verdict (front=$front colors=$c crashes=$broke)"
+  adb shell input keyevent KEYCODE_HOME
   adb shell am force-stop "$app"; sleep 2
   adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
   sleep 8
