@@ -99,6 +99,31 @@ writeFileSync(
 );
 console.log(`Container engine build file written${ndkVersion ? ` (NDK ${ndkVersion})` : ""}.`);
 
+// 2b. The engine's manifest asks for 226 permissions "in case" an app inside wants them: SMS,
+// calls, contacts, calendar, location, accounts, launcher badges of a dozen phone makers, and
+// made-up Google Play services names. Apps in the container only get what Romora itself
+// declares, so it keeps what emulators and ports use (network, controllers, sound, staying
+// awake, the engine's own service) and drops the rest. Its camera and other hardware
+// "requirements" go too, and so does its VPN service, which Romora never turns on.
+const KEEP_PERMISSIONS = new Set([
+  "INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE",
+  "VIBRATE", "WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS",
+  "MODIFY_AUDIO_SETTINGS", "RECORD_AUDIO", "BLUETOOTH_CONNECT", "KILL_BACKGROUND_PROCESSES",
+].map((p) => `android.permission.${p}`));
+const engineManifest = join(engine, "Bcore", "src", "main", "AndroidManifest.xml");
+let engineText = readFileSync(engineManifest, "utf8");
+let dropped = 0;
+engineText = engineText.replace(/<uses-permission[\s\S]*?\/>/g, (tag) => {
+  const name = tag.match(/android:name="([^"]+)"/)?.[1];
+  if (name && KEEP_PERMISSIONS.has(name)) return tag;
+  dropped++;
+  return "";
+});
+engineText = engineText.replace(/<uses-feature[\s\S]*?\/>/g, "");
+engineText = engineText.replace(/<service[^>]*BIND_VPN_SERVICE[\s\S]*?<\/service>/g, "");
+writeFileSync(engineManifest, engineText);
+console.log(`Container engine manifest: kept ${KEEP_PERMISSIONS.size} permissions, dropped ${dropped} entries.`);
+
 // 3. Gradle: JitPack (FreeReflection), and no configuration cache (the engine's tasks predate it).
 const rootGradle = join(project, "build.gradle.kts");
 let rootText = readFileSync(rootGradle, "utf8");
