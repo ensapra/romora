@@ -85,6 +85,11 @@ if (targetSdk) {
   }
   appText = appText.replace(/targetSdk\s*=\s*\d+/, `targetSdk = ${targetSdk}`);
 }
+// Each test build gets a higher versionCode (CI run number), so it installs over the last one.
+const runCode = process.env.ROMORA_CONTAINER_VERSION_CODE;
+if (runCode && /^\d+$/.test(runCode) && !appText.includes("Romora container versionCode")) {
+  appText += `\n// Romora container versionCode\nandroid { defaultConfig { versionCode = ${runCode} } }\n`;
+}
 writeFileSync(appGradle, appText);
 
 // 5. Romora's Application starts the engine; the container plugin sits beside the other plugins.
