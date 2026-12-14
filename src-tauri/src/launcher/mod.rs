@@ -217,7 +217,12 @@ async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, rec
             let repo = m.repo_for(catalog::current_platform()).to_string();
             let begun = recomp::begin(&app, &dir, &game, &m, &repo, pad.as_deref(), reconfigure).await?;
             let needs_original = begun.needs_original;
-            let Some(pending) = begun.pending else { return Err("The installed port setup profile could not be loaded".into()) };
+            let Some(pending) = begun.pending else {
+                return Err(match begun.problem {
+                    Some(why) => format!("{}'s setup profile can't be used: {why}", m.name),
+                    None => format!("{}'s setup profile could not be found", m.name),
+                });
+            };
             if needs_original {
                 install::ensure_rom(&app, &game).await?;
                 game.downloaded = true;

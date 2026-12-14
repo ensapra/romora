@@ -21,7 +21,6 @@ pub struct Profile {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Step {
     pub program: Vec<String>,
     #[serde(default)] pub args: Vec<String>,
@@ -29,7 +28,6 @@ pub struct Step {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Preparation {
     pub program: Vec<String>,
     #[serde(default)] pub args: Vec<String>,
@@ -67,7 +65,6 @@ pub struct Subgame {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Input {
     pub id: String,
     pub label: String,
@@ -87,7 +84,6 @@ pub struct Input {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct InputFormat {
     #[serde(rename = "type")] pub kind: String,
     #[serde(default)] pub extensions: Vec<String>,
@@ -107,14 +103,12 @@ pub struct LegacyGame {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Place {
     pub path: String,
     #[serde(rename = "if")] pub condition: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Config {
     pub id: Option<String>,
     pub format: String,

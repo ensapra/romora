@@ -516,6 +516,12 @@ fn live_sources() {
         for p in report.problems.iter().take(5) {
             println!("  skipped: {p}");
         }
+        // Every setup profile a source hands out must load, or its port fails to set up.
+        let broken: Vec<String> = entries.iter().filter_map(|e| {
+            let profile = e.profile.as_ref()?;
+            serde_json::from_value::<crate::recomp::profile::Profile>(profile.clone()).err().map(|err| format!("{}: {err}", e.id))
+        }).collect();
+        assert!(broken.is_empty(), "{}: setup profiles Romora can't read: {broken:#?}", pkg.manifest.id);
         assert!(!entries.is_empty() || !firmware.is_empty(), "{} gave nothing", pkg.manifest.id);
         assert!(report.skipped * 10 <= entries.len() + report.skipped, "{} skipped over a tenth of its entries", pkg.manifest.id);
         lists.push((pkg.manifest.id.clone(), pkg.manifest.name.clone(), entries, firmware, pkg.manifest.lists()));

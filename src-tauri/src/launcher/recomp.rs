@@ -60,27 +60,41 @@ fn profile_locations(install: &Path) -> Result<ProfileDiscovery, String> {
     Ok(ProfileDiscovery { locations, appimage_root })
 }
 
-struct Loaded { setup: Option<Setup>, appimage_root: Option<PathBuf> }
+/// `problem` says why a profile that is there could not be used, when none could.
+struct Loaded { setup: Option<Setup>, problem: Option<String>, appimage_root: Option<PathBuf> }
 
 fn load(install: &Path, game: &Path, repo: &str) -> Result<Loaded, String> {
     let discovery = profile_locations(install)?;
-    for location in discovery.locations {
-        let loaded = match Setup::load_from(&location.source, &location.runtime, game, repo) {
-            Ok(Some(setup)) => setup,
+    let (mut foreign, mut problem) = (None, None);
+    for location in &discovery.locations {
+        match Setup::load_from(&location.source, &location.runtime, game, repo) {
+            Ok(Some(setup)) => return finish(location, setup, discovery.appimage_root),
             Ok(None) => continue,
-            Err(LoadError::Unusable(_)) => continue,
+            Err(LoadError::ForeignRepo(why)) => { foreign.get_or_insert(location); problem.get_or_insert(why); }
+            Err(LoadError::Unusable(why)) => { problem.get_or_insert(why); }
             Err(error) => return Err(error.into()),
-        };
-        let mut setup = loaded;
-        let version = std::fs::read(location.metadata_root.join("romora.json")).unwrap_or_default();
-        if location.persistent_data {
-            setup.persistent_data(&location.data_parent, &version)?;
-        } else if location.metadata_root != location.runtime {
-            setup.include_release_metadata(&version);
         }
-        return Ok(Loaded { setup: Some(setup), appimage_root: discovery.appimage_root });
     }
-    Ok(Loaded { setup: None, appimage_root: discovery.appimage_root })
+    // The port's own profile naming another repository usually means the project moved or was
+    // renamed; it still describes the files installed here, so use it rather than none.
+    if let Some(location) = foreign {
+        match Setup::load_from_any_repo(&location.source, &location.runtime, game) {
+            Ok(Some(setup)) => return finish(location, setup, discovery.appimage_root),
+            Ok(None) | Err(LoadError::Unusable(_)) | Err(LoadError::ForeignRepo(_)) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(Loaded { setup: None, problem, appimage_root: discovery.appimage_root })
+}
+
+fn finish(location: &ProfileLocation, mut setup: Setup, appimage_root: Option<PathBuf>) -> Result<Loaded, String> {
+    let version = std::fs::read(location.metadata_root.join("romora.json")).unwrap_or_default();
+    if location.persistent_data {
+        setup.persistent_data(&location.data_parent, &version)?;
+    } else if location.metadata_root != location.runtime {
+        setup.include_release_metadata(&version);
+    }
+    Ok(Loaded { setup: Some(setup), problem: None, appimage_root })
 }
 
 pub async fn has_profile(install: &Path) -> Result<bool, String> {
@@ -99,14 +113,15 @@ pub fn appimage_fallback(root: &Path) -> Result<Option<(PathBuf, Vec<(String, St
 
 /// Captures files the port already has before RomM sync can restore or replace them.
 pub struct Pending { setup: Setup, pub saves: recomp::Saves }
-pub struct Begun { pub needs_original: bool, pub pending: Option<Pending>, pub appimage_root: Option<PathBuf> }
+/// `problem`: why the port's profile could not be used, when `pending` is None because of it.
+pub struct Begun { pub needs_original: bool, pub pending: Option<Pending>, pub problem: Option<String>, pub appimage_root: Option<PathBuf> }
 
 pub async fn begin(app: &AppHandle, install: &Path, game: &crate::library::GameFile, manifest: &crate::catalog::Manifest, repo: &str, pad: Option<&str>, reconfigure: bool) -> Result<Begun, String> {
     let (app, install, game_path, save_dir, id, title, name, port, repo) = (app.clone(), install.to_path_buf(), game.path.clone(), game.save_dir.clone(), game.id.clone(), game.title.clone(), manifest.name.clone(), manifest.id.clone(), repo.to_string());
     let pad = if pad == Some("playstation") { "playstation" } else { "xbox" }.to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let loaded = load(&install, &game_path, &repo)?;
-        let Some(mut setup) = loaded.setup else { return Ok(Begun { needs_original: true, pending: None, appimage_root: loaded.appimage_root }); };
+        let Some(mut setup) = loaded.setup else { return Ok(Begun { needs_original: true, pending: None, problem: loaded.problem, appimage_root: loaded.appimage_root }); };
         for (key, path) in [("home", app.path().home_dir()), ("documents", app.path().document_dir()), ("local", app.path().local_data_dir()), ("roaming", app.path().data_dir()), ("appdata", app.path().data_dir()), ("config", app.path().config_dir())] {
             if let Ok(path) = path { setup.paths.values.insert(key.into(), path.to_string_lossy().into_owned()); }
         }
@@ -120,7 +135,7 @@ pub async fn begin(app: &AppHandle, install: &Path, game: &crate::library::GameF
         let needs_original = setup.needs_original()?;
         let saves = setup.save_bridge(&save_dir, &port)?;
         saves.collect()?;
-        Ok(Begun { needs_original, pending: Some(Pending { setup, saves }), appimage_root: loaded.appimage_root })
+        Ok(Begun { needs_original, pending: Some(Pending { setup, saves }), problem: None, appimage_root: loaded.appimage_root })
     }).await.map_err(|e| e.to_string())?
 }
 

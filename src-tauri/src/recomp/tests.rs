@@ -549,5 +549,28 @@ fn a_broken_or_foreign_profile_is_unusable_so_other_locations_are_tried() {
     std::fs::write(install.join("recomplauncher.json"), br#"{"format": 2}"#).unwrap();
     assert!(matches!(load(), Err(LoadError::Unusable(_))));
     std::fs::write(install.join("recomplauncher.json"), br#"{"format": 1, "repo": "someone/else"}"#).unwrap();
-    assert!(matches!(load(), Err(LoadError::Unusable(_))));
+    assert!(matches!(load(), Err(LoadError::ForeignRepo(_))));
+    // Projects move and get renamed: a caller can still take the port's own profile.
+    assert!(matches!(Setup::load_from_any_repo(&install, &install, &f.0.join("game.rom")), Ok(Some(_))));
+}
+
+
+#[test]
+fn fields_from_newer_profile_versions_are_ignored_not_fatal() {
+    // Shaped like a real release's profile (Hookshot 3.0.2), which names fields Romora doesn't use yet.
+    let f = Fixture::new();
+    let setup = f.load(serde_json::json!({
+        "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+        "format": 1, "name": "Port", "future": {"anything": true},
+        "game": {"kind": "iso_or_folder", "label": "Your copy", "check": {"nup_build_id": "e0f3ccfa"}},
+        "start": {"program": ["game.exe"], "args": ["--play"], "cwd": "{install}"},
+        "prepare": {"program": ["setup.exe"], "args": ["--prepare", "{game}"], "version": "2", "timeout": 7200,
+            "options": [{"id": "dlss", "label": "DLSS", "args": ["--dlss"], "gpu": "nvidia", "os": ["windows"], "icon": "x",
+                "license": {"name": "SDK", "url": "https://example.com", "summary": "x"}}]},
+        "config": [{"id": "main", "format": "ini", "file": [{"path": "{install}/options.ini", "note": "x"}], "label": "x"}],
+        "folders": {"saves": [{"path": "{install}/user", "if": "{install}/user", "label": "x"}]},
+        "saves": ["{install}/user"],
+        "actions": [{"id": "rebuild", "label": "Rebuild"}]
+    }));
+    assert!(setup.is_ok(), "{:?}", setup.err());
 }
