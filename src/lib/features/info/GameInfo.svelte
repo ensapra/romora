@@ -9,7 +9,7 @@
   import { onMount, untrack } from "svelte";
   import { api, type Details, type Game, type PlayOption } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { installStage, lib, loadSetups, prepareGame, syncSave } from "$lib/state/state.svelte";
+  import { installStage, lib, loadSetups, prepareGame, removal, removalNote, syncSave } from "$lib/state/state.svelte";
   import { makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
   import { openPanel } from "$lib/state/gamepad.svelte";
@@ -62,7 +62,7 @@
   function installWay(o: PlayOption | null) {
     if (o) void prepareGame(game, o.id, o.name);
   }
-  const canRemove = $derived(game.downloaded && game.deletable && !downloading);
+  const canRemove = $derived(!!removal(game) && !downloading);
   let shownCover = $state<string | null>(null);
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
@@ -312,8 +312,8 @@
           </button>
         {/if}
         {#if canRemove}
-          <!-- Removing frees space only; saves stay. -->
-          <RemoveFromDevice name={game.name} note="Saves stay." onRemove={onDelete} />
+          <!-- Removing frees space only; saves stay, and the game's file only goes when allowed. -->
+          <RemoveFromDevice name={game.name} note={removalNote(game)} onRemove={onDelete} />
         {/if}
       </div>
       <GameAchievements gameId={game.id} compact />

@@ -83,6 +83,9 @@ capability contract and the distinction between automated evidence and real-devi
   sources; on Android, folders come from the system folder picker. The Library opens on a folder
   per console (its games, then its ports, then its emulators), or groups by type, state, A–Z or last played.
   When two sources have the same game, the one first in your order wins.
+  **Allow deleting local files** (Settings › Library; on with RomM, off without) guards your
+  games and saves: when off, removing a game only removes its port, or its emulator if no
+  other game uses it.
 - **Artwork** from next to your games, RomM or libretro-thumbnails (on by default, so games have
   covers without RomM), in the order you choose, plus custom covers. Every picture is kept in the
   app's cache folder, which Settings › Library empties.

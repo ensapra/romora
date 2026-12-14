@@ -9,7 +9,7 @@
   import { api, type Game } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { prefs, type RevealMode } from "$lib/state/prefs.svelte";
-  import { lib, type Stage } from "$lib/state/state.svelte";
+  import { lib, removal, removalNote, type Stage } from "$lib/state/state.svelte";
   import { fill, fillOf, watchFill } from "$lib/state/fill.svelte";
 
   let {
@@ -258,9 +258,9 @@
     <button class="mini icon" tabindex="-1" onclick={() => onInfo(cover)} title="Game info" aria-label="Game info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
     </button>
-    {#if game.downloaded && game.deletable}
+    {#if removal(game)}
       {#if confirmDelete}
-        <button class="mini danger" onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>
+        <button class="mini danger" title={removalNote(game)} onclick={() => ((confirmDelete = false), onDelete())}>Remove</button>
         <button class="mini" onclick={() => (confirmDelete = false)} aria-label="Keep">✕</button>
       {:else}
         <button class="mini icon delete" tabindex="-1" onclick={() => (confirmDelete = true)} title="Remove from this device" aria-label="Remove from this device">
