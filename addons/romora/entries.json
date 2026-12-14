@@ -2201,6 +2201,39 @@
   }
  },
  {
+  "id": "longshot",
+  "name": "Longshot",
+  "kind": "port",
+  "description": "Ocarina of Time (Switch 2) running natively on Windows and Linux with Vulkan, built on your PC from your own copy of the game. Continuation of Hookshot.",
+  "homepage": "https://longshot.magicbean.dev",
+  "license": "GPL-3.0-or-later",
+  "source": {
+   "repo": "MagicBeanDev/Longshot",
+   "forge": "git.magicbean.dev"
+  },
+  "method": "recomp",
+  "requires": "Your own Switch 2 copy of the game (.nup, .nx, or a folder with romfs and exefs). The first start builds it, about 10 minutes and 10 GB.",
+  "aliases": [
+   "Hookshot"
+  ],
+  "games": [
+   {
+    "platform": "switch-2",
+    "title": "The Legend of Zelda: Ocarina of Time"
+   }
+  ],
+  "builds": [
+   {
+    "platform": "windows-x86_64",
+    "glob": "longshot-builder-*-windows-x64-recomplauncher.zip"
+   },
+   {
+    "platform": "linux-x86_64",
+    "glob": "longshot-builder-*-linux-x64-recomplauncher.zip"
+   }
+  ]
+ },
+ {
   "id": "mariokart64recomp",
   "name": "Mario Kart 64: Recompiled",
   "kind": "port",

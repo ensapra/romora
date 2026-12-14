@@ -15,7 +15,7 @@ every one can be switched off, removed, and added back.
 
 | Addon | Gives | Reads | Capabilities |
 | --- | --- | --- | --- |
-| [Romora](../addons/romora) | Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators and ports no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir, Banana Native). An entry leaves its list once a source lists it | its own `entries.json` | catalog, profiles |
+| [Romora](../addons/romora) | Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators and ports no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir, Banana Native, Longshot). An entry leaves its list once a source lists it | its own `entries.json` | catalog, profiles |
 | [ES-DE](../addons/es-de) | Launch arguments, Android apps and intents | ES-DE's `es_systems.xml` and `es_find_rules.xml` | profiles |
 | [Obtainium Emulation Pack](../addons/obtainium-emulators) | Android emulators on GitHub, with app ids and APK filters | the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (public domain) | catalog |
 | [Quiver](../addons/quiver) | Ports and emulators with verified releases | Quiver's public API (`api.quiverlauncher.com/api/v1`) | catalog, releases |
