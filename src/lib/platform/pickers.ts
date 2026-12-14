@@ -68,6 +68,17 @@ export async function pickImage(call: Bridge, fallback: () => Promise<string | n
   return typeof picked === "string" ? picked : null;
 }
 
+/** A save file to import into a game (from another device, emulator or a backup). Desktop
+ * only: Android's picker gives links, not files Romora can copy by path. */
+export async function pickSave(fallback: () => Promise<string | null>): Promise<string | null> {
+  await platformReady();
+  if (!inApp()) return fallback();
+  if (isAndroid()) throw new Error("Importing saves works on a computer for now.");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: false, multiple: false, title: "Choose a save file" });
+  return typeof picked === "string" ? picked : null;
+}
+
 /** An Addon on this computer: its `addon.json` (files beside it) or a `.zip` of its folder.
  * Desktop only: Android's picker gives links Romora can't read an Addon folder through. */
 export async function pickAddon(fallback: () => Promise<string | null>): Promise<string | null> {

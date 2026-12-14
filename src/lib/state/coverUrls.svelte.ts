@@ -1,5 +1,5 @@
 // Where to find pictures of games, asked of the covers Addons in use (Settings › Addons) and
-// remembered for the session. Pictures are fetched from those places when shown, never kept.
+// remembered for the session. Pictures are fetched from those places when first shown and kept in the cache folder.
 // Every caller gets an empty list at first; the answer arrives a moment later, batched.
 import { SvelteMap } from "svelte/reactivity";
 import { api, type CoverQuery } from "$lib/api/api";

@@ -196,7 +196,7 @@ const addons: AddonView[] = [
   sampleAddon("retrobios", "RetroBIOS BIOS List", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
   sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
   { ...sampleAddon("app-icons", "App Icons", "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", ["icons"], true, 0, ["icons"]), refresh_hours: null },
-  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
+  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
 ];
 /** Per kind, who is asked first (Settings › Store for ports and emulators, Library for games and BIOS, Appearance for covers). */
 const kindOrder: Record<string, string[]> = {};
@@ -435,6 +435,9 @@ function playOptions(platform: string, title: string) {
 export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
+}
+export function pickSaveFile(): Promise<string | null> {
+  return Promise.resolve("C:\\Users\\you\\Documents\\Game.sav");
 }
 export function pickAddonFile(): Promise<string | null> {
   return Promise.resolve("C:\\Users\\you\\Downloads\\my-addon.zip");
@@ -896,6 +899,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "resolve_save_conflict":
+    case "import_save":
     case "restore_save_backup": {
       await sleep(600);
       const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };
@@ -967,6 +971,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "android_permissions":
       return { install_apps: true, all_files: true } as T;
     case "open_android_permission":
+      return undefined as T;
+    case "link_app":
+      await sleep(400);
+      installedApps.set(args.id, { id: args.id, version: "", file: "", path: args.folder, linked: true });
       return undefined as T;
     case "uninstall_app":
       await sleep(900);

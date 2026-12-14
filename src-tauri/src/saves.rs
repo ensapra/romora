@@ -712,6 +712,70 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
     Ok(report)
 }
 
+/// Largest save file Romora imports: far above any console save, small enough to read whole.
+const IMPORT_LIMIT: u64 = 64 * 1024 * 1024;
+
+/// The name an imported save takes in the game's save folder. An emulator save (`.sav`,
+/// `.srm`, ...) is named after the game file, the name emulators look for; anything else (a
+/// port's save archive, a memory card) keeps its own name.
+pub(crate) fn import_name(picked: &Path, rom: &Path) -> Result<String, String> {
+    let name = picked.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).ok_or("Choose a save file")?;
+    let ext = picked.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let stem = rom.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let emulator_save = SAVE_FORMATS.contains(&ext.as_str()) || crate::launcher::is_save_extension(&ext);
+    Ok(sanitize(&if emulator_save && !stem.is_empty() { format!("{stem}.{}", picked.extension().unwrap_or_default().to_string_lossy()) } else { name }))
+}
+
+/// Puts `bytes` in `dir` as `name`, keeping what was there: in the backups when the game is on
+/// RomM, else beside it as `<name>.<time>.bak` (never synced or read by an emulator).
+fn put_imported(saves_root: &Path, dir: &Path, name: &str, bytes: &[u8], rom_id: Option<i64>) -> Result<(), String> {
+    let target = dir.join(name);
+    if let Ok(current) = std::fs::read(&target) {
+        if current == bytes {
+            return Ok(());
+        }
+        match rom_id {
+            Some(id) => backup(saves_root, id, name, Origin::Device, &current)?,
+            None => write_atomic(&dir.join(format!("{name}.{}.bak", romm::now())), &current)?,
+        }
+    }
+    write_atomic(&target, bytes)?;
+    // The import is the newest save, so "keep newest" keeps it everywhere.
+    let _ = std::fs::File::options().write(true).open(&target).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+    Ok(())
+}
+
+/// Imports a save file the player picked (from another device, emulator or backup) as the
+/// game's current save. What was there goes to the backups first; then RomM gets it.
+#[tauri::command]
+pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, path: String) -> Result<Report, String> {
+    let picked = PathBuf::from(&path);
+    let meta = std::fs::metadata(&picked).map_err(|e| format!("Could not open {path}: {e}"))?;
+    if !meta.is_file() {
+        return Err("Choose a save file, not a folder".into());
+    }
+    if meta.len() > IMPORT_LIMIT {
+        return Err("That file is too big to be a save".into());
+    }
+    let bytes = std::fs::read(&picked).map_err(|e| format!("Could not read {path}: {e}"))?;
+    let game = lib.game_file(&id).await?;
+    let name = import_name(&picked, &game.path)?;
+    let rom = if lib.saves_on_romm() { synced_rom(&lib, &id).await.ok().flatten() } else { None };
+    {
+        let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
+        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("A storage folder is being moved. Try again when it is done.".into());
+        }
+        put_imported(&lib.folder(Place::Saves), &game.save_dir, &name, &bytes, rom.as_ref().map(|r| r.id))?;
+    }
+    let Some(rom) = rom else { return Ok(Report::default()) };
+    // The imported save is the player's choice, so it wins over RomM's copy.
+    let report = sync_games(&lib, vec![rom], HashMap::from([(name, ConflictPolicy::KeepLocal)])).await?;
+    let _ = app.emit("saves-synced", &report);
+    Ok(report)
+}
+
 /// The folder for a game's saves on this device.
 #[tauri::command]
 pub async fn game_save_dir(lib: State<'_, Library>, id: String) -> Result<String, String> {
@@ -854,6 +918,40 @@ mod tests {
     fn set_mtime(path: &Path, secs: i64) {
         let f = std::fs::File::options().write(true).open(path).unwrap();
         f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs as u64)).unwrap();
+    }
+
+    #[test]
+    fn imported_emulator_saves_take_the_game_file_name() {
+        let rom = Path::new("/roms/gba/Pokemon Emerald (USA).gba");
+        assert_eq!(import_name(Path::new("/x/old name.sav"), rom).unwrap(), "Pokemon Emerald (USA).sav");
+        assert_eq!(import_name(Path::new("/x/backup.SRM"), rom).unwrap(), "Pokemon Emerald (USA).SRM");
+        // A port's save archive or other files keep their own name.
+        assert_eq!(import_name(Path::new("/x/zelda.romora-saves.zip"), rom).unwrap(), "zelda.romora-saves.zip");
+        assert!(import_name(Path::new("/x/.hidden"), rom).is_err());
+    }
+
+    #[test]
+    fn importing_keeps_the_save_it_replaces() {
+        let root = tmp("import");
+        let dir = root.join("gba/Game");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Game.sav"), b"old").unwrap();
+        // On RomM: the old save goes to the backups.
+        put_imported(&root, &dir, "Game.sav", b"new", Some(7)).unwrap();
+        assert_eq!(std::fs::read(dir.join("Game.sav")).unwrap(), b"new");
+        let kept = backup_files(&backup_dir(&root, 7, "Game.sav"));
+        assert_eq!(kept.len(), 1);
+        assert_eq!(std::fs::read(&kept[0].2).unwrap(), b"old");
+        // The same file again changes nothing.
+        put_imported(&root, &dir, "Game.sav", b"new", Some(7)).unwrap();
+        assert_eq!(backup_files(&backup_dir(&root, 7, "Game.sav")).len(), 1);
+        // Not on RomM: the old save stays beside it, where sync and emulators ignore it.
+        put_imported(&root, &dir, "Game.sav", b"newer", None).unwrap();
+        let beside: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".bak")).collect();
+        assert_eq!(beside.len(), 1);
+        assert_eq!(std::fs::read(dir.join(&beside[0])).unwrap(), b"new");
+        assert_eq!(local_files(&dir).keys().collect::<Vec<_>>(), ["Game.sav"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

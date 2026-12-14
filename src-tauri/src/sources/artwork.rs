@@ -70,7 +70,7 @@ fn miss_file(lib: &Library, id: &str, source: ArtworkSource) -> PathBuf {
     lib.covers_dir().join(format!("{}.none", key(id, source)))
 }
 
-fn miss_is_fresh(file: &Path) -> bool {
+pub(crate) fn miss_is_fresh(file: &Path) -> bool {
     file.metadata().and_then(|m| m.modified()).ok()
         .and_then(|at| SystemTime::now().duration_since(at).ok())
         .is_some_and(|age| age < MISS_TTL)

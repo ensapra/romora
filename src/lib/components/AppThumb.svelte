@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picture } from "$lib/api/api";
   // A small square picture for a row: a port's box art, an emulator's icon (both as on their tiles),
   // or a game's cover on a blurred copy of itself. A letter when there is nothing to show.
   import type { StoreItem } from "$lib/api/api";
@@ -11,8 +12,8 @@
   {#if item}
     <StoreArt {item} ribbon={false} tall={item.kind !== "emulator"} />
   {:else if cover}
-    <img class="blur" src={cover} alt="" aria-hidden="true" />
-    <img class="cover" src={cover} alt="" />
+    <img class="blur" src={picture(cover)} alt="" aria-hidden="true" />
+    <img class="cover" src={picture(cover)} alt="" />
   {:else}
     <span class="letter">{name.slice(0, 1)}</span>
   {/if}

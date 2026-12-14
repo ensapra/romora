@@ -87,11 +87,32 @@ struct ForgeAsset {
     digest: Option<String>,
 }
 
-fn forge_url(m: &Manifest) -> String {
-    match &m.source.forge {
-        Some(host) => format!("https://{host}/api/v1/repos/{}/releases?limit=20", m.source.repo),
-        None => format!("https://api.github.com/repos/{}/releases?per_page=20", m.source.repo),
+/// The forge's releases address for `m`: the newest page, or with `latest`, its newest stable
+/// release (GitHub and Forgejo both answer `releases/latest` with that one).
+fn forge_url(m: &Manifest, latest: bool) -> String {
+    let base = match &m.source.forge {
+        Some(host) => format!("https://{host}/api/v1/repos/{}/releases", m.source.repo),
+        None => format!("https://api.github.com/repos/{}/releases", m.source.repo),
+    };
+    match (latest, m.source.forge.is_some()) {
+        (true, _) => format!("{base}/latest"),
+        (false, true) => format!("{base}?limit=20"),
+        (false, false) => format!("{base}?per_page=20"),
     }
+}
+
+/// Adds `latest`, the forge's newest stable release, when the newest page had no stable one
+/// (a project publishing several nightlies a day pushes its stable release off that page).
+fn with_latest_stable(mut list: Vec<Release>, latest: Option<ForgeRelease>) -> Vec<Release> {
+    if list.iter().any(|r| r.channel == Channel::Stable) {
+        return list;
+    }
+    for r in from_forge(latest.into_iter().collect()) {
+        if r.channel == Channel::Stable && !list.iter().any(|x| x.version == r.version) {
+            list.push(r);
+        }
+    }
+    list
 }
 
 /// Which channel a forge release belongs to: nightly for rolling builds, prerelease for
@@ -151,19 +172,24 @@ async fn forge_releases(m: &Manifest) -> Result<Vec<Release>, String> {
         return Err(format!("{} is on GitLab, whose releases Romora doesn't read yet", m.name));
     }
     let server = m.source.forge.as_deref().unwrap_or("GitHub");
-    let r = crate::http::client()
-        .get(forge_url(m))
-        .header("Accept", "application/vnd.github+json")
-        .send()
-        .await
-        .map_err(|e| format!("Could not reach {server}: {e}"))?;
+    let get = |url: String| crate::http::client().get(url).header("Accept", "application/vnd.github+json").send();
+    let r = get(forge_url(m, false)).await.map_err(|e| format!("Could not reach {server}: {e}"))?;
     if r.status() == reqwest::StatusCode::FORBIDDEN || r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
         return Err(format!("{server} is rate limiting this device. Try again in a few minutes."));
     }
     if !r.status().is_success() {
         return Err(format!("{} has no published releases ({})", m.source.repo, r.status()));
     }
-    Ok(from_forge(r.json().await.map_err(|e| e.to_string())?))
+    let list = from_forge(r.json().await.map_err(|e| e.to_string())?);
+    if list.iter().any(|r| r.channel == Channel::Stable) {
+        return Ok(list);
+    }
+    // Best effort: without a stable release the newest prerelease (or nothing) is used.
+    let latest = match get(forge_url(m, true)).await {
+        Ok(r) if r.status().is_success() => r.json::<ForgeRelease>().await.ok(),
+        _ => None,
+    };
+    Ok(with_latest_stable(list, latest))
 }
 
 /// `m` with its repository set to the one that publishes `platform`'s builds.
@@ -328,6 +354,21 @@ mod tests {
         assert_eq!(choose(&only_beta, None, None).unwrap().version, "v3-beta.1");
         let only_nightly: Vec<Release> = r.iter().filter(|x| x.channel == Channel::Nightly).cloned().collect();
         assert!(choose(&only_nightly, None, None).is_none());
+    }
+
+    #[test]
+    fn finds_a_stable_release_past_the_nightlies() {
+        // Longshot publishes several nightlies a day; its stable release falls off the first page.
+        let nightlies: Vec<Release> = forge().into_iter().filter(|x| x.channel == Channel::Nightly).collect();
+        let latest: ForgeRelease = serde_json::from_value(json!({ "tag_name": "v4.1.0", "published_at": "2026-12-08T05:23:57Z", "assets": [] })).unwrap();
+        let list = with_latest_stable(nightlies.clone(), Some(latest));
+        assert_eq!(choose(&list, None, None).unwrap().version, "v4.1.0");
+        assert_eq!(choose(&list, Some(Channel::Nightly), None).unwrap().version, "nightly");
+        // A list that already has a stable release is left as it is.
+        let full = forge();
+        let extra: ForgeRelease = serde_json::from_value(json!({ "tag_name": "v9", "assets": [] })).unwrap();
+        assert_eq!(with_latest_stable(full.clone(), Some(extra)).len(), full.len());
+        assert_eq!(with_latest_stable(nightlies.clone(), None).len(), nightlies.len());
     }
 
     #[test]

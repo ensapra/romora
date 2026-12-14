@@ -48,6 +48,24 @@ use status::{emit, emit_failure, emit_setup_status, Failure, Stage, Status};
 use lifecycle::{android_focus_changed, SessionCompletion};
 
 pub use records::Records;
+
+/// Checks that `folder` holds `m`'s program for this device (or a port's setup profile), so a
+/// copy the player installed themselves can be used. Desktop only.
+#[cfg(not(target_os = "android"))]
+pub async fn check_program_in(folder: &Path, m: &Manifest) -> Result<(), String> {
+    let build = m.build_for(catalog::current_platform()).ok_or_else(|| format!("{} has no build for this device", m.name))?;
+    if m.kind == Kind::Port && recomp::has_profile(folder).await? {
+        return Ok(());
+    }
+    spec::resolve_program(folder, build, &m.id, &m.name)
+        .map(drop)
+        .map_err(|_| format!("Romora couldn't find {} in that folder. Choose the folder that holds its program.", m.name))
+}
+
+/// Whether `ext` (lower case) is a file type emulators keep a game's save in.
+pub fn is_save_extension(ext: &str) -> bool {
+    bridge::SAVE_EXTENSIONS.contains(&ext)
+}
 #[cfg(test)]
 pub use spec::arg_templates;
 pub(crate) use spec::Intent;

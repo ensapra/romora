@@ -15,7 +15,7 @@ every one can be switched off, removed, and added back.
 
 | Addon | Gives | Reads | Capabilities |
 | --- | --- | --- | --- |
-| [Romora](../addons/romora) | Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators and ports no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir, Banana Native). An entry leaves its list once a source lists it | its own `entries.json` | catalog, profiles |
+| [Romora](../addons/romora) | Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators and ports no other source lists yet (MAME4droid, Mesen, shadPS4, SkyEmu, Stella, Supermodel, Ymir, Banana Native, Longshot). An entry leaves its list once a source lists it | its own `entries.json` | catalog, profiles |
 | [ES-DE](../addons/es-de) | Launch arguments, Android apps and intents | ES-DE's `es_systems.xml` and `es_find_rules.xml` | profiles |
 | [Obtainium Emulation Pack](../addons/obtainium-emulators) | Android emulators on GitHub, with app ids and APK filters | the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (public domain) | catalog |
 | [Quiver](../addons/quiver) | Ports and emulators with verified releases | Quiver's public API (`api.quiverlauncher.com/api/v1`) | catalog, releases |
@@ -23,7 +23,7 @@ every one can be switched off, removed, and added back.
 | [retrobios](../addons/retrobios) | Known good BIOS dumps (name, size, MD5) for 130 consoles, and verified BIOS places for emulators the Romora Addon has no rules for. Information only: never downloads a BIOS | its own `data.json`, built by [`tools/build.py`](../addons/retrobios/tools/build.py) from a pinned commit of [retrobios](https://github.com/Abdess/retrobios)' MIT metadata | profiles |
 | [Scoop Emulators](../addons/scoop-emulators) | Windows emulators, each with its current download and SHA-256 | the [Scoop Emulators](https://github.com/borger/scoop-emulators) bucket (MIT) | catalog, releases |
 | [App icons](../addons/app-icons) | Icons for emulators whose list gives none | IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project | icons |
-| [libretro thumbnails](../addons/libretro-thumbnails) | Box art and title screens for games, and for the games ports play. Off until the player switches it on | libretro's thumbnail server (and its GitHub copy), by console ([`systems.json`](../addons/libretro-thumbnails/systems.json), from RomM's table via `tools/systems.mjs`) and game name | covers |
+| [libretro thumbnails](../addons/libretro-thumbnails) | Box art and title screens for games, and for the games ports play. On by default, so games have covers without RomM | libretro's thumbnail server (and its GitHub copy), by console ([`systems.json`](../addons/libretro-thumbnails/systems.json), from RomM's table via `tools/systems.mjs`) and game name | covers |
 
 **Use everything the source gives.** When you build or update an Addon, map every field the
 source offers that Romora can use, not only the ones needed to list a project. Builds and
@@ -140,7 +140,8 @@ data folder at runtime.
 | `hosts` | Every host the Addon's requests and picture addresses may reach. Anything else is refused. `https` only |
 | `update` | Where a newer `addon.json` is published. Optional |
 | `fields` | Settings the player fills in on the Addon's own page in Settings: `[{ "id", "label", "kind": "text" \| "url" \| "secret", "required" }]`. Scripts read them as `ctx.fields.<id>`; request and release addresses take `{field:<id>}` (URL-encoded). Secrets are kept in the system keychain and never shown again. **Check** on the page reads the catalog with them and says whether it worked |
-| `starts_off` | A default Addon that starts switched off (libretro thumbnails: pictures are only fetched once the player asks) |
+| `starts_off` | A default Addon that starts switched off |
+| `switch_on_once` | A default Addon that used to start off and now starts on: Romora switches it on once for players who still have it off (libretro thumbnails, so games have covers without RomM) |
 | `replaces` | Ids of older Addons this one takes the place of. Installing it removes them and puts it where the first stood in the player's order (the Romora Addon replaced `emulator-setup`, `romora-emulators` and the older `romora-profiles`, so players who installed any of them end up with just the one Romora Addon) |
 | `legacy_switch` | A Romora setting that switched this feature before it was an Addon; on first install the Addon starts on or off as that setting was |
 | `files` | SHA-256 of every other file in the folder. A file that doesn't match is refused, at install and at load. Generate with `node scripts/addon-files.mjs addons/my-addon/` |
@@ -250,7 +251,7 @@ on the Addon's `hosts` is dropped. Romora fetches them when a picture is shown, 
 covers in its cache and nothing else. Shapes: [`pictures.schema.json`](../addons/schema/v1/pictures.schema.json).
 
 **Info page slideshow.** Every info page (game, port, emulator) shows a slideshow of pictures,
-fetched when shown and never kept: for a game, RomM's screenshots, then `snap` and `title`
+fetched when first shown and kept in the app's cache folder: for a game, RomM's screenshots, then `snap` and `title`
 pictures from `covers` Addons; for a port or emulator, the entry's `art.screenshots` (every
 source's, added up), the pictures in its GitHub README (badges, logos and icons left out), and
 for a port its `art.hero` and its game's `snap` and `title` pictures. A source that has
