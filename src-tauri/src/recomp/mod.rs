@@ -139,7 +139,7 @@ impl Setup {
         let text = std::fs::read_to_string(path).map_err(|e| LoadError::Unusable(format!("Could not read recomplauncher.json: {e}")))?;
         let mut profile: Profile = serde_json::from_str(&text).map_err(|e| LoadError::Unusable(format!("Invalid recomplauncher.json: {e}")))?;
         if profile.format != 1 { return Err(LoadError::Unusable(format!("Unsupported recomplauncher.json format {}", profile.format))); }
-        if profile.repo.as_ref().is_some_and(|r| !r.eq_ignore_ascii_case(repo)) { return Err(LoadError::Unusable("recomplauncher.json belongs to a different repository".into())); }
+        if profile.repo.as_ref().is_some_and(|r| !same_repo(r, repo)) { return Err(LoadError::Unusable("recomplauncher.json belongs to a different repository".into())); }
         inputs::normalize(&mut profile)?;
         let mut paths = Paths::new(install, game)?;
         paths.input_ids = profile.input_ids.clone();
@@ -419,3 +419,16 @@ impl Setup {
 #[cfg(test)] mod tests;
 #[cfg(test)] mod format_tests;
 #[cfg(test)] mod fixtures;
+
+/// Whether a profile's `repo` names `repo` (`owner/name`). Projects off GitHub may write it
+/// with their forge in front (`git.example.dev/owner/name`, or as an https address).
+fn same_repo(declared: &str, repo: &str) -> bool {
+    let declared = declared.trim().trim_end_matches('/');
+    let declared = declared.strip_prefix("https://").unwrap_or(declared);
+    let parts: Vec<&str> = declared.split('/').collect();
+    let short = match parts.as_slice() {
+        [host, owner, name] if host.contains('.') => format!("{owner}/{name}"),
+        _ => declared.to_string(),
+    };
+    short.eq_ignore_ascii_case(repo)
+}
