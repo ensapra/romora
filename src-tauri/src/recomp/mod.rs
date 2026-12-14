@@ -74,6 +74,10 @@ pub enum LoadError {
     /// outside its folder or for another repository); another location may still have one.
     #[error("{0}")]
     Unusable(String),
+    /// The profile is valid but names another repository. Projects get moved and renamed, so
+    /// a caller may still use it when no location has a profile for this repository.
+    #[error("{0}")]
+    ForeignRepo(String),
     /// The profile is fine but setting it up failed.
     #[error("{0}")]
     Failed(String),
@@ -128,6 +132,15 @@ impl Setup {
     /// Load a profile from one directory while using another directory as the
     /// executable and writable install root (used for unpacked AppImages).
     pub fn load_from(profile_root: &Path, install: &Path, game: &Path, repo: &str) -> Result<Option<Self>, LoadError> {
+        Self::load_profile(profile_root, install, game, Some(repo))
+    }
+
+    /// Like `load_from`, but accepts a profile whatever repository it names.
+    pub fn load_from_any_repo(profile_root: &Path, install: &Path, game: &Path) -> Result<Option<Self>, LoadError> {
+        Self::load_profile(profile_root, install, game, None)
+    }
+
+    fn load_profile(profile_root: &Path, install: &Path, game: &Path, repo: Option<&str>) -> Result<Option<Self>, LoadError> {
         let path = profile_root.join("recomplauncher.json");
         let metadata = match std::fs::metadata(&path) {
             Ok(m) => m,
@@ -139,7 +152,9 @@ impl Setup {
         let text = std::fs::read_to_string(path).map_err(|e| LoadError::Unusable(format!("Could not read recomplauncher.json: {e}")))?;
         let mut profile: Profile = serde_json::from_str(&text).map_err(|e| LoadError::Unusable(format!("Invalid recomplauncher.json: {e}")))?;
         if profile.format != 1 { return Err(LoadError::Unusable(format!("Unsupported recomplauncher.json format {}", profile.format))); }
-        if profile.repo.as_ref().is_some_and(|r| !same_repo(r, repo)) { return Err(LoadError::Unusable("recomplauncher.json belongs to a different repository".into())); }
+        if let (Some(named), Some(repo)) = (&profile.repo, repo) {
+            if !same_repo(named, repo) { return Err(LoadError::ForeignRepo(format!("recomplauncher.json names the repository {named}, not {repo}"))); }
+        }
         inputs::normalize(&mut profile)?;
         let mut paths = Paths::new(install, game)?;
         paths.input_ids = profile.input_ids.clone();
