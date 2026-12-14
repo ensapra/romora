@@ -11,7 +11,13 @@ pub struct Paths {
     /// The port's own name (its repository's), lowercase letters and digits only. Writes
     /// under a user settings folder go only into a folder named after it.
     pub port: Option<String>,
+    /// User folders the port is told on its command line (`--profile {config}/Longshot`), kept
+    /// inside the port's own data folder instead (see `Setup::keep_told_folders_in_ports`).
+    pub portable: BTreeSet<String>,
 }
+
+/// The user folder roots a manifest may name.
+pub const USER_ROOTS: [&str; 6] = ["home", "documents", "local", "roaming", "appdata", "config"];
 
 /// Letters and digits of `s`, lowercase: `Zelda 64: Recompiled` -> `zelda64recompiled`.
 pub fn plain_name(s: &str) -> String {
@@ -75,7 +81,7 @@ impl Paths {
             ("game".into(), game.to_string_lossy().into_owned()),
         ]);
         if !game.exists() { values.remove("game"); }
-        Ok(Self { data_parent: install.clone(), install, values, input_ids: BTreeSet::new(), port: None })
+        Ok(Self { data_parent: install.clone(), install, values, input_ids: BTreeSet::new(), port: None, portable: BTreeSet::new() })
     }
 
     pub fn fill(&self, text: &str) -> Result<String, String> {
@@ -123,8 +129,9 @@ impl Paths {
         let root = PathBuf::from(self.values.get(key).ok_or_else(|| format!("No {{{key}}} folder on this device"))?);
         let suffix = normalized.get(end + 1..).unwrap_or("").trim_start_matches('/');
         let path = if suffix.is_empty() { root.clone() } else { relative_unchecked(&root, suffix)? };
-        // data may not exist yet: check it against the install's existing ancestors.
-        confined(if key == "data" { &self.data_parent } else { &root }, &path)?;
+        // data (and user folders kept inside it) may not exist yet: check against the install's
+        // existing ancestors.
+        confined(if key == "data" || self.portable.contains(key) { &self.data_parent } else { &root }, &path)?;
         Ok(path)
     }
 
@@ -138,7 +145,7 @@ impl Paths {
         if text.starts_with('{') {
             let end = text.find('}').ok_or("Invalid manifest path")?;
             let key = &text[1..end];
-            if key != "install" && key != "data" {
+            if key != "install" && key != "data" && !self.portable.contains(key) {
                 let profile_root = ["config", "appdata", "roaming", "local", "documents"].contains(&key);
                 let first = text[end + 1..].replace('\\', "/");
                 let first = first.split('/').find(|p| !p.is_empty() && *p != ".").unwrap_or("");

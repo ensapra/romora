@@ -602,3 +602,25 @@ fn fields_from_newer_profile_versions_are_ignored_not_fatal() {
     }));
     assert!(setup.is_ok(), "{:?}", setup.err());
 }
+
+#[test]
+fn folders_told_on_the_command_line_stay_in_the_ports_folder() {
+    let f = Fixture::new();
+    let mut value = profile();
+    value["start"]["args"] = serde_json::json!(["--profile", "{config}/Other"]);
+    let mut setup = f.load(value).unwrap();
+    let real = f.0.join("real-config");
+    std::fs::create_dir_all(&real).unwrap();
+    setup.paths.values.insert("config".into(), real.to_string_lossy().into_owned());
+    setup.paths.values.insert("local".into(), real.to_string_lossy().into_owned());
+    setup.keep_told_folders_in_ports().unwrap();
+    let install = f.0.join("install").canonicalize().unwrap();
+    // Told on the command line: inside the install, writable whatever the folder's name.
+    let saves = setup.paths.writable_path("{config}/Other/saves/save").unwrap();
+    assert!(saves.starts_with(&install), "{}", saves.display());
+    let told = PathBuf::from(&setup.paths.args(&["{config}/Other".into()]).unwrap()[0]);
+    assert!(told.starts_with(install.join("recompdata")) && told.ends_with("Other"), "{}", told.display());
+    // Not told: still the real folder, and not writable outside the port's own folder.
+    assert!(setup.paths.path("{local}/x").unwrap().starts_with(&real));
+    assert!(setup.paths.writable_path("{local}/x").is_err());
+}

@@ -101,6 +101,26 @@ pub struct Setup {
 }
 
 impl Setup {
+    /// User folders (`{config}`, `{local}`, ...) the port is told on its start or build command
+    /// line live inside its own data folder, so everything it keeps stays in the Ports folder
+    /// (Longshot: `--profile {config}/Longshot`). Folders only named for saves or settings are
+    /// where the port writes by itself, so they stay the real ones. Call after the real
+    /// folders are filled in.
+    pub fn keep_told_folders_in_ports(&mut self) -> Result<(), String> {
+        let mut args: Vec<&String> = Vec::new();
+        if let Some(start) = &self.profile.start { args.extend(&start.args); }
+        if let Some(prepare) = &self.profile.prepare { args.extend(&prepare.args); }
+        for game in &self.profile.games { args.extend(&game.args); }
+        let told: Vec<&str> = paths::USER_ROOTS.into_iter().filter(|root| args.iter().any(|a| a.contains(&format!("{{{root}}}")))).collect();
+        for root in told {
+            let inside = self.paths.path(&format!("{{data}}/user/{root}"))?;
+            std::fs::create_dir_all(&inside).map_err(|e| format!("Could not make the port's {root} folder: {e}"))?;
+            self.paths.values.insert(root.into(), inside.to_string_lossy().into_owned());
+            self.paths.portable.insert(root.into());
+        }
+        Ok(())
+    }
+
     /// Let a user retry a preparation after declining a required license/option.
     pub fn retry_required_options(&mut self) {
         if let Some(prepare) = &self.profile.prepare {

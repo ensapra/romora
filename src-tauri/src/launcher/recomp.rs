@@ -125,6 +125,7 @@ pub async fn begin(app: &AppHandle, install: &Path, game: &crate::library::GameF
         for (key, path) in [("home", app.path().home_dir()), ("documents", app.path().document_dir()), ("local", app.path().local_data_dir()), ("roaming", app.path().data_dir()), ("appdata", app.path().data_dir()), ("config", app.path().config_dir())] {
             if let Ok(path) = path { setup.paths.values.insert(key.into(), path.to_string_lossy().into_owned()); }
         }
+        setup.keep_told_folders_in_ports()?;
         setup.paths.values.insert("pad".into(), pad);
         let fullscreen = app.get_webview_window("main").is_some_and(|w| w.is_fullscreen().unwrap_or(false));
         setup.paths.values.insert("mode".into(), if fullscreen { "bigpicture" } else { "desktop" }.into());
