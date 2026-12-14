@@ -117,9 +117,9 @@ test("About shows the version; Downloads holds updates and the queue's limits", 
 // Addon returns to the welcome screen" once RomM and folders are real Addons.
 test.fixme("removing the last source returns to the welcome screen", async () => {});
 
-test("the cover cache can be cleared from the Library settings", async ({ library: page }) => {
+test("the artwork cache can be cleared from the Library settings", async ({ library: page }) => {
   await openSettings(page, "Library");
-  await page.getByRole("button", { name: "Clear cover cache" }).click();
+  await page.getByRole("button", { name: "Clear artwork cache" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cleared 4.2 MB" })).toBeVisible();
 });
 

@@ -78,6 +78,10 @@ pub struct Manifest {
     /// Starts switched off when Romora installs it by itself (a default Addon on first run).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub starts_off: bool,
+    /// A default Addon that used to start switched off and now starts on: Romora switches it on
+    /// once for players who still have it off. Switching it off again afterwards sticks.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub switch_on_once: bool,
     /// Older Addons this one takes the place of: installing it removes them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replaces: Vec<String>,

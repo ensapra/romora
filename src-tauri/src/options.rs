@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use crate::catalog::{Kind, Manifest, Method, Rating, Tier};
+use crate::save_support::SaveSupport;
 use crate::platforms;
 use crate::settings::{PreferredKind, Settings};
 
@@ -82,11 +83,13 @@ fn plays(manifest: &Manifest, game: &Game) -> bool {
 
 /// All entries that can play `game` on `platform`, best first.
 ///
-/// Order: the player's preferred ids, then favourites, then the preferred kind, then the
-/// sources' ratings, then the tier (so unrated options are not just alphabetical), then
-/// how many players the source counts.
+/// Order: the player's preferred ids, then favourites, then what installs here, then suitable
+/// ports (usually the best way to play a game they exist for; not Rough or Experimental ones)
+/// ahead of emulators, then what Romora does with it (saves sync for this console, Play starts
+/// the game, setup), then the sources' ratings, the tier (so unrated options are not just
+/// alphabetical), and how many players the source counts.
 pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Settings, platform: &str) -> Vec<PlayOption> {
-    let mut found: Vec<&Manifest> = catalog.iter().filter(|m| m.build_for(platform).is_some() && plays(m, game)).collect();
+    let found: Vec<&Manifest> = catalog.iter().filter(|m| m.build_for(platform).is_some() && plays(m, game)).collect();
     let pinned = |id: &str| settings.preferred_ids.iter().position(|p| p == id).unwrap_or(usize::MAX);
     // Unrated options sit between Playable (B) and Rough (C): an emulator is a safer bet than
     // a rough port, but not than a complete one.
@@ -98,30 +101,44 @@ pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Setti
         Some(Tier::C) => 4,
         Some(Tier::D) => 5,
     };
-    let kind_rank = |k: Kind| match (settings.preferred_kind, k) {
-        (PreferredKind::Recomps, Kind::Port) | (PreferredKind::Emulators, Kind::Emulator) => 0,
-        (PreferredKind::BestRated, _) => 0,
-        _ => 1,
+    // Ports first unless the player prefers emulators; by default only ports that aren't
+    // Rough or Experimental get the head start.
+    let kind_rank = |m: &Manifest| match settings.preferred_kind {
+        PreferredKind::Emulators => m.kind != Kind::Emulator,
+        PreferredKind::Recomps => m.kind != Kind::Port,
+        PreferredKind::BestRated => m.kind != Kind::Port || matches!(m.tier, Some(Tier::C | Tier::D)),
     };
     let fav = |id: &str| !mine.favourites.contains(id);
-    // The most compatible ways to play first: installs here, saves sync, Play starts the game,
-    // setup (`Support::score`).
-    let full = |m: &Manifest| std::cmp::Reverse(m.support(platform).score());
-    found.sort_by(|a, b| {
+    let mut ranked: Vec<_> = found
+        .into_iter()
+        .map(|m| {
+            let mut support = m.support(platform);
+            let saves = match crate::save_support::for_game(m, platform, &game.platform) {
+                // A setup profile in the entry already says where the port's saves are.
+                SaveSupport::FromProfile if m.profile.as_ref().is_some_and(|p| p.get("saves").is_some()) => SaveSupport::Synced,
+                s => s,
+            };
+            // Saves that sync for its other consoles but not this one don't count.
+            support.saves &= !matches!(saves, SaveSupport::NotSynced { .. });
+            (m, saves, support)
+        })
+        .collect();
+    ranked.sort_by(|(a, _, pa), (b, _, pb)| {
         pinned(&a.id)
             .cmp(&pinned(&b.id))
             .then(fav(&a.id).cmp(&fav(&b.id)))
-            .then(full(a).cmp(&full(b)))
-            .then(kind_rank(a.kind).cmp(&kind_rank(b.kind)))
+            .then(pb.install.cmp(&pa.install))
+            .then(kind_rank(a).cmp(&kind_rank(b)))
+            .then(pb.score().cmp(&pa.score()))
             .then(weighted(b.rating).total_cmp(&weighted(a.rating)))
             .then(tier_rank(a.tier).cmp(&tier_rank(b.tier)))
             .then(b.popularity.unwrap_or(0).cmp(&a.popularity.unwrap_or(0)))
             .then(a.name.cmp(&b.name))
     });
-    found
+    ranked
         .into_iter()
         .enumerate()
-        .map(|(i, m)| PlayOption {
+        .map(|(i, (m, saves, support))| PlayOption {
             id: m.id.clone(),
             name: m.name.clone(),
             kind: m.kind,
@@ -130,8 +147,8 @@ pub fn for_game(game: &Game, catalog: &[Manifest], mine: &Mine, settings: &Setti
             tier: m.tier,
             recommended: i == 0,
             favourite: mine.favourites.contains(&m.id),
-            saves: crate::save_support::for_game(m, platform, &game.platform),
-            support: m.support(platform),
+            saves,
+            support,
             addon: m.addon.clone(),
         })
         .collect()
@@ -181,6 +198,8 @@ mod tests {
     #[test]
     fn the_sources_rating_wins_by_default() {
         let mut cat = catalog();
+        // A rough port gets no head start, so the ratings decide.
+        cat[0].tier = Some(Tier::C);
         cat[0].rating = Some(Rating { score: 3.0, count: 200 });
         cat[1].rating = Some(Rating { score: 4.6, count: 80 });
         let opts = run(&cat, &Mine::default(), &Settings::default());
@@ -223,11 +242,25 @@ mod tests {
     #[test]
     fn fully_supported_options_come_first() {
         let mut cat = catalog();
-        // A port Play can only open (pick the game in its menu) sinks below a direct start,
-        // however well rated.
+        // A rough port Play can only open (pick the game in its menu) sinks below a direct
+        // start, however well rated.
         cat[0].builds[0].args = None;
+        cat[0].tier = Some(Tier::D);
         cat[0].rating = Some(Rating { score: 5.0, count: 900 });
         assert_eq!(ids(&run(&cat, &Mine::default(), &Settings::default())), ["a--emu", "a--mm"]);
+    }
+
+    #[test]
+    fn a_port_beats_emulators_whose_saves_stay_on_the_device() {
+        let mut cat = catalog();
+        // Play only opens the port and its saves are not known yet; the emulator is rated
+        // higher but Romora doesn't know where it keeps saves for this console.
+        cat[0].builds[0].args = None;
+        cat[0].rating = Some(Rating { score: 3.3, count: 12 });
+        cat[1].rating = Some(Rating { score: 4.0, count: 5 });
+        let opts = run(&cat, &Mine::default(), &Settings::default());
+        assert_eq!(ids(&opts), ["a--mm", "a--emu"]);
+        assert!(opts[0].recommended && !opts[1].support.saves);
     }
 
     #[test]

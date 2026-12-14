@@ -56,6 +56,7 @@
       }
     },
     "starts_off": { "type": "boolean", "description": "Starts switched off when Romora installs it by itself (a default Addon)." },
+    "switch_on_once": { "type": "boolean", "description": "A default Addon that used to start off and now starts on: Romora switches it on once for players who still have it off." },
     "replaces": {
       "type": "array",
       "uniqueItems": true,

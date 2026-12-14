@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picture } from "$lib/api/api";
   // The console's picture (RomM's icons, linked, not shipped) on a colour. Romora's own drawn
   // device shape shows instead when there's no picture or it can't load (offline).
   import { consoleIcon } from "$lib/utils/consoles";
@@ -76,7 +77,7 @@
   <img
     class="pic"
     class:loaded
-    src={icon}
+    src={picture(icon)}
     alt=""
     loading="lazy"
     referrerpolicy="no-referrer"

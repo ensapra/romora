@@ -652,6 +652,13 @@ export function imageSrc(path: string | null): string | null {
   return inApp ? convertFileSrc(path) : path;
 }
 
+/** A picture from the web as an <img> loads it: in the app, through Romora's cache folder
+ * (fetched once, kept until Settings › Library empties the artwork cache); elsewhere as is.
+ * Anything that isn't an https address (a cached file, data:) comes back unchanged. */
+export function picture<T extends string | null | undefined>(url: T): T {
+  return (inApp && url?.startsWith("https://") ? convertFileSrc(url, "picture") : url) as T;
+}
+
 /** Opens a link in the system browser. */
 export async function openUrl(url: string): Promise<void> {
   if (!inApp) {

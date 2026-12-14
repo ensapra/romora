@@ -196,7 +196,7 @@ const addons: AddonView[] = [
   sampleAddon("retrobios", "RetroBIOS BIOS List", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
   sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
   { ...sampleAddon("app-icons", "App Icons", "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", ["icons"], true, 0, ["icons"]), refresh_hours: null },
-  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
+  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
 ];
 /** Per kind, who is asked first (Settings › Store for ports and emulators, Library for games and BIOS, Appearance for covers). */
 const kindOrder: Record<string, string[]> = {};
