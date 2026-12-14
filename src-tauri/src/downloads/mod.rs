@@ -22,6 +22,8 @@ mod stop;
 pub mod throttle;
 mod verify;
 
+/// Where `m` is (or would be) installed in Romora's folders.
+pub(crate) use app::target_dir as install_folder;
 pub use direct::download_verified;
 pub use job::{Step, View};
 pub use manager::Downloads;

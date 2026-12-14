@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import { consoleName } from "$lib/utils/consoles";
 import type { PlatformInfo } from "$lib/platform/platform.svelte";
-import { pickAddon, pickImage, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
+import { pickAddon, pickImage, pickSave, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -277,6 +277,8 @@ export type Installed = {
   /** The Addon it came from, and the release channel it follows. */
   addon?: string;
   channel?: AppVersion["channel"];
+  /** A copy the player installed themselves: `path` is their folder, which Romora never changes. */
+  linked?: boolean;
   /** Android: the installed app's own icon, as a PNG data URL. */
   icon?: string;
 };
@@ -516,6 +518,8 @@ export const api = {
     call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
   listSaveBackups: () => call<SaveBackup[]>("list_save_backups"),
   restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
+  /** Makes a save file the game's current save; what was there goes to the backups first. */
+  importSave: (id: string, path: string) => call<SyncReport>("import_save", { id, path }),
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
@@ -577,6 +581,8 @@ export const api = {
   resumeAllDownloads: () => call<void>("resume_all_downloads"),
   clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
+  /** Uses a copy the player installed themselves in `folder`, without moving or changing it. */
+  linkApp: (id: string, folder: string) => call<void>("link_app", { id, folder }),
   /** Android's "Install unknown apps" and "All files access"; both true off Android. */
   androidPermissions: () => call<AndroidPermissions>("android_permissions"),
   openAndroidPermission: (kind: AndroidPermission) => call<void>("open_android_permission", { kind }),
@@ -696,6 +702,11 @@ export async function pickLibraryFolder(title = "Choose your games folder"): Pro
 
 export async function pickImageFile(): Promise<string | null> {
   return pickImage(call, () => mock.pickImageFile());
+}
+
+/** Picks a save file to import into a game. */
+export async function pickSaveFile(): Promise<string | null> {
+  return pickSave(() => mock.pickSaveFile());
 }
 
 /** Picks an Addon on this computer (its addon.json or a .zip of its folder). */

@@ -4,11 +4,12 @@
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
   import { onMount } from "svelte";
-  import { api, openUrl, type AppVersion, type Scan, type StoreItem, type Support } from "$lib/api/api";
+  import { api, openUrl, pickFolder, type AppVersion, type Scan, type StoreItem, type Support } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
-  import { installApp, lib, prepareGame, uninstallApp } from "$lib/state/state.svelte";
+  import { installApp, lib, loadApps, prepareGame, uninstallApp } from "$lib/state/state.svelte";
+  import { isAndroid } from "$lib/platform/platform.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import InfoPane from "./InfoPane.svelte";
@@ -108,6 +109,23 @@
     else await installApp(item.id, item.name, scan?.status === "flagged" ? sha : null);
   }
 
+  /** Desktop: a copy the player installed themselves is used where it is, never moved or changed. */
+  const canLink = !isAndroid();
+  async function useOwnCopy() {
+    error = "";
+    try {
+      const folder = await pickFolder(`Choose the folder ${item.name} is installed in`);
+      if (!folder) return;
+      busy = "link";
+      await api.linkApp(item.id, folder);
+      await loadApps();
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+
   async function run(v: AppVersion, what: "install" | "use" | "remove") {
     busy = v.version;
     error = "";
@@ -204,7 +222,7 @@
     <section class="pane-section" aria-label="About">
       <h3 class="section-title">About<span class="section-tags">
     <div class="pane-tags">
-      {#if app}<span class="pane-tag accent">Installed · {app.version}</span>{/if}
+      {#if app?.linked}<span class="pane-tag accent" title={app.path}>Your own copy</span>{:else if app}<span class="pane-tag accent">Installed · {app.version}</span>{/if}
     </div>
     {#if item.rating?.score}<span class="pane-tag accent" title="Players' rating{item.rating.count ? ` (${item.rating.count})` : ''}">★ {item.rating.score.toFixed(1)}</span>{/if}
       </span></h3>
@@ -249,6 +267,11 @@
           <MoreToggle open={allVersions} hidden={versions.length - shortVersions(versions).length} onToggle={() => (allVersions = !allVersions)} />
         {/if}
       {/if}
+      {#if app?.linked}
+        <p class="muted small">Romora plays your own copy in {app.path}. It never moves or changes it; installing a version above switches to Romora's.</p>
+      {:else if !app && canLink && progress === undefined}
+        <button class="pane-more" disabled={busy !== null} onclick={useOwnCopy} title="Romora uses it where it is and finds its saves there">{busy === "link" ? "Checking…" : "Already installed it? Use your copy"}</button>
+      {/if}
       {#if error}<p class="error small">{error}</p>{/if}
     </section>
   {/snippet}
@@ -292,7 +315,11 @@
     </dl>
     </section>
     {#if app}
-      <RemoveFromDevice name={item.name} note="Your games and saves stay." busy={lib.removing[item.id]} onRemove={() => uninstallApp(item.id, item.name)} />
+      {#if app.linked}
+        <RemoveFromDevice name={item.name} verb="Forget" busyText="Forgetting…" question="Stop using your copy?" note="Its folder and files stay." busy={lib.removing[item.id]} onRemove={() => uninstallApp(item.id, item.name)} />
+      {:else}
+        <RemoveFromDevice name={item.name} note="Your games and saves stay." busy={lib.removing[item.id]} onRemove={() => uninstallApp(item.id, item.name)} />
+      {/if}
     {/if}
   {/snippet}
 </InfoPane>

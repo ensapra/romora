@@ -50,7 +50,7 @@ fn channel_of(app: &AppHandle, id: &str) -> Option<Channel> {
     apps::installed_in(&apps::app_dirs(&lib)).into_iter().find(|(_, i)| i.id == id).map(|(_, i)| i.channel)
 }
 
-fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
+pub(crate) fn target_dir(app: &AppHandle, m: &Manifest) -> PathBuf {
     let place = match m.kind {
         catalog::Kind::Emulator => Place::Emulators,
         catalog::Kind::Port => Place::Recomps,
