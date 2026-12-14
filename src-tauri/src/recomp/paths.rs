@@ -8,6 +8,14 @@ pub struct Paths {
     pub values: BTreeMap<String, String>,
     pub data_parent: PathBuf,
     pub input_ids: BTreeSet<String>,
+    /// The port's own name (its repository's), lowercase letters and digits only. Writes
+    /// under a user settings folder go only into a folder named after it.
+    pub port: Option<String>,
+}
+
+/// Letters and digits of `s`, lowercase: `Zelda 64: Recompiled` -> `zelda64recompiled`.
+pub fn plain_name(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
 pub fn relative(root: &Path, value: &str) -> Result<PathBuf, String> {
@@ -67,7 +75,7 @@ impl Paths {
             ("game".into(), game.to_string_lossy().into_owned()),
         ]);
         if !game.exists() { values.remove("game"); }
-        Ok(Self { data_parent: install.clone(), install, values, input_ids: BTreeSet::new() })
+        Ok(Self { data_parent: install.clone(), install, values, input_ids: BTreeSet::new(), port: None })
     }
 
     pub fn fill(&self, text: &str) -> Result<String, String> {
@@ -121,16 +129,32 @@ impl Paths {
     }
 
     /// Manifest paths under user profile roots are readable for discovery and
-    /// conditions, but writes are confined to the installed port and its data.
+    /// conditions. Writes go to the installed port and its data, or, under a settings or
+    /// documents folder (`{config}`, `{appdata}`, `{roaming}`, `{local}`, `{documents}`), only
+    /// into the port's own folder there: its first folder must be named after the port
+    /// (`{config}/Longshot/...` for MagicBeanDev/Longshot). Never the home folder itself, nor
+    /// another program's folder (autostart, shell or system settings).
     pub fn writable_path(&self, text: &str) -> Result<PathBuf, String> {
         if text.starts_with('{') {
             let end = text.find('}').ok_or("Invalid manifest path")?;
             let key = &text[1..end];
             if key != "install" && key != "data" {
-                return Err(format!("Manifest writes are not allowed under {{{key}}}"));
+                let profile_root = ["config", "appdata", "roaming", "local", "documents"].contains(&key);
+                let first = text[end + 1..].replace('\\', "/");
+                let first = first.split('/').find(|p| !p.is_empty() && *p != ".").unwrap_or("");
+                if !profile_root || !self.owns_folder(first) {
+                    return Err(format!("Manifest writes are not allowed under {{{key}}} except in the port's own folder"));
+                }
             }
         }
         self.path(text)
+    }
+
+    /// Whether `folder` is the port's own: its name holds the port's name or the other way
+    /// round (`Zelda64Recompiled` for Zelda64Recomp), at least four letters or digits long.
+    fn owns_folder(&self, folder: &str) -> bool {
+        let (Some(port), folder) = (self.port.as_deref(), plain_name(folder)) else { return false };
+        port.len() >= 4 && folder.len() >= 4 && (folder.contains(port) || port.contains(&folder))
     }
 
     pub fn place(&self, places: &[Place]) -> Result<PathBuf, String> {

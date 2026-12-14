@@ -158,6 +158,7 @@ impl Setup {
         inputs::normalize(&mut profile)?;
         let mut paths = Paths::new(install, game)?;
         paths.input_ids = profile.input_ids.clone();
+        paths.port = repo.or(profile.repo.as_deref()).and_then(|r| r.rsplit('/').next()).map(paths::plain_name).filter(|n| !n.is_empty());
         let choice_file = paths.path("{data}/.romora-profile.json")?;
         let choices = match std::fs::read_to_string(&choice_file) {
             Ok(t) => serde_json::from_str(&t).map_err(|e| format!("Could not read the saved setup choices: {e}"))?,

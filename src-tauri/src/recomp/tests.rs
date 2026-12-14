@@ -332,6 +332,28 @@ fn writes_are_confined_to_install_and_port_data_roots() {
 }
 
 #[test]
+fn writes_reach_only_the_ports_own_settings_folder() {
+    let f = Fixture::new();
+    let config = f.0.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut paths = f.paths();
+    paths.values.insert("config".into(), config.canonicalize().unwrap().to_string_lossy().into_owned());
+    paths.values.insert("home".into(), f.0.canonicalize().unwrap().to_string_lossy().into_owned());
+    // Without knowing the port, nothing outside the install.
+    assert!(paths.writable_path("{config}/Longshot/saves/save").is_err());
+    paths.port = Some(super::paths::plain_name("Longshot"));
+    assert!(paths.writable_path("{config}/Longshot/saves/save").is_ok());
+    assert!(paths.writable_path("{config}\\Longshot\\settings.toml").is_ok());
+    assert!(paths.writable_path("{config}/autostart/x.desktop").is_err());
+    assert!(paths.writable_path("{config}/settings.toml").is_err());
+    assert!(paths.writable_path("{config}").is_err());
+    assert!(paths.writable_path("{config}/Longshot/../autostart/x").is_err());
+    assert!(paths.writable_path("{home}/Longshot/save").is_err());
+    paths.port = Some(super::paths::plain_name("Zelda64Recomp"));
+    assert!(paths.writable_path("{config}/Zelda64Recompiled/save").is_ok());
+}
+
+#[test]
 fn saves_only_manifest_loads_without_native_start_command() {
     let f = Fixture::new();
     let mut setup = f.load(serde_json::json!({"format":1,"saves":["{data}/saves"]})).unwrap();
