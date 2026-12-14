@@ -217,6 +217,7 @@
         "id": { "type": "string" },
         "platform": { "$ref": "common.schema.json#/$defs/console" },
         "title": { "type": "string" },
+        "aka": { "type": "array", "items": { "type": "string" }, "description": "Other names of the game (regional titles), to find the player's copy." },
         "sha1": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-fA-F]{40}$" } },
         "args": { "type": "array", "items": { "type": "string" } },
         "cover": { "$ref": "common.schema.json#/$defs/https" },

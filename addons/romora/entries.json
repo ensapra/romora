@@ -3996,7 +3996,10 @@
   "games": [
    {
     "platform": "ngc",
-    "title": "The Legend of Zelda: Twilight Princess"
+    "title": "The Legend of Zelda: Twilight Princess",
+    "aka": [
+     "Zelda no Densetsu: Twilight Princess"
+    ]
    }
   ],
   "builds": [

@@ -40,8 +40,10 @@ pub fn game_id(rom: &Rom) -> String {
     format!("{ID_PREFIX}{}", rom.id)
 }
 
+/// The game's name: RomM's (IGDB's when it matched the game), else its file name without the
+/// extension and tags, the way folder games are named.
 pub fn title(rom: &Rom) -> String {
-    rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| rom.fs_name.clone())
+    rom.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| super::layout::title_from_file(&rom.fs_name, rom.has_multiple_files))
 }
 
 fn artwork_names(rom: &Rom) -> Vec<String> {

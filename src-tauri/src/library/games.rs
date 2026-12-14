@@ -33,8 +33,8 @@ async fn save_only_games(lib: &Library, games: &[Game]) -> Result<Vec<Game>, Str
         .iter()
         .filter(|r| with_saves.contains(&r.id))
         .filter(|r| {
-            let name = r.name.clone().unwrap_or_else(|| r.fs_name.clone());
-            !games.iter().any(|g| g.platform == r.platform_slug && crate::options::same_title(&g.name, &name))
+            let name = crate::sources::romm::title(r);
+            !games.iter().any(|g| g.platform == r.platform_slug && crate::titles::same(&g.name, &name))
         })
         .map(|r| save_only_game(r, &saves))
         .collect())

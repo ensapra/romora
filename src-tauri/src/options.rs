@@ -57,16 +57,6 @@ pub struct PlayOption {
     pub addon: String,
 }
 
-pub fn same_title(a: &str, b: &str) -> bool {
-    let norm = |s: &str| {
-        s.chars()
-            .filter(|c| c.is_alphanumeric())
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-    };
-    norm(a) == norm(b)
-}
-
 fn plays(manifest: &Manifest, game: &Game) -> bool {
     match manifest.kind {
         Kind::Emulator => manifest.systems.iter().any(|s| platforms::same(s, &game.platform)),
@@ -74,8 +64,8 @@ fn plays(manifest: &Manifest, game: &Game) -> bool {
             platforms::same(&g.platform, &game.platform)
                 && match (&game.sha1, g.sha1.is_empty()) {
                     (Some(hash), false) => g.sha1.iter().any(|h| h.eq_ignore_ascii_case(hash)),
-                    // The same IGDB game, or the same title.
-                    _ => (g.igdb.is_some() && g.igdb == game.igdb) || same_title(&g.title, &game.title),
+                    // The same IGDB game, or the same title (or one of its other names).
+                    _ => (g.igdb.is_some() && g.igdb == game.igdb) || g.titles().any(|t| crate::titles::same(t, &game.title)),
                 }
         }),
     }
@@ -193,6 +183,18 @@ mod tests {
         let mut got = ids(&for_game(&game, &catalog(), &Mine::default(), &Settings::default(), "windows-x86_64")).into_iter().map(String::from).collect::<Vec<_>>();
         got.sort();
         assert_eq!(got, ["a--emu", "a--mm"]);
+    }
+
+    #[test]
+    fn finds_the_game_by_its_file_name_or_other_names() {
+        let port = |games| entry(json!({ "id": "tp", "name": "TP", "kind": "port", "source": { "repo": "a/tp" }, "games": games,
+            "builds": [{ "platform": "windows-x86_64", "asset": "\\.zip$" }] }));
+        let cat = [port(json!([{ "platform": "ngc", "title": "The Legend of Zelda: Twilight Princess", "aka": ["Zelda no Densetsu: Twilight Princess"] }]))];
+        let game = |platform: &str, title: &str| Game { platform: platform.into(), title: title.into(), sha1: None, igdb: None };
+        let finds = |g: Game| !for_game(&g, &cat, &Mine::default(), &Settings::default(), "windows-x86_64").is_empty();
+        assert!(finds(game("ngc", "Legend of Zelda, The - Twilight Princess (USA)")));
+        assert!(finds(game("gamecube", "Zelda no Densetsu - Twilight Princess (Japan)")));
+        assert!(!finds(game("wii", "The Legend of Zelda: Twilight Princess")));
     }
 
     #[test]

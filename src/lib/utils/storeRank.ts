@@ -1,7 +1,8 @@
 // How the Store picks and orders what it shows: relevance for the banner and For you, and ports
 // stacked by game in a console's folder. Pure functions, tested in storeRank.test.ts.
 import type { GameRef, StoreItem } from "$lib/api/api";
-import { supportScore, titleKey } from "./ports";
+import { supportScore } from "./ports";
+import { titleKey } from "./titles";
 
 /** What the player has, as the Store weighs it. */
 export type Mine = {
@@ -15,9 +16,10 @@ export type Mine = {
 
 export const gameKey = (platform: string, title: string) => `${platform}|${titleKey(title)}`;
 
-/** Whether the player has this game: same console, and the same IGDB game or title (`sameGame`). */
+/** Whether the player has this game: same console, and the same IGDB game or title or other
+ * name (`sameGame`). */
 export const owns = (mine: Mine, g: GameRef) =>
-  mine.games.has(gameKey(g.platform, g.title)) || (g.igdb != null && !!mine.igdb?.has(`${g.platform}|${g.igdb}`));
+  [g.title, ...(g.aka ?? [])].some((t) => mine.games.has(gameKey(g.platform, t))) || (g.igdb != null && !!mine.igdb?.has(`${g.platform}|${g.igdb}`));
 
 /** Whether it has a picture of its own from its source (not a guessed one). */
 export const hasOwnArt = (i: StoreItem) =>

@@ -15,7 +15,7 @@ use tauri::State;
 
 use crate::catalog::{self, Kind, Manifest};
 use crate::library::Library;
-use crate::options::same_title;
+use crate::titles::same as same_title;
 use crate::platforms;
 use crate::sources::{artwork, Game, RomSource};
 
@@ -39,7 +39,7 @@ fn ports_with_art<'a>(catalog: &'a [Manifest], platform: &str, title: &str) -> i
     catalog.iter().filter(move |m| {
         m.kind != Kind::Emulator
             && best_art(m).is_some()
-            && m.games.iter().any(|g| platforms::same(&g.platform, platform) && same_title(&g.title, title))
+            && m.games.iter().any(|g| platforms::same(&g.platform, platform) && g.titles().any(|t| same_title(t, title)))
     })
 }
 

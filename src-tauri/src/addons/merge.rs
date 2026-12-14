@@ -164,7 +164,7 @@ fn absorb_games(into: &mut Manifest, other: &Manifest) {
 fn same_game(a: &GameRef, b: &GameRef) -> bool {
     match (&a.id, &b.id) {
         (Some(x), Some(y)) => x == y,
-        _ => a.platform == b.platform && crate::options::same_title(&a.title, &b.title),
+        _ => a.platform == b.platform && crate::titles::same(&a.title, &b.title),
     }
 }
 
