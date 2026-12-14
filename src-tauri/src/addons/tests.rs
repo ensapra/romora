@@ -671,3 +671,10 @@ fn a_project_profile_is_read_from_its_own_repository() {
         Some("https://gitlab.com/api/v4/projects/engage-pc-recomp%2Fengage-pc-recomp/repository/files/recomplauncher.json/raw?ref=HEAD")
     );
 }
+
+#[test]
+fn an_upgraded_default_addon_reads_its_catalog_again() {
+    let report = super::Report { refreshed_at: Some(1), ..super::Report::default() };
+    assert_eq!(super::stale_if(report.clone(), false).refreshed_at, Some(1));
+    assert_eq!(super::stale_if(report, true).refreshed_at, None);
+}
