@@ -75,7 +75,8 @@ ways that break Addons written for it.
    Entries follow [`entry.schema.json`](../addons/schema/v1/entry.schema.json); the field guide is
    [addon-entries.md](addon-entries.md).
 5. **Hash the files.** `node scripts/addon-files.mjs path/to/my-addon` writes the SHA-256 of
-   every file into `files`. Run it after every change. A `tools/` folder (scripts that build
+   every file into `files` and, when they changed, raises the patch `version` (players get a
+   new list only from a newer version). Run it after every change. A `tools/` folder (scripts that build
    the Addon's data) is not part of the Addon and isn't hashed or shipped.
 6. **Check it.** `node scripts/check-addons.mjs path/to/my-addon` checks it against the schemas.
    In Romora, **Settings › Addons › + Add › From a file** installs it from your folder (its
