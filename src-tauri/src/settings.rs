@@ -167,6 +167,10 @@ pub struct Settings {
     /// container, where their saves sync (platform/container.rs).
     #[serde(default)]
     pub android_container: bool,
+    /// Whether Romora may delete game files and saves on this device. Unset follows RomM:
+    /// on with RomM (its copies stay safe there), off with only local folders.
+    #[serde(default)]
+    pub allow_delete_local: Option<bool>,
 }
 
 pub fn default_backups_per_save() -> usize {
@@ -237,6 +241,7 @@ mod tests {
         assert!(s.auto_update_apps);
         assert_eq!(s.max_speed_mbps, 0);
         assert_eq!(s.backups_kept(), 5);
+        assert_eq!(s.allow_delete_local, None, "unset follows RomM");
         assert_eq!(s.bios(), default_bios_order());
         let odd: Settings = serde_json::from_str(r#"{"max_downloads":40,"bios_order":["romm","romm"]}"#).unwrap();
         assert_eq!(odd.max_downloads(), 8);

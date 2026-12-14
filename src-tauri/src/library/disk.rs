@@ -3,7 +3,9 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+
+use crate::launcher::Launcher;
 
 use super::Library;
 use crate::storage::Place;
@@ -53,14 +55,48 @@ pub async fn storage_usage(lib: State<'_, Library>) -> Result<Storage, String> {
     .map_err(|e| e.to_string())
 }
 
-/// Removes the downloaded copy of a RomM game from this device. The game stays on RomM.
-#[tauri::command]
-pub fn delete_local(lib: State<'_, Library>, id: String) -> Result<(), String> {
-    let rom = lib.rom(&id)?;
-    let path = lib.rom_local_path(&rom);
-    if path.is_file() {
-        std::fs::remove_file(&path).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+/// What removing a game took off this device.
+#[derive(Debug, Default, Serialize)]
+pub struct Removed {
+    /// The game's own file (a RomM download), only when deleting local files is allowed.
+    rom: bool,
+    /// The port or emulator it played with, when no other game uses it.
+    app: Option<String>,
 }
 
+/// Removes a game from this device: its port, or its emulator when no other game plays with
+/// it, and, only when deleting local files is allowed, the downloaded copy of a RomM game.
+/// Saves always stay, and games from the player's own folders are never deleted.
+#[tauri::command]
+pub async fn remove_game(app: AppHandle, id: String) -> Result<Removed, String> {
+    let mut removed = Removed::default();
+    let lib = app.state::<Library>();
+    if lib.may_delete_local() && id.starts_with("romm:") {
+        let path = lib.rom_local_path(&lib.rom(&id)?);
+        if path.is_file() {
+            std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+            removed.rom = true;
+        }
+    }
+    let records = &app.state::<Launcher>().records;
+    if let Some(option) = records.get(&id).choice {
+        let shared = records.choices().into_iter().any(|(game, other)| game != id && other == option);
+        if !shared && crate::launcher::install::installed(&app, &option).is_some() {
+            crate::apps::uninstall_app(app.clone(), option.clone()).await?;
+            removed.app = Some(option);
+        }
+    }
+    Ok(removed)
+}
+
+/// Whether Romora may delete game files and saves on this device.
+#[tauri::command]
+pub fn allow_delete_local(lib: State<'_, Library>) -> bool {
+    lib.may_delete_local()
+}
+
+#[tauri::command]
+pub fn set_allow_delete_local(lib: State<'_, Library>, allowed: bool) -> Result<bool, String> {
+    lib.update_config(|c| c.settings.allow_delete_local = Some(allowed))?;
+    Ok(lib.may_delete_local())
+}

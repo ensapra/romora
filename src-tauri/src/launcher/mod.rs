@@ -17,7 +17,7 @@ mod shared;
 mod android;
 mod bundle;
 mod handoff;
-mod install;
+pub(crate) mod install;
 mod lifecycle;
 mod play;
 mod quiet_sync;

@@ -66,6 +66,9 @@ export const lib = $state({
   /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
   setups: {} as Record<string, GameSetup>,
   setupsLoading: false,
+  /** Settings › Library › "Allow deleting local files": off, removing a game never deletes its
+   * file (or saves), only its port or emulator. The core enforces it; this shapes the buttons. */
+  allowDeleteLocal: false,
 });
 
 export type Install = {
@@ -214,7 +217,8 @@ export async function loadGames(refresh = false) {
   lib.loading = true;
   lib.error = "";
   try {
-    lib.games = await api.listGames(refresh);
+    // The default follows RomM, which the sources just loaded may have changed.
+    [lib.games, lib.allowDeleteLocal] = await Promise.all([api.listGames(refresh), api.allowDeleteLocal().catch(() => false)]);
   } catch (e) {
     lib.error = String(e);
   } finally {
@@ -435,10 +439,30 @@ function onStatus(s: GameStatus) {
   }
 }
 
+/** What removing a game takes off this device, by the same rules as the core's `remove_game`:
+ * its file only when deleting local files is allowed, and its port or emulator when no other
+ * game plays with it. Null when there's nothing to remove. */
+export function removal(g: Game): { rom: boolean; app: GameSetup | null } | null {
+  const rom = g.downloaded && g.deletable && lib.allowDeleteLocal;
+  const s = lib.setups[g.id];
+  const shared = !!s && Object.entries(lib.setups).some(([id, o]) => id !== g.id && o.option === s.option);
+  const app = s?.installed && !shared ? s : null;
+  return rom || app ? { rom, app } : null;
+}
+
+/** The confirm line for removing a game: what goes, and that saves stay. */
+export function removalNote(g: Game): string {
+  const r = removal(g);
+  const way = r?.app ? `its ${r.app.kind === "emulator" ? "emulator" : "port"}` : "";
+  if (r?.rom) return way ? `The game and ${way} go; saves stay.` : "Saves stay.";
+  return `Only ${way} goes; the game and saves stay.`;
+}
+
 export async function removeGame(g: Game) {
   try {
-    await api.deleteLocal(g.id);
-    patch(g.id, { downloaded: false });
+    const removed = await api.removeGame(g.id);
+    if (removed.rom) patch(g.id, { downloaded: false });
+    if (removed.app) await loadApps();
   } catch (e) {
     lib.notice = `Could not remove ${g.name}: ${e}`;
   }
