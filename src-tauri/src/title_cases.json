@@ -1,0 +1,22 @@
+{
+  "_doc": "Game titles that name the same game, and ones that don't. The core (titles.rs) and the UI (utils/titles.ts) both test against this file, so they can't drift apart.",
+  "same": [
+    ["The Legend of Zelda: Twilight Princess", "Legend of Zelda, The - Twilight Princess (USA)"],
+    ["The Legend of Zelda: Twilight Princess", "The Legend of Zelda - Twilight Princess [GZ2E01]"],
+    ["The Legend of Zelda: Twilight Princess", "legend of zelda twilight princess (USA, Europe) (Rev 1)"],
+    ["The Legend of Zelda: Ocarina of Time", "Legend of Zelda, The - Ocarina of Time (USA) (Rev 2)"],
+    ["Banjo-Kazooie", "Banjo Kazooie"],
+    ["Mario & Luigi: Superstar Saga", "Mario and Luigi - Superstar Saga"],
+    ["Final Fantasy VII", "Final Fantasy 7"],
+    ["A Link to the Past", "Link to the Past, A"],
+    ["Pokémon Emerald", "Pokemon Emerald"]
+  ],
+  "different": [
+    ["The Legend of Zelda: Ocarina of Time", "The Legend of Zelda: Ocarina of Time 3D"],
+    ["The Legend of Zelda: Ocarina of Time", "The Legend of Zelda: Ocarina of Time - Master Quest"],
+    ["The Legend of Zelda: Twilight Princess", "Twilight Princess"],
+    ["Final Fantasy VII", "Final Fantasy VIII"],
+    ["Mega Man X", "Mega Man 10"],
+    ["Super Mario 64", "Super Mario 64 DS"]
+  ]
+}

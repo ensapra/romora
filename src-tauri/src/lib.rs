@@ -22,6 +22,7 @@ mod imports;
 mod migrate;
 mod logging;
 mod options;
+mod titles;
 #[cfg(not(target_os = "android"))]
 mod recomp;
 mod platforms;

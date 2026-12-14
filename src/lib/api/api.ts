@@ -41,7 +41,7 @@ export type Game = {
 
 /** A game a port plays, as its Addon names it: the console it is for, its title, and its IGDB
  * id when the source gives one. A remake or another console's version is another game. */
-export type GameRef = { platform: string; title: string; igdb?: number | null; id?: string | null; cover?: string | null };
+export type GameRef = { platform: string; title: string; aka?: string[]; igdb?: number | null; id?: string | null; cover?: string | null };
 
 export type Details = {
   summary: string | null;

@@ -458,6 +458,10 @@ pub struct GameRef {
     /// RomM platform slug, e.g. `n64`.
     pub platform: String,
     pub title: String,
+    /// The game's other names: regional titles ("Zelda no Densetsu: …") and the like, so the
+    /// player's copy is found whatever it is called.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aka: Vec<String>,
     /// Accepted ROM hashes (lowercase hex). Empty means any ROM of this title.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sha1: Vec<String>,
@@ -471,6 +475,13 @@ pub struct GameRef {
     /// its title says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub igdb: Option<u64>,
+}
+
+impl GameRef {
+    /// Its title and its other names.
+    pub fn titles(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.title.as_str()).chain(self.aka.iter().map(String::as_str))
+    }
 }
 
 /// Pictures an Addon gives for an entry: https addresses, fetched when shown, never bundled.

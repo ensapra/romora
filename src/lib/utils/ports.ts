@@ -1,6 +1,7 @@
 // "Ports" covers every native version of a console game: static recompilations, decompilation
 // ports and other native ports. The player never sees which: they are all just ports.
 import type { GameRef, Support } from "$lib/api/api";
+import { sameTitle } from "./titles";
 
 /** How much Romora does with an entry here, higher first: installs, syncs its saves, Play starts
  * the game, sets it up (the same weights as the core's `Support::score`). */
@@ -21,14 +22,15 @@ export function kindLabel(item: { kind: string }): string {
   return item.kind === "emulator" ? "Emulator" : "Port";
 }
 
-/** A title compared loosely: letters and digits only, lowercase. */
-export const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+type Named = { platform: string; title: string; aka?: string[] | null; igdb?: number | null };
+const names = (g: Named) => [g.title, ...(g.aka ?? [])];
 
 /** Whether two names point at the same game: same console, and the same IGDB game or the same
- * title. Never a looser title match, so "Ocarina of Time 3D" (3DS) or a remake is another game.
+ * title (or other name, `aka`), compared by `sameTitle` so "Legend of Zelda, The (USA)" is found.
+ * Never a longer title, so "Ocarina of Time 3D" (3DS) or a remake is another game.
  * The core matches ports to games the same way (options.rs `plays`). */
-export const sameGame = (a: { platform: string; title: string; igdb?: number | null }, b: { platform: string; title: string; igdb?: number | null }) =>
-  a.platform === b.platform && ((a.igdb != null && a.igdb === b.igdb) || titleKey(a.title) === titleKey(b.title));
+export const sameGame = (a: Named, b: Named) =>
+  a.platform === b.platform && ((a.igdb != null && a.igdb === b.igdb) || names(a).some((x) => names(b).some((y) => sameTitle(x, y))));
 
 /** One of the player's games as a game reference, to compare with a port's games. */
 export const libraryRef = (g: { platform: string; name: string; igdb?: number | null }) => ({ platform: g.platform, title: g.name, igdb: g.igdb });

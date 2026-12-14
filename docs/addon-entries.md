@@ -305,7 +305,8 @@ to set it up.
 | Field | Required | Description |
 | --- | --- | --- |
 | `platform` | yes | RomM platform slug, e.g. `n64` |
-| `title` | yes | Game title. Matched ignoring case and punctuation |
+| `title` | yes | Game title. Matched ignoring case, punctuation, accents, tags in brackets (`(USA)`, `[GZ2E01]`), a moved article (`Legend of Zelda, The`), `&`/`and` and Roman numerals (`src-tauri/src/titles.rs`); a longer title is another game |
+| `aka` | no | The game's other names (regional titles like `Zelda no Densetsu: …`), matched like `title` |
 | `sha1` | no | Accepted ROM hashes. When given, only matching ROMs qualify |
 | `id` | no | For multi-game packs: the id the pack's profile starts this game by. Each game is shown on its own; they share one install |
 | `args` | no | Extra launch arguments for this game of a pack |
