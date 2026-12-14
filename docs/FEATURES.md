@@ -34,7 +34,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Emulator icons when Addons give none | ✅ | unit (places) | Android: the installed app's own icon, else the icon inside its downloaded APK. Then the built-in App icons Addon (switch in Settings › Addons): IzzyOnDroid and F-Droid by Android app id, then the GitHub avatar of an owner named after the project. Tried in turn when shown, never kept |
 | Async downloads with progress on the card | ✅ | ui, live (exact bytes, Range resume) | Click pauses or resumes; Cancel lives in the Downloads tab and the info panel |
 | Not-downloaded games greyed out | ✅ | ui |  |
-| Remove local copy | ✅ | unit (path sanitising), ui |  |
+| Remove a game: its downloaded file (only with Settings › Library › Allow deleting local files, on by default with RomM, off without) and its port, or its emulator when no other game uses it; saves always stay | ✅ | ui | Enforced in the core (`remove_game`), not only by hiding buttons. Games from your own folders are never deleted |
 | Game info panel (description, rating, hours, last played, latest save) | ✅ | ui, live | Opened with Options / Triangle / Y / X |
 | Picture slideshow on every game, port and emulator info page | ✅ | unit (README pictures, RomM screenshots) | Games: RomM's screenshots, then in-game and title pictures from covers Addons. Ports and emulators: Addons' `art.screenshots`, their GitHub README's pictures, a port's banner and its game's pictures. Fetched when shown, never kept |
 | Choose the way to play before a game downloads (recommended preselected); the game and that recomp or emulator download together | ✅ | ui | Choice is remembered per game and can be changed in the game's info ("Use") |

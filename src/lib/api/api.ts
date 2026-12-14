@@ -256,6 +256,7 @@ export type AppUpdate = { id: string; current: string; latest: string; channel: 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
 export type PortArt = { path: string; kind: "cover" | "logo" };
 /** How a game is set up to play: its picked port or emulator, and whether that is here yet. */
+export type RemovedGame = { rom: boolean; app: string | null };
 export type GameSetup = { option: string; kind: "port" | "emulator"; installed: boolean };
 
 export type SaveTarget = "folder" | "romm";
@@ -582,7 +583,11 @@ export const api = {
   openAndroidPermission: (kind: AndroidPermission) => call<void>("open_android_permission", { kind }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
-  deleteLocal: (id: string) => call<void>("delete_local", { id }),
+  /** Removes the game's port, or its emulator if no other game uses it, and its downloaded
+   * file only when deleting local files is allowed. Saves always stay. */
+  removeGame: (id: string) => call<RemovedGame>("remove_game", { id }),
+  allowDeleteLocal: () => call<boolean>("allow_delete_local"),
+  setAllowDeleteLocal: (allowed: boolean) => call<boolean>("set_allow_delete_local", { allowed }),
   /** `gameId` lets the core match by the game's IGDB id too, not only its title. */
   playOptions: (platform: string, title: string, gameId?: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null, gameId: gameId ?? null }),
   saveCompat: (id: string, options: string[]) => call<SaveCompatReport>("save_compat", { id, options }),

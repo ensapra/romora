@@ -466,6 +466,8 @@ function folderList() {
 }
 
 const choices = new Map<string, string>();
+/** Settings › Library › "Allow deleting local files"; the mock library is RomM, so on. */
+let allowDelete = true;
 // Keep the preview's Home collection representative: these two downloaded games have an installed
 // emulator selected, while the rest of the sample library still needs setup or a download.
 choices.set("romm:2", "mgba");
@@ -996,9 +998,20 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "clear_finished_downloads":
       queue.clearFinished();
       return undefined as T;
-    case "delete_local":
-      games.find((g) => g.id === args.id)!.downloaded = false;
-      return undefined as T;
+    case "remove_game": {
+      const g = games.find((x) => x.id === args.id)!;
+      const rom = allowDelete && g.deletable && g.downloaded;
+      if (rom) g.downloaded = false;
+      const app = choices.get(args.id) ?? null;
+      const shared = app !== null && [...choices].some(([game, other]) => game !== args.id && other === app);
+      if (app && !shared) installedApps.delete(app);
+      return { rom, app: app && !shared ? app : null } as T;
+    }
+    case "allow_delete_local":
+      return allowDelete as T;
+    case "set_allow_delete_local":
+      allowDelete = args.allowed;
+      return allowDelete as T;
     case "prepare_game": {
       if (args.option) choices.set(args.id, args.option);
       const g = games.find((x) => x.id === args.id)!;

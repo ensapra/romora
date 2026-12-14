@@ -137,10 +137,17 @@ impl Library {
         self.config.locked().settings.clone()
     }
 
+    /// Whether Romora may delete game files or saves on this device. Off by default without
+    /// RomM, so a local folder's games and saves are never removed by accident.
+    pub(crate) fn may_delete_local(&self) -> bool {
+        let cfg = self.config.locked();
+        cfg.settings.allow_delete_local.unwrap_or_else(|| romm_set_up(&cfg))
+    }
+
     /// Whether saves should sync with RomM: chosen in setup, and a RomM sign-in exists.
     pub(crate) fn saves_on_romm(&self) -> bool {
         let cfg = self.config.locked();
-        cfg.save_target == SaveTarget::Romm && (matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some())
+        cfg.save_target == SaveTarget::Romm && romm_set_up(&cfg)
     }
 
     /// RomM games known so far. Starts from the list saved last time, so the library (and every
@@ -445,6 +452,11 @@ fn save_json<T: Serialize + ?Sized>(path: &Path, value: &T) {
             let _ = std::fs::rename(&tmp, path);
         }
     }
+}
+
+/// Whether a RomM sign-in exists, as the game source or alongside folders.
+fn romm_set_up(cfg: &AppConfig) -> bool {
+    matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some()
 }
 
 #[cfg(test)]
