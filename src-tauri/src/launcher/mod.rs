@@ -68,6 +68,7 @@ pub fn is_save_extension(ext: &str) -> bool {
 }
 #[cfg(test)]
 pub use spec::arg_templates;
+pub(crate) use spec::Intent;
 
 /// A game being played right now. One at a time.
 struct Running {

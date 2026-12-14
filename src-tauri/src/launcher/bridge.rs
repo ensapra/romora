@@ -23,6 +23,9 @@ pub struct Where<'a> {
     pub shared: Option<&'a Path>,
     /// Android: Romora's private copy of the app's shared folder, for `{provider}`.
     pub provider: Option<&'a Path>,
+    /// Android: the app's own folders, for `{app_files}` and `{app_data}`; known only for
+    /// apps in Romora's app container.
+    pub app_files: Option<&'a crate::platform::container::AppFolders>,
 }
 
 /// Where an emulator keeps this game's saves, and how to tell them apart.
@@ -46,6 +49,21 @@ pub fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str)
         .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(system)).min_by_key(|l| l.systems.is_empty()))
 }
 
+/// The save location to use here: for an app in Romora's app container, its own files folder
+/// (`{app_files}`) wins when the entry gives one; elsewhere that folder is locked, so such
+/// locations are left out.
+pub fn reachable<'l>(locations: &'l [SaveLocation], platform: &str, at: &Where) -> Option<&'l SaveLocation> {
+    let pick = |own: bool| {
+        crate::catalog::platform_ids(platform)
+            .chain(["*"])
+            .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(at.system) && l.in_app_files() == own).min_by_key(|l| l.systems.is_empty()))
+    };
+    match at.app_files {
+        Some(_) => pick(true).or_else(|| pick(false)),
+        None => pick(false),
+    }
+}
+
 /// `path` with the folder placeholders filled in, or None when one is unknown here.
 fn fill(path: &str, at: &Where) -> Option<String> {
     let rom_dir = at.rom.parent()?;
@@ -55,6 +73,10 @@ fn fill(path: &str, at: &Where) -> Option<String> {
         .replace("{rom_dir}", &rom_dir.to_string_lossy());
     let path = match at.provider {
         Some(copy) => path.replace("{provider}", &copy.to_string_lossy()),
+        None => path,
+    };
+    let path = match at.app_files {
+        Some(own) => path.replace("{app_files}", &own.files.to_string_lossy()).replace("{app_data}", &own.data.to_string_lossy()),
         None => path,
     };
     // Android: `{shared}` is Romora's folder in shared storage, `{storage}` that storage's root.
@@ -159,7 +181,7 @@ fn find_picked(find: &SaveFind, at: &Where) -> Option<PathBuf> {
 /// The emulator's save folder for this platform, or None when the entry has no usable one
 /// (or the player hasn't picked the folder in the program yet: see `unpicked`).
 pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<Bridge> {
-    let loc = location(locations, platform, at.system)?;
+    let loc = reachable(locations, platform, at)?;
     let path = match loc.path.contains("{found}") {
         true => loc.path.replace("{found}", &find_picked(loc.find.as_ref()?, at)?.to_string_lossy()),
         false => loc.path.clone(),
@@ -324,7 +346,7 @@ mod tests {
 
     #[test]
     fn resolves_save_folders() {
-        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), system: "snes", shared: None, provider: None };
+        let at = Where { install: Path::new("/emu/snes9x"), program_dir: Path::new("/emu/snes9x/bin"), rom: Path::new("/games/snes/Mario.sfc"), system: "snes", shared: None, provider: None, app_files: None };
         let locs = [loc("windows-x86_64", "{install}/Saves"), loc("*", "{rom_dir}")];
         let dir = |p: &str| Some(Bridge { dir: PathBuf::from(p), matching: SaveMatching::Rom, archive: None });
         assert_eq!(folder(&locs, "windows-x86_64", &at), dir("/emu/snes9x/Saves"));
@@ -336,7 +358,7 @@ mod tests {
 
     #[test]
     fn android_storage_folders_sync_as_a_tree() {
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), system: "n64", shared: Some(Path::new("/storage/emulated/0/Romora")), provider: None };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Snap.z64"), system: "n64", shared: Some(Path::new("/storage/emulated/0/Romora")), provider: None, app_files: None };
         let tree = SaveLocation { platform: "android".into(), path: "{storage}/Snap64/saves".into(), matching: SaveMatching::Tree, ..Default::default() };
         let b = folder(&[tree.clone()], "android", &at).unwrap();
         assert_eq!(b.dir, PathBuf::from("/storage/emulated/0/Snap64/saves"));
@@ -345,6 +367,28 @@ mod tests {
         // Without "All files access" there is no shared folder, so nothing is guessed.
         let none = Where { shared: None, ..at };
         assert_eq!(folder(&[tree], "android", &none), None);
+    }
+
+    #[test]
+    fn container_app_files_are_known_only_for_container_apps() {
+        let own = crate::platform::container::AppFolders {
+            files: PathBuf::from("/c/storage/emulated/0/Android/data/com.sky.SkyEmu/files"),
+            data: PathBuf::from("/c/data/user/0/com.sky.SkyEmu"),
+        };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Golden Sun.gba"), system: "gba", shared: None, provider: None, app_files: Some(&own) };
+        let loc = SaveLocation { platform: "android".into(), path: "{app_files}".into(), ..Default::default() };
+        let b = folder(std::slice::from_ref(&loc), "android", &at).unwrap();
+        assert_eq!((b.dir, b.matching), (own.files.clone(), SaveMatching::Rom));
+        let private = SaveLocation { platform: "android".into(), path: "{app_data}/files/saves".into(), ..Default::default() };
+        assert_eq!(folder(&[private], "android", &at).unwrap().dir, PathBuf::from("/c/data/user/0/com.sky.SkyEmu/files/saves"));
+        // An app installed in Android itself: its own folder is locked, so nothing is guessed.
+        assert_eq!(folder(std::slice::from_ref(&loc), "android", &Where { app_files: None, ..at }), None);
+        // Beside a location for the app installed in Android, the container's own folder wins
+        // in the container, and the other one is used outside it.
+        let picked = SaveLocation { platform: "android".into(), path: "{storage}/Emu".into(), ..Default::default() };
+        let both = [picked.clone(), loc.clone()];
+        assert_eq!(reachable(&both, "android", &at).map(|l| l.path.as_str()), Some("{app_files}"));
+        assert_eq!(reachable(&both, "android", &Where { app_files: None, ..at }).map(|l| l.path.as_str()), Some("{storage}/Emu"));
     }
 
     #[test]
@@ -420,7 +464,7 @@ mod tests {
         let storage = tmp("storage");
         let shared = storage.join("Romora");
         std::fs::create_dir_all(&shared).unwrap();
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared), provider: None };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared), provider: None, app_files: None };
         let psp = SaveLocation {
             platform: "android".into(),
             path: "{found}/SAVEDATA".into(),
@@ -452,7 +496,7 @@ mod tests {
         let general = loc("*", "{rom_dir}");
         let three_ds = SaveLocation { systems: vec!["3ds".into()], path: format!("{}/sdmc/Nintendo 3DS/*/*/title/00040000", root.display()), matching: SaveMatching::GameFolders, ..loc("*", "") };
         let locs = [general, three_ds];
-        let at = |system| Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/games/x/Game.bin"), system, shared: None, provider: None };
+        let at = |system| Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/games/x/Game.bin"), system, shared: None, provider: None, app_files: None };
         assert_eq!(folder(&locs, "linux-x86_64", &at("3ds")).unwrap().dir, root.join("sdmc/Nintendo 3DS/abc123/def456/title/00040000"));
         assert_eq!(folder(&locs, "linux-x86_64", &at("nds")).unwrap().dir, PathBuf::from("/games/x"));
         assert!(wildcard("ULUS*", "ulus10041DATA") && !wildcard("ULUS*", "NPJH5") && wildcard("a*c", "abc"));

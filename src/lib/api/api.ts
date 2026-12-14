@@ -562,6 +562,9 @@ export const api = {
   appUpdates: () => call<AppUpdate[]>("app_updates"),
   prereleases: () => call<boolean>("prereleases"),
   setPrereleases: (on: boolean) => call<void>("set_prereleases", { on }),
+  /** Experimental app container (Android container build only). */
+  appContainer: () => call<{ available: boolean; on: boolean }>("app_container"),
+  setAppContainer: (on: boolean) => call<void>("set_app_container", { on }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>

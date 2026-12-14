@@ -840,6 +840,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_prereleases":
       prereleases = args.on;
       return undefined as T;
+    case "app_container":
+      return { available: false, on: false } as T;
+    case "set_app_container":
+      return undefined as T;
     case "app_support":
       return (storeItems.find((i) => i.id === args.id)?.support ?? null) as T;
     case "app_versions":

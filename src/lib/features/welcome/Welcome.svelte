@@ -1,7 +1,7 @@
 <script lang="ts">
   import Logo from "$lib/ui/Logo.svelte";
   import FolderList from "$lib/components/FolderList.svelte";
-  import { api, type AndroidPermission, type AndroidPermissions, type ServerInfo } from "$lib/api/api";
+  import { api, type ServerInfo } from "$lib/api/api";
   import { platform } from "$lib/platform/platform.svelte";
 
   import { onMount } from "svelte";
@@ -11,8 +11,7 @@
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
   // 1. RomM: yes (address, then sign-in) or no.  2. Local folders: games, saves, BIOS, emulators, ports.
-  // Android ends with the permissions emulators need, asked up front.
-  type Step = "romm" | "romm-address" | "romm-signin" | "folders" | "permissions";
+  type Step = "romm" | "romm-address" | "romm-signin" | "folders";
   let step = $state<Step>("romm");
   let history = $state<Step[]>([]);
   let busy = $state(false);
@@ -26,16 +25,9 @@
   let password = $state("");
 
   const android = $derived(platform.info.os === "android");
-  const stages = $derived(["RomM", "Folders", ...(android ? ["Permissions"] : [])]);
-  const stage = $derived(step === "folders" ? 1 : step === "permissions" ? 2 : 0);
+  const stages = ["RomM", "Folders"];
+  const stage = $derived(step === "folders" ? 1 : 0);
 
-  /** Android: what the player has allowed so far. Re-read when they come back from settings. */
-  let permissions = $state<AndroidPermissions | null>(null);
-  const permissionRows: { kind: AndroidPermission; label: string; why: string }[] = [
-    { kind: "install_apps", label: "Install apps", why: "Romora installs emulators and its own updates. You still confirm each install." },
-    { kind: "all_files", label: "All files access", why: "Games and saves go in a shared Romora folder, so emulators can open them and saves sync." },
-  ];
-  const refreshPermissions = () => api.androidPermissions().then((p) => (permissions = p)).catch(() => {});
 
   function go(next: Step) {
     error = "";
@@ -54,10 +46,6 @@
 
   onMount(() => {
     focusFirst();
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && step === "permissions") void refreshPermissions();
-    };
-    document.addEventListener("visibilitychange", onVisible);
     const stopActions = onAction((a) => {
       if (a !== "back" || busy || !history.length) return;
       if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
@@ -65,7 +53,6 @@
       return true;
     });
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
       stopActions();
     };
   });
@@ -112,13 +99,10 @@
         if (!games) throw "Choose your games folder first.";
         await api.setLocalFolder(games.path);
       }
-      if (!android) return onDone();
-      permissions = await api.androidPermissions();
-      if (permissions.install_apps && permissions.all_files) onDone();
-      else go("permissions");
+      // Android permissions are asked when something needs them, not here.
+      onDone();
     });
 
-  const allow = (kind: AndroidPermission) => run(() => api.openAndroidPermission(kind));
 </script>
 
 <div class="welcome">
@@ -197,30 +181,6 @@
       </div>
     {/if}
 
-    {#if step === "permissions"}
-      <h1>Allow what emulators need</h1>
-      <p class="muted">Android asks for these once. Allow them now so games don't stop on them later.</p>
-      <ul class="permissions">
-        {#each permissionRows as row (row.kind)}
-          <li>
-            <div>
-              <span class="label">{row.label}</span>
-              <span class="muted small">{row.why}</span>
-            </div>
-            {#if permissions?.[row.kind]}
-              <span class="allowed" aria-label="{row.label} allowed">Allowed</span>
-            {:else}
-              <button class="btn" onclick={() => allow(row.kind)} disabled={busy}>Allow</button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-      {#if error}<p class="error">{error}</p>{/if}
-      <div class="actions">
-        <button class="btn ghost" onclick={back}>Back</button>
-        <button class="btn primary" onclick={onDone}>{permissions?.install_apps && permissions?.all_files ? "Finish" : "Skip for now"}</button>
-      </div>
-    {/if}
   </div>
 </div>
 
@@ -287,37 +247,6 @@
   .label {
     font-weight: 600;
     font-size: var(--font-lg);
-  }
-  .permissions {
-    list-style: none;
-    margin: 18px 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .permissions li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 16px 20px;
-    background: var(--surface);
-    border-radius: var(--radius);
-  }
-  .permissions li div {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .permissions .btn {
-    flex: none;
-  }
-  .allowed {
-    flex: none;
-    color: var(--accent);
-    font-weight: 600;
   }
   .steps {
     display: flex;

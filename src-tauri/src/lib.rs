@@ -170,6 +170,7 @@ pub fn run() {
             app.manage(addons::Addons::new(app.handle()));
             addons::Addons::start(app.handle());
             apps::auto_update::start(app.handle());
+            platform::container::remember(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
@@ -194,6 +195,7 @@ pub fn run() {
         .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin())
         .plugin(handoff::android::plugin())
+        .plugin(platform::container::plugin())
         .plugin(shortcuts::android::plugin())
         .plugin(platform::folders::plugin());
 
@@ -297,6 +299,8 @@ pub fn run() {
             apps::uninstall_app,
             apps::link_app,
             platform::applications::android_permissions,
+            platform::container::app_container,
+            platform::container::set_app_container,
             platform::applications::open_android_permission,
             downloads::download_game,
             downloads::list_downloads,
