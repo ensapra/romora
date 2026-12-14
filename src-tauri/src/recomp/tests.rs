@@ -79,6 +79,12 @@ fn rejects_mismatched_repositories_unknown_versions_and_dependency_cycles() {
     let mut value = profile();
     value["repo"] = "other/game".into();
     assert!(f.load(value).is_err());
+    let mut value = profile();
+    value["repo"] = "other.dev/other/game".into();
+    assert!(f.load(value).is_err());
+    let mut value = profile();
+    value["repo"] = "https://git.example.dev/Owner/game".into();
+    assert!(f.load(value).is_ok(), "a forge address naming the same repository");
     let mut value = profile(); value["format"] = 2.into();
     assert!(f.load(value).is_err());
     let mut value = profile(); value["inputs"][0]["formats"][0]["requires"] = serde_json::json!(["game"]);

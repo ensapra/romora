@@ -2,6 +2,7 @@
   import ChoiceControl from "$lib/ui/ChoiceControl.svelte";
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
+  import Toggle from "$lib/ui/Toggle.svelte";
   import FolderList from "$lib/components/FolderList.svelte";
   import { api, type SetupState } from "$lib/api/api";
   import { artworkChanged } from "$lib/state/artwork.svelte";
@@ -22,13 +23,21 @@
     artworkCacheNote = "";
     try {
       const freed = await api.clearArtworkCache();
-      artworkCacheNote = `Cleared ${formatBytes(freed)}. Covers download again as games come into view.`;
+      artworkCacheNote = `Cleared ${formatBytes(freed)}. Pictures download again as they come into view.`;
       await artworkChanged();
     } catch (error) {
       artworkCacheNote = `Couldn't clear the artwork cache: ${error}`;
     } finally {
       clearingArtwork = false;
     }
+  }
+
+  // Off keeps every game file and save on this device; removing a game then only removes its
+  // port or emulator. Starts on with RomM (its copies stay there), off with only local folders.
+  async function toggleDeleteLocal() {
+    const want = !lib.allowDeleteLocal;
+    lib.allowDeleteLocal = want;
+    lib.allowDeleteLocal = await api.setAllowDeleteLocal(want).catch(() => !want);
   }
 
   let makingShortcuts = $state(false);
@@ -48,13 +57,16 @@
 </SettingGroup>
 <SettingGroup heading="Storage">
   <StorageUsage />
+  <Toggle checked={lib.allowDeleteLocal} onclick={toggleDeleteLocal}>
+    <span>Allow deleting local files<span class="muted sub">Off: removing a game only removes its port or emulator; game files and saves always stay</span></span>
+  </Toggle>
   <FolderList
     canPick={setup.can_pick_folder}
     places={[...(setup.source === "romm" ? (["roms"] as const) : []), "saves", "bios", "recomps", "emulators", ...(shortcutsAvailable() ? (["shortcuts"] as const) : [])]}
   />
   <div class="row cache-row">
-    <span>Cover cache<span class="muted sub">Covers you picked yourself stay</span></span>
-    <button class="btn compact-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
+    <span>Artwork cache<span class="muted sub">Covers, icons and pictures kept on this device. Covers you picked yourself stay</span></span>
+    <button class="btn compact-btn" aria-label="Clear artwork cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
   </div>
   {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
   {#if shortcutsAvailable()}

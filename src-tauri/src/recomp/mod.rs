@@ -153,7 +153,7 @@ impl Setup {
         let mut profile: Profile = serde_json::from_str(&text).map_err(|e| LoadError::Unusable(format!("Invalid recomplauncher.json: {e}")))?;
         if profile.format != 1 { return Err(LoadError::Unusable(format!("Unsupported recomplauncher.json format {}", profile.format))); }
         if let (Some(named), Some(repo)) = (&profile.repo, repo) {
-            if !named.eq_ignore_ascii_case(repo) { return Err(LoadError::ForeignRepo(format!("recomplauncher.json names the repository {named}, not {repo}"))); }
+            if !same_repo(named, repo) { return Err(LoadError::ForeignRepo(format!("recomplauncher.json names the repository {named}, not {repo}"))); }
         }
         inputs::normalize(&mut profile)?;
         let mut paths = Paths::new(install, game)?;
@@ -434,3 +434,16 @@ impl Setup {
 #[cfg(test)] mod tests;
 #[cfg(test)] mod format_tests;
 #[cfg(test)] mod fixtures;
+
+/// Whether a profile's `repo` names `repo` (`owner/name`). Projects off GitHub may write it
+/// with their forge in front (`git.example.dev/owner/name`, or as an https address).
+fn same_repo(declared: &str, repo: &str) -> bool {
+    let declared = declared.trim().trim_end_matches('/');
+    let declared = declared.strip_prefix("https://").unwrap_or(declared);
+    let parts: Vec<&str> = declared.split('/').collect();
+    let short = match parts.as_slice() {
+        [host, owner, name] if host.contains('.') => format!("{owner}/{name}"),
+        _ => declared.to_string(),
+    };
+    short.eq_ignore_ascii_case(repo)
+}

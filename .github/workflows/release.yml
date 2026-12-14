@@ -353,12 +353,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          # Published releases; drafts are left alone. --cleanup-tag removes the tag too.
+          # Published v* releases; drafts and other tags (container-test) are left alone. --cleanup-tag removes the tag too.
           # Stable: keep the newest KEEP_RELEASES. Betas: keep only the newest KEEP_RELEASES betas made
           # after the newest stable release (older betas are superseded by it).
           gh release list -R "$REPO" --exclude-drafts --limit 1000 --json tagName,createdAt,isPrerelease \
             --jq '(env.KEEP_RELEASES | tonumber) as $keep
-              | sort_by(.createdAt) | reverse
+              | map(select(.tagName | startswith("v"))) | sort_by(.createdAt) | reverse
               | (map(select(.isPrerelease | not))) as $stable
               | ($stable[0].createdAt // "") as $newest
               | ($stable[$keep:] | .[].tagName),

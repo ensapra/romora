@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import { consoleName } from "$lib/utils/consoles";
 import type { PlatformInfo } from "$lib/platform/platform.svelte";
-import { pickAddon, pickImage, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
+import { pickAddon, pickImage, pickSave, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -256,6 +256,7 @@ export type AppUpdate = { id: string; current: string; latest: string; channel: 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
 export type PortArt = { path: string; kind: "cover" | "logo" };
 /** How a game is set up to play: its picked port or emulator, and whether that is here yet. */
+export type RemovedGame = { rom: boolean; app: string | null };
 export type GameSetup = { option: string; kind: "port" | "emulator"; installed: boolean };
 
 export type SaveTarget = "folder" | "romm";
@@ -277,6 +278,8 @@ export type Installed = {
   /** The Addon it came from, and the release channel it follows. */
   addon?: string;
   channel?: AppVersion["channel"];
+  /** A copy the player installed themselves: `path` is their folder, which Romora never changes. */
+  linked?: boolean;
   /** Android: the installed app's own icon, as a PNG data URL. */
   icon?: string;
 };
@@ -516,6 +519,8 @@ export const api = {
     call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
   listSaveBackups: () => call<SaveBackup[]>("list_save_backups"),
   restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
+  /** Makes a save file the game's current save; what was there goes to the backups first. */
+  importSave: (id: string, path: string) => call<SyncReport>("import_save", { id, path }),
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
@@ -557,6 +562,9 @@ export const api = {
   appUpdates: () => call<AppUpdate[]>("app_updates"),
   prereleases: () => call<boolean>("prereleases"),
   setPrereleases: (on: boolean) => call<void>("set_prereleases", { on }),
+  /** Experimental app container (Android container build only). */
+  appContainer: () => call<{ available: boolean; on: boolean }>("app_container"),
+  setAppContainer: (on: boolean) => call<void>("set_app_container", { on }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
@@ -577,12 +585,18 @@ export const api = {
   resumeAllDownloads: () => call<void>("resume_all_downloads"),
   clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
+  /** Uses a copy the player installed themselves in `folder`, without moving or changing it. */
+  linkApp: (id: string, folder: string) => call<void>("link_app", { id, folder }),
   /** Android's "Install unknown apps" and "All files access"; both true off Android. */
   androidPermissions: () => call<AndroidPermissions>("android_permissions"),
   openAndroidPermission: (kind: AndroidPermission) => call<void>("open_android_permission", { kind }),
   download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
-  deleteLocal: (id: string) => call<void>("delete_local", { id }),
+  /** Removes the game's port, or its emulator if no other game uses it, and its downloaded
+   * file only when deleting local files is allowed. Saves always stay. */
+  removeGame: (id: string) => call<RemovedGame>("remove_game", { id }),
+  allowDeleteLocal: () => call<boolean>("allow_delete_local"),
+  setAllowDeleteLocal: (allowed: boolean) => call<boolean>("set_allow_delete_local", { allowed }),
   /** `gameId` lets the core match by the game's IGDB id too, not only its title. */
   playOptions: (platform: string, title: string, gameId?: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null, gameId: gameId ?? null }),
   saveCompat: (id: string, options: string[]) => call<SaveCompatReport>("save_compat", { id, options }),
@@ -652,6 +666,13 @@ export function imageSrc(path: string | null): string | null {
   return inApp ? convertFileSrc(path) : path;
 }
 
+/** A picture from the web as an <img> loads it: in the app, through Romora's cache folder
+ * (fetched once, kept until Settings › Library empties the artwork cache); elsewhere as is.
+ * Anything that isn't an https address (a cached file, data:) comes back unchanged. */
+export function picture<T extends string | null | undefined>(url: T): T {
+  return (inApp && url?.startsWith("https://") ? convertFileSrc(url, "picture") : url) as T;
+}
+
 /** Opens a link in the system browser. */
 export async function openUrl(url: string): Promise<void> {
   if (!inApp) {
@@ -689,6 +710,11 @@ export async function pickLibraryFolder(title = "Choose your games folder"): Pro
 
 export async function pickImageFile(): Promise<string | null> {
   return pickImage(call, () => mock.pickImageFile());
+}
+
+/** Picks a save file to import into a game. */
+export async function pickSaveFile(): Promise<string | null> {
+  return pickSave(() => mock.pickSaveFile());
 }
 
 /** Picks an Addon on this computer (its addon.json or a .zip of its folder). */

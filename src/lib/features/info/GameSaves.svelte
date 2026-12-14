@@ -3,9 +3,10 @@
   // A game's saves on RomM and its backups, in the game's info. The copy in use is outlined
   // like the way to play in Ways to play; picking another copy makes it the one in use.
   import { onMount } from "svelte";
-  import { api, onSavesSynced, type Game, type SaveBackup, type SaveConflict, type SaveEntry } from "$lib/api/api";
+  import { api, onSavesSynced, pickSaveFile, type Game, type SaveBackup, type SaveConflict, type SaveEntry } from "$lib/api/api";
   import { saveSize, savedWhen } from "$lib/utils/saves";
   import { lib } from "$lib/state/state.svelte";
+  import { isAndroid } from "$lib/platform/platform.svelte";
 
   let { game }: { game: Game } = $props();
 
@@ -69,6 +70,26 @@
     }
   }
 
+  /** Importing reads a file by path, which Android's picker doesn't give. */
+  const canImport = !isAndroid();
+
+  /** A save from another device or emulator becomes this game's save; the old one is backed up. */
+  async function importSave() {
+    notice = "";
+    try {
+      const path = await pickSaveFile();
+      if (!path) return;
+      busy = "import";
+      await api.importSave(game.id, path);
+      notice = "Imported. The save you had is in the backups.";
+      await load();
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+
   async function restore(b: SaveBackup) {
     busy = b.id;
     notice = "";
@@ -84,9 +105,11 @@
   }
 </script>
 
-{#if saves.length || backups.length || conflicts.length}
+{#if saves.length || backups.length || conflicts.length || canImport}
   <section class="game-saves" aria-label="Saves">
-    <h3 class="section-title">Saves</h3>
+    <h3 class="section-title">Saves<span class="section-tags">
+      {#if canImport}<button class="pane-more" disabled={busy !== null} onclick={importSave} title="Use a save file from another device or emulator">{busy === "import" ? "Importing…" : "Import"}</button>{/if}
+    </span></h3>
     {#each conflicts as c (c.file_name)}
       <!-- Both copies changed and the player chose to decide: the older one goes to the backups. -->
       <div class="conflict" role="group" aria-label="{c.file_name} changed on this device and on RomM">

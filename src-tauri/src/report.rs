@@ -460,7 +460,15 @@ pub fn bug_report_preview(
     let logs = include_logs
         .then(|| log_dir(&app))
         .flatten()
-        .map(|d| s.scrub(&crate::logging::recent(&d, LOG_BYTES)));
+        .map(|d| {
+            let mut text = crate::logging::recent(&d, LOG_BYTES);
+            // Container builds: what the device logged up to now (contained apps log as Romora).
+            if let Some(device) = crate::platform::container::device_log(&app) {
+                text.push_str("\n--- device log ---\n");
+                text.push_str(&device);
+            }
+            s.scrub(&text)
+        });
     let (body, log_lines) = issue_body(&draft, &sys, logs.as_deref());
     let body = s.scrub(&body);
     Ok(Preview { title, body, log_lines, login: scores.account().ok().map(|(login, _)| login) })

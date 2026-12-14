@@ -4,8 +4,9 @@
 </script>
 
 <script lang="ts">
+  import { picture } from "$lib/api/api";
   // Art for a Store item. A port shows its game's title screen, found by the game's name; an
-  // emulator shows its own app icon. Both are fetched when shown, never kept by Romora; with
+  // emulator shows its own app icon. Both are fetched when first shown and kept in Romora's cache folder; with
   // nothing found, a port keeps its drawn tile and an emulator a letter.
   import type { StoreItem } from "$lib/api/api";
   import RecompArt from "./RecompArt.svelte";
@@ -60,7 +61,7 @@
 {#if item.kind === "emulator"}
   <div class="store-art emu" style="--h: {hue}">
     {#if icon}
-      {#key icon}<img class="icon" src={icon} alt="" loading="lazy" decoding="async" onerror={() => appIconFailed(icon)} />{/key}
+      {#key icon}<img class="icon" src={picture(icon)} alt="" loading="lazy" decoding="async" onerror={() => appIconFailed(icon)} />{/key}
     {:else}
       <span class="letter">{item.name.slice(0, 1)}</span>
     {/if}
@@ -73,12 +74,12 @@
     {/if}
     {#if banner}
       {#key banner}
-        {#if !tall}<img class="back" class:on={loaded} src={banner} alt="" aria-hidden="true" loading="lazy" />{/if}
+        {#if !tall}<img class="back" class:on={loaded} src={picture(banner)} alt="" aria-hidden="true" loading="lazy" />{/if}
         <img
           class="shot"
           class:on={loaded}
           class:fill={tall}
-          src={banner}
+          src={picture(banner)}
           alt=""
           loading="lazy"
           decoding="async"

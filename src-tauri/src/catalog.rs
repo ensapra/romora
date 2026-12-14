@@ -324,7 +324,15 @@ impl SaveLocation {
     /// Android: whether Romora can reach it, in shared storage or through the app's shared
     /// folder, rather than it being locked in the app's own storage.
     pub fn reachable_on_android(&self) -> bool {
-        self.in_shared_storage() || (self.provider.is_some() && self.path.starts_with("{provider}"))
+        self.in_shared_storage()
+            || (self.provider.is_some() && self.path.starts_with("{provider}"))
+            || (self.in_app_files() && crate::platform::container::is_active())
+    }
+
+    /// Android: whether it lies in the app's own folders (`{app_files}`, `{app_data}`), which
+    /// Romora reads only for apps in its app container (experimental build).
+    pub fn in_app_files(&self) -> bool {
+        self.path.starts_with("{app_files}") || self.path.starts_with("{app_data}")
     }
 
     pub fn in_shared_storage(&self) -> bool {
@@ -978,12 +986,12 @@ pub mod tests {
         entry(j)
     }
 
-    /// The setup entries of the built-in Romora Addon (`setup_only`).
+    /// Every entry of the built-in Romora Addon, as setup data for what any Addon lists.
     pub fn profiles() -> Vec<Manifest> {
         let pkg = crate::addons::package::bundled().into_iter().find(|p| p.manifest.id == "romora").unwrap();
         let (entries, report) = crate::addons::read_catalog(&pkg, Default::default()).unwrap();
         assert_eq!(report.skipped, 0, "{:?}", report.problems);
-        entries.into_iter().filter(|e| e.setup_only).collect()
+        entries
     }
 
     /// The entries the built-in Romora Addon lists itself (emulators no other source has).

@@ -83,12 +83,19 @@ capability contract and the distinction between automated evidence and real-devi
   sources; on Android, folders come from the system folder picker. The Library opens on a folder
   per console (its games, then its ports, then its emulators), or groups by type, state, A–Z or last played.
   When two sources have the same game, the one first in your order wins.
-- **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
-  plus custom covers.
+  **Allow deleting local files** (Settings › Library; on with RomM, off without) guards your
+  games and saves: when off, removing a game only removes its port, or its emulator if no
+  other game uses it.
+- **Artwork** from next to your games, RomM or libretro-thumbnails (on by default, so games have
+  covers without RomM), in the order you choose, plus custom covers. Every picture is kept in the
+  app's cache folder, which Settings › Library empties.
 - **Save sync** with RomM, both ways, on every platform including Android, with backups per save
   format. One save per game across emulators: Romora shows whether your save works with each way
   to play and converts it where the format is known. A game's info shows every copy and backup;
   each transfer shows in Downloads with Retry; games you only have a save for show as "Save only".
+  Import a save file from another device or emulator in the game's info (the old one is backed up).
+- **Already installed a port or emulator yourself?** "Use your copy" in its info points Romora at
+  your folder: Play starts it there and its saves sync, without moving or changing anything.
 - **Downloads** run as many at once as you choose, under an optional speed limit, and ports and
   emulators can update themselves.
 - **Ports and emulators from Addons:** Quiver, RecompLauncher, Scoop Emulators (Windows) and
@@ -116,6 +123,12 @@ capability contract and the distinction between automated evidence and real-devi
 - **Settings in one place:** a page per section, RomM in its own section, the order of sources
   per kind (ports, emulators, games, BIOS, covers), and favourites and settings synced through an
   optional GitHub sign-in.
+- **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
+  melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight install and start from Romora,
+  each with its Windows and Linux counterparts. Romora asks for Android permissions only when a
+  step needs them, and syncs saves when you leave a game. An experimental test build runs
+  emulators inside Romora's own app container, so even saves in their private folders sync
+  ([details](docs/android-container.md)).
 - **Controller first** on every platform, with achievements built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
@@ -213,7 +226,7 @@ Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
 ## Permissions and privacy
 
 No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
-sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (when its Addon is on) and, if you sign
+sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (unless you switch its Addon off) and, if you sign
 in, RetroAchievements and the Romora GitHub App (favourites and settings sync in a secret
 gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
 credential store where there is one.

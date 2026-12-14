@@ -223,9 +223,9 @@ pub(super) async fn run(
         // just stay on this device.
         let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
         let shared = if !needs_shared && m.saves.iter().any(|s| s.in_shared_storage()) {
-            crate::platform::applications::shared_root(app)
+            crate::platform::applications::shared_root_for(app, &android.package)
         } else if needs_shared {
-            let Some(shared) = crate::platform::applications::shared_root(app) else {
+            let Some(shared) = crate::platform::applications::shared_root_for(app, &android.package) else {
                 let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
                 return Err(format!(
                     "{} needs Romora's shared folder. Allow \"All files access\" for Romora, then press Play again.",
@@ -248,9 +248,12 @@ pub(super) async fn run(
             self::shared::write_config(&file, &filled)?;
         }
         // Saves the app keeps in the shared folder go there before the game, and come back on return.
-        let shared_saves: Vec<catalog::SaveLocation> = m.saves.iter().filter(|s| s.in_shared_storage()).cloned().collect();
-        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None };
-        let app_saves = bridge::location(&m.saves, platform, &game.platform).filter(|l| l.provider.is_some()).cloned();
+        // Experimental: an app in Romora's app container keeps its own folder where Romora reads it.
+        let app_files = crate::platform::container::app_folders(app, &android.package);
+        let shared_saves: Vec<catalog::SaveLocation> =
+            m.saves.iter().filter(|s| s.in_shared_storage() || (app_files.is_some() && s.in_app_files())).cloned().collect();
+        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
+        let app_saves = bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()).cloned();
         if let Some(loc) = app_saves {
             // Saves in the app's own folder, which it shares through Android's file picker:
             // the first time, the player allows Romora to see it.
@@ -278,7 +281,13 @@ pub(super) async fn run(
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds.
         start_session(app);
-        self::android::start_intent(&spec::intent(android, &values))?;
+        // Experimental: an app in Romora's app container starts there.
+        let intent = spec::intent(android, &values);
+        if crate::platform::container::has(app, &android.package) {
+            crate::platform::container::start(app, &intent)?;
+        } else {
+            self::android::start_intent(&intent)?;
+        }
         emit(
             app,
             id,
@@ -355,7 +364,7 @@ pub(super) async fn run(
             bridge::folder(
                 &m.saves,
                 platform,
-                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None, provider: None },
+                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None, provider: None, app_files: None },
             )
         };
         if let Some(bridge) = &emulator_saves {

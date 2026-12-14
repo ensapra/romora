@@ -27,8 +27,19 @@
       prereleases = !prereleases;
     }
   }
+  // Experimental app container: only builds that have it show the switch.
+  let container = $state({ available: false, on: false });
+  async function toggleContainer() {
+    container.on = !container.on;
+    try {
+      await api.setAppContainer(container.on);
+    } catch {
+      container.on = !container.on;
+    }
+  }
   onMount(() => {
     api.prereleases().then((on) => (prereleases = on)).catch(() => {});
+    api.appContainer().then((c) => (container = c)).catch(() => {});
   });
 </script>
 
@@ -59,6 +70,14 @@
     <span>Offer pre-releases as updates<span class="muted sub">For ports and emulators on stable releases. One you installed as a pre-release or nightly keeps to that channel either way</span></span>
   </Toggle>
 </SettingGroup>
+
+{#if container.available}
+  <SettingGroup heading="Experimental">
+    <Toggle checked={container.on} onclick={toggleContainer}>
+      <span>Install Android apps inside Romora<span class="muted sub">New installs run in Romora's own app container, so their saves sync. Apps you already installed stay as they are</span></span>
+    </Toggle>
+  </SettingGroup>
+{/if}
 
 <style>
   .reorder { display: flex; gap: 4px; margin-left: auto; }

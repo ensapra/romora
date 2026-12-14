@@ -44,6 +44,7 @@ mod sources;
 mod storage;
 mod sync;
 mod virustotal;
+mod web_pictures;
 
 use tauri::Manager;
 
@@ -137,7 +138,8 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
-    let builder = builder
+    // Web pictures come through Romora's cache folder (web_pictures.rs).
+    let builder = web_pictures::register(builder)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -168,6 +170,7 @@ pub fn run() {
             app.manage(addons::Addons::new(app.handle()));
             addons::Addons::start(app.handle());
             apps::auto_update::start(app.handle());
+            platform::container::remember(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
@@ -192,6 +195,7 @@ pub fn run() {
         .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin())
         .plugin(handoff::android::plugin())
+        .plugin(platform::container::plugin())
         .plugin(shortcuts::android::plugin())
         .plugin(platform::folders::plugin());
 
@@ -278,6 +282,7 @@ pub fn run() {
             saves::resolve_save_conflict,
             saves::list_save_backups,
             saves::restore_save_backup,
+            saves::import_save,
             saves::use_save,
             saves::game_save_dir,
             saves::sync_settings,
@@ -292,7 +297,10 @@ pub fn run() {
             apps::downloaded_app_icons,
             downloads::install_app,
             apps::uninstall_app,
+            apps::link_app,
             platform::applications::android_permissions,
+            platform::container::app_container,
+            platform::container::set_app_container,
             platform::applications::open_android_permission,
             downloads::download_game,
             downloads::list_downloads,
@@ -304,7 +312,9 @@ pub fn run() {
             downloads::clear_finished_downloads,
             imports::import_roms,
             imports::cancel_import,
-            library::delete_local,
+            library::remove_game,
+            library::allow_delete_local,
+            library::set_allow_delete_local,
             favourites::github_account,
             favourites::github_sign_in_start,
             favourites::github_sign_in_poll,

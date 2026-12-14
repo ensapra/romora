@@ -196,7 +196,7 @@ const addons: AddonView[] = [
   sampleAddon("retrobios", "RetroBIOS BIOS List", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
   sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
   { ...sampleAddon("app-icons", "App Icons", "Icons for emulators whose list gives none: from IzzyOnDroid and F-Droid by Android app id, else the avatar of the GitHub organisation named after the project.", ["icons"], true, 0, ["icons"]), refresh_hours: null },
-  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server. Off until you switch it on.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
+  { ...sampleAddon("libretro-thumbnails", "Libretro Thumbnails", "Box art and title screens for games that have none, found by console and game name on libretro's thumbnail server.", ["covers"], true, 0, ["covers"]), refresh_hours: null },
 ];
 /** Per kind, who is asked first (Settings › Store for ports and emulators, Library for games and BIOS, Appearance for covers). */
 const kindOrder: Record<string, string[]> = {};
@@ -436,6 +436,9 @@ export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
 }
+export function pickSaveFile(): Promise<string | null> {
+  return Promise.resolve("C:\\Users\\you\\Documents\\Game.sav");
+}
 export function pickAddonFile(): Promise<string | null> {
   return Promise.resolve("C:\\Users\\you\\Downloads\\my-addon.zip");
 }
@@ -466,6 +469,8 @@ function folderList() {
 }
 
 const choices = new Map<string, string>();
+/** Settings › Library › "Allow deleting local files"; the mock library is RomM, so on. */
+let allowDelete = true;
 // Keep the preview's Home collection representative: these two downloaded games have an installed
 // emulator selected, while the rest of the sample library still needs setup or a download.
 choices.set("romm:2", "mgba");
@@ -835,6 +840,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_prereleases":
       prereleases = args.on;
       return undefined as T;
+    case "app_container":
+      return { available: false, on: false } as T;
+    case "set_app_container":
+      return undefined as T;
     case "app_support":
       return (storeItems.find((i) => i.id === args.id)?.support ?? null) as T;
     case "app_versions":
@@ -892,6 +901,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "resolve_save_conflict":
+    case "import_save":
     case "restore_save_backup": {
       await sleep(600);
       const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };
@@ -964,6 +974,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { install_apps: true, all_files: true } as T;
     case "open_android_permission":
       return undefined as T;
+    case "link_app":
+      await sleep(400);
+      installedApps.set(args.id, { id: args.id, version: "", file: "", path: args.folder, linked: true });
+      return undefined as T;
     case "uninstall_app":
       await sleep(900);
       installedApps.delete(args.id);
@@ -996,9 +1010,20 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "clear_finished_downloads":
       queue.clearFinished();
       return undefined as T;
-    case "delete_local":
-      games.find((g) => g.id === args.id)!.downloaded = false;
-      return undefined as T;
+    case "remove_game": {
+      const g = games.find((x) => x.id === args.id)!;
+      const rom = allowDelete && g.deletable && g.downloaded;
+      if (rom) g.downloaded = false;
+      const app = choices.get(args.id) ?? null;
+      const shared = app !== null && [...choices].some(([game, other]) => game !== args.id && other === app);
+      if (app && !shared) installedApps.delete(app);
+      return { rom, app: app && !shared ? app : null } as T;
+    }
+    case "allow_delete_local":
+      return allowDelete as T;
+    case "set_allow_delete_local":
+      allowDelete = args.allowed;
+      return allowDelete as T;
     case "prepare_game": {
       if (args.option) choices.set(args.id, args.option);
       const g = games.find((x) => x.id === args.id)!;
