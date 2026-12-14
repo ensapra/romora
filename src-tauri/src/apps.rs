@@ -45,6 +45,10 @@ pub struct Installed {
     /// is put in use; anything else in the folder is the program's own and stays.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+    /// A copy the player installed themselves, outside Romora's folders: `path` is their folder,
+    /// and only this record lives in Romora's. Nothing of theirs is ever moved, updated or removed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub linked: bool,
     /// Android: the app's own icon as Android shows it (a PNG data URL). Read live, never saved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
@@ -62,6 +66,7 @@ impl Installed {
             source_id: String::new(),
             channel: Channel::Stable,
             files: Vec::new(),
+            linked: false,
             icon: None,
         }
     }
@@ -335,11 +340,69 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
         }
     }
     for (dir, info) in installed_in(&app_dirs(&app.state::<Library>())) {
-        if info.id == id {
+        if info.id != id {
+            continue;
+        }
+        if info.linked {
+            // The player's own copy stays where it is: only Romora's record goes.
+            forget(&dir).await?;
+        } else {
             tokio::fs::remove_dir_all(&dir).await.map_err(|e| e.to_string())?;
         }
     }
     Ok(())
+}
+
+/// Removes a linked copy's record, and its folder once nothing else is in it.
+async fn forget(dir: &Path) -> Result<(), String> {
+    tokio::fs::remove_file(dir.join(INSTALLED_FILE)).await.map_err(|e| e.to_string())?;
+    let _ = tokio::fs::remove_dir(dir).await;
+    Ok(())
+}
+
+/// Uses a copy of `id` the player installed themselves in `folder`: Play starts it there and
+/// its saves are found there. Nothing in their folder is moved, changed or deleted; Romora
+/// keeps its record in its own folder, so Uninstall only forgets it. Desktop only.
+#[tauri::command]
+pub async fn link_app(app: AppHandle, id: String, folder: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, id, folder);
+        Err("On Android, Romora finds apps you installed yourself on its own".into())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        if !id_ok(&id) {
+            return Err("invalid id".into());
+        }
+        let m = crate::catalog::find(&id).ok_or_else(|| format!("{id} is not in any enabled Addon"))?;
+        // Kept as the player picked it (no `\\?\` form on Windows), checked in its real form.
+        let real = std::fs::canonicalize(&folder).map_err(|e| format!("Could not open {folder}: {e}"))?;
+        let folder = std::path::absolute(&folder).map_err(|e| e.to_string())?;
+        if !real.is_dir() {
+            return Err("Choose the folder it is installed in".into());
+        }
+        if let Some((dir, info)) = install_of(&app, &id) {
+            if !info.linked {
+                return Err(format!("Romora already installed {}. Uninstall it first to use your own copy.", m.name));
+            }
+            forget(&dir).await?;
+        }
+        if app_dirs(&app.state::<Library>()).iter().any(|d| std::fs::canonicalize(d).is_ok_and(|d| real.starts_with(d))) {
+            return Err("That folder is inside Romora's own folders. Choose a copy you installed yourself.".into());
+        }
+        crate::launcher::check_program_in(&folder, &m).await?;
+        let dir = crate::downloads::install_folder(&app, &m);
+        tokio::fs::create_dir_all(&dir).await.map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
+        let info = Installed {
+            path: folder.to_string_lossy().into_owned(),
+            addon: m.addon.clone(),
+            source_id: m.source_id.clone(),
+            linked: true,
+            ..Installed::new(&id, "")
+        };
+        write_installed(&dir, &info).await.map_err(|e| e.to_string())
+    }
 }
 
 /// A catalog id as a folder name: no path separators, nothing hidden or relative.
@@ -381,7 +444,8 @@ pub async fn app_support(id: String) -> Result<crate::catalog::Support, String> 
 pub async fn app_versions(app: AppHandle, id: String) -> Result<Vec<AppVersion>, String> {
     let m = crate::catalog::find(&id).ok_or_else(|| format!("{id} is not in any enabled Addon"))?;
     let platform = crate::catalog::current_platform();
-    let local = install_of(&app, &id);
+    // The player's own copy has no version Romora knows of.
+    let local = install_of(&app, &id).filter(|(_, i)| !i.linked);
     let current = local.as_ref().map(|(_, i)| i.clone());
     let kept = local.as_ref().map(|(dir, _)| kept_versions(dir)).unwrap_or_default();
     let mut out: Vec<AppVersion> = match crate::addons::releases::list(&crate::addons::releases::for_platform(&m, platform)).await {
@@ -477,7 +541,8 @@ pub struct AppUpdate {
 pub async fn app_updates(app: AppHandle) -> Result<Vec<AppUpdate>, String> {
     let prereleases = app.state::<Library>().settings().prereleases;
     let platform = crate::catalog::current_platform();
-    let installed: Vec<Installed> = installed_in(&app_dirs(&app.state::<Library>())).into_iter().map(|(_, i)| i).collect();
+    // A copy the player installed themselves is theirs to update.
+    let installed: Vec<Installed> = installed_in(&app_dirs(&app.state::<Library>())).into_iter().map(|(_, i)| i).filter(|i| !i.linked).collect();
     let checks = installed.into_iter().filter_map(|i| Some((crate::catalog::find(&i.id)?, i))).map(|(m, i)| async move {
         let list = crate::addons::releases::list(&crate::addons::releases::for_platform(&m, platform)).await.ok()?;
         let newest = newest_for(&list, i.channel, prereleases)?;
@@ -562,6 +627,30 @@ mod tests {
         std::fs::create_dir_all(dir).unwrap();
         let info = Installed { file: "a.zip".into(), path: dir.to_string_lossy().into(), ..Installed::new(id, "1") };
         std::fs::write(dir.join(INSTALLED_FILE), serde_json::to_string(&info).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_linked_copy_is_found_and_forgetting_it_leaves_the_players_folder() {
+        let root = std::env::temp_dir().join(format!("romora-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (ports, own) = (root.join("ports"), root.join("Games/Zelda64Recomp"));
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("save.bin"), b"mine").unwrap();
+        let stub = ports.join("n64/zelda64recomp");
+        std::fs::create_dir_all(&stub).unwrap();
+        let info = Installed { path: own.to_string_lossy().into(), linked: true, ..Installed::new("zelda64recomp", "") };
+        tauri::async_runtime::block_on(write_installed(&stub, &info)).unwrap();
+        let found = installed_in(&[ports.clone()]);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].1.linked);
+        assert_eq!(Path::new(&found[0].1.path), own);
+        tauri::async_runtime::block_on(forget(&stub)).unwrap();
+        assert!(installed_in(&[ports]).is_empty());
+        assert!(!stub.exists());
+        assert_eq!(std::fs::read(own.join("save.bin")).unwrap(), b"mine", "the player's files are never touched");
+        // Romora's own installs don't write the field at all.
+        assert!(serde_json::to_value(Installed::new("x", "1")).unwrap().get("linked").is_none());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

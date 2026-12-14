@@ -436,6 +436,9 @@ export function pickFolder(): Promise<string | null> {
   picks++;
   return Promise.resolve(picks === 1 ? "D:\\Games\\ROMs" : `E:\\Romora\\Folder ${picks}`);
 }
+export function pickSaveFile(): Promise<string | null> {
+  return Promise.resolve("C:\\Users\\you\\Documents\\Game.sav");
+}
 export function pickAddonFile(): Promise<string | null> {
   return Promise.resolve("C:\\Users\\you\\Downloads\\my-addon.zip");
 }
@@ -892,6 +895,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "resolve_save_conflict":
+    case "import_save":
     case "restore_save_backup": {
       await sleep(600);
       const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };
@@ -963,6 +967,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "android_permissions":
       return { install_apps: true, all_files: true } as T;
     case "open_android_permission":
+      return undefined as T;
+    case "link_app":
+      await sleep(400);
+      installedApps.set(args.id, { id: args.id, version: "", file: "", path: args.folder, linked: true });
       return undefined as T;
     case "uninstall_app":
       await sleep(900);
