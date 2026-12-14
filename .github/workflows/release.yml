@@ -296,6 +296,22 @@ jobs:
           # Drop a half-finished macOS build: if a Mac job failed, latest.json has no entry for
           # that arch, so any .dmg or .app.tar.gz it managed to upload would never be offered.
           gh release download "$TAG" -R "$REPO" -p latest.json -O latest.json || echo '{}' > latest.json
+          # The two Mac jobs finish close together and each rewrites latest.json from what it read,
+          # so one can drop the other's entry. Put it back from that job's own .app.tar.gz + .sig.
+          for pair in aarch64:aarch64 x86_64:x64; do
+            jq -e '.platforms' latest.json > /dev/null || break
+            key=${pair%%:*}; file=${pair##*:}
+            app="Romora_$file.app.tar.gz"
+            if ! jq -e --arg k "darwin-$key" '.platforms | has($k)' latest.json > /dev/null \
+              && gh release download "$TAG" -R "$REPO" -p "$app.sig" -O app.sig 2>/dev/null; then
+              url="https://github.com/$REPO/releases/download/$TAG/$app"
+              jq --arg k "darwin-$key" --arg sig "$(cat app.sig)" --arg url "$url" \
+                '.platforms[$k] = {signature: $sig, url: $url} | .platforms[$k + "-app"] = {signature: $sig, url: $url}' \
+                latest.json > latest.fixed.json && mv latest.fixed.json latest.json
+              rm app.sig
+              echo "Restored darwin-$key in latest.json from $app.sig"
+            fi
+          done
           for pair in aarch64:aarch64 x86_64:x64; do
             jq -e '.platforms' latest.json > /dev/null || { echo "::warning::No latest.json in this release."; break; }
             key=${pair%%:*}; file=${pair##*:}
