@@ -4,12 +4,6 @@ name: Android container test (experimental)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-g7cy2c]
-    paths:
-      - 'src-tauri/android-container/**'
-      - 'scripts/android-container*'
-      - '.github/workflows/android-container-test.yml'
 
 concurrency:
   group: android-container-test-${{ github.ref }}

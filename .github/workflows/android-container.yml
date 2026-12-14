@@ -10,12 +10,6 @@ on:
         description: "Target SDK (the engine reads APKs through Android internals that newer targets block; its demo uses 28)"
         required: false
         default: "28"
-  push:
-    branches: [claude/project-thread-g7cy2c]
-    paths:
-      - 'src-tauri/**'
-      - 'scripts/android-*.mjs'
-      - '.github/workflows/android-container.yml'
 
 concurrency:
   group: android-container-${{ github.ref }}

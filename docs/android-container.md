@@ -1,6 +1,6 @@
 # App container on Android (experimental)
 
-**Status:** a spike on its own branch. It is not in releases, and nothing about it is tested on a phone yet.
+**Status:** experimental. It ships as a separate test build (the `container-test` pre-release), not in normal releases.
 
 ## Why
 
@@ -41,7 +41,7 @@ Normal builds don't include the engine or the plugin. `container::available` is 
 
 ## Trying it
 
-1. Run **Actions › Android container (experimental)** on the branch, or push to it.
+1. Run **Actions › Android container (experimental)** on `main`.
 2. Install the `romora-android-container` artifact.
 3. Turn on Settings › Store › Experimental.
 4. Install SkyEmu (or RetroArch) from the Store, play a GBA game, quit, and check that the save reaches RomM.

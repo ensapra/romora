@@ -6,11 +6,6 @@ name: Android container apps (experimental)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-g7cy2c]
-    paths:
-      - 'scripts/android-container-apps*'
-      - '.github/workflows/android-container-apps.yml'
 
 concurrency:
   group: android-container-apps-${{ github.ref }}
