@@ -197,8 +197,11 @@ jobs:
       - name: Linux system packages
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+          # A stalled Ubuntu mirror once held a release for ~9 min: give up on a stuck download
+          # after 30 s and retry it instead.
+          apt="-o Acquire::http::Timeout=30 -o Acquire::Retries=3"
+          sudo apt-get $apt update
+          sudo apt-get $apt install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
 
       - uses: actions/setup-node@v5
         with:
@@ -250,6 +253,8 @@ jobs:
           cache-on-failure: true
       - run: npm ci
       - run: node scripts/set-version.mjs ${{ needs.prepare.outputs.version }}
+      # Caches Gradle itself and its downloads (~1 min of every Android release build otherwise).
+      - uses: gradle/actions/setup-gradle@v4
 
       # Every APK must carry the same signature, or Android refuses to install an update over the
       # app (Romora installs its own updates, see src-tauri/src/apk_update.rs). The key comes from

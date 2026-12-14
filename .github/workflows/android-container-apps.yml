@@ -40,6 +40,8 @@ jobs:
         with:
           workspaces: src-tauri
           key: container-apps-${{ matrix.abi }}
+          # Branch-scoped caches are never reused elsewhere and evict the release caches.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
       - uses: gradle/actions/setup-gradle@v4
         with:

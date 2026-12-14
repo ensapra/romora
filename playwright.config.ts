@@ -8,11 +8,14 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // CI runners have 4 cores; Playwright's default uses half of them.
+  workers: process.env.CI ? 4 : undefined,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://localhost:4173",
     launchOptions: { executablePath: process.env.ROMORA_TEST_CHROMIUM },
-    trace: "retain-on-failure",
+    // Recording a trace for every test costs a lot of CPU; a failing test is retried once with one.
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [
