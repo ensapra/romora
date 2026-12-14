@@ -115,7 +115,7 @@ impl Setup {
         for root in told {
             let inside = self.paths.path(&format!("{{data}}/user/{root}"))?;
             std::fs::create_dir_all(&inside).map_err(|e| format!("Could not make the port's {root} folder: {e}"))?;
-            self.paths.values.insert(root.into(), inside.to_string_lossy().into_owned());
+            self.paths.values.insert(root.into(), paths::plain_os_path(&inside.to_string_lossy()));
             self.paths.portable.insert(root.into());
         }
         Ok(())

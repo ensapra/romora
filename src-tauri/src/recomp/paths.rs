@@ -16,6 +16,15 @@ pub struct Paths {
     pub portable: BTreeSet<String>,
 }
 
+/// `path` without Windows' `\\?\` prefix when it is a plain drive path (`\\?\C:\...`), so
+/// `/` written after it in a manifest still separates folders for the program it is passed to.
+pub fn plain_os_path(path: &str) -> String {
+    match path.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) => rest.to_string(),
+        _ => path.to_string(),
+    }
+}
+
 /// The user folder roots a manifest may name.
 pub const USER_ROOTS: [&str; 6] = ["home", "documents", "local", "roaming", "appdata", "config"];
 
@@ -131,7 +140,11 @@ impl Paths {
         let path = if suffix.is_empty() { root.clone() } else { relative_unchecked(&root, suffix)? };
         // data (and user folders kept inside it) may not exist yet: check against the install's
         // existing ancestors.
-        confined(if key == "data" || self.portable.contains(key) { &self.data_parent } else { &root }, &path)?;
+        if self.portable.contains(key) {
+            confined(&PathBuf::from(plain_os_path(&self.data_parent.to_string_lossy())), &path)?;
+        } else {
+            confined(if key == "data" { &self.data_parent } else { &root }, &path)?;
+        }
         Ok(path)
     }
 

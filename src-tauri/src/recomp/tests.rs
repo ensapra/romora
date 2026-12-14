@@ -614,12 +614,14 @@ fn folders_told_on_the_command_line_stay_in_the_ports_folder() {
     setup.paths.values.insert("config".into(), real.to_string_lossy().into_owned());
     setup.paths.values.insert("local".into(), real.to_string_lossy().into_owned());
     setup.keep_told_folders_in_ports().unwrap();
-    let install = f.0.join("install").canonicalize().unwrap();
+    let install = PathBuf::from(super::paths::plain_os_path(&f.0.join("install").canonicalize().unwrap().to_string_lossy()));
     // Told on the command line: inside the install, writable whatever the folder's name.
     let saves = setup.paths.writable_path("{config}/Other/saves/save").unwrap();
     assert!(saves.starts_with(&install), "{}", saves.display());
     let told = PathBuf::from(&setup.paths.args(&["{config}/Other".into()]).unwrap()[0]);
     assert!(told.starts_with(install.join("recompdata")) && told.ends_with("Other"), "{}", told.display());
+    assert_eq!(super::paths::plain_os_path(r"\\?\C:\a"), r"C:\a");
+    assert_eq!(super::paths::plain_os_path(r"\\?\UNC\s\a"), r"\\?\UNC\s\a");
     // Not told: still the real folder, and not writable outside the port's own folder.
     assert!(setup.paths.path("{local}/x").unwrap().starts_with(&real));
     assert!(setup.paths.writable_path("{local}/x").is_err());
