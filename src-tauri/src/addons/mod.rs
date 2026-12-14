@@ -233,6 +233,9 @@ struct Prefs {
     /// Addons already switched on by their `switch_on_once`.
     #[serde(default)]
     switched_on_once: Vec<String>,
+    /// The app version that last opened the Addons. A different one reads every catalog again.
+    #[serde(default)]
+    app_version: Option<String>,
 }
 
 /// What the player has filled in for one Addon setting. Secrets never come back: `set`
@@ -411,9 +414,11 @@ impl Addons {
         let settings = app.try_state::<crate::library::Library>().and_then(|l| serde_json::to_value(l.settings()).ok()).unwrap_or(Value::Null);
         // Default Addons: installed once, and brought up to the built-in version when that is
         // newer than the copy on disk (an app update carries fixes for offline players too).
-        // An upgraded one reads its catalog again at the next refresh, not when its old
-        // catalog would have been due (a week for hand-made lists).
+        // An upgraded one (or every one, after an app update) reads its catalog again at the
+        // first refresh, not when its old catalog would have been due (a week for hand-made lists).
         let mut upgraded = Vec::new();
+        let new_app = prefs.app_version.as_deref() != Some(env!("CARGO_PKG_VERSION"));
+        prefs.app_version = Some(env!("CARGO_PKG_VERSION").to_string());
         for pkg in &defaults {
             let id = &pkg.manifest.id;
             if prefs.removed.contains(id) {
@@ -454,7 +459,7 @@ impl Addons {
                         default: defaults.iter().any(|d| d.manifest.id == id),
                         entries: if problem.is_none() { cached_entries(&cache_dir, &id) } else { Vec::new() },
                         firmware: if problem.is_none() { fetch::read_json(&cache_dir.join("firmware.json")).unwrap_or_default() } else { Firmware::new() },
-                        report: stale_if(fetch::read_json(&cache_dir.join("report.json")).unwrap_or_default(), upgraded.contains(&id)),
+                        report: stale_if(fetch::read_json(&cache_dir.join("report.json")).unwrap_or_default(), new_app || upgraded.contains(&id)),
                         problem,
                         pkg,
                     });

@@ -2,6 +2,8 @@
 // Writes the SHA-256 of every file of an Addon into its addon.json `files`, so Romora can
 // check each file it installs. Usage: node scripts/addon-files.mjs addons/<id> [...]
 // With --check, fails instead of writing when a hash is out of date (used by CI).
+// Changed files also raise the patch version: players' apps only take a newer version
+// (an unchanged version would keep the old files and the old list).
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -41,8 +43,12 @@ for (const dir of dirs) {
     stale = true;
     continue;
   }
+  if (manifest.files) {
+    const [major, minor, patch] = String(manifest.version).split(/[.+-]/).map(Number);
+    if ([major, minor, patch].every(Number.isInteger)) manifest.version = `${major}.${minor}.${patch + 1}`;
+  }
   manifest.files = files;
   writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
-  console.log(`${file}: ${Object.keys(files).length} files`);
+  console.log(`${file}: ${Object.keys(files).length} files, version ${manifest.version}`);
 }
 process.exit(stale ? 1 : 0);
