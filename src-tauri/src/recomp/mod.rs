@@ -101,6 +101,26 @@ pub struct Setup {
 }
 
 impl Setup {
+    /// User folders (`{config}`, `{local}`, ...) the port is told on its start or build command
+    /// line live inside its own data folder, so everything it keeps stays in the Ports folder
+    /// (Longshot: `--profile {config}/Longshot`). Folders only named for saves or settings are
+    /// where the port writes by itself, so they stay the real ones. Call after the real
+    /// folders are filled in.
+    pub fn keep_told_folders_in_ports(&mut self) -> Result<(), String> {
+        let mut args: Vec<&String> = Vec::new();
+        if let Some(start) = &self.profile.start { args.extend(&start.args); }
+        if let Some(prepare) = &self.profile.prepare { args.extend(&prepare.args); }
+        for game in &self.profile.games { args.extend(&game.args); }
+        let told: Vec<&str> = paths::USER_ROOTS.into_iter().filter(|root| args.iter().any(|a| a.contains(&format!("{{{root}}}")))).collect();
+        for root in told {
+            let inside = self.paths.path(&format!("{{data}}/user/{root}"))?;
+            std::fs::create_dir_all(&inside).map_err(|e| format!("Could not make the port's {root} folder: {e}"))?;
+            self.paths.values.insert(root.into(), paths::plain_os_path(&inside.to_string_lossy()));
+            self.paths.portable.insert(root.into());
+        }
+        Ok(())
+    }
+
     /// Let a user retry a preparation after declining a required license/option.
     pub fn retry_required_options(&mut self) {
         if let Some(prepare) = &self.profile.prepare {
@@ -158,6 +178,7 @@ impl Setup {
         inputs::normalize(&mut profile)?;
         let mut paths = Paths::new(install, game)?;
         paths.input_ids = profile.input_ids.clone();
+        paths.port = repo.or(profile.repo.as_deref()).and_then(|r| r.rsplit('/').next()).map(paths::plain_name).filter(|n| !n.is_empty());
         let choice_file = paths.path("{data}/.romora-profile.json")?;
         let choices = match std::fs::read_to_string(&choice_file) {
             Ok(t) => serde_json::from_str(&t).map_err(|e| format!("Could not read the saved setup choices: {e}"))?,
