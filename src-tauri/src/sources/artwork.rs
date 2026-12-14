@@ -67,7 +67,10 @@ pub fn custom_cache_file(lib: &Library, id: &str) -> PathBuf {
 }
 
 fn miss_file(lib: &Library, id: &str, source: ArtworkSource) -> PathBuf {
-    lib.covers_dir().join(format!("{}.none", key(id, source)))
+    // Online misses from before lookups also tried the game's title (and skipped a server
+    // that didn't answer) don't count: those games are looked up again.
+    let round = if source == ArtworkSource::Online { "-2" } else { "" };
+    lib.covers_dir().join(format!("{}{round}.none", key(id, source)))
 }
 
 pub(crate) fn miss_is_fresh(file: &Path) -> bool {
@@ -237,26 +240,61 @@ pub async fn fetch_image(client: &reqwest::Client, url: reqwest::Url) -> Result<
     Ok((!bytes.is_empty() && bytes.len() <= MAX_BYTES).then(|| bytes.to_vec()))
 }
 
-/// The first picture the covers Addons point at that is really there.
+/// Where the covers Addons say to look: first by the dump names, then by the game's title
+/// (its names without region and other tags), which they turn into likely dump names, so
+/// files that aren't named exactly like No-Intro / Redump still find their box art.
+fn online_urls(platform: &str, names: &[String]) -> Vec<String> {
+    let query = |names: Vec<String>, title: Option<String>| crate::addons::pictures::CoverQuery { console: platform.to_string(), names, title, ..Default::default() };
+    let mut urls: Vec<String> = crate::addons::pictures::cover_urls(&query(names.to_vec(), None)).into_iter().map(|(_, u)| u).collect();
+    let mut titles: Vec<String> = names.iter().map(|n| super::layout::title_from_file(n, true)).collect();
+    titles.dedup();
+    for title in titles {
+        for (_, u) in crate::addons::pictures::cover_urls(&query(Vec::new(), Some(title))) {
+            if !urls.contains(&u) {
+                urls.push(u);
+            }
+        }
+    }
+    urls
+}
+
+/// The first picture the covers Addons point at that is really there. A place that doesn't
+/// answer (a server that turns some players away, a timeout) is skipped for the next one,
+/// usually a mirror. `Err` only when no place answered at all, so a miss isn't remembered
+/// while offline.
 async fn fetch_online(platform: &str, names: &[String]) -> Result<Option<Vec<u8>>, String> {
-    let query = crate::addons::pictures::CoverQuery { console: platform.to_string(), names: names.to_vec(), ..Default::default() };
-    let urls = crate::addons::pictures::cover_urls(&query);
+    let urls = online_urls(platform, names);
     if urls.is_empty() {
         return Ok(None);
     }
     let _permit = ONLINE_FETCHES.get_or_init(|| tokio::sync::Semaphore::new(4)).acquire().await.map_err(|e| e.to_string())?;
     let client = reqwest::Client::builder()
         .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(6))
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())?;
-    for (_, url) in urls {
+    let mut answered = false;
+    let mut last_error = String::new();
+    // Hosts that didn't answer are not asked again for this game.
+    let mut down: Vec<String> = Vec::new();
+    for url in urls {
         let Ok(url) = reqwest::Url::parse(&url) else { continue };
-        if let Some(bytes) = fetch_image(&client, url).await?.filter(|b| valid_image(b)) {
-            return Ok(Some(bytes));
+        let host = url.host_str().unwrap_or_default().to_string();
+        if down.contains(&host) {
+            continue;
+        }
+        match fetch_image(&client, url).await {
+            Ok(Some(bytes)) if valid_image(&bytes) => return Ok(Some(bytes)),
+            Ok(_) => answered = true,
+            Err(e) => {
+                log::debug!("Cover lookup on {host} failed: {e}");
+                last_error = e;
+                down.push(host);
+            }
         }
     }
-    Ok(None)
+    if answered { Ok(None) } else { Err(last_error) }
 }
 
 /// A folder-local image, put into its provider-specific cache when it changes.
