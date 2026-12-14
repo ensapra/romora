@@ -12,7 +12,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:4173",
     launchOptions: { executablePath: process.env.ROMORA_TEST_CHROMIUM },
-    trace: "retain-on-failure",
+    // Recording a trace for every test costs a lot of CPU; a failing test is retried once with one.
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [
