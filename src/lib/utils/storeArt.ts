@@ -1,5 +1,5 @@
-// Store pictures, fetched from where they live each time they're shown (the webview's own cache
-// aside); none are bundled or kept by Romora. With none found, the tile keeps its placeholder.
+// Store pictures: none are bundled; each is fetched once when first shown and kept in Romora's
+// cache folder (`picture()` in api.ts). With none found, the tile keeps its placeholder.
 import type { StoreItem } from "$lib/api/api";
 
 /** Where an entry's app icon may be, best first: the one Android shows for the app

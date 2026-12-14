@@ -1,6 +1,6 @@
 // A few of the best-known games per console (by Romora's console slug), for the Store banner when
 // the player has none for an emulator's console. Names are No-Intro / Redump dump names, which
-// covers Addons look pictures up by; the pictures are fetched when shown, never kept.
+// covers Addons look pictures up by; the pictures are fetched when first shown and kept in the cache folder.
 
 const famous: Record<string, string[]> = {
   "nes": ["Super Mario Bros. 3 (USA)", "Legend of Zelda, The (USA)", "Metroid (USA)"],

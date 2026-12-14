@@ -230,6 +230,9 @@ struct Prefs {
     /// Each Addon's settings that aren't secret, by Addon then field id.
     #[serde(default)]
     fields: BTreeMap<String, BTreeMap<String, String>>,
+    /// Addons already switched on by their `switch_on_once`.
+    #[serde(default)]
+    switched_on_once: Vec<String>,
 }
 
 /// What the player has filled in for one Addon setting. Secrets never come back: `set`
@@ -350,6 +353,14 @@ fn provides(l: &Loaded) -> Vec<&'static str> {
 impl Prefs {
     /// Puts a newly installed Addon in the order: where the first Addon it replaces stood,
     /// else last.
+    /// Switches on, once, an Addon whose default changed from off to on (`switch_on_once`).
+    fn switch_on_once(&mut self, m: &Manifest) {
+        if m.switch_on_once && !self.switched_on_once.contains(&m.id) {
+            self.disabled.retain(|d| *d != m.id);
+            self.switched_on_once.push(m.id.clone());
+        }
+    }
+
     fn place(&mut self, id: &str, replaces: &[String]) {
         if self.order.iter().any(|o| o == id) {
             return;
@@ -432,6 +443,7 @@ impl Addons {
                     if !prefs.order.contains(&id) {
                         prefs.order.push(id.clone());
                     }
+                    prefs.switch_on_once(&pkg.manifest);
                     loaded.push(Loaded {
                         default: defaults.iter().any(|d| d.manifest.id == id),
                         entries: if problem.is_none() { cached_entries(&cache_dir, &id) } else { Vec::new() },
@@ -742,6 +754,7 @@ impl Addons {
             loaded.retain(|l| l.pkg.manifest.id != id && !replaces.contains(&l.pkg.manifest.id));
             loaded.push(Loaded { pkg, default, entries, firmware, report, problem: None });
             prefs.place(&id, &replaces);
+            prefs.switch_on_once(&loaded.last().expect("just pushed").pkg.manifest);
             for r in &replaces {
                 retire(&self.root, &self.cache, prefs, r);
             }

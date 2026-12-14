@@ -27,7 +27,7 @@ emulators with setup, BIOS and saves, and ports with save folders.
 | `homepage` | no | The source's own page for it (shown as "open on <Addon>") |
 | `added` | no | `YYYY-MM-DD` it appeared in the source, for "New" rows |
 | `license` | no | SPDX id |
-| `art` | no | `{icon, cover, hero, logo}`: `https://` picture URLs, fetched when shown, never stored |
+| `art` | no | `{icon, cover, hero, logo}`: `https://` picture URLs, fetched when first shown and kept in the app's cache folder |
 | `rating` | no | `{score, count}` from the source's own reviews, score 0 to 5 |
 | `popularity` | no | Players or downloads the source counts, for sorting |
 | `ai` | no | `generated` (mostly made with AI) or `assisted`, as the source says. Shown as a tag; players can hide `generated` ones (Settings › Store) |
