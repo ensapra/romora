@@ -593,12 +593,24 @@ fn app_icons_addon_guesses_where_an_icon_is() {
 #[test]
 fn defaults_start_as_the_setting_they_took_over() {
     let covers = addon("libretro-thumbnails").manifest;
-    assert!(!super::starts_on(&covers, &json!({})), "starts off on a fresh install");
-    assert!(super::starts_on(&covers, &json!({ "folder_artwork": true })), "on when the old switch was on");
+    assert!(super::starts_on(&covers, &json!({})), "covers without RomM out of the box");
     let icons = addon("app-icons").manifest;
     assert!(super::starts_on(&icons, &json!({ "app_icons": true })));
     assert!(!super::starts_on(&icons, &json!({ "app_icons": false })));
     assert!(super::starts_on(&addon("quiver").manifest, &json!({})));
+}
+
+#[test]
+fn an_addon_that_now_starts_on_is_switched_on_once() {
+    let covers = addon("libretro-thumbnails").manifest;
+    let mut prefs = super::Prefs { disabled: vec![covers.id.clone(), "quiver".into()], ..Default::default() };
+    prefs.switch_on_once(&covers);
+    prefs.switch_on_once(&addon("quiver").manifest);
+    assert_eq!(prefs.disabled, ["quiver"], "only the Addon whose default changed");
+    // The player switches it off again: that sticks.
+    prefs.disabled.push(covers.id.clone());
+    prefs.switch_on_once(&covers);
+    assert!(prefs.disabled.contains(&covers.id));
 }
 
 #[test]

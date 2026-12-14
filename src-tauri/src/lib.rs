@@ -44,6 +44,7 @@ mod sources;
 mod storage;
 mod sync;
 mod virustotal;
+mod web_pictures;
 
 use tauri::Manager;
 
@@ -137,7 +138,8 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
-    let builder = builder
+    // Web pictures come through Romora's cache folder (web_pictures.rs).
+    let builder = web_pictures::register(builder)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {

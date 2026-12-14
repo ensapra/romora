@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { picture } from "$lib/api/api";
   // The pictures section of the info window (games, ports and emulators alike): a slideshow of
   // what its sources show of it. Each picture is a list of addresses to try in turn; one that
   // never loads drops out, and with none loaded the section stays hidden. Pictures are fetched
-  // when shown, never kept.
+  // when first shown, kept in the cache folder.
   import Carousel from "$lib/ui/Carousel.svelte";
 
   let { pictures, title }: { pictures: string[][]; title: string } = $props();
@@ -34,7 +35,7 @@
           <!-- A press shows the next picture; Left and Right go either way. -->
           <button class="shot" data-slide-focus aria-label="Next picture" onclick={() => carousel?.next()}>
             <img
-              src={alts[tried[k] ?? 0]}
+              src={picture(alts[tried[k] ?? 0])}
               alt=""
               class:on={loaded[k]}
               draggable="false"

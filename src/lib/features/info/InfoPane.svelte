@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picture } from "$lib/api/api";
   // The one details window: the side pane an opened game, port or emulator shows in, beside the
   // rail of its list. Its header (back, name, actions, details line) stays while the rest scrolls;
   // below it, a main column and a side column. GameInfo and AppInfo only fill the parts, so a
@@ -55,7 +56,7 @@
 {#if wall}
   <!-- The banner, blurred and dark, behind the pane (not inside it, so it never makes the pane
        scroll); the next picture if one fails. -->
-  <div class="wall info-wall" class:alone={!rail} aria-hidden="true" style:z-index={layer}><img src={wall} alt="" class:on={shown} onload={() => (shown = true)} onerror={() => tried++} /></div>
+  <div class="wall info-wall" class:alone={!rail} aria-hidden="true" style:z-index={layer}><img src={picture(wall)} alt="" class:on={shown} onload={() => (shown = true)} onerror={() => tried++} /></div>
 {/if}
 <div class="modal info-pane" class:alone={!rail} class:walled={!!wall} data-game-id={id} data-nav-scope={rail ? undefined : ""} role="dialog" aria-label={title} style:z-index={layer + 1}>
   <div class="body">

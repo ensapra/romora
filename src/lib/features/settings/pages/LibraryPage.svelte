@@ -23,7 +23,7 @@
     artworkCacheNote = "";
     try {
       const freed = await api.clearArtworkCache();
-      artworkCacheNote = `Cleared ${formatBytes(freed)}. Covers download again as games come into view.`;
+      artworkCacheNote = `Cleared ${formatBytes(freed)}. Pictures download again as they come into view.`;
       await artworkChanged();
     } catch (error) {
       artworkCacheNote = `Couldn't clear the artwork cache: ${error}`;
@@ -65,8 +65,8 @@
     places={[...(setup.source === "romm" ? (["roms"] as const) : []), "saves", "bios", "recomps", "emulators", ...(shortcutsAvailable() ? (["shortcuts"] as const) : [])]}
   />
   <div class="row cache-row">
-    <span>Cover cache<span class="muted sub">Covers you picked yourself stay</span></span>
-    <button class="btn compact-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
+    <span>Artwork cache<span class="muted sub">Covers, icons and pictures kept on this device. Covers you picked yourself stay</span></span>
+    <button class="btn compact-btn" aria-label="Clear artwork cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
   </div>
   {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
   {#if shortcutsAvailable()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { picture } from "$lib/api/api";
   // The Store's banner: new and trending ports and emulators, one slide at a time (Carousel).
   import Carousel from "$lib/ui/Carousel.svelte";
   import type { StoreItem } from "$lib/api/api";
@@ -46,11 +47,11 @@
           {@const mine = yours(s.item).filter((g) => gameCover(g)).slice(0, 3)}
           {@const covers = mine.length ? mine.map((g) => gameCover(g) as string) : famousCovers(s.item.systems[0] ?? "")}
           <div class="art emu-art">
-            {#if icon}<img class="glow" src={icon} alt="" aria-hidden="true" onerror={() => appIconFailed(icon)} />{/if}
+            {#if icon}<img class="glow" src={picture(icon)} alt="" aria-hidden="true" onerror={() => appIconFailed(icon)} />{/if}
             {#if covers.length}
               <span class="fan" aria-hidden="true">
                 {#each covers as src, n (src)}
-                  <img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" {src} alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+                  <img class="fan-card" style="--n: {n - (covers.length - 1) / 2}" src={picture(src)} alt="" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
                 {/each}
               </span>
             {/if}
@@ -58,9 +59,9 @@
           </div>
         {:else if s.item.pictures?.hero}
           <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
-          <img class="art hero-bg" src={s.item.pictures.hero} alt="" aria-hidden="true" />
+          <img class="art hero-bg" src={picture(s.item.pictures.hero)} alt="" aria-hidden="true" />
           {#if s.item.pictures.logo}
-            <img class="logo" src={s.item.pictures.logo} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
+            <img class="logo" src={picture(s.item.pictures.logo)} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
           {/if}
         {:else}
           <div class="art"><StoreArt item={s.item} ribbon={false} /></div>

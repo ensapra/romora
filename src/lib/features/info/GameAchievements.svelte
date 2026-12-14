@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, openUrl, type GameAchievements } from "$lib/api/api";
+  import { api, openUrl, type GameAchievements, picture } from "$lib/api/api";
   import { prefs } from "$lib/state/prefs.svelte";
 
   let { gameId, compact = false }: { gameId: string; compact?: boolean } = $props();
@@ -62,7 +62,7 @@
             <ul class="list">
               {#each recent as a (a.id)}
                 <li>
-                  <img src={a.badge} alt="" loading="lazy" />
+                  <img src={picture(a.badge)} alt="" loading="lazy" />
                   <div><strong>{a.title}</strong><span class="muted">{day(a.unlocked)}{a.hardcore ? " · Hardcore" : ""}</span></div>
                 </li>
               {/each}
@@ -71,7 +71,7 @@
             <ul class="list">
               {#each progress.achievements as a (a.id)}
                 <li class:locked={!a.unlocked}>
-                  <img src={a.badge} alt="" loading="lazy" />
+                  <img src={picture(a.badge)} alt="" loading="lazy" />
                   <div>
                     <strong>{a.title}</strong>
                     <span class="muted">{a.description}</span>

@@ -86,8 +86,9 @@ capability contract and the distinction between automated evidence and real-devi
   **Allow deleting local files** (Settings › Library; on with RomM, off without) guards your
   games and saves: when off, removing a game only removes its port, or its emulator if no
   other game uses it.
-- **Artwork** from next to your games, RomM or libretro-thumbnails, in the order you choose,
-  plus custom covers.
+- **Artwork** from next to your games, RomM or libretro-thumbnails (on by default, so games have
+  covers without RomM), in the order you choose, plus custom covers. Every picture is kept in the
+  app's cache folder, which Settings › Library empties.
 - **Save sync** with RomM, both ways, on every platform including Android, with backups per save
   format. One save per game across emulators: Romora shows whether your save works with each way
   to play and converts it where the format is known. A game's info shows every copy and backup;
@@ -216,7 +217,7 @@ Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
 ## Permissions and privacy
 
 No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
-sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (when its Addon is on) and, if you sign
+sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (unless you switch its Addon off) and, if you sign
 in, RetroAchievements and the Romora GitHub App (favourites and settings sync in a secret
 gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
 credential store where there is one.

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { api, imageSrc, type PortArt } from "$lib/api/api";
+  import { api, imageSrc, type PortArt, picture } from "$lib/api/api";
 
   /** One lookup per game for the whole session, shared by its tile and its sheet. */
   const found = new Map<string, Promise<PortArt | null>>();
@@ -58,11 +58,11 @@
 
 <div class="recomp-art" class:cover={art?.kind === "cover" && !failed} style="--h: {hue}" bind:this={el}>
   {#if art && !failed && art.kind === "cover"}
-    <img class="cover-img" src={art.src} alt="" onerror={() => (failed = true)} />
+    <img class="cover-img" src={picture(art.src)} alt="" onerror={() => (failed = true)} />
   {/if}
   {#if label}<span class="ribbon">{label}</span>{/if}
   {#if art && !failed && art.kind === "logo"}
-    <img class="logo" src={art.src} alt="" onerror={() => (failed = true)} />
+    <img class="logo" src={picture(art.src)} alt="" onerror={() => (failed = true)} />
   {:else if !art || failed}
     <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16" /></svg>
   {/if}
