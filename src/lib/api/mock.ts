@@ -446,7 +446,7 @@ export function pickImageFile(): Promise<string | null> {
 const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
 let saveTarget = "romm";
 let savesUrl: string | null = null;
-const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null };
+const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null, shortcuts: null };
 function folderList() {
   const sizes: Record<string, number> = {
     roms: games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0),
@@ -454,6 +454,7 @@ function folderList() {
     bios: 2_400_000,
     emulators: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "emulator").length * 61_000_000,
     recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "port").length * 61_000_000,
+    shortcuts: 4_000,
   };
   return Object.entries(folders).map(([place, path]) => ({
     place,
@@ -917,6 +918,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "storage_folders":
       return folderList() as T;
+    case "create_shortcuts":
+      return { folder: folders.shortcuts ?? `${base}\\shortcuts`, written: args.games.length, kept: [] } as T;
+    case "take_launch_request":
+      return null as T;
     case "set_storage_folder": {
       const total = folderList().find((f) => f.place === args.place)!.size;
       for (let i = 1; i <= 10 && total > 0; i++) {

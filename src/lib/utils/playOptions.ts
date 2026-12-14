@@ -1,5 +1,6 @@
 // One line about how well a way to play does, shared by Ways to play and the download picker.
-import type { PlayOption, SaveCompatReport } from "$lib/api/api";
+import type { PlayOption, SaveCompat, SaveCompatReport } from "$lib/api/api";
+import { compatNote, saveWarningDetail } from "./saves";
 
 const TIERS = { S: "Definitive", A: "Complete", B: "Playable", C: "Rough", D: "Experimental" } as const;
 
@@ -38,3 +39,25 @@ export const FIRST_OPTIONS = 4;
 /** The top few ways to play, or all of them when `all`; the one picked (`keep`) always shows. */
 export const firstOptions = (options: PlayOption[], all: boolean, keep: string | null) =>
   all ? options : options.filter((o, i) => i < FIRST_OPTIONS || o.id === keep);
+
+/** The icon a way to play shows: `ok` when it works fully here, else its main problem. */
+export type StatusKind = "ok" | "install" | "launch" | "program" | "save" | "unknown" | "local";
+
+/** One status for a way to play, worst problem first: it can't be installed here, Romora can't
+ * start the game, it starts without your current save, the save may not carry over, saves stay
+ * on this device. `lines` explains: the main point, then any other problems and notes. */
+export function playStatus(o: PlayOption, compat?: SaveCompat | null, saveFile?: string | null): { kind: StatusKind; lines: string[] } {
+  const s = o.support;
+  const file = saveFile ? ` (${saveFile})` : "";
+  const issues: { kind: StatusKind; text: string }[] = [];
+  if (s && !s.install) issues.push({ kind: "install", text: "Can't be installed here" });
+  if (s?.launch === "no") issues.push({ kind: "launch", text: "Romora can't start the game with it" });
+  if (s?.launch === "program") issues.push({ kind: "program", text: "Play opens the program; pick your game there" });
+  if (compat === "new") issues.push({ kind: "save", text: `${compatNote(compat)}${file}` });
+  if (compat === "unknown") issues.push({ kind: "unknown", text: `${compatNote(compat)}${file}` });
+  const notSynced = saveWarningDetail(o) ?? (!o.saves && s && !s.saves ? "Saves stay on this device, not synced with RomM" : null);
+  if (notSynced) issues.push({ kind: "local", text: notSynced });
+  const notes = [...(compat === "converts" ? [`${compatNote(compat)}${file}`] : []), ...(s?.notes ?? [])];
+  if (!issues.length) return { kind: "ok", lines: ["Works here: installs, starts the game and syncs saves", ...notes] };
+  return { kind: issues[0].kind, lines: [...issues.map((i) => i.text), ...notes.filter((n) => !issues.some((i) => i.text === n))] };
+}

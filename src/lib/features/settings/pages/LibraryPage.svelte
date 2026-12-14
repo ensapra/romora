@@ -7,6 +7,8 @@
   import { artworkChanged } from "$lib/state/artwork.svelte";
   import { prefs, setPref } from "$lib/state/prefs.svelte";
   import { formatBytes } from "$lib/utils/format";
+  import { lib } from "$lib/state/state.svelte";
+  import { makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { libraryGroups } from "$lib/utils/libraryGroups";
   import SourceOrder from "../SourceOrder.svelte";
   import StorageUsage from "../StorageUsage.svelte";
@@ -28,6 +30,14 @@
       clearingArtwork = false;
     }
   }
+
+  let makingShortcuts = $state(false);
+  let shortcutsNote = $state("");
+  async function createShortcuts() {
+    makingShortcuts = true;
+    shortcutsNote = await makeShortcuts(lib.games.filter((g) => g.downloaded));
+    makingShortcuts = false;
+  }
 </script>
 
 <SettingGroup>
@@ -40,13 +50,21 @@
   <StorageUsage />
   <FolderList
     canPick={setup.can_pick_folder}
-    places={setup.source === "romm" ? ["roms", "saves", "bios", "recomps", "emulators"] : ["saves", "bios", "recomps", "emulators"]}
+    places={[...(setup.source === "romm" ? (["roms"] as const) : []), "saves", "bios", "recomps", "emulators", ...(shortcutsAvailable() ? (["shortcuts"] as const) : [])]}
   />
   <div class="row cache-row">
     <span>Cover cache<span class="muted sub">Covers you picked yourself stay</span></span>
     <button class="btn compact-btn" aria-label="Clear cover cache" onclick={clearArtworkCache} disabled={clearingArtwork}>Clear</button>
   </div>
   {#if artworkCacheNote}<p class="muted small" role="status">{artworkCacheNote}</p>{/if}
+  {#if shortcutsAvailable()}
+    <!-- Other front ends (iiSU, ES-DE, Playnite...) start games through Romora, so saves still sync. -->
+    <div class="row cache-row">
+      <span>Game shortcuts<span class="muted sub">For other front ends: one per game on this device, by console, in the Shortcuts folder</span></span>
+      <button class="btn compact-btn" aria-label="Make game shortcuts" onclick={createShortcuts} disabled={makingShortcuts}>Make</button>
+    </div>
+    {#if shortcutsNote}<p class="muted small" role="status">{shortcutsNote}</p>{/if}
+  {/if}
 </SettingGroup>
 <SettingGroup heading="Where things come from">
   <SourceOrder kind="roms" label="Games" />

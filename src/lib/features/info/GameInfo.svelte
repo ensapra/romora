@@ -10,6 +10,7 @@
   import { api, type Details, type Game, type PlayOption } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, syncSave } from "$lib/state/state.svelte";
+  import { makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
@@ -303,6 +304,13 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>
           Saves folder
         </button>
+        {#if game.downloaded && shortcutsAvailable()}
+          <!-- For other front ends: it starts the game through Romora, so saves still sync. -->
+          <button class="btn ghost compact-btn" title="Make a shortcut other front ends can start this game with" onclick={async () => (lib.notice = await makeShortcuts([game]))}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+            Shortcut
+          </button>
+        {/if}
         {#if canRemove}
           <!-- Removing frees space only; saves stay. -->
           <RemoveFromDevice name={game.name} note="Saves stay." onRemove={onDelete} />

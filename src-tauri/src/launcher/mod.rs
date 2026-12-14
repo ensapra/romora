@@ -403,17 +403,15 @@ pub async fn setup_game(app: AppHandle, id: String, option: Option<String>) -> R
 /// Opens a console's BIOS folder (creating it) in the file manager.
 #[tauri::command]
 pub fn open_bios_folder(app: AppHandle, system: String) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     let dir = app.state::<Library>().bios_dir(&system);
     std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
-    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+    crate::platform::open_folder(&app, &dir)
 }
 
 /// Opens the folder that holds a game's ROM (`which = "rom"`) or its saves (`"saves"`,
 /// created if missing) in the file manager.
 #[tauri::command]
 pub async fn open_game_folder(app: AppHandle, id: String, which: String) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     let lib = app.state::<Library>();
     let dir = match which.as_str() {
         "rom" => {
@@ -430,7 +428,7 @@ pub async fn open_game_folder(app: AppHandle, id: String, which: String) -> Resu
     if !dir.is_dir() {
         return Err("The game isn't on this device yet".into());
     }
-    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+    crate::platform::open_folder(&app, &dir)
 }
 
 /// After a game: counts the time, brings its saves back and syncs them, frees the slot.

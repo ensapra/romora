@@ -366,6 +366,19 @@ async function askSaveConversion(g: Game): Promise<SaveChoice | null | undefined
   });
 }
 
+/** Opening a game (a cover, a shortcut): plays it when its way to play is chosen and installed,
+ * else shows its info to pick one; a game stopped on missing BIOS shows that help instead. */
+export async function playOrShow(g: Game, onInfo: (g: Game, cover: string | null) => void, cover: string | null = null) {
+  const stopped = lib.installs[g.id]?.problem;
+  if (stopped) {
+    lib.biosHelp = { gameId: g.id, game: g.name, missing: stopped };
+    return;
+  }
+  const choice = await api.gameChoice(g.id).catch(() => null);
+  if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
+  else onInfo(g, cover);
+}
+
 export async function playGame(g: Game) {
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";

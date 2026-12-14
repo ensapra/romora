@@ -17,6 +17,7 @@
   import { loadGithub } from "$lib/state/github.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import "$lib/state/settingsSync.svelte";
+  import { followLaunchRequests } from "$lib/state/shortcuts.svelte";
   import BiosHelp from "./BiosHelp.svelte";
   import SaveConvertDialog from "$lib/features/play/SaveConvertDialog.svelte";
   import {
@@ -217,6 +218,8 @@
     loadStore();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
     const offCatalog = onCatalogChanged(loadStore);
+    // A game shortcut (another front end, the desktop) opened Romora: play that game.
+    const offShortcuts = followLaunchRequests(openInfo);
     const offAction = onAction((a) => {
       // The Home detail panel opens on its primary action. Left (or Up, where the games run in a
       // strip above the panel) from there hands focus to the selected cover rail; moving right from a cover still uses normal spatial focus.
@@ -251,6 +254,7 @@
     });
     return () => {
       offCatalog();
+      offShortcuts();
       offAction();
     };
   });
