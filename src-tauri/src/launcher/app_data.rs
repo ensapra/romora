@@ -14,8 +14,15 @@ const PORTABLE: &str = "data";
 
 /// SDL's preference folder for `org`/`app`: `%APPDATA%\Org\App` on Windows,
 /// `~/.local/share/Org/App` (or `$XDG_DATA_HOME`) on Linux, `~/Library/Application Support/Org/App` on macOS.
+/// None on Android, where a program's data folder is its own and out of reach.
 pub fn preference_folder(org: &str, app: &str) -> Option<PathBuf> {
-    Some(dirs::data_dir()?.join(org).join(app))
+    #[cfg(not(target_os = "android"))]
+    return Some(dirs::data_dir()?.join(org).join(app));
+    #[cfg(target_os = "android")]
+    {
+        let _ = (org, app);
+        None
+    }
 }
 
 /// The data folder a borealis program uses, given its preference folder and its own folder.
