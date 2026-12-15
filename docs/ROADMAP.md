@@ -122,6 +122,8 @@ Planned, not started.
 - [x] BIOS, firmware and keys from a folder or RomM, missing-BIOS dialog
 - [x] Every way to play shown per game, ranked; favourites and votes without an account
 - [x] Settings sync in a secret gist, optional passphrase
+- [x] Emulator and port settings (graphics, enhancements, bindings) synced between devices, keys declared per Addon entry (`setup.sync`)
+- [ ] Settings sync for Eden, RPCS3, Vita3K, Cemu (YAML/XML configs), Dusklight, Longshot, Wind Waker HD recomp
 - [x] Emulator settings, portable mode and saves written before each game
 - [x] RetroAchievements: sign-in, game matching, progress and unlocks
 - [x] Two-way save sync with RomM, conflict policy, backups

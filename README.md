@@ -122,7 +122,8 @@ capability contract and the distinction between automated evidence and real-devi
   slideshow of pictures (RomM screenshots, in-game shots, the project's own README pictures).
 - **Settings in one place:** a page per section, RomM in its own section, the order of sources
   per kind (ports, emulators, games, BIOS, covers), and favourites and settings synced through an
-  optional GitHub sign-in.
+  optional GitHub sign-in, including emulators' and ports' own graphics, enhancement and
+  control settings, so a new device plays the way you set things up.
 - **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
   melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight install and start from Romora,
   each with its Windows and Linux counterparts. Romora asks for Android permissions only when a

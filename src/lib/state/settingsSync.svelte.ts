@@ -8,7 +8,12 @@
 // Everything works without GitHub. Each setting and each ★ choice remembers when it was
 // last changed, so when the player signs in (even long after), the device and the gist
 // are merged key by key and the newest change wins: nothing from either side is lost.
-import { api, inApp, type Choice } from "$lib/api/api";
+//
+// Emulators' and ports' portable settings (graphics, enhancements, bindings: whatever their
+// Addon entry declares) sync the same way, key by key, read from and written into their own
+// config files. A setting this device has never changed yields to the gist's copy, so a new
+// device takes the player's settings; a program installed later gets them too.
+import { api, inApp, onGameStatus, type Choice } from "$lib/api/api";
 import { github, onSignedIn } from "./github.svelte";
 import { applyTheme, cleanStoreSections, prefs, savePrefs } from "./prefs.svelte";
 import { libraryGroups } from "$lib/utils/libraryGroups";
@@ -17,13 +22,18 @@ const ENABLED = "romora-sync-enabled";
 const PASSPHRASE = "romora-sync-passphrase";
 const TIMES = "romora-prefs-times";
 const LAST = "romora-prefs-last";
+const CONFIG_SYNC = "romora-config-sync";
+// Every synced emulator and port setting known (this device's and the gist's), stamped.
+const CONFIGS = "romora-configs";
+// What each setting held in its config file on this device when last read or written.
+const CONFIGS_SEEN = "romora-configs-seen";
 // Not perRow: how many games fit a row depends on the device's screen, so each keeps its own.
 const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode", "libraryGroup", "storeSections", "hideAi", "infoWallpaper", "raSignedOutNote"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;
 type Encrypted = { salt: string; iv: string; data: string };
 type Stamped = Record<string, { value: unknown; at: number }>;
-type Body = { prefs: Stamped; favourites: Record<string, Choice> };
+type Body = { prefs: Stamped; favourites: Record<string, Choice>; configs?: Stamped };
 type Payload =
   | { v: 1; updated: string; prefs?: Synced; encrypted?: Encrypted }
   | { v: 2; body?: Body; encrypted?: Encrypted };
@@ -44,6 +54,8 @@ const write = (k: string, v: string | null) => {
 
 export const sync = $state({
   enabled: read(ENABLED) !== "off",
+  /** Emulators' and ports' settings sync too. */
+  configs: read(CONFIG_SYNC) !== "off",
   hasPassphrase: !!read(PASSPHRASE),
   status: "" as "" | "syncing" | "synced" | "locked" | "error",
   message: "",
@@ -146,6 +158,45 @@ function mergePrefs(remote: Stamped) {
   apply(take);
 }
 
+// --- emulator and port settings ------------------------------------------------
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Brings this device's emulator and port settings into the known set: one changed in its
+ * program since last time is stamped now; one seen for the first time counts as never changed.
+ * Then gist settings (`remote`) merge in, newest change winning, and whatever this device's
+ * files lack is written there. A file that can't be written now (a game is running) is tried
+ * again next time, and its old value is not mistaken for a change.
+ */
+async function syncConfigs(remote: Stamped = {}): Promise<boolean> {
+  const known = readJson<Stamped>(CONFIGS, {});
+  const seen = readJson<Record<string, unknown>>(CONFIGS_SEEN, {});
+  let changed = false;
+  const local = sync.configs ? await api.configSyncRead() : {};
+  for (const [k, v] of Object.entries(local)) {
+    if (k in seen && !same(seen[k], v)) {
+      known[k] = { value: v, at: Date.now() };
+      changed = true;
+    } else if (!known[k]) {
+      known[k] = { value: v, at: 0 };
+      changed = true;
+    }
+    seen[k] = v;
+  }
+  for (const [k, r] of Object.entries(remote)) {
+    const l = known[k];
+    if (!l || r.at > l.at || (l.at === 0 && r.at === 0 && !same(l.value, r.value))) known[k] = r;
+  }
+  if (sync.configs) {
+    const due = Object.fromEntries(Object.entries(known).filter(([k, r]) => k in local && !same(local[k], r.value)).map(([k, r]) => [k, r.value]));
+    if (Object.keys(due).length) for (const k of await api.configSyncWrite(due)) seen[k] = due[k];
+  }
+  write(CONFIGS, JSON.stringify(known));
+  write(CONFIGS_SEEN, JSON.stringify(seen));
+  return changed;
+}
+
 const ready = () => inApp && sync.enabled && !!github.login;
 let applying = false;
 let timer: number | undefined;
@@ -153,7 +204,7 @@ let timer: number | undefined;
 async function push() {
   if (!ready()) return;
   const passphrase = read(PASSPHRASE);
-  const body: Body = { prefs: stamped(), favourites: await api.favouriteChoices() };
+  const body: Body = { prefs: stamped(), favourites: await api.favouriteChoices(), configs: readJson<Stamped>(CONFIGS, {}) };
   const payload: Payload = passphrase
     ? { v: 2, encrypted: await encrypt(JSON.stringify(body), passphrase) }
     : { v: 2, body };
@@ -206,6 +257,9 @@ export async function pull() {
       if (!body) return;
       mergePrefs(body.prefs ?? {});
       await api.mergeFavouriteChoices(body.favourites ?? {});
+      await syncConfigs(body.configs ?? {});
+    } else {
+      await syncConfigs();
     }
     await push();
   } catch (e) {
@@ -232,12 +286,29 @@ function changed() {
 if (read(LAST) === null) write(LAST, JSON.stringify(snapshot()));
 if (typeof window !== "undefined") window.addEventListener("romora-prefs", changed);
 onSignedIn.add(() => void pull());
+// A program saves its settings when it closes: after each game, pick up what the player changed.
+if (inApp)
+  onGameStatus((s) => {
+    if (s.stage !== "finished" && s.stage !== "returned_to_app") return;
+    if (!ready() || sync.status === "locked") return;
+    void syncConfigs().then((changed) => {
+      if (!changed) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(push, 2000);
+    });
+  });
 
 export function setSyncEnabled(on: boolean) {
   sync.enabled = on;
   write(ENABLED, on ? null : "off");
   if (on) void pull();
   else sync.status = "";
+}
+
+/** Turns syncing emulators' and ports' settings on or off (takes effect on the next sync). */
+export function setConfigSync(on: boolean) {
+  sync.configs = on;
+  write(CONFIG_SYNC, on ? null : "off");
 }
 
 /** Sets or clears the passphrase. A new one re-encrypts what is on GitHub. */

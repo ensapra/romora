@@ -150,6 +150,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Ways to play in the game info panel, with the sources' ratings | ✅ | ui | |
 | Favourites without an account; own picks rank first | ✅ | unit, ui | Signed in: ★ synced via gist, starred repos count |
 | Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
+| Emulator and port settings synced between devices (graphics, enhancements, bindings) | ✅ | unit | Keys declared per Addon entry (`setup.sync`); never folders, Romora's own values or device paths. DuckStation, PCSX2, PPSSPP, xemu, RetroArch (also Android), Azahar, melonDS, Dolphin, Ship of Harkinian, 2Ship, Starship ([docs/settings-sync.md](settings-sync.md)) |
 | GitHub sign-in for favourites and settings sync (device flow) | 🟡 | ui (mock), device | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Sync |
 
 ## Emulator auto-setup

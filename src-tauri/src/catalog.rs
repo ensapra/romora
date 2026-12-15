@@ -180,12 +180,39 @@ pub struct Setup {
     /// RetroAchievements sign-in, written while the player is signed in.
     #[serde(default)]
     pub achievements: Option<AchievementsSetup>,
+    /// Settings that are the same on every device (graphics options, enhancements, button
+    /// bindings), synced between the player's devices through their GitHub settings sync.
+    #[serde(default)]
+    pub sync: Vec<SyncFile>,
 }
 
 impl Setup {
     /// The config file template for a platform id, if this setup writes one there.
     pub fn config_for(&self, platform: &str) -> Option<&str> {
         lookup(&self.config, platform).map(String::as_str)
+    }
+}
+
+/// One config file whose portable settings sync between the player's devices.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SyncFile {
+    /// Format of the file. Left out: the setup's own `format`.
+    #[serde(default)]
+    pub format: Option<ConfigFormat>,
+    /// The file per platform id. Left out: the setup's own `config`.
+    #[serde(default)]
+    pub config: BTreeMap<String, String>,
+    /// Section (INI) or table path (TOML, JSON, parts joined with `.`; `""` for the top) to
+    /// the keys that sync there. A key may use `*` for any run of characters; in TOML and JSON
+    /// a matching table syncs every value inside it.
+    pub keys: BTreeMap<String, Vec<String>>,
+}
+
+impl SyncFile {
+    /// The file's format and path template on a platform, falling back to the setup's own.
+    pub fn file_for<'a>(&'a self, setup: &'a Setup, platform: &str) -> Option<(ConfigFormat, &'a str)> {
+        let path = if self.config.is_empty() { setup.config_for(platform) } else { lookup(&self.config, platform).map(String::as_str) }?;
+        Some((self.format.or(setup.format)?, path))
     }
 }
 

@@ -118,7 +118,7 @@ pub async fn settings_sync_push(
     sync: State<'_, GistSync>,
     content: String,
 ) -> Result<(), String> {
-    if content.len() > 64 * 1024 {
+    if content.len() > 512 * 1024 {
         return Err("Settings are too large to sync".into());
     }
     let (login, token) = scores.account()?;

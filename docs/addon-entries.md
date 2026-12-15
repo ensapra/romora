@@ -205,6 +205,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
+| `sync` | no | Settings that follow the player between devices, see [below](#setupsync-settings-that-follow-the-player) |
 | `window` | no | Values for the player's game window setting, written before every game like `always`: `[setup.window.fullscreen]`, `[setup.window.borderless]`, `[setup.window.windowed]`. `borderless` uses `fullscreen`'s when left out. See [Game window](#game-window) |
 
 `always` and `defaults` are nested tables: for INI files the table name is the section
@@ -229,6 +230,23 @@ placeholders:
 
 Unknown placeholders make the entry fail its check. Write booleans and numbers as TOML values
 (`StartFullscreen = true`); for INI files they become `true`/`false` and digits.
+
+### `[setup.sync]`: settings that follow the player
+
+A list of config files whose portable settings (graphics options, enhancements, button
+bindings) sync between the player's devices through their GitHub settings sync. Romora reads
+and writes only the keys listed here, and only in files the program has already made.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `keys` | yes | Section (INI) or table path (TOML, JSON: parts joined with `.`, `""` for the top level) to a list of keys. `*` matches any run of characters (`PGXP*`, Qt's `resolution_factor*` also catches `resolution_factor\default`). In TOML and JSON a key holding a table syncs everything inside it |
+| `format` | no | `ini`, `toml` or `json`. Left out: the setup's own `format`. RetroArch's `key = "value"` files are `ini` with the `""` section |
+| `config` | no | The file per platform, as in `config`. Left out: the setup's own `config`. On `android` only `{shared}/...` is allowed (other apps' storage is out of reach) |
+
+List only settings that mean the same on every device: never folders, the renderer or GPU,
+window sizes or controller ids. Values Romora writes itself (`always`, `window`,
+`achievements`) and any value that looks like a path are left out automatically. Check every
+key against the program's own source.
 
 ### Game window
 

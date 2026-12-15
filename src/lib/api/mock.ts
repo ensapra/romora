@@ -1129,6 +1129,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return null as T;
     case "settings_sync_push":
       return undefined as T;
+    case "config_sync_read":
+      return {} as T;
+    case "config_sync_write":
+      return [] as T;
     case "set_favourite":
       if (args.favourite) favourites.add(args.id);
       else favourites.delete(args.id);

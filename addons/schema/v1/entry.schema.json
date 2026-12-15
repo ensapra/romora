@@ -146,6 +146,24 @@
         "always": { "type": "object", "description": "Written every launch." },
         "defaults": { "type": "object", "description": "Written once, when not set." },
         "only_existing": { "type": "boolean" },
+        "sync": {
+          "type": "array",
+          "description": "Portable settings (graphics, enhancements, bindings) synced between the player's devices.",
+          "items": {
+            "type": "object",
+            "required": ["keys"],
+            "additionalProperties": false,
+            "properties": {
+              "format": { "enum": ["ini", "toml", "json"], "description": "Left out: the setup's format." },
+              "config": { "$ref": "common.schema.json#/$defs/perPlatform", "description": "The file per platform. Left out: the setup's config." },
+              "keys": {
+                "type": "object",
+                "description": "Section or dotted table path (\"\" for the top) to key patterns (* = anything).",
+                "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+              }
+            }
+          }
+        },
         "window": { "$ref": "common.schema.json#/$defs/perWindowMode" },
         "achievements": {
           "type": "object",

@@ -3,7 +3,7 @@
   "api": 1,
   "id": "romora",
   "name": "Romora",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators no other source lists yet.",
   "author": "Romora",
   "homepage": "https://github.com/ensapra/romora/tree/main/addons/romora",
@@ -22,7 +22,7 @@
     "romora-profiles"
   ],
   "files": {
-    "entries.json": "85fbaf22ba77c6070295e4c48c464fd625eaab7fdb8ff1669cd8c82a61560a19"
+    "entries.json": "1de053874f1d4cded9e139ff63a69c7368cae379544fab3c2483145eeb9ce846"
   },
   "catalog": {
     "refresh_hours": 168,

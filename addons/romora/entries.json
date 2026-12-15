@@ -166,6 +166,24 @@
   "setup": {
    "portable": [
     "user/"
+   ],
+   "sync": [
+    {
+     "format": "ini",
+     "config": {
+      "windows-x86_64": "{program_dir}/user/config/qt-config.ini",
+      "linux-x86_64": "{home}/.config/azahar-emu/qt-config.ini"
+     },
+     "keys": {
+      "Renderer": [
+       "resolution_factor*",
+       "antialiasing*",
+       "use_integer_scaling*",
+       "texture_filter*",
+       "texture_sampling*"
+      ]
+     }
+    }
    ]
   },
   "builds": [
@@ -485,7 +503,42 @@
      "package": "org.dolphinemu.dolphinemu"
     }
    }
-  ]
+  ],
+  "setup": {
+   "sync": [
+    {
+     "format": "ini",
+     "config": {
+      "windows-x86_64": "{app_data}/Dolphin Emulator/Config/GFX.ini",
+      "linux-x86_64": "{home}/.config/dolphin-emu/GFX.ini"
+     },
+     "keys": {
+      "Settings": [
+       "InternalResolution",
+       "MSAA",
+       "SSAA",
+       "AspectRatio",
+       "Crop",
+       "wideScreenHack",
+       "DisableFog",
+       "HiresTextures",
+       "ShowFPS"
+      ],
+      "Enhancements": [
+       "MaxAnisotropy",
+       "ForceTextureFiltering",
+       "ForceTrueColor",
+       "DisableCopyFilter",
+       "ArbitraryMipmapDetection",
+       "OutputResampling"
+      ],
+      "Hacks": [
+       "EFBScaledCopy"
+      ]
+     }
+    }
+   ]
+  }
  },
  {
   "id": "duckstation",
@@ -581,7 +634,63 @@
       "LoginTimestamp": "{ra.login_time}"
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "GPU": [
+       "ResolutionScale",
+       "Multisamples",
+       "PerSampleShading",
+       "TextureFilter",
+       "SpriteTextureFilter",
+       "DitheringMode",
+       "DeinterlacingMode",
+       "ScaledInterlacing",
+       "ChromaSmoothing24Bit",
+       "ForceRoundTextureCoordinates",
+       "LineDetectMode",
+       "DownsampleMode",
+       "DownsampleScale",
+       "WidescreenHack",
+       "EnableTextureCache",
+       "PGXP*"
+      ],
+      "Display": [
+       "AspectRatio",
+       "CropMode",
+       "Scaling",
+       "Scaling24Bit",
+       "Alignment",
+       "Rotation",
+       "Show*"
+      ],
+      "Main": [
+       "RewindEnable",
+       "RewindFrequency",
+       "RewindBufferSizeMB",
+       "RunaheadFrameCount",
+       "RunaheadForAnalogInput",
+       "SaveStateOnExit",
+       "FastForwardSpeed",
+       "TurboSpeed",
+       "AutoEnablePatches",
+       "DisableAllEnhancements",
+       "PauseOnFocusLoss",
+       "ConfirmPowerOff"
+      ],
+      "Pad1": [
+       "*"
+      ],
+      "Pad2": [
+       "*"
+      ],
+      "Hotkeys": [
+       "*"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {
@@ -1092,7 +1201,39 @@
      "package": "me.magnum.melonds"
     }
    }
-  ]
+  ],
+  "setup": {
+   "sync": [
+    {
+     "format": "toml",
+     "config": {
+      "windows-x86_64": "{program_dir}/melonDS.toml",
+      "linux-x86_64": "{home}/.config/melonDS/melonDS.toml"
+     },
+     "keys": {
+      "3D.GL": [
+       "ScaleFactor",
+       "BetterPolygons",
+       "HiresCoordinates"
+      ],
+      "Screen": [
+       "Filter"
+      ],
+      "Instance0.Window0": [
+       "ScreenRotation",
+       "ScreenGap",
+       "ScreenLayout",
+       "ScreenSwap",
+       "ScreenSizing",
+       "IntegerScaling",
+       "ScreenAspectTop",
+       "ScreenAspectBot",
+       "ShowOSD"
+      ]
+     }
+    }
+   ]
+  }
  },
  {
   "id": "mesen2",
@@ -1300,7 +1441,45 @@
       "LoginTimestamp": "{ra.login_time}"
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "EmuCore/GS": [
+       "upscale_multiplier",
+       "filter",
+       "MaxAnisotropy",
+       "dithering_ps2",
+       "deinterlace_mode",
+       "linear_present_mode",
+       "fxaa",
+       "CASMode",
+       "CASSharpness",
+       "TVShader",
+       "IntegerScaling",
+       "AspectRatio",
+       "FMVAspectRatioSwitch",
+       "StretchY",
+       "CropLeft",
+       "CropTop",
+       "CropRight",
+       "CropBottom",
+       "hw_mipmap",
+       "accurate_blending_unit",
+       "OsdShow*"
+      ],
+      "Pad1": [
+       "*"
+      ],
+      "Pad2": [
+       "*"
+      ],
+      "Hotkeys": [
+       "*"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {
@@ -1378,7 +1557,32 @@
       "AchievementsUserName": "{ra.user}"
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "Graphics": [
+       "InternalResolution",
+       "TextureFiltering",
+       "Smart2DTexFiltering",
+       "AnisotropyLevel",
+       "MultiSampleLevel",
+       "HighQualityDepth",
+       "TexScalingLevel",
+       "TexScalingType",
+       "TexDeposterize",
+       "TexHardwareScaling",
+       "DisplayCropTo16x9",
+       "ReplaceTextures",
+       "BloomHack",
+       "SkipBufferEffects",
+       "FrameSkip",
+       "AutoFrameSkip",
+       "TextureShader"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {
@@ -1586,7 +1790,41 @@
     "platform": "linux-x86_64",
     "url": "https://buildbot.libretro.com/stable/{version}/linux/x86_64/RetroArch.7z"
    }
-  ]
+  ],
+  "setup": {
+   "sync": [
+    {
+     "format": "ini",
+     "config": {
+      "windows-x86_64": "{program_dir}/retroarch.cfg",
+      "linux-x86_64": "{program_dir}/RetroArch-Linux-x86_64.AppImage.home/.config/retroarch/retroarch.cfg",
+      "android": "{shared}/retroarch/retroarch.cfg"
+     },
+     "keys": {
+      "": [
+       "video_smooth",
+       "video_scale_integer",
+       "aspect_ratio_index",
+       "video_crop_overscan",
+       "video_font_enable",
+       "rewind_enable",
+       "rewind_granularity",
+       "run_ahead_enabled",
+       "run_ahead_frames",
+       "run_ahead_secondary_instance",
+       "preemptive_frames_enable",
+       "savestate_auto_save",
+       "savestate_auto_load",
+       "savestate_auto_index",
+       "fastforward_ratio",
+       "pause_nonactive",
+       "input_menu_toggle_gamepad_combo",
+       "input_quit_gamepad_combo"
+      ]
+     }
+    }
+   ]
+  }
  },
  {
   "id": "rmg",
@@ -2016,7 +2254,31 @@
       }
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "display": [
+       "filtering"
+      ],
+      "display.quality": [
+       "surface_scale"
+      ],
+      "display.ui": [
+       "fit",
+       "aspect_ratio",
+       "show_notifications",
+       "show_menubar"
+      ],
+      "general": [
+       "skip_boot_anim"
+      ],
+      "input.keyboard_controller_scancode_map": [
+       "*"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {
@@ -2149,7 +2411,30 @@
       }
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "CVars.gEnhancements": [
+       "*"
+      ],
+      "CVars.gCheats": [
+       "*"
+      ],
+      "CVars.gRandoEnhancements": [
+       "*"
+      ],
+      "CVars.gSettings": [
+       "InternalResolution",
+       "MSAAValue",
+       "TextureFilter"
+      ],
+      "CVars.gCosmetic": [
+       "*"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {
@@ -2572,7 +2857,30 @@
       }
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "CVars.gEnhancements": [
+       "*"
+      ],
+      "CVars.gCheats": [
+       "*"
+      ],
+      "CVars.gRandoEnhancements": [
+       "*"
+      ],
+      "CVars.gSettings": [
+       "InternalResolution",
+       "MSAAValue",
+       "TextureFilter"
+      ],
+      "CVars.gCosmetics": [
+       "*"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {
@@ -2770,7 +3078,18 @@
       }
      }
     }
-   }
+   },
+   "sync": [
+    {
+     "keys": {
+      "CVars": [
+       "gInternalResolution",
+       "gMSAAValue",
+       "gTextureFilter"
+      ]
+     }
+    }
+   ]
   },
   "builds": [
    {

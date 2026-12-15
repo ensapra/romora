@@ -378,6 +378,16 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
     Ok((autosetup::configure(&l)?, autosetup::fill_args(&l, args)?))
 }
 
+/// The program Romora starts for an installed entry on this computer, and its install
+/// folder. None on Android, or when the program cannot be found.
+pub fn installed_program(m: &Manifest, installed: &crate::apps::Installed) -> Option<(PathBuf, PathBuf)> {
+    let build = m.build_for(catalog::current_platform())?;
+    let path = PathBuf::from(&installed.path);
+    let dir = if path.is_file() { path.parent()?.to_path_buf() } else { path.clone() };
+    let program = spec::resolve_program(&path, build, &m.id, &m.name).ok()?;
+    Some((program, dir))
+}
+
 /// Gets a game's way to play ready without starting it: BIOS, firmware and keys (from
 /// RomM when that is the BIOS source) and, once the emulator is installed, its settings.
 /// Returns what is missing, if anything; the game cannot start until it is there.

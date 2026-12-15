@@ -15,8 +15,8 @@
 {#if github.login}
   {#if sync.enabled}
     <p class="muted small">
-      Theme, grid and button icons are kept in a secret gist on your GitHub account. RomM sign-ins and folders
-      never leave this device.
+      Theme, grid and button icons{sync.configs ? ", and emulator and port settings such as graphics and controls," : ""} are
+      kept in a secret gist on your GitHub account. RomM sign-ins and folders never leave this device.
     </p>
     {#if editing || sync.status === "locked"}
       <input
