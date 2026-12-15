@@ -280,11 +280,18 @@ fn modified(path: &Path) -> Option<SystemTime> {
 }
 
 /// Copies `from` over `to` when `to` is missing or older, keeping the modified time so
-/// "keep newest" sync keeps working. Returns whether it copied.
-fn copy_if_newer(from: &Path, to: &Path) -> Result<bool, String> {
+/// "keep newest" sync keeps working. Returns whether it copied. With `keep_in`, a different
+/// older copy at `to` is kept first in that save folder's backups: a save is never lost.
+fn copy_if_newer(from: &Path, to: &Path, keep_in: Option<&Path>) -> Result<bool, String> {
     let (src, dst) = (modified(from), modified(to));
     if dst.is_some() && src <= dst {
         return Ok(false);
+    }
+    if let (Some(save_dir), Some(_)) = (keep_in, dst) {
+        let (old, new) = (std::fs::read(to).map_err(|e| format!("Could not read {}: {e}", to.display()))?, std::fs::read(from).ok());
+        if new.as_deref() != Some(old.as_slice()) {
+            crate::saves::back_up_beside(save_dir, &to.file_name().unwrap_or_default().to_string_lossy(), &old)?;
+        }
     }
     if let Some(dir) = to.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
@@ -301,16 +308,41 @@ fn copy_if_newer(from: &Path, to: &Path) -> Result<bool, String> {
 /// Before launch: puts the game's synced saves where the emulator reads them.
 pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<usize, String> {
     let files = match (bridge.matching, &bridge.archive) {
-        (SaveMatching::Tree | SaveMatching::GameFolders, Some(archive)) => return super::tree_saves::unpack(&save_dir.join(archive), &bridge.dir),
+        (SaveMatching::Tree | SaveMatching::GameFolders, Some(archive)) => return unpack_keeping(save_dir, archive, &bridge.dir),
         (SaveMatching::Rom, _) => game_saves(save_dir, rom),
         // The game's own folder only holds this game's saves.
         (SaveMatching::Changed | SaveMatching::Tree | SaveMatching::GameFolders, _) => all_saves(save_dir),
     };
     let mut n = 0;
     for file in files {
-        n += usize::from(copy_if_newer(&file, &bridge.dir.join(file.file_name().unwrap_or_default()))?);
+        n += usize::from(copy_if_newer(&file, &bridge.dir.join(file.file_name().unwrap_or_default()), Some(save_dir))?);
     }
     Ok(n)
+}
+
+/// Unpacks the game's save archive into the program's folder. What the folder held is
+/// packed first and, when the unpack changed anything, kept in the game's backups.
+fn unpack_keeping(save_dir: &Path, archive: &str, dir: &Path) -> Result<usize, String> {
+    let before = save_dir.join(format!(".{archive}.romora-before"));
+    let _ = std::fs::remove_file(&before);
+    // A folder too big to pack (an emulator's whole memory stick) is left as is: unpacking
+    // only replaces files with newer copies.
+    let had = dir.is_dir()
+        && super::tree_saves::pack(dir, &before).unwrap_or_else(|e| {
+            log::warn!("could not keep a copy of {} before restoring saves: {e}", dir.display());
+            false
+        });
+    let n = super::tree_saves::unpack(&save_dir.join(archive), dir);
+    if had {
+        if let Ok(changed) = &n {
+            if *changed > 0 {
+                let bytes = std::fs::read(&before).map_err(|e| e.to_string())?;
+                crate::saves::back_up_beside(save_dir, archive, &bytes)?;
+            }
+        }
+        let _ = std::fs::remove_file(&before);
+    }
+    n
 }
 
 /// After the game: brings the emulator's saves back to the game's save folder for sync.
@@ -331,7 +363,7 @@ pub fn collect(bridge: &Bridge, save_dir: &Path, rom: &Path, since: SystemTime) 
     };
     let mut n = 0;
     for file in files {
-        n += usize::from(copy_if_newer(&file, &save_dir.join(file.file_name().unwrap_or_default()))?);
+        n += usize::from(copy_if_newer(&file, &save_dir.join(file.file_name().unwrap_or_default()), None)?);
     }
     Ok(n)
 }
@@ -528,6 +560,26 @@ mod tests {
         // `*` still needs a folder to match.
         assert_eq!(expand(&format!("{}/x*/Card A", data.display())), None);
         std::fs::remove_dir_all(root).ok();
+    }
+
+
+    #[test]
+    fn restoring_keeps_the_programs_older_copy() {
+        let saves = tmp("keep-saves");
+        let emu = tmp("keep-emu");
+        let rom = Path::new("/games/gba/Pokemon.gba");
+        std::fs::write(emu.join("Pokemon.sav"), b"device").unwrap();
+        let old = SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options().write(true).open(emu.join("Pokemon.sav")).unwrap().set_modified(old).unwrap();
+        std::fs::write(saves.join("Pokemon.sav"), b"synced").unwrap();
+        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Rom, archive: None };
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        assert_eq!(std::fs::read(emu.join("Pokemon.sav")).unwrap(), b"synced");
+        let kept: Vec<_> = std::fs::read_dir(saves.join(crate::saves::LOCAL_BACKUPS).join("Pokemon.sav")).unwrap().flatten().collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(std::fs::read(kept[0].path()).unwrap(), b"device");
+        std::fs::remove_dir_all(saves).ok();
+        std::fs::remove_dir_all(emu).ok();
     }
 
 }

@@ -16,13 +16,11 @@
   let busy = $state<string | null>(null);
   let notice = $state("");
   /** Backups kept per save file (Settings › Saves); each format counts on its own. */
-  let limit = $state(5);
 
   async function load() {
-    const [s, b, cfg] = await Promise.all([api.listSaves(), api.listSaveBackups(), api.syncSettings().catch(() => null)]);
+    const [s, b] = await Promise.all([api.listSaves(), api.listSaveBackups()]);
     saves = s.filter((x) => x.game_id === game.id);
     backups = b.filter((x) => x.game_id === game.id);
-    if (cfg) limit = cfg.backups_per_file;
   }
 
   /** One list of backups per save file, so each emulator's format keeps its own. */
@@ -152,7 +150,7 @@
       <MoreToggle open={showBackups} hidden={backups.length} what="backups" onToggle={() => (showBackups = !showBackups)} />
     {/if}
     {#each showBackups ? backupLists : [] as g (g.file)}
-      <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title="Older ones are deleted from this device, never from RomM">{g.list.length} of {limit}</span></h4>
+      <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title="Every replaced save is kept">{g.list.length}</span></h4>
       <ul class="choices">
         {#each g.list as b (b.id)}
           <li>
