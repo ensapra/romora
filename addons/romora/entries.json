@@ -132,7 +132,10 @@
     "glob": "ARMSX2-*-Linux-arm64.AppImage"
    }
   ],
-  "saves_note": "on Linux Romora does not point it at the save folder yet."
+  "saves_note": "on Linux Romora does not point it at the save folder yet.",
+  "setup": {
+   "profile": true
+  }
  },
  {
   "id": "azahar",
@@ -172,7 +175,7 @@
      "format": "ini",
      "config": {
       "windows-x86_64": "{program_dir}/user/config/qt-config.ini",
-      "linux-x86_64": "{home}/.config/azahar-emu/qt-config.ini"
+      "linux-x86_64": "{config_home}/azahar-emu/qt-config.ini"
      },
      "keys": {
       "Renderer": [
@@ -184,7 +187,26 @@
       ]
      }
     }
-   ]
+   ],
+   "profile": true,
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{app_data}/Azahar",
+      "to": "{program_dir}/user"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/azahar-emu",
+      "to": "{data_home}/azahar-emu"
+     },
+     {
+      "from": "{home}/.config/azahar-emu",
+      "to": "{config_home}/azahar-emu"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -234,6 +256,12 @@
    {
     "platform": "windows-x86_64",
     "path": "{program_dir}/user/sdmc/Nintendo 3DS/*/*/title/00040000",
+    "matching": "game_folders",
+    "layout": "3ds-titles"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{data_home}/azahar-emu/sdmc/Nintendo 3DS/*/*/title/00040000",
     "matching": "game_folders",
     "layout": "3ds-titles"
    },
@@ -387,7 +415,26 @@
   "setup": {
    "portable": [
     "portable/"
-   ]
+   ],
+   "profile": true,
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{app_data}/Cemu",
+      "to": "{program_dir}/portable"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/Cemu",
+      "to": "{data_home}/Cemu"
+     },
+     {
+      "from": "{home}/.config/Cemu",
+      "to": "{config_home}/Cemu"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -477,6 +524,15 @@
   "saves_note": "its GameCube memory cards hold every game's saves together, which Romora doesn't split yet, and on computers Romora doesn't reach its save folder yet.",
   "saves": [
    {
+    "platform": "windows-x86_64",
+    "systems": [
+     "wii"
+    ],
+    "path": "{program_dir}/User/Wii/title/00010000",
+    "matching": "game_folders",
+    "layout": "wii-titles"
+   },
+   {
     "platform": "android",
     "systems": [
      "wii"
@@ -509,8 +565,8 @@
     {
      "format": "ini",
      "config": {
-      "windows-x86_64": "{app_data}/Dolphin Emulator/Config/GFX.ini",
-      "linux-x86_64": "{home}/.config/dolphin-emu/GFX.ini"
+      "windows-x86_64": "{program_dir}/User/Config/GFX.ini",
+      "linux-x86_64": "{config_home}/dolphin-emu/GFX.ini"
      },
      "keys": {
       "Settings": [
@@ -537,7 +593,22 @@
       ]
      }
     }
-   ]
+   ],
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{app_data}/Dolphin Emulator",
+      "to": "{program_dir}/User"
+     },
+     {
+      "from": "{home}/Documents/Dolphin Emulator",
+      "to": "{program_dir}/User"
+     }
+    ]
+   }
   }
  },
  {
@@ -690,7 +761,29 @@
       ]
      }
     }
-   ]
+   ],
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/duckstation",
+      "to": "{config_home}/duckstation"
+     },
+     {
+      "from": "{home}/.local/share/duckstation",
+      "to": "{config_home}/duckstation"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{home}/.config/duckstation",
+      "to": "{config_home}/duckstation"
+     },
+     {
+      "from": "{home}/.local/share/duckstation",
+      "to": "{config_home}/duckstation"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -788,7 +881,36 @@
   "setup": {
    "portable": [
     "user/"
-   ]
+   ],
+   "profile": true,
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{app_data}/eden",
+      "to": "{program_dir}/user"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/eden",
+      "to": "{data_home}/eden"
+     },
+     {
+      "from": "{home}/.config/eden",
+      "to": "{config_home}/eden"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{home}/.local/share/eden",
+      "to": "{data_home}/eden"
+     },
+     {
+      "from": "{home}/.config/eden",
+      "to": "{config_home}/eden"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -838,6 +960,24 @@
    }
   ],
   "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/user/nand/user/save/0000000000000000/*",
+    "matching": "game_folders",
+    "layout": "switch-saves"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{data_home}/eden/nand/user/save/0000000000000000/*",
+    "matching": "game_folders",
+    "layout": "switch-saves"
+   },
+   {
+    "platform": "linux-aarch64",
+    "path": "{data_home}/eden/nand/user/save/0000000000000000/*",
+    "matching": "game_folders",
+    "layout": "switch-saves"
+   },
    {
     "platform": "android",
     "path": "{app_files}/nand/user/save/0000000000000000/*",
@@ -1208,7 +1348,7 @@
      "format": "toml",
      "config": {
       "windows-x86_64": "{program_dir}/melonDS.toml",
-      "linux-x86_64": "{home}/.config/melonDS/melonDS.toml"
+      "linux-x86_64": "{config_home}/melonDS/melonDS.toml"
      },
      "keys": {
       "3D.GL": [
@@ -1232,7 +1372,16 @@
       ]
      }
     }
-   ]
+   ],
+   "profile": true,
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/melonDS",
+      "to": "{config_home}/melonDS"
+     }
+    ]
+   }
   }
  },
  {
@@ -1479,7 +1628,15 @@
       ]
      }
     }
-   ]
+   ],
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/PCSX2",
+      "to": "{config_home}/PCSX2"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -1538,7 +1695,9 @@
   "setup": {
    "format": "ini",
    "config": {
-    "windows-x86_64": "{program_dir}/memstick/PSP/SYSTEM/ppsspp.ini"
+    "windows-x86_64": "{program_dir}/memstick/PSP/SYSTEM/ppsspp.ini",
+    "linux-x86_64": "{config_home}/ppsspp/PSP/SYSTEM/ppsspp.ini",
+    "linux-aarch64": "{config_home}/ppsspp/PSP/SYSTEM/ppsspp.ini"
    },
    "defaults": {
     "General": {
@@ -1582,7 +1741,22 @@
       ]
      }
     }
-   ]
+   ],
+   "profile": true,
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/ppsspp",
+      "to": "{config_home}/ppsspp"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{home}/.config/ppsspp",
+      "to": "{config_home}/ppsspp"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -1635,6 +1809,18 @@
    {
     "platform": "windows-x86_64",
     "path": "{program_dir}/memstick/PSP/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{config_home}/ppsspp/PSP/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata"
+   },
+   {
+    "platform": "linux-aarch64",
+    "path": "{config_home}/ppsspp/PSP/SAVEDATA",
     "matching": "game_folders",
     "layout": "psp-savedata"
    },
@@ -1896,7 +2082,18 @@
     "repo": "RPCS3/rpcs3-binaries-linux",
     "glob": "rpcs3-*_linux64.AppImage"
    }
-  ]
+  ],
+  "setup": {
+   "profile": true,
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/rpcs3",
+      "to": "{config_home}/rpcs3"
+     }
+    ]
+   }
+  }
  },
  {
   "id": "sameboy",
@@ -2158,12 +2355,56 @@
   ],
   "saves": [
    {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/portable/fs/ux0/user/00/savedata",
+    "matching": "game_folders",
+    "layout": "vita-savedata"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{data_home}/Vita3K/Vita3K/ux0/user/00/savedata",
+    "matching": "game_folders",
+    "layout": "vita-savedata"
+   },
+   {
+    "platform": "linux-aarch64",
+    "path": "{data_home}/Vita3K/Vita3K/ux0/user/00/savedata",
+    "matching": "game_folders",
+    "layout": "vita-savedata"
+   },
+   {
     "platform": "android",
     "path": "{app_files}/vita/ux0/user/00/savedata",
     "matching": "game_folders",
     "layout": "vita-savedata"
    }
-  ]
+  ],
+  "setup": {
+   "portable": [
+    "portable/"
+   ],
+   "profile": true,
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{app_data}/Vita3K/Vita3K",
+      "to": "{program_dir}/portable/fs"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/Vita3K",
+      "to": "{data_home}/Vita3K"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{home}/.local/share/Vita3K",
+      "to": "{data_home}/Vita3K"
+     }
+    ]
+   }
+  }
  },
  {
   "id": "xemu",
@@ -2210,7 +2451,8 @@
    "format": "toml",
    "config": {
     "windows-x86_64": "{program_dir}/xemu.toml",
-    "linux-x86_64": "{data_home}/xemu/xemu/xemu.toml"
+    "linux-x86_64": "{data_home}/xemu/xemu/xemu.toml",
+    "linux-aarch64": "{data_home}/xemu/xemu/xemu.toml"
    },
    "always": {
     "sys": {
@@ -2278,7 +2520,21 @@
       ]
      }
     }
-   ]
+   ],
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/xemu/xemu",
+      "to": "{data_home}/xemu/xemu"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{home}/.local/share/xemu/xemu",
+      "to": "{data_home}/xemu/xemu"
+     }
+    ]
+   }
   },
   "builds": [
    {

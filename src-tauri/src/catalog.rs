@@ -172,6 +172,11 @@ pub struct Setup {
     /// its portable place (`to`), never replacing a file there and leaving the original alone.
     #[serde(default)]
     pub adopt: BTreeMap<String, Vec<Adopt>>,
+    /// Linux: always start the program with its own config, data and cache folders inside
+    /// the install (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` = `{config_home}`,
+    /// `{data_home}`, `{cache_home}`), even when no config path or BIOS place uses them.
+    #[serde(default)]
+    pub profile: bool,
     /// Written before every game: folders Romora owns.
     #[serde(default)]
     pub always: toml::Table,

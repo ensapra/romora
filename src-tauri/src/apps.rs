@@ -346,10 +346,40 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
         if info.linked {
             // The player's own copy stays where it is: only Romora's record goes.
             forget(&dir).await?;
-        } else {
+        } else if info.files.is_empty() {
             tokio::fs::remove_dir_all(&dir).await.map_err(|e| e.to_string())?;
+        } else {
+            // Portable emulators and ports keep their saves and settings in their install:
+            // only the release goes, and the folder too once nothing else is left in it.
+            tauri::async_runtime::spawn_blocking(move || remove_release(&dir, &info)).await.map_err(|e| e.to_string())??;
         }
     }
+    Ok(())
+}
+
+/// Removes an install's release files, its kept versions and its record, and leaves
+/// everything the program made beside them (its saves and settings in portable mode).
+/// The folder itself goes once nothing else is in it.
+pub fn remove_release(dir: &Path, info: &Installed) -> Result<(), String> {
+    for rel in &info.files {
+        if rel.split(['/', '\\']).any(|p| p == ".." || p.is_empty()) {
+            continue;
+        }
+        let path = dir.join(rel);
+        match std::fs::symlink_metadata(&path) {
+            Ok(m) if m.is_dir() => std::fs::remove_dir_all(&path),
+            Ok(_) => std::fs::remove_file(&path),
+            Err(_) => continue,
+        }
+        .map_err(|e| format!("Could not remove {rel}: {e}"))?;
+    }
+    let versions = dir.join(VERSIONS_DIR);
+    if versions.exists() {
+        std::fs::remove_dir_all(&versions).map_err(|e| e.to_string())?;
+    }
+    std::fs::remove_file(dir.join(INSTALLED_FILE)).map_err(|e| e.to_string())?;
+    remove_empty_dirs(dir);
+    let _ = std::fs::remove_dir(dir);
     Ok(())
 }
 
@@ -627,6 +657,28 @@ mod tests {
         std::fs::create_dir_all(dir).unwrap();
         let info = Installed { file: "a.zip".into(), path: dir.to_string_lossy().into(), ..Installed::new(id, "1") };
         std::fs::write(dir.join(INSTALLED_FILE), serde_json::to_string(&info).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn uninstalling_keeps_what_the_program_made_in_its_folder() {
+        let dir = std::env::temp_dir().join(format!("romora-uninstall-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (rel, body) in [("emu.exe", "x"), ("lib/a.dll", "x"), ("user/saves/game.sav", "mine"), (".versions/1.0/emu.exe", "old")] {
+            std::fs::create_dir_all(dir.join(rel).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(rel), body).unwrap();
+        }
+        let info = Installed { files: vec!["emu.exe".into(), "lib/a.dll".into()], ..Installed::new("emu", "2.0") };
+        std::fs::write(dir.join(INSTALLED_FILE), "{}").unwrap();
+        remove_release(&dir, &info).unwrap();
+        assert!(!dir.join("emu.exe").exists() && !dir.join("lib").exists() && !dir.join(VERSIONS_DIR).exists());
+        assert!(!dir.join(INSTALLED_FILE).exists());
+        assert_eq!(std::fs::read(dir.join("user/saves/game.sav")).unwrap(), b"mine", "saves stay");
+        // With nothing of the program's own left, the folder goes too.
+        std::fs::remove_dir_all(dir.join("user")).unwrap();
+        std::fs::write(dir.join("emu.exe"), "x").unwrap();
+        std::fs::write(dir.join(INSTALLED_FILE), "{}").unwrap();
+        remove_release(&dir, &Installed { files: vec!["emu.exe".into()], ..Installed::new("emu", "2.0") }).unwrap();
+        assert!(!dir.exists());
     }
 
     #[test]

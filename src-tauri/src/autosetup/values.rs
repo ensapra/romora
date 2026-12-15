@@ -16,11 +16,13 @@ pub const KNOWN: &[&str] = &[
     // Where the emulator was installed, and the folder of the program Romora starts.
     "install",
     "program_dir",
-    // Linux: the emulator's own config and data folders (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`).
+    // Linux: the emulator's own config, data and cache folders inside its install
+    // (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`).
     "config_home",
     "data_home",
-    // macOS: the emulator's own home folder, given to it as `HOME`, for emulators that keep
-    // their settings under `$HOME/Library/Application Support`.
+    "cache_home",
+    // macOS: the emulator's own home folder inside its install, given to it as `HOME`, for
+    // emulators that keep their settings under `$HOME/Library/Application Support`.
     "profile_home",
     // The folder holding the emulator's config file. Not usable in the config path itself.
     "config_dir",
