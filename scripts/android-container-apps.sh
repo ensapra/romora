@@ -5,7 +5,7 @@
 # Usage: android-container-apps.sh <romora-container.apk> <abi>
 set -u
 apk="$1"; abi="$2"
-app=com.ensapra.romora.container
+app=com.ensapra.romora
 receiver="$app/dev.romora.app.ContainerTestReceiver"
 files="/sdcard/Android/data/$app/files"
 storage="$files/whitebox/storage/emulated/0"

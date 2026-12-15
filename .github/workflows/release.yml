@@ -242,7 +242,8 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          # The app container engine (WhiteBox) is compiled for Java 21.
+          java-version: 21
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
@@ -274,9 +275,10 @@ jobs:
           fi
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
+          node scripts/android-container.mjs
           # A release build: the Rust library is optimized and stripped (the debug build was ~270 MB).
           npm run tauri android build -- --apk --target aarch64
-          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
+          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)" src-tauri/android-container
           rm -f "$RUNNER_TEMP/romora.keystore"
       - name: Attach APK to the release
         env:

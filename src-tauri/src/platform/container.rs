@@ -4,10 +4,9 @@
 //! the container moves into Romora's own folder) are ones Romora can read and write: save sync
 //! reaches every app without "All files access", pickers or Shizuku.
 //!
-//! Only the experimental build (`scripts/android-container.mjs`, Cargo feature `app-container`)
-//! has the plugin. Everywhere else
-//! `available` is false and nothing here changes how Romora works. With the plugin, the player
-//! still switches it on in Settings (`android_container`).
+//! Every Android build has the engine (`scripts/android-container.mjs`), but it only runs once
+//! the player switches it on in Settings (`android_container`); Romora restarts to start it.
+//! Off, or on other systems, nothing here changes how Romora works.
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 
@@ -26,13 +25,12 @@ pub struct Roots {
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::<Wry>::new("app-container")
         .setup(|_app, _api| {
-            #[cfg(all(target_os = "android", feature = "app-container"))]
+            #[cfg(target_os = "android")]
             match _api.register_android_plugin("dev.romora.app", "ContainerPlugin") {
                 Ok(handle) => {
                     _app.manage(native::Container(handle));
                 }
-                // Normal builds: no engine, no container.
-                Err(e) => log::info!("No app container in this build: {e}"),
+                Err(e) => log::warn!("No app container in this build: {e}"),
             }
             Ok(())
         })
@@ -52,9 +50,16 @@ pub fn active(app: &AppHandle) -> bool {
 /// `active`, kept for code that has no app handle (what a catalog entry's saves support).
 static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Notes whether the container is on. Called at start and when the setting changes.
+/// Notes whether the container is on, and keeps the engine's start switch in step with the
+/// setting (it applies from the next start). Called at start and when the setting changes.
 pub fn remember(app: &AppHandle) {
     ACTIVE.store(active(app), std::sync::atomic::Ordering::Relaxed);
+    if available(app) {
+        let on = app.state::<crate::library::Library>().settings().android_container;
+        if let Err(e) = native::set_enabled(app, on, false) {
+            log::warn!("Could not save the app container switch: {e}");
+        }
+    }
 }
 
 /// Whether apps go into the container, so their own folders (`{app_files}`, `{app_data}`) are
@@ -161,7 +166,15 @@ pub fn app_container(app: AppHandle) -> State {
 
 #[tauri::command]
 pub fn set_app_container(app: AppHandle, on: bool) -> Result<(), String> {
-    app.state::<crate::library::Library>().update_config(|c| c.settings.android_container = on)?;
+    let library = app.state::<crate::library::Library>();
+    library.update_config(|c| c.settings.android_container = on)?;
+    // The engine starts with the app: Romora restarts so the change applies now.
+    if available(&app) {
+        if let Err(e) = native::set_enabled(&app, on, true) {
+            let _ = library.update_config(|c| c.settings.android_container = !on);
+            return Err(e);
+        }
+    }
     remember(&app);
     Ok(())
 }
@@ -185,6 +198,16 @@ mod native {
 
     pub fn available(app: &AppHandle) -> bool {
         app.try_state::<Container>().is_some()
+    }
+
+    #[derive(Serialize)]
+    struct Switch {
+        on: bool,
+        restart: bool,
+    }
+
+    pub fn set_enabled(app: &AppHandle, on: bool, restart: bool) -> Result<(), String> {
+        handle(app)?.run_mobile_plugin::<serde_json::Value>("setEnabled", Switch { on, restart }).map(|_| ()).map_err(|e| e.to_string())
     }
 
     #[derive(Serialize)]
@@ -287,6 +310,9 @@ mod native {
 
     pub fn available(_app: &AppHandle) -> bool {
         false
+    }
+    pub fn set_enabled(_app: &AppHandle, _on: bool, _restart: bool) -> Result<(), String> {
+        Err("The app container is Android only".into())
     }
     pub fn install(_app: &AppHandle, _apk: &Path) -> Result<String, String> {
         Err("The app container is Android only".into())

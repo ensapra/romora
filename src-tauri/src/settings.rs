@@ -165,7 +165,7 @@ pub struct Settings {
     /// in their own channel either way; Romora never switches a channel by itself.
     #[serde(default)]
     pub prereleases: bool,
-    /// EXPERIMENTAL (container build only): Android apps Romora installs go into its own app
+    /// EXPERIMENTAL (Android): Android apps Romora installs go into its own app
     /// container, where their saves sync (platform/container.rs).
     #[serde(default)]
     pub android_container: bool,
