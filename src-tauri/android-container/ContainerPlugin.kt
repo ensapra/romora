@@ -34,18 +34,54 @@ class ContainerIntentArgs {
   var extras: Map<String, String> = emptyMap()
 }
 
+@InvokeArg
+class ContainerSwitchArgs {
+  var on: Boolean = false
+  var restart: Boolean = false
+}
+
 /**
- * EXPERIMENTAL container build only, for src/platform/container.rs: installs downloaded APKs
- * into the app container (never into Android), starts them there, and says where their folders
- * are. Everything runs as virtual user 0. Normal builds don't have this class, and Rust treats
- * the container as unavailable.
+ * EXPERIMENTAL app container, for src/platform/container.rs: installs downloaded APKs into the
+ * app container (never into Android), starts them there, and says where their folders are.
+ * Everything runs as virtual user 0. While the player hasn't switched the container on, the
+ * engine isn't running and every command but `setEnabled` answers as if the container is empty.
  */
 @TauriPlugin
 class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   private val user = 0
 
   init {
-    ContainerTaskService.start(activity)
+    if (ContainerSwitch.running) ContainerTaskService.start(activity)
+  }
+
+  /** Rejects and returns false when the engine isn't running in this process. */
+  private fun ready(invoke: Invoke): Boolean {
+    if (ContainerSwitch.running) return true
+    invoke.reject("The app container is off")
+    return false
+  }
+
+  /**
+   * Turns the engine on or off for the next start. With restart, Romora restarts right away when
+   * the switch changed, so the player doesn't have to.
+   */
+  @Command
+  fun setEnabled(invoke: Invoke) {
+    val a = invoke.parseArgs(ContainerSwitchArgs::class.java)
+    val changed = try {
+      ContainerSwitch.set(activity, a.on)
+    } catch (e: Throwable) {
+      invoke.reject(e.message ?: "Could not save the app container switch")
+      return
+    }
+    invoke.resolve(JSObject().apply { put("running", ContainerSwitch.running) })
+    if (changed && a.restart && ContainerSwitch.running != a.on) {
+      activity.runOnUiThread {
+        val launch = activity.packageManager.getLaunchIntentForPackage(activity.packageName) ?: return@runOnUiThread
+        activity.startActivity(Intent.makeRestartActivityTask(launch.component))
+        Runtime.getRuntime().exit(0)
+      }
+    }
   }
 
   @Command
@@ -58,6 +94,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun install(invoke: Invoke) {
+    if (!ready(invoke)) return
     val path = invoke.parseArgs(ContainerApkArgs::class.java).path
     try {
       val result = WhiteBoxCore.get().installPackageAsUser(File(path), user)
@@ -107,6 +144,10 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun packages(invoke: Invoke) {
     val list = JSArray()
+    if (!ContainerSwitch.running) {
+      invoke.resolve(JSObject().apply { put("installed", list) })
+      return
+    }
     try {
       for (p in WhiteBoxCore.get().getInstalledPackages(0, user)) {
         list.put(JSObject().apply {
@@ -123,6 +164,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun uninstall(invoke: Invoke) {
+    if (!ready(invoke)) return
     val pkg = invoke.parseArgs(ContainerPackageArgs::class.java).packageName
     try {
       WhiteBoxCore.get().uninstallPackageAsUser(pkg, user)
@@ -135,6 +177,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   /** Whether any process of an app in the container is alive, so Romora knows it closed. */
   @Command
   fun running(invoke: Invoke) {
+    if (!ready(invoke)) return
     val pkg = invoke.parseArgs(ContainerPackageArgs::class.java).packageName
     val alive = try {
       WhiteBoxCore.getBActivityManager().getRunningAppProcesses(pkg, user)?.mAppProcessInfoList?.isNotEmpty() == true
@@ -171,6 +214,7 @@ class ContainerPlugin(private val activity: Activity) : Plugin(activity) {
   /** Starts an app inside the container with the same intent Romora would give Android. */
   @Command
   fun start(invoke: Invoke) {
+    if (!ready(invoke)) return
     val a = invoke.parseArgs(ContainerIntentArgs::class.java)
     try {
       ContainerLaunch.start(a.packageName, a.action, a.activity, a.data, a.extras)

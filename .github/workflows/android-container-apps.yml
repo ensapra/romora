@@ -51,14 +51,13 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
-          ROMORA_CONTAINER_TARGET_SDK: "28"
           ROMORA_CONTAINER_ABIS: ${{ matrix.abi }}
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
-          node scripts/android-container.mjs
-          for i in 1 2 3 4; do npm run tauri android build -- --apk --target ${{ matrix.target }} --features app-container && break; sleep 120; done
+          ROMORA_CONTAINER_TEST=1 node scripts/android-container.mjs
+          for i in 1 2 3 4; do npm run tauri android build -- --apk --target ${{ matrix.target }} && break; sleep 120; done
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
           cp "$apk" romora-container.apk
       - name: Download the apps

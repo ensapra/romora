@@ -57,8 +57,8 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
-          node scripts/android-container.mjs
-          for i in 1 2 3 4; do npm run tauri android build -- --apk --target x86_64 --features app-container && break; sleep 120; done
+          ROMORA_CONTAINER_TEST=1 node scripts/android-container.mjs
+          for i in 1 2 3 4; do npm run tauri android build -- --apk --target x86_64 && break; sleep 120; done
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
           cp "$apk" romora-container.apk
           unzip -l romora-container.apk | grep -E 'lib/' 

@@ -1,16 +1,15 @@
-// EXPERIMENTAL: turns the Android project that `tauri android init` generated into the "app
-// container" build, where emulator APKs run inside Romora instead of being installed into Android.
-// Their private folders then sit in Romora's own storage, so save sync can reach them.
-// Run after scripts/android-setup.mjs, only for the experimental build
-// (.github/workflows/android-container.yml). Normal builds never run it.
+// Adds the app container (EXPERIMENTAL, off until the player switches it on) to the Android
+// project that `tauri android init` generated: emulator APKs can then run inside Romora instead of
+// being installed into Android. Their private folders sit in Romora's own storage, so save sync
+// can reach them. Every Android build runs it, after scripts/android-setup.mjs.
 //
 // The engine is WhiteBox (https://github.com/ensapra/WhiteBox, Apache-2.0), Romora's slimmed-down
 // fork of NewBlackbox, pinned to one commit. Its modules are cloned next to the app and built
 // from source. The fork already carries the clean-up (no log upload, 13 permissions, keep rules,
 // a self-contained build file), so nothing here patches it.
 //
-// Env: ROMORA_CONTAINER_TARGET_SDK (optional) overrides the app's target SDK, to test whether
-// the engine needs an older one (its demo app targets 28).
+// Env (CI tests only): ROMORA_CONTAINER_TARGET_SDK overrides the app's target SDK;
+// ROMORA_CONTAINER_TEST=1 adds the emulator test hook and starts the engine without the switch.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,14 +69,10 @@ const appGradle = join(project, "app", "build.gradle.kts");
 let appText = readFileSync(appGradle, "utf8");
 if (!appText.includes('project(":Bcore")')) {
   appText += `
-// Added by scripts/android-container.mjs (experimental app container).
+// Added by scripts/android-container.mjs (app container).
 dependencies { implementation(project(":Bcore")) }
 android {
-    // Installs next to the normal Romora instead of over it, with its own folders.
-    defaultConfig { applicationIdSuffix = ".container" }
     packaging { jniLibs { useLegacyPackaging = true } }
-    // The old target SDK is on purpose (see ROMORA_CONTAINER_TARGET_SDK); this build never goes to Google Play.
-    lint { disable += "ExpiredTargetSdkVersion" }
 }
 `;
 }
@@ -89,25 +84,24 @@ if (targetSdk) {
   }
   appText = appText.replace(/targetSdk\s*=\s*\d+/, `targetSdk = ${targetSdk}`);
 }
-// Each test build gets a higher versionCode (CI run number), so it installs over the last one.
-const runCode = process.env.ROMORA_CONTAINER_VERSION_CODE;
-if (runCode && /^\d+$/.test(runCode) && !appText.includes("Romora container versionCode")) {
-  appText += `\n// Romora container versionCode\nandroid { defaultConfig { versionCode = ${runCode} } }\n`;
-}
 writeFileSync(appGradle, appText);
 
 // 5. Romora's Application starts the engine; the container plugin sits beside the other plugins.
 const manifest = join(project, "app", "src", "main", "AndroidManifest.xml");
 let manifestText = readFileSync(manifest, "utf8");
+const testBuild = process.env.ROMORA_CONTAINER_TEST === "1";
 if (!manifestText.includes("RomoraApplication")) {
   manifestText = manifestText.replace(/<application(\s)/, `<application android:name="dev.romora.app.RomoraApplication"$1`);
-  // Test hook for the CI emulator (ContainerTestReceiver.kt); only the shell and system may call it.
-  manifestText = manifestText.replace(
-    /<\/application>/,
-    `    <receiver android:name="dev.romora.app.ContainerTestReceiver" android:exported="true" android:permission="android.permission.DUMP" />\n` +
-      // Ends the engine once every card of Romora is swiped away (ContainerTaskService.kt).
-      `    <service android:name="dev.romora.app.ContainerTaskService" android:exported="false" android:stopWithTask="false" />\n    </application>`,
-  );
+  // Ends the engine once every card of Romora is swiped away (ContainerTaskService.kt).
+  let extra = `    <service android:name="dev.romora.app.ContainerTaskService" android:exported="false" android:stopWithTask="false" />\n`;
+  if (testBuild) {
+    // CI emulator tests only (ContainerTestReceiver.kt): only the shell and system may call it,
+    // and the engine runs without the Settings switch.
+    extra +=
+      `    <receiver android:name="dev.romora.app.ContainerTestReceiver" android:exported="true" android:permission="android.permission.DUMP" />\n` +
+      `    <meta-data android:name="dev.romora.container.force_on" android:value="true" />\n`;
+  }
+  manifestText = manifestText.replace(/<\/application>/, `${extra}    </application>`);
   writeFileSync(manifest, manifestText);
 }
 const activity = findFile(join(project, "app", "src", "main", "java"), "MainActivity.kt");
@@ -116,8 +110,8 @@ if (!kotlinDir) {
   console.error("MainActivity.kt is missing: run `tauri android init` first.");
   process.exit(1);
 }
-for (const file of readdirSync(join("src-tauri", "android-container")).filter((f) => f.endsWith(".kt"))) {
-  cpSync(join("src-tauri", "android-container", file), join(kotlinDir, file));
+for (const dir of [join("src-tauri", "android-container"), ...(testBuild ? [join("src-tauri", "android-container", "test")] : [])]) {
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".kt"))) cpSync(join(dir, file), join(kotlinDir, file));
 }
 // Romora's look for the engine's launch splash (Android lets the app override library colors).
 cpSync(join("src-tauri", "android-container", "res"), join(project, "app", "src", "main", "res"), { recursive: true });

@@ -27,7 +27,7 @@
       prereleases = !prereleases;
     }
   }
-  // Experimental app container: only builds that have it show the switch.
+  // Experimental app container (Android only): the switch shows where the build has it.
   let container = $state({ available: false, on: false });
   async function toggleContainer() {
     container.on = !container.on;
@@ -74,7 +74,7 @@
 {#if container.available}
   <SettingGroup heading="Experimental">
     <Toggle checked={container.on} onclick={toggleContainer}>
-      <span>Install Android apps inside Romora<span class="muted sub">New installs run in Romora's own app container, so their saves sync. Apps you already installed stay as they are</span></span>
+      <span>Install Android apps inside Romora<span class="muted sub">New installs run in Romora's own app container, so their saves sync. Apps you already installed stay as they are. Romora restarts to apply it</span></span>
     </Toggle>
   </SettingGroup>
 {/if}
