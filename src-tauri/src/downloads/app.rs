@@ -21,14 +21,13 @@ use crate::catalog::{self, Manifest};
 use crate::library::{Library, sanitize};
 use crate::platform::applications;
 use crate::storage::Place;
-use crate::virustotal::VirusTotal;
 
 fn manifest(id: &str) -> Result<Manifest, Error> {
     catalog::find(id).ok_or_else(|| Error::Source(format!("{id} is not in any enabled Addon")))
 }
 
-/// A new job for catalog entry `id`; `accepted` and `version` as in `Spec::App`.
-pub fn job(id: &str, accepted: Option<String>, version: Option<String>, now: i64) -> Result<Job, Error> {
+/// A new job for catalog entry `id`; `version` as in `Spec::App`.
+pub fn job(id: &str, version: Option<String>, now: i64) -> Result<Job, Error> {
     let m = manifest(id)?;
     if m.store_page(catalog::current_platform()).is_some() {
         return Err(Error::Source(format!("{} installs from its store page, not through Romora", m.name)));
@@ -40,7 +39,7 @@ pub fn job(id: &str, accepted: Option<String>, version: Option<String>, now: i64
         catalog::Kind::Emulator => Kind::Emulator,
         catalog::Kind::Port => Kind::Recomp,
     };
-    Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string(), accepted, version }, now) })
+    Ok(Job { title: m.name.clone(), ..Job::new(format!("app:{id}"), kind, Spec::App { id: id.to_string(), version }, now) })
 }
 
 /// The release channel an install of `id` follows: what is installed keeps its channel, so
@@ -88,12 +87,9 @@ fn staging(dir: &Path) -> PathBuf {
     dir.with_file_name(format!(".{}.download", dir.file_name().unwrap_or_default().to_string_lossy()))
 }
 
-pub async fn source(app: &AppHandle, id: &str, accepted: Option<&str>, version: Option<&str>) -> Result<Source, Error> {
+pub async fn source(app: &AppHandle, id: &str, version: Option<&str>) -> Result<Source, Error> {
     let m = manifest(id)?;
     let d = releases::resolve(&m, catalog::current_platform(), channel_of(app, id), version).await.map_err(Error::Source)?;
-    // Checked before a byte is downloaded; its SHA-256 also checks files GitHub has no digest for.
-    let scan = app.state::<VirusTotal>().check(&d).await;
-    scan.allowed(accepted).map_err(Error::Flagged)?;
     let staging = staging(&target_dir(app, &m));
     let file = sanitize(&d.file);
     let part = staging.join(format!("{file}.part"));
@@ -106,7 +102,7 @@ pub async fn source(app: &AppHandle, id: &str, accepted: Option<&str>, version: 
             }
         }
     }
-    let digest = d.digest.as_deref().and_then(Digest::parse).or(scan.sha256.map(Digest::Sha256));
+    let digest = d.digest.as_deref().and_then(Digest::parse);
     let mut steps = vec![Step::Download];
     if digest.is_some() {
         steps.push(Step::Verify);

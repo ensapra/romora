@@ -476,14 +476,14 @@ function sendToStore(name: string, url: string) {
   setTimeout(() => void openStorePage(url).catch((e) => (lib.notice = `Could not open the store page for ${name}: ${e}`)), 1500);
 }
 
-export async function installApp(id: string, name: string, accepted: string | null = null) {
+export async function installApp(id: string, name: string) {
   if (inApp && !platform.info.capabilities.managed_app_installation) {
     lib.notice = `Installing ${name} is unavailable on this device.`;
     return;
   }
   lib.progress[`app:${id}`] ??= 0;
   try {
-    const store = await api.installApp(id, accepted);
+    const store = await api.installApp(id);
     if (store) {
       delete lib.progress[`app:${id}`];
       sendToStore(name, store);

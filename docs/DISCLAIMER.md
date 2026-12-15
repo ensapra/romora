@@ -43,8 +43,8 @@ you own yourself.
 
 The ports and emulators in Romora's catalog are made by other people. Romora downloads them from
 their own official releases (mostly GitHub releases) and does not change them. Each project keeps
-its own license, and its authors, not Romora, are responsible for it. Romora checks every catalog
-file against [VirusTotal](virustotal.md) and verifies downloads where it can, but cannot vouch
+its own license, and its authors, not Romora, are responsible for it. Romora verifies downloads
+against their published checksums where it can, but cannot vouch
 for software it did not write. Romora is not affiliated with Nintendo, Sony, Microsoft, Sega or
 any other console maker, or with the projects in its catalog, RomM, RetroAchievements or
 libretro.

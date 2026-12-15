@@ -63,14 +63,3 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(storeTile(page, "PlayStation")).toBeVisible();
 });
-
-test("Store: a file VirusTotal flags installs only after Install anyway is confirmed", async ({ library: page }) => {
-  const melon = await storeEmulator(page, "Nintendo DS", "melonDS");
-  await expect(melon.getByRole("button", { name: /4 of 70 engines flag it/ })).toBeVisible();
-  // The first press only warns; the second installs.
-  await melon.getByRole("button", { name: "Install melonDS" }).click();
-  await expect(melon.getByText("VirusTotal flags this file")).toBeVisible();
-  await expect(melon).not.toContainText("Installed");
-  await melon.getByRole("button", { name: "Install anyway" }).click();
-  await expect(melon).toContainText("Installed", { timeout: 10_000 });
-});

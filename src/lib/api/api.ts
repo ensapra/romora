@@ -283,23 +283,12 @@ export type Installed = {
   /** Android: the installed app's own icon, as a PNG data URL. */
   icon?: string;
 };
-/** VirusTotal's result for a release file, from the catalog's scheduled check (docs/virustotal.md). */
-export type Scan = {
-  status: "clean" | "caution" | "flagged" | "pending" | "unknown";
-  /** Engines calling it malicious. */
-  flagged: number;
-  engines: number;
-  link: string | null;
-};
 export type Download = {
   version: string;
   file: string;
   url: string;
   size: number;
   digest: string | null;
-  scan: Scan;
-  /** Passed back to `installApp` to install a file VirusTotal flags anyway. */
-  sha256: string | null;
 };
 
 /** Whether a game's current save works with a way to play. */
@@ -575,9 +564,8 @@ export const api = {
   installedApps: () => call<Installed[]>("installed_apps"),
   /** Android: icons read from downloaded APKs whose app isn't installed, by catalog id. */
   downloadedAppIcons: () => call<Record<string, string>>("downloaded_app_icons"),
-  /** `accepted`: SHA-256 of a VirusTotal-flagged file the player chose to install anyway. */
   /** Queues the install; an app installed from its store page answers with that page instead. */
-  installApp: (id: string, accepted: string | null = null) => call<string | null>("install_app", { id, accepted }),
+  installApp: (id: string) => call<string | null>("install_app", { id }),
   listDownloads: () => call<DownloadJob[]>("list_downloads"),
   pauseDownload: (id: string) => call<void>("pause_download", { id }),
   resumeDownload: (id: string) => call<void>("resume_download", { id }),

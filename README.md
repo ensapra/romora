@@ -40,7 +40,7 @@ drops you back where you left off.
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/game.webp" alt="Game info: ways to play, play time, achievements, over a blurred banner wallpaper"></td>
-    <td width="50%"><img src="docs/screenshots/port.webp" alt="Port details: versions, what Romora does with it, VirusTotal result and sources"></td>
+    <td width="50%"><img src="docs/screenshots/port.webp" alt="Port details: versions, what Romora does with it, and sources"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/library.webp" alt="Library: a folder per console with its games, ports and emulators"></td>
@@ -108,7 +108,7 @@ capability contract and the distinction between automated evidence and real-devi
   PPSSPP) install too, and store-only apps (Pizza Boy) open their store page, then play like any
   other once installed. Every Addon, the defaults included, is its own folder you can switch off,
   remove, or add back by address or from a file; anyone can [build an Addon](docs/addons.md).
-  Downloads are checked on [VirusTotal](docs/virustotal.md) first. On Android, emulators download
+  Downloads are checked against their published SHA-256. On Android, emulators download
   in Romora too and install through Android's own install screen. Saves sync with RomM from
   RetroArch (most consoles, DS and PSP included), PPSSPP, Azahar and Dolphin (Wii), and ways to play whose saves
   sync are offered first.
@@ -167,13 +167,13 @@ Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md)
 ## Repository layout
 
 ```
-.github/workflows/  CI, releases, Addon live checks and VirusTotal lookups
+.github/workflows/  CI, releases and Addon live checks
 addons/             Addons (one folder each; all listed in Settings › Addons) and their schema
 docs/               Addon guide, release steps (RELEASING.md), design notes, feature checklist (FEATURES.md), roadmap to-do list (ROADMAP.md)
   brand/            Logo, icons and banner (SVG sources and PNG exports)
   screenshots/      README screenshots (made by `npm run screenshots`)
 preview/            Web preview of the UI with sample data (`npm run build:preview`)
-scripts/            Release, Addon hashes, VirusTotal and screenshot helpers (Node)
+scripts/            Release, Addon hashes and screenshot helpers (Node)
 src/                Svelte UI
   lib/ui/           Shared building blocks with no app data (toggles, rows, hint bar, skeletons)
   lib/components/   One shared component per kind (game card, app tile, rows, folder tiles, art)

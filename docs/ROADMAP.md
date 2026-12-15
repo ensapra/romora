@@ -9,7 +9,6 @@ Asked for, not started yet.
 - [ ] RomM as an Addon, through an Addon SDK (for now it has its own Settings section)
 - [ ] Open the app straight on the Home page
 - [ ] Customisable Home: pick and order its sections, such as Ready to play, Recently played, Favourites, Recently added
-- [x] Check recomps and emulators with VirusTotal before installing them, and show the result in the Store
 - [ ] Clearer download UI while unpacking, so it's obvious a game isn't stuck (progress or activity, file count, elapsed time)
 - [ ] Ship of Harkinian, 2 Ship 2 Harkinian and similar ports set up their ROM automatically on macOS and Linux, with no manual ROM picking on first start (goal: zero manual configuration)
 - [x] Game shortcuts: on Android, shortcuts for frontends (ES-DE, Daijisho, Beacon) that launch the game through Romora; on Windows, normal desktop or Start menu shortcuts that launch a game
@@ -37,7 +36,6 @@ Decisions and account steps only Pau can do.
 - [x] Android release signing: add the 2 repo secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, keep a private backup of the keystore
 - [ ] macOS notarization with an Apple Developer account
 - [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
-- [x] VirusTotal: add the repo secret `VIRUSTOTAL_API_KEY` (free key from virustotal.com) so the daily check runs
 - [x] Updater signing key: repo secrets confirmed set
 - [x] Check that GitHub starring works
 - [x] Add "UI tests" back as a required check in the branch ruleset

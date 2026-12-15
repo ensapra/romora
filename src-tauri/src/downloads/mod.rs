@@ -45,20 +45,15 @@ pub fn queue_game(app: &AppHandle, id: &str) -> Result<String, String> {
 
 /// Queues the latest release of catalog entry `id` and returns its job id (`app:<id>`).
 pub fn queue_app(app: &AppHandle, id: &str) -> Result<String, String> {
-    queue_app_accepting(app, id, None)
-}
-
-/// `queue_app`, also installing a file VirusTotal flags if its SHA-256 is `accepted`.
-fn queue_app_accepting(app: &AppHandle, id: &str, accepted: Option<String>) -> Result<String, String> {
-    queue_app_version(app, id, accepted, None)
+    queue_app_version(app, id, None)
 }
 
 /// Queues release `version` of a catalog entry (else the newest in its channel).
-pub fn queue_app_version(app: &AppHandle, id: &str, accepted: Option<String>, version: Option<String>) -> Result<String, String> {
+pub fn queue_app_version(app: &AppHandle, id: &str, version: Option<String>) -> Result<String, String> {
     if Installation::current() != Installation::Managed {
         return Err("Managed app installation is unavailable on this device".into());
     }
-    let job = app::job(id, accepted, version, crate::romm::now()).map_err(|e| e.to_string())?;
+    let job = app::job(id, version, crate::romm::now()).map_err(|e| e.to_string())?;
     let job_id = job.id.clone();
     app.state::<Downloads>().enqueue(job);
     Ok(job_id)
@@ -73,7 +68,6 @@ pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
 
 /// Installs a catalog application through the download queue (on Android the queue ends by
 /// opening Android's install screen for the APK).
-/// `accepted` is the SHA-256 of a VirusTotal-flagged file the player chose to install anyway.
 /// An app the player installs from its store page instead answers with that page, for the
 /// player to open; Romora finds the app once Android has it.
 /// The store page catalog entry `id` installs from on this device, if Romora downloads nothing for it.
@@ -82,11 +76,11 @@ pub fn store_page(id: &str) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn install_app(app: AppHandle, id: String, accepted: Option<String>) -> Result<Option<String>, String> {
+pub fn install_app(app: AppHandle, id: String) -> Result<Option<String>, String> {
     if let Some(store) = store_page(&id) {
         return Ok(Some(store));
     }
-    queue_app_accepting(&app, &id, accepted).map(|_| None)
+    queue_app(&app, &id).map(|_| None)
 }
 
 #[tauri::command]
