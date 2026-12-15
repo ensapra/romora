@@ -932,6 +932,11 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { folder: folders.shortcuts ?? `${base}\\shortcuts`, written: args.games.length, kept: [] } as T;
     case "take_launch_request":
       return null as T;
+    case "show_main_window":
+    case "play_window_done":
+      return undefined as T;
+    case "play_window_state":
+      return null as T;
     case "set_storage_folder": {
       const total = folderList().find((f) => f.place === args.place)!.size;
       for (let i = 1; i <= 10 && total > 0; i++) {

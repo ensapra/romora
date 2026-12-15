@@ -332,6 +332,9 @@ export type DeviceCode = { device_code: string; user_code: string; verification_
 export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
 export type GameStage = "preparing" | "syncing" | "running" | "finished" | "returned_to_app" | "failed" | "saves_synced" | "saves_not_synced";
+/** What the small play window shows (play_window.rs). */
+export type PlayWindowState = { game: string; name: string; status: GameStatus | null };
+
 export type GameStatus = {
   id: string;
   stage: GameStage;
@@ -608,6 +611,12 @@ export const api = {
   createDesktopShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_desktop_shortcuts", { games: shortcutGames(games) }),
   /** The game a shortcut asked to play since the last call, once. */
   takeLaunchRequest: () => call<string | null>("take_launch_request"),
+  /** Desktop: brings the main window back (from the play window, or when a shortcut's game needs it). */
+  showMainWindow: () => call<void>("show_main_window"),
+  /** The small play window: the game it is about and its latest status. */
+  playWindowState: () => call<PlayWindowState | null>("play_window_state"),
+  /** The small play window has shown the result: close it (and quit when Romora was only opened for this game). */
+  playWindowDone: () => call<void>("play_window_done"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
   playGame: (id: string, option: string | null = null, pad: string | null = null, saveChoice: SaveChoice | null = null) =>
     call<void>("play_game", { id, option, pad, saveChoice }),

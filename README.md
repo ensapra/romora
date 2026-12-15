@@ -78,7 +78,8 @@ capability contract and the distinction between automated evidence and real-devi
   through their own commands, on desktop and Android ([details](docs/handoff-support.md)).
 - **Game shortcuts for other front ends.** Windows shortcuts, Linux desktop entries and Android
   shortcut files, one folder per console, so iiSU, ES-DE, Daijishō or Playnite start games
-  through Romora and saves still sync ([setup](docs/shortcuts.md)).
+  through Romora and saves still sync ([setup](docs/shortcuts.md)). On computers a shortcut opens
+  only a small window that follows the game and syncs its saves, never the full app.
 - **Your library, from several sources:** [RomM](https://github.com/rommapp/romm) servers and
   local folders in RomM's layout (only ever read), side by side. Games come in only through
   sources; on Android, folders come from the system folder picker. The Library opens on a folder

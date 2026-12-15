@@ -2,6 +2,7 @@
 // them, and playing the game one asks for when it opens Romora.
 import { api, onLaunchRequest, type Game } from "$lib/api/api";
 import { platform } from "$lib/platform/platform.svelte";
+import { revealMainWindow } from "$lib/platform/windowControls";
 import { lib, playOrShow } from "./state.svelte";
 
 /** Windows (.lnk), Linux (.desktop) and Android (.romora files); not macOS yet. */
@@ -32,8 +33,12 @@ export function followLaunchRequests(onInfo: (g: Game, cover: string | null) => 
   const serve = () => {
     if (!waiting || !lib.games.length) return;
     const g = lib.games.find((x) => x.id === waiting);
-    if (!g) lib.notice = "That shortcut's game is no longer in your library.";
-    else void playOrShow(g, onInfo);
+    const playing = lib.playing && !["finished", "failed"].includes(lib.playing.stage);
+    // Anything but playing it needs Romora's window, which a shortcut keeps hidden.
+    if (!g || playing) {
+      lib.notice = !g ? "That shortcut's game is no longer in your library." : "A game is already running.";
+      revealMainWindow();
+    } else void playOrShow(g, onInfo);
     waiting = null;
   };
   const check = () =>
