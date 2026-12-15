@@ -4,6 +4,15 @@ name: Android container test (experimental)
 
 on:
   workflow_dispatch:
+    inputs:
+      target_sdk:
+        description: "Target SDK for the app (empty = Romora's normal target)"
+        required: false
+        default: ""
+      api_level:
+        description: "Emulator Android API level"
+        required: false
+        default: "34"
 
 concurrency:
   group: android-container-test-${{ github.ref }}
@@ -42,7 +51,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
-          ROMORA_CONTAINER_TARGET_SDK: "28"
+          ROMORA_CONTAINER_TARGET_SDK: ${{ inputs.target_sdk }}
           ROMORA_CONTAINER_ABIS: x86_64
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
@@ -76,7 +85,7 @@ jobs:
       - name: Install SkyEmu in the container and start it
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ inputs.api_level || 34 }}
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
