@@ -130,8 +130,12 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     }
     for adopt in setup.adopt.values().flatten() {
         in_install("adopt destination", &adopt.to)?;
-        check_with(&adopt.from, false, true)?;
-        let user_dir = values::names(&adopt.from).first().is_some_and(|n| values::USER_DIRS.contains(n));
+        // `{borealis_data:Org/App}`: wherever a borealis program (Dusklight) kept its data.
+        let borealis = adopt.from.starts_with(BOREALIS_DATA);
+        if !borealis {
+            check_with(&adopt.from, false, true)?;
+        }
+        let user_dir = borealis || values::names(&adopt.from).first().is_some_and(|n| values::USER_DIRS.contains(n));
         if !adopt.from.starts_with('{') || !user_dir || adopt.from.contains("..") {
             return Err(format!("adopt source `{}` must start with one of the player's folders such as {{local_app_data}}", adopt.from));
         }
@@ -423,6 +427,9 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
     Ok(env)
 }
 
+/// Adopt sources may name a borealis program's data folder (see `launcher::app_data`).
+const BOREALIS_DATA: &str = "{borealis_data:";
+
 /// Lists, inside an adopt destination, the sources already brought in.
 const ADOPTED_FILE: &str = ".romora-adopted";
 
@@ -431,7 +438,12 @@ const ADOPTED_FILE: &str = ".romora-adopted";
 /// logged and never stops the game.
 fn adopt(list: &[catalog::Adopt], values: &Values) {
     for a in list {
-        let (Ok(from), Ok(to)) = (values.fill(&a.from), values.fill(&a.to)) else { continue };
+        let Ok(to) = values.fill(&a.to) else { continue };
+        let from = match (a.from.starts_with(BOREALIS_DATA), values.fill("{program_dir}")) {
+            (true, Ok(program_dir)) => crate::launcher::app_data::fill(&a.from, Path::new(&program_dir)),
+            _ => a.from.clone(),
+        };
+        let Ok(from) = values.fill(&from) else { continue };
         let (from, to) = (PathBuf::from(from), PathBuf::from(to));
         let record = to.join(ADOPTED_FILE);
         let done = std::fs::read_to_string(&record).unwrap_or_default();
@@ -609,6 +621,15 @@ mod tests {
         std::fs::write(old.join("later.bin"), b"x").unwrap();
         adopt(&list, &values);
         assert!(!new.join("later.bin").exists());
+        // A borealis program's data folder (Dusklight), wherever it is: a portable one beside
+        // the program is that folder itself.
+        std::fs::write(new.join("data_location.json"), r#"{"version":1,"mode":"portable"}"#).unwrap();
+        let dusk = [catalog::Adopt { from: "{borealis_data:TwilitRealm/Dusklight}".into(), to: "{program_dir}/data".into() }];
+        adopt(&dusk, &values);
+        assert!(!new.join("data/.romora-adopted").exists(), "nothing to copy into itself");
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().adopt.insert("*".into(), dusk.to_vec());
+        assert!(validate(&m).is_ok());
         // A folder the system lacks is skipped.
         adopt(&[catalog::Adopt { from: "{app_data}/X".into(), to: "{program_dir}".into() }], &values);
         std::fs::remove_dir_all(root).ok();

@@ -4687,28 +4687,56 @@
     ]
    }
   ],
+  "setup": {
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ],
+    "macos-aarch64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ]
+   }
+  },
   "saves": [
    {
     "platform": "windows-x86_64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "linux-x86_64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "linux-aarch64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "macos-aarch64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    }
@@ -4718,6 +4746,8 @@
     "platform": "windows-x86_64",
     "glob": "Dusklight-*-win32-x86_64.zip",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4726,6 +4756,8 @@
     "platform": "linux-x86_64",
     "glob": "Dusklight-*-linux-x86_64.AppImage",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4734,6 +4766,8 @@
     "platform": "linux-aarch64",
     "glob": "Dusklight-*-linux-arm64.AppImage",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4742,6 +4776,8 @@
     "platform": "macos-aarch64",
     "glob": "Dusklight-*-macos-arm64.zip",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
