@@ -202,7 +202,9 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `format` | with `config` | `ini`, `toml` or `json`. JSON files keep every key Romora does not set, in their order |
 | `only_existing` | no | `true`: only edit the config file once the program has made it, never create it. For programs that would treat a file without their own version keys as an old one (libultraship ports) |
 | `config` | no | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out get no config written |
-| `portable` | no | Windows: names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`) |
+| `portable` | no | Names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`). Created on Windows, and for ports on Linux too, so a port keeps everything in the Ports folder (never inside a macOS app bundle) |
+| `env` | no | Table of platform id → environment variables that tell the program where to keep its data, e.g. `SHIP_HOME = "{program_dir}"`. Each value is a folder inside the install (`{install}`, `{program_dir}`), created before the game |
+| `adopt` | no | Table of platform id → list of `{ from, to }`: where the program kept its data before it ran portable (`{local_app_data}/Zelda64Recompiled`) and its portable place (`{program_dir}`). Copied once, before the first game; files already in `to` are never replaced and `from` is left alone. Done ones are listed in `.romora-adopted` inside `to` |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
 | `sync` | no | Settings that follow the player between devices, see [below](#setupsync-settings-that-follow-the-player) |

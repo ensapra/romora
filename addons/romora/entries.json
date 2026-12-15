@@ -2377,7 +2377,8 @@
    "format": "json",
    "only_existing": true,
    "config": {
-    "windows-x86_64": "{program_dir}/2ship2harkinian.json"
+    "windows-x86_64": "{program_dir}/2ship2harkinian.json",
+    "linux-x86_64": "{program_dir}/2ship2harkinian.json"
    },
    "window": {
     "fullscreen": {
@@ -2434,7 +2435,24 @@
       ]
      }
     }
-   ]
+   ],
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/2ship",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/2s2h",
+      "to": "{program_dir}"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -2450,6 +2468,11 @@
   "saves": [
    {
     "platform": "windows-x86_64",
+    "path": "{program_dir}/saves",
+    "matching": "tree"
+   },
+   {
+    "platform": "linux-x86_64",
     "path": "{program_dir}/saves",
     "matching": "tree"
    }
@@ -2473,8 +2496,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/BanjoRecompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/BanjoRecompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/BanjoRecompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/BanjoRecompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2504,7 +2544,18 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/BlastCorpsRecompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/BlastCorpsRecompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2534,8 +2585,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/ConkerRecompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/ConkerRecompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/ConkerRecompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/ConkerRecompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2565,8 +2633,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/DK64Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/DK64Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/DK64Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/DK64Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2596,8 +2681,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/Goemon64Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/Goemon64Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/Goemon64Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/Goemon64Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2627,8 +2729,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/HarvestMoon64Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/HarvestMoon64Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/HarvestMoon64Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/HarvestMoon64Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2694,8 +2813,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/MarioKart64Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/MarioKart64Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/MarioKart64Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/MarioKart64Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2725,7 +2861,8 @@
    "format": "json",
    "only_existing": true,
    "config": {
-    "windows-x86_64": "{program_dir}/paperboat.cfg.json"
+    "windows-x86_64": "{program_dir}/paperboat.cfg.json",
+    "linux-x86_64": "{program_dir}/paperboat.cfg.json"
    },
    "window": {
     "fullscreen": {
@@ -2759,6 +2896,23 @@
       }
      }
     }
+   },
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/boat",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/paperboat",
+      "to": "{program_dir}"
+     }
+    ]
    }
   },
   "builds": [
@@ -2790,7 +2944,18 @@
   "setup": {
    "format": "json",
    "config": {
-    "linux-x86_64": "{home}/.config/Rush2Recompiled/graphics.json"
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/Rush2Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2823,7 +2988,8 @@
    "format": "json",
    "only_existing": true,
    "config": {
-    "windows-x86_64": "{program_dir}/shipofharkinian.json"
+    "windows-x86_64": "{program_dir}/shipofharkinian.json",
+    "linux-x86_64": "{program_dir}/shipofharkinian.json"
    },
    "window": {
     "fullscreen": {
@@ -2880,7 +3046,20 @@
       ]
      }
     }
-   ]
+   ],
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/soh",
+      "to": "{program_dir}"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -2896,6 +3075,11 @@
   "saves": [
    {
     "platform": "windows-x86_64",
+    "path": "{program_dir}/Save",
+    "matching": "tree"
+   },
+   {
+    "platform": "linux-x86_64",
     "path": "{program_dir}/Save",
     "matching": "tree"
    }
@@ -2919,8 +3103,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/SnowboardKids2Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/SnowboardKids2Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/SnowboardKids2Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/SnowboardKids2Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -2953,7 +3154,8 @@
    "format": "json",
    "only_existing": true,
    "config": {
-    "windows-x86_64": "{program_dir}/spaghettify.cfg.json"
+    "windows-x86_64": "{program_dir}/spaghettify.cfg.json",
+    "linux-x86_64": "{program_dir}/spaghettify.cfg.json"
    },
    "window": {
     "fullscreen": {
@@ -2983,6 +3185,23 @@
       }
      }
     }
+   },
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/spaghettify",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/spaghettikart",
+      "to": "{program_dir}"
+     }
+    ]
    }
   },
   "builds": [
@@ -3014,8 +3233,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/Starfox64Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/Starfox64Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/Starfox64Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/Starfox64Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -3048,7 +3284,8 @@
    "format": "json",
    "only_existing": true,
    "config": {
-    "windows-x86_64": "{program_dir}/starship.cfg.json"
+    "windows-x86_64": "{program_dir}/starship.cfg.json",
+    "linux-x86_64": "{program_dir}/starship.cfg.json"
    },
    "window": {
     "fullscreen": {
@@ -3089,7 +3326,24 @@
       ]
      }
     }
-   ]
+   ],
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/ship",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/starship",
+      "to": "{program_dir}"
+     }
+    ]
+   }
   },
   "builds": [
    {
@@ -3120,8 +3374,29 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/WaveRace64Recomp/graphics.json",
-    "linux-x86_64": "{home}/.config/WaveRace64Recomp/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/WaveRace64Recomp",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/WaveRace64Recomp",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/WaveRace64Recomp",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -3155,8 +3430,25 @@
   "setup": {
    "format": "json",
    "config": {
-    "windows-x86_64": "{local_app_data}/Zelda64Recompiled/graphics.json",
-    "linux-x86_64": "{home}/.config/Zelda64Recompiled/graphics.json"
+    "windows-x86_64": "{program_dir}/graphics.json",
+    "linux-x86_64": "{program_dir}/graphics.json"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{local_app_data}/Zelda64Recompiled",
+      "to": "{program_dir}"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{home}/.config/Zelda64Recompiled",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -3892,7 +4184,18 @@
   "setup": {
    "format": "toml",
    "config": {
-    "windows-x86_64": "{app_data}/UnleashedRecomp/config.toml"
+    "windows-x86_64": "{program_dir}/config.toml"
+   },
+   "portable": [
+    "portable.txt"
+   ],
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{app_data}/UnleashedRecomp",
+      "to": "{program_dir}"
+     }
+    ]
    },
    "window": {
     "fullscreen": {
@@ -3923,18 +4226,43 @@
     "title": "Perfect Dark"
    }
   ],
+  "setup": {
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/perfectdark",
+      "to": "{program_dir}"
+     }
+    ],
+    "macos": [
+     {
+      "from": "{home}/Library/Application Support/perfectdark",
+      "to": "{program_dir}"
+     }
+    ]
+   }
+  },
   "builds": [
    {
     "platform": "linux-x86_64",
-    "executable": "pd-x86_64-linux/pd.x86_64"
+    "executable": "pd-x86_64-linux/pd.x86_64",
+    "args": [
+     "--portable"
+    ]
    },
    {
     "platform": "macos-aarch64",
-    "executable": "pd-arm64-osx/pd.arm64"
+    "executable": "pd-arm64-osx/pd.arm64",
+    "args": [
+     "--portable"
+    ]
    },
    {
     "platform": "macos-x86_64",
-    "executable": "pd-x86_64-osx/pd.x86_64"
+    "executable": "pd-x86_64-osx/pd.x86_64",
+    "args": [
+     "--portable"
+    ]
    }
   ]
  },
@@ -4246,7 +4574,26 @@
     "platform": "n64",
     "title": "Super Mario 64"
    }
-  ]
+  ],
+  "setup": {
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/sm64",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/ghostship",
+      "to": "{program_dir}"
+     }
+    ]
+   }
+  }
  },
  {
   "id": "lighthouse",
@@ -4272,7 +4619,26 @@
     "platform": "n64",
     "title": "Banjo-Kazooie"
    }
-  ]
+  ],
+  "setup": {
+   "env": {
+    "linux-x86_64": {
+     "SHIP_HOME": "{program_dir}"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/lighthouse",
+      "to": "{program_dir}"
+     },
+     {
+      "from": "{home}/.local/share/bk",
+      "to": "{program_dir}"
+     }
+    ]
+   }
+  }
  },
  {
   "id": "dolphin-android",
@@ -4321,28 +4687,56 @@
     ]
    }
   ],
+  "setup": {
+   "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ],
+    "linux-x86_64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ],
+    "macos-aarch64": [
+     {
+      "from": "{borealis_data:TwilitRealm/Dusklight}",
+      "to": "{install}/data"
+     }
+    ]
+   }
+  },
   "saves": [
    {
     "platform": "windows-x86_64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "linux-x86_64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "linux-aarch64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "macos-aarch64",
-    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "path": "{install}/data/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    }
@@ -4352,6 +4746,8 @@
     "platform": "windows-x86_64",
     "glob": "Dusklight-*-win32-x86_64.zip",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4360,6 +4756,8 @@
     "platform": "linux-x86_64",
     "glob": "Dusklight-*-linux-x86_64.AppImage",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4368,6 +4766,8 @@
     "platform": "linux-aarch64",
     "glob": "Dusklight-*-linux-arm64.AppImage",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4376,6 +4776,8 @@
     "platform": "macos-aarch64",
     "glob": "Dusklight-*-macos-arm64.zip",
     "args": [
+     "--user-dir",
+     "{install}/data",
      "--dvd",
      "{rom}"
     ]
@@ -4414,6 +4816,40 @@
     "title": "The Legend of Zelda: The Wind Waker HD"
    }
   ],
+  "setup": {
+   "env": {
+    "linux-x86_64": {
+     "XDG_DATA_HOME": "{program_dir}/data/share",
+     "XDG_CONFIG_HOME": "{program_dir}/data/config"
+    },
+    "linux-aarch64": {
+     "XDG_DATA_HOME": "{program_dir}/data/share",
+     "XDG_CONFIG_HOME": "{program_dir}/data/config"
+    }
+   },
+   "adopt": {
+    "linux-x86_64": [
+     {
+      "from": "{home}/.local/share/wwhd",
+      "to": "{program_dir}/data/share/wwhd"
+     },
+     {
+      "from": "{home}/.config/wwhd",
+      "to": "{program_dir}/data/config/wwhd"
+     }
+    ],
+    "linux-aarch64": [
+     {
+      "from": "{home}/.local/share/wwhd",
+      "to": "{program_dir}/data/share/wwhd"
+     },
+     {
+      "from": "{home}/.config/wwhd",
+      "to": "{program_dir}/data/config/wwhd"
+     }
+    ]
+   }
+  },
   "builds": [
    {
     "platform": "windows-x86_64",

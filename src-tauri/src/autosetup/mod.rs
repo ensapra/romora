@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::catalog::{ConfigFormat, Manifest, Setup};
+use crate::catalog::{self, ConfigFormat, Kind, Manifest, Setup};
 use crate::settings::WindowMode;
 
 pub use values::Values;
@@ -110,6 +110,34 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         let name = p.strip_suffix('/').unwrap_or(p);
         if name.is_empty() || name.contains(['/', '\\']) || name.contains("..") {
             return Err(format!("portable entry `{p}` must be a plain file or folder name"));
+        }
+    }
+    // Portable folders and adopted data live inside the install; old data comes only from the
+    // player's own folders.
+    let in_install = |what: &str, path: &str| -> Result<(), String> {
+        if !(path.starts_with("{install}") || path.starts_with("{program_dir}")) || path.contains("..") {
+            return Err(format!("{what} `{path}` must be inside the install ({{install}} or {{program_dir}})"));
+        }
+        check(path)
+    };
+    for vars in setup.env.values() {
+        for (var, path) in vars {
+            if var.is_empty() || !var.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                return Err(format!("environment variable `{var}` must be letters, digits and _"));
+            }
+            in_install("environment folder", path)?;
+        }
+    }
+    for adopt in setup.adopt.values().flatten() {
+        in_install("adopt destination", &adopt.to)?;
+        // `{borealis_data:Org/App}`: wherever a borealis program (Dusklight) kept its data.
+        let borealis = adopt.from.starts_with(BOREALIS_DATA);
+        if !borealis {
+            check_with(&adopt.from, false, true)?;
+        }
+        let user_dir = borealis || values::names(&adopt.from).first().is_some_and(|n| values::USER_DIRS.contains(n));
+        if !adopt.from.starts_with('{') || !user_dir || adopt.from.contains("..") {
+            return Err(format!("adopt source `{}` must start with one of the player's folders such as {{local_app_data}}", adopt.from));
         }
     }
     fn strings<'a>(t: &'a toml::Table, out: &mut Vec<&'a str>) {
@@ -302,7 +330,10 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
     let mut profile = false;
 
     if let Some(setup) = &l.manifest.setup {
-        if l.platform.starts_with("windows") {
+        // Before anything is written there, so the program's old settings come along.
+        adopt(setup.adopt_for(l.platform), &values);
+        // Ports on Linux too. Never inside a macOS app bundle, which would break its signature.
+        if l.platform.starts_with("windows") || (l.manifest.kind == Kind::Port && l.platform.starts_with("linux")) {
             let dir = l.program.parent().unwrap_or(l.install);
             for marker in &setup.portable {
                 let result = match marker.strip_suffix('/') {
@@ -387,7 +418,64 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             env.push((var.to_string(), dir));
         }
     }
+    // Where the program keeps its data, when it is told by a variable (ports: `SHIP_HOME`).
+    for (var, template) in l.manifest.setup.as_ref().and_then(|s| s.env_for(l.platform)).into_iter().flatten() {
+        let dir = values.fill(template)?;
+        std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {dir}: {e}"))?;
+        env.push((var.clone(), dir));
+    }
     Ok(env)
+}
+
+/// Adopt sources may name a borealis program's data folder (see `launcher::app_data`).
+const BOREALIS_DATA: &str = "{borealis_data:";
+
+/// Lists, inside an adopt destination, the sources already brought in.
+const ADOPTED_FILE: &str = ".romora-adopted";
+
+/// Brings data a program kept in the player's own folders into its portable place, once per
+/// source: files already there win, and the original folder is left as it was. A failure is
+/// logged and never stops the game.
+fn adopt(list: &[catalog::Adopt], values: &Values) {
+    for a in list {
+        let Ok(to) = values.fill(&a.to) else { continue };
+        let from = match (a.from.starts_with(BOREALIS_DATA), values.fill("{program_dir}")) {
+            (true, Ok(program_dir)) => crate::launcher::app_data::fill(&a.from, Path::new(&program_dir)),
+            _ => a.from.clone(),
+        };
+        let Ok(from) = values.fill(&from) else { continue };
+        let (from, to) = (PathBuf::from(from), PathBuf::from(to));
+        let record = to.join(ADOPTED_FILE);
+        let done = std::fs::read_to_string(&record).unwrap_or_default();
+        if done.lines().any(|line| line == a.from) || from.starts_with(&to) || to.starts_with(&from) {
+            continue;
+        }
+        let copied = if from.is_dir() { copy_missing(&from, &to) } else { std::fs::create_dir_all(&to) };
+        let recorded = copied.and_then(|()| {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&record)?;
+            writeln!(file, "{}", a.from)
+        });
+        if let Err(e) = recorded {
+            log::warn!("Could not bring {} into {}: {e}", from.display(), to.display());
+        }
+    }
+}
+
+/// Copies the files of `from` that `to` lacks, folder by folder. Links are skipped.
+fn copy_missing(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let dest = to.join(entry.file_name());
+        if kind.is_dir() {
+            copy_missing(&entry.path(), &dest)?;
+        } else if kind.is_file() && std::fs::symlink_metadata(&dest).is_err() {
+            std::fs::copy(entry.path(), &dest)?;
+        }
+    }
+    Ok(())
 }
 
 /// Applies a setup's values (and `extra` ones written every time) to the config file at
@@ -454,6 +542,97 @@ mod tests {
         let mut m = duckstation();
         m.builds[0].platform = "android".into();
         assert!(validate(&m).unwrap_err().contains("window"));
+    }
+
+    #[test]
+    fn rejects_portable_folders_outside_the_install() {
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().env.insert("linux-x86_64".into(), [("SHIP_HOME".to_string(), "{home}/soh".to_string())].into());
+        assert!(validate(&m).unwrap_err().contains("inside the install"));
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().env.insert("linux-x86_64".into(), [("BAD NAME".to_string(), "{program_dir}".to_string())].into());
+        assert!(validate(&m).is_err());
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: "{program_dir}/x".into(), to: "{program_dir}".into() }]);
+        assert!(validate(&m).unwrap_err().contains("player's folders"));
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: "{home}/x".into(), to: "{home}/y".into() }]);
+        assert!(validate(&m).unwrap_err().contains("inside the install"));
+    }
+
+    fn port_launch<'a>(m: &'a Manifest, root: &'a Path, program: &'a Path, install: &'a Path) -> Launch<'a> {
+        Launch {
+            manifest: m,
+            app_version: "",
+            platform: "linux-x86_64",
+            system: "n64",
+            program,
+            install,
+            rom: program,
+            saves: Box::leak(root.join("saves").into_boxed_path()),
+            emulators: Box::leak(root.join("emulators").into_boxed_path()),
+            bios_dir: Box::leak(root.join("bios").into_boxed_path()),
+            achievements: None,
+            window: WindowMode::Fullscreen,
+        }
+    }
+
+    #[test]
+    fn ports_keep_their_data_in_the_install_on_every_computer() {
+        let root = tmp("port-portable");
+        let install = root.join("ports/n64/zelda");
+        std::fs::create_dir_all(&install).unwrap();
+        let program = install.join("Zelda64Recompiled");
+        // N64 recomps: portable.txt beside the program, on Linux too, and their config there.
+        let m = catalog::tests::profile("zelda64recomp");
+        assert!(configure(&port_launch(&m, &root, &program, &install)).unwrap().is_empty());
+        assert!(install.join("portable.txt").is_file());
+        assert!(install.join("graphics.json").is_file());
+        // HarbourMasters: told by SHIP_HOME.
+        let m = catalog::tests::profile("ghostship");
+        let env = configure(&port_launch(&m, &root, &program, &install)).unwrap();
+        assert_eq!(env, vec![("SHIP_HOME".to_string(), install.to_string_lossy().into_owned())]);
+        // Emulators keep Windows-only portable markers.
+        let m = duckstation();
+        let emu = root.join("emulators/duckstation");
+        std::fs::create_dir_all(&emu).unwrap();
+        configure(&port_launch(&m, &root, &emu.join("duckstation"), &emu)).unwrap();
+        assert!(!emu.join("portable.txt").exists());
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn old_data_is_copied_in_once_without_replacing_anything() {
+        let root = tmp("adopt");
+        let (old, new) = (root.join("appdata/Zelda64Recompiled"), root.join("port"));
+        std::fs::create_dir_all(old.join("saves")).unwrap();
+        std::fs::write(old.join("saves/file.bin"), b"old save").unwrap();
+        std::fs::write(old.join("graphics.json"), b"old").unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(new.join("graphics.json"), b"new").unwrap();
+        let mut values = Values::default();
+        values.set("local_app_data", &root.join("appdata")).set("program_dir", &new);
+        let list = [catalog::Adopt { from: "{local_app_data}/Zelda64Recompiled".into(), to: "{program_dir}".into() }];
+        adopt(&list, &values);
+        assert_eq!(std::fs::read(new.join("saves/file.bin")).unwrap(), b"old save");
+        assert_eq!(std::fs::read(new.join("graphics.json")).unwrap(), b"new", "files already there win");
+        assert_eq!(std::fs::read(old.join("graphics.json")).unwrap(), b"old", "the original stays");
+        // Once only: later files in the old place are the player's own business.
+        std::fs::write(old.join("later.bin"), b"x").unwrap();
+        adopt(&list, &values);
+        assert!(!new.join("later.bin").exists());
+        // A borealis program's data folder (Dusklight), wherever it is: a portable one beside
+        // the program is that folder itself.
+        std::fs::write(new.join("data_location.json"), r#"{"version":1,"mode":"portable"}"#).unwrap();
+        let dusk = [catalog::Adopt { from: "{borealis_data:TwilitRealm/Dusklight}".into(), to: "{program_dir}/data".into() }];
+        adopt(&dusk, &values);
+        assert!(!new.join("data/.romora-adopted").exists(), "nothing to copy into itself");
+        let mut m = duckstation();
+        m.setup.as_mut().unwrap().adopt.insert("*".into(), dusk.to_vec());
+        assert!(validate(&m).is_ok());
+        // A folder the system lacks is skipped.
+        adopt(&[catalog::Adopt { from: "{app_data}/X".into(), to: "{program_dir}".into() }], &values);
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
