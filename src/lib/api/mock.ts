@@ -270,6 +270,7 @@ const backups = [
 ];
 /** Sample games whose latest save is on RomM but not on this device yet, until synced. */
 const savesNotHere = new Set(["romm:2", "romm:7"]);
+let backupsPerSave = 10;
 let saveConversion = "ask";
 /** Preview: which copy of a game's save the player switched to. */
 const usedSave: Record<string, string> = {};
@@ -742,7 +743,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "sync_settings":
-      return { conflict_policy: conflictPolicy, save_conversion: saveConversion } as T;
+      return { conflict_policy: conflictPolicy, backups_per_file: backupsPerSave, save_conversion: saveConversion } as T;
+    case "set_backups_per_save":
+      backupsPerSave = args.count;
+      return undefined as T;
     case "set_save_conversion":
       saveConversion = args.choice;
       return undefined as T;

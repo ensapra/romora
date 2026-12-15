@@ -20,6 +20,20 @@ use crate::settings::ConflictPolicy;
 use crate::storage::Place;
 use crate::sync::{decide, SaveState, SyncAction};
 
+/// Backups kept per save file unless Settings says otherwise; older ones are removed.
+pub const BACKUPS_PER_FILE: usize = 10;
+/// Backups kept per save file now (Settings > Saves). Each save file, so each emulator's
+/// format of a game's save, has its own backups.
+static BACKUPS_KEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(BACKUPS_PER_FILE);
+
+fn backups_kept() -> usize {
+    BACKUPS_KEPT.load(std::sync::atomic::Ordering::Relaxed).max(1)
+}
+
+/// Takes the backup count from the settings before saves are synced, restored or switched.
+fn apply_backup_limit(lib: &Library) {
+    BACKUPS_KEPT.store(lib.settings().backups_kept(), std::sync::atomic::Ordering::Relaxed);
+}
 const META_DIR: &str = ".romora";
 
 /// One sync at a time, so a game closing during a manual sync can't race it.
@@ -170,14 +184,13 @@ fn backup_dir(saves_root: &Path, rom_id: i64, file: &str) -> PathBuf {
     meta_dir(saves_root).join("backups").join(rom_id.to_string()).join(sanitize(file))
 }
 
-/// Copies `bytes` into the backups.
+/// Copies `bytes` into the backups and drops the oldest beyond the backups kept per file.
 fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u8]) -> Result<(), String> {
-    backup_into(&backup_dir(saves_root, rom_id, file), origin, bytes)
+    backup_into(&backup_dir(saves_root, rom_id, file), origin, bytes, backups_kept())
 }
 
-/// Copies `bytes` into one file's backup folder as a new file. Backups are never removed or
-/// replaced (Pau, 2026-12-15): every save that was ever replaced stays.
-fn backup_into(dir: &Path, origin: Origin, bytes: &[u8]) -> Result<(), String> {
+/// Copies `bytes` into one file's backup folder, keeping the newest `keep`.
+fn backup_into(dir: &Path, origin: Origin, bytes: &[u8], keep: usize) -> Result<(), String> {
     let tag = match origin {
         Origin::Device => "device",
         Origin::Romm => "romm",
@@ -190,6 +203,7 @@ fn backup_into(dir: &Path, origin: Origin, bytes: &[u8]) -> Result<(), String> {
         name = format!("{}-{tag}-{n}", romm::now());
     }
     write_atomic(&dir.join(name), bytes)?;
+    prune_backups(dir, keep.max(1));
     Ok(())
 }
 
@@ -197,9 +211,10 @@ fn backup_into(dir: &Path, origin: Origin, bytes: &[u8]) -> Result<(), String> {
 /// game's save folder, hidden, so neither sync nor an emulator ever reads them.
 pub const LOCAL_BACKUPS: &str = ".romora-backups";
 
-/// Keeps `bytes`, a save about to be replaced, as a new file in the game's own backups.
+/// Keeps `bytes`, a save about to be replaced, as a new file in the game's own backups (the
+/// newest ones up to Settings › Saves' count stay).
 pub fn back_up_beside(save_dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    backup_into(&save_dir.join(LOCAL_BACKUPS).join(sanitize(name)), Origin::Device, bytes)
+    backup_into(&save_dir.join(LOCAL_BACKUPS).join(sanitize(name)), Origin::Device, bytes, backups_kept())
 }
 
 /// The game's save files as they were before a game ran: once the game's newer saves replace
@@ -250,6 +265,11 @@ fn backup_files(dir: &Path) -> Vec<(i64, Origin, PathBuf)> {
     list
 }
 
+fn prune_backups(dir: &Path, keep: usize) {
+    for (_, _, path) in backup_files(dir).into_iter().skip(keep) {
+        let _ = std::fs::remove_file(path);
+    }
+}
 
 // ---------- Sync ----------
 
@@ -474,6 +494,7 @@ pub async fn sync_rom_reporting(
 
 async fn sync_games(lib: &Library, roms: Vec<Rom>, overrides: HashMap<String, ConflictPolicy>) -> Result<Report, String> {
     let _guard = SYNC_LOCK.lock().await;
+    apply_backup_limit(lib);
     if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("A storage folder is being moved. Saves will sync when it is done.".into());
     }
@@ -621,6 +642,7 @@ pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_
     let rom = rom_for(&lib, &id).await?;
     let set_aside = {
         let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
         if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
@@ -713,6 +735,7 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
     let file = parts.next().ok_or("Unknown backup")?.to_string();
     {
         let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
         if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
@@ -781,6 +804,7 @@ pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, pa
     let rom = if lib.saves_on_romm() { synced_rom(&lib, &id).await.ok().flatten() } else { None };
     {
         let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
         if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
@@ -802,13 +826,14 @@ pub async fn game_save_dir(lib: State<'_, Library>, id: String) -> Result<String
 #[derive(Serialize)]
 pub struct SyncSettings {
     conflict_policy: ConflictPolicy,
+    backups_per_file: usize,
     save_conversion: crate::save_formats::SaveChoice,
 }
 
 #[tauri::command]
 pub fn sync_settings(lib: State<'_, Library>) -> SyncSettings {
     let s = lib.settings();
-    SyncSettings { conflict_policy: s.conflict_policy, save_conversion: s.save_conversion }
+    SyncSettings { conflict_policy: s.conflict_policy, backups_per_file: s.backups_kept(), save_conversion: s.save_conversion }
 }
 
 #[tauri::command]
@@ -816,10 +841,35 @@ pub fn set_conflict_policy(lib: State<'_, Library>, policy: ConflictPolicy) -> R
     lib.update_config(|c| c.settings.conflict_policy = policy)
 }
 
+/// How many backups each save file keeps on this device. Lowering it deletes the oldest
+/// backups beyond it right away (on this device only; RomM keeps its copies).
+#[tauri::command]
+pub async fn set_backups_per_save(lib: State<'_, Library>, count: usize) -> Result<(), String> {
+    if !crate::settings::BACKUPS_RANGE.contains(&count) {
+        return Err("Keep 1 to 50 backups per save".into());
+    }
+    lib.update_config(|c| c.settings.backups_per_save = count)?;
+    let _guard = SYNC_LOCK.lock().await;
+    apply_backup_limit(&lib);
+    prune_all_backups(&lib.folder(Place::Saves), count);
+    Ok(())
+}
+
 /// What to do when a save has to be converted for another emulator (`ask` asks each time).
 #[tauri::command]
 pub fn set_save_conversion(lib: State<'_, Library>, choice: crate::save_formats::SaveChoice) -> Result<(), String> {
     lib.update_config(|c| c.settings.save_conversion = choice)
+}
+
+/// Keeps only the newest `keep` backups of every save file.
+fn prune_all_backups(saves_root: &Path, keep: usize) {
+    let Ok(games) = std::fs::read_dir(meta_dir(saves_root).join("backups")) else { return };
+    for game in games.flatten().filter(|e| e.path().is_dir()) {
+        let Ok(files) = std::fs::read_dir(game.path()) else { continue };
+        for file in files.flatten().filter(|e| e.path().is_dir()) {
+            prune_backups(&file.path(), keep);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -839,13 +889,13 @@ mod tests {
         let kept = backup_files(&dir.join(LOCAL_BACKUPS).join("card.zip"));
         assert_eq!(kept.len(), 1);
         assert_eq!(std::fs::read(&kept[0].2).unwrap(), b"old");
-        // Every replaced copy stays, and backups are never read as saves.
-        for n in 0..3 {
+        // Only the newest backups stay, and backups are never read as saves.
+        for n in 0..(BACKUPS_PER_FILE + 2) {
             let before = LocalCopies::take(&dir);
             std::fs::write(dir.join("card.zip"), format!("v{n}")).unwrap();
             before.back_up_replaced().unwrap();
         }
-        assert_eq!(backup_files(&dir.join(LOCAL_BACKUPS).join("card.zip")).len(), 4);
+        assert_eq!(backup_files(&dir.join(LOCAL_BACKUPS).join("card.zip")).len(), BACKUPS_PER_FILE);
         assert_eq!(local_files(&dir).keys().collect::<Vec<_>>(), ["card.zip", "same.sav"]);
         std::fs::remove_dir_all(dir).ok();
     }
@@ -1180,14 +1230,27 @@ mod tests {
     }
 
     #[test]
-    fn every_backup_stays() {
-        let root = tmp("keep-all");
-        for i in 0..12 {
+    fn each_save_file_keeps_its_own_backups_and_lowering_the_limit_prunes() {
+        let root = tmp("prune-all");
+        for i in 0..(BACKUPS_PER_FILE + 1) {
             backup(&root, 7, "Zelda.sav", Origin::Device, format!("s{i}").as_bytes()).unwrap();
             backup(&root, 7, "Zelda.SaveRAM", Origin::Device, format!("b{i}").as_bytes()).unwrap();
         }
         let count = |f: &str| list_backup_entries(&root, &[rom()]).iter().filter(|b| b.file_name == f).count();
-        assert_eq!((count("Zelda.sav"), count("Zelda.SaveRAM")), (12, 12));
+        assert_eq!((count("Zelda.sav"), count("Zelda.SaveRAM")), (BACKUPS_PER_FILE, BACKUPS_PER_FILE));
+        prune_all_backups(&root, 2);
+        assert_eq!((count("Zelda.sav"), count("Zelda.SaveRAM")), (2, 2));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn keeps_only_the_newest_backups() {
+        let root = tmp("prune");
+        for i in 0..(BACKUPS_PER_FILE + 3) {
+            backup(&root, 7, "Zelda.srm", Origin::Device, format!("{i}").as_bytes()).unwrap();
+        }
+        let list = list_backup_entries(&root, &[rom()]);
+        assert_eq!(list.len(), BACKUPS_PER_FILE);
         std::fs::remove_dir_all(root).ok();
     }
 
