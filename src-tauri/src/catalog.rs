@@ -158,11 +158,20 @@ pub struct Setup {
     /// Config file per platform id. Platforms left out get no config written.
     #[serde(default)]
     pub config: BTreeMap<String, String>,
-    /// Windows: created next to the program to turn on portable mode, so everything the
-    /// emulator keeps stays in Romora's install. A name ending in `/` is a folder, any other
-    /// an empty file.
+    /// Created next to the program to turn on portable mode, so everything it keeps stays in
+    /// Romora's install: on Windows, and for ports on Linux too. A name ending in `/` is
+    /// a folder, any other an empty file.
     #[serde(default)]
     pub portable: Vec<String>,
+    /// Environment variables per platform that tell the program where to keep its data
+    /// (`SHIP_HOME = {program_dir}`). Each value is a folder inside the install, which Romora
+    /// creates before the game.
+    #[serde(default)]
+    pub env: BTreeMap<String, BTreeMap<String, String>>,
+    /// Where the program kept its data before it ran portable, per platform: copied once into
+    /// its portable place (`to`), never replacing a file there and leaving the original alone.
+    #[serde(default)]
+    pub adopt: BTreeMap<String, Vec<Adopt>>,
     /// Written before every game: folders Romora owns.
     #[serde(default)]
     pub always: toml::Table,
@@ -191,6 +200,24 @@ impl Setup {
     pub fn config_for(&self, platform: &str) -> Option<&str> {
         lookup(&self.config, platform).map(String::as_str)
     }
+
+    /// The environment variables for a platform id (folder templates).
+    pub fn env_for(&self, platform: &str) -> Option<&BTreeMap<String, String>> {
+        lookup(&self.env, platform)
+    }
+
+    /// The old data folders to bring into the install on a platform id.
+    pub fn adopt_for(&self, platform: &str) -> &[Adopt] {
+        lookup(&self.adopt, platform).map(Vec::as_slice).unwrap_or_default()
+    }
+}
+
+/// Data a program kept in one of the player's own folders (`from`, such as
+/// `{local_app_data}/Zelda64Recompiled`), brought into its portable place inside the install (`to`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Adopt {
+    pub from: String,
+    pub to: String,
 }
 
 /// One config file whose portable settings sync between the player's devices.
