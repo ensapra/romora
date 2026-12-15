@@ -9,6 +9,7 @@ mod autosetup;
 mod android_storage;
 mod catalog;
 mod config;
+mod config_sync;
 mod downloads;
 mod gist;
 mod github;
@@ -46,6 +47,7 @@ mod storage;
 mod sync;
 mod virustotal;
 mod web_pictures;
+mod wildcard;
 
 use tauri::Manager;
 
@@ -340,6 +342,8 @@ pub fn run() {
             launcher::native_setup_available,
             gist::settings_sync_pull,
             gist::settings_sync_push,
+            config_sync::config_sync_read,
+            config_sync::config_sync_write,
             achievements::ra_account,
             achievements::ra_sign_in,
             achievements::ra_sign_out,

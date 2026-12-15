@@ -606,6 +606,10 @@ export const api = {
   githubSignOut: () => call<void>("github_sign_out"),
   settingsSyncPull: () => call<string | null>("settings_sync_pull"),
   settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
+  /** Installed emulators' and ports' portable settings (those their Addon entry declares), by name. */
+  configSyncRead: () => call<Record<string, unknown>>("config_sync_read"),
+  /** Writes synced settings into their config files; returns the names that took. */
+  configSyncWrite: (values: Record<string, unknown>) => call<string[]>("config_sync_write", { values }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
   favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
   mergeFavouriteChoices: (choices: Record<string, Choice>) =>

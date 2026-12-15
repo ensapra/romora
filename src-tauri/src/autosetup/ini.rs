@@ -41,6 +41,18 @@ pub fn get(text: &str, section: Option<&str>, key: &str) -> Option<String> {
     lines[i].split_once('=').map(|(_, v)| v.trim().to_string())
 }
 
+/// Every `key = value` line of `section` (None: before any section header), in file order.
+pub fn section(text: &str, section: Option<&str>) -> Vec<(String, String)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let Some((start, end)) = section_bounds(&lines, section) else { return Vec::new() };
+    let body = start.map_or(0, |s| s + 1);
+    lines[body..end]
+        .iter()
+        .filter(|l| key_of(l).is_some())
+        .filter_map(|l| l.split_once('=').map(|(k, v)| (k.trim().to_string(), v.trim().to_string())))
+        .collect()
+}
+
 /// `text` with `key` in `section` set to `value`, adding the key or section when missing.
 pub fn set(text: &str, section: Option<&str>, key: &str, value: &str) -> String {
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
@@ -79,6 +91,13 @@ mod tests {
         assert_eq!(get(FILE, Some("BIOS"), "SearchDirectory").as_deref(), Some("bios"));
         assert_eq!(get(FILE, Some("BIOS"), "Other"), None);
         assert_eq!(get(FILE, Some("Nope"), "Other"), None);
+    }
+
+    #[test]
+    fn lists_a_section() {
+        assert_eq!(section(FILE, Some("Main")), [("StartFullscreen".to_string(), "false".to_string()), ("Other".into(), "1".into())]);
+        assert_eq!(section("a = \"1\"\n[S]\nb=2\n", None), [("a".to_string(), "\"1\"".to_string())]);
+        assert!(section(FILE, Some("Nope")).is_empty());
     }
 
     #[test]

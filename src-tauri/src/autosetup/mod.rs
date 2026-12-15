@@ -16,6 +16,7 @@ mod bios;
 pub(crate) mod config;
 pub mod firmware;
 pub(crate) mod ini;
+pub mod sync;
 mod values;
 
 use std::path::{Path, PathBuf};
@@ -83,6 +84,28 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     for path in setup.config.values() {
         check_path("config path", path)?;
     }
+    for file in &setup.sync {
+        if file.keys.is_empty() || file.keys.values().any(Vec::is_empty) {
+            return Err("[setup.sync] names a file without keys".into());
+        }
+        if file.format.or(setup.format).is_none() {
+            return Err("[setup.sync] needs a format".into());
+        }
+        if file.config.is_empty() && setup.config.is_empty() {
+            return Err("[setup.sync] needs config files".into());
+        }
+        for (platform, path) in &file.config {
+            // Android apps keep their settings in their own storage: only Romora's shared
+            // folder is reachable there.
+            if platform == "android" {
+                if !path.starts_with("{shared}/") || path.contains("..") || values::names(path).len() != 1 {
+                    return Err(format!("android sync file `{path}` must be inside {{shared}}/"));
+                }
+                continue;
+            }
+            check_path("config path", path)?;
+        }
+    }
     for p in &setup.portable {
         let name = p.strip_suffix('/').unwrap_or(p);
         if name.is_empty() || name.contains(['/', '\\']) || name.contains("..") {
@@ -146,32 +169,13 @@ pub struct Launch<'a> {
 }
 
 impl Launch<'_> {
-    fn profile(&self) -> PathBuf {
-        self.emulators.join(PROFILES_DIR).join(&self.manifest.id)
-    }
-
     fn values(&self) -> Values {
-        let mut v = Values::default();
-        let program_dir = self.program.parent().unwrap_or(self.install);
-        let profile = self.profile();
+        let mut v = folder_values(&self.manifest.id, self.program, self.install, self.emulators);
         v.set("saves", self.saves)
             .set("bios", self.bios_dir)
             .set("rom", self.rom)
-            .set("rom_dir", self.rom.parent().unwrap_or(Path::new("")))
-            .set("install", self.install)
-            .set("program_dir", program_dir)
-            .set("config_home", &profile.join("config"))
-            .set("data_home", &profile.join("data"))
-            .set("profile_home", &profile.join("home"));
+            .set("rom_dir", self.rom.parent().unwrap_or(Path::new("")));
         v.set_text("app_version", self.app_version);
-        // The player's own folders. Left unset where the system has none, so a path using
-        // one fails to fill and that config is skipped.
-        let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        for (name, var) in [("home", home), ("app_data", "APPDATA"), ("local_app_data", "LOCALAPPDATA")] {
-            if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
-                v.set(name, Path::new(&dir));
-            }
-        }
         // Every BIOS with an id, each in its own console's folder: a multi-system emulator
         // may be told where a console's BIOS is while it runs a game for another one.
         for b in &self.manifest.bios {
@@ -190,6 +194,41 @@ impl Launch<'_> {
             return self.bios_dir.to_path_buf();
         }
         self.bios_dir.parent().unwrap_or(self.bios_dir).join(crate::library::sanitize(system))
+    }
+}
+
+/// The folder placeholders of an installed program, game or not: everything a config path
+/// may use.
+pub fn folder_values(id: &str, program: &Path, install: &Path, emulators: &Path) -> Values {
+    let mut v = Values::default();
+    let profile = emulators.join(PROFILES_DIR).join(id);
+    v.set("install", install)
+        .set("program_dir", program.parent().unwrap_or(install))
+        .set("config_home", &profile.join("config"))
+        .set("data_home", &profile.join("data"))
+        .set("profile_home", &profile.join("home"));
+    // The player's own folders. Left unset where the system has none, so a path using
+    // one fails to fill and that config is skipped.
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    for (name, var) in [("home", home), ("app_data", "APPDATA"), ("local_app_data", "LOCALAPPDATA")] {
+        if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
+            v.set(name, Path::new(&dir));
+        }
+    }
+    v
+}
+
+/// Where a config path template points for this program. None when it is in one of the
+/// player's own folders and this system has none, or the program runs in portable mode
+/// (`portable.txt` beside it) and so reads its own folder instead.
+pub fn config_path(template: &str, values: &Values, program: &Path, install: &Path) -> Result<Option<PathBuf>, String> {
+    let in_user_dir = values::names(template).iter().any(|n| values::USER_DIRS.contains(n));
+    if in_user_dir && program.parent().unwrap_or(install).join("portable.txt").is_file() {
+        return Ok(None);
+    }
+    match values.fill(template) {
+        Err(_) if in_user_dir => Ok(None),
+        filled => Ok(Some(PathBuf::from(filled?))),
     }
 }
 
@@ -281,17 +320,7 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
             // Skipped: a path in one of the player's own folders when this system has none, or
             // when the program runs in portable mode (`portable.txt` beside it) and so reads its
             // own folder instead; and with `only_existing`, a file the program has not made yet.
-            let in_user_dir = values::names(template).iter().any(|n| values::USER_DIRS.contains(n));
-            let portable = l.program.parent().unwrap_or(l.install).join("portable.txt").is_file();
-            let path = if in_user_dir && portable {
-                None
-            } else {
-                match values.fill(template) {
-                    Err(_) if in_user_dir => None,
-                    filled => Some(PathBuf::from(filled?)),
-                }
-            }
-            .filter(|p| !setup.only_existing || p.is_file());
+            let path = config_path(template, &values, l.program, l.install)?.filter(|p| !setup.only_existing || p.is_file());
             if let Some(path) = path {
                 values.set("config_dir", path.parent().unwrap_or(Path::new("")));
                 let mut extra = match setup.window.get(l.window) {

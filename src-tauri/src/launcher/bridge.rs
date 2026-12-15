@@ -3,6 +3,8 @@
 //! live with `[[saves]]`; entries without one are expected to write to `{saves}` directly.
 
 use std::path::{Path, PathBuf};
+
+use crate::wildcard::wildcard;
 use std::time::SystemTime;
 
 use crate::catalog::{SaveFind, SaveLocation, SaveMatching};
@@ -92,28 +94,6 @@ fn fill(path: &str, at: &Where) -> Option<String> {
     };
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.
     (!path.contains('{') && !path.contains("..")).then_some(path)
-}
-
-/// Whether `name` matches a pattern where `*` stands for any run of characters.
-fn wildcard(pattern: &str, name: &str) -> bool {
-    let parts: Vec<&str> = pattern.split('*').collect();
-    if parts.len() == 1 {
-        return pattern.eq_ignore_ascii_case(name);
-    }
-    let name = name.to_lowercase();
-    let mut rest = name.as_str();
-    for (i, part) in parts.iter().map(|p| p.to_lowercase()).enumerate() {
-        if i == 0 {
-            let Some(r) = rest.strip_prefix(part.as_str()) else { return false };
-            rest = r;
-        } else if i == parts.len() - 1 {
-            return rest.ends_with(part.as_str());
-        } else {
-            let Some(at) = rest.find(part.as_str()) else { return false };
-            rest = &rest[at + part.len()..];
-        }
-    }
-    true
 }
 
 /// `path` with each `*` segment replaced by the folder there that matches (the most recently
