@@ -73,6 +73,7 @@ fn fill(path: &str, at: &Where) -> Option<String> {
         .replace("{install}", &at.install.to_string_lossy())
         .replace("{program_dir}", &at.program_dir.to_string_lossy())
         .replace("{rom_dir}", &rom_dir.to_string_lossy());
+    let path = crate::autosetup::own_folders(at.install).iter().fold(path, |path, (name, dir)| path.replace(&format!("{{{name}}}"), &dir.to_string_lossy()));
     let path = match at.provider {
         Some(copy) => path.replace("{provider}", &copy.to_string_lossy()),
         None => path,
@@ -358,6 +359,7 @@ mod tests {
         assert_eq!(folder(&locs, "windows-x86_64", &at), dir("/emu/snes9x/Saves"));
         assert_eq!(folder(&locs, "linux-x86_64", &at), dir("/games/snes"));
         assert_eq!(folder(&[loc("*", "{program_dir}/NVRAM")], "linux-x86_64", &at), dir("/emu/snes9x/bin/NVRAM"));
+        assert_eq!(folder(&[loc("*", "{data_home}/snes9x/saves")], "linux-x86_64", &at), dir("/emu/snes9x/data/snes9x/saves"));
         assert_eq!(folder(&[loc("*", "{data}/x")], "linux-x86_64", &at), None);
         assert_eq!(folder(&[], "linux-x86_64", &at), None);
     }

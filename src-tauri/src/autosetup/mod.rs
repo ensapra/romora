@@ -30,7 +30,10 @@ pub use values::Values;
 
 /// Folder under the emulators folder holding Linux and macOS emulators' own config and data, kept
 /// apart from the install so updates do not wipe the player's settings.
+/// Where older Romora kept emulators' own config and data folders: `<emulators>/.profiles/<id>/`.
 const PROFILES_DIR: &str = ".profiles";
+/// The value naming that old folder, only for bringing its data in.
+const LEGACY_PROFILE: &str = "legacy_profile";
 
 /// Checks the `[setup]` and `[[bios]]` parts of a manifest when the catalog is read.
 pub fn validate(m: &Manifest) -> Result<(), String> {
@@ -115,8 +118,9 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
     // Portable folders and adopted data live inside the install; old data comes only from the
     // player's own folders.
     let in_install = |what: &str, path: &str| -> Result<(), String> {
-        if !(path.starts_with("{install}") || path.starts_with("{program_dir}")) || path.contains("..") {
-            return Err(format!("{what} `{path}` must be inside the install ({{install}} or {{program_dir}})"));
+        let inside = ["{install}", "{program_dir}", "{config_home}", "{data_home}", "{cache_home}", "{profile_home}"];
+        if !inside.iter().any(|p| path.starts_with(p)) || path.contains("..") {
+            return Err(format!("{what} `{path}` must be inside the install ({{install}}, {{program_dir}} or its own folders such as {{config_home}})"));
         }
         check(path)
     };
@@ -229,12 +233,14 @@ impl Launch<'_> {
 /// may use.
 pub fn folder_values(id: &str, program: &Path, install: &Path, emulators: &Path) -> Values {
     let mut v = Values::default();
-    let profile = emulators.join(PROFILES_DIR).join(id);
+    // The program's own folders live inside its install, like everything else it keeps.
+    // Older Romora kept them in `<emulators>/.profiles/<id>/`: brought in once (`configure`).
     v.set("install", install)
         .set("program_dir", program.parent().unwrap_or(install))
-        .set("config_home", &profile.join("config"))
-        .set("data_home", &profile.join("data"))
-        .set("profile_home", &profile.join("home"));
+        .set(LEGACY_PROFILE, &emulators.join(PROFILES_DIR).join(id));
+    for (name, dir) in own_folders(install) {
+        v.set(name, &dir);
+    }
     // The player's own folders. Left unset where the system has none, so a path using
     // one fails to fill and that config is skipped.
     let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -244,6 +250,17 @@ pub fn folder_values(id: &str, program: &Path, install: &Path, emulators: &Path)
         }
     }
     v
+}
+
+/// The program's own config, data, cache and (macOS) home folders inside its install, by
+/// placeholder name.
+pub fn own_folders(install: &Path) -> [(&'static str, PathBuf); 4] {
+    [
+        ("config_home", install.join("config")),
+        ("data_home", install.join("data")),
+        ("cache_home", install.join("cache")),
+        ("profile_home", install.join("home")),
+    ]
 }
 
 /// Where a config path template points for this program. None when it is in one of the
@@ -319,7 +336,7 @@ pub fn check_bios(m: &Manifest, system: &str, dir: &Path, sign_in: bool) -> Resu
 pub type Env = Vec<(String, String)>;
 
 fn uses_profile(template: &str) -> bool {
-    ["{config_home}", "{data_home}", "{profile_home}"].iter().any(|p| template.contains(p))
+    ["{config_home}", "{data_home}", "{cache_home}", "{profile_home}"].iter().any(|p| template.contains(p))
 }
 
 /// Gets the emulator ready for this game: portable mode, its config file, and BIOS files
@@ -330,7 +347,9 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
     let mut profile = false;
 
     if let Some(setup) = &l.manifest.setup {
-        // Before anything is written there, so the program's old settings come along.
+        // Before anything is written there, so the program's old settings come along: first
+        // what older Romora kept in `.profiles`, then what the program kept on its own.
+        adopt_legacy_profile(&values);
         adopt(setup.adopt_for(l.platform), &values);
         // Ports on Linux too. Never inside a macOS app bundle, which would break its signature.
         if l.platform.starts_with("windows") || (l.manifest.kind == Kind::Port && l.platform.starts_with("linux")) {
@@ -405,12 +424,14 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
     }
 
     let mut env = Vec::new();
+    let linux = l.platform.starts_with("linux");
+    profile |= linux && l.manifest.setup.as_ref().is_some_and(|s| s.profile);
     if profile {
         // macOS apps keep settings under `$HOME/Library`; Linux ones follow the XDG folders.
         let vars: &[(&str, &str)] = if l.platform.starts_with("macos") {
             &[("HOME", "profile_home")]
         } else {
-            &[("XDG_CONFIG_HOME", "config_home"), ("XDG_DATA_HOME", "data_home")]
+            &[("XDG_CONFIG_HOME", "config_home"), ("XDG_DATA_HOME", "data_home"), ("XDG_CACHE_HOME", "cache_home")]
         };
         for &(var, name) in vars {
             let dir = values.fill(&format!("{{{name}}}"))?;
@@ -429,6 +450,18 @@ pub fn configure(l: &Launch) -> Result<Env, String> {
 
 /// Adopt sources may name a borealis program's data folder (see `launcher::app_data`).
 const BOREALIS_DATA: &str = "{borealis_data:";
+
+/// Brings the folders older Romora kept in `<emulators>/.profiles/<id>/` into the install,
+/// once, when there are any.
+fn adopt_legacy_profile(values: &Values) {
+    let Ok(old) = values.fill(&format!("{{{LEGACY_PROFILE}}}")) else { return };
+    let legacy: Vec<catalog::Adopt> = [("config", "config_home"), ("data", "data_home"), ("home", "profile_home")]
+        .into_iter()
+        .filter(|(sub, _)| Path::new(&old).join(sub).is_dir())
+        .map(|(sub, new)| catalog::Adopt { from: format!("{{{LEGACY_PROFILE}}}/{sub}"), to: format!("{{{new}}}") })
+        .collect();
+    adopt(&legacy, values);
+}
 
 /// Lists, inside an adopt destination, the sources already brought in.
 const ADOPTED_FILE: &str = ".romora-adopted";
@@ -702,10 +735,23 @@ mod tests {
             achievements: None,
             window: WindowMode::Fullscreen,
         };
+        // What older Romora kept in `<emulators>/.profiles/<id>/` comes along, and stays there too.
+        let legacy = root.join("emulators/.profiles").join(&m.id).join("config/duckstation");
+        std::fs::create_dir_all(legacy.join("memcards")).unwrap();
+        std::fs::write(legacy.join("memcards/Crash.mcd"), b"save").unwrap();
         let env = configure(&l).unwrap();
-        let profile = root.join("emulators").join(".profiles").join(&duckstation().id);
-        assert_eq!(env[0], ("XDG_CONFIG_HOME".to_string(), profile.join("config").to_string_lossy().into_owned()));
-        assert!(profile.join("config/duckstation/settings.ini").is_file());
+        let s = |p: PathBuf| p.to_string_lossy().into_owned();
+        assert_eq!(
+            env,
+            [
+                ("XDG_CONFIG_HOME".to_string(), s(install.join("config"))),
+                ("XDG_DATA_HOME".to_string(), s(install.join("data"))),
+                ("XDG_CACHE_HOME".to_string(), s(install.join("cache"))),
+            ]
+        );
+        assert!(install.join("config/duckstation/settings.ini").is_file());
+        assert_eq!(std::fs::read(install.join("config/duckstation/memcards/Crash.mcd")).unwrap(), b"save");
+        assert!(legacy.join("memcards/Crash.mcd").is_file());
         assert!(!install.join("portable.txt").exists());
         std::fs::remove_dir_all(root).ok();
     }
@@ -731,7 +777,7 @@ mod tests {
             window: WindowMode::Fullscreen,
         };
         let env = configure(&l).unwrap();
-        let home = root.join("emulators").join(".profiles").join(&duckstation().id).join("home");
+        let home = install.join("home");
         assert_eq!(env, [("HOME".to_string(), home.to_string_lossy().into_owned())]);
         assert!(home.join("Library/Application Support/DuckStation/settings.ini").is_file());
         // Nothing is written inside the signed app bundle.
@@ -983,7 +1029,7 @@ mod tests {
 
         let linux = Launch { platform: "linux-x86_64", ..l };
         let env = configure(&linux).unwrap();
-        let data = root.join("emulators").join(".profiles").join(&m.id).join("data");
+        let data = install.join("data");
         assert_eq!(env[1], ("XDG_DATA_HOME".to_string(), data.to_string_lossy().into_owned()));
         assert_eq!(std::fs::read(data.join("Cemu/keys.txt")).unwrap(), b"abc");
         std::fs::remove_dir_all(root).ok();
