@@ -489,7 +489,7 @@ pub fn install_app_version(app: AppHandle, id: String, version: String) -> Resul
             return switch_to(&dir, &info, &version);
         }
     }
-    crate::downloads::queue_app_version(&app, &id, None, Some(version)).map(drop)
+    crate::downloads::queue_app_version(&app, &id, Some(version)).map(drop)
 }
 
 /// Puts a kept version of `id` in use. Settings and saves stay: they live outside the
@@ -609,7 +609,7 @@ pub mod auto_update {
         match super::app_updates(app.clone()).await {
             Ok(updates) => {
                 for u in updates {
-                    if let Err(e) = crate::downloads::queue_app_version(app, &u.id, None, Some(u.latest.clone())) {
+                    if let Err(e) = crate::downloads::queue_app_version(app, &u.id, Some(u.latest.clone())) {
                         log::warn!("Could not queue the update of {} to {}: {e}", u.id, u.latest);
                     }
                 }

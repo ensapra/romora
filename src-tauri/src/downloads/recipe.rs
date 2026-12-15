@@ -19,12 +19,9 @@ use crate::romm::Rom;
 pub enum Spec {
     /// A ROM from RomM. The whole record is kept so a resume needs no game list.
     Game { rom: Rom },
-    /// A recomp or emulator from the catalog. `accepted` is the SHA-256 of a file VirusTotal
-    /// flags that the player chose to install anyway.
+    /// A recomp or emulator from the catalog.
     App {
         id: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        accepted: Option<String>,
         /// A release the player picked; else the newest in the channel it follows.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         version: Option<String>,
@@ -61,7 +58,7 @@ impl Spec {
     pub async fn source(&self, app: &AppHandle) -> Result<Source, Error> {
         match self {
             Spec::Game { rom } => game::source(app, rom).await,
-            Spec::App { id, accepted, version } => app::source(app, id, accepted.as_deref(), version.as_deref()).await,
+            Spec::App { id, version } => app::source(app, id, version.as_deref()).await,
             Spec::Save { .. } => Err(Error::Source("Saves sync on their own".into())),
         }
     }
@@ -105,9 +102,9 @@ mod tests {
 
     #[test]
     fn spec_round_trips() {
-        let s = Spec::App { id: "ares".into(), accepted: None, version: None };
+        let s = Spec::App { id: "ares".into(), version: None };
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(json, r#"{"type":"app","id":"ares"}"#);
-        assert!(matches!(serde_json::from_str::<Spec>(&json).unwrap(), Spec::App { id, accepted: None, .. } if id == "ares"));
+        assert!(matches!(serde_json::from_str::<Spec>(&json).unwrap(), Spec::App { id, version: None } if id == "ares"));
     }
 }

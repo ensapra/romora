@@ -185,10 +185,10 @@
     return i.systems.map(name).join(" · ");
   }
 
-  /** Banner download: straight away, unless VirusTotal flags the file; then the details say why. */
+  /** Banner download: straight away, unless there is no file for this device; then the details say why. */
   async function installFromBanner(i: StoreItem) {
     const d = await api.resolveDownload(i.id).catch(() => null);
-    if (!d || d.scan.status === "flagged") openApp(i.id);
+    if (!d) openApp(i.id);
     else await installApp(i.id, i.name);
   }
 </script>

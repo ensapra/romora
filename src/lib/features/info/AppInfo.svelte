@@ -4,7 +4,7 @@
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
   import { onMount } from "svelte";
-  import { api, openUrl, pickFolder, type AppVersion, type Scan, type StoreItem, type Support } from "$lib/api/api";
+  import { api, openUrl, pickFolder, type AppVersion, type StoreItem, type Support } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
@@ -41,12 +41,9 @@
   let allVersions = $state(false);
   /** The full description, after "More". */
   let expanded = $state(false);
-  let scan = $state<Scan | null>(null);
-  let sha = $state<string | null>(null);
   let favourite = $state(false);
   /** Pictures from its project's README, asked for when it opens. */
   let readmeShots = $state<string[]>([]);
-  let confirmAnyway = $state(false);
   let busy = $state<string | null>(null);
   let error = $state("");
 
@@ -68,7 +65,6 @@
     downloadable(item.id).then((ok) => (hasFile = ok));
     refresh();
     if (item.support && (!item.support.configure || !item.support.saves || item.support.launch !== "direct")) api.appSupport(item.id).then((s) => (checkedSupport = s)).catch(() => {});
-    api.resolveDownload(item.id).then((d) => ((scan = d.scan), (sha = d.sha256))).catch(() => {});
     api.appPictures(item.id).then((p) => (readmeShots = p)).catch(() => {});
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
     return openPanel({
@@ -99,14 +95,9 @@
   }
 
   async function install() {
-    if (scan?.status === "flagged" && !confirmAnyway) {
-      confirmAnyway = true;
-      return;
-    }
-    confirmAnyway = false;
     // With the game in the player's library, both come together and are set up.
-    if (withGame && !(scan?.status === "flagged")) await prepareGame(withGame, item.id, item.name);
-    else await installApp(item.id, item.name, scan?.status === "flagged" ? sha : null);
+    if (withGame) await prepareGame(withGame, item.id, item.name);
+    else await installApp(item.id, item.name);
   }
 
   /** Desktop: a copy the player installed themselves is used where it is, never moved or changed. */
@@ -141,21 +132,6 @@
     }
   }
 
-  function scanLine(s: Scan): string {
-    const of = `${s.flagged} of ${s.engines} engines`;
-    switch (s.status) {
-      case "clean":
-        return `Clean on VirusTotal (${s.engines} engines)`;
-      case "caution":
-        return `${of} flag it on VirusTotal, often a false positive`;
-      case "flagged":
-        return `${of} flag it as malicious on VirusTotal`;
-      case "pending":
-        return "VirusTotal scan in progress";
-      default:
-        return "Not checked on VirusTotal yet";
-    }
-  }
   const when = (secs: number | null) =>
     secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
   const mb = (n: number | null) => (n ? `${Math.max(1, Math.round(n / 1024 / 1024))} MB` : "");
@@ -201,7 +177,7 @@
     {#if progress !== undefined}
       <span class="pct" role="status">{Math.round(progress * 100)}%</span>
     {:else if !app && installable}
-      <button class="btn primary play-icon" class:danger={confirmAnyway} class:missing={noGame} data-primary onclick={install} aria-label={confirmAnyway ? "Install anyway" : installTitle} title={confirmAnyway ? "Flagged by VirusTotal: click again to install anyway" : installTitle}>
+      <button class="btn primary play-icon" class:missing={noGame} data-primary onclick={install} aria-label={installTitle} title={installTitle}>
         <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
       </button>
     {/if}
@@ -215,7 +191,6 @@
   {/snippet}
   {#snippet status()}
     {#if hasFile === false && support?.install !== false}<p class="muted small">Its newest release has no file for this device yet.</p>{/if}
-    {#if confirmAnyway}<p class="warn small">VirusTotal flags this file. Press install again to install it anyway.</p>{/if}
     {#if progress !== undefined}<div class="bar"><span style="width: {Math.round(progress * 100)}%"></span></div>{/if}
   {/snippet}
   {#snippet primary()}
@@ -299,12 +274,6 @@
     <section class="pane-section" aria-label="Source">
     <h3 class="section-title">Source</h3>
     <dl class="pane-card">
-      {#if scan}
-        <div>
-          <dt>Safety</dt>
-          <dd>{#if scan.link}<button class="linkish vt {scan.status}" onclick={() => openUrl(scan!.link!)}>{scanLine(scan)}</button>{:else}<span class="vt {scan.status}">{scanLine(scan)}</span>{/if}</dd>
-        </div>
-      {/if}
       {#if item.ai}<div><dt>Made with AI</dt><dd title="Its source says so">{item.ai === "generated" ? "Mostly (AI-generated)" : "Partly (AI-assisted)"}</dd></div>{/if}
       {#if item.sources?.length}<div><dt>Listed by</dt><dd>{item.sources.map((x) => x.addon_name).join(", ")}</dd></div>{/if}
       {#if item.rating?.score}<div><dt>Players' rating</dt><dd>★ {item.rating.score.toFixed(1)}{item.rating.count ? ` (${item.rating.count})` : ""}</dd></div>{/if}
@@ -332,10 +301,8 @@
   .pct { font-weight: 600; font-variant-numeric: tabular-nums; }
   .play-icon.missing { background: var(--star); border-color: var(--star); color: #1a1400; }
   .no-game { color: var(--star); font-weight: 600; }
-  .play-icon.danger { background: var(--danger); border-color: var(--danger); }
   .game-link { border: 0; background: none; padding: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
   .game-link:hover, .game-link:focus-visible { color: var(--accent); text-decoration: underline; }
-  .warn { margin: 0; color: var(--danger); }
   .bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
   .support li { justify-content: flex-start; align-items: center; gap: 10px; font-size: var(--font-body-sm); padding: 10px 0; }
@@ -346,8 +313,6 @@
   .ok { color: var(--accent); font-weight: 600; font-size: var(--font-small); }
   .link-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   dd .linkish { text-align: right; }
-  .vt.caution { color: var(--star); }
-  .vt.flagged { color: var(--danger); }
   .versions li { align-items: center; justify-content: flex-start; gap: 8px; }
   .v-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .v-name strong { font-size: var(--font-body-sm); overflow-wrap: anywhere; }

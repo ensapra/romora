@@ -27,7 +27,6 @@ mod titles;
 #[cfg(not(target_os = "android"))]
 mod recomp;
 mod platforms;
-mod published;
 mod port_art;
 mod readme_pictures;
 mod platform;
@@ -45,7 +44,6 @@ mod shortcuts;
 mod sources;
 mod storage;
 mod sync;
-mod virustotal;
 mod web_pictures;
 mod wildcard;
 
@@ -96,24 +94,12 @@ fn store_items() -> Vec<serde_json::Value> {
         .collect()
 }
 
-/// What installing an entry would download, and VirusTotal's result for that file.
-#[derive(serde::Serialize)]
-struct Resolved {
-    #[serde(flatten)]
-    download: addons::releases::Download,
-    scan: virustotal::Scan,
-    /// The file's SHA-256, passed back to `install_app` to install a flagged file anyway.
-    sha256: Option<String>,
-}
-
 /// Where to download an entry for this device: the newest release in `channel` (stable
 /// unless asked), or `version`.
 #[tauri::command]
-async fn resolve_download(app: tauri::AppHandle, id: String, channel: Option<addons::releases::Channel>, version: Option<String>) -> Result<Resolved, String> {
+async fn resolve_download(id: String, channel: Option<addons::releases::Channel>, version: Option<String>) -> Result<addons::releases::Download, String> {
     let manifest = catalog::find(&id).ok_or_else(|| format!("{id} is no longer listed by any Addon"))?;
-    let download = addons::releases::resolve(&manifest, catalog::current_platform(), channel, version.as_deref()).await?;
-    let check = app.state::<virustotal::VirusTotal>().check(&download).await;
-    Ok(Resolved { download, scan: check.scan, sha256: check.sha256 })
+    addons::releases::resolve(&manifest, catalog::current_platform(), channel, version.as_deref()).await
 }
 
 /// Every release of an entry this device can install, newest first, for picking a version.
@@ -164,8 +150,6 @@ pub fn run() {
                 let args: Vec<String> = std::env::args().skip(1).collect();
                 shortcuts::LaunchRequests::offer(app.handle(), args.iter().map(String::as_str));
             }
-            // Before the download queue starts: installs check VirusTotal results.
-            app.manage(virustotal::VirusTotal::new(app.handle()));
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
