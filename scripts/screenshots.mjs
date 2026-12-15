@@ -2,7 +2,7 @@
 // and saves them as WebP in docs/screenshots/. Box art loads from GitHub, so run it online.
 //
 //   npm run build:preview
-//   node scripts/screenshots.mjs
+//   node scripts/screenshots.mjs            (SHOTS=port,store for only some)
 //
 // Needs Playwright with Chromium (`npm i -D playwright && npx playwright install chromium`).
 import { createServer } from "node:http";
@@ -51,9 +51,10 @@ const shots = [
   { name: "phone-game", ctx: phone, act: async (p) => { await openN64(p); await p.locator('button[aria-label="Game info"]').first().click({ force: true }); } },
 ];
 
+const only = process.env.SHOTS?.split(",");
 const browser = await chromium.launch();
 await mkdir(out, { recursive: true });
-for (const s of shots) {
+for (const s of shots.filter((s) => !only || only.includes(s.name))) {
   const ctx = await browser.newContext({ ...s.ctx, colorScheme: "dark" });
   // thumbnails.libretro.com is the host the app uses; some networks block it, so fall back to the
   // same files on libretro-thumbnails' GitHub mirror.
