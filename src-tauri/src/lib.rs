@@ -284,6 +284,7 @@ pub fn run() {
             saves::game_save_dir,
             saves::sync_settings,
             saves::set_conflict_policy,
+            saves::set_backups_per_save,
             saves::set_save_conversion,
             launcher::save_conversion,
             library::storage_usage,

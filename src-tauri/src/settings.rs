@@ -116,6 +116,12 @@ impl Default for ArtworkSettings {
 pub struct Settings {
     #[serde(default)]
     pub conflict_policy: ConflictPolicy,
+    /// Backups kept on this device per save file (each emulator's file has its own); older
+    /// ones are deleted from this device. RomM keeps its copies.
+    /// Stored under a new name since the default went from 5 to 10 (Pau, 2026-12-15): the
+    /// old `backups_per_save` almost always held the old default, so it is not read.
+    #[serde(default = "default_backups_per_save", rename = "backups_per_file")]
+    pub backups_per_save: usize,
     /// What to do when the game's save has to be converted for the emulator starting.
     #[serde(default)]
     pub save_conversion: crate::save_formats::SaveChoice,
@@ -169,6 +175,12 @@ pub struct Settings {
     pub allow_delete_local: Option<bool>,
 }
 
+pub fn default_backups_per_save() -> usize {
+    10
+}
+
+/// Backups per save file Settings accepts.
+pub const BACKUPS_RANGE: std::ops::RangeInclusive<usize> = 1..=50;
 /// Downloads at the same time Settings accepts.
 pub const DOWNLOADS_RANGE: std::ops::RangeInclusive<usize> = 1..=8;
 
@@ -188,6 +200,11 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Backups kept per save file (10 when never set).
+    pub fn backups_kept(&self) -> usize {
+        if self.backups_per_save == 0 { default_backups_per_save() } else { self.backups_per_save }
+    }
+
     /// The BIOS order, each place once.
     pub fn bios(&self) -> Vec<BiosFrom> {
         let ok = self.bios_order.len() == 2 && self.bios_order.contains(&BiosFrom::Romm) && self.bios_order.contains(&BiosFrom::Folder);
@@ -225,6 +242,9 @@ mod tests {
         assert_eq!(s.max_downloads(), 2);
         assert!(s.auto_update_apps);
         assert_eq!(s.max_speed_mbps, 0);
+        assert_eq!(s.backups_kept(), 10);
+        let old: Settings = serde_json::from_str(r#"{"backups_per_save":5}"#).unwrap();
+        assert_eq!(old.backups_kept(), 10, "the old default gives way to the new one");
         assert_eq!(s.allow_delete_local, None, "unset follows RomM");
         assert_eq!(s.bios(), default_bios_order());
         let odd: Settings = serde_json::from_str(r#"{"max_downloads":40,"bios_order":["romm","romm"]}"#).unwrap();

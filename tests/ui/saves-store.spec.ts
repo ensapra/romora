@@ -11,8 +11,7 @@ test("Settings › Saves: save conflicts keep the newest copy unless the player 
   await policy.getByRole("radio", { name: "Ask me" }).click();
   await expect(policy.getByRole("radio", { name: "Ask me" })).toHaveAttribute("aria-checked", "true");
   await expect(policy.getByRole("radio", { name: "Ask me" })).toHaveAttribute("title", "Keep both and choose in the game's info.");
-  // Every replaced save is kept, so there is no backup count to set.
-  await expect(page.getByRole("spinbutton", { name: "Backups per save" })).toHaveCount(0);
+  await expect(page.getByRole("spinbutton", { name: "Backups per save" })).toHaveValue("10");
 });
 
 test("Store: banner, For you and console folders; install and remove @phone", async ({ library: page }) => {
