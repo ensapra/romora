@@ -10,6 +10,7 @@
     "retrobios",
     "scoop-emulators",
     "app-icons",
-    "libretro-thumbnails"
+    "libretro-thumbnails",
+    "wikipedia-covers"
   ]
 }

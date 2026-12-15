@@ -493,10 +493,23 @@ fn live_sources() {
         if pkg.manifest.catalog.is_none() {
             // A picture Addon: its first address for a well-known game must be a real picture.
             if let Some(covers) = super::pictures::Pictures::load(&pkg, super::manifest::Capability::Covers) {
-                let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)"], "title": null, "kind": "boxart" }));
+                let game = |names: Value, title: Value| json!({ "console": "snes", "console_name": "Super Nintendo Entertainment System", "names": names, "title": title, "kind": "boxart" });
+                let mut urls = covers.run("covers", game(json!(["Chrono Trigger (USA)"]), Value::Null));
+                urls.extend(covers.run("covers", game(json!([]), json!("Chrono Trigger"))));
                 assert!(!urls.is_empty(), "{}: no address for Chrono Trigger", pkg.manifest.id);
+                // A searched source: its search must answer with pictures.
+                let mut pictures = Vec::new();
+                for url in urls {
+                    if url.contains("#romora-cover=") {
+                        let found = rt.block_on(covers.clone().resolve(&url)).unwrap_or_else(|e| panic!("{}: search failed: {e}", pkg.manifest.id));
+                        println!("{}: search found {found:?}", pkg.manifest.id);
+                        pictures.extend(found);
+                    } else {
+                        pictures.push(url);
+                    }
+                }
                 let mut found = None;
-                for url in &urls {
+                for url in &pictures {
                     let status = rt.block_on(async { crate::http::client().get(url).send().await.map(|r| r.status()) });
                     println!("{}: {url} -> {status:?}", pkg.manifest.id);
                     if status.is_ok_and(|s| s.is_success()) {
@@ -578,6 +591,33 @@ fn libretro_thumbnails_addon_points_at_box_art_and_title_screens() {
     assert_eq!(titles.len(), 24, "two name forms, six regions, server and mirror");
     assert!(titles[0].ends_with("/Named_Titles/Legend%20of%20Zelda%2C%20The%20-%20Majora's%20Mask%20(USA).png"), "{}", titles[0]);
     assert_eq!(covers.run("covers", json!({ "console": "boxes", "names": ["x"], "kind": "boxart" })), Vec::<String>::new(), "unknown console");
+}
+
+#[test]
+fn wikipedia_covers_addon_searches_then_picks_the_console_s_own_article() {
+    let covers = super::pictures::load_for_test(&addon("wikipedia-covers"), super::manifest::Capability::Covers);
+    let game = |console: &str, name: &str, title: &str| json!({ "console": console, "console_name": name, "names": [], "title": title, "kind": "boxart" });
+    let ask = |g: Value| {
+        let urls = covers.run("covers", g);
+        assert_eq!(urls.len(), 1, "one search: {urls:?}");
+        assert!(urls[0].starts_with("https://en.wikipedia.org/w/api.php?") && urls[0].contains("#romora-cover=wikipedia-covers&game="), "{}", urls[0]);
+        urls[0].clone()
+    };
+    // One answer, three games: the 1998 game, its 2026 remake and the 3DS remake.
+    let answer: Value = serde_json::from_str(include_str!("testdata/wikipedia-search.json")).unwrap();
+    let first = |g| covers.pick(&ask(g), answer.clone()).first().cloned().unwrap_or_default();
+    assert!(first(game("n64", "Nintendo 64", "The Legend of Zelda: Ocarina of Time")).contains("/The_Legend_of_Zelda_Ocarina_of_Time.jpg"));
+    assert!(first(game("switch-2", "Nintendo Switch 2", "The Legend of Zelda: Ocarina of Time")).contains("/OcarinaofTime2026.jpeg"));
+    assert!(first(game("3ds", "Nintendo 3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA)")).contains("Ocarina_of_Time_3D_box_art.png"));
+    // "Nintendo Switch" is not named by "Nintendo Switch 2": Wikipedia's order decides.
+    assert!(first(game("switch", "Nintendo Switch", "The Legend of Zelda: Ocarina of Time")).contains("/OcarinaofTime2026.jpeg"));
+    assert!(covers.pick(&ask(game("n64", "Nintendo 64", "Super Mario 64")), answer.clone()).is_empty(), "no article with that title");
+    assert!(covers.pick(&ask(game("n64", "Nintendo 64", "Zelda")), json!({ "error": "busy" })).is_empty());
+    // Only box art, and only for a title.
+    let mut snap = game("n64", "Nintendo 64", "Zelda");
+    snap["kind"] = "snap".into();
+    assert!(covers.run("covers", snap).is_empty());
+    assert!(covers.run("covers", json!({ "console": "n64", "console_name": "Nintendo 64", "names": ["Zelda (USA)"], "title": null, "kind": "boxart" })).is_empty());
 }
 
 #[test]

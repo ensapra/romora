@@ -80,7 +80,7 @@ async fn picture(dir: &Path, url: &str) -> Option<(Vec<u8>, &'static str)> {
         return None;
     }
     let _permit = FETCHES.get_or_init(|| tokio::sync::Semaphore::new(6)).acquire().await.ok()?;
-    match fetch(url).await {
+    match fetch_any(url).await {
         // Gone or not a picture: not asked again for a while.
         Ok(None) => {
             tokio::fs::create_dir_all(dir).await.ok();
@@ -105,6 +105,28 @@ async fn keep(dir: &Path, file: &Path, bytes: &[u8]) {
     let tmp = file.with_extension(format!("{}.part", N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     if tokio::fs::create_dir_all(dir).await.is_ok() && tokio::fs::write(&tmp, bytes).await.is_ok() && tokio::fs::rename(&tmp, file).await.is_err() {
         tokio::fs::remove_file(&tmp).await.ok();
+    }
+}
+
+/// The picture at `url`, or for a covers Addon's lookup address, the first picture its search
+/// finds. `Err` only when nothing answered, so offline misses aren't remembered.
+async fn fetch_any(url: &str) -> Result<Option<(Vec<u8>, &'static str)>, String> {
+    let urls = match crate::addons::pictures::found(url).await {
+        None => return fetch(url).await,
+        Some(found) => found?,
+    };
+    let mut error = None;
+    let mut answered = urls.is_empty();
+    for u in urls {
+        match fetch(&u).await {
+            Ok(Some(picture)) => return Ok(Some(picture)),
+            Ok(None) => answered = true,
+            Err(e) => error = Some(e),
+        }
+    }
+    match error {
+        Some(e) if !answered => Err(e),
+        _ => Ok(None),
     }
 }
 
