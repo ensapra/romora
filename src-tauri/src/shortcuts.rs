@@ -264,6 +264,14 @@ pub async fn create_shortcuts(app: AppHandle, lib: State<'_, Library>, games: Ve
     tauri::async_runtime::spawn_blocking(move || write_all(&Target::shortcuts(&root), format, &games)).await.map_err(|e| e.to_string())?
 }
 
+/// The system's Desktop (a OneDrive-moved one on Windows, XDG's on Linux); none on phones.
+fn desktop_dir() -> Option<PathBuf> {
+    #[cfg(desktop)]
+    return dirs::desktop_dir();
+    #[cfg(not(desktop))]
+    None
+}
+
 /// Puts a shortcut for each game on the Desktop (Windows and Linux), ready to double-click.
 #[tauri::command]
 pub async fn create_desktop_shortcuts(app: AppHandle, games: Vec<ShortcutGame>) -> Result<ShortcutReport, String> {
@@ -271,7 +279,7 @@ pub async fn create_desktop_shortcuts(app: AppHandle, games: Vec<ShortcutGame>) 
     if format == Format::Romora {
         return Err("Android has no Desktop: use the Shortcuts folder.".into());
     }
-    let desktop = app.path().desktop_dir().map_err(|e| format!("Could not find the Desktop: {e}"))?;
+    let desktop = desktop_dir().ok_or("Could not find the Desktop.")?;
     let manifest = app.path().app_data_dir().map_err(|e| e.to_string())?.join("desktop-shortcuts.json");
     tauri::async_runtime::spawn_blocking(move || write_all(&Target { root: &desktop, manifest, by_console: false }, format, &games))
         .await
