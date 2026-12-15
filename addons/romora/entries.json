@@ -4687,6 +4687,32 @@
     ]
    }
   ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "matching": "tree",
+    "layout": "dusklight-card-a"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "matching": "tree",
+    "layout": "dusklight-card-a"
+   },
+   {
+    "platform": "linux-aarch64",
+    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "matching": "tree",
+    "layout": "dusklight-card-a"
+   },
+   {
+    "platform": "macos-aarch64",
+    "path": "{borealis_data:TwilitRealm/Dusklight}/USA|EUR|JAP/Card A",
+    "matching": "tree",
+    "layout": "dusklight-card-a"
+   }
+  ],
   "builds": [
    {
     "platform": "windows-x86_64",

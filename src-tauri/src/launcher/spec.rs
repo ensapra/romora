@@ -104,6 +104,43 @@ pub fn intent(android: &AndroidLaunch, values: &Placeholders) -> Intent {
     }
 }
 
+/// "Skip to game" off: the port's arguments without the ones that hand it the game, so it
+/// opens its own launcher. An argument holding the game's file name goes, and so does a
+/// flag right before it when the game was its value (`--dvd <game>`). None when no argument
+/// holds the game (nothing to skip).
+pub fn without_game(args: &[String], game: &Path) -> Option<Vec<String>> {
+    let name = game.file_name()?.to_string_lossy().into_owned();
+    if name.is_empty() {
+        return None;
+    }
+    let mut out: Vec<String> = Vec::with_capacity(args.len());
+    let mut removed = false;
+    for arg in args {
+        if !arg.contains(&name) {
+            out.push(arg.clone());
+            continue;
+        }
+        removed = true;
+        if !arg.starts_with('-') && out.last().is_some_and(|flag| flag.starts_with('-') && !flag.contains('=')) {
+            out.pop();
+        }
+    }
+    removed.then_some(out)
+}
+
+/// "Skip to game" off, Android: the intent without what hands the app the game. None when
+/// it hands over nothing.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn intent_without_game(android: &AndroidLaunch) -> Option<AndroidLaunch> {
+    let is_game = |v: &str| v.contains("{rom}") || v.contains("{rom_uri}");
+    let data_has_game = is_game(android.data.as_deref().unwrap_or("{rom_uri}"));
+    let extras: std::collections::BTreeMap<String, String> = android.extras.iter().filter(|(_, v)| !is_game(v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    if !data_has_game && extras.len() == android.extras.len() {
+        return None;
+    }
+    Some(AndroidLaunch { data: if data_has_game { Some(String::new()) } else { android.data.clone() }, extras, ..android.clone() })
+}
+
 /// Files that ship with emulators but are never the thing to run.
 const NOT_THE_GAME: &[&str] = &[
     "unins", "uninstall", "update", "updater", "crash", "redist", "vc_redist", "setup", "install", "helper",
@@ -268,6 +305,36 @@ pub fn resolve_program(installed: &Path, build: &Build, id: &str, name: &str) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skip_off_drops_only_what_hands_over_the_game() {
+        let game = Path::new("E:/Roms/ngc/Legend of Zelda, The - Twilight Princess (USA).rvz");
+        let path = game.to_string_lossy().into_owned();
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(without_game(&v(&["--dvd", &path]), game), Some(vec![]));
+        assert_eq!(without_game(&v(&["--fullscreen=1", "--dvd", &path, "--console"]), game), Some(v(&["--fullscreen=1", "--console"])));
+        assert_eq!(without_game(&v(&[&format!("--game={path}"), "--x"]), game), Some(v(&["--x"])));
+        assert_eq!(without_game(&v(&["--x"]), game), None);
+    }
+
+    #[test]
+    fn skip_off_intent_keeps_the_app_but_not_the_game() {
+        let dusk = AndroidLaunch {
+            package: "dev.twilitrealm.dusk".into(),
+            activity: Some("dev.twilitrealm.dusk.DuskActivity".into()),
+            action: Some("android.intent.action.MAIN".into()),
+            data: Some(String::new()),
+            extras: [("dusk_args".to_string(), "--dvd {rom_uri}".to_string()), ("mode".to_string(), "x".to_string())].into(),
+            rom_path: false,
+            cores: Default::default(),
+            config: None,
+        };
+        let plain = intent_without_game(&dusk).unwrap();
+        assert_eq!(plain.extras.keys().collect::<Vec<_>>(), ["mode"]);
+        assert_eq!((plain.package.as_str(), plain.data.as_deref()), ("dev.twilitrealm.dusk", Some("")));
+        let nothing = AndroidLaunch { extras: Default::default(), ..dusk };
+        assert!(intent_without_game(&nothing).is_none());
+    }
 
     fn values() -> Placeholders {
         Placeholders {

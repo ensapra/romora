@@ -10,11 +10,12 @@
   import { api, type Details, type Game, type PlayOption } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, removal, removalNote, syncSave } from "$lib/state/state.svelte";
-  import { makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
+  import { desktopShortcuts, makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import Toggle from "$lib/ui/Toggle.svelte";
   import GameSaves from "./GameSaves.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
   import { recommendForSave } from "$lib/utils/playOptions";
@@ -67,6 +68,18 @@
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
   let setupAvailable = $state(false);
+  /** Ports: hand the port the game so it starts straight in, past its own launcher. */
+  let skipToGame = $state(false);
+  async function toggleSkipToGame() {
+    const next = !skipToGame;
+    skipToGame = next;
+    try {
+      await api.setGameSkipToGame(game.id, next);
+    } catch (e) {
+      skipToGame = !next;
+      error = String(e);
+    }
+  }
 
   let details = $state<Details | null>(null);
   let error = $state("");
@@ -104,6 +117,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
+    api.gameSkipToGame(game.id).then((s) => (skipToGame = s)).catch(() => {});
     api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then(async (o) => (options = recommendForSave(o, await api.saveCompat(game.id, o.map((x) => x.id)).catch(() => null)))).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
     return openPanel({
@@ -248,6 +262,12 @@
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
+  {#if toInstall?.kind === "port"}
+    <!-- Off by default: a port's own launcher can hold settings the player needs. -->
+    <Toggle checked={skipToGame} onclick={toggleSkipToGame}>
+      <span>Skip to game<span class="muted sub">Start {toInstall.name} straight in, past its own launcher</span></span>
+    </Toggle>
+  {/if}
   {/if}
   <GameSaves {game} />
 
@@ -305,8 +325,13 @@
           Saves folder
         </button>
         {#if game.downloaded && shortcutsAvailable()}
-          <!-- For other front ends: it starts the game through Romora, so saves still sync. -->
-          <button class="btn ghost compact-btn" title="Make a shortcut other front ends can start this game with" onclick={async () => (lib.notice = await makeShortcuts([game]))}>
+          <!-- It starts the game through Romora, so saves still sync. Desktops get it on the
+               Desktop; Android in the Shortcuts folder, by console, for other front ends. -->
+          <button
+            class="btn ghost compact-btn"
+            title={desktopShortcuts() ? "Put a shortcut to this game on the Desktop" : "Make a shortcut other front ends can start this game with"}
+            onclick={async () => (lib.notice = await makeShortcuts([game], desktopShortcuts() ? "desktop" : "folder"))}
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
             Shortcut
           </button>

@@ -195,6 +195,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             shortcuts::create_shortcuts,
+            shortcuts::create_desktop_shortcuts,
             shortcuts::take_launch_request,
             console_names,
             addons::addons_list,
@@ -314,6 +315,8 @@ pub fn run() {
             launcher::setup_game,
             launcher::game_choice,
             launcher::set_game_choice,
+            launcher::game_skip_to_game,
+            launcher::set_game_skip_to_game,
             launcher::game_setups,
             port_art::port_art,
             readme_pictures::app_pictures,

@@ -604,6 +604,8 @@ export const api = {
     call<Record<string, Choice>>("merge_favourite_choices", { choices }),
   /** Shortcuts other front ends open to play these games through Romora, one folder per console. */
   createShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_shortcuts", { games: shortcutGames(games) }),
+  /** The same shortcuts, but on the Desktop (Windows and Linux), side by side. */
+  createDesktopShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_desktop_shortcuts", { games: shortcutGames(games) }),
   /** The game a shortcut asked to play since the last call, once. */
   takeLaunchRequest: () => call<string | null>("take_launch_request"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
@@ -617,6 +619,9 @@ export const api = {
   /** Pictures from a port's or emulator's own README (its project's screenshots). */
   appPictures: (id: string) => call<string[]>("app_pictures", { id }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
+  /** Ports: whether Play hands the port the game, past its own launcher (off by default). */
+  gameSkipToGame: (id: string) => call<boolean>("game_skip_to_game", { id }),
+  setGameSkipToGame: (id: string, skip: boolean) => call<void>("set_game_skip_to_game", { id, skip }),
   runningGame: () => call<string | null>("running_game"),
   raAccount: () => call<RaAccount>("ra_account"),
   /** The password, when given, is used once to sign emulators in and is not kept. */
