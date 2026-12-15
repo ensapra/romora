@@ -8,7 +8,7 @@
 # Usage: android-container-test.sh <romora-container.apk> <guest.apk> <guest package> <rom> <rom activity>
 set -u
 apk="$1"; guest="$2"; guest_pkg="$3"; rom="$4"; rom_activity="$5"
-app=com.ensapra.romora.container
+app=com.ensapra.romora
 receiver="$app/dev.romora.app.ContainerTestReceiver"
 files="/sdcard/Android/data/$app/files"
 # What apps inside the container see as /storage/emulated/0.
@@ -70,7 +70,7 @@ sleep 20
 adb shell mkdir -p "$files"
 adb push "$guest" "$files/guest.apk" >/dev/null || exit 1
 adb shell am broadcast -n "$receiver" -a dev.romora.container.INSTALL --es path "$files/guest.apk" >/dev/null
-wait_for "INSTALL\|FAILED" 180 || echo "::warning::No install result after 3 minutes."
+wait_for "INSTALL\|FAILED" 180 || { echo "::warning::No install result after 3 minutes."; dump_logs "0-install"; }
 log
 
 # 1. The emulator on its own, with Romora in front as when a player presses Play.
