@@ -49,7 +49,11 @@ project(':compiler').projectDir = file('container-engine/compiler')
 const rootGradle = join(project, "build.gradle.kts");
 let rootText = readFileSync(rootGradle, "utf8");
 if (!rootText.includes("jitpack.io")) {
-  rootText = rootText.replace(/allprojects\s*\{\s*repositories\s*\{/, (m) => `${m}\n        maven("https://jitpack.io")`);
+  // Google's mirror of Maven Central first: Maven Central often answers CI runners with 429.
+  rootText = rootText.replace(
+    /allprojects\s*\{\s*repositories\s*\{/,
+    (m) => `${m}\n        maven("https://maven-central.storage-download.googleapis.com/maven2/")\n        maven("https://jitpack.io")`,
+  );
   writeFileSync(rootGradle, rootText);
 }
 const props = join(project, "gradle.properties");
