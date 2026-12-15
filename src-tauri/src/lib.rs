@@ -30,6 +30,7 @@ mod platforms;
 mod port_art;
 mod readme_pictures;
 mod platform;
+mod play_window;
 mod report;
 mod romm;
 #[cfg(test)]
@@ -121,10 +122,10 @@ pub fn run() {
     // Registered first, as the plugin asks, so a second copy quits before doing anything.
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-        shortcuts::LaunchRequests::offer(app, args.iter().skip(1).map(String::as_str));
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.set_focus();
+        // A game shortcut gets the small play window; opening Romora again shows Romora.
+        match shortcuts::LaunchRequests::offer(app, args.iter().skip(1).map(String::as_str)) {
+            Some(id) => play_window::for_shortcut(app, id),
+            None => play_window::show_main_window(app.clone()),
         }
     }));
     // Web pictures come through Romora's cache folder (web_pictures.rs).
@@ -145,11 +146,16 @@ pub fn run() {
             let secrets = secrets::open(&config_dir);
             app.manage(library::Library::new(app.handle(), secrets.clone()));
             app.manage(shortcuts::LaunchRequests::default());
+            app.manage(play_window::PlayWindow::default());
+            // The main window starts hidden; a game shortcut shows only the small play window.
             #[cfg(desktop)]
-            {
+            let shortcut_game = {
                 let args: Vec<String> = std::env::args().skip(1).collect();
-                shortcuts::LaunchRequests::offer(app.handle(), args.iter().map(String::as_str));
-            }
+                shortcuts::LaunchRequests::offer(app.handle(), args.iter().map(String::as_str))
+            };
+            #[cfg(mobile)]
+            let shortcut_game = None;
+            play_window::start(app.handle(), shortcut_game);
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
@@ -196,6 +202,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             shortcuts::create_shortcuts,
             shortcuts::take_launch_request,
+            play_window::show_main_window,
+            play_window::play_window_state,
+            play_window::play_window_done,
             console_names,
             addons::addons_list,
             addons::addon_set_enabled,

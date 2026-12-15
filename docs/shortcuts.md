@@ -24,6 +24,14 @@ The link is `romora://play/<game id>`. If Romora is already open, the shortcut h
 the open window. A game that isn't ready to play yet (no way to play picked, or not installed)
 opens its info instead.
 
+On Windows, Linux and macOS a shortcut opens **only a small play window**, not Romora's main
+window: it shows the game getting ready, syncing saves and playing, follows the game until it
+closes, syncs the saves again, shows the result for a moment and then quits Romora (it stays
+open, with its main window, while downloads are running). "Open Romora" in that window, a game
+that needs a choice or its info first, and any error bring the main window up. Playing from
+inside Romora uses the same small window and keeps the main window hidden until the game
+closes (`src-tauri/src/play_window.rs`, `features/play/PlayWindow.svelte`).
+
 Romora never replaces or deletes a file it didn't write: it lists its own files in
 `.romora-shortcuts.json` in the folder, and making shortcuts again only rewrites those.
 

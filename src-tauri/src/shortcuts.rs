@@ -247,13 +247,14 @@ pub struct LaunchRequests(Mutex<Option<String>>);
 
 impl LaunchRequests {
     /// Notes the game in `args` (a command line, or a file's text), if any, and tells the page.
-    pub fn offer<'a>(app: &AppHandle, args: impl IntoIterator<Item = &'a str>) {
-        let Some(id) = args.into_iter().find_map(parse_link) else { return };
+    pub fn offer<'a>(app: &AppHandle, args: impl IntoIterator<Item = &'a str>) -> Option<String> {
+        let id = args.into_iter().find_map(parse_link)?;
         log::info!("Shortcut asked to play {id}");
         if let Some(state) = app.try_state::<LaunchRequests>() {
-            *state.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+            *state.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(id.clone());
         }
         let _ = app.emit("launch-request", ());
+        Some(id)
     }
 }
 

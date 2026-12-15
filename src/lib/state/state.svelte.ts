@@ -22,6 +22,7 @@ import {
 } from "$lib/api/api";
 import { family } from "./gamepad.svelte";
 import { platform } from "$lib/platform/platform.svelte";
+import { revealMainWindow } from "$lib/platform/windowControls";
 import type { GameState } from "$lib/utils/libraryGroups";
 
 export const lib = $state({
@@ -331,7 +332,9 @@ function pullSaveThenPlay(id: string): Promise<void> {
   lib.pullingSave[id] = 0;
   let done = false;
   let last = performance.now();
-  void syncSave(id).finally(() => (done = true));
+  const synced = syncSave(id).finally(() => (done = true));
+  // A hidden window draws no frames (a shortcut's game starts with Romora hidden): just wait.
+  if (document.hidden) return synced.then(() => void delete lib.pullingSave[id]);
   return new Promise((resolve) => {
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
@@ -357,6 +360,7 @@ function pullSaveThenPlay(id: string): Promise<void> {
 async function askSaveConversion(g: Game): Promise<SaveChoice | null | undefined> {
   const [plan, settings] = await Promise.all([api.saveConversion(g.id).catch(() => null), api.syncSettings().catch(() => null)]);
   if (!plan || (settings && settings.save_conversion !== "ask")) return null;
+  revealMainWindow(); // the question needs Romora's window
   return new Promise((resolve) => {
     lib.saveConvert = {
       game: g.name,
@@ -375,12 +379,16 @@ async function askSaveConversion(g: Game): Promise<SaveChoice | null | undefined
 export async function playOrShow(g: Game, onInfo: (g: Game, cover: string | null) => void, cover: string | null = null) {
   const stopped = lib.installs[g.id]?.problem;
   if (stopped) {
+    revealMainWindow();
     lib.biosHelp = { gameId: g.id, game: g.name, missing: stopped };
     return;
   }
   const choice = await api.gameChoice(g.id).catch(() => null);
   if (choice && lib.apps.some((a) => a.id === choice)) playGame(g);
-  else onInfo(g, cover);
+  else {
+    revealMainWindow();
+    onInfo(g, cover);
+  }
 }
 
 export async function playGame(g: Game) {
@@ -398,6 +406,7 @@ export async function playGame(g: Game) {
   } catch (e) {
     lib.playing = null;
     lib.notice = `Could not play ${g.name}: ${e}`;
+    revealMainWindow();
   }
 }
 

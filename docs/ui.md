@@ -11,8 +11,8 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
-| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Glyph`, `Logo`, `OnScreenKeyboard`, `TextEntry` | `ui/`, plus `state/` for controller focus and prefs |
-| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `state/`, `api/`, `utils/` |
+| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Glyph`, `Logo`, `OnScreenKeyboard`, `TextEntry`, `Toast` | `ui/`, plus `state/` for controller focus and prefs |
+| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, `PlayStatus`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `state/`, `api/`, `utils/` |
 | `lib/features/<screen>/` | A screen and the parts only it uses: `shell`, `store`, `library`, `play`, `downloads`, `info`, `settings`, `welcome` | anything above, never another feature's internals |
 | `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, gamepad, updater, sync | `api/`, `utils/`, `platform/` |
 | `lib/api/` | Backend commands and their types (`api.ts`) and the preview's mock (`mock.ts`) | `utils/`, `platform/` |

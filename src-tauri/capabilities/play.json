@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "play-window",
+  "description": "Desktop only: the small play window shown while a game plays (play_window.rs)",
+  "platforms": ["linux", "windows", "macOS"],
+  "windows": ["play"],
+  "permissions": [
+    "core:default"
+  ]
+}

@@ -63,7 +63,24 @@ pub(super) fn emit(
         missing_bios: None,
         setup_only: false,
     };
+    follow(app, &status);
     let _ = app.emit("game-status", status);
+}
+
+/// The small play window follows what's playing (play_window.rs).
+fn follow(app: &AppHandle, status: &Status) {
+    use crate::play_window::{on_status, Phase};
+    if cfg!(mobile) {
+        return;
+    }
+    let phase = match status.stage {
+        Stage::Preparing => Phase::Start,
+        Stage::Syncing | Stage::Running => Phase::Update,
+        Stage::Finished => Phase::Done,
+        Stage::Failed => Phase::Failed,
+        Stage::ReturnedToApp | Stage::SavesSynced | Stage::SavesNotSynced => return,
+    };
+    on_status(app, &status.id, phase, status);
 }
 
 pub(super) fn emit_setup_status(app: &AppHandle, id: &str, stage: Stage, message: Option<String>) {
@@ -115,5 +132,6 @@ pub(super) fn emit_failure(app: &AppHandle, id: &str, f: Failure) {
         missing_bios: f.missing_bios,
         setup_only: false,
     };
+    follow(app, &status);
     let _ = app.emit("game-status", status);
 }
