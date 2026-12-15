@@ -186,7 +186,11 @@ fn backup_dir(saves_root: &Path, rom_id: i64, file: &str) -> PathBuf {
 
 /// Copies `bytes` into the backups and drops the oldest beyond the backups kept per file.
 fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u8]) -> Result<(), String> {
-    let dir = backup_dir(saves_root, rom_id, file);
+    backup_into(&backup_dir(saves_root, rom_id, file), origin, bytes, backups_kept())
+}
+
+/// Copies `bytes` into one file's backup folder, keeping the newest `keep`.
+fn backup_into(dir: &Path, origin: Origin, bytes: &[u8], keep: usize) -> Result<(), String> {
     let tag = match origin {
         Origin::Device => "device",
         Origin::Romm => "romm",
@@ -199,8 +203,47 @@ fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u
         name = format!("{}-{tag}-{n}", romm::now());
     }
     write_atomic(&dir.join(name), bytes)?;
-    prune_backups(&dir, backups_kept());
+    prune_backups(dir, keep.max(1));
     Ok(())
+}
+
+/// Where a game's saves that stay on this device (no RomM) keep their backups: inside the
+/// game's save folder, hidden, so neither sync nor an emulator ever reads them.
+pub const LOCAL_BACKUPS: &str = ".romora-backups";
+/// Save files above this size are not copied for a backup (no console save comes close).
+const LOCAL_BACKUP_LIMIT: u64 = 64 * 1024 * 1024;
+
+/// The game's save files as they were before a game ran, for saves kept only in the saves
+/// folder: once the game's newer saves replace them, the old ones go to the backups, as
+/// RomM sync does with a replaced save.
+pub struct LocalCopies {
+    dir: PathBuf,
+    files: BTreeMap<String, Vec<u8>>,
+    keep: usize,
+}
+
+impl LocalCopies {
+    pub fn take(dir: &Path, keep: usize) -> Self {
+        let files = local_files(dir)
+            .into_iter()
+            .filter(|(_, path)| std::fs::metadata(path).is_ok_and(|m| m.len() <= LOCAL_BACKUP_LIMIT))
+            .filter_map(|(name, path)| Some((name, std::fs::read(path).ok()?)))
+            .collect();
+        Self { dir: dir.to_path_buf(), files, keep }
+    }
+
+    /// Backs up each file whose content changed since `take`. Returns how many.
+    pub fn back_up_replaced(self) -> Result<usize, String> {
+        let mut n = 0;
+        for (name, before) in &self.files {
+            let replaced = std::fs::read(self.dir.join(name)).map_or(true, |now| &now != before);
+            if replaced {
+                backup_into(&self.dir.join(LOCAL_BACKUPS).join(sanitize(name)), Origin::Device, before, self.keep)?;
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
 }
 
 fn backup_files(dir: &Path) -> Vec<(i64, Origin, PathBuf)> {
@@ -834,6 +877,30 @@ fn prune_all_backups(saves_root: &Path, keep: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_saves_keep_a_backup_of_what_a_newer_save_replaced() {
+        let dir = std::env::temp_dir().join(format!("romora-local-copies-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("card.zip"), b"old").unwrap();
+        std::fs::write(dir.join("same.sav"), b"same").unwrap();
+        let before = LocalCopies::take(&dir, 2);
+        std::fs::write(dir.join("card.zip"), b"new").unwrap();
+        assert_eq!(before.back_up_replaced().unwrap(), 1);
+        let kept = backup_files(&dir.join(LOCAL_BACKUPS).join("card.zip"));
+        assert_eq!(kept.len(), 1);
+        assert_eq!(std::fs::read(&kept[0].2).unwrap(), b"old");
+        // Only the newest backups stay, and backups are never read as saves.
+        for n in 0..3 {
+            let before = LocalCopies::take(&dir, 2);
+            std::fs::write(dir.join("card.zip"), format!("v{n}")).unwrap();
+            before.back_up_replaced().unwrap();
+        }
+        assert_eq!(backup_files(&dir.join(LOCAL_BACKUPS).join("card.zip")).len(), 2);
+        assert_eq!(local_files(&dir).keys().collect::<Vec<_>>(), ["card.zip", "same.sav"]);
+        std::fs::remove_dir_all(dir).ok();
+    }
     use crate::locks::MutexExt;
     use std::sync::Mutex;
 

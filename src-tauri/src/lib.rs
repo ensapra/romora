@@ -315,6 +315,8 @@ pub fn run() {
             launcher::setup_game,
             launcher::game_choice,
             launcher::set_game_choice,
+            launcher::game_skip_to_game,
+            launcher::set_game_skip_to_game,
             launcher::game_setups,
             port_art::port_art,
             readme_pictures::app_pictures,

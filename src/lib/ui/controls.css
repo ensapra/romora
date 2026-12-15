@@ -165,7 +165,8 @@
   background: var(--surface);
   border-radius: var(--radius-control);
 }
-.settings-page .sub { display: block; font-size: var(--font-caption); font-weight: 400; }
+.settings-page .sub,
+.toggle-label .sub { display: block; font-size: var(--font-caption); font-weight: 400; }
 .settings-page .small { margin: 4px 0 0; }
 .settings-page .ok-note { color: var(--accent); }
 .settings-page .field.num { width: 100%; }

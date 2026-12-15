@@ -71,7 +71,8 @@ capability contract and the distinction between automated evidence and real-devi
 - **Pick and play.** Romora downloads the ROM, installs the best port or emulator, fetches the
   BIOS, applies sensible settings and launches the game. Ports that ship a
   [`recomplauncher.json`](docs/recomplauncher-support.md) profile get their setup (game files,
-  extraction, first build) and saves handled the same way.
+  extraction, first build) and saves handled the same way. Ports open their own
+  launcher first, unless you turn on "Skip to game" for that game.
 - **[Handoff](https://github.com/ensapra/handoff-spec) support.** Games and emulators that ship a
   `handoff.json` are started, given their files and BIOS, and have their saves synced with RomM
   through their own commands, on desktop and Android ([details](docs/handoff-support.md)).
