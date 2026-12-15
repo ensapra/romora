@@ -10,7 +10,7 @@
   import { api, type Details, type Game, type PlayOption } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { installStage, lib, loadSetups, prepareGame, removal, removalNote, syncSave } from "$lib/state/state.svelte";
-  import { makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
+  import { desktopShortcuts, makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
@@ -305,8 +305,13 @@
           Saves folder
         </button>
         {#if game.downloaded && shortcutsAvailable()}
-          <!-- For other front ends: it starts the game through Romora, so saves still sync. -->
-          <button class="btn ghost compact-btn" title="Make a shortcut other front ends can start this game with" onclick={async () => (lib.notice = await makeShortcuts([game]))}>
+          <!-- It starts the game through Romora, so saves still sync. Desktops get it on the
+               Desktop; Android in the Shortcuts folder, by console, for other front ends. -->
+          <button
+            class="btn ghost compact-btn"
+            title={desktopShortcuts() ? "Put a shortcut to this game on the Desktop" : "Make a shortcut other front ends can start this game with"}
+            onclick={async () => (lib.notice = await makeShortcuts([game], desktopShortcuts() ? "desktop" : "folder"))}
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
             Shortcut
           </button>
