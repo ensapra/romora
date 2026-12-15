@@ -12,8 +12,8 @@ pub struct Profile {
     #[serde(default)] pub start: Option<Step>,
     pub prepare: Option<Preparation>,
     #[serde(default)] pub config: Vec<Config>,
-    #[serde(default)] pub folders: BTreeMap<String, Vec<Place>>,
-    #[serde(default)] pub saves: Vec<String>,
+    #[serde(default, deserialize_with = "lenient::places_map")] pub folders: BTreeMap<String, Vec<Place>>,
+    #[serde(default, deserialize_with = "lenient::one_or_many")] pub saves: Vec<String>,
     #[serde(default)] pub settings: Vec<Value>,
     #[serde(default)] pub exit_codes: BTreeMap<String, String>,
     #[serde(default)] pub games: Vec<Subgame>,
@@ -22,17 +22,17 @@ pub struct Profile {
 
 #[derive(Debug, Deserialize)]
 pub struct Step {
-    pub program: Vec<String>,
+    #[serde(deserialize_with = "lenient::one_or_many")] pub program: Vec<String>,
     #[serde(default)] pub args: Vec<String>,
     #[serde(default)] pub env: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Preparation {
-    pub program: Vec<String>,
+    #[serde(deserialize_with = "lenient::one_or_many")] pub program: Vec<String>,
     #[serde(default)] pub args: Vec<String>,
     #[serde(default)] pub env: BTreeMap<String, String>,
-    #[serde(default)] pub done: Vec<String>,
+    #[serde(default, deserialize_with = "lenient::one_or_many")] pub done: Vec<String>,
     pub label: Option<String>,
     #[serde(default)] pub keeps_copy: bool,
     #[serde(default)] pub options: Vec<PrepareOption>,
@@ -60,7 +60,7 @@ pub struct Subgame {
     pub name: String,
     #[serde(default)] pub args: Vec<String>,
     #[serde(default)] pub inputs: Vec<String>,
-    pub saves: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "lenient::maybe_one_or_many")] pub saves: Option<Vec<String>>,
     pub title_id: Option<String>,
 }
 
@@ -103,16 +103,74 @@ pub struct LegacyGame {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(from = "lenient::PlaceForm")]
 pub struct Place {
     pub path: String,
-    #[serde(rename = "if")] pub condition: Option<String>,
+    pub condition: Option<String>,
+}
+
+/// Profiles in the wild sometimes give one path where the format lists several (`"file":
+/// "{install}/settings.ini"`), or a bare path for a place. Both mean the obvious thing, so
+/// they are read as a list of one rather than refusing the whole profile.
+mod lenient {
+    use super::*;
+    use serde::Deserializer;
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany<T> {
+        Many(Vec<T>),
+        One(T),
+    }
+
+    impl<T> From<OneOrMany<T>> for Vec<T> {
+        fn from(v: OneOrMany<T>) -> Self {
+            match v {
+                OneOrMany::Many(list) => list,
+                OneOrMany::One(one) => vec![one],
+            }
+        }
+    }
+
+    pub fn one_or_many<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
+        OneOrMany::deserialize(d).map(Into::into)
+    }
+
+    pub fn maybe_one_or_many<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Vec<T>>, D::Error> {
+        Option::<OneOrMany<T>>::deserialize(d).map(|v| v.map(Into::into))
+    }
+
+    pub fn places_map<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, Vec<Place>>, D::Error> {
+        let map = BTreeMap::<String, OneOrMany<Place>>::deserialize(d)?;
+        Ok(map.into_iter().map(|(k, v)| (k, v.into())).collect())
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    pub enum PlaceForm {
+        Path(String),
+        Full {
+            path: String,
+            #[serde(rename = "if")]
+            condition: Option<String>,
+        },
+    }
+
+    impl From<PlaceForm> for Place {
+        fn from(form: PlaceForm) -> Self {
+            match form {
+                PlaceForm::Path(path) => Place { path, condition: None },
+                PlaceForm::Full { path, condition } => Place { path, condition },
+            }
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Config {
     pub id: Option<String>,
     pub format: String,
-    pub file: Vec<Place>,
+    #[serde(deserialize_with = "lenient::one_or_many")] pub file: Vec<Place>,
     pub game_path: Option<String>,
     #[serde(default)] pub ensure: BTreeMap<String, String>,
     #[serde(default)] pub always: BTreeMap<String, String>,
