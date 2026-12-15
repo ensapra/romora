@@ -626,3 +626,23 @@ fn folders_told_on_the_command_line_stay_in_the_ports_folder() {
     assert!(setup.paths.path("{local}/x").unwrap().starts_with(&real));
     assert!(setup.paths.writable_path("{local}/x").is_err());
 }
+
+#[test]
+fn single_paths_read_as_lists_of_one() {
+    // Profiles seen in RecompLauncher's catalog (2026-12-15) give one path where the format lists several.
+    let profile: crate::recomp::profile::Profile = serde_json::from_value(serde_json::json!({
+        "format": 1,
+        "start": {"program": "game.exe"},
+        "prepare": {"program": ["build.exe"], "done": "{install}/data/game/super3d_game.dll"},
+        "config": [{"format": "ini", "file": "{install}/vc3-data/settings.ini"}],
+        "folders": {"saves": "{install}/saves", "config": [{"path": "{config}/x", "if": "{install}/y"}]},
+        "saves": "{install}/saves"
+    }))
+    .unwrap();
+    assert_eq!(profile.start.unwrap().program, ["game.exe"]);
+    assert_eq!(profile.prepare.unwrap().done, ["{install}/data/game/super3d_game.dll"]);
+    assert_eq!(profile.config[0].file[0].path, "{install}/vc3-data/settings.ini");
+    assert_eq!(profile.folders["saves"][0].path, "{install}/saves");
+    assert_eq!(profile.folders["config"][0].condition.as_deref(), Some("{install}/y"));
+    assert_eq!(profile.saves, ["{install}/saves"]);
+}
