@@ -924,6 +924,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "storage_folders":
       return folderList() as T;
+    case "create_desktop_shortcuts":
+      return { folder: "C:\\Users\\you\\Desktop", written: args.games.length, kept: [] } as T;
     case "create_shortcuts":
       return { folder: folders.shortcuts ?? `${base}\\shortcuts`, written: args.games.length, kept: [] } as T;
     case "take_launch_request":

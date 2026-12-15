@@ -7,12 +7,16 @@ import { lib, playOrShow } from "./state.svelte";
 /** Windows (.lnk), Linux (.desktop) and Android (.romora files); not macOS yet. */
 export const shortcutsAvailable = () => ["windows", "linux", "android"].includes(platform.info.os);
 
-/** Makes shortcuts for `games` and says what happened, as a notice. */
-export async function makeShortcuts(games: Game[]): Promise<string> {
+/** Windows and Linux have a Desktop to put a single game's shortcut on. */
+export const desktopShortcuts = () => ["windows", "linux"].includes(platform.info.os);
+
+/** Makes shortcuts for `games` (in the Shortcuts folder, or on the Desktop) and says what
+ * happened, as a notice. */
+export async function makeShortcuts(games: Game[], where: "folder" | "desktop" = "folder"): Promise<string> {
   const list = games.filter((g) => !g.save_only);
   if (!list.length) return "No games on this device to make shortcuts for yet.";
   try {
-    const r = await api.createShortcuts(list);
+    const r = await (where === "desktop" ? api.createDesktopShortcuts(list) : api.createShortcuts(list));
     const made = r.written === 1 && list.length === 1 ? `Shortcut for ${list[0].name} made` : `${r.written} shortcut${r.written === 1 ? "" : "s"} made`;
     const kept = r.kept.length ? `; ${r.kept.length} file${r.kept.length === 1 ? "" : "s"} already there kept as they were` : "";
     return `${made} in ${r.folder}${kept}.`;

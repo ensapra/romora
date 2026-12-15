@@ -11,6 +11,10 @@
 //!   with Romora (an intent with the file's content:// link, see LaunchRequestPlugin.kt), the way
 //!   it would hand a ROM to an emulator. docs/shortcuts.md shows the setup for each front end.
 //!
+//! On Windows and Linux a single game's Shortcut button puts it on the Desktop instead, so it
+//! can be double-clicked right away; the list of Desktop files Romora wrote is kept in its own
+//! app data, not on the Desktop.
+//!
 //! The link is `romora://play/<game id>`. Romora never replaces or deletes a file it did not
 //! write: the files it wrote are listed in `.romora-shortcuts.json` in the folder.
 
@@ -37,7 +41,7 @@ pub struct ShortcutGame {
 
 #[derive(Debug, Default, Serialize)]
 pub struct ShortcutReport {
-    /// The Shortcuts folder.
+    /// The folder the shortcuts went to: the Shortcuts folder, or the Desktop.
     pub folder: String,
     pub written: usize,
     /// Files that were already there and not written by Romora, left as they are.
@@ -187,20 +191,38 @@ fn write_lnk(_path: &Path, _game: &ShortcutGame) -> Result<(), String> {
     Err("Windows shortcuts are made on Windows only.".into())
 }
 
-/// The files Romora wrote in `root`, relative, with `/` separators.
-fn read_manifest(root: &Path) -> BTreeSet<String> {
-    std::fs::read(root.join(MANIFEST)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+/// The files Romora wrote under a folder, relative, with `/` separators.
+fn read_manifest(manifest: &Path) -> BTreeSet<String> {
+    std::fs::read(manifest).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-/// Writes a shortcut per game into `root/<console>/<name>.<ext>`. A file already there is only
-/// replaced when Romora wrote it before.
-fn write_all(root: &Path, format: Format, games: &[ShortcutGame]) -> Result<ShortcutReport, String> {
+/// Where shortcuts are written and how they are laid out.
+struct Target<'a> {
+    root: &'a Path,
+    /// The list of files Romora wrote under `root`.
+    manifest: PathBuf,
+    /// One folder per console (the Shortcuts folder), or all side by side (the Desktop).
+    by_console: bool,
+}
+
+impl<'a> Target<'a> {
+    /// The Shortcuts folder: by console, with its list inside.
+    fn shortcuts(root: &'a Path) -> Self {
+        Self { root, manifest: root.join(MANIFEST), by_console: true }
+    }
+}
+
+/// Writes a shortcut per game into the target (`<console>/<name>.<ext>` or `<name>.<ext>`). A file
+/// already there is only replaced when Romora wrote it before.
+fn write_all(target: &Target, format: Format, games: &[ShortcutGame]) -> Result<ShortcutReport, String> {
+    let root = target.root;
     std::fs::create_dir_all(root).map_err(|e| format!("Could not create {}: {e}", root.display()))?;
-    let mut ours = read_manifest(root);
+    let mut ours = read_manifest(&target.manifest);
     let mut report = ShortcutReport { folder: root.to_string_lossy().into_owned(), ..Default::default() };
     let mut first_error = None;
     for game in games {
-        let rel = format!("{}/{}.{}", console_folder(&game.platform), sanitize(&game.name), format.ext());
+        let file = format!("{}.{}", sanitize(&game.name), format.ext());
+        let rel = if target.by_console { format!("{}/{file}", console_folder(&game.platform)) } else { file };
         let path = root.join(&rel);
         if path.exists() && !ours.contains(&rel) {
             report.kept.push(rel);
@@ -221,7 +243,10 @@ fn write_all(root: &Path, format: Format, games: &[ShortcutGame]) -> Result<Shor
         }
     }
     let list = serde_json::to_vec_pretty(&ours).map_err(|e| e.to_string())?;
-    std::fs::write(root.join(MANIFEST), list).map_err(|e| format!("Could not write {}: {e}", root.join(MANIFEST).display()))?;
+    if let Some(dir) = target.manifest.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    std::fs::write(&target.manifest, list).map_err(|e| format!("Could not write {}: {e}", target.manifest.display()))?;
     match first_error {
         Some(e) if report.written == 0 => Err(e),
         _ => Ok(report),
@@ -236,7 +261,21 @@ pub async fn create_shortcuts(app: AppHandle, lib: State<'_, Library>, games: Ve
         return Err("Front ends can only read shortcuts in shared storage: allow Romora \"All files access\" first.".into());
     }
     let root = lib.folder(Place::Shortcuts);
-    tauri::async_runtime::spawn_blocking(move || write_all(&root, format, &games)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || write_all(&Target::shortcuts(&root), format, &games)).await.map_err(|e| e.to_string())?
+}
+
+/// Puts a shortcut for each game on the Desktop (Windows and Linux), ready to double-click.
+#[tauri::command]
+pub async fn create_desktop_shortcuts(app: AppHandle, games: Vec<ShortcutGame>) -> Result<ShortcutReport, String> {
+    let format = format()?;
+    if format == Format::Romora {
+        return Err("Android has no Desktop: use the Shortcuts folder.".into());
+    }
+    let desktop = app.path().desktop_dir().map_err(|e| format!("Could not find the Desktop: {e}"))?;
+    let manifest = app.path().app_data_dir().map_err(|e| e.to_string())?.join("desktop-shortcuts.json");
+    tauri::async_runtime::spawn_blocking(move || write_all(&Target { root: &desktop, manifest, by_console: false }, format, &games))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 // ---------- Opening a shortcut ----------
@@ -352,14 +391,32 @@ mod tests {
         std::fs::create_dir_all(root.join("snes")).unwrap();
         std::fs::write(root.join("snes/Mine.romora"), "player's file").unwrap();
         let games = [game("romm:1", "Mine", "snes"), game("romm:2", "Zelda: ALttP", "snes"), game("romm:3", "Mario 64", "n64")];
-        let report = write_all(&root, Format::Romora, &games).unwrap();
+        let report = write_all(&Target::shortcuts(&root), Format::Romora, &games).unwrap();
         assert_eq!(report.written, 2);
         assert_eq!(report.kept, vec!["snes/Mine.romora".to_string()]);
         assert_eq!(std::fs::read_to_string(root.join("snes/Mine.romora")).unwrap(), "player's file");
         assert_eq!(std::fs::read_to_string(root.join("snes/Zelda_ ALttP.romora")).unwrap(), "romora://play/romm:2\n");
         // Its own files are rewritten on the next run.
-        let again = write_all(&root, Format::Romora, &games).unwrap();
+        let again = write_all(&Target::shortcuts(&root), Format::Romora, &games).unwrap();
         assert_eq!((again.written, again.kept.len()), (2, 1));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn desktop_shortcuts_sit_side_by_side_with_their_list_elsewhere() {
+        let base = std::env::temp_dir().join(format!("romora-desktop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let desktop = base.join("Desktop");
+        std::fs::create_dir_all(&desktop).unwrap();
+        std::fs::write(desktop.join("Mine.romora"), "player's file").unwrap();
+        let target = Target { root: &desktop, manifest: base.join("data/desktop-shortcuts.json"), by_console: false };
+        let games = [game("romm:1", "Mine", "snes"), game("romm:2", "Mario 64", "n64")];
+        let report = write_all(&target, Format::Romora, &games).unwrap();
+        assert_eq!((report.written, report.kept.clone()), (1, vec!["Mine.romora".to_string()]));
+        assert_eq!(std::fs::read_to_string(desktop.join("Mine.romora")).unwrap(), "player's file");
+        assert!(desktop.join("Mario 64.romora").exists());
+        assert!(!desktop.join(MANIFEST).exists());
+        assert_eq!(read_manifest(&target.manifest), BTreeSet::from(["Mario 64.romora".to_string()]));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -195,6 +195,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             shortcuts::create_shortcuts,
+            shortcuts::create_desktop_shortcuts,
             shortcuts::take_launch_request,
             console_names,
             addons::addons_list,
