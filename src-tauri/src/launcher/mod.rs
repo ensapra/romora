@@ -9,6 +9,7 @@
 //! - `process`: starts the program or the Android intent
 //! - `handoff`: a port or emulator's own `handoff.json` (launch, files, saves)
 
+mod app_data;
 mod app_folders;
 mod bridge;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -186,6 +187,17 @@ pub async fn game_setups(app: AppHandle) -> BTreeMap<String, GameSetup> {
 pub async fn set_game_choice(app: AppHandle, id: String, option: String) -> Result<(), String> {
     manifest(&option)?;
     app.state::<Launcher>().records.update(&id, |r| r.choice = Some(option))
+}
+
+/// Whether Play hands this game's port the game so it starts past the port's own launcher.
+#[tauri::command]
+pub fn game_skip_to_game(launcher: State<'_, Launcher>, id: String) -> bool {
+    launcher.records.get(&id).skip_to_game
+}
+
+#[tauri::command]
+pub fn set_game_skip_to_game(launcher: State<'_, Launcher>, id: String, skip: bool) -> Result<(), String> {
+    launcher.records.update(&id, |r| r.skip_to_game = skip)
 }
 
 /// The folder an installed catalog app lives in.
@@ -464,6 +476,20 @@ pub async fn open_game_folder(app: AppHandle, id: String, which: String) -> Resu
     crate::platform::open_folder(&app, &dir)
 }
 
+/// Brings the emulator's (or port's) saves back to the game's save folder. Saves that stay
+/// in the saves folder rather than on RomM keep a backup of each one a newer save replaces,
+/// as RomM sync does.
+pub(super) fn collect_saves(app: &AppHandle, b: &bridge::Bridge, game: &GameFile, since: std::time::SystemTime) -> Result<usize, String> {
+    let lib = app.state::<Library>();
+    let on_romm = lib.saves_on_romm() && game.id.starts_with(crate::sources::romm::ID_PREFIX);
+    let before = (!on_romm).then(|| saves::LocalCopies::take(&game.save_dir, lib.settings().backups_kept()));
+    let n = bridge::collect(b, &game.save_dir, &game.path, since)?;
+    if let Some(before) = before {
+        before.back_up_replaced().map_err(|e| format!("the replaced save could not be backed up: {e}"))?;
+    }
+    Ok(n)
+}
+
 /// After a game: counts the time, brings its saves back and syncs them, frees the slot.
 async fn finish(
     app: &AppHandle,
@@ -496,7 +522,7 @@ async fn finish(
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
     // Files written from a little before the session started are this game's.
     let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
-    let collected = emulator_saves.map_or(Ok(0), |b| bridge::collect(b, &game.save_dir, &game.path, since));
+    let collected = emulator_saves.map_or(Ok(0), |b| collect_saves(app, b, game, since));
     match collected {
         Ok(_) => notes.extend(session::after_play(saves::sync_game(app, &game.id).await)),
         // Uploading the old copy after collection failed could replace the newer save.

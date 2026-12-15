@@ -92,31 +92,57 @@ fn fill(path: &str, at: &Where) -> Option<String> {
         }
         None => path,
     };
+    // A program's own data folder, wherever the player moved it.
+    let path = super::app_data::fill(&path, at.program_dir);
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.
     (!path.contains('{') && !path.contains("..")).then_some(path)
 }
 
-/// `path` with each `*` segment replaced by the folder there that matches (the most recently
-/// changed one when several do). None when a segment matches nothing yet.
+/// Whether a path segment is a pattern: `*` stands for any run of characters, and `a|b`
+/// lists the names it may be (`USA|EUR|JAP`).
+fn is_pattern(segment: &str) -> bool {
+    segment.contains('*') || segment.contains('|')
+}
+
+fn segment_matches(pattern: &str, name: &str) -> bool {
+    pattern.split('|').any(|p| wildcard(p, name))
+}
+
+/// `path` with each pattern segment replaced by the folder there that matches: one the rest
+/// of the path is already in wins (the most recently changed when several), else the most
+/// recently changed match. A list of names with no match yet stands for its first name.
+/// None when a `*` segment matches nothing yet.
 fn expand(path: &str) -> Option<PathBuf> {
-    if !path.contains('*') {
-        return Some(PathBuf::from(path));
+    let parts: Vec<String> = Path::new(path).components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    expand_from(PathBuf::new(), &parts)
+}
+
+fn expand_from(mut out: PathBuf, parts: &[String]) -> Option<PathBuf> {
+    let Some(at) = parts.iter().position(|p| is_pattern(p)) else {
+        out.extend(parts);
+        return Some(out);
+    };
+    out.extend(&parts[..at]);
+    let (pattern, rest) = (&parts[at], &parts[at + 1..]);
+    let mut matches: Vec<(Option<SystemTime>, PathBuf)> = std::fs::read_dir(&out)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && segment_matches(pattern, &e.file_name().to_string_lossy()))
+                .map(|e| (e.metadata().and_then(|m| m.modified()).ok(), e.path()))
+                .collect()
+        })
+        .unwrap_or_default();
+    matches.sort_by(|a, b| b.0.cmp(&a.0));
+    let found = matches.iter().filter_map(|(_, dir)| expand_from(dir.clone(), rest)).find(|full| full.exists());
+    if found.is_some() {
+        return found;
     }
-    let mut out = PathBuf::new();
-    for part in Path::new(path).components() {
-        let text = part.as_os_str().to_string_lossy();
-        if !text.contains('*') {
-            out.push(part);
-            continue;
-        }
-        let best = std::fs::read_dir(&out)
-            .ok()?
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && wildcard(&text, &e.file_name().to_string_lossy()))
-            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?;
-        out.push(best.file_name());
+    match matches.first() {
+        Some((_, dir)) => expand_from(dir.clone(), rest),
+        None if !pattern.contains('*') => expand_from(out.join(pattern.split('|').next()?), rest),
+        None => None,
     }
-    Some(out)
 }
 
 /// The folder the player picked in the program: the suggested one when it has the marker,
@@ -482,4 +508,24 @@ mod tests {
         assert!(wildcard("ULUS*", "ulus10041DATA") && !wildcard("ULUS*", "NPJH5") && wildcard("a*c", "abc"));
         std::fs::remove_dir_all(root).ok();
     }
+
+    #[test]
+    fn name_lists_pick_the_folder_that_has_the_saves() {
+        let root = tmp("alternatives");
+        let data = root.join("Dusklight");
+        for d in ["mods", "texture_replacements"] {
+            std::fs::create_dir_all(data.join(d)).unwrap();
+        }
+        let path = format!("{}/USA|EUR|JAP/Card A", data.display());
+        // No region folder yet: the first name stands in, never another folder.
+        assert_eq!(expand(&path), Some(data.join("USA/Card A")));
+        // The player's European copy made its card: that one.
+        std::fs::create_dir_all(data.join("EUR/Card A")).unwrap();
+        std::fs::create_dir_all(data.join("JAP")).unwrap();
+        assert_eq!(expand(&path), Some(data.join("EUR/Card A")));
+        // `*` still needs a folder to match.
+        assert_eq!(expand(&format!("{}/x*/Card A", data.display())), None);
+        std::fs::remove_dir_all(root).ok();
+    }
+
 }

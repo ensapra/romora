@@ -27,6 +27,10 @@ pub struct Record {
     /// can't see the game close). Cleared once they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_sync: Option<i64>,
+    /// Ports: hand the port the game so it starts straight away, past its own launcher.
+    /// Off by default: a port's launcher can hold settings the player needs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_to_game: bool,
 }
 
 impl Record {

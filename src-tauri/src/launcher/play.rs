@@ -153,6 +153,14 @@ pub(super) async fn run(
         core: None,
     };
     let window = lib.settings().window_mode;
+    // Ports open their own launcher unless the player chose "Skip to game" for this game.
+    let record = app.state::<Launcher>().records.get(id);
+    let skip_to_game = m.kind != Kind::Port || record.skip_to_game;
+    let launcher_note = format!(
+        "{} opens its own launcher first (turn on \"Skip to game\" in the game's info to go straight in). If it asks for your game, it is at {}",
+        m.name,
+        game.path.display()
+    );
     let args = spec::args(&build, m.kind, window, &values);
     if !manifest_setup
         && handoff.is_none()
@@ -282,7 +290,11 @@ pub(super) async fn run(
         // seconds, and the window focus event may arrive while this command unwinds.
         start_session(app);
         // Experimental: an app in Romora's app container starts there.
-        let intent = spec::intent(android, &values);
+        let launch_plain = (!skip_to_game).then(|| spec::intent_without_game(android)).flatten();
+        if launch_plain.is_some() && record.sessions == 0 {
+            notes.push(launcher_note.clone());
+        }
+        let intent = spec::intent(launch_plain.as_ref().unwrap_or(android), &values);
         if crate::platform::container::has(app, &android.package) {
             crate::platform::container::start(app, &intent)?;
         } else {
@@ -370,7 +382,7 @@ pub(super) async fn run(
         if let Some(bridge) = &emulator_saves {
             bridge::put_in_place(&game.save_dir, bridge, &game.path)?;
         }
-        let cmd = match native_command {
+        let mut cmd = match native_command {
             Some(mut cmd) => {
                 if handoff_command.is_some() {
                     cmd.env.extend(env);
@@ -379,6 +391,14 @@ pub(super) async fn run(
             }
             None => spec::Command { program, args, cwd, env, completion: None },
         };
+        if !skip_to_game {
+            if let Some(plain) = spec::without_game(&cmd.args, &game.path) {
+                cmd.args = plain;
+                if record.sessions == 0 {
+                    notes.push(launcher_note.clone());
+                }
+            }
+        }
         // BIOS downloads and configuration are preparation, not time spent playing.
         let (started, started_unix) = start_session(app);
         emit(

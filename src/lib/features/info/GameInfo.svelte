@@ -15,6 +15,7 @@
   import { openPanel } from "$lib/state/gamepad.svelte";
   import HintBar from "$lib/ui/HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
+  import Toggle from "$lib/ui/Toggle.svelte";
   import GameSaves from "./GameSaves.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
   import { recommendForSave } from "$lib/utils/playOptions";
@@ -67,6 +68,18 @@
   let choice = $state<string | null>(null);
   let setupBusy = $state(false);
   let setupAvailable = $state(false);
+  /** Ports: hand the port the game so it starts straight in, past its own launcher. */
+  let skipToGame = $state(false);
+  async function toggleSkipToGame() {
+    const next = !skipToGame;
+    skipToGame = next;
+    try {
+      await api.setGameSkipToGame(game.id, next);
+    } catch (e) {
+      skipToGame = !next;
+      error = String(e);
+    }
+  }
 
   let details = $state<Details | null>(null);
   let error = $state("");
@@ -104,6 +117,7 @@
         if (!details) error = String(e);
       });
     api.gameChoice(game.id).then((c) => (choice = c)).catch(() => {});
+    api.gameSkipToGame(game.id).then((s) => (skipToGame = s)).catch(() => {});
     api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then(async (o) => (options = recommendForSave(o, await api.saveCompat(game.id, o.map((x) => x.id)).catch(() => null)))).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
     return openPanel({
@@ -248,6 +262,12 @@
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
+  {#if toInstall?.kind === "port"}
+    <!-- Off by default: a port's own launcher can hold settings the player needs. -->
+    <Toggle checked={skipToGame} onclick={toggleSkipToGame}>
+      <span>Skip to game<span class="muted sub">Start {toInstall.name} straight in, past its own launcher</span></span>
+    </Toggle>
+  {/if}
   {/if}
   <GameSaves {game} />
 

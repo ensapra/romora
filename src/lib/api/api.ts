@@ -617,6 +617,9 @@ export const api = {
   /** Pictures from a port's or emulator's own README (its project's screenshots). */
   appPictures: (id: string) => call<string[]>("app_pictures", { id }),
   setGameChoice: (id: string, option: string) => call<void>("set_game_choice", { id, option }),
+  /** Ports: whether Play hands the port the game, past its own launcher (off by default). */
+  gameSkipToGame: (id: string) => call<boolean>("game_skip_to_game", { id }),
+  setGameSkipToGame: (id: string, skip: boolean) => call<void>("set_game_skip_to_game", { id, skip }),
   runningGame: () => call<string | null>("running_game"),
   raAccount: () => call<RaAccount>("ra_account"),
   /** The password, when given, is used once to sign emulators in and is not kept. */

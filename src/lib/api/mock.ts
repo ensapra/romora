@@ -146,6 +146,8 @@ games.push({
 
 let conflictPolicy = "keep_newest";
 let windowMode: WindowMode = "fullscreen";
+/** Games whose port starts straight in (Skip to game). */
+const skipToGame = new Set<string>();
 let prereleases = false;
 
 // What the libretro thumbnails covers Addon answers in the app (addons/libretro-thumbnails/covers.rhai),
@@ -1048,6 +1050,12 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return (choices.get(args.id) ?? null) as T;
     case "set_game_choice":
       choices.set(args.id, args.option);
+      return undefined as T;
+    case "game_skip_to_game":
+      return skipToGame.has(args.id) as T;
+    case "set_game_skip_to_game":
+      if (args.skip) skipToGame.add(args.id);
+      else skipToGame.delete(args.id);
       return undefined as T;
     case "native_setup_available":
       return false as T;

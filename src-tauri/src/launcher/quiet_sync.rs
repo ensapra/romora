@@ -116,7 +116,7 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
         }
     } else if let Some(b) = emulator_saves(app, &game) {
         let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
-        bridge::collect(&b, &game.save_dir, &game.path, since)
+        super::collect_saves(app, &b, &game, since)
             .map_err(|e| format!("Saves could not be collected: {e}"))?;
     }
     let report = saves::sync_game(app, game_id).await?;
