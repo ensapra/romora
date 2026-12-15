@@ -184,6 +184,7 @@ can't read files, reach the network, load modules or `eval`, and its operations,
 | `console_slug(name)` | RomM platform slug for a console name (`Sony - PlayStation` → `psx`), else `""` |
 | `url_encode(text)` | Text made safe for one part of an address (`%20` for a space) |
 | `strip_accents(text)` | Latin letters without accents (`Pokémon` → `Pokemon`) |
+| `same_title(a, b)` | Whether two titles name the same game, by Romora's one rule (tags in brackets, punctuation, a moved article, accents and Roman numerals don't count) |
 
 `catalog(responses, ctx)` gets a map of request id to its JSON (paged requests come as one
 array) and returns an array of [entries](addon-entries.md), or
@@ -242,7 +243,7 @@ automatically); it is not an Addon yet. The plan is to move it into an Addon SDK
 "covers": { "script": "covers.rhai", "data": "systems.json" }
 ```
 
-`covers(game, data)` gets `#{ console, names, title, kind }`: the console (RomM slug), the
+`covers(game, data)` gets `#{ console, console_name, names, title, kind }`: the console (RomM slug) and its full name (`Nintendo Switch 2`), the
 game's dump file names to try (best first; empty when only a title is known, as for the game a
 port plays), the title, and `kind`: `"boxart"`, `"title"` (a wide title screen) or `"snap"` (a
 picture of the game being played, for the info page's slideshow). `icons(app,
@@ -250,6 +251,14 @@ data)` gets `#{ id, name, kind, repo, forge, android_package }`. `data` is the p
 named by `data`, or `()`. Both return an array of `https` addresses to try, best first; any not
 on the Addon's `hosts` is dropped. Romora fetches them when a picture is shown, keeps game
 covers in its cache and nothing else. Shapes: [`pictures.schema.json`](../addons/schema/v1/pictures.schema.json).
+
+**Searched sources.** When a source must be searched before its picture is known (a wiki, a
+game database), `covers` returns `#{ search: "https://…" }` in the list instead of an address,
+and the script defines `pick(answer, game, data)`. Romora only searches when a view gets that
+far down the list (two searches at a time, across all Addons), passes the JSON answer to `pick`
+with the same `game`, and tries the addresses `pick` returns, best first. A miss is remembered
+for a while like any other. Only answer for games you can tell apart: check the title with
+`same_title` and leave out results you aren't sure of, since a wrong cover is worse than none.
 
 **Info page slideshow.** Every info page (game, port, emulator) shows a slideshow of pictures,
 fetched when first shown and kept in the app's cache folder: for a game, RomM's screenshots, then `snap` and `title`

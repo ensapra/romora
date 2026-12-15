@@ -6,12 +6,15 @@ use std::time::Duration;
 
 use reqwest::Client;
 
+/// How Romora names itself to servers, with where to reach its makers (Wikimedia asks for that).
+pub const USER_AGENT: &str = concat!("Romora/", env!("CARGO_PKG_VERSION"), " (+https://github.com/ensapra/romora)");
+
 pub fn client() -> Client {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
             Client::builder()
-                .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
+                .user_agent(USER_AGENT)
                 .connect_timeout(Duration::from_secs(15))
                 // Time allowed between two reads, not for the whole transfer.
                 .read_timeout(Duration::from_secs(60))

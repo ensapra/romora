@@ -41,6 +41,8 @@ fn engine(started: Instant) -> Engine {
     e.register_fn("parse_json", parse_json);
     e.register_fn("url_encode", url_encode);
     e.register_fn("strip_accents", strip_accents);
+    // Romora's one rule for "same game" titles (tags, articles, accents, numerals).
+    e.register_fn("same_title", |a: &str, b: &str| crate::titles::same(a, b));
     // Sources written in JavaScript send times as floats.
     e.register_fn("iso_date", |ms: f64| iso_date(ms as i64));
     e

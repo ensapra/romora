@@ -269,7 +269,7 @@ async fn fetch_online(platform: &str, names: &[String]) -> Result<Option<Vec<u8>
     }
     let _permit = ONLINE_FETCHES.get_or_init(|| tokio::sync::Semaphore::new(4)).acquire().await.map_err(|e| e.to_string())?;
     let client = reqwest::Client::builder()
-        .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
+        .user_agent(crate::http::USER_AGENT)
         .connect_timeout(std::time::Duration::from_secs(6))
         .timeout(std::time::Duration::from_secs(20))
         .build()
@@ -278,7 +278,22 @@ async fn fetch_online(platform: &str, names: &[String]) -> Result<Option<Vec<u8>
     let mut last_error = String::new();
     // Hosts that didn't answer are not asked again for this game.
     let mut down: Vec<String> = Vec::new();
-    for url in urls {
+    let mut urls: std::collections::VecDeque<String> = urls.into();
+    while let Some(url) = urls.pop_front() {
+        // A covers Addon's lookup: its search's pictures are tried next, in its place.
+        match crate::addons::pictures::found(&url).await {
+            Some(Ok(found)) => {
+                answered = true;
+                found.into_iter().rev().for_each(|u| urls.push_front(u));
+                continue;
+            }
+            Some(Err(e)) => {
+                log::debug!("Cover search failed: {e}");
+                last_error = e;
+                continue;
+            }
+            None => {}
+        }
         let Ok(url) = reqwest::Url::parse(&url) else { continue };
         let host = url.host_str().unwrap_or_default().to_string();
         if down.contains(&host) {

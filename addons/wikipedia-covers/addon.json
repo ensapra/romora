@@ -1,0 +1,29 @@
+{
+  "$schema": "../schema/v1/addon.schema.json",
+  "api": 1,
+  "id": "wikipedia-covers",
+  "name": "Wikipedia Covers",
+  "version": "1.0.0",
+  "description": "Box art for games other sources lack, such as new releases, from the game's article on the English Wikipedia.",
+  "author": "Romora",
+  "homepage": "https://en.wikipedia.org/",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "covers"
+  ],
+  "hosts": [
+    "en.wikipedia.org",
+    "upload.wikimedia.org",
+    "thumb.wikimedia.org"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/wikipedia-covers/addon.json",
+  "files": {
+    "covers.rhai": "00ec7763134f4bfff74fa6a8def23028d459a895b0af69201c873abc321f0d8a"
+  },
+  "covers": {
+    "script": "covers.rhai"
+  }
+}

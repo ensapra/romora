@@ -86,8 +86,8 @@ capability contract and the distinction between automated evidence and real-devi
   **Allow deleting local files** (Settings › Library; on with RomM, off without) guards your
   games and saves: when off, removing a game only removes its port, or its emulator if no
   other game uses it.
-- **Artwork** from next to your games, RomM or libretro-thumbnails (on by default, so games have
-  covers without RomM), in the order you choose, plus custom covers. Every picture is kept in the
+- **Artwork** from next to your games, RomM, libretro-thumbnails or Wikipedia (both on by
+  default, so games have covers without RomM, new releases too), in the order you choose, plus custom covers. Every picture is kept in the
   app's cache folder, which Settings › Library empties.
 - **Save sync** with RomM, both ways, on every platform including Android, with backups per save
   format. One save per game across emulators: Romora shows whether your save works with each way

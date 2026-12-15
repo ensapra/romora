@@ -2,12 +2,27 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ensapra/romora/main/addons/schema/v1/pictures.schema.json",
   "title": "Romora picture Addons, v1",
-  "description": "What the scripts of `covers` and `icons` Addons are given and return. `covers(game, data)` gets a game; `icons(app, data)` gets an app; `data` is the Addon's optional data file. Both return addresses to try, best first, on the Addon's hosts.",
+  "description": "What the scripts of `covers` and `icons` Addons are given and return. `covers(game, data)` gets a game; `icons(app, data)` gets an app; `data` is the Addon's optional data file. Both return addresses to try, best first, on the Addon's hosts. `covers` may also return `{ search }` for a source that must be searched first; its `pick(answer, game, data)` then returns addresses.",
   "$ref": "#/$defs/addresses",
   "$defs": {
     "addresses": {
       "type": "array",
       "items": { "$ref": "common.schema.json#/$defs/https" }
+    },
+    "covers": {
+      "type": "array",
+      "description": "What covers(game, data) returns: addresses, and searches whose answer pick(answer, game, data) turns into addresses.",
+      "items": {
+        "anyOf": [
+          { "$ref": "common.schema.json#/$defs/https" },
+          {
+            "type": "object",
+            "required": ["search"],
+            "additionalProperties": false,
+            "properties": { "search": { "$ref": "common.schema.json#/$defs/https", "description": "A JSON search on the Addon's hosts, made only when a view needs it." } }
+          }
+        ]
+      }
     },
     "game": {
       "type": "object",
@@ -15,6 +30,7 @@
       "additionalProperties": false,
       "properties": {
         "console": { "$ref": "common.schema.json#/$defs/console" },
+        "console_name": { "type": "string", "description": "The console's full name (Nintendo Switch 2), for sources searched by words." },
         "names": { "type": "array", "items": { "type": "string" }, "description": "File names of the game's dump to try, best first (No-Intro / Redump names). Empty when only the title is known." },
         "title": { "type": ["string", "null"], "description": "The game's title, when no file name is known (a ported game)." },
         "kind": { "enum": ["boxart", "title", "snap"], "description": "The box, a wide title screen, or a picture of the game being played." }

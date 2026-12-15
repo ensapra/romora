@@ -2,6 +2,12 @@
 //! whose listing has none (`icons`). Each such Addon has a script that answers "where to look"
 //! with addresses on its own hosts; Romora tries them in the player's Addon order and keeps
 //! nothing but what it shows. The app knows no picture source by name.
+//!
+//! A covers Addon whose source must be searched first (a wiki, a game database) answers
+//! `#{ search: "https://…" }` instead of a picture address. Romora turns that into a lookup
+//! address (the search address, marked with the Addon and the game) and only searches when a
+//! view gets that far down the list: it fetches the answer, hands it to the Addon's
+//! `pick(answer, game, data)` and shows the first picture that comes back.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
@@ -17,10 +23,18 @@ use crate::locks::{MutexExt, RwLockExt};
 pub struct Pictures {
     pub id: String,
     pub name: String,
-    hosts: Vec<String>,
+    manifest: super::manifest::Manifest,
     ast: rhai::AST,
     data: Value,
 }
+
+/// Marks a search address as a lookup: `<search>#romora-cover=<addon>&game=<json>`. Servers never
+/// see the part after `#`.
+const LOOKUP: &str = "romora-cover=";
+/// Searches at once, across all covers Addons: they are services shared by every player.
+static SEARCHES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+/// What a search may send back.
+const MAX_ANSWER: usize = 4 * 1024 * 1024;
 
 impl Pictures {
     /// The Addon's `covers` or `icons` part, ready to run; None when it has none or it's broken.
@@ -35,23 +49,79 @@ impl Pictures {
         let text = |f: &str| pkg.files.get(f).map(|b| String::from_utf8_lossy(b).into_owned());
         let ast = super::script::compile(&text(&spec.script)?).map_err(|e| log::error!("{}: {e}", m.id)).ok()?;
         let data = spec.data.as_deref().and_then(text).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        Some(Arc::new(Self { id: m.id.clone(), name: m.name.clone(), hosts: m.hosts.clone(), ast, data }))
+        Some(Arc::new(Self { id: m.id.clone(), name: m.name.clone(), manifest: m.clone(), ast, data }))
     }
 
-    /// Runs `function(arg, data)` and keeps the https addresses on the Addon's hosts.
+    /// Runs `function(arg, data)` and keeps the https addresses on the Addon's hosts. A
+    /// `#{ search }` answer becomes a lookup address for `arg` (see the module docs).
     fn urls(&self, function: &str, arg: Value) -> Vec<String> {
-        let out = match super::script::call_compiled(&self.ast, function, vec![arg, self.data.clone()]) {
+        self.run_script(function, vec![arg.clone(), self.data.clone()], Some(&arg))
+    }
+
+    fn run_script(&self, function: &str, args: Vec<Value>, game: Option<&Value>) -> Vec<String> {
+        let out = match super::script::call_compiled(&self.ast, function, args) {
             Ok(v) => v,
             Err(e) => {
                 log::warn!("{}: {e}", self.id);
                 return Vec::new();
             }
         };
-        let allowed = |u: &str| {
-            super::manifest::https(u).is_ok_and(|url| url.host_str().is_some_and(|h| self.hosts.iter().any(|x| x.eq_ignore_ascii_case(h))))
+        let allowed = |u: &str| self.manifest.allowed(u).is_ok();
+        let item = |v: &Value| match (v, game) {
+            (Value::String(u), _) => Some(u.clone()),
+            (Value::Object(o), Some(game)) => o.get("search").and_then(Value::as_str).filter(|u| !u.contains('#')).map(|u| lookup_url(&self.id, u, game)),
+            _ => None,
         };
-        out.as_array().into_iter().flatten().filter_map(Value::as_str).filter(|u| allowed(u)).map(str::to_string).collect()
+        out.as_array().into_iter().flatten().filter_map(item).filter(|u| allowed(u)).collect()
     }
+
+    /// Searches the Addon's source and returns the pictures its `pick` chooses, best first.
+    async fn search(self: Arc<Self>, url: &str, game: Value) -> Result<Vec<String>, String> {
+        let _turn = SEARCHES.acquire().await.map_err(|e| e.to_string())?;
+        let u = self.manifest.allowed(url)?;
+        let res = super::fetch::client(&self.manifest).get(u).timeout(std::time::Duration::from_secs(20)).send().await.map_err(|e| e.to_string())?;
+        if matches!(res.status(), reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE) {
+            return Ok(Vec::new());
+        }
+        let mut res = res.error_for_status().map_err(|e| e.to_string())?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
+            if bytes.len() + chunk.len() > MAX_ANSWER {
+                return Err(format!("{}: the search answer is too large", self.id));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let answer: Value = serde_json::from_slice(&bytes).map_err(|e| format!("{}: not JSON: {e}", self.id))?;
+        let data = self.data.clone();
+        tokio::task::spawn_blocking(move || self.run_script("pick", vec![answer, game, data], None)).await.map_err(|e| e.to_string())
+    }
+}
+
+/// `search` marked as a lookup by Addon `id` for `game`.
+fn lookup_url(id: &str, search: &str, game: &Value) -> String {
+    let game = serde_json::to_string(game).unwrap_or_default();
+    let enc = super::script::url_encode;
+    format!("{search}#{LOOKUP}{}&game={}", enc(id), enc(&game))
+}
+
+/// The Addon, search address and game a lookup address carries.
+fn parse_lookup(url: &str) -> Option<(String, String, Value)> {
+    let (search, mark) = url.split_once('#')?;
+    let pairs = reqwest::Url::parse(&format!("lookup:?{mark}")).ok()?;
+    let get = |k: &str| pairs.query_pairs().find(|(n, _)| n == k).map(|(_, v)| v.into_owned());
+    let id = get(LOOKUP.trim_end_matches('='))?;
+    let game = serde_json::from_str(&get("game")?).ok()?;
+    Some((id, search.to_string(), game))
+}
+
+/// For a lookup address: the pictures its Addon finds, best first (`Err` when the search
+/// couldn't be made, so a miss isn't remembered while offline). `None` for any other address.
+pub async fn found(url: &str) -> Option<Result<Vec<String>, String>> {
+    let (id, search, game) = parse_lookup(url)?;
+    let Some(addon) = covers_addons().into_iter().find(|p| p.id == id) else {
+        return Some(Ok(Vec::new()));
+    };
+    Some(addon.search(&search, game).await)
 }
 
 #[derive(Default)]
@@ -112,7 +182,11 @@ pub struct CoverQuery {
 /// Addresses to try for a game's picture, best first, each with the Addon giving it.
 pub fn cover_urls(q: &CoverQuery) -> Vec<(String, String)> {
     let q = CoverQuery { console: console(&q.console), ..q.clone() };
-    let arg = serde_json::to_value(&q).unwrap_or(Value::Null);
+    let mut arg = serde_json::to_value(&q).unwrap_or(Value::Null);
+    // The console's full name, for sources searched by words ("Nintendo Switch 2").
+    if let Some(o) = arg.as_object_mut() {
+        o.insert("console_name".into(), json!(crate::platforms::display_name(&q.console)));
+    }
     let mut out: Vec<(String, String)> = Vec::new();
     for p in covers_addons() {
         for u in p.urls("covers", arg.clone()) {
@@ -177,5 +251,18 @@ pub fn load_for_test(pkg: &Package, cap: Capability) -> Arc<Pictures> {
 impl Pictures {
     pub fn run(&self, function: &str, arg: Value) -> Vec<String> {
         self.urls(function, arg)
+    }
+
+    /// `pick` on an answer, for a lookup address this Addon gave.
+    pub fn pick(&self, lookup: &str, answer: Value) -> Vec<String> {
+        let (id, _, game) = parse_lookup(lookup).expect("a lookup address");
+        assert_eq!(id, self.id);
+        self.run_script("pick", vec![answer, game, self.data.clone()], None)
+    }
+
+    /// Searches for a lookup address this Addon gave (live tests).
+    pub async fn resolve(self: Arc<Self>, lookup: &str) -> Result<Vec<String>, String> {
+        let (_, search, game) = parse_lookup(lookup).expect("a lookup address");
+        self.search(&search, game).await
     }
 }

@@ -28,7 +28,7 @@ struct Meta {
 pub fn client(addon: &Manifest) -> reqwest::Client {
     let hosts: Vec<String> = addon.hosts.iter().map(|h| h.to_ascii_lowercase()).collect();
     reqwest::Client::builder()
-        .user_agent(concat!("Romora/", env!("CARGO_PKG_VERSION")))
+        .user_agent(crate::http::USER_AGENT)
         .connect_timeout(Duration::from_secs(15))
         .timeout(TIMEOUT)
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
