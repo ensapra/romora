@@ -150,10 +150,12 @@ pub fn on_status<S: Serialize>(app: &AppHandle, id: &str, phase: Phase, status: 
     }
 }
 
+/// Mobile has no second window; the launcher's own UI shows the game there.
+#[cfg(mobile)]
+fn open(_app: &AppHandle) {}
+
+#[cfg(desktop)]
 fn open(app: &AppHandle) {
-    if cfg!(mobile) {
-        return;
-    }
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.show();
         let _ = w.set_focus();
@@ -185,6 +187,7 @@ fn close(app: &AppHandle) {
 fn show_window(app: &AppHandle, label: &str) {
     if let Some(w) = app.get_webview_window(label) {
         let _ = w.show();
+        #[cfg(desktop)]
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
