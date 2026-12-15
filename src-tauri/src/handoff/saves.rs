@@ -16,8 +16,6 @@ use super::archive;
 use super::command::{Access, Call, Outcome, Runner};
 use super::manifest::Saves;
 
-const BACKUPS_KEPT: usize = 5;
-
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct State {
     /// Fingerprint of the archive the game's saves match.
@@ -152,13 +150,7 @@ impl GameSaves {
             Export::Nothing => return Ok(()),
             Export::Busy => return Err(self.explain("restore its saves", Outcome::Busy)),
         }
-        let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("{}-", self.name)))).collect())
-            .unwrap_or_default();
-        old.sort();
-        while old.len() > BACKUPS_KEPT {
-            let _ = std::fs::remove_file(old.remove(0));
-        }
+        // Every backup stays: saves are never thrown away.
         Ok(())
     }
 

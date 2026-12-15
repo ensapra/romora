@@ -45,7 +45,7 @@ by piece over what its Addon says:
   without `same_on_all`), and save sync carries that archive to and from RomM like any save.
   Before Play, an archive the game doesn't have yet (from another device) is checked (valid
   ZIP, relative names, at most 4000 files and 1 GiB) and imported, after the game's current
-  saves are exported to `.romora/handoff-backups/` (last 5 kept). After Play it exports again
+  saves are exported to `.romora/handoff-backups/` (every one kept). After Play it exports again
   (skipped when `saves.info` says nothing changed); an export with the same files is not a new
   save. Without per-game `saves`, the Addon's save rules still apply.
 - **Android.** Commands go to the app's `handoff.action.COMMAND` activity with

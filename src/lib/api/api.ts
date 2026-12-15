@@ -74,7 +74,7 @@ export type SaveEntry = {
 export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
 /** How games open on a computer. */
 export type WindowMode = "fullscreen" | "borderless" | "windowed";
-export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number; save_conversion: SaveChoice };
+export type SyncSettings = { conflict_policy: ConflictPolicy; save_conversion: SaveChoice };
 /** What to do when a save has to be converted for another emulator. */
 export type SaveChoice = "ask" | "new_save" | "replace" | "keep";
 /** The save Romora would convert before Play. */
@@ -516,7 +516,6 @@ export const api = {
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
-  setBackupsPerSave: (count: number) => call<void>("set_backups_per_save", { count }),
   setSaveConversion: (choice: SaveChoice) => call<void>("set_save_conversion", { choice }),
   saveConversion: (id: string, option: string | null = null) => call<SaveConversionPlan | null>("save_conversion", { id, option }),
   windowMode: () => call<WindowMode>("window_mode"),

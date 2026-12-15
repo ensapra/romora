@@ -20,7 +20,6 @@
     { id: "new_save", label: "New save", hint: "Never converted: the game starts a new save and the old one stays as it is." },
   ];
   let policy = $state<ConflictPolicy>("keep_newest");
-  let backupsPerSave = $state(5);
   let saveConversion = $state<SaveChoice>("ask");
 
   /** Shows the new value at once and puts the old one back if saving it fails. */
@@ -33,7 +32,6 @@
       put(before);
     }
   }
-  const setBackups = (n: number) => save(() => backupsPerSave, (v) => (backupsPerSave = v), n, api.setBackupsPerSave);
   const setConversion = (c: SaveChoice) => save(() => saveConversion, (v) => (saveConversion = v), c, api.setSaveConversion);
   const setPolicy = (p: ConflictPolicy) => save(() => policy, (v) => (policy = v), p, api.setConflictPolicy);
 
@@ -43,7 +41,6 @@
       .syncSettings()
       .then((s) => {
         policy = s.conflict_policy;
-        backupsPerSave = s.backups_per_file;
         saveConversion = s.save_conversion;
       })
       .catch(() => {});
@@ -51,11 +48,6 @@
 </script>
 
 <SettingGroup heading="Save behavior">
-  <SettingRow controlId="settings-backups-per-save">
-    {#snippet caption()}<span title="Each save file keeps its own; older ones are deleted from this device only">Backups per save</span>{/snippet}
-    <input id="settings-backups-per-save" class="field num" type="number" min="1" max="50" step="1" value={backupsPerSave} aria-label="Backups per save"
-      onchange={(e) => setBackups(Math.min(50, Math.max(1, Math.round(Number(e.currentTarget.value) || 5))))} />
-  </SettingRow>
   <SettingRow>
     {#snippet caption()}<span title="For a save from another emulator that the one starting can't read as it is">Convert saves</span>{/snippet}
     <ChoiceControl label="When a save needs converting" options={conversions} value={saveConversion} onchange={setConversion} />
