@@ -33,10 +33,10 @@ fn backups_kept() -> usize {
 fn apply_backup_limit(lib: &Library) {
     BACKUPS_KEPT.store(lib.settings().backups_kept(), std::sync::atomic::Ordering::Relaxed);
 }
-const META_DIR: &str = ".romora";
+pub(crate) const META_DIR: &str = ".romora";
 
 /// One sync at a time, so a game closing during a manual sync can't race it.
-static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(crate) static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// What both sides held after the last sync of one file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,18 +60,38 @@ fn meta_dir(saves_root: &Path) -> PathBuf {
     saves_root.join(META_DIR)
 }
 
-fn load_records(saves_root: &Path) -> Records {
+pub(crate) fn load_records(saves_root: &Path) -> Records {
     std::fs::read_to_string(meta_dir(saves_root).join("sync.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default()
 }
 
-fn save_records(saves_root: &Path, records: &Records) -> Result<(), String> {
+pub(crate) fn save_records(saves_root: &Path, records: &Records) -> Result<(), String> {
     let dir = meta_dir(saves_root);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let text = serde_json::to_string_pretty(records).map_err(|e| e.to_string())?;
     write_atomic(&dir.join("sync.json"), text.as_bytes())
+}
+
+/// Forgets what one game's saves held at their last sync (a new playthrough starts afresh).
+pub(crate) fn forget_records(saves_root: &Path, rom_id: i64) -> Result<(), String> {
+    let mut records = load_records(saves_root);
+    let prefix = format!("{rom_id}/");
+    records.retain(|k, _| !k.starts_with(&prefix));
+    save_records(saves_root, &records)
+}
+
+/// Moves a game's save files on this device into its backups (never just deleted), so another
+/// playthrough's save can take their place.
+pub(crate) fn set_aside(saves_root: &Path, rom: &Rom) -> Result<usize, String> {
+    let files = local_files(&game_dir(saves_root, rom));
+    for (name, path) in &files {
+        let bytes = std::fs::read(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+        backup(saves_root, rom.id, name, Origin::Device, &bytes)?;
+        std::fs::remove_file(path).map_err(|e| format!("Could not move {} to backups: {e}", path.display()))?;
+    }
+    Ok(files.len())
 }
 
 /// Writes next to the target then renames, so a crash never leaves half a save.
@@ -101,7 +121,7 @@ pub fn game_dir(saves_root: &Path, rom: &Rom) -> PathBuf {
 }
 
 /// Save files directly inside a game's folder. Hidden and temporary files are skipped.
-fn local_files(dir: &Path) -> BTreeMap<String, PathBuf> {
+pub(crate) fn local_files(dir: &Path) -> BTreeMap<String, PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else { return BTreeMap::new() };
     entries
         .flatten()
@@ -188,7 +208,7 @@ fn backup_dir(saves_root: &Path, rom_id: i64, file: &str) -> PathBuf {
 }
 
 /// Copies `bytes` into the backups and drops the oldest beyond the backups kept per file.
-fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn backup(saves_root: &Path, rom_id: i64, file: &str, origin: Origin, bytes: &[u8]) -> Result<(), String> {
     backup_into(&backup_dir(saves_root, rom_id, file), origin, bytes, backups_kept())
 }
 
@@ -504,17 +524,22 @@ pub async fn sync_rom_reporting(
     Ok(report)
 }
 
-async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
+pub(crate) async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
     let _guard = SYNC_LOCK.lock().await;
     apply_backup_limit(lib);
     if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("A storage folder is being moved. Saves will sync when it is done.".into());
     }
-    let remote = Romm(lib.romm_auth().await?);
+    let auth = lib.romm_auth().await?;
     let root = lib.folder(Place::Saves);
     let mut report = Report::default();
     for rom in roms {
-        match sync_rom_reporting(&remote, &root, &rom, &answers, &InDownloads(&lib.app_handle)).await {
+        // The game's playthrough on servers with channels (RomM 5.5+), else plain saves.
+        let synced = match crate::playthroughs::remote_for(&auth, &root, &rom).await {
+            Ok(remote) => sync_rom_reporting(&remote, &root, &rom, &answers, &InDownloads(&lib.app_handle)).await,
+            Err(e) => Err(e),
+        };
+        match synced {
             Ok(r) => report.merge(r),
             Err(e) => {
                 let name = rom.name.clone().unwrap_or(rom.fs_name.clone());
@@ -531,7 +556,7 @@ async fn rom_for(lib: &Library, game_id: &str) -> Result<Rom, String> {
 }
 
 /// The RomM game whose saves a game shares: itself, or a folder game's twin on RomM.
-async fn synced_rom(lib: &Library, game_id: &str) -> Result<Option<Rom>, String> {
+pub(crate) async fn synced_rom(lib: &Library, game_id: &str) -> Result<Option<Rom>, String> {
     if game_id.starts_with(crate::sources::romm::ID_PREFIX) {
         return rom_for(lib, game_id).await.map(Some);
     }

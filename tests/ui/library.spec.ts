@@ -261,3 +261,15 @@ test("a save changed here and on RomM is asked about before Play", async ({ libr
   await expect(ask).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Pokémon Emerald" })).toContainText("Playing with", { timeout: 5_000 });
 });
+
+test("the game's info lists RomM playthroughs and starts a new one", async ({ library: page }) => {
+  await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+  const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
+  const plays = saves.getByRole("list", { name: "Playthroughs" });
+  await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");
+  await saves.getByRole("textbox", { name: "New playthrough name" }).fill("100% run");
+  await saves.getByRole("button", { name: "Start" }).click();
+  await expect(plays.getByRole("button", { name: "100% run, playing" })).toHaveAttribute("aria-pressed", "true");
+  await plays.getByRole("button", { name: "Play default" }).click();
+  await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");
+});

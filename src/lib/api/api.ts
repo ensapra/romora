@@ -87,6 +87,9 @@ export type SaveConflict = {
   romm_modified: number;
 };
 
+/** One playthrough of a game: a RomM channel with its own saves and versions. */
+export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean };
+
 /** The player's answer about one save: this device's copy, RomM's, or kept on this device only. */
 export type SaveKeep = "device" | "romm" | "here";
 
@@ -527,6 +530,10 @@ export const api = {
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
+  /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
+  playthroughs: (id: string) => call<Playthrough[] | null>("playthroughs", { id }),
+  usePlaythrough: (id: string, channel: string) => call<SyncReport>("use_playthrough", { id, channel }),
+  newPlaythrough: (id: string, label: string) => call<SyncReport>("new_playthrough", { id, label }),
   /** Syncs a game's saves before Play (or again after an answer) and returns what the player
    * has to decide, if anything. */
   checkSaves: (id: string) => call<SaveQuestion>("check_saves", { id }),
