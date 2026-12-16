@@ -19,7 +19,7 @@ pub use games::*;
 pub use romm_saves::*;
 pub use setup::*;
 use crate::locks::MutexExt;
-use tokens::{attach_romm_tokens, changed_tokens, romm_tokens};
+use tokens::{attach_romm_tokens, changed_tokens, client_tokens, revocations, romm_tokens};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -49,6 +49,8 @@ pub struct Library {
     source_roms: Mutex<HashMap<String, Vec<Rom>>>,
     /// Set while a storage location is being moved.
     pub moving: AtomicBool,
+    /// Held while a RomM sign-in is read and refreshed (see [`Library::romm_auth`]).
+    romm_refresh: tokio::sync::Mutex<()>,
 }
 
 impl Library {
@@ -72,6 +74,7 @@ impl Library {
             roms: Mutex::new(Vec::new()),
             source_roms: Mutex::new(HashMap::new()),
             moving: AtomicBool::new(false),
+            romm_refresh: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -194,6 +197,7 @@ impl Library {
     pub(crate) fn update_config(&self, f: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
         let mut cfg = self.config.locked();
         let before = romm_tokens(&mut cfg);
+        let clients_before = client_tokens(&mut cfg);
         f(&mut cfg);
         let after = romm_tokens(&mut cfg);
         for (key, new) in changed_tokens(before, after) {
@@ -202,11 +206,17 @@ impl Library {
                 None => self.secrets.delete(&key)?,
             }
         }
+        for (url, with, id) in revocations(clients_before, &mut cfg) {
+            tauri::async_runtime::spawn(romm::revoke_client_token(url, with, id));
+        }
         cfg.save(&self.config_dir)
     }
 
     /// A RomM sign-in with a fresh access token, persisted if it was refreshed.
     pub(crate) async fn romm_auth(&self) -> Result<RommAuth, String> {
+        // RomM refresh tokens work once: refreshing the same sign-in from two requests at
+        // once signs one of them out. Read and refresh under one lock.
+        let _refreshing = self.romm_refresh.lock().await;
         let (mut auth, from_source) = {
             let cfg = self.config.locked();
             match (&cfg.source, &cfg.romm) {
@@ -215,7 +225,7 @@ impl Library {
                 _ => return Err("RomM is not set up".into()),
             }
         };
-        if auth.refresh_token.is_empty() {
+        if !auth.signed_in() {
             return Err("Your RomM sign-in is missing. Sign in again from Settings.".into());
         }
         if romm::ensure_fresh(&mut auth).await? {
@@ -320,12 +330,13 @@ impl Library {
         if source_id == AppConfig::PRIMARY {
             return self.romm_auth().await;
         }
+        let _refreshing = self.romm_refresh.lock().await;
         let mut auth = match self.source_config(source_id).map(|s| s.source) {
             Some(LibrarySource::Romm(auth)) => auth,
             Some(LibrarySource::Local { .. } | LibrarySource::SafFolder { .. }) => return Err("This source is not a RomM server".into()),
             None => return Err("This RomM source was removed".into()),
         };
-        if auth.refresh_token.is_empty() {
+        if !auth.signed_in() {
             return Err("Your RomM sign-in is missing. Add the server again from Settings.".into());
         }
         if romm::ensure_fresh(&mut auth).await? {

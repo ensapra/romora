@@ -132,5 +132,6 @@ Planned, not started.
 - [x] Faster CI: skip Rust and Android work a PR doesn't need ([#35](https://github.com/ensapra/romora/pull/35))
 - [x] Faster CI again: macOS check builds one architecture without LTO, no debug info in CI builds, front-end checks once instead of on every OS
 - [x] Sign-in tokens in the system keychain, no silent http fallback ([#8](https://github.com/ensapra/romora/pull/8))
+- [x] RomM sign-in never expires: Romora's own RomM API token, one refresh at a time on older servers
 - [x] README screenshots and preview with real games and box art ([#30](https://github.com/ensapra/romora/pull/30))
 - [x] Release 0.1.26 out with everything above

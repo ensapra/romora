@@ -71,12 +71,37 @@ fn wrong_password_says_so() {
 #[test]
 #[ignore]
 fn expired_token_is_refreshed() {
-    let mut auth = sign_in();
+    let (url, user, pass) = server();
+    let mut auth = block(romm::login_oauth(&url, &user, &pass)).expect("sign-in works");
+    let spent = auth.clone();
     auth.access_expires_at = 0;
     assert!(block(romm::ensure_fresh(&mut auth)).expect("refresh works"));
     // (The new access token can be byte-identical when issued in the same second, so it isn't compared.)
     assert!(auth.access_expires_at > romm::now());
     block(romm::list_roms(&auth)).expect("the new token works");
+    // RomM refresh tokens work once, which is why refreshes are serialised in Library::romm_auth.
+    let mut again = RommAuth { access_expires_at: 0, ..spent };
+    if let Err(e) = block(romm::ensure_fresh(&mut again)) {
+        assert!(e.contains("expired"), "{e}");
+    }
+}
+
+#[test]
+#[ignore]
+fn sign_in_keeps_a_client_token_that_never_needs_refreshing() {
+    let mut auth = sign_in();
+    if !auth.is_client_token() {
+        // A RomM without client tokens keeps the refreshable sign-in.
+        assert!(!auth.refresh_token.is_empty());
+        return;
+    }
+    assert_eq!(auth.access_expires_at, i64::MAX);
+    let id = auth.client_token_id.expect("client token id kept");
+    assert!(!block(romm::ensure_fresh(&mut auth)).unwrap(), "client tokens are never refreshed");
+    block(romm::list_roms(&auth)).expect("the client token works");
+    let with = auth.sign_in_token.clone().expect("the sign-in's own token is kept to revoke with");
+    block(romm::revoke_client_token(auth.url.clone(), with, id));
+    assert!(block(romm::list_roms(&auth)).is_err(), "a revoked token stops working");
 }
 
 #[test]
