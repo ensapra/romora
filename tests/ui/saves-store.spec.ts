@@ -3,14 +3,10 @@ import { test, expect, tab, storeEmulator, storeTile } from "./fixtures";
 // Settings › Saves and the Store tab (filters, install, remove). Saves themselves live in
 // the game's info (library.spec.ts).
 
-test("Settings › Saves: save conflicts keep the newest copy unless the player picks another rule", async ({ library: page }) => {
+test("Settings › Saves: no conflict rule, Romora always asks", async ({ library: page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Saves", exact: true }).click();
-  const policy = page.getByRole("radiogroup", { name: "When a save changed in both places" });
-  await expect(policy.getByRole("radio", { name: "Newest" })).toHaveAttribute("aria-checked", "true");
-  await policy.getByRole("radio", { name: "Ask me" }).click();
-  await expect(policy.getByRole("radio", { name: "Ask me" })).toHaveAttribute("aria-checked", "true");
-  await expect(policy.getByRole("radio", { name: "Ask me" })).toHaveAttribute("title", "Keep both and choose in the game's info.");
+  await expect(page.getByRole("radiogroup", { name: "When a save changed in both places" })).toHaveCount(0);
   await expect(page.getByRole("spinbutton", { name: "Backups per save" })).toHaveValue("10");
 });
 

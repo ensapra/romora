@@ -43,10 +43,10 @@ error for each step below. Keep credentials and private server addresses out of 
    memory-card file appears in the game's save folder and on RomM.
 4. On a second test device with the same emulator/save format, launch the same game and
    confirm it loads that save. Save again and confirm the first device gets the update.
-5. Select the **Ask** conflict policy. Change the same save independently on both devices.
-   Verify launch stops with instructions to resolve the conflict in Saves. Resolve it,
+5. Change the same save independently on both devices.
+   Verify Play asks which copy to keep before the game starts. Resolve it,
    launch again and verify the chosen progress. Check the replaced copy's backup.
-6. Make RomM unavailable. Verify the installed game still launches with a sync warning.
+6. Make RomM unavailable. Verify Play asks whether to play with this device's save or stop.
    Restore connectivity, sync manually and check the resulting save.
 7. Exercise a short nonzero process exit with a controlled test fixture. Verify save
    collection still runs, the failure is shown and the launch slot is released for retry.

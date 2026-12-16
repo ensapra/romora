@@ -144,7 +144,6 @@ games.push({
   last_played: null, save_only: true,
 });
 
-let conflictPolicy = "keep_newest";
 let windowMode: WindowMode = "fullscreen";
 /** Games whose port starts straight in (Skip to game). */
 const skipToGame = new Set<string>();
@@ -276,12 +275,15 @@ let saveConversion = "ask";
 const usedSave: Record<string, string> = {};
 let announcedSaves = false;
 const mockConflict = {
-  game_id: "romm:3",
-  game: "Mario Kart 64",
-  file_name: "Mario Kart 64.eep",
+  game_id: "romm:2",
+  game: "Pokémon Emerald",
+  file_name: "Pokémon Emerald.sav",
   device_modified: now - 3_600,
   romm_modified: now - 5_400,
 };
+/** Preview (when `romora-preview-conflict` is set in localStorage): Pokémon Emerald's save
+ * changed here and on RomM until the player picks one. */
+let mockConflictOpen = typeof localStorage !== "undefined" && localStorage.getItem("romora-preview-conflict") === "1";
 
 function setup(): SetupState {
   let saved: any = null;
@@ -743,7 +745,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "sync_settings":
-      return { conflict_policy: conflictPolicy, backups_per_file: backupsPerSave, save_conversion: saveConversion } as T;
+      return { backups_per_file: backupsPerSave, save_conversion: saveConversion } as T;
     case "set_backups_per_save":
       backupsPerSave = args.count;
       return undefined as T;
@@ -757,9 +759,6 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (!g || g.platform !== "gba" || !pick || pick.kind !== "emulator" || /mgba/i.test(pick.name)) return null as T;
       return { from_file: `${g.name}.sav`, to_file: `${g.name}.SaveRAM`, converts: true, emulator: pick.name } as T;
     }
-    case "set_conflict_policy":
-      conflictPolicy = args.policy;
-      return undefined as T;
     case "system_insets":
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
     case "addons_list":
@@ -896,13 +895,20 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const report = {
         uploaded: [],
         downloaded: pulled,
-        conflicts: conflictPolicy === "ask" ? [mockConflict] : [],
+        conflicts: mockConflictOpen && args.id === mockConflict.game_id ? [mockConflict] : [],
         errors: [],
       };
       emit("saves-synced", report);
       return report as T;
     }
+    case "check_saves": {
+      await sleep(300);
+      const open = mockConflictOpen && args.id === mockConflict.game_id;
+      return { game_id: args.id, when: "before_play", unreachable: null, sign_in: false, has_save: true, conflicts: open ? [mockConflict] : [], gone_from_romm: [] } as T;
+    }
     case "resolve_save_conflict":
+      if (args.id === mockConflict.game_id) mockConflictOpen = false;
+    // falls through
     case "import_save":
     case "restore_save_backup": {
       await sleep(600);

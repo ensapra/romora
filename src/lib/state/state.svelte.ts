@@ -8,6 +8,7 @@ import {
   onGameStatus,
   onProgress,
   onSavesSynced,
+  onSaveQuestion,
   openStorePage,
   type DownloadJob,
   type SyncReport,
@@ -19,7 +20,9 @@ import {
   type MissingBios,
   type SaveChoice,
   type SaveConversionPlan,
+  type SaveQuestion,
 } from "$lib/api/api";
+import type { SaveAnswer } from "$lib/features/play/SaveQuestionDialog.svelte";
 import { family } from "./gamepad.svelte";
 import { platform } from "$lib/platform/platform.svelte";
 import { revealMainWindow } from "$lib/platform/windowControls";
@@ -61,6 +64,8 @@ export const lib = $state({
   /** BIOS files a game needs before it can be played, shown in a dialog. */
   biosHelp: null as { gameId: string; game: string; missing: MissingBios } | null,
   /** Asked before Play: the game's save has to be converted for the emulator starting. */
+  /** A game's saves need the player's decision (SaveQuestionDialog). */
+  saveQuestion: null as { game: string; question: SaveQuestion; answer: (a: SaveAnswer | null) => void } | null,
   saveConvert: null as { game: string; plan: SaveConversionPlan; answer: (choice: SaveChoice | null, remember: boolean) => void } | null,
   /** Games being set up to play: the ROM, then the recomp or emulator, then its settings. */
   installs: {} as Record<string, Install>,
@@ -326,15 +331,15 @@ export async function prepareGame(g: Game, option: string | null, optionName: st
   }
 }
 
-/** Fills the cover's blue while the latest save comes down; resolves once it is full. A failed
- * sync still lets the game start (the launcher syncs again and reports problems itself). */
-function pullSaveThenPlay(id: string): Promise<void> {
+/** Fills the cover's blue while `work` (the save check before Play) runs; resolves with its
+ * result once the blue is full. */
+function pullSaveThenPlay<T>(id: string, work: Promise<T>): Promise<T> {
   lib.pullingSave[id] = 0;
   let done = false;
   let last = performance.now();
-  const synced = syncSave(id).finally(() => (done = true));
+  const synced = work.finally(() => (done = true));
   // A hidden window draws no frames (a shortcut's game starts with Romora hidden): just wait.
-  if (document.hidden) return synced.then(() => void delete lib.pullingSave[id]);
+  if (document.hidden) return synced.finally(() => void delete lib.pullingSave[id]);
   return new Promise((resolve) => {
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
@@ -345,7 +350,7 @@ function pullSaveThenPlay(id: string): Promise<void> {
       if (next >= 1) {
         setTimeout(() => {
           delete lib.pullingSave[id];
-          resolve();
+          resolve(synced);
         }, 300);
         return;
       }
@@ -355,10 +360,75 @@ function pullSaveThenPlay(id: string): Promise<void> {
   });
 }
 
+/** Questions about saves come one at a time, whoever asks. */
+let asking: Promise<unknown> = Promise.resolve();
+
+function askSaves(game: string, question: SaveQuestion): Promise<SaveAnswer | null> {
+  const turn = asking.then(
+    () =>
+      new Promise<SaveAnswer | null>((resolve) => {
+        revealMainWindow(); // the question needs Romora's window
+        lib.saveQuestion = {
+          game,
+          question,
+          answer: (a) => {
+            lib.saveQuestion = null;
+            resolve(a);
+          },
+        };
+      }),
+  );
+  asking = turn.catch(() => {});
+  return turn;
+}
+
+const nothingToAsk = (q: SaveQuestion) => !q.unreachable && !q.conflicts.length && !q.gone_from_romm.length;
+
+/** Settles a game's saves with the player: before Play (`first` null: checks now) or after the
+ * game closed (`first`: what the sync couldn't settle). Nothing is decided without them
+ * (Pau, 2026-12-16). Null: they stopped (before Play) or chose to decide later; `offline`: they
+ * chose to play with this device's save. From a game's info, ask as after play (no Play to
+ * stop). */
+export async function settleSaves(
+  gameId: string,
+  game: string,
+  first: SaveQuestion | null = null,
+  when: SaveQuestion["when"] = first?.when ?? "before_play",
+): Promise<{ offline: boolean } | null> {
+  let q = first;
+  for (let round = 0; round < 6; round++) {
+    q ??= await api.checkSaves(gameId).catch((e): SaveQuestion => ({ game_id: gameId, when, unreachable: String(e), sign_in: false, has_save: true, conflicts: [], gone_from_romm: [] }));
+    q = { ...q, when };
+    if (nothingToAsk(q)) {
+      delete lib.saveIssues[gameId];
+      return { offline: false };
+    }
+    const a = await askSaves(game, q);
+    if (a === null) {
+      lib.saveIssues[gameId] = q.unreachable ? "Saves not synced" : q.conflicts.length ? "Save conflict" : "Save gone from RomM";
+      if (q.conflicts.length) absorbSaveReport({ uploaded: [], downloaded: [], conflicts: q.conflicts, errors: [] });
+      return null;
+    }
+    if (a === "offline") return { offline: true };
+    if (a !== "retry") {
+      const files = (q.conflicts.length ? q.conflicts : q.gone_from_romm).map((c) => c.file_name);
+      try {
+        for (const f of files) await api.resolveSaveConflict(gameId, f, a);
+        lib.saveConflicts = lib.saveConflicts.filter((c) => !(c.game_id === gameId && files.includes(c.file_name)));
+      } catch (e) {
+        lib.notice = `${game}'s save was not settled: ${e}`;
+      }
+    }
+    q = null; // check again: the answer may have more to settle, or RomM may be back
+  }
+  return null;
+}
+
 /** When the game's save must be converted for the emulator starting and Settings says to
- * ask: asks. Returns the choice, null to use the setting, or undefined when cancelled. */
+ * ask: asks. Returns the choice, null to use the setting, or undefined when cancelled. The
+ * saves were just checked (`settleSaves`), so this doesn't sync them again. */
 async function askSaveConversion(g: Game): Promise<SaveChoice | null | undefined> {
-  const [plan, settings] = await Promise.all([api.saveConversion(g.id).catch(() => null), api.syncSettings().catch(() => null)]);
+  const [plan, settings] = await Promise.all([api.saveConversion(g.id, null, true).catch(() => null), api.syncSettings().catch(() => null)]);
   if (!plan || (settings && settings.save_conversion !== "ask")) return null;
   revealMainWindow(); // the question needs Romora's window
   return new Promise((resolve) => {
@@ -396,13 +466,16 @@ export async function playGame(g: Game) {
     lib.notice = "A game is already running.";
     return;
   }
-  if (lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined) await pullSaveThenPlay(g.id);
+  // The cover's blue fills while a game with a save issue catches up.
+  const checking = settleSaves(g.id, g.name);
+  const saves = lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined ? await pullSaveThenPlay(g.id, checking) : await checking;
+  if (!saves) return; // stopped
   const saveChoice = await askSaveConversion(g);
   if (saveChoice === undefined) return; // cancelled
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
   patch(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
-    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", saveChoice);
+    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", saveChoice, saves.offline);
   } catch (e) {
     lib.playing = null;
     lib.notice = `Could not play ${g.name}: ${e}`;
@@ -420,9 +493,8 @@ function onStatus(s: GameStatus) {
     return;
   }
   if (s.stage === "saves_not_synced") {
-    lib.notice = `${name}'s saves were not synced: ${s.message ?? "unknown error"}. Romora will try again next time.`;
-    lib.noticeAction = { for: lib.notice, label: "Review saves", run: () => { lib.savesGameToSync = s.id; } };
-    lib.saveIssues[s.id] = "Saves not synced after playing";
+    // The player is asked what to do (`save-question`); the card shows it until then.
+    lib.saveIssues[s.id] ??= "Saves not synced after playing";
     return;
   }
   lib.playing = s;
@@ -551,6 +623,7 @@ export function listen() {
   if (listening) return;
   listening = true;
   onSavesSynced((r) => absorbSaveReport(r));
+  onSaveQuestion((q) => void settleSaves(q.game_id, lib.games.find((g) => g.id === q.game_id)?.name ?? "This game", q));
   loadDownloads();
   onDownloadsChanged(setJobs);
   onProgress((p) => {

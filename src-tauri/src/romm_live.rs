@@ -9,7 +9,6 @@ use std::path::PathBuf;
 use crate::config::RommAuth;
 use crate::romm::{self, Rom};
 use crate::saves::{self, Romm};
-use crate::settings::ConflictPolicy;
 
 fn server() -> (String, String, String) {
     let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} is not set; run node tests/romm/seed.mjs first"));
@@ -167,18 +166,18 @@ fn two_way_sync_with_a_real_server() {
     std::fs::write(dir.join(&name), b"from this device").unwrap();
 
     let none = HashMap::new();
-    let r = block(saves::sync_rom(&remote, &root, &rom, ConflictPolicy::KeepNewest, &none)).unwrap();
+    let r = block(saves::sync_rom(&remote, &root, &rom, &none)).unwrap();
     assert!(r.uploaded.iter().any(|u| u.ends_with(&name)), "{r:?}");
     assert!(r.errors.is_empty(), "{r:?}");
 
     // Nothing changed: the second sync does nothing.
-    let r = block(saves::sync_rom(&remote, &root, &rom, ConflictPolicy::KeepNewest, &none)).unwrap();
+    let r = block(saves::sync_rom(&remote, &root, &rom, &none)).unwrap();
     assert!(r.uploaded.is_empty() && r.downloaded.is_empty(), "{r:?}");
 
     // Another device uploads a newer save.
     std::thread::sleep(std::time::Duration::from_millis(1100));
     block(romm::upload_save(&auth, rom.id, None, &name, b"from another device".to_vec())).unwrap();
-    let r = block(saves::sync_rom(&remote, &root, &rom, ConflictPolicy::KeepNewest, &none)).unwrap();
+    let r = block(saves::sync_rom(&remote, &root, &rom, &none)).unwrap();
     assert!(r.downloaded.iter().any(|d| d.ends_with(&name)), "{r:?}");
     assert_eq!(std::fs::read(dir.join(&name)).unwrap(), b"from another device");
     let backups = root.join(".romora").join("backups");

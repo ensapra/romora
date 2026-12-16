@@ -71,10 +71,9 @@ export type SaveEntry = {
   choices: number;
 };
 
-export type ConflictPolicy = "keep_newest" | "keep_local" | "keep_remote" | "ask";
 /** How games open on a computer. */
 export type WindowMode = "fullscreen" | "borderless" | "windowed";
-export type SyncSettings = { conflict_policy: ConflictPolicy; backups_per_file: number; save_conversion: SaveChoice };
+export type SyncSettings = { backups_per_file: number; save_conversion: SaveChoice };
 /** What to do when a save has to be converted for another emulator. */
 export type SaveChoice = "ask" | "new_save" | "replace" | "keep";
 /** The save Romora would convert before Play. */
@@ -88,10 +87,31 @@ export type SaveConflict = {
   romm_modified: number;
 };
 
+/** The player's answer about one save: this device's copy, RomM's, or kept on this device only. */
+export type SaveKeep = "device" | "romm" | "here";
+
+/** What the player has to decide about a game's saves. Nothing to decide when `unreachable` is
+ * null and both lists are empty. */
+export type SaveQuestion = {
+  game_id: string;
+  when: "before_play" | "after_play";
+  /** Why the saves could not sync with RomM. */
+  unreachable: string | null;
+  /** Signing in to RomM again fixes it. */
+  sign_in: boolean;
+  /** This device has a save for the game. */
+  has_save: boolean;
+  conflicts: SaveConflict[];
+  gone_from_romm: SaveConflict[];
+};
+
 export type SyncReport = {
   uploaded: string[];
   downloaded: string[];
   conflicts: SaveConflict[];
+  /** Saves RomM had at the last sync and no longer has: the player decides. Optional so older
+   * reports still type-check. */
+  gone_from_romm?: SaveConflict[];
   errors: string[];
   /** Older copies of a game's save in another emulator's format, moved to the backups so each
    * game keeps one save. Optional so older reports still type-check. */
@@ -507,7 +527,10 @@ export const api = {
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
-  resolveSaveConflict: (id: string, fileName: string, keep: "device" | "romm") =>
+  /** Syncs a game's saves before Play (or again after an answer) and returns what the player
+   * has to decide, if anything. */
+  checkSaves: (id: string) => call<SaveQuestion>("check_saves", { id }),
+  resolveSaveConflict: (id: string, fileName: string, keep: SaveKeep) =>
     call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
   listSaveBackups: () => call<SaveBackup[]>("list_save_backups"),
   restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
@@ -515,10 +538,9 @@ export const api = {
   importSave: (id: string, path: string) => call<SyncReport>("import_save", { id, path }),
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
-  setConflictPolicy: (policy: ConflictPolicy) => call<void>("set_conflict_policy", { policy }),
   setBackupsPerSave: (count: number) => call<void>("set_backups_per_save", { count }),
   setSaveConversion: (choice: SaveChoice) => call<void>("set_save_conversion", { choice }),
-  saveConversion: (id: string, option: string | null = null) => call<SaveConversionPlan | null>("save_conversion", { id, option }),
+  saveConversion: (id: string, option: string | null = null, synced = false) => call<SaveConversionPlan | null>("save_conversion", { id, option, synced }),
   windowMode: () => call<WindowMode>("window_mode"),
   systemInsets: () => call<SystemInsets>("system_insets"),
   setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
@@ -618,8 +640,9 @@ export const api = {
   /** The small play window has shown the result: close it (and quit when Romora was only opened for this game). */
   playWindowDone: () => call<void>("play_window_done"),
   /** Plays a game with the chosen (or best) way to play; progress comes as `game-status`. */
-  playGame: (id: string, option: string | null = null, pad: string | null = null, saveChoice: SaveChoice | null = null) =>
-    call<void>("play_game", { id, option, pad, saveChoice }),
+  /** `offline`: the player chose to play with this device's save while RomM couldn't be reached. */
+  playGame: (id: string, option: string | null = null, pad: string | null = null, saveChoice: SaveChoice | null = null, offline = false) =>
+    call<void>("play_game", { id, option, pad, saveChoice, offline }),
   /** Remembers the way to play, then downloads the ROM and installs it in the background. */
   prepareGame: (id: string, option: string | null) => call<string | null>("prepare_game", { id, option }),
   gameChoice: (id: string) => call<string | null>("game_choice", { id }),
@@ -770,6 +793,14 @@ export function onFinished(cb: (f: Finished) => void): () => void {
 export function onSavesSynced(cb: (r: SyncReport) => void): () => void {
   if (!inApp) return mock.on("saves-synced", cb);
   const un = listen<SyncReport>("saves-synced", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** A game's saves need the player's decision after it closed (or when Android's quiet sync
+ * finished). */
+export function onSaveQuestion(cb: (q: SaveQuestion) => void): () => void {
+  if (!inApp) return mock.on("save-question", cb);
+  const un = listen<SaveQuestion>("save-question", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }
 

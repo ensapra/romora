@@ -181,6 +181,9 @@ pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth
 }
 
 /// Refreshes the access token when it expires within a minute. Returns true when `auth` changed.
+/// What a sync says when RomM no longer accepts Romora's sign-in.
+pub const SIGN_IN_EXPIRED: &str = "Your RomM sign-in expired. Sign in again.";
+
 pub async fn ensure_fresh(auth: &mut RommAuth) -> Result<bool, String> {
     if auth.access_expires_at - now() > 60 {
         return Ok(false);
@@ -190,7 +193,11 @@ pub async fn ensure_fresh(auth: &mut RommAuth) -> Result<bool, String> {
         &[("grant_type", "refresh_token"), ("refresh_token", &auth.refresh_token)],
     )
     .await
-    .map_err(|_| "Your RomM sign-in expired. Sign in again.".to_string())?;
+    .map_err(|e| match e {
+        // Only RomM saying no means the sign-in is over; a network error is just offline.
+        TokenError::WrongPassword => SIGN_IN_EXPIRED.to_string(),
+        TokenError::Other(why) => format!("RomM can't be reached: {why}"),
+    })?;
     auth.access_token = t.access_token;
     auth.refresh_token = t.refresh_token;
     auth.access_expires_at = now() + t.expires;
@@ -279,7 +286,7 @@ async fn get_with_client(client: &Client, auth: &RommAuth, path_and_query: &str)
         .map_err(|e| short_error(&e))?;
     match r.status() {
         s if s.is_success() => Ok(r),
-        StatusCode::UNAUTHORIZED => Err("Your RomM sign-in expired. Sign in again.".into()),
+        StatusCode::UNAUTHORIZED => Err(SIGN_IN_EXPIRED.into()),
         s => Err(format!("RomM answered {s} for {path_and_query}")),
     }
 }
@@ -318,7 +325,7 @@ pub async fn auth_probe(auth: &RommAuth) -> Result<(), String> {
         .bearer_auth(&auth.access_token).send().await.map_err(|e| short_error(&e))?;
     match response.status() {
         s if s.is_success() => Ok(()),
-        StatusCode::UNAUTHORIZED => Err("Your RomM sign-in expired. Sign in again.".into()),
+        StatusCode::UNAUTHORIZED => Err(SIGN_IN_EXPIRED.into()),
         s => Err(format!("RomM answered {s} during connection check")),
     }
 }
@@ -631,7 +638,7 @@ pub async fn upload_save(
         .map_err(|e| short_error(&e))?;
     match r.status() {
         s if s.is_success() => r.json().await.map_err(|e| format!("RomM answered the upload oddly: {e}")),
-        StatusCode::UNAUTHORIZED => Err("Your RomM sign-in expired. Sign in again.".into()),
+        StatusCode::UNAUTHORIZED => Err(SIGN_IN_EXPIRED.into()),
         StatusCode::FORBIDDEN => Err(RESIGN_FOR_SAVES.into()),
         StatusCode::PAYLOAD_TOO_LARGE => Err(format!("{file_name} is larger than your RomM server accepts")),
         s => Err(format!("RomM refused to store {file_name} ({s})")),

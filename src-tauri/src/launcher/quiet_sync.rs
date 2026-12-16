@@ -94,8 +94,9 @@ pub(super) fn mark_pending(app: &AppHandle, game_id: &str, since: i64) {
 /// How a quiet sync went.
 #[derive(Debug)]
 pub(super) enum Settled {
-    /// Synced (or nothing was waiting); notes worth showing, such as a conflict.
-    Synced(Vec<String>),
+    /// Synced (or nothing was waiting), with what the sync did; it may hold questions for
+    /// the player, such as a conflict.
+    Synced(saves::Report),
     /// The game answered "busy" (Handoff): it is still running, maybe in the background.
     /// The saves stay waiting and nothing changed.
     StillOpen,
@@ -106,7 +107,7 @@ pub(super) enum Settled {
 /// waiting.
 pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, String> {
     let launcher = app.state::<Launcher>();
-    let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Settled::Synced(Vec::new())) };
+    let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Settled::Synced(saves::Report::default())) };
     let game = app.state::<Library>().game_file(game_id).await?;
     // A game with Handoff saves exports them itself; else the emulator's folder is read.
     if let Some((found, saves)) = handoff_saves(app, &game).await {
@@ -123,9 +124,8 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
     if let Some(e) = report.errors.first() {
         return Err(e.clone());
     }
-    let notes = session::after_play(Ok(report));
     launcher.records.update(game_id, |r| r.pending_sync = None)?;
-    Ok(Settled::Synced(notes))
+    Ok(Settled::Synced(report))
 }
 
 /// The game's Handoff saves, for the way to play it was last played with.
@@ -139,9 +139,16 @@ async fn handoff_saves(app: &AppHandle, game: &GameFile) -> Option<(super::hando
 /// says nothing: its saves sync once it closes, on the next start, or before the next Play.
 fn report(app: &AppHandle, game_id: &str, outcome: Result<Settled, String>) {
     match outcome {
-        Ok(Settled::Synced(notes)) => emit(app, game_id, Stage::SavesSynced, None, (!notes.is_empty()).then(|| notes.join("\n")), None),
+        Ok(Settled::Synced(report)) => {
+            let undecided = !report.conflicts.is_empty() || !report.gone_from_romm.is_empty();
+            session::after_play(app, game_id, Ok(report));
+            emit(app, game_id, if undecided { Stage::SavesNotSynced } else { Stage::SavesSynced }, None, None, None);
+        }
         Ok(Settled::StillOpen) => log::info!("game {game_id}: still open; saves sync later"),
-        Err(e) => emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None),
+        Err(e) => {
+            session::after_play(app, game_id, Err(e.clone()));
+            emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None);
+        }
     }
 }
 
