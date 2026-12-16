@@ -129,9 +129,9 @@ capability contract and the distinction between automated evidence and real-devi
 - **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
   melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight install and start from Romora,
   each with its Windows and Linux counterparts. Romora asks for Android permissions only when a
-  step needs them, and syncs saves when you leave a game. An experimental test build runs
-  emulators inside Romora's own app container, so even saves in their private folders sync
-  ([details](docs/android-container.md)).
+  step needs them, and syncs saves when you leave a game. Emulators and ports run inside
+  Romora's own app container (WhiteBox, on by default), so even saves in their private folders
+  sync ([details](docs/android-container.md)).
 - **Controller first** on every platform, with achievements built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in

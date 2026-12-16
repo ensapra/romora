@@ -1,4 +1,4 @@
-// Adds the app container (EXPERIMENTAL, off until the player switches it on) to the Android
+// Adds the app container (on unless the player switches it off) to the Android
 // project that `tauri android init` generated: emulator APKs can then run inside Romora instead of
 // being installed into Android. Their private folders sit in Romora's own storage, so save sync
 // can reach them. Every Android build runs it, after scripts/android-setup.mjs.

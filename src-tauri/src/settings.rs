@@ -165,9 +165,11 @@ pub struct Settings {
     /// in their own channel either way; Romora never switches a channel by itself.
     #[serde(default)]
     pub prereleases: bool,
-    /// EXPERIMENTAL (Android): Android apps Romora installs go into its own app
-    /// container, where their saves sync (platform/container.rs).
-    #[serde(default)]
+    /// Android: Android apps Romora installs go into its own app container (WhiteBox), where
+    /// their saves sync (platform/container.rs). On by default since saves syncing is the
+    /// point (Pau, 2026-12-16); stored under a new name because the old opt-in
+    /// `android_container` almost always held the old default (off), so it is not read.
+    #[serde(default = "yes", rename = "app_container")]
     pub android_container: bool,
     /// Whether Romora may delete game files and saves on this device. Unset follows RomM:
     /// on with RomM (its copies stay safe there), off with only local folders.
@@ -226,6 +228,16 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_container_is_on_unless_switched_off() {
+        assert!(Settings::default().android_container);
+        // The old opt-in key held "off" for nearly everyone: it is not read.
+        let old: Settings = serde_json::from_str(r#"{"android_container": false}"#).unwrap();
+        assert!(old.android_container);
+        let off: Settings = serde_json::from_str(r#"{"app_container": false}"#).unwrap();
+        assert!(!off.android_container);
+    }
 
     #[test]
     fn borderless_falls_back_to_fullscreen() {
