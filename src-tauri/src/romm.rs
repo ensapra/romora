@@ -235,7 +235,7 @@ fn client_token_scopes(access_token: &str) -> Option<Vec<String>> {
     Some(scopes.into_iter().filter(|s| s != "me.write").collect())
 }
 
-/// Creates a never-expiring RomM client token (RomM 4.5 and later) with the scopes of `auth`.
+/// Creates a never-expiring RomM client token (`/api/client-tokens`, newer RomM) with the scopes of `auth`.
 async fn create_client_token(auth: &RommAuth) -> Result<ClientToken, String> {
     let scopes = client_token_scopes(&auth.access_token).ok_or("this sign-in cannot create client tokens")?;
     let body = serde_json::json!({ "name": client_token_name(), "scopes": scopes, "expires_in": "never" });
