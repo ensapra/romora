@@ -241,3 +241,23 @@ test("the game's info lists its saves and backups, and another save can be put i
   await expect(saves.getByRole("button", { name: "Pokémon Emerald.SaveRAM, in use" })).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
   await expect(saves.getByRole("button", { name: "Use Pokémon Emerald.sav" })).toBeVisible();
 });
+
+test("a save changed here and on RomM is asked about before Play", async ({ library: page }) => {
+  await page.evaluate(() => localStorage.setItem("romora-preview-conflict", "1"));
+  await page.reload();
+  await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+  await page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("button", { name: "Play", exact: true }).click();
+
+  const ask = page.getByRole("dialog", { name: "Which Pokémon Emerald save do you keep?" });
+  await expect(ask).toBeVisible();
+  // Stop: nothing starts and nothing is decided.
+  await ask.getByRole("button", { name: "Stop" }).click();
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Playing with" })).toHaveCount(0);
+
+  await art(page, "Pokémon Emerald").click();
+  await ask.getByRole("radio", { name: /Keep RomM's/ }).click();
+  await ask.getByRole("button", { name: "Keep and play" }).click();
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Pokémon Emerald" })).toContainText("Playing with", { timeout: 5_000 });
+});

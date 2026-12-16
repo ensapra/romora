@@ -257,7 +257,7 @@ async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, rec
                 install::ensure_rom(&app, &game).await?;
                 game.downloaded = true;
             }
-            session::before_play(saves::sync_game(&app, &id).await)?;
+            session::before_play(saves::sync_game(&app, &id).await, true)?;
             pending.saves.restore()?;
             let prepared = recomp::prepare(&app, pending, &game, &m, true).await?;
             prepared.saves.allow_capture()?;
@@ -279,17 +279,39 @@ pub fn running_game(launcher: State<'_, Launcher>) -> Option<String> {
     launcher.running().as_ref().map(|r| r.game_id.clone())
 }
 
+/// Before Play, or again after the player answered: syncs the game's saves (and saves an
+/// Android session left waiting) and returns what the player has to decide, if anything:
+/// RomM unreachable, both copies changed, or a save gone from RomM.
+#[tauri::command]
+pub async fn check_saves(app: AppHandle, id: String) -> Result<session::SaveQuestion, String> {
+    let lib = app.state::<Library>();
+    if !lib.saves_on_romm() {
+        return Ok(session::SaveQuestion::default());
+    }
+    let game = lib.game_file(&id).await?;
+    let settled = quiet_sync::settle(&app, &id).await;
+    let result = match settled {
+        // Still open (Android): its saves sync once it closes; Play says so.
+        Ok(_) => saves::sync_game(&app, &id).await,
+        Err(e) => Err(e),
+    };
+    Ok(session::SaveQuestion::new(&id, session::When::BeforePlay, result, saves::has_save(&game.save_dir)))
+}
+
 /// Before Play: the save Romora would have to convert for the game's way to play, so the
 /// player can choose what happens to it. None when nothing needs converting (a rename is not
 /// asked about). Syncs the game's saves first so the answer is about the latest save.
 #[tauri::command]
-pub async fn save_conversion(app: AppHandle, id: String, option: Option<String>) -> Result<Option<crate::save_formats::Plan>, String> {
+pub async fn save_conversion(app: AppHandle, id: String, option: Option<String>, synced: Option<bool>) -> Result<Option<crate::save_formats::Plan>, String> {
     let game = app.state::<Library>().game_file(&id).await?;
     let m = choose(&app, &game, option).await?;
     if m.kind != Kind::Emulator {
         return Ok(None);
     }
-    let _ = saves::sync_game(&app, &id).await;
+    // `check_saves` just synced them, unless the player chose to play offline.
+    if !synced.unwrap_or(false) {
+        let _ = saves::sync_game(&app, &id).await;
+    }
     let plan = crate::save_formats::plan(&catalog::all(), &m, &game.platform, &game.save_dir, &game.path);
     Ok(plan.filter(|p| p.converts))
 }
@@ -303,6 +325,7 @@ pub async fn play_game(
     option: Option<String>,
     pad: Option<String>,
     save_choice: Option<crate::save_formats::SaveChoice>,
+    offline: Option<bool>,
 ) -> Result<(), String> {
     {
         let launcher = app.state::<Launcher>();
@@ -314,7 +337,7 @@ pub async fn play_game(
         *running = Some(Running { game_id: id.clone(), started: Instant::now(), session_started: false, finishing: false, left_app: false });
     }
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = play::run(&app, &id, option, pad, save_choice).await {
+        if let Err(e) = play::run(&app, &id, option, pad, save_choice, offline.unwrap_or(false)).await {
             app.state::<Launcher>().running().take();
             emit_failure(&app, &id, e);
         }
@@ -518,7 +541,8 @@ async fn finish(
     let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
     let collected = emulator_saves.map_or(Ok(0), |b| collect_saves(b, game, since));
     match collected {
-        Ok(_) => notes.extend(session::after_play(saves::sync_game(app, &game.id).await)),
+        // Anything the sync couldn't settle is asked about (`save-question`).
+        Ok(_) => session::after_play(app, &game.id, saves::sync_game(app, &game.id).await),
         // Uploading the old copy after collection failed could replace the newer save.
         Err(e) => notes.push(format!("Saves were not synced because they could not be collected: {e}")),
     }

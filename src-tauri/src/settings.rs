@@ -2,19 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What to do when a save changed both locally and on RomM since the last sync.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ConflictPolicy {
-    /// Keep whichever save was modified last.
-    #[default]
-    KeepNewest,
-    KeepLocal,
-    KeepRemote,
-    /// Ask the player each time.
-    Ask,
-}
-
 /// Which kind of option to put first on a game's page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -114,8 +101,6 @@ impl Default for ArtworkSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
-    #[serde(default)]
-    pub conflict_policy: ConflictPolicy,
     /// Backups kept on this device per save file (each emulator's file has its own); older
     /// ones are deleted from this device. RomM keeps its copies.
     /// Stored under a new name since the default went from 5 to 10 (Pau, 2026-12-15): the

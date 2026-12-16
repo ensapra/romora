@@ -1,10 +1,8 @@
 <script lang="ts">
   // Asked before Play when the game's save is another emulator's and has to be converted for
   // the one starting: a new save, convert and replace, or convert and keep the old one.
-  import { onMount } from "svelte";
   import type { SaveChoice, SaveConversionPlan } from "$lib/api/api";
-  import { openPanel } from "$lib/state/gamepad.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
+  import ChoiceDialog from "$lib/ui/ChoiceDialog.svelte";
 
   let {
     game,
@@ -22,88 +20,20 @@
     { id: "keep", label: "Convert, keep the old one", hint: "Your save carries over. The old file stays as its own save." },
     { id: "new_save", label: "Start a new save", hint: "Nothing is converted. Your old save stays as it is." },
   ];
-  let chosen = $state<Exclude<SaveChoice, "ask">>("replace");
   let remember = $state(false);
-
-  onMount(() =>
-    openPanel({
-      first: "[data-chosen]",
-      onAction: (a) => {
-        if (a === "back") {
-          onAnswer(null, false);
-          return true;
-        }
-      },
-    }),
-  );
-
-  function pick(id: Exclude<SaveChoice, "ask">) {
-    // Picking the one already picked confirms it (one press on a controller).
-    if (chosen === id) onAnswer(id, remember);
-    else chosen = id;
-  }
 </script>
 
-<div class="modal-scrim" onclick={() => onAnswer(null, false)} role="presentation"></div>
-<div class="panel modal dialog-content" data-nav-scope role="dialog" aria-label="Convert your save for {plan.emulator}">
-  <p class="kicker">Your save</p>
-  <h2>Use your {game} save with {plan.emulator}?</h2>
-  <p class="muted lead">
+<ChoiceDialog kicker="Your save" title="Use your {game} save with {plan.emulator}?" {choices} confirm="Play" cancel="Cancel" onAnswer={(c) => onAnswer(c, c ? remember : false)}>
+  {#snippet lead()}
     <code>{plan.from_file}</code> is from another emulator. {plan.emulator} reads <code>{plan.to_file}</code>, so Romora can convert it.
-  </p>
-
-  <ul class="choices" role="radiogroup" aria-label="What to do with your save">
-    {#each choices as c (c.id)}
-      <li class:selected={chosen === c.id}>
-        <button
-          class="pick"
-          role="radio"
-          aria-checked={chosen === c.id}
-          data-chosen={chosen === c.id ? "" : undefined}
-          onclick={() => pick(c.id)}
-        >
-          <span class="what">
-            <strong>{c.label}</strong>
-            <span class="muted">{c.hint}</span>
-          </span>
-        </button>
-      </li>
-    {/each}
-  </ul>
-
+  {/snippet}
   <label class="remember">
     <input type="checkbox" bind:checked={remember} />
     <span>Never ask again <span class="muted">(change it in Settings › Saves)</span></span>
   </label>
-
-  <div class="dialog-actions">
-    <button class="btn primary" data-primary onclick={() => onAnswer(chosen, remember)}>Play</button>
-    <button class="btn ghost" onclick={() => onAnswer(null, false)}>Cancel</button>
-  </div>
-</div>
-
-<HintBar hints={[{ action: "confirm", label: "Choose" }, { action: "back", label: "Cancel" }]} />
+</ChoiceDialog>
 
 <style>
-  code {
-    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-    font-size: var(--font-caption);
-    padding: 1px 5px;
-    border-radius: var(--radius-xs);
-    background: var(--bg);
-  }
-  .choices > li {
-    padding: 12px 14px;
-  }
-  .what {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-  }
-  .what .muted {
-    font-size: var(--font-small);
-  }
   .remember {
     display: flex;
     align-items: center;

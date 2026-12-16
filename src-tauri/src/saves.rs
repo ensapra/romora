@@ -16,9 +16,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{sanitize, Library};
 use crate::romm::{self, RemoteSave, Rom};
-use crate::settings::ConflictPolicy;
 use crate::storage::Place;
-use crate::sync::{decide, SaveState, SyncAction};
+use crate::sync::{decide, Keep, SaveState, SyncAction};
 
 /// Backups kept per save file unless Settings says otherwise; older ones are removed.
 pub const BACKUPS_PER_FILE: usize = 10;
@@ -45,6 +44,10 @@ pub struct Record {
     pub sha1: String,
     /// RomM's `updated_at` for that version, so an unchanged remote save needs no download.
     pub remote_updated_at: String,
+    /// The player kept this save on this device only (it was gone from RomM): it is not
+    /// uploaded again and not asked about again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub local_only: bool,
 }
 
 type Records = BTreeMap<String, Record>;
@@ -287,8 +290,11 @@ pub struct Conflict {
 pub struct Report {
     pub uploaded: Vec<String>,
     pub downloaded: Vec<String>,
-    /// Both sides changed and the policy is to ask.
+    /// Both sides changed: the player chooses which to keep.
     pub conflicts: Vec<Conflict>,
+    /// Saves RomM had after the last sync and no longer has: the player chooses whether to
+    /// upload them again or keep them on this device only.
+    pub gone_from_romm: Vec<Conflict>,
     /// Games whose sync failed, with the reason.
     pub errors: Vec<String>,
     /// Older copies of a save in another emulator's format, moved to the backups so each game
@@ -301,6 +307,7 @@ impl Report {
         self.uploaded.extend(other.uploaded);
         self.downloaded.extend(other.downloaded);
         self.conflicts.extend(other.conflicts);
+        self.gone_from_romm.extend(other.gone_from_romm);
         self.errors.extend(other.errors);
         self.superseded.extend(other.superseded);
     }
@@ -355,16 +362,15 @@ impl Transfers for InDownloads<'_> {
     }
 }
 
-/// Syncs every save file of one game. `overrides` forces a choice for files the player
-/// already decided on (from an earlier conflict).
+/// Syncs every save file of one game. `answers` holds the player's choice for files they
+/// were asked about (a conflict, or a save gone from RomM).
 pub async fn sync_rom(
     remote: &impl Remote,
     saves_root: &Path,
     rom: &Rom,
-    policy: ConflictPolicy,
-    overrides: &HashMap<String, ConflictPolicy>,
+    answers: &HashMap<String, Keep>,
 ) -> Result<Report, String> {
-    sync_rom_reporting(remote, saves_root, rom, policy, overrides, &NoTransfers).await
+    sync_rom_reporting(remote, saves_root, rom, answers, &NoTransfers).await
 }
 
 /// `sync_rom`, telling `transfers` about each save sent or brought.
@@ -372,8 +378,7 @@ pub async fn sync_rom_reporting(
     remote: &impl Remote,
     saves_root: &Path,
     rom: &Rom,
-    policy: ConflictPolicy,
-    overrides: &HashMap<String, ConflictPolicy>,
+    answers: &HashMap<String, Keep>,
     transfers: &(dyn Transfers + Sync),
 ) -> Result<Report, String> {
     let dir = game_dir(saves_root, rom);
@@ -431,14 +436,27 @@ pub async fn sync_rom_reporting(
             }
         };
 
-        let file_policy = overrides.get(name.as_str()).copied().unwrap_or(policy);
+        let keep = answers.get(name.as_str()).copied();
         let last = record.as_ref().map(|r| r.sha1.as_str());
-        match decide(local_state.as_ref(), remote_state.as_ref(), last, file_policy) {
+        let local_only = record.as_ref().is_some_and(|r| r.local_only);
+        let asked = |romm_modified: i64| Conflict {
+            game_id: game_id.clone(),
+            game: game.clone(),
+            file_name: name.clone(),
+            device_modified: local_state.as_ref().map(|s| s.modified).unwrap_or(0),
+            romm_modified,
+        };
+        match decide(local_state.as_ref(), remote_state.as_ref(), last, local_only, keep) {
             SyncAction::Nothing => {
                 if let (Some(l), Some(r)) = (&local_state, r) {
-                    records.insert(key, Record { sha1: l.sha1.clone(), remote_updated_at: r.updated_at.clone() });
+                    records.insert(key, Record { sha1: l.sha1.clone(), remote_updated_at: r.updated_at.clone(), local_only: false });
                 }
             }
+            SyncAction::KeepHere => {
+                let sha1 = local_state.as_ref().map(|s| s.sha1.clone()).unwrap_or_default();
+                records.insert(key, Record { sha1, remote_updated_at: String::new(), local_only: true });
+            }
+            SyncAction::AskRemoved => report.gone_from_romm.push(asked(0)),
             SyncAction::Upload => {
                 let bytes = local_bytes.expect("upload has a local file");
                 transfers.started(&game_id, &game, name, true, bytes.len() as u64);
@@ -455,7 +473,7 @@ pub async fn sync_rom_reporting(
                 }
                 .await;
                 transfers.finished(&game_id, name, &done.as_ref().map(drop).map_err(Clone::clone));
-                records.insert(key, Record { sha1, remote_updated_at: done? });
+                records.insert(key, Record { sha1, remote_updated_at: done?, local_only: false });
                 report.uploaded.push(format!("{game}: {name}"));
             }
             SyncAction::Download => {
@@ -475,16 +493,10 @@ pub async fn sync_rom_reporting(
                 .await;
                 transfers.finished(&game_id, name, &done.as_ref().map(drop).map_err(Clone::clone));
                 let bytes = done?;
-                records.insert(key, Record { sha1: sha1_hex(&bytes), remote_updated_at: r.updated_at.clone() });
+                records.insert(key, Record { sha1: sha1_hex(&bytes), remote_updated_at: r.updated_at.clone(), local_only: false });
                 report.downloaded.push(format!("{game}: {name}"));
             }
-            SyncAction::AskPlayer => report.conflicts.push(Conflict {
-                game_id: game_id.clone(),
-                game: game.clone(),
-                file_name: name.clone(),
-                device_modified: local_state.map(|s| s.modified).unwrap_or(0),
-                romm_modified: remote_state.map(|s| s.modified).unwrap_or(0),
-            }),
+            SyncAction::AskPlayer => report.conflicts.push(asked(remote_state.as_ref().map(|s| s.modified).unwrap_or(0))),
         }
         // Keep progress even if a later file fails.
         save_records(saves_root, &records)?;
@@ -492,7 +504,7 @@ pub async fn sync_rom_reporting(
     Ok(report)
 }
 
-async fn sync_games(lib: &Library, roms: Vec<Rom>, overrides: HashMap<String, ConflictPolicy>) -> Result<Report, String> {
+async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
     let _guard = SYNC_LOCK.lock().await;
     apply_backup_limit(lib);
     if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
@@ -500,10 +512,9 @@ async fn sync_games(lib: &Library, roms: Vec<Rom>, overrides: HashMap<String, Co
     }
     let remote = Romm(lib.romm_auth().await?);
     let root = lib.folder(Place::Saves);
-    let policy = lib.settings().conflict_policy;
     let mut report = Report::default();
     for rom in roms {
-        match sync_rom_reporting(&remote, &root, &rom, policy, &overrides, &InDownloads(&lib.app_handle)).await {
+        match sync_rom_reporting(&remote, &root, &rom, &answers, &InDownloads(&lib.app_handle)).await {
             Ok(r) => report.merge(r),
             Err(e) => {
                 let name = rom.name.clone().unwrap_or(rom.fs_name.clone());
@@ -547,6 +558,11 @@ pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String>
     Ok(report)
 }
 
+/// Whether this device has a save in a game's save folder.
+pub fn has_save(dir: &Path) -> bool {
+    !local_files(dir).is_empty()
+}
+
 /// The file name of a game's most recent save: in `dir` on this device, else on RomM.
 pub async fn latest_save(lib: &Library, game_id: &str, dir: &Path) -> Option<String> {
     let local = local_files(dir)
@@ -576,14 +592,8 @@ pub async fn sync_game_saves(app: AppHandle, id: String) -> Result<Report, Strin
     sync_game(&app, &id).await
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Keep {
-    Device,
-    Romm,
-}
-
-/// Settles a conflict the player was asked about. The other side is backed up first.
+/// Settles a save the player was asked about (a conflict, or a save gone from RomM). The copy
+/// replaced is backed up first.
 #[tauri::command]
 pub async fn resolve_save_conflict(
     app: AppHandle,
@@ -592,12 +602,8 @@ pub async fn resolve_save_conflict(
     file_name: String,
     keep: Keep,
 ) -> Result<Report, String> {
-    let rom = rom_for(&lib, &id).await?;
-    let policy = match keep {
-        Keep::Device => ConflictPolicy::KeepLocal,
-        Keep::Romm => ConflictPolicy::KeepRemote,
-    };
-    let report = sync_games(&lib, vec![rom], HashMap::from([(file_name, policy)])).await?;
+    let rom = synced_rom(&lib, &id).await?.ok_or("This game's saves don't sync with RomM")?;
+    let report = sync_games(&lib, vec![rom], HashMap::from([(file_name, keep)])).await?;
     let _ = app.emit("saves-synced", &report);
     Ok(report)
 }
@@ -631,7 +637,7 @@ async fn use_copy(remote: &impl Remote, saves_root: &Path, rom: &Rom, file: &str
     }
     let stored = remote.store(rom.id, &name, bytes.clone()).await?;
     let mut records = load_records(saves_root);
-    records.insert(record_key(rom.id, &name), Record { sha1: sha1_hex(&bytes), remote_updated_at: stored.updated_at });
+    records.insert(record_key(rom.id, &name), Record { sha1: sha1_hex(&bytes), remote_updated_at: stored.updated_at, local_only: false });
     save_records(saves_root, &records)?;
     Ok(set_aside)
 }
@@ -748,7 +754,7 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
         write_atomic(&target, &bytes)?;
     }
     // A restored save is the player's choice, so it wins over RomM's copy.
-    let report = sync_games(&lib, vec![rom], HashMap::from([(file, ConflictPolicy::KeepLocal)])).await?;
+    let report = sync_games(&lib, vec![rom], HashMap::from([(file, Keep::Device)])).await?;
     let _ = app.emit("saves-synced", &report);
     Ok(report)
 }
@@ -812,7 +818,7 @@ pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, pa
     }
     let Some(rom) = rom else { return Ok(Report::default()) };
     // The imported save is the player's choice, so it wins over RomM's copy.
-    let report = sync_games(&lib, vec![rom], HashMap::from([(name, ConflictPolicy::KeepLocal)])).await?;
+    let report = sync_games(&lib, vec![rom], HashMap::from([(name, Keep::Device)])).await?;
     let _ = app.emit("saves-synced", &report);
     Ok(report)
 }
@@ -825,7 +831,6 @@ pub async fn game_save_dir(lib: State<'_, Library>, id: String) -> Result<String
 
 #[derive(Serialize)]
 pub struct SyncSettings {
-    conflict_policy: ConflictPolicy,
     backups_per_file: usize,
     save_conversion: crate::save_formats::SaveChoice,
 }
@@ -833,12 +838,7 @@ pub struct SyncSettings {
 #[tauri::command]
 pub fn sync_settings(lib: State<'_, Library>) -> SyncSettings {
     let s = lib.settings();
-    SyncSettings { conflict_policy: s.conflict_policy, backups_per_file: s.backups_kept(), save_conversion: s.save_conversion }
-}
-
-#[tauri::command]
-pub fn set_conflict_policy(lib: State<'_, Library>, policy: ConflictPolicy) -> Result<(), String> {
-    lib.update_config(|c| c.settings.conflict_policy = policy)
+    SyncSettings { backups_per_file: s.backups_kept(), save_conversion: s.save_conversion }
 }
 
 /// How many backups each save file keeps on this device. Lowering it deletes the oldest
@@ -976,8 +976,12 @@ mod tests {
         tauri::async_runtime::block_on(f)
     }
 
-    fn sync(fake: &Fake, root: &Path, policy: ConflictPolicy) -> Report {
-        block(sync_rom(fake, root, &rom(), policy, &HashMap::new())).unwrap()
+    fn sync(fake: &Fake, root: &Path) -> Report {
+        block(sync_rom(fake, root, &rom(), &HashMap::new())).unwrap()
+    }
+
+    fn answer(fake: &Fake, root: &Path, file: &str, keep: Keep) -> Report {
+        block(sync_rom(fake, root, &rom(), &HashMap::from([(file.to_string(), keep)]))).unwrap()
     }
 
     fn set_mtime(path: &Path, secs: i64) {
@@ -1032,19 +1036,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Zelda.srm"), b"v1").unwrap();
 
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
         assert_eq!(r.uploaded.len(), 1);
         assert_eq!(fake.get("Zelda.srm").unwrap(), b"v1");
 
         // Nothing changed: no transfer and no download to compare.
         let before = *fake.fetches.locked();
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
         assert!(r.uploaded.is_empty() && r.downloaded.is_empty());
         assert_eq!(*fake.fetches.locked(), before);
 
         // Another device uploads: this one downloads it and keeps a backup of v1.
         fake.put(7, "Zelda.srm", b"v2");
-        let r = sync(&fake, &root, ConflictPolicy::KeepLocal);
+        let r = sync(&fake, &root);
         assert_eq!(r.downloaded.len(), 1);
         assert_eq!(std::fs::read(dir.join("Zelda.srm")).unwrap(), b"v2");
         let backups = list_backup_entries(&root, &[rom()]);
@@ -1075,9 +1079,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Zelda.srm"), b"v1").unwrap();
         let seen = Seen::default();
-        block(sync_rom_reporting(&fake, &root, &rom(), ConflictPolicy::KeepNewest, &HashMap::new(), &seen)).unwrap();
+        block(sync_rom_reporting(&fake, &root, &rom(), &HashMap::new(), &seen)).unwrap();
         fake.put(7, "Zelda.srm", b"v2");
-        block(sync_rom_reporting(&fake, &root, &rom(), ConflictPolicy::KeepLocal, &HashMap::new(), &seen)).unwrap();
+        block(sync_rom_reporting(&fake, &root, &rom(), &HashMap::new(), &seen)).unwrap();
         assert_eq!(*seen.0.locked(), ["up romm:7/Zelda.srm", "done romm:7/Zelda.srm", "down romm:7/Zelda.srm", "done romm:7/Zelda.srm"]);
         std::fs::remove_dir_all(root).ok();
     }
@@ -1088,7 +1092,7 @@ mod tests {
         let fake = Fake::default();
         fake.put(7, "Zelda.srm", b"cloud");
         fake.put(8, "Other.srm", b"not this game");
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
         assert_eq!(r.downloaded, vec!["Zelda: Zelda.srm"]);
         assert_eq!(std::fs::read(game_dir(&root, &rom()).join("Zelda.srm")).unwrap(), b"cloud");
         assert!(!game_dir(&root, &rom()).join("Other.srm").exists());
@@ -1096,54 +1100,83 @@ mod tests {
     }
 
     #[test]
-    fn conflict_keeps_newest_and_backs_up_the_other() {
+    fn conflict_waits_for_the_player_and_backs_up_the_other() {
         let root = tmp("conflict");
         let fake = Fake::default();
         let dir = game_dir(&root, &rom());
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("Zelda.srm");
         std::fs::write(&file, b"base").unwrap();
-        sync(&fake, &root, ConflictPolicy::KeepNewest);
+        sync(&fake, &root);
 
-        // Both sides change. The device's copy is newer than RomM's (10:00:xx on 2026-12-03).
+        // Both sides change: nothing moves until the player answers, even if one is newer.
         fake.put(7, "Zelda.srm", b"remote edit");
         std::fs::write(&file, b"local edit").unwrap();
         set_mtime(&file, romm::parse_time("2026-12-04T00:00:00Z").unwrap());
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
+        assert_eq!(r.conflicts.len(), 1);
+        assert!(r.uploaded.is_empty() && r.downloaded.is_empty());
+        assert_eq!(std::fs::read(&file).unwrap(), b"local edit");
+        assert_eq!(fake.get("Zelda.srm").unwrap(), b"remote edit");
+
+        // Keep this device's: RomM's copy goes to the backups first.
+        let r = answer(&fake, &root, "Zelda.srm", Keep::Device);
         assert_eq!(r.uploaded.len(), 1);
         assert_eq!(fake.get("Zelda.srm").unwrap(), b"local edit");
         let b = list_backup_entries(&root, &[rom()]);
         assert_eq!(b[0].origin, Origin::Romm);
         assert_eq!(std::fs::read(backup_path(&root, &b[0].id).unwrap()).unwrap(), b"remote edit");
 
-        // Again, but the device's copy is older: RomM's wins.
+        // Again, keeping RomM's: this device's copy goes to the backups first.
         fake.put(7, "Zelda.srm", b"remote again");
         std::fs::write(&file, b"old local").unwrap();
-        set_mtime(&file, romm::parse_time("2026-01-01T00:00:00Z").unwrap());
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        assert_eq!(sync(&fake, &root).conflicts.len(), 1);
+        let r = answer(&fake, &root, "Zelda.srm", Keep::Romm);
         assert_eq!(r.downloaded.len(), 1);
         assert_eq!(std::fs::read(&file).unwrap(), b"remote again");
+        assert!(list_backup_entries(&root, &[rom()]).iter().any(|b| b.origin == Origin::Device));
         std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
-    fn ask_policy_reports_and_override_settles() {
+    fn a_first_meeting_of_two_different_saves_is_asked() {
         let root = tmp("ask");
         let fake = Fake::default();
         let dir = game_dir(&root, &rom());
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Zelda.srm"), b"mine").unwrap();
         fake.put(7, "Zelda.srm", b"theirs");
-
-        let r = sync(&fake, &root, ConflictPolicy::Ask);
+        let r = sync(&fake, &root);
         assert_eq!(r.conflicts.len(), 1);
         assert_eq!(std::fs::read(dir.join("Zelda.srm")).unwrap(), b"mine");
         assert_eq!(fake.get("Zelda.srm").unwrap(), b"theirs");
+        std::fs::remove_dir_all(root).ok();
+    }
 
-        let overrides = HashMap::from([("Zelda.srm".to_string(), ConflictPolicy::KeepRemote)]);
-        let r = block(sync_rom(&fake, &root, &rom(), ConflictPolicy::Ask, &overrides)).unwrap();
-        assert_eq!(r.downloaded.len(), 1);
-        assert_eq!(std::fs::read(dir.join("Zelda.srm")).unwrap(), b"theirs");
+    #[test]
+    fn a_save_gone_from_romm_is_asked_about_then_kept_here() {
+        let root = tmp("gone");
+        let fake = Fake::default();
+        let dir = game_dir(&root, &rom());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Zelda.srm"), b"mine").unwrap();
+        assert_eq!(sync(&fake, &root).uploaded.len(), 1);
+        fake.saves.locked().clear();
+
+        let r = sync(&fake, &root);
+        assert_eq!(r.gone_from_romm.len(), 1);
+        assert!(r.uploaded.is_empty());
+        // Kept here: not uploaded, and not asked again, even after it changes.
+        let r = answer(&fake, &root, "Zelda.srm", Keep::Here);
+        assert!(r.uploaded.is_empty() && r.gone_from_romm.is_empty());
+        std::fs::write(dir.join("Zelda.srm"), b"played more").unwrap();
+        let r = sync(&fake, &root);
+        assert!(r.uploaded.is_empty() && r.gone_from_romm.is_empty() && r.conflicts.is_empty(), "{r:?}");
+        assert!(fake.get("Zelda.srm").is_none());
+
+        // Upload it again instead.
+        let r = answer(&fake, &root, "Zelda.srm", Keep::Device);
+        assert!(r.uploaded.is_empty(), "kept here stays kept here: {r:?}");
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -1173,7 +1206,7 @@ mod tests {
         std::fs::write(dir.join("Zelda.SaveRAM"), b"bizhawk").unwrap();
         set_mtime(&dir.join("Zelda.SaveRAM"), FAKE_EPOCH - 600);
 
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = answer(&fake, &root, "Zelda.sav", Keep::Device);
         assert_eq!(r.superseded, ["Zelda: Zelda.SaveRAM"]);
         assert_eq!(r.uploaded, ["Zelda: Zelda.sav"]);
         assert!(!dir.join("Zelda.SaveRAM").exists());
@@ -1185,7 +1218,7 @@ mod tests {
         assert_eq!(fake.get("Zelda.SaveRAM").unwrap(), b"bizhawk");
 
         // The next sync has nothing more to do.
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
         assert!(r.superseded.is_empty() && r.uploaded.is_empty() && r.downloaded.is_empty());
         std::fs::remove_dir_all(root).ok();
     }
@@ -1196,7 +1229,7 @@ mod tests {
         let fake = Fake::default();
         fake.put(7, "Zelda.sav", b"old");
         fake.put(7, "Zelda.SaveRAM", b"new");
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
         assert_eq!(r.downloaded, ["Zelda: Zelda.SaveRAM"]);
         let dir = game_dir(&root, &rom());
         assert!(dir.join("Zelda.SaveRAM").is_file());
@@ -1212,12 +1245,12 @@ mod tests {
         fake.put(7, "Zelda.sav", b"mgba");
         fake.put(7, "Zelda.SaveRAM", b"bizhawk");
         // Synced: BizHawk's newer copy is in use.
-        sync(&fake, &root, ConflictPolicy::KeepNewest);
+        sync(&fake, &root);
         assert!(dir.join("Zelda.SaveRAM").is_file() && !dir.join("Zelda.sav").exists());
 
         let aside = block(use_copy(&fake, &root, &rom(), "Zelda.sav")).unwrap();
         assert_eq!(aside, ["Zelda.SaveRAM"]);
-        let r = sync(&fake, &root, ConflictPolicy::KeepNewest);
+        let r = sync(&fake, &root);
         assert!(r.superseded.is_empty() && r.downloaded.is_empty(), "the pick stays: {r:?}");
         assert_eq!(std::fs::read(dir.join("Zelda.sav")).unwrap(), b"mgba");
         assert!(!dir.join("Zelda.SaveRAM").exists());

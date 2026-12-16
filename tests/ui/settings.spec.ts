@@ -293,14 +293,11 @@ test("choices become dropdowns in narrow controls and retain their value on resi
   await page.setViewportSize({ width: 393, height: 851 });
   await openSettingsSection(page, "Saves");
   const conversion = page.getByRole("combobox", { name: "When a save needs converting" });
-  const conflicts = page.getByRole("combobox", { name: "When a save changed in both places" });
   await conversion.selectOption("keep");
-  await conflicts.selectOption("ask");
   await openSettingsSection(page, "Library");
   await expect(page.getByRole("combobox", { name: "Group games by" })).toBeVisible();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   // The preview backend keeps save settings in memory, like a running native backend.
   await openSettings(page, "Saves");
   await expect(conversion).toHaveValue("keep");
-  await expect(conflicts).toHaveValue("ask");
 });

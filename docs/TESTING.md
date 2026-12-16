@@ -37,7 +37,7 @@ These can't be checked in CI. Tick them off on each release candidate, newest fi
 - [ ] Download a large game (1 GB+). Pull the network cable halfway: the download stops with a message, and a retry continues from where it was rather than starting over (needs the downloads manager).
 - [ ] Multi-file game (a folder on RomM) downloads and plays.
 - [ ] Saves: play, close the game, see the save on RomM's web UI. Change it from another device, start the game again here: the newer save is used and the old one is in Backups.
-- [ ] Conflict policy "Ask me": change the save on both sides, see it in Saves › Needs your choice, settle it both ways.
+- [ ] Save conflicts: change the save on both sides, press Play, see "Which … save do you keep?", settle it both ways. Turn RomM off, press Play, see "RomM can't be reached".
 - [ ] BIOS / firmware from RomM is fetched the first time a console that needs it is played (PlayStation), and the game starts.
 - [ ] Leave Romora open past the token lifetime (or overnight): browsing and syncing still work without signing in again.
 

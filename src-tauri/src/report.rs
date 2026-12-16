@@ -279,7 +279,7 @@ fn system_info(app: &AppHandle) -> SystemInfo {
     });
     let romm = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();
     let saves = match (cfg.save_target, romm) {
-        (SaveTarget::Romm, true) => format!("Synced with RomM, conflicts: {:?}", cfg.settings.conflict_policy),
+        (SaveTarget::Romm, true) => "Synced with RomM, conflicts asked".to_string(),
         _ => "This device only".to_string(),
     };
     let mut installed: Vec<String> = crate::apps::installed_apps(app.clone())

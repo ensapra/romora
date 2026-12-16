@@ -20,6 +20,7 @@
   import { followLaunchRequests } from "$lib/state/shortcuts.svelte";
   import BiosHelp from "./BiosHelp.svelte";
   import SaveConvertDialog from "$lib/features/play/SaveConvertDialog.svelte";
+  import SaveQuestionDialog from "$lib/features/play/SaveQuestionDialog.svelte";
   import {
     activeCount,
     askDownload,
@@ -349,7 +350,10 @@
 </div>
 
 
-{#if lib.saveConvert}
+{#if lib.saveQuestion}
+  {@const ask = lib.saveQuestion}
+  {#key ask}<SaveQuestionDialog game={ask.game} question={ask.question} onAnswer={ask.answer} />{/key}
+{:else if lib.saveConvert}
   {@const ask = lib.saveConvert}
   <SaveConvertDialog game={ask.game} plan={ask.plan} onAnswer={ask.answer} />
 {:else if lib.biosHelp}

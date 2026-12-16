@@ -9,7 +9,7 @@
   import { onMount, untrack } from "svelte";
   import { api, type Details, type Game, type PlayOption } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { installStage, lib, loadSetups, prepareGame, removal, removalNote, syncSave } from "$lib/state/state.svelte";
+  import { installStage, lib, loadSetups, prepareGame, removal, removalNote, settleSaves } from "$lib/state/state.svelte";
   import { desktopShortcuts, makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
   import { openPanel } from "$lib/state/gamepad.svelte";
@@ -200,7 +200,7 @@
             this={st.attention ? "button" : "span"}
             role={st.attention ? undefined : "img"}
             aria-label={st.attention ? (st.key === "save" ? "Sync save" : "What's missing?") : st.label}
-            onclick={st.attention ? () => (st.key === "save" ? syncSave(game.id) : lib.installs[game.id]?.problem && (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })) : undefined}
+            onclick={st.attention ? () => (st.key === "save" ? settleSaves(game.id, game.name, null, "after_play") : lib.installs[game.id]?.problem && (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })) : undefined}
             class="chip"
             class:ok={st.ok}
             class:todo={!st.ok && (installing ? st.level <= 0.001 : true)}

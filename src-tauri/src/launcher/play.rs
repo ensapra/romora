@@ -8,6 +8,7 @@ pub(super) async fn run(
     option: Option<String>,
     pad: Option<String>,
     save_choice: Option<crate::save_formats::SaveChoice>,
+    offline: bool,
 ) -> Result<(), Failure> {
     let lib = app.state::<Library>();
     let mut game = lib.game_file(id).await?;
@@ -78,6 +79,7 @@ pub(super) async fn run(
     // they were played with, before the choice changes.
     let waiting = match super::quiet_sync::settle(app, id).await {
         Ok(super::quiet_sync::Settled::StillOpen) => Some(format!("{} is still open from last time, so its saves sync once it closes.", m.name)),
+        // Anything it left undecided is in the sync below, which stops the launch for it.
         Ok(super::quiet_sync::Settled::Synced(_)) => None,
         Err(e) => Some(format!("Saves from last time were not synced: {e}")),
     };
@@ -85,7 +87,13 @@ pub(super) async fn run(
         .records
         .update(id, |r| r.choice = Some(m.id.clone()))?;
 
-    let mut notes = session::before_play(saves::sync_game(app, id).await)?;
+    // The player chose to play with this device's save while RomM couldn't be reached: no
+    // second wait for it. The saves sync after the game, or before the next Play.
+    let mut notes = if offline {
+        vec!["Playing with this device's save. It syncs with RomM after you play.".to_string()]
+    } else {
+        session::before_play(saves::sync_game(app, id).await, false)?
+    };
     notes.extend(waiting);
     // Handoff: the files it needs, then the latest synced saves, before it starts.
     let handoff_saves = handoff.as_ref().and_then(|h| h.game_saves(&m, &game));
