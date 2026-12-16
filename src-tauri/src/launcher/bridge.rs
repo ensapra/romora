@@ -8,6 +8,7 @@ use crate::wildcard::wildcard;
 use std::time::SystemTime;
 
 use crate::catalog::{SaveFind, SaveLocation, SaveMatching};
+pub use super::tree_saves::Unpacked;
 
 /// Extensions of in-game save files (battery saves, memory cards). Save states are left
 /// out on purpose: they belong to one emulator version.
@@ -54,11 +55,20 @@ pub fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str)
 /// The save location to use here: for an app in Romora's app container, its own files folder
 /// (`{app_files}`) wins when the entry gives one; elsewhere that folder is locked, so such
 /// locations are left out.
+///
+/// On Android a location is only usable where Romora can reach it: in shared storage, through
+/// the app's shared folder (`{provider}`), or in the app's own folders for an app in the
+/// container. One rule for before and after the game, so both use the same folder.
 pub fn reachable<'l>(locations: &'l [SaveLocation], platform: &str, at: &Where) -> Option<&'l SaveLocation> {
+    let android = platform == "android";
+    let usable = |l: &SaveLocation, own: bool| match own {
+        true => l.in_app_files(),
+        false => !l.in_app_files() && (!android || l.in_shared_storage() || l.provider.is_some()),
+    };
     let pick = |own: bool| {
         crate::catalog::platform_ids(platform)
             .chain(["*"])
-            .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(at.system) && l.in_app_files() == own).min_by_key(|l| l.systems.is_empty()))
+            .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(at.system) && usable(l, own)).min_by_key(|l| l.systems.is_empty()))
     };
     match at.app_files {
         Some(_) => pick(true).or_else(|| pick(false)),
@@ -93,8 +103,12 @@ fn fill(path: &str, at: &Where) -> Option<String> {
         }
         None => path,
     };
-    // A program's own data folder, wherever the player moved it.
-    let path = super::app_data::fill(&path, at.program_dir);
+    // The game disc's region folder (GameCube ports keep one memory card per region); any of
+    // them when the disc can't be read.
+    let path = match path.contains("{disc_region}") {
+        true => path.replace("{disc_region}", crate::recomp::identity::disc_region(at.rom).unwrap_or("USA|EUR|JAP")),
+        false => path,
+    };
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.
     (!path.contains('{') && !path.contains("..")).then_some(path)
 }
@@ -306,23 +320,33 @@ fn copy_if_newer(from: &Path, to: &Path, keep_in: Option<&Path>) -> Result<bool,
 }
 
 /// Before launch: puts the game's synced saves where the emulator reads them.
-pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<usize, String> {
-    let files = match (bridge.matching, &bridge.archive) {
-        (SaveMatching::Tree | SaveMatching::GameFolders, Some(archive)) => return unpack_keeping(save_dir, archive, &bridge.dir),
-        (SaveMatching::Rom, _) => game_saves(save_dir, rom),
-        // The game's own folder only holds this game's saves.
-        (SaveMatching::Changed | SaveMatching::Tree | SaveMatching::GameFolders, _) => all_saves(save_dir),
+pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<Unpacked, String> {
+    let placed = match (bridge.matching, &bridge.archive) {
+        (SaveMatching::Tree | SaveMatching::GameFolders, Some(archive)) => unpack_keeping(save_dir, archive, &bridge.dir)?,
+        (matching, _) => {
+            let files = match matching {
+                SaveMatching::Rom => game_saves(save_dir, rom),
+                // The game's own folder only holds this game's saves.
+                _ => all_saves(save_dir),
+            };
+            let mut placed = Unpacked::default();
+            for file in files {
+                let to = bridge.dir.join(file.file_name().unwrap_or_default());
+                match copy_if_newer(&file, &to, Some(save_dir))? {
+                    true => placed.written += 1,
+                    false => placed.newer_here += usize::from(modified(&to) > modified(&file)),
+                }
+            }
+            placed
+        }
     };
-    let mut n = 0;
-    for file in files {
-        n += usize::from(copy_if_newer(&file, &bridge.dir.join(file.file_name().unwrap_or_default()), Some(save_dir))?);
-    }
-    Ok(n)
+    log::info!("saves: {} put in {} ({} kept there as newer)", placed.written, bridge.dir.display(), placed.newer_here);
+    Ok(placed)
 }
 
 /// Unpacks the game's save archive into the program's folder. What the folder held is
 /// packed first and, when the unpack changed anything, kept in the game's backups.
-fn unpack_keeping(save_dir: &Path, archive: &str, dir: &Path) -> Result<usize, String> {
+fn unpack_keeping(save_dir: &Path, archive: &str, dir: &Path) -> Result<Unpacked, String> {
     let before = save_dir.join(format!(".{archive}.romora-before"));
     let _ = std::fs::remove_file(&before);
     // A folder too big to pack (an emulator's whole memory stick) is left as is: unpacking
@@ -334,8 +358,8 @@ fn unpack_keeping(save_dir: &Path, archive: &str, dir: &Path) -> Result<usize, S
         });
     let n = super::tree_saves::unpack(&save_dir.join(archive), dir);
     if had {
-        if let Ok(changed) = &n {
-            if *changed > 0 {
+        if let Ok(done) = &n {
+            if done.written > 0 {
                 let bytes = std::fs::read(&before).map_err(|e| e.to_string())?;
                 crate::saves::back_up_beside(save_dir, archive, &bytes)?;
             }
@@ -365,6 +389,7 @@ pub fn collect(bridge: &Bridge, save_dir: &Path, rom: &Path, since: SystemTime) 
     for file in files {
         n += usize::from(copy_if_newer(&file, &save_dir.join(file.file_name().unwrap_or_default()), None)?);
     }
+    log::info!("saves: {n} brought back from {}", bridge.dir.display());
     Ok(n)
 }
 
@@ -451,10 +476,10 @@ mod tests {
         std::fs::write(saves.join("Pokemon.sav"), b"synced").unwrap();
 
         let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Rom, archive: None };
-        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 1);
         assert_eq!(std::fs::read(emu.join("Pokemon.sav")).unwrap(), b"synced");
         // Same time on both sides: nothing to do.
-        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 0);
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 0);
 
         // The game writes a newer save; it comes back for sync.
         let later = SystemTime::now() + std::time::Duration::from_secs(60);
@@ -482,7 +507,7 @@ mod tests {
         set_time(&saves.join("MARIOKART64-abc.eep"), old);
         std::fs::write(saves.join("port.romora-saves.zip"), b"zip").unwrap();
         std::fs::write(saves.join(".hidden"), b"x").unwrap();
-        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 1);
         assert!(emu.join("MARIOKART64-abc.eep").is_file());
         assert!(!emu.join("port.romora-saves.zip").exists());
 
@@ -573,7 +598,7 @@ mod tests {
         std::fs::File::options().write(true).open(emu.join("Pokemon.sav")).unwrap().set_modified(old).unwrap();
         std::fs::write(saves.join("Pokemon.sav"), b"synced").unwrap();
         let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Rom, archive: None };
-        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 1);
         assert_eq!(std::fs::read(emu.join("Pokemon.sav")).unwrap(), b"synced");
         let kept: Vec<_> = std::fs::read_dir(saves.join(crate::saves::LOCAL_BACKUPS).join("Pokemon.sav")).unwrap().flatten().collect();
         assert_eq!(kept.len(), 1);

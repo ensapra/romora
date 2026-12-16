@@ -9,7 +9,6 @@
 //! - `process`: starts the program or the Android intent
 //! - `handoff`: a port or emulator's own `handoff.json` (launch, files, saves)
 
-pub(crate) mod app_data;
 mod app_folders;
 mod bridge;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

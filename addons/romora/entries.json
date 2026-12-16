@@ -5044,62 +5044,34 @@
     ]
    }
   ],
-  "setup": {
-   "adopt": {
-    "windows-x86_64": [
-     {
-      "from": "{borealis_data:TwilitRealm/Dusklight}",
-      "to": "{install}/data"
-     }
-    ],
-    "linux-x86_64": [
-     {
-      "from": "{borealis_data:TwilitRealm/Dusklight}",
-      "to": "{install}/data"
-     }
-    ],
-    "linux-aarch64": [
-     {
-      "from": "{borealis_data:TwilitRealm/Dusklight}",
-      "to": "{install}/data"
-     }
-    ],
-    "macos-aarch64": [
-     {
-      "from": "{borealis_data:TwilitRealm/Dusklight}",
-      "to": "{install}/data"
-     }
-    ]
-   }
-  },
   "saves": [
    {
     "platform": "windows-x86_64",
-    "path": "{install}/data/USA|EUR|JAP/Card A",
+    "path": "{install}/data/{disc_region}/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "linux-x86_64",
-    "path": "{install}/data/USA|EUR|JAP/Card A",
+    "path": "{install}/data/{disc_region}/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "linux-aarch64",
-    "path": "{install}/data/USA|EUR|JAP/Card A",
+    "path": "{install}/data/{disc_region}/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "macos-aarch64",
-    "path": "{install}/data/USA|EUR|JAP/Card A",
+    "path": "{install}/data/{disc_region}/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    },
    {
     "platform": "android",
-    "path": "{app_data}/files/USA|EUR|JAP/Card A",
+    "path": "{app_data}/files/{disc_region}/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    }

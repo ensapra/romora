@@ -69,6 +69,36 @@ fn serial(bytes: &[u8]) -> Option<String> {
     })
 }
 
+/// The header of a GameCube or Wii disc (its game ID first), in a plain image (ISO, GCM, NKit)
+/// or a compressed one: RVZ and WIA keep a copy after their own 0x58 bytes of header, CISO
+/// starts the disc after a 0x8000-byte block map.
+fn nintendo_disc_header(path: &Path, bytes: &[u8]) -> Option<Vec<u8>> {
+    let is_disc = |h: &[u8]| h.get(0x1c..0x20) == Some(b"\xc2\x33\x9f\x3d") || h.get(0x18..0x1c) == Some(b"\x5d\x1c\x9e\xa3");
+    let header = match bytes.get(..4)? {
+        b"RVZ\x01" | b"WIA\x01" => bytes.get(0x58..)?.to_vec(),
+        b"CISO" => {
+            let mut file = std::fs::File::open(path).ok()?;
+            std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(0x8000)).ok()?;
+            let mut header = Vec::new();
+            file.take(0x20).read_to_end(&mut header).ok()?;
+            header
+        }
+        _ => bytes.to_vec(),
+    };
+    is_disc(&header).then_some(header)
+}
+
+/// The memory card region folder of a GameCube or Wii disc (`USA`, `EUR`, `JAP`), from its
+/// game ID's fourth letter as Dolphin and Dusklight name them. None when it isn't such a disc.
+pub fn disc_region(path: &Path) -> Option<&'static str> {
+    let id = ids(path).ok()?.into_iter().find(|id| id.len() == 6)?;
+    Some(match id.as_bytes()[3] {
+        b'P' => "EUR",
+        b'J' => "JAP",
+        _ => "USA",
+    })
+}
+
 pub fn ids(path: &Path) -> Result<Vec<String>, String> {
     if path.is_dir() {
         let cnf = relative(path, "SYSTEM.CNF")?;
@@ -105,7 +135,7 @@ pub fn ids(path: &Path) -> Result<Vec<String>, String> {
     if bytes.starts_with(b"\x37\x80\x40\x12") { bytes.chunks_exact_mut(2).for_each(|c| c.swap(0, 1)); }
     else if bytes.starts_with(b"\x40\x12\x37\x80") { bytes.chunks_exact_mut(4).for_each(|c| c.reverse()); }
     if bytes.starts_with(b"\x80\x37\x12\x40") { return ascii(bytes.get(0x3b..0x3f).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid N64 game code".into()); }
-    if bytes.get(0x1c..0x20) == Some(b"\xc2\x33\x9f\x3d") || bytes.get(0x18..0x1c) == Some(b"\x5d\x1c\x9e\xa3") { return ascii(bytes.get(..6).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid disc ID".into()); }
+    if let Some(header) = nintendo_disc_header(path, &bytes) { return ascii(header.get(..6).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid disc ID".into()); }
     if bytes.get(0xb2) == Some(&0x96) { return ascii(bytes.get(0xac..0xb0).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid GBA game code".into()); }
     // The DS header contains the Nintendo logo at 0xc0, beginning with these bytes.
     if bytes.get(0xc0..0xc4) == Some(b"\x24\xff\xae\x51") { return ascii(bytes.get(0x0c..0x10).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid DS game code".into()); }

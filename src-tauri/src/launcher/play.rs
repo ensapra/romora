@@ -258,8 +258,6 @@ pub(super) async fn run(
         // Saves the app keeps in the shared folder go there before the game, and come back on return.
         // Experimental: an app in Romora's app container keeps its own folder where Romora reads it.
         let app_files = crate::platform::container::app_folders(app, &android.package);
-        let shared_saves: Vec<catalog::SaveLocation> =
-            m.saves.iter().filter(|s| s.in_shared_storage() || (app_files.is_some() && s.in_app_files())).cloned().collect();
         let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
         let app_saves = bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()).cloned();
         if let Some(loc) = app_saves {
@@ -269,16 +267,16 @@ pub(super) async fn run(
                 Ok(Some(folder)) => {
                     let at = bridge::Where { provider: Some(&folder.copy), ..at };
                     if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
-                        bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+                        notes.extend(kept_note(&m.name, bridge::put_in_place(&game.save_dir, &bridge, &game.path)?));
                         folder.push(app)?;
                     }
                 }
                 Ok(None) => notes.push(format!("Saves from {} sync once you let Romora see its folder: press Play again and choose \"Use this folder\".", m.name)),
                 Err(e) => notes.push(format!("Saves from {} could not be reached: {e}", m.name)),
             }
-        } else if let Some(bridge) = bridge::folder(&shared_saves, platform, &at) {
-            bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
-        } else if let Some(pick) = bridge::unpicked(&shared_saves, platform, &at) {
+        } else if let Some(bridge) = bridge::folder(&m.saves, platform, &at) {
+            notes.extend(kept_note(&m.name, bridge::put_in_place(&game.save_dir, &bridge, &game.path)?));
+        } else if let Some(pick) = bridge::unpicked(&m.saves, platform, &at) {
             // Its save folder is one the player picks in the app; until then saves stay there.
             notes.push(format!(
                 "Saves from {} sync once you choose \"{}\" as its folder when it asks (or in its settings).",
@@ -380,7 +378,7 @@ pub(super) async fn run(
             )
         };
         if let Some(bridge) = &emulator_saves {
-            bridge::put_in_place(&game.save_dir, bridge, &game.path)?;
+            notes.extend(kept_note(&m.name, bridge::put_in_place(&game.save_dir, bridge, &game.path)?));
         }
         let mut cmd = match native_command {
             Some(mut cmd) => {
@@ -477,4 +475,11 @@ pub(super) async fn run(
         .await;
         Ok(())
     }
+}
+
+/// A note when the synced save was not put in place because the copy already in the
+/// program's folder is newer: the player sees which save the game starts with.
+fn kept_note(name: &str, placed: bridge::Unpacked) -> Option<String> {
+    (placed.newer_here > 0 && placed.written == 0)
+        .then(|| format!("{name} already had a newer save on this device than the synced one, so it keeps that one. Choose another in the game's saves to use it instead."))
 }
