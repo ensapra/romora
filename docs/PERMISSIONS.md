@@ -78,6 +78,11 @@ Secret Service), they go in a file in Romora's private app folder that only your
 The RetroAchievements sign-in is kept in its own file there, also readable only by your user.
 None of these leave your device except to sign in to the service they belong to.
 
+Your RomM password is never stored. When you sign in, Romora asks RomM (4.5 and later) for its own
+API token, named "Romora (Windows)" or similar, so you stay signed in for good. You can see and
+revoke it in your RomM profile; signing in again or signing out revokes the old one. Older RomM
+servers keep their usual sign-in, which Romora renews quietly while you use it.
+
 ## Logs and bug reports
 
 Romora keeps a local log (up to about 3 MB) with tokens and passwords masked. Nothing is sent

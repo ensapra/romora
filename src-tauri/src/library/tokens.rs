@@ -14,6 +14,19 @@ const ROMM_SAVES_SECRET: &str = "romm-saves";
 pub(super) struct RommTokens {
     access_token: String,
     refresh_token: String,
+    /// Server id of a client token (see `RommAuth::client_token_id`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    client_token_id: Option<i64>,
+}
+
+impl RommTokens {
+    fn of(auth: &RommAuth) -> Self {
+        Self {
+            access_token: auth.access_token.clone(),
+            refresh_token: auth.refresh_token.clone(),
+            client_token_id: auth.client_token_id,
+        }
+    }
 }
 
 /// Every RomM sign-in in `cfg`, with its secret store key: the first source, the saves-only
@@ -37,11 +50,7 @@ pub(super) fn romm_tokens(cfg: &mut AppConfig) -> Vec<(String, Option<RommTokens
     romm_slots(cfg)
         .into_iter()
         .map(|(key, auth)| {
-            let tokens = auth.filter(|a| !a.refresh_token.is_empty()).map(|a| RommTokens {
-                access_token: a.access_token.clone(),
-                refresh_token: a.refresh_token.clone(),
-            });
-            (key, tokens)
+            (key, auth.filter(|a| a.signed_in()).map(|a| RommTokens::of(a)))
         })
         .collect()
 }
@@ -69,6 +78,28 @@ pub(super) fn changed_tokens(
     changed
 }
 
+/// Client tokens Romora created, as (server, token, id), once each.
+pub(super) fn client_tokens(cfg: &mut AppConfig) -> Vec<(String, String, i64)> {
+    let mut found: Vec<(String, String, i64)> = Vec::new();
+    for (_, auth) in romm_slots(cfg) {
+        let Some(a) = auth else { continue };
+        let Some(id) = a.client_token_id.filter(|_| a.is_client_token()) else { continue };
+        if !found.iter().any(|f| f.1 == a.access_token) {
+            found.push((a.url.clone(), a.access_token.clone(), id));
+        }
+    }
+    found
+}
+
+/// The client tokens of `before` that `after` no longer holds anywhere: replaced by a new
+/// sign-in or signed out. They should be revoked so no unused never-expiring token is left.
+pub(super) fn dropped_client_tokens(
+    before: Vec<(String, String, i64)>,
+    after: &[(String, String, i64)],
+) -> Vec<(String, String, i64)> {
+    before.into_iter().filter(|b| !after.iter().any(|a| a.1 == b.1)).collect()
+}
+
 /// Fills in RomM tokens from the secret store. A config.json written by an older version
 /// still holds them; those are moved into the store first. Returns true when config.json
 /// should be rewritten so the old copy is gone.
@@ -77,11 +108,14 @@ pub(super) fn attach_romm_tokens(cfg: &mut AppConfig, store: &dyn SecretStore) -
     for (key, auth) in romm_slots(cfg) {
         let Some(auth) = auth else { continue };
         if !auth.refresh_token.is_empty() {
-            let tokens = RommTokens { access_token: auth.access_token.clone(), refresh_token: auth.refresh_token.clone() };
-            migrated |= secrets::set_json(store, &key, &tokens).is_ok();
+            migrated |= secrets::set_json(store, &key, &RommTokens::of(auth)).is_ok();
         } else if let Some(t) = secrets::get_json::<RommTokens>(store, &key) {
             auth.access_token = t.access_token;
             auth.refresh_token = t.refresh_token;
+            auth.client_token_id = t.client_token_id;
+            if auth.is_client_token() {
+                auth.access_expires_at = i64::MAX;
+            }
         }
     }
     migrated
@@ -100,6 +134,7 @@ mod tests {
                 access_token: access.into(),
                 refresh_token: refresh.into(),
                 access_expires_at: 0,
+                client_token_id: None,
             })),
             ..Default::default()
         }
@@ -154,4 +189,54 @@ mod tests {
         assert_eq!(removed, vec![("romm-source-src-x".to_string(), None)]);
     }
 
+    #[test]
+    fn replaced_client_tokens_are_dropped_once() {
+        let client = |token: &str, id| RommAuth {
+            url: "https://romm".into(),
+            username: "pau".into(),
+            access_token: token.into(),
+            refresh_token: String::new(),
+            access_expires_at: i64::MAX,
+            client_token_id: Some(id),
+        };
+        let mut cfg = AppConfig { source: Some(LibrarySource::Romm(client("rmm_old", 1))), romm: Some(client("rmm_old", 1)), ..Default::default() };
+        let before = client_tokens(&mut cfg);
+        assert_eq!(before.len(), 1, "the same token in two places is one token");
+        cfg.source = Some(LibrarySource::Romm(client("rmm_new", 2)));
+        assert!(dropped_client_tokens(before.clone(), &client_tokens(&mut cfg)).is_empty(), "still used for saves");
+        cfg.romm = None;
+        let dropped = dropped_client_tokens(before, &client_tokens(&mut cfg));
+        assert_eq!(dropped, vec![("https://romm".to_string(), "rmm_old".to_string(), 1)]);
+    }
+
+    #[test]
+    fn client_tokens_round_trip_through_the_secret_store() {
+        let store = crate::secrets::MemoryStore::default();
+        let auth = RommAuth {
+            url: "https://romm".into(),
+            username: "pau".into(),
+            access_token: "rmm_x".into(),
+            refresh_token: String::new(),
+            access_expires_at: 0,
+            client_token_id: Some(7),
+        };
+        let mut cfg = AppConfig { source: Some(LibrarySource::Romm(auth)), ..Default::default() };
+        for (key, t) in romm_tokens(&mut cfg) {
+            if let Some(t) = t {
+                secrets::set_json(&store, &key, &t).unwrap();
+            }
+        }
+        let mut loaded = AppConfig { source: Some(LibrarySource::Romm(RommAuth {
+            url: "https://romm".into(),
+            username: "pau".into(),
+            access_token: String::new(),
+            refresh_token: String::new(),
+            access_expires_at: 0,
+            client_token_id: None,
+        })), ..Default::default() };
+        attach_romm_tokens(&mut loaded, &store);
+        let Some(LibrarySource::Romm(a)) = loaded.source else { panic!("source kept") };
+        assert!(a.is_client_token() && a.signed_in());
+        assert_eq!((a.client_token_id, a.access_expires_at), (Some(7), i64::MAX));
+    }
 }

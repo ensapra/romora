@@ -21,6 +21,25 @@ pub struct RommAuth {
     pub refresh_token: String,
     /// Unix seconds when `access_token` stops working.
     pub access_expires_at: i64,
+    /// Set when `access_token` is a RomM client token (an API token that never expires) that
+    /// Romora created at sign-in: its id on the server, so it can be revoked when replaced.
+    #[serde(default, skip_serializing)]
+    pub client_token_id: Option<i64>,
+}
+
+impl RommAuth {
+    /// Prefix RomM gives client tokens; OAuth access tokens are JWTs.
+    const CLIENT_TOKEN_PREFIX: &'static str = "rmm_";
+
+    /// True when this sign-in uses a RomM client token, which never needs refreshing.
+    pub fn is_client_token(&self) -> bool {
+        self.access_token.starts_with(Self::CLIENT_TOKEN_PREFIX)
+    }
+
+    /// True when there is something to sign in with: a client token or a refresh token.
+    pub fn signed_in(&self) -> bool {
+        self.is_client_token() || !self.refresh_token.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -161,6 +180,7 @@ mod tests {
             access_token: "secret-a".into(),
             refresh_token: "secret-r".into(),
             access_expires_at: 1,
+            client_token_id: None,
         };
         let cfg = AppConfig { source: Some(LibrarySource::Romm(auth)), ..Default::default() };
         let text = serde_json::to_string(&cfg).unwrap();
@@ -208,7 +228,7 @@ mod tests {
         let cfg = AppConfig {
             sources: vec![SourceConfig {
                 id: "src-fixed".into(), name: "Home server".into(), legacy_ids: false,
-                source: LibrarySource::Romm(RommAuth { url: "https://romm.example".into(), username: "u".into(), access_token: "a".into(), refresh_token: "r".into(), access_expires_at: 5 }),
+                source: LibrarySource::Romm(RommAuth { url: "https://romm.example".into(), username: "u".into(), access_token: "a".into(), refresh_token: "r".into(), access_expires_at: 5, client_token_id: None }),
             }],
             ..Default::default()
         };

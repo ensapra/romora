@@ -151,9 +151,9 @@ mod tests {
 
     #[test]
     fn server_games_have_distinct_ids_while_legacy_ids_stay_stable() {
-        let a = RommSource::new("server-a".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 });
-        let b = RommSource::new("server-b".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 });
-        let legacy = RommSource::new("legacy".into(), true, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 });
+        let a = RommSource::new("server-a".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None });
+        let b = RommSource::new("server-b".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None });
+        let legacy = RommSource::new("legacy".into(), true, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None });
         assert_eq!(a.game_id(&rom()), "source:server-a:romm:7");
         assert_ne!(a.game_id(&rom()), b.game_id(&rom()));
         assert_eq!(legacy.game_id(&rom()), "romm:7");
