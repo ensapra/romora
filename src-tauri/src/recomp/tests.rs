@@ -568,34 +568,6 @@ fn cartridge_ids_work_in_all_three_n64_byte_orders() {
 }
 
 #[test]
-fn gamecube_region_is_read_from_plain_and_compressed_discs() {
-    let f = Fixture::new();
-    let mut header = vec![0u8; 0x20];
-    header[..6].copy_from_slice(b"GZ2P01");
-    header[0x1c..0x20].copy_from_slice(b"\xc2\x33\x9f\x3d");
-    let iso = f.0.join("tp.iso");
-    std::fs::write(&iso, &header).unwrap();
-    assert_eq!(super::identity::disc_region(&iso), Some("EUR"));
-    let mut rvz = b"RVZ\x01".to_vec();
-    rvz.resize(0x58, 0);
-    rvz.extend_from_slice(&header);
-    rvz[0x58 + 3] = b'J';
-    let path = f.0.join("tp.rvz");
-    std::fs::write(&path, &rvz).unwrap();
-    assert_eq!(super::identity::disc_region(&path), Some("JAP"));
-    let mut ciso = b"CISO".to_vec();
-    ciso.resize(0x8000, 0);
-    ciso.extend_from_slice(&header);
-    ciso[0x8000 + 3] = b'E';
-    let path = f.0.join("tp.ciso");
-    std::fs::write(&path, &ciso).unwrap();
-    assert_eq!(super::identity::disc_region(&path), Some("USA"));
-    let other = f.0.join("other.zip");
-    std::fs::write(&other, b"PK\x03\x04 not a disc").unwrap();
-    assert_eq!(super::identity::disc_region(&other), None);
-}
-
-#[test]
 fn a_broken_or_foreign_profile_is_unusable_so_other_locations_are_tried() {
     let f = Fixture::new();
     let install = f.0.join("install");

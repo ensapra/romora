@@ -106,7 +106,7 @@ fn fill(path: &str, at: &Where) -> Option<String> {
     // The game disc's region folder (GameCube ports keep one memory card per region); any of
     // them when the disc can't be read.
     let path = match path.contains("{disc_region}") {
-        true => path.replace("{disc_region}", crate::recomp::identity::disc_region(at.rom).unwrap_or("USA|EUR|JAP")),
+        true => path.replace("{disc_region}", crate::nintendo_disc::region(at.rom).unwrap_or("USA|EUR|JAP")),
         false => path,
     };
     // `{data}` and anything else unknown: not supported yet, so do nothing rather than guess.

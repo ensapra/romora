@@ -5,7 +5,7 @@ pub mod profile;
 mod config;
 mod inputs;
 mod disc;
-pub(crate) mod identity;
+mod identity;
 mod nup;
 mod managed;
 mod saves;
