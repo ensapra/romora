@@ -34,6 +34,8 @@ mod platform;
 mod play_window;
 mod report;
 mod romm;
+mod romm_channels;
+mod playthroughs;
 #[cfg(test)]
 mod romm_live;
 mod saves;
@@ -288,6 +290,9 @@ pub fn run() {
             saves::set_save_conversion,
             launcher::save_conversion,
             launcher::check_saves,
+            playthroughs::playthroughs,
+            playthroughs::use_playthrough,
+            playthroughs::new_playthrough,
             library::storage_usage,
             storage::storage_folders,
             storage::set_storage_folder,

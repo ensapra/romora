@@ -3,7 +3,7 @@
   // A game's saves on RomM and its backups, in the game's info. The copy in use is outlined
   // like the way to play in Ways to play; picking another copy makes it the one in use.
   import { onMount } from "svelte";
-  import { api, onSavesSynced, pickSaveFile, type Game, type SaveBackup, type SaveConflict, type SaveEntry } from "$lib/api/api";
+  import { api, onSavesSynced, pickSaveFile, type Game, type SaveBackup, type Playthrough, type SaveConflict, type SaveEntry } from "$lib/api/api";
   import { saveSize, savedWhen } from "$lib/utils/saves";
   import { lib } from "$lib/state/state.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
@@ -11,6 +11,9 @@
   let { game }: { game: Game } = $props();
 
   let saves = $state<SaveEntry[]>([]);
+  /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
+  let plays = $state<Playthrough[] | null>(null);
+  let newName = $state("");
   let backups = $state<SaveBackup[]>([]);
   let showBackups = $state(false);
   let busy = $state<string | null>(null);
@@ -23,6 +26,28 @@
     saves = s.filter((x) => x.game_id === game.id);
     backups = b.filter((x) => x.game_id === game.id);
     if (cfg) limit = cfg.backups_per_file;
+    plays = await api.playthroughs(game.id).catch(() => null);
+  }
+
+  /** Another playthrough's save comes in; this one's goes to the backups (it stays on RomM). */
+  async function switchTo(run: () => Promise<unknown>, key: string, done: string) {
+    busy = key;
+    notice = "";
+    try {
+      await run();
+      notice = done;
+      await load();
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = null;
+    }
+  }
+  const pickPlay = (p: Playthrough) => !p.active && !busy && switchTo(() => api.usePlaythrough(game.id, p.id), `play:${p.id}`, `Playing “${p.label}” now`);
+  function startPlay() {
+    const label = newName.trim();
+    if (!label || busy) return;
+    void switchTo(() => api.newPlaythrough(game.id, label), "play:new", `Started “${label}”. Its first save goes to RomM after you play.`).then(() => (newName = ""));
   }
 
   /** One list of backups per save file, so each emulator's format keeps its own. */
@@ -105,7 +130,7 @@
   }
 </script>
 
-{#if saves.length || backups.length || conflicts.length || canImport}
+{#if saves.length || backups.length || conflicts.length || canImport || plays}
   <section class="game-saves" aria-label="Saves">
     <h3 class="section-title">Saves<span class="section-tags">
       {#if canImport}<button class="pane-more" disabled={busy !== null} onclick={importSave} title="Use a save file from another device or emulator">{busy === "import" ? "Importing…" : "Import"}</button>{/if}
@@ -123,6 +148,27 @@
         </span>
       </div>
     {/each}
+    {#if plays}
+      <h4 class="sub">Playthroughs <span class="count" title="Each keeps its own save and every version of it on RomM">{plays.length}</span></h4>
+      <ul class="choices" aria-label="Playthroughs">
+        {#each plays as p (p.id || p.label)}
+          <li class:selected={p.active}>
+            <button class="pick" aria-pressed={p.active} aria-label={p.active ? `${p.label}, playing` : `Play ${p.label}`} disabled={busy !== null} onclick={() => pickPlay(p)}>
+              <span class="what">
+                <strong>{p.label}</strong>
+                <span class="muted"
+                  >{p.saved_at ? `Saved ${savedWhen(p.saved_at)}` : "No save yet"}{p.versions ? ` · ${p.versions} ${p.versions === 1 ? "version" : "versions"}` : ""}{#if p.active}{" · "}<em class="in-use">Playing</em>{/if}{#if busy === `play:${p.id}`}{" · Switching…"}{/if}</span
+                >
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <form class="new-play" onsubmit={(e) => (e.preventDefault(), startPlay())}>
+        <input class="field" maxlength="50" placeholder="New playthrough name" aria-label="New playthrough name" bind:value={newName} />
+        <button class="btn" type="submit" disabled={!newName.trim() || busy !== null}>{busy === "play:new" ? "Starting…" : "Start"}</button>
+      </form>
+    {/if}
     {#if saves.length}
       <ul class="choices">
         {#each saves as s (s.file_name)}
@@ -207,6 +253,14 @@
   .sub .count {
     font-weight: 500;
     margin-left: 4px;
+  }
+  .new-play {
+    display: flex;
+    gap: 8px;
+  }
+  .new-play .field {
+    flex: 1;
+    min-width: 0;
   }
   .conflict {
     display: flex;

@@ -281,6 +281,8 @@ const mockConflict = {
   device_modified: now - 3_600,
   romm_modified: now - 5_400,
 };
+/** Preview: each RomM game's playthroughs, made on first look. */
+const mockPlays: Record<string, { id: string; label: string; saved_at: number | null; versions: number; active: boolean }[]> = {};
 /** Preview (when `romora-preview-conflict` is set in localStorage): Pokémon Emerald's save
  * changed here and on RomM until the player picks one. */
 let mockConflictOpen = typeof localStorage !== "undefined" && localStorage.getItem("romora-preview-conflict") === "1";
@@ -898,6 +900,24 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         conflicts: mockConflictOpen && args.id === mockConflict.game_id ? [mockConflict] : [],
         errors: [],
       };
+      emit("saves-synced", report);
+      return report as T;
+    }
+    case "playthroughs": {
+      if (!String(args.id).startsWith("romm:")) return null as T;
+      const list = (mockPlays[args.id] ??= [
+        { id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true },
+      ]);
+      return list.map((p) => ({ ...p })) as T;
+    }
+    case "use_playthrough":
+    case "new_playthrough": {
+      await sleep(400);
+      const list = (mockPlays[args.id] ??= [{ id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true }]);
+      if (cmd === "new_playthrough") list.push({ id: `c-${list.length}`, label: args.label, saved_at: null, versions: 0, active: false });
+      const pick = cmd === "new_playthrough" ? list[list.length - 1].id : args.channel;
+      for (const p of list) p.active = p.id === pick;
+      const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };
       emit("saves-synced", report);
       return report as T;
     }

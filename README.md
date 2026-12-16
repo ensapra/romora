@@ -97,6 +97,8 @@ capability contract and the distinction between automated evidence and real-devi
   to play and converts it where the format is known. A game's info shows every copy and backup;
   each transfer shows in Downloads with Retry; games you only have a save for show as "Save only".
   Import a save file from another device or emulator in the game's info (the old one is backed up).
+  On RomM 5.5 or newer, saves go into RomM's playthroughs (channels), with every version kept; start
+  or switch playthroughs in the game's info.
 - **Already installed a port or emulator yourself?** "Use your copy" in its info points Romora at
   your folder: Play starts it there and its saves sync, without moving or changing anything.
 - **Downloads** run as many at once as you choose, under an optional speed limit, and ports and
