@@ -15,6 +15,11 @@ const SCOPES: &str = "me.read roms.read platforms.read assets.read assets.write"
 /// Also reads firmware, so emulators that need a BIOS can get it from the server.
 const SCOPES_WITH_HISTORY: &str =
     "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read firmware.read";
+/// Adds `me.write`, which RomM asks for before it creates a client token, and
+/// `devices.write`, so the same one sign-in can register this device for RomM's per-device
+/// save versions (RomM 5.5 and later) without asking the player again.
+const SCOPES_WITH_TOKEN: &str =
+    "me.read me.write roms.read platforms.read assets.read assets.write roms.user.read devices.read devices.write firmware.read";
 
 pub fn now() -> i64 {
     SystemTime::now()
@@ -163,13 +168,41 @@ async fn token_request(url: &str, form: &[(&str, &str)]) -> Result<TokenResponse
 }
 
 pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth, String> {
+    let mut auth = login_oauth(url, username, password).await?;
+    // A client token never expires and survives server restarts, unlike RomM's refresh
+    // tokens (single use, gone after 7 days unused). Servers without client tokens keep
+    // the refreshable sign-in.
+    if let Ok(client) = create_client_token(&auth).await {
+        auth.sign_in_token = Some(std::mem::take(&mut auth.access_token));
+        auth.access_token = client.raw_token;
+        auth.refresh_token = String::new();
+        auth.access_expires_at = i64::MAX;
+        auth.client_token_id = Some(client.id);
+    }
+    Ok(auth)
+}
+
+/// A refreshable OAuth sign-in (access + refresh token), without a client token.
+pub(crate) async fn login_oauth(url: &str, username: &str, password: &str) -> Result<RommAuth, String> {
     let form = |scope: &'static str| [("grant_type", "password"), ("username", username), ("password", password), ("scope", scope)];
-    let t = match token_request(url, &form(SCOPES_WITH_HISTORY)).await {
-        Ok(t) => t,
-        // A wrong password stays wrong; anything else may be an older RomM without the
-        // play history scope, so try again without it.
-        Err(TokenError::WrongPassword) => return Err(TokenError::WrongPassword.into()),
-        Err(_) => token_request(url, &form(SCOPES)).await?,
+    // Most scopes first. `me.write` lets Romora create its own client token (below); older
+    // servers or accounts without play history get fewer scopes rather than no sign-in.
+    let mut last = None;
+    let mut token = None;
+    for scopes in [SCOPES_WITH_TOKEN, SCOPES_WITH_HISTORY, SCOPES] {
+        match token_request(url, &form(scopes)).await {
+            Ok(t) => {
+                token = Some(t);
+                break;
+            }
+            // A wrong password stays wrong.
+            Err(TokenError::WrongPassword) => return Err(TokenError::WrongPassword.into()),
+            Err(e) => last = Some(e),
+        }
+    }
+    let t = match token {
+        Some(t) => t,
+        None => return Err(last.map(String::from).unwrap_or_else(|| "RomM refused the sign-in".into())),
     };
     Ok(RommAuth {
         url: url.to_string(),
@@ -177,12 +210,83 @@ pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth
         access_token: t.access_token,
         refresh_token: t.refresh_token,
         access_expires_at: now() + t.expires,
+        client_token_id: None,
+        sign_in_token: None,
     })
 }
 
+#[derive(Deserialize)]
+struct ClientToken {
+    id: i64,
+    raw_token: String,
+}
+
+/// What the client token is called in the player's RomM profile, where they can revoke it.
+fn client_token_name() -> String {
+    let os = match std::env::consts::OS {
+        "windows" => "Windows",
+        "macos" => "macOS",
+        "linux" => "Linux",
+        "android" => "Android",
+        "ios" => "iOS",
+        other => other,
+    };
+    format!("Romora ({os})")
+}
+
+/// The scopes a client token gets: what the sign-in holds, minus `me.write`, which was only
+/// needed to create it. None when the sign-in cannot create one.
+fn client_token_scopes(access_token: &str) -> Option<Vec<String>> {
+    let scopes = token_scopes(access_token)?;
+    if !scopes.iter().any(|s| s == "me.write") {
+        return None;
+    }
+    Some(scopes.into_iter().filter(|s| s != "me.write").collect())
+}
+
+/// Creates a never-expiring RomM client token (`/api/client-tokens`, newer RomM) with the scopes of `auth`.
+async fn create_client_token(auth: &RommAuth) -> Result<ClientToken, String> {
+    let scopes = client_token_scopes(&auth.access_token).ok_or("this sign-in cannot create client tokens")?;
+    let body = serde_json::json!({ "name": client_token_name(), "scopes": scopes, "expires_in": "never" });
+    let r = http_bounded()
+        .post(api_url(auth, "/api/client-tokens")?)
+        .bearer_auth(&auth.access_token)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| short_error(&e))?;
+    if !r.status().is_success() {
+        return Err(format!("RomM answered {} when creating a client token", r.status()));
+    }
+    let token: ClientToken = r.json().await.map_err(|e| e.to_string())?;
+    if !token.raw_token.starts_with("rmm_") {
+        return Err("RomM sent a client token Romora does not recognise".into());
+    }
+    Ok(token)
+}
+
+/// Revokes client token `id`, signed in with `with`: a newer sign-in's own access token, or
+/// the client token itself (newer RomM lets a client token revoke itself). Best effort: a
+/// token already revoked in RomM is fine.
+pub async fn revoke_client_token(url: String, with: String, id: i64) {
+    let auth = RommAuth {
+        url,
+        username: String::new(),
+        access_token: with,
+        refresh_token: String::new(),
+        access_expires_at: i64::MAX,
+        client_token_id: Some(id),
+        sign_in_token: None,
+    };
+    let Ok(target) = api_url(&auth, &format!("/api/client-tokens/{id}")) else { return };
+    let _ = http_bounded().delete(target).bearer_auth(&auth.access_token).send().await;
+}
+
 /// Refreshes the access token when it expires within a minute. Returns true when `auth` changed.
+/// Client tokens never expire. RomM refresh tokens work once, so callers must not refresh the
+/// same sign-in twice at the same time (see `Library::romm_auth`).
 pub async fn ensure_fresh(auth: &mut RommAuth) -> Result<bool, String> {
-    if auth.access_expires_at - now() > 60 {
+    if auth.is_client_token() || auth.access_expires_at - now() > 60 {
         return Ok(false);
     }
     let t = token_request(
@@ -190,7 +294,11 @@ pub async fn ensure_fresh(auth: &mut RommAuth) -> Result<bool, String> {
         &[("grant_type", "refresh_token"), ("refresh_token", &auth.refresh_token)],
     )
     .await
-    .map_err(|_| "Your RomM sign-in expired. Sign in again.".to_string())?;
+    .map_err(|e| match e {
+        TokenError::WrongPassword => "Your RomM sign-in expired. Sign in again.".to_string(),
+        // Offline, a proxy hiccup or a server error: the sign-in itself may be fine.
+        TokenError::Other(msg) => format!("Could not reach RomM to renew the sign-in: {msg}"),
+    })?;
     auth.access_token = t.access_token;
     auth.refresh_token = t.refresh_token;
     auth.access_expires_at = now() + t.expires;
@@ -675,7 +783,7 @@ mod tests {
 
     #[test]
     fn api_urls_stay_on_the_server() {
-        let auth = RommAuth { url: "https://romm.home".into(), username: "p".into(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0 };
+        let auth = RommAuth { url: "https://romm.home".into(), username: "p".into(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None };
         assert_eq!(api_url(&auth, "/api/roms?limit=1").unwrap().as_str(), "https://romm.home/api/roms?limit=1");
         assert!(api_url(&auth, "@evil.example/x").is_err());
         assert!(api_url(&auth, ".evil.example/x").is_err());
@@ -738,7 +846,7 @@ mod tests {
         let token = format!("{}.{}.sig", enc(r#"{"alg":"HS256"}"#), enc(r#"{"sub":"pau","scopes":"roms.read firmware.read"}"#));
         assert_eq!(token_scopes(&token).unwrap(), ["roms.read", "firmware.read"]);
         let old = format!("x.{}.sig", enc(r#"{"scopes":"roms.read assets.read"}"#));
-        let auth = |t: &str| RommAuth { url: "u".into(), username: "p".into(), access_token: t.into(), refresh_token: String::new(), access_expires_at: 0 };
+        let auth = |t: &str| RommAuth { url: "u".into(), username: "p".into(), access_token: t.into(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None };
         assert!(can_read_firmware(&auth(&token)));
         assert!(!can_read_firmware(&auth(&old)));
         assert!(can_read_firmware(&auth("not-a-jwt")));
@@ -783,5 +891,34 @@ mod tests {
         let when = page.items[0].rom_user.as_ref().and_then(|u| u.last_played.as_deref());
         assert_eq!(when, Some("2026-11-30T18:04:05"));
         assert!(when.and_then(parse_time).is_some());
+    }
+
+    fn jwt(scopes: &str) -> String {
+        use base64::Engine;
+        let payload = serde_json::json!({ "scopes": scopes }).to_string();
+        format!("h.{}.s", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload))
+    }
+
+    #[test]
+    fn client_token_drops_me_write_and_needs_it() {
+        assert_eq!(client_token_scopes(&jwt("me.read me.write roms.read")), Some(vec!["me.read".to_string(), "roms.read".to_string()]));
+        assert_eq!(client_token_scopes(&jwt("me.read roms.read")), None);
+        assert_eq!(client_token_scopes("rmm_abc"), None);
+    }
+
+    #[test]
+    fn client_tokens_never_refresh() {
+        let mut auth = RommAuth {
+            url: "https://unreachable.invalid".into(),
+            username: "p".into(),
+            access_token: "rmm_abc".into(),
+            refresh_token: String::new(),
+            access_expires_at: 0,
+            client_token_id: Some(3),
+            sign_in_token: None,
+        };
+        assert!(auth.signed_in());
+        let changed = tauri::async_runtime::block_on(ensure_fresh(&mut auth));
+        assert_eq!(changed, Ok(false));
     }
 }
