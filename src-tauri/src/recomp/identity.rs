@@ -105,7 +105,7 @@ pub fn ids(path: &Path) -> Result<Vec<String>, String> {
     if bytes.starts_with(b"\x37\x80\x40\x12") { bytes.chunks_exact_mut(2).for_each(|c| c.swap(0, 1)); }
     else if bytes.starts_with(b"\x40\x12\x37\x80") { bytes.chunks_exact_mut(4).for_each(|c| c.reverse()); }
     if bytes.starts_with(b"\x80\x37\x12\x40") { return ascii(bytes.get(0x3b..0x3f).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid N64 game code".into()); }
-    if bytes.get(0x1c..0x20) == Some(b"\xc2\x33\x9f\x3d") || bytes.get(0x18..0x1c) == Some(b"\x5d\x1c\x9e\xa3") { return ascii(bytes.get(..6).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid disc ID".into()); }
+    if let Some(header) = crate::nintendo_disc::header(path, &bytes) { return ascii(header.get(..6).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid disc ID".into()); }
     if bytes.get(0xb2) == Some(&0x96) { return ascii(bytes.get(0xac..0xb0).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid GBA game code".into()); }
     // The DS header contains the Nintendo logo at 0xc0, beginning with these bytes.
     if bytes.get(0xc0..0xc4) == Some(b"\x24\xff\xae\x51") { return ascii(bytes.get(0x0c..0x10).unwrap_or_default()).map(|id| vec![id]).ok_or("Invalid DS game code".into()); }

@@ -215,7 +215,7 @@
       "additionalProperties": false,
       "properties": {
         "platform": { "anyOf": [{ "$ref": "common.schema.json#/$defs/platform" }, { "const": "*" }] },
-        "path": { "type": "string", "description": "The folder. {found} is the folder `find` located; {app_files} and {app_data} (Android) are the app's own files and private folders, which Romora reads only for apps in its experimental app container; a * path segment stands for the one folder there (the newest when several), and a|b lists the names a segment may be (the one already holding the rest of the path wins, else the first name). {borealis_data:Org/App} is the data folder of a program built on borealis (Dusklight), wherever the player moved it (its data_location.json)." },
+        "path": { "type": "string", "description": "The folder. {found} is the folder `find` located; {app_files} and {app_data} (Android) are the app's own files and private folders, which Romora reads only for apps in its experimental app container; a * path segment stands for the one folder there (the newest when several), and a|b lists the names a segment may be (the one already holding the rest of the path wins, else the first name). {disc_region} is the game disc's region folder (USA, EUR or JAP, from its game ID), for GameCube ports that keep one memory card per region (Dusklight)." },
         "matching": {
           "enum": ["rom", "changed", "tree", "game_folders"],
           "description": "rom: <ROM name>.<save ext>. changed: files written while the game ran. tree: the whole folder is this game's. game_folders: one sub-folder per game (the ones it wrote, plus the ones it had)."

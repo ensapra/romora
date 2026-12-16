@@ -156,11 +156,19 @@ fn inside(dir: &Path, name: &str) -> Option<PathBuf> {
     Some(dir.join(p))
 }
 
+/// What an unpack did.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Unpacked {
+    /// Files written from the archive.
+    pub written: usize,
+    /// Files left alone because the copy already there is newer than the archive's.
+    pub newer_here: usize,
+}
+
 /// Before the game: puts the archive's files in `dir` where they are newer than the copy
-/// there (or missing). Every entry is checked before any file is written. Returns how many
-/// files it wrote.
-pub fn unpack(archive: &Path, dir: &Path) -> Result<usize, String> {
-    let Ok(file) = std::fs::File::open(archive) else { return Ok(0) };
+/// there (or missing). Every entry is checked before any file is written.
+pub fn unpack(archive: &Path, dir: &Path) -> Result<Unpacked, String> {
+    let Ok(file) = std::fs::File::open(archive) else { return Ok(Unpacked::default()) };
     let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("Invalid save archive {}: {e}", archive.display()))?;
     if zip.len() > MAX_FILES + 1 {
         return Err("The save archive holds too many files".into());
@@ -193,9 +201,10 @@ pub fn unpack(archive: &Path, dir: &Path) -> Result<usize, String> {
         let time = *times.get(&name).ok_or("The save archive is missing a file time")?;
         plan.push((i, target, time));
     }
-    let mut written = 0;
+    let mut done = Unpacked::default();
     for (i, target, time) in plan {
-        if modified(&target).is_some_and(|t| seconds(t) >= time) {
+        if let Some(here) = modified(&target).map(seconds).filter(|&t| t >= time) {
+            done.newer_here += usize::from(here > time);
             continue;
         }
         if let Some(parent) = target.parent() {
@@ -208,9 +217,9 @@ pub fn unpack(archive: &Path, dir: &Path) -> Result<usize, String> {
         let _ = out.set_modified(UNIX_EPOCH + Duration::from_secs(time));
         drop(out);
         std::fs::rename(&tmp, &target).map_err(|e| format!("Could not replace {}: {e}", target.display()))?;
-        written += 1;
+        done.written += 1;
     }
-    Ok(written)
+    Ok(done)
 }
 
 #[cfg(test)]
@@ -237,10 +246,10 @@ mod tests {
         assert!(!pack(&port, &archive).unwrap(), "unchanged saves leave the archive alone");
 
         let other = tmp("other-device");
-        assert_eq!(unpack(&archive, &other).unwrap(), 2);
+        assert_eq!(unpack(&archive, &other).unwrap().written, 2);
         assert_eq!(std::fs::read(other.join("slot1/sub/game.dat")).unwrap(), b"progress");
         assert!(!other.join(".hidden").exists());
-        assert_eq!(unpack(&archive, &other).unwrap(), 0, "files as new as the archive's stay");
+        assert_eq!(unpack(&archive, &other).unwrap().written, 0, "files as new as the archive's stay");
     }
 
     #[test]
@@ -287,7 +296,7 @@ mod tests {
         assert_eq!(archived_folders(&archive), BTreeSet::from(["ULUS10041".to_string(), "ULUS10041DATA".to_string()]));
         // Another device gets this game's folders and nothing else.
         let other = tmp("savedata-other");
-        assert_eq!(unpack(&archive, &other).unwrap(), 2);
+        assert_eq!(unpack(&archive, &other).unwrap().written, 2);
         assert!(other.join("ULUS10041/DATA.BIN").is_file() && !other.join("NPJH50017").exists());
     }
 }

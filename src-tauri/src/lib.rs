@@ -27,6 +27,7 @@ mod titles;
 #[cfg(not(target_os = "android"))]
 mod recomp;
 mod platforms;
+mod nintendo_disc;
 mod port_art;
 mod readme_pictures;
 mod platform;

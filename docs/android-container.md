@@ -37,7 +37,7 @@ With the switch off, none of the engine runs and Romora installs apps into Andro
 
 | App | Android save path |
 | --- | --- |
-| Dusklight | `{app_data}/files/USA\|EUR\|JAP/Card A` (its SDL folder), same archive layout as on computers |
+| Dusklight | `{app_data}/files/{disc_region}/Card A` (its SDL folder; region from the disc ID), same archive layout as on computers |
 | Wind Waker HD | `{app_files}/save` |
 | Eden | `{app_files}/nand/user/save/0000000000000000/*` |
 | Peanuts Native, Banana Native | `{app_files}/saves/<title id>` |
