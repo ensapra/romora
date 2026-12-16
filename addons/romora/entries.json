@@ -135,7 +135,14 @@
   "saves_note": "on Linux Romora does not point it at the save folder yet.",
   "setup": {
    "profile": true
-  }
+  },
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/memcards",
+    "matching": "changed"
+   }
+  ]
  },
  {
   "id": "azahar",
@@ -482,6 +489,26 @@
     "android": {
      "package": "info.cemu.cemu"
     }
+   }
+  ],
+  "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{program_dir}/portable/mlc01/usr/save/00050000",
+    "matching": "game_folders",
+    "layout": "wiiu-saves"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{data_home}/Cemu/mlc01/usr/save/00050000",
+    "matching": "game_folders",
+    "layout": "wiiu-saves"
+   },
+   {
+    "platform": "android",
+    "path": "{app_files}/mlc01/usr/save/00050000",
+    "matching": "game_folders",
+    "layout": "wiiu-saves"
    }
   ]
  },
@@ -1304,6 +1331,10 @@
    {
     "platform": "*",
     "path": "{rom_dir}"
+   },
+   {
+    "platform": "android",
+    "path": "{app_files}/saves"
    }
   ],
   "builds": [
@@ -1834,6 +1865,12 @@
      "pick": "{storage}/PSP",
      "search": "{storage}"
     }
+   },
+   {
+    "platform": "android",
+    "path": "{app_files}/PSP/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata"
    }
   ]
  },
@@ -3786,6 +3823,14 @@
      "activity": "dev.bananative.android.Launch"
     }
    }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/saves",
+    "matching": "game_folders",
+    "layout": "nxnative-saves"
+   }
   ]
  },
  {
@@ -4420,6 +4465,14 @@
     },
     "glob": "PeanutsNative-*.apk"
    }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/saves",
+    "matching": "game_folders",
+    "layout": "nxnative-saves"
+   }
   ]
  },
  {
@@ -4776,6 +4829,14 @@
      "package": "com.armsx3"
     }
    }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/config/dev_hdd0/home/00000001/savedata",
+    "matching": "game_folders",
+    "layout": "ps3-savedata"
+   }
   ]
  },
  {
@@ -4802,6 +4863,25 @@
     "android": {
      "package": "org.ppsspp.ppsspp"
     }
+   }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{found}/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata",
+    "find": {
+     "marker": "SYSTEM/ppsspp.ini",
+     "pick": "{storage}/PSP",
+     "search": "{storage}"
+    }
+   },
+   {
+    "platform": "android",
+    "path": "{app_files}/PSP/SAVEDATA",
+    "matching": "game_folders",
+    "layout": "psp-savedata"
    }
   ]
  },
@@ -4922,6 +5002,27 @@
      "package": "org.dolphinemu.dolphinemu"
     }
    }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "systems": [
+     "wii"
+    ],
+    "path": "{provider}/Wii/title/00010000",
+    "matching": "game_folders",
+    "layout": "wii-titles",
+    "provider": "{package}.user"
+   },
+   {
+    "platform": "android",
+    "systems": [
+     "wii"
+    ],
+    "path": "{app_files}/Wii/title/00010000",
+    "matching": "game_folders",
+    "layout": "wii-titles"
+   }
   ]
  },
  {
@@ -4993,6 +5094,12 @@
    {
     "platform": "macos-aarch64",
     "path": "{install}/data/USA|EUR|JAP/Card A",
+    "matching": "tree",
+    "layout": "dusklight-card-a"
+   },
+   {
+    "platform": "android",
+    "path": "{app_data}/files/USA|EUR|JAP/Card A",
     "matching": "tree",
     "layout": "dusklight-card-a"
    }
@@ -5132,6 +5239,14 @@
     "android": {
      "package": "org.wwhdrecomp.wwhd"
     }
+   }
+  ],
+  "saves": [
+   {
+    "platform": "android",
+    "path": "{app_files}/save",
+    "matching": "tree",
+    "layout": "wwhd-save"
    }
   ]
  }

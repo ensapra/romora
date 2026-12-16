@@ -1,12 +1,13 @@
-//! EXPERIMENTAL app container (Android): emulator and port APKs installed into Romora's own
+//! App container (Android, WhiteBox): emulator and port APKs installed into Romora's own
 //! container instead of into Android, through `android-container/ContainerPlugin.kt`. Apps there
 //! run as Romora, so the folders Android keeps private (and the shared storage they see, which
 //! the container moves into Romora's own folder) are ones Romora can read and write: save sync
 //! reaches every app without "All files access", pickers or Shizuku.
 //!
-//! Every Android build has the engine (`scripts/android-container.mjs`), but it only runs once
-//! the player switches it on in Settings (`android_container`); Romora restarts to start it.
-//! Off, or on other systems, nothing here changes how Romora works.
+//! Every Android build has the engine (`scripts/android-container.mjs`), and it runs unless the
+//! player switches it off in Settings (`android_container`, on by default since syncing every
+//! app's saves is the point); Romora restarts to apply a change. Off, or on other systems,
+//! nothing here changes how Romora works.
 
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 

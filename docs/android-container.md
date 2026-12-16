@@ -1,6 +1,6 @@
-# App container on Android (experimental)
+# App container on Android
 
-**Status:** experimental. Every Android build has it, switched off until the player turns it on (Settings › Store › Experimental).
+**Status:** on by default since 2026-12-16 (saves syncing is the point). Every Android build has it; the player can switch it off in Settings › Store › "Install Android apps inside Romora".
 
 ## Why
 
@@ -19,7 +19,7 @@ So Romora reads and writes their saves directly. It needs no "All files access",
 | Build wiring | `scripts/android-container.mjs`, run after `android-setup.mjs` by every Android build (CI, releases, the container tests) |
 | Kotlin | `src-tauri/android-container/`: `RomoraApplication` starts the engine when the switch is on, `ContainerPlugin` installs, lists, starts and removes apps; `test/` holds the CI test hook (test builds only) |
 | Rust | `src-tauri/src/platform/container.rs`; `applications.rs` sends installs and uninstalls there when it's on; the launcher starts container apps there; `shared_root_for` points `{shared}` and `{storage}` into the container |
-| Setting | Settings › Store › Experimental › "Install Android apps inside Romora" (Android only). The engine has to start before anything else in the app, so the switch is a file in Romora's folder and Romora restarts when it changes |
+| Setting | Settings › Store › "Install Android apps inside Romora" (Android only, on by default). The engine has to start before anything else in the app, so the switch is a file in Romora's folder (`app-container-off` when switched off) and Romora restarts when it changes |
 
 With the switch off, none of the engine runs and Romora installs apps into Android as before. If the container refuses an app, Romora falls back to Android's installer.
 
@@ -33,12 +33,28 @@ With the switch off, none of the engine runs and Romora installs apps into Andro
 - Every Android release can break the engine, because it hooks Android internals. Play Protect and antivirus apps may flag the build.
 - NewBlackbox's manifest asks for 226 permissions. WhiteBox keeps the 13 that emulators and ports use (network, Bluetooth controllers, sound and microphone, staying awake, notifications, the engine's own service) and drops the rest: SMS, calls, contacts, calendar, location, accounts, launcher badges and hardware requirements. Romora's own permissions stay as they are. The engine's roughly 300 placeholder components remain, because apps inside run in them.
 - The app keeps Romora's normal target SDK. (The first container builds targeted SDK 28, like the engine's demo.)
-- Saves only sync for apps whose Addon gives an Android save path: `{shared}`, `{storage}`, or `{app_files}` for the app's own `Android/data/<package>/files` folder (SkyEmu). Saves in `/data/data/<app>` need another placeholder, which isn't added yet.
+- Saves only sync for apps whose Addon gives an Android save path: `{shared}`, `{storage}`, `{app_files}` for the app's own `Android/data/<package>/files` folder, or `{app_data}` for its private `/data/data/<package>` folder. Inside the container, a path in the app's own folders wins over a shared one. The must-work apps and where their saves are:
+
+| App | Android save path |
+| --- | --- |
+| Dusklight | `{app_data}/files/USA\|EUR\|JAP/Card A` (its SDL folder), same archive layout as on computers |
+| Wind Waker HD | `{app_files}/save` |
+| Eden | `{app_files}/nand/user/save/0000000000000000/*` |
+| Peanuts Native, Banana Native | `{app_files}/saves/<title id>` |
+| ARMSX2 (PS2) | `{app_files}/memcards` |
+| ARMSX3 (PS3) | `{app_files}/config/dev_hdd0/home/00000001/savedata` |
+| Cemu | `{app_files}/mlc01/usr/save/00050000` (same layout as on computers) |
+| PPSSPP | `{app_files}/PSP/SAVEDATA`, or the memory stick folder the player picked |
+| Dolphin | Wii: `{app_files}/Wii/title/00010000` |
+| Vita3K | `{app_files}/vita/ux0/user/00/savedata` |
+| melonDS | `{app_files}/saves` (games handed over as a link save there) |
+| RetroArch | `{shared}/retroarch/saves` (the container's Romora folder) |
+
+  Only SkyEmu's is proven by the CI test; the rest come from each app's source code and need a phone check.
 - A game handed over as a `content://` link may not open inside the container. Apps that open games by path (RetroArch) get a copy in the container's Romora folder.
-- Apps already installed in Android stay there. Only new installs go into the container.
+- Apps already installed in Android stay there, and with the container on the Store shows them as not installed: install them again to move them into the container (their old saves stay in the Android copy).
 
 ## Trying it
 
 1. Install a normal Romora APK.
-2. Turn on Settings › Store › Experimental › "Install Android apps inside Romora" (Romora restarts).
-3. Install SkyEmu (or RetroArch) from the Store, play a GBA game, quit, and check that the save reaches RomM.
+2. Install SkyEmu (or RetroArch) from the Store, play a GBA game, quit, and check that the save reaches RomM.
