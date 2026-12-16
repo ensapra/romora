@@ -174,10 +174,10 @@ pub(super) fn after_return(app: AppHandle, game_id: String) {
                 }
                 None => None,
             };
-            // Still running in the container: its saves may be half written, so wait.
-            if running == Some(true) {
-                continue;
-            }
+            // Still running in the container: Romora is in front, so the app sits in the
+            // background (Android apps stay alive there until the system or the player closes
+            // them). Its saves sync once its save folder has been quiet for a while, as for apps
+            // outside the container, rather than waiting for a close that may never come.
             let closed = running == Some(false)
                 || match &handoff {
                     Some((found, _)) => found.closed(&app).await,
