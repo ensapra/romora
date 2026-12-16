@@ -168,6 +168,21 @@ async fn token_request(url: &str, form: &[(&str, &str)]) -> Result<TokenResponse
 }
 
 pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth, String> {
+    let mut auth = login_oauth(url, username, password).await?;
+    // A client token never expires and survives server restarts, unlike RomM's refresh
+    // tokens (single use, gone after 7 days unused). Servers without client tokens keep
+    // the refreshable sign-in.
+    if let Ok(client) = create_client_token(&auth).await {
+        auth.access_token = client.raw_token;
+        auth.refresh_token = String::new();
+        auth.access_expires_at = i64::MAX;
+        auth.client_token_id = Some(client.id);
+    }
+    Ok(auth)
+}
+
+/// A refreshable OAuth sign-in (access + refresh token), without a client token.
+pub(crate) async fn login_oauth(url: &str, username: &str, password: &str) -> Result<RommAuth, String> {
     let form = |scope: &'static str| [("grant_type", "password"), ("username", username), ("password", password), ("scope", scope)];
     // Most scopes first. `me.write` lets Romora create its own client token (below); older
     // servers or accounts without play history get fewer scopes rather than no sign-in.
@@ -188,24 +203,14 @@ pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth
         Some(t) => t,
         None => return Err(last.map(String::from).unwrap_or_else(|| "RomM refused the sign-in".into())),
     };
-    let mut auth = RommAuth {
+    Ok(RommAuth {
         url: url.to_string(),
         username: username.to_string(),
         access_token: t.access_token,
         refresh_token: t.refresh_token,
         access_expires_at: now() + t.expires,
         client_token_id: None,
-    };
-    // A client token never expires and survives server restarts, unlike RomM's refresh
-    // tokens (single use, gone after 7 days unused). Servers without client tokens keep
-    // the refreshable sign-in.
-    if let Ok(client) = create_client_token(&auth).await {
-        auth.access_token = client.raw_token;
-        auth.refresh_token = String::new();
-        auth.access_expires_at = i64::MAX;
-        auth.client_token_id = Some(client.id);
-    }
-    Ok(auth)
+    })
 }
 
 #[derive(Deserialize)]
