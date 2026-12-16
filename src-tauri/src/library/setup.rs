@@ -475,6 +475,7 @@ mod source_tests {
                 refresh_token: "secret-refresh".into(),
                 access_expires_at: 99,
                 client_token_id: None,
+                sign_in_token: None,
             }),
         };
         let json = serde_json::to_string(&source_info(&cfg, true, None)).unwrap();

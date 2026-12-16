@@ -25,6 +25,11 @@ pub struct RommAuth {
     /// Romora created at sign-in: its id on the server, so it can be revoked when replaced.
     #[serde(default, skip_serializing)]
     pub client_token_id: Option<i64>,
+    /// The short-lived access token of the sign-in that created the client token. Kept in
+    /// memory only, just long enough to revoke the client token this sign-in replaces (older
+    /// RomM servers don't let a client token revoke itself).
+    #[serde(skip)]
+    pub sign_in_token: Option<String>,
 }
 
 impl RommAuth {
@@ -181,6 +186,7 @@ mod tests {
             refresh_token: "secret-r".into(),
             access_expires_at: 1,
             client_token_id: None,
+            sign_in_token: None,
         };
         let cfg = AppConfig { source: Some(LibrarySource::Romm(auth)), ..Default::default() };
         let text = serde_json::to_string(&cfg).unwrap();
@@ -228,7 +234,7 @@ mod tests {
         let cfg = AppConfig {
             sources: vec![SourceConfig {
                 id: "src-fixed".into(), name: "Home server".into(), legacy_ids: false,
-                source: LibrarySource::Romm(RommAuth { url: "https://romm.example".into(), username: "u".into(), access_token: "a".into(), refresh_token: "r".into(), access_expires_at: 5, client_token_id: None }),
+                source: LibrarySource::Romm(RommAuth { url: "https://romm.example".into(), username: "u".into(), access_token: "a".into(), refresh_token: "r".into(), access_expires_at: 5, client_token_id: None, sign_in_token: None }),
             }],
             ..Default::default()
         };

@@ -100,6 +100,28 @@ pub(super) fn dropped_client_tokens(
     before.into_iter().filter(|b| !after.iter().any(|a| a.1 == b.1)).collect()
 }
 
+/// What to revoke after a config change, as (server, token to revoke with, id): each dropped
+/// client token, with the new sign-in's access token for the same server when there is one,
+/// otherwise with itself. Every sign-in token is forgotten here, so none outlives the change.
+pub(super) fn revocations(before: Vec<(String, String, i64)>, cfg: &mut AppConfig) -> Vec<(String, String, i64)> {
+    let dropped = dropped_client_tokens(before, &client_tokens(cfg));
+    let mut signers: Vec<(String, String)> = Vec::new();
+    for (_, auth) in romm_slots(cfg) {
+        if let Some(a) = auth {
+            if let Some(t) = a.sign_in_token.take() {
+                signers.push((a.url.clone(), t));
+            }
+        }
+    }
+    dropped
+        .into_iter()
+        .map(|(url, token, id)| {
+            let with = signers.iter().find(|s| s.0 == url).map(|s| s.1.clone()).unwrap_or(token);
+            (url, with, id)
+        })
+        .collect()
+}
+
 /// Fills in RomM tokens from the secret store. A config.json written by an older version
 /// still holds them; those are moved into the store first. Returns true when config.json
 /// should be rewritten so the old copy is gone.
@@ -135,6 +157,7 @@ mod tests {
                 refresh_token: refresh.into(),
                 access_expires_at: 0,
                 client_token_id: None,
+                sign_in_token: None,
             })),
             ..Default::default()
         }
@@ -198,6 +221,7 @@ mod tests {
             refresh_token: String::new(),
             access_expires_at: i64::MAX,
             client_token_id: Some(id),
+            sign_in_token: None,
         };
         let mut cfg = AppConfig { source: Some(LibrarySource::Romm(client("rmm_old", 1))), romm: Some(client("rmm_old", 1)), ..Default::default() };
         let before = client_tokens(&mut cfg);
@@ -205,8 +229,16 @@ mod tests {
         cfg.source = Some(LibrarySource::Romm(client("rmm_new", 2)));
         assert!(dropped_client_tokens(before.clone(), &client_tokens(&mut cfg)).is_empty(), "still used for saves");
         cfg.romm = None;
-        let dropped = dropped_client_tokens(before, &client_tokens(&mut cfg));
+        let dropped = dropped_client_tokens(before.clone(), &client_tokens(&mut cfg));
         assert_eq!(dropped, vec![("https://romm".to_string(), "rmm_old".to_string(), 1)]);
+        // Revoked with the new sign-in's access token, which is then forgotten.
+        if let Some(LibrarySource::Romm(a)) = &mut cfg.source {
+            a.sign_in_token = Some("jwt".into());
+        }
+        assert_eq!(revocations(before.clone(), &mut cfg), vec![("https://romm".to_string(), "jwt".to_string(), 1)]);
+        assert!(matches!(&cfg.source, Some(LibrarySource::Romm(a)) if a.sign_in_token.is_none()));
+        // Without one, the token revokes itself.
+        assert_eq!(revocations(before, &mut cfg), vec![("https://romm".to_string(), "rmm_old".to_string(), 1)]);
     }
 
     #[test]
@@ -219,6 +251,7 @@ mod tests {
             refresh_token: String::new(),
             access_expires_at: 0,
             client_token_id: Some(7),
+            sign_in_token: None,
         };
         let mut cfg = AppConfig { source: Some(LibrarySource::Romm(auth)), ..Default::default() };
         for (key, t) in romm_tokens(&mut cfg) {
@@ -233,6 +266,7 @@ mod tests {
             refresh_token: String::new(),
             access_expires_at: 0,
             client_token_id: None,
+            sign_in_token: None,
         })), ..Default::default() };
         attach_romm_tokens(&mut loaded, &store);
         let Some(LibrarySource::Romm(a)) = loaded.source else { panic!("source kept") };

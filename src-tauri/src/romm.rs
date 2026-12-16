@@ -173,6 +173,7 @@ pub async fn login(url: &str, username: &str, password: &str) -> Result<RommAuth
     // tokens (single use, gone after 7 days unused). Servers without client tokens keep
     // the refreshable sign-in.
     if let Ok(client) = create_client_token(&auth).await {
+        auth.sign_in_token = Some(std::mem::take(&mut auth.access_token));
         auth.access_token = client.raw_token;
         auth.refresh_token = String::new();
         auth.access_expires_at = i64::MAX;
@@ -210,6 +211,7 @@ pub(crate) async fn login_oauth(url: &str, username: &str, password: &str) -> Re
         refresh_token: t.refresh_token,
         access_expires_at: now() + t.expires,
         client_token_id: None,
+        sign_in_token: None,
     })
 }
 
@@ -263,16 +265,18 @@ async fn create_client_token(auth: &RommAuth) -> Result<ClientToken, String> {
     Ok(token)
 }
 
-/// Revokes a client token Romora created, using the token itself (a client token may always
-/// revoke itself). Best effort: a token already revoked in RomM is fine.
-pub async fn revoke_client_token(url: String, token: String, id: i64) {
+/// Revokes client token `id`, signed in with `with`: a newer sign-in's own access token, or
+/// the client token itself (newer RomM lets a client token revoke itself). Best effort: a
+/// token already revoked in RomM is fine.
+pub async fn revoke_client_token(url: String, with: String, id: i64) {
     let auth = RommAuth {
         url,
         username: String::new(),
-        access_token: token,
+        access_token: with,
         refresh_token: String::new(),
         access_expires_at: i64::MAX,
         client_token_id: Some(id),
+        sign_in_token: None,
     };
     let Ok(target) = api_url(&auth, &format!("/api/client-tokens/{id}")) else { return };
     let _ = http_bounded().delete(target).bearer_auth(&auth.access_token).send().await;
@@ -779,7 +783,7 @@ mod tests {
 
     #[test]
     fn api_urls_stay_on_the_server() {
-        let auth = RommAuth { url: "https://romm.home".into(), username: "p".into(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None };
+        let auth = RommAuth { url: "https://romm.home".into(), username: "p".into(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None };
         assert_eq!(api_url(&auth, "/api/roms?limit=1").unwrap().as_str(), "https://romm.home/api/roms?limit=1");
         assert!(api_url(&auth, "@evil.example/x").is_err());
         assert!(api_url(&auth, ".evil.example/x").is_err());
@@ -842,7 +846,7 @@ mod tests {
         let token = format!("{}.{}.sig", enc(r#"{"alg":"HS256"}"#), enc(r#"{"sub":"pau","scopes":"roms.read firmware.read"}"#));
         assert_eq!(token_scopes(&token).unwrap(), ["roms.read", "firmware.read"]);
         let old = format!("x.{}.sig", enc(r#"{"scopes":"roms.read assets.read"}"#));
-        let auth = |t: &str| RommAuth { url: "u".into(), username: "p".into(), access_token: t.into(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None };
+        let auth = |t: &str| RommAuth { url: "u".into(), username: "p".into(), access_token: t.into(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None };
         assert!(can_read_firmware(&auth(&token)));
         assert!(!can_read_firmware(&auth(&old)));
         assert!(can_read_firmware(&auth("not-a-jwt")));
@@ -911,6 +915,7 @@ mod tests {
             refresh_token: String::new(),
             access_expires_at: 0,
             client_token_id: Some(3),
+            sign_in_token: None,
         };
         assert!(auth.signed_in());
         let changed = tauri::async_runtime::block_on(ensure_fresh(&mut auth));

@@ -80,7 +80,7 @@ None of these leave your device except to sign in to the service they belong to.
 
 Your RomM password is never stored. When you sign in, Romora asks RomM (newer versions) for its own
 API token, named "Romora (Windows)" or similar, so you stay signed in for good. You can see and
-revoke it in your RomM profile; signing in again or signing out revokes the old one. Older RomM
+revoke it in your RomM profile; signing in again revokes the old one (signing out does too on RomM versions that let a token revoke itself). Older RomM
 servers keep their usual sign-in, which Romora renews quietly while you use it.
 
 ## Logs and bug reports

@@ -19,7 +19,7 @@ pub use games::*;
 pub use romm_saves::*;
 pub use setup::*;
 use crate::locks::MutexExt;
-use tokens::{attach_romm_tokens, changed_tokens, client_tokens, dropped_client_tokens, romm_tokens};
+use tokens::{attach_romm_tokens, changed_tokens, client_tokens, revocations, romm_tokens};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -206,11 +206,10 @@ impl Library {
                 None => self.secrets.delete(&key)?,
             }
         }
-        let saved = cfg.save(&self.config_dir);
-        for (url, token, id) in dropped_client_tokens(clients_before, &client_tokens(&mut cfg)) {
-            tauri::async_runtime::spawn(romm::revoke_client_token(url, token, id));
+        for (url, with, id) in revocations(clients_before, &mut cfg) {
+            tauri::async_runtime::spawn(romm::revoke_client_token(url, with, id));
         }
-        saved
+        cfg.save(&self.config_dir)
     }
 
     /// A RomM sign-in with a fresh access token, persisted if it was refreshed.

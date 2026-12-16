@@ -100,7 +100,8 @@ fn sign_in_keeps_a_client_token_that_never_needs_refreshing() {
     let id = auth.client_token_id.expect("client token id kept");
     assert!(!block(romm::ensure_fresh(&mut auth)).unwrap(), "client tokens are never refreshed");
     block(romm::list_roms(&auth)).expect("the client token works");
-    block(romm::revoke_client_token(auth.url.clone(), auth.access_token.clone(), id));
+    let with = auth.sign_in_token.clone().expect("the sign-in's own token is kept to revoke with");
+    block(romm::revoke_client_token(auth.url.clone(), with, id));
     assert!(block(romm::list_roms(&auth)).is_err(), "a revoked token stops working");
 }
 
