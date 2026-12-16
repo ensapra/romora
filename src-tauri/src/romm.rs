@@ -15,9 +15,11 @@ const SCOPES: &str = "me.read roms.read platforms.read assets.read assets.write"
 /// Also reads firmware, so emulators that need a BIOS can get it from the server.
 const SCOPES_WITH_HISTORY: &str =
     "me.read roms.read platforms.read assets.read assets.write roms.user.read devices.read firmware.read";
-/// Adds `me.write`, which RomM asks for before it creates a client token.
+/// Adds `me.write`, which RomM asks for before it creates a client token, and
+/// `devices.write`, so the same one sign-in can register this device for RomM's per-device
+/// save versions (RomM 5.5 and later) without asking the player again.
 const SCOPES_WITH_TOKEN: &str =
-    "me.read me.write roms.read platforms.read assets.read assets.write roms.user.read devices.read firmware.read";
+    "me.read me.write roms.read platforms.read assets.read assets.write roms.user.read devices.read devices.write firmware.read";
 
 pub fn now() -> i64 {
     SystemTime::now()
