@@ -219,6 +219,7 @@ pub fn run() {
             addons::addon_check,
             library::romm_connect,
             library::romm_check,
+            library::romm_disconnect,
             downloads::download_settings,
             downloads::set_download_settings,
             addons::addons_refresh,

@@ -3,31 +3,54 @@
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
+  import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import { api, type SaveTarget, type SetupState } from "$lib/api/api";
 
   // RomM has its own section for now (Pau 2026-12-07); later it moves to an Addon SDK.
-  let { setup }: { setup: SetupState } = $props();
+  let { setup, onConnectionChanged }: { setup: SetupState; onConnectionChanged: () => Promise<void> } = $props();
 
   let rommUrl = $state("");
   let rommUser = $state("");
   let rommPassword = $state("");
   let rommSignedIn = $state(false);
-  let rommChecking = $state(false);
+  let connectionAction = $state<"connect" | "disconnect" | null>(null);
+  let changingTarget = $state(false);
   let rommNote = $state<{ ok: boolean; text: string } | null>(null);
   async function connectRomm() {
-    rommChecking = true;
+    connectionAction = "connect";
     rommNote = null;
     try {
-      const r = rommPassword ? await api.rommConnect(rommUrl.trim(), rommUser.trim(), rommPassword) : await api.rommCheck();
+      const signedIn = !!rommPassword;
+      const r = signedIn ? await api.rommConnect(rommUrl.trim(), rommUser.trim(), rommPassword) : await api.rommCheck();
       rommNote = { ok: r.ok, text: r.message };
-      if (r.ok) {
+      if (r.ok || signedIn) {
         rommPassword = "";
         rommSignedIn = true;
       }
+      if (signedIn) await onConnectionChanged();
     } catch (e) {
       rommNote = { ok: false, text: String(e) };
     } finally {
-      rommChecking = false;
+      connectionAction = null;
+    }
+  }
+
+  async function disconnectRomm() {
+    connectionAction = "disconnect";
+    rommNote = null;
+    try {
+      await api.rommDisconnect();
+      rommUrl = "";
+      rommUser = "";
+      rommPassword = "";
+      rommSignedIn = false;
+      saveTarget = "folder";
+      await onConnectionChanged();
+      rommNote = { ok: true, text: "Disconnected from RomM. Local games and saves are kept." };
+    } catch (e) {
+      rommNote = { ok: false, text: String(e) };
+    } finally {
+      connectionAction = null;
     }
   }
 
@@ -41,10 +64,13 @@
     if (t === "romm" && !rommAvailable) return;
     const before = saveTarget;
     saveTarget = t;
+    changingTarget = true;
     try {
       await api.setSaveTarget(t);
     } catch {
       saveTarget = before;
+    } finally {
+      changingTarget = false;
     }
   }
   onMount(() => {
@@ -67,12 +93,15 @@
   </SettingRow>
   <!-- Signs in with what's typed above (or checks the saved sign-in) and says plainly whether it worked. -->
   <div class="check-row">
-    <button class="btn primary" disabled={rommChecking || !rommUrl.trim() || (!rommSignedIn && (!rommUser.trim() || !rommPassword))} onclick={connectRomm}>{rommChecking ? "Connecting…" : "Connect and verify"}</button>
+    <button class="btn primary" disabled={!!connectionAction || changingTarget || !rommUrl.trim() || (!rommSignedIn && (!rommUser.trim() || !rommPassword))} onclick={connectRomm}>{connectionAction === "connect" ? "Connecting…" : "Connect and verify"}</button>
+    {#if rommSignedIn}
+      <ConfirmButton label={connectionAction === "disconnect" ? "Disconnecting…" : "Disconnect"} confirmLabel="Disconnect from RomM?" disabled={!!connectionAction || changingTarget} onConfirm={disconnectRomm} />
+    {/if}
     {#if rommNote}<span class="small" class:error={!rommNote.ok} class:ok-note={rommNote.ok}>{rommNote.text}</span>{/if}
   </div>
 </SettingGroup>
 <SettingGroup>
-  <Toggle checked={saveTarget === "romm"} disabled={!rommAvailable} onclick={() => setTarget(saveTarget === "romm" ? "folder" : "romm")}>
+  <Toggle checked={saveTarget === "romm"} disabled={!rommAvailable || !!connectionAction || changingTarget} onclick={() => setTarget(saveTarget === "romm" ? "folder" : "romm")}>
     <span>Sync saves automatically</span>
   </Toggle>
 </SettingGroup>

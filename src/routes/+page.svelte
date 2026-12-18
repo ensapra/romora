@@ -39,10 +39,9 @@
     if (!setup.source) revealMainWindow(); // a shortcut can't play anything before setup
   }
 
-  async function onSourcesChanged(sourceCount: number) {
+  async function onConnectionChanged() {
     await refreshSetup();
     await loadGames(true);
-    if (sourceCount === 0) settingsOpen = false;
   }
 
   onMount(() => {
@@ -87,7 +86,7 @@
     <Settings
       {setup}
       onClose={() => (settingsOpen = false)}
-      onSourcesChanged={onSourcesChanged}
+      {onConnectionChanged}
     />
   {/if}
 {/if}
