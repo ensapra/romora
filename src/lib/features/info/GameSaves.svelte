@@ -11,6 +11,7 @@
   let { game }: { game: Game } = $props();
 
   let saves = $state<SaveEntry[]>([]);
+  let rommGameId = $state<string | null>(null);
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
   let newName = $state("");
