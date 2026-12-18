@@ -278,6 +278,7 @@ pub fn run() {
             library::prereleases,
             library::set_prereleases,
             library::list_saves,
+            saves::romm_game_id,
             saves::sync_game_saves,
             save_formats::save_compat,
             saves::resolve_save_conflict,
