@@ -65,7 +65,7 @@
     for (const b of [...backups].sort((x, y) => y.created - x.created)) by.set(b.file_name, [...(by.get(b.file_name) ?? []), b]);
     return [...by].map(([file, list]) => ({ file, ext: file.includes(".") ? file.slice(file.lastIndexOf(".") + 1) : "", list }));
   });
-  const conflicts = $derived(lib.saveConflicts.filter((c) => c.game_id === game.id));
+  const conflicts = $derived(lib.saveConflicts.filter((c) => c.game_id === game.id || c.game_id === rommGameId));
 
   async function settle(c: SaveConflict, keep: "device" | "romm") {
     busy = c.file_name;
