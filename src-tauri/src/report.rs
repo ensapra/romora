@@ -209,7 +209,7 @@ fn scrubber(app: &AppHandle) -> Scrubber {
                 .known(&field("api_key"), "<token>")
                 .known(&field("token"), "<token>");
         }
-        if let Some(LibrarySource::Local { path }) = &cfg.source {
+        if let Some(LibrarySource::Local { path } | LibrarySource::Downloaded { path }) = &cfg.source {
             s = s.folder(path, "<games folder>");
         }
         if let Some((_, token)) = app.state::<Favourites>().account().ok() {
@@ -274,7 +274,7 @@ fn system_info(app: &AppHandle) -> SystemInfo {
     let cfg = app.state::<Library>().config();
     let library = cfg.source.as_ref().map(|s| match s {
         LibrarySource::Romm(_) => "RomM".to_string(),
-        LibrarySource::Local { .. } => "Folder".to_string(),
+        LibrarySource::Local { .. } | LibrarySource::Downloaded { .. } => "Folder".to_string(),
         LibrarySource::SafFolder { .. } => "Android folder".to_string(),
     });
     let romm = matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some();

@@ -23,8 +23,8 @@
   let {
     setup,
     onClose,
-    onSourcesChanged = () => {},
-  }: { setup: SetupState; onClose: () => void; onSourcesChanged?: (count: number) => void | Promise<void> } = $props();
+    onConnectionChanged,
+  }: { setup: SetupState; onClose: () => void; onConnectionChanged: () => Promise<void> } = $props();
 
   // Sidebar order. Each page is its own component and loads its own settings when it opens.
   const PAGES = [
@@ -162,7 +162,7 @@
     <div class="settings-page" in:fly={{ y: 8, duration: 180 }}>
     {#if page === "appearance"}<AppearancePage />
     {:else if page === "library"}<LibraryPage {setup} />
-    {:else if page === "romm"}<RommPage {setup} />
+    {:else if page === "romm"}<RommPage {setup} {onConnectionChanged} />
     {:else if page === "saves"}<SavesPage {setup} />
     {:else if page === "achievements"}<AchievementsPage />
     {:else if page === "store"}<StorePage />

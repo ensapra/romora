@@ -62,7 +62,7 @@
   </Toggle>
   <FolderList
     canPick={setup.can_pick_folder}
-    places={[...(setup.source === "romm" ? (["roms"] as const) : []), "saves", "bios", "recomps", "emulators", ...(shortcutsAvailable() ? (["shortcuts"] as const) : [])]}
+    places={["roms", "saves", "bios", "recomps", "emulators", ...(shortcutsAvailable() ? (["shortcuts"] as const) : [])]}
   />
   <div class="row cache-row">
     <span>Artwork cache<span class="muted sub">Covers, icons and pictures kept on this device. Covers you picked yourself stay</span></span>
