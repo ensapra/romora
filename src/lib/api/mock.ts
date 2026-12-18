@@ -713,6 +713,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         screenshots: [],
       } as T;
     }
+    case "romm_game_id":
+      return (games.find((g) => g.id === args.id)?.id ?? null) as T;
     case "list_saves": {
       const hour = 3_600_000;
       const list = games
