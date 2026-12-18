@@ -23,9 +23,17 @@
   let limit = $state(10);
 
   async function load() {
-    const [s, b, cfg] = await Promise.all([api.listSaves(), api.listSaveBackups(), api.syncSettings().catch(() => null)]);
-    saves = s.filter((x) => x.game_id === game.id);
-    backups = b.filter((x) => x.game_id === game.id);
+    rommGameId = null;
+    const [s, b, cfg, remoteId] = await Promise.all([
+      api.listSaves(),
+      api.listSaveBackups(),
+      api.syncSettings().catch(() => null),
+      api.rommGameId(game.id).catch(() => null),
+    ]);
+    rommGameId = remoteId;
+    const related = new Set([game.id, remoteId].filter((id): id is string => !!id));
+    saves = s.filter((x) => related.has(x.game_id));
+    backups = b.filter((x) => related.has(x.game_id));
     if (cfg) limit = cfg.backups_per_file;
     plays = await api.playthroughs(game.id).catch(() => null);
   }
