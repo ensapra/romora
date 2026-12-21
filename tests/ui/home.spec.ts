@@ -9,12 +9,30 @@ const cardButton = (page: Page, name: string) =>
 test("Home contains only installed games in latest-play order without a second library heading @phone", async ({ library: page }) => {
   await expect(tab(page, "Play")).toHaveAttribute("aria-current", "page");
   await expect(homeCards(page)).toHaveCount(2);
-  await expect(homeCards(page).nth(0)).toContainText("The Legend of Zelda: The Minish Cap");
-  await expect(homeCards(page).nth(1)).toContainText("Pokémon Emerald");
+  await expect(homeCards(page).nth(0).locator("[data-card]")).toHaveAttribute("aria-label", /The Legend of Zelda: The Minish Cap/);
+  await expect(homeCards(page).nth(1).locator("[data-card]")).toHaveAttribute("aria-label", /Pokémon Emerald/);
   await expect(page.locator("main")).not.toContainText("Crash Bandicoot");
   await expect(page.locator("main")).not.toContainText("Storage");
   await expect(page.locator("main h2, main h3")).toHaveCount(0);
 
+});
+
+test("Home selects games across one cover shelf and keeps the existing navigation @phone", async ({ library: page }) => {
+  const first = homeCards(page).nth(0);
+  const second = homeCards(page).nth(1);
+  await first.locator("[data-card]").focus();
+  await expect(page.locator("main h1")).toHaveText("The Legend of Zelda: The Minish Cap");
+  await page.keyboard.press("ArrowRight");
+  await expect(second.locator("[data-card]")).toBeFocused();
+  await expect(second).toHaveClass(/selected/);
+  await expect(page.locator("main h1")).toHaveText("Pokémon Emerald");
+  const a = await first.boundingBox(), b = await second.boundingBox();
+  expect(a && b && b.x > a.x).toBeTruthy();
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("Installed");
+  await expect(page.locator("main .dots")).toHaveCount(0);
+  await page.getByRole("button", { name: "Game options", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeVisible();
 });
 
 test("focused collection stays side by side on a compact desktop and wide monitor", async ({ library: page }) => {
