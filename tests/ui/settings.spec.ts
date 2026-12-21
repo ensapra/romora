@@ -76,9 +76,10 @@ test("game window setting, on computers only @phone", async ({ library: page }, 
   await expect(modes.getByRole("radio", { name: "Windowed" })).toHaveAttribute("title", "Games open in a normal window.");
 });
 
-test("moving the games folder asks first, shows progress and lists files kept back", async ({ library: page }) => {
+test("moving the RomM downloads folder asks first, shows progress and lists files kept back @phone", async ({ library: page }) => {
   await openSettings(page, "Library");
-  const games = page.locator(".folder").filter({ hasText: "Games" }).first();
+  const games = page.locator(".folder").filter({ has: page.locator(".name").filter({ hasText: /^Games/ }) });
+  await expect(games.locator(".path")).toContainText(/roms$/i);
   await games.getByRole("button", { name: "Change" }).click();
   await expect(games.getByText("Nothing already in the new folder is replaced or deleted.", { exact: false })).toBeVisible();
   await games.getByRole("button", { name: "Move files" }).click();
@@ -195,6 +196,30 @@ test("RomM: its own section signs in and says how the connection went @phone", a
   await page.getByRole("button", { name: "Connect and verify" }).click();
   await expect(page.getByText(/Connected to romm\.home\.lan · RomM 4\.4, signed in as pau/)).toBeVisible({ timeout: 5_000 });
   await expect(page.getByRole("switch", { name: "Sync saves automatically" })).toBeVisible();
+});
+
+test("RomM disconnect can be confirmed, persists, and allows reconnecting @phone", async ({ library: page }) => {
+  await openSettings(page, "RomM");
+  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
+  await page.getByRole("button", { name: "Disconnect from RomM?" }).click();
+  await expect(page.getByText("Disconnected from RomM. Local games and saves are kept.")).toBeVisible();
+  const sync = page.getByRole("switch", { name: "Sync saves automatically" });
+  await expect(sync).toBeDisabled();
+  await expect(sync).toHaveAttribute("aria-checked", "false");
+
+  await page.reload();
+  await openSettings(page, "RomM");
+  await expect(page.getByLabel("Server address")).toHaveValue("");
+  await expect(page.getByLabel("Username")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toHaveCount(0);
+  await page.getByLabel("Server address").fill("https://romm.home.lan");
+  await page.getByLabel("Username").fill("pau");
+  await page.getByLabel("Password").fill("example");
+  await page.getByRole("button", { name: "Connect and verify" }).click();
+  await expect(page.getByText(/Connected to romm\.home\.lan/)).toBeVisible();
+  await expect(sync).toBeEnabled();
+  await expect(sync).toHaveAttribute("aria-checked", "false");
 });
 
 test("order lists: games and BIOS in Library, ports and emulators in Store, covers in Appearance", async ({ library: page }) => {

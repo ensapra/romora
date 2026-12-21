@@ -681,6 +681,7 @@ export const api = {
   rommAccount: () => call<{ url: string; username: string } | null>("romm_account"),
   /** Settings › RomM: signs in (games from RomM keep using it; otherwise it's for saves, BIOS and covers). */
   rommConnect: (url: string, username: string, password: string) => call<{ ok: boolean; message: string }>("romm_connect", { url, username, password }),
+  rommDisconnect: () => call<void>("romm_disconnect"),
   /** Connects with the saved RomM sign-in and says how it went. */
   rommCheck: () => call<{ ok: boolean; message: string }>("romm_check"),
   downloadSettings: () => call<DownloadSettings>("download_settings"),

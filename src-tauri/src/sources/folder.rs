@@ -27,6 +27,7 @@ pub struct FolderSource {
     root: PathBuf,
     pub id: String,
     pub legacy_ids: bool,
+    primary_downloads: bool,
 }
 
 /// One game found in the folder.
@@ -44,16 +45,23 @@ fn name_of(path: &Path) -> String {
 }
 
 /// The folder on disk, read lazily so game folders' insides are never walked.
-struct Disk<'a>(&'a Path);
+struct Disk<'a> {
+    root: &'a Path,
+    primary_downloads: bool,
+}
 
 impl Tree for Disk<'_> {
     fn list(&self, dir: &str) -> Vec<(String, bool)> {
-        let path = dir.split('/').filter(|p| !p.is_empty()).fold(self.0.to_path_buf(), |acc, p| acc.join(p));
+        let path = dir.split('/').filter(|p| !p.is_empty()).fold(self.root.to_path_buf(), |acc, p| acc.join(p));
         let Ok(read) = std::fs::read_dir(path) else { return Vec::new() };
         read.flatten()
             .filter_map(|e| {
                 let kind = e.file_type().ok()?;
-                (kind.is_dir() || kind.is_file()).then(|| (e.file_name().to_string_lossy().into_owned(), kind.is_dir()))
+                let name = e.file_name().to_string_lossy().into_owned();
+                if self.primary_downloads && ((dir.is_empty() && kind.is_dir() && name == "sources") || name.ends_with(".part")) {
+                    return None;
+                }
+                (kind.is_dir() || kind.is_file()).then_some((name, kind.is_dir()))
             })
             .collect()
     }
@@ -61,7 +69,11 @@ impl Tree for Disk<'_> {
 
 /// Every game in the library, sorted by name.
 pub fn scan(root: &Path) -> Vec<Entry> {
-    let mut out: Vec<Entry> = layout::find_games(&Disk(root))
+    scan_disk(root, false)
+}
+
+fn scan_disk(root: &Path, primary_downloads: bool) -> Vec<Entry> {
+    let mut out: Vec<Entry> = layout::find_games(&Disk { root, primary_downloads })
         .into_iter()
         .map(|f| {
             let path = f.path.split('/').fold(root.to_path_buf(), |acc, p| acc.join(p));
@@ -75,13 +87,17 @@ pub fn scan(root: &Path) -> Vec<Entry> {
 /// The file to launch in a multi-file game folder: a playlist or disc sheet if there is
 /// one, otherwise the first file. Sub-folders (dlc, patch, manual...) are left alone.
 pub fn main_file(dir: &Path) -> Option<PathBuf> {
-    let files: Vec<String> = Disk(dir).list("").into_iter().filter(|(_, d)| !d).map(|(n, _)| n).collect();
+    let files: Vec<String> = Disk { root: dir, primary_downloads: false }.list("").into_iter().filter(|(_, d)| !d).map(|(n, _)| n).collect();
     layout::choose_main(&files).map(|name| dir.join(name))
 }
 
 impl FolderSource {
     pub fn new(root: PathBuf, id: String, legacy_ids: bool) -> Self {
-        Self { root, id, legacy_ids }
+        Self { root, id, legacy_ids, primary_downloads: false }
+    }
+
+    pub fn downloaded(root: PathBuf, id: String, legacy_ids: bool) -> Self {
+        Self { root, id, legacy_ids, primary_downloads: true }
     }
 
     fn routed_id(&self, id: &str) -> String {
@@ -96,7 +112,7 @@ impl FolderSource {
 
     /// Every game in this folder.
     pub fn scan(&self) -> Vec<Entry> {
-        scan(&self.root).into_iter().map(|mut e| { e.id = self.routed_id(&e.id); e }).collect()
+        scan_disk(&self.root, self.primary_downloads).into_iter().map(|mut e| { e.id = self.routed_id(&e.id); e }).collect()
     }
 
     /// Turns an id back into a game, refusing anything that would leave the library folder.
@@ -159,7 +175,8 @@ impl FolderSource {
 impl RomSource for FolderSource {
     async fn games(&self, lib: &Library, _refresh: bool) -> Result<Vec<Game>, String> {
         let root = self.root.clone();
-        let entries = tauri::async_runtime::spawn_blocking(move || scan(&root)).await.map_err(|e| e.to_string())?;
+        let primary_downloads = self.primary_downloads;
+        let entries = tauri::async_runtime::spawn_blocking(move || scan_disk(&root, primary_downloads)).await.map_err(|e| e.to_string())?;
         let artwork_on = crate::addons::pictures::covers_on();
         Ok(entries.iter().map(|e| { let mut e = e.clone(); e.id = self.routed_id(&e.id); self.to_game(lib, &e, artwork_on) }).collect())
     }
@@ -171,6 +188,13 @@ impl RomSource for FolderSource {
         let twin = romm_twin(lib, &entry).await;
         let save_dir = match &twin {
             Some(rom) => crate::saves::game_dir(&lib.folder(Place::Saves), rom),
+            None if self.primary_downloads => {
+                let relative = entry.path.strip_prefix(&self.root).map_err(|e| e.to_string())?;
+                let platform = relative.parent().and_then(|p| p.iter().next());
+                let root = lib.folder(Place::Saves);
+                let platform_dir = platform.map_or_else(|| root.join(&entry.platform), |slug| root.join(slug));
+                platform_dir.join(save_folder_name(&entry.file_name, entry.is_folder))
+            }
             None if self.legacy_ids => local_save_dir(&lib.folder(Place::Saves), &entry),
             None => lib.folder(Place::Saves).join("sources").join(crate::library::sanitize(&self.id))
                 .join(crate::library::sanitize(&entry.platform)).join(save_folder_name(&entry.file_name, entry.is_folder)),
@@ -280,6 +304,16 @@ mod tests {
 
     fn found(root: &Path) -> Vec<(String, String)> {
         scan(root).into_iter().map(|e| (e.platform, e.id)).collect()
+    }
+
+    #[test]
+    fn disconnected_downloads_only_show_completed_primary_games() {
+        let t = Tmp::new("downloaded");
+        t.file("gba/Complete.gba")
+            .file("gba/Partial.gba.part")
+            .file("sources/other/gba/Other.gba");
+        let games = FolderSource::downloaded(t.0.clone(), "legacy".into(), true).scan();
+        assert_eq!(games.iter().map(|g| g.id.as_str()).collect::<Vec<_>>(), ["local:gba/Complete.gba"]);
     }
 
     #[test]
