@@ -38,7 +38,7 @@ pub fn setup_state(lib: State<'_, Library>) -> SetupState {
     let cfg = lib.config.locked();
     let (source, romm_url, username, local_path) = match &cfg.source {
         Some(LibrarySource::Romm(a)) => (Some("romm"), Some(a.url.clone()), Some(a.username.clone()), None),
-        Some(LibrarySource::Local { path }) => (Some("local"), None, None, Some(path.to_string_lossy().into_owned())),
+        Some(LibrarySource::Local { path } | LibrarySource::Downloaded { path }) => (Some("local"), None, None, Some(path.to_string_lossy().into_owned())),
         Some(LibrarySource::SafFolder { uri, .. }) => (Some("local"), None, None, Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone()))),
         None => (None, None, None, None),
     };
@@ -148,28 +148,47 @@ fn host_of(url: &str) -> &str {
     url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/')
 }
 
-/// Settings › RomM: signs in to a server (or the same one again). With RomM as the games
-/// source that sign-in is replaced, otherwise it becomes the RomM sign-in for saves, BIOS and
-/// covers. Games from a folder stay where they are.
+/// Restores or replaces a RomM library sign-in. A chosen local library uses the sign-in for
+/// saves, BIOS and covers.
 #[tauri::command]
 pub async fn romm_connect(lib: State<'_, Library>, url: String, username: String, password: String) -> Result<RommCheck, String> {
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
-    let server_changed = {
-        let cfg = lib.config.locked();
-        match &cfg.source {
-            Some(LibrarySource::Romm(a)) => Some(a.url != auth.url),
-            _ => None,
+    {
+        let _refreshing = lib.romm_refresh.lock().await;
+        let replace_catalog = {
+            let cfg = lib.config.locked();
+            match &cfg.source {
+                Some(LibrarySource::Romm(a)) => a.url != auth.url || a.username != auth.username,
+                Some(LibrarySource::Downloaded { .. }) => true,
+                _ => cfg.romm.as_ref().is_some_and(|a| a.url != auth.url || a.username != auth.username),
+            }
+        };
+        lib.update_config(|cfg| {
+            if matches!(cfg.source, Some(LibrarySource::Romm(_) | LibrarySource::Downloaded { .. })) {
+                cfg.source = Some(LibrarySource::Romm(auth));
+            } else {
+                cfg.romm = Some(auth);
+            }
+        })?;
+        if replace_catalog {
+            lib.forget_roms();
         }
-    };
-    if server_changed == Some(true) {
-        lib.forget_roms();
     }
-    lib.update_config(|c| match server_changed {
-        Some(_) => c.source = Some(LibrarySource::Romm(auth)),
-        None => c.romm = Some(auth),
-    })?;
     romm_check(lib).await
+}
+
+/// Disconnects the account shown in Settings and makes primary downloads available locally.
+#[tauri::command]
+pub async fn romm_disconnect(lib: State<'_, Library>) -> Result<(), String> {
+    let _syncing = crate::saves::SYNC_LOCK.lock().await;
+    let _refreshing = lib.romm_refresh.lock().await;
+    lib.update_config(|cfg| {
+        let downloads = lib.configured_folder(cfg, Place::Roms);
+        cfg.disconnect_romm(downloads);
+    })?;
+    lib.forget_roms();
+    Ok(())
 }
 
 /// Connects to the RomM server Romora is signed in to and says how it went: its version and
@@ -297,7 +316,7 @@ fn new_source_id() -> String {
 
 fn source_info(source: &SourceConfig, connected: bool, error: Option<String>) -> SourceInfo {
     let (kind, path, url) = match &source.source {
-        LibrarySource::Local { path } => ("folder", Some(path.to_string_lossy().into_owned()), None),
+        LibrarySource::Local { path } | LibrarySource::Downloaded { path } => ("folder", Some(path.to_string_lossy().into_owned()), None),
         LibrarySource::Romm(auth) => ("romm", None, Some(auth.url.clone())),
         LibrarySource::SafFolder { uri, .. } => ("folder", Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone())), None),
     };
@@ -316,7 +335,7 @@ pub async fn list_sources(lib: State<'_, Library>) -> Result<Vec<SourceInfo>, St
     let mut result = Vec::new();
     for source in sources {
         let (connected, error) = match &source.source {
-            LibrarySource::Local { path } => {
+            LibrarySource::Local { path } | LibrarySource::Downloaded { path } => {
                 let folder = crate::platform::storage::LocalFolder::parse(path.clone())
                     .map_err(|e| e.to_string());
                 match folder {

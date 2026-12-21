@@ -233,7 +233,6 @@ function moveIn(kind: Kind, id: string, up: boolean) {
 const addonViews = () => addons.map((a) => ({ ...a, report: { ...a.report }, fields: a.fields.map((f) => ({ ...f })) }));
 const addonView = (id: string) => addonViews().find((a) => a.id === id)!;
 let downloadSettings = { max_downloads: 2, max_speed_mbps: 0, auto_update_apps: true };
-let rommAccount: { url: string; username: string } | null = { url: "https://romm.home.lan", username: "pau" };
 
 // Versions per entry, kept while the page is open.
 const versions = new Map<string, AppVersion[]>();
@@ -287,33 +286,42 @@ const mockPlays: Record<string, { id: string; label: string; saved_at: number | 
  * changed here and on RomM until the player picks one. */
 let mockConflictOpen = typeof localStorage !== "undefined" && localStorage.getItem("romora-preview-conflict") === "1";
 
-function setup(): SetupState {
+function savedSetup() {
   let saved: any = null;
-  let sourceState: any[] | null = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    const parsed = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? "null");
-    if (Array.isArray(parsed)) sourceState = parsed;
   } catch {
     saved = memory;
   }
+  return saved;
+}
+
+function setup(): SetupState {
+  let saved = savedSetup();
+  let sourceState: any[] | null = null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? "null");
+    if (Array.isArray(parsed)) sourceState = parsed;
+  } catch {}
   // `?demo` skips the welcome screen, for screenshots.
-  if (!saved && location.search.includes("demo") && sourceState?.length !== 0) saved = { source: "romm", url: "https://romm.example.com", username: "player" };
+  if (!saved && location.search.includes("demo") && sourceState?.length !== 0) saved = { source: "romm", url: "https://romm.home.lan", username: "pau" };
   return {
     source: saved?.source ?? null,
     romm_url: saved?.url ?? null,
     username: saved?.username ?? null,
     local_path: saved?.path ?? null,
-    download_dir: "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora\\roms",
-    save_target: saveTarget as "folder" | "romm",
-    saves_romm_url: savesUrl,
-    saves_sync_supported:
-      sourceState === null ? saved?.source === "romm" || !!savesUrl : sourceState.length === 0 && !!savesUrl || sourceState.length === 1 && sourceState[0].id === "preview-primary" && !!savesUrl,
-    saves_sync_disabled_reason: sourceState && (sourceState.length > 1 || (sourceState.length === 1 && sourceState[0].id !== "preview-primary"))
-      ? "Save sync is disabled for new or multiple sources in this preview."
-      : null,
+    download_dir: folders.roms ?? `${base}\\roms`,
+    save_target: saved?.saveTarget ?? "romm",
+    saves_romm_url: saved?.savesAccount?.url ?? null,
+    saves_sync_supported: saved?.source === "romm" || !!saved?.savesAccount,
+    saves_sync_disabled_reason: saved?.source === "romm" || saved?.savesAccount ? null : "Save sync needs a RomM sign-in.",
     can_pick_folder: true,
   };
+}
+
+function currentRommAccount(): { url: string; username: string } | null {
+  const { romm_url: url, username } = setup();
+  return url && username ? { url, username } : savedSetup()?.savesAccount ?? null;
 }
 
 const installedApps = new Map<string, Installed>([
@@ -453,8 +461,6 @@ export function pickImageFile(): Promise<string | null> {
 }
 
 const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
-let saveTarget = "romm";
-let savesUrl: string | null = null;
 const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null, shortcuts: null };
 function folderList() {
   const sizes: Record<string, number> = {
@@ -655,7 +661,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         announcedSaves = true;
         setTimeout(() => emit("saves-synced", { uploaded: [], downloaded: [], conflicts: [], errors: [], not_downloaded: [...savesNotHere].map((game_id) => ({ game_id })) }), 400);
       }
-      return games.map((g) => ({ ...g })) as T;
+      const localDownloads = !!savedSetup()?.disconnectedLibrary;
+      return games.filter((g) => !localDownloads || g.downloaded).map((g) => ({ ...g })) as T;
     case "game_cover": {
       const i = games.findIndex((g) => g.id === args.id);
       return (await cover(i)) as T;
@@ -706,6 +713,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         screenshots: [],
       } as T;
     }
+    case "romm_game_id":
+      return (games.find((g) => g.id === args.id)?.id ?? null) as T;
     case "list_saves": {
       const hour = 3_600_000;
       const list = games
@@ -776,14 +785,37 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return (missing ? { ok: false, message: `Fill in ${missing.label} first` } : { ok: true, message: `Working: ${a.report.entries} entries` }) as T;
     }
     case "romm_account":
-      return rommAccount as T;
+      return currentRommAccount() as T;
+    case "romm_disconnect": {
+      const current = setup();
+      const stored = savedSetup();
+      if (current.source === "romm") {
+        const [primary, ...otherSources] = persistedSources();
+        const path = current.download_dir;
+        if (primary) saveSources([{ ...primary, name: "Downloaded games", kind: "folder", path, url: null }, ...otherSources]);
+        store({ source: "local", path, disconnectedLibrary: true, saveTarget: "folder" });
+      } else {
+        store({ ...stored, savesAccount: null, saveTarget: "folder" });
+      }
+      return undefined as T;
+    }
     case "romm_connect":
     case "romm_check": {
       await sleep(700);
       if (cmd === "romm_connect") {
         if (!/^https?:\/\//.test(String(args.url))) throw "Type the server address, starting with https://";
-        rommAccount = { url: args.url, username: args.username };
+        const current = setup();
+        const stored = savedSetup();
+        const account = { url: args.url, username: args.username };
+        if (current.source === "romm" || stored?.disconnectedLibrary) {
+          const [primary, ...otherSources] = persistedSources();
+          if (primary) saveSources([{ ...primary, name: account.url, kind: "romm", path: null, url: account.url }, ...otherSources]);
+          store({ source: "romm", ...account, saveTarget: current.save_target });
+        } else {
+          store({ ...stored, savesAccount: account });
+        }
       }
+      const rommAccount = currentRommAccount();
       if (!rommAccount) return { ok: false, message: "RomM is not set up" } as T;
       return { ok: true, message: `Connected to ${rommAccount.url.replace(/^https?:\/\//, "")} · RomM 4.4, signed in as ${rommAccount.username}` } as T;
     }
@@ -944,11 +976,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "romm_login_saves":
       if (!args.password) throw "Wrong username or password";
-      saveTarget = "romm";
-      savesUrl = args.url;
+      store({ ...savedSetup(), savesAccount: { url: args.url, username: args.username }, saveTarget: "romm" });
       return undefined as T;
     case "set_save_target":
-      saveTarget = args.target;
+      store({ ...savedSetup(), source: setup().source, url: setup().romm_url, username: setup().username, saveTarget: args.target });
       return undefined as T;
     case "storage_folders":
       return folderList() as T;
@@ -970,6 +1001,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
         emit("move-progress", { place: args.place, done: (total * i) / 10, total });
       }
       folders[args.place] = args.path;
+      if (args.place === "roms") emit("games-changed", undefined);
       return { folders: folderList(), kept: args.moveFiles && args.place === "roms" ? ["snes/Chrono Quest.sfc"] : [] } as T;
     }
     case "store_items":
