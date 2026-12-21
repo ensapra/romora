@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayOption, Support } from "$lib/api/api";
-import { playStatus } from "./playOptions";
+import { firstOptions, playStatus, recommendForSave } from "./playOptions";
 
 const full: Support = { install: true, launch: "direct", configure: true, saves: true, notes: [] };
 const way = (support: Partial<Support> = {}, extra: Partial<PlayOption> = {}): PlayOption => ({
@@ -12,6 +12,42 @@ const way = (support: Partial<Support> = {}, extra: Partial<PlayOption> = {}): P
   saves: { state: "synced" },
   support: { ...full, ...support },
   ...extra,
+});
+
+describe("ways to play ordering", () => {
+  it("puts green ticks before warnings, including favourites, before truncating the list", () => {
+    const options = [
+      way({}, { id: "dusklight", recommended: true }),
+      way({ launch: "program" }, { id: "tpvr", favourite: true }),
+      way({}, { id: "retroarch" }),
+      way({}, { id: "local", saves: { state: "not_synced", reason: "Local only" } }),
+      way({}, { id: "another-green" }),
+    ];
+    const sorted = recommendForSave(options, null);
+    expect(sorted.map((o) => o.id)).toEqual(["dusklight", "retroarch", "another-green", "tpvr", "local"]);
+    expect(firstOptions(sorted, false, null).map((o) => o.id)).toEqual(["dusklight", "retroarch", "another-green", "tpvr"]);
+    expect(options.map((o) => o.id)).toEqual(["dusklight", "tpvr", "retroarch", "local", "another-green"]);
+    expect(recommendForSave(options, undefined)).toEqual(sorted);
+    expect(recommendForSave(options, { file: null, options: {} })).toEqual(sorted);
+  });
+
+  it("uses the displayed status ahead of save ranks and recommendations", () => {
+    const options = [
+      way({ launch: "program" }, { id: "program", recommended: true, favourite: true }),
+      way({}, { id: "new" }),
+      way({}, { id: "unknown" }),
+      way({}, { id: "converts" }),
+      way({}, { id: "works" }),
+    ];
+    const compat = {
+      file: "game.srm",
+      options: { program: "works", new: "new", unknown: "unknown", converts: "converts", works: "works" },
+    } as const;
+    const sorted = recommendForSave(options, compat);
+    expect(sorted.map((o) => o.id)).toEqual(["works", "converts", "program", "unknown", "new"]);
+    expect(sorted.map((o) => playStatus(o, compat.options[o.id as keyof typeof compat.options], compat.file).kind))
+      .toEqual(["ok", "ok", "program", "unknown", "save"]);
+  });
 });
 
 describe("playStatus", () => {
