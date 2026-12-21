@@ -1,26 +1,17 @@
 //! A port that keeps a tree of save files (folders inside folders) in a shared folder, as
 //! some Android ports do, or an emulator that keeps one folder per game (PSP `SAVEDATA`, 3DS
 //! and Wii title folders). Save sync moves single files, so the tree (or the game's folders)
-//! travels as one archive in the game's save folder: packed after the game, unpacked before
-//! the next one.
-//!
-//! The archive holds the files under their path in the folder plus `.romora-times.json`
-//! (each file's modified time), so a file is only put back when the archive's copy is newer.
+//! travels as one ZIP in the game's save folder: packed after the game, unpacked before the
+//! next one (`save_files`).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-const TIMES: &str = ".romora-times.json";
+use crate::save_files;
+
 const MAX_FILES: usize = 4_000;
-const MAX_FILE: u64 = 64 * 1024 * 1024;
-const MAX_TOTAL: u64 = 512 * 1024 * 1024;
 const MAX_DEPTH: usize = 12;
-
-fn seconds(t: SystemTime) -> u64 {
-    t.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
-}
 
 fn modified(path: &Path) -> Option<SystemTime> {
     path.metadata().ok()?.modified().ok()
@@ -29,7 +20,7 @@ fn modified(path: &Path) -> Option<SystemTime> {
 /// Names never packed: hidden files, Romora's own temporary files, archives.
 fn skipped(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    n.starts_with('.') || n.ends_with(".romora-tmp") || n.ends_with(".tmp") || n.ends_with(".romora-saves.zip")
+    n.starts_with('.') || n.ends_with(".romora-tmp") || n.ends_with(".tmp") || n.ends_with(save_files::ARCHIVE)
 }
 
 fn walk(root: &Path, dir: &Path, depth: usize, out: &mut BTreeMap<String, PathBuf>) -> Result<(), String> {
@@ -62,7 +53,7 @@ fn walk(root: &Path, dir: &Path, depth: usize, out: &mut BTreeMap<String, PathBu
 pub fn pack(dir: &Path, archive: &Path) -> Result<bool, String> {
     let mut files = BTreeMap::new();
     walk(dir, dir, 0, &mut files)?;
-    write_archive(&files, archive)
+    save_files::pack(&files, archive)
 }
 
 /// The top folders the archive already holds (a game's save folders from before).
@@ -101,130 +92,64 @@ pub fn pack_game_folders(dir: &Path, archive: &Path, since: SystemTime) -> Resul
             files.append(&mut sub);
         }
     }
-    write_archive(&files, archive)
+    save_files::pack(&files, archive)
 }
 
-/// Writes `files` (archive name -> file) to `archive` unless it already holds exactly them.
-/// An empty set never replaces an archive (a fresh device).
-fn write_archive(files: &BTreeMap<String, PathBuf>, archive: &Path) -> Result<bool, String> {
-    if files.is_empty() {
-        return Ok(false);
+/// Which of a ZIP's files belong in `dir`, and where. One Romora packed is taken as it is. In
+/// another, the saves may sit below the folder's own name (`backup/USA/Card A/x.gci` for
+/// `.../USA/Card A`): then only what is below it counts.
+fn targets(contents: save_files::Contents, dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    if contents.packed {
+        return contents.files.into_iter().map(|(name, bytes)| (dir.join(name), bytes)).collect();
     }
-    let mut times = BTreeMap::new();
-    let mut newest = UNIX_EPOCH;
-    let mut total = 0u64;
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let options = zip::write::SimpleFileOptions::default().last_modified_time(zip::DateTime::default());
-    for (name, path) in files {
-        let time = modified(path).unwrap_or(UNIX_EPOCH);
-        newest = newest.max(time);
-        times.insert(name.clone(), seconds(time));
-        zip.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
-        let file = std::fs::File::open(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
-        let copied = std::io::copy(&mut file.take(MAX_FILE + 1), &mut zip).map_err(|e| e.to_string())?;
-        if copied > MAX_FILE {
-            return Err(format!("{name} is too large to sync"));
-        }
-        total += copied;
-        if total > MAX_TOTAL {
-            return Err("The port's saves are too large to sync".into());
-        }
-    }
-    zip.start_file(TIMES, options).map_err(|e| e.to_string())?;
-    zip.write_all(&serde_json::to_vec(&times).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    let bytes = zip.finish().map_err(|e| e.to_string())?.into_inner();
-    if std::fs::read(archive).ok().as_deref() == Some(bytes.as_slice()) {
-        return Ok(false);
-    }
-    if let Some(parent) = archive.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
-    }
-    let tmp = archive.with_extension("romora-tmp");
-    std::fs::write(&tmp, bytes).map_err(|e| format!("Could not write {}: {e}", tmp.display()))?;
-    // "Keep newest" sync compares modified times: the archive is as new as its newest save.
-    let _ = std::fs::File::options().write(true).open(&tmp).and_then(|f| f.set_modified(newest));
-    std::fs::rename(&tmp, archive).map_err(|e| format!("Could not replace {}: {e}", archive.display()))?;
-    Ok(true)
-}
-
-/// A safe path inside the folder for an archive entry, or None.
-fn inside(dir: &Path, name: &str) -> Option<PathBuf> {
-    let p = Path::new(name);
-    if name.is_empty() || name.contains('\\') || name.contains(':') || !p.components().all(|c| matches!(c, Component::Normal(_))) {
-        return None;
-    }
-    Some(dir.join(p))
-}
-
-/// What an unpack did.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct Unpacked {
-    /// Files written from the archive.
-    pub written: usize,
-    /// Files left alone because the copy already there is newer than the archive's.
-    pub newer_here: usize,
-}
-
-/// Before the game: puts the archive's files in `dir` where they are newer than the copy
-/// there (or missing). Every entry is checked before any file is written.
-pub fn unpack(archive: &Path, dir: &Path) -> Result<Unpacked, String> {
-    let Ok(file) = std::fs::File::open(archive) else { return Ok(Unpacked::default()) };
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("Invalid save archive {}: {e}", archive.display()))?;
-    if zip.len() > MAX_FILES + 1 {
-        return Err("The save archive holds too many files".into());
-    }
-    let times: BTreeMap<String, u64> = {
-        let entry = zip.by_name(TIMES).map_err(|_| "The save archive has no file times".to_string())?;
-        let mut bytes = Vec::new();
-        entry.take(4 * 1024 * 1024).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-        serde_json::from_slice(&bytes).map_err(|e| e.to_string())?
+    let own: Vec<String> = dir.components().rev().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect();
+    // How many of the folder's last names an entry's path has in a row, and what follows them.
+    let below = |name: &str| {
+        let parts: Vec<String> = name.split('/').map(str::to_lowercase).collect();
+        (1..parts.len())
+            .map(|end| (parts[..end].iter().rev().zip(&own).take_while(|(a, b)| a == b).count(), end))
+            .filter(|(depth, _)| *depth > 0)
+            .max_by_key(|(depth, end)| (*depth, std::cmp::Reverse(*end)))
     };
-    let mut plan = Vec::new();
-    let mut total = 0u64;
-    for i in 0..zip.len() {
-        let entry = zip.by_index(i).map_err(|e| e.to_string())?;
-        let name = entry.name().map_err(|e| e.to_string())?.into_owned();
-        if name == TIMES {
-            continue;
-        }
-        if !entry.is_file() || entry.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
-            return Err("The save archive holds a link or folder entry".into());
-        }
-        if entry.size() > MAX_FILE {
-            return Err(format!("{name} in the save archive is too large"));
-        }
-        total += entry.size();
-        if total > MAX_TOTAL {
-            return Err("The save archive is too large".into());
-        }
-        let target = inside(dir, &name).ok_or_else(|| format!("Unsafe path in the save archive: {name}"))?;
-        let time = *times.get(&name).ok_or("The save archive is missing a file time")?;
-        plan.push((i, target, time));
+    let deepest = contents.files.iter().filter_map(|(name, _)| below(name)).map(|(depth, _)| depth).max();
+    contents
+        .files
+        .into_iter()
+        .filter_map(|(name, bytes)| {
+            if deepest.is_some() {
+                let (_, end) = below(&name).filter(|(depth, _)| Some(*depth) == deepest)?;
+                return Some((dir.join(name.split('/').skip(end).collect::<PathBuf>()), bytes));
+            }
+            Some((save_files::existing(dir, &name).unwrap_or_else(|| dir.join(&name)), bytes))
+        })
+        .collect()
+}
+
+/// Before the game: puts the archive's files in `dir`. With `only_missing`, files already
+/// there stay as they are. Returns how many it wrote.
+pub fn unpack(archive: &Path, dir: &Path, only_missing: bool) -> Result<usize, String> {
+    if !archive.exists() {
+        return Ok(0);
     }
-    let mut done = Unpacked::default();
-    for (i, target, time) in plan {
-        if let Some(here) = modified(&target).map(seconds).filter(|&t| t >= time) {
-            done.newer_here += usize::from(here > time);
-            continue;
-        }
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
-        }
-        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
-        let tmp = target.with_extension("romora-tmp");
-        let mut out = std::fs::File::create(&tmp).map_err(|e| format!("Could not write {}: {e}", tmp.display()))?;
-        std::io::copy(&mut (&mut entry).take(MAX_FILE), &mut out).map_err(|e| e.to_string())?;
-        let _ = out.set_modified(UNIX_EPOCH + Duration::from_secs(time));
-        drop(out);
-        std::fs::rename(&tmp, &target).map_err(|e| format!("Could not replace {}: {e}", target.display()))?;
-        done.written += 1;
+    put(save_files::read(archive)?, dir, only_missing)
+}
+
+/// Puts save files in `dir`, each where it belongs.
+pub fn put(contents: save_files::Contents, dir: &Path, only_missing: bool) -> Result<usize, String> {
+    let mut files = targets(contents, dir);
+    if files.is_empty() {
+        return Err("The save ZIP holds no saves".into());
     }
-    Ok(done)
+    if only_missing {
+        files.retain(|(path, _)| !path.exists());
+    }
+    save_files::place(files, false)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("romora-tree-{name}-{}", std::process::id()));
@@ -246,10 +171,10 @@ mod tests {
         assert!(!pack(&port, &archive).unwrap(), "unchanged saves leave the archive alone");
 
         let other = tmp("other-device");
-        assert_eq!(unpack(&archive, &other).unwrap().written, 2);
+        assert_eq!(unpack(&archive, &other, false).unwrap(), 2);
         assert_eq!(std::fs::read(other.join("slot1/sub/game.dat")).unwrap(), b"progress");
         assert!(!other.join(".hidden").exists());
-        assert_eq!(unpack(&archive, &other).unwrap().written, 0, "files as new as the archive's stay");
+        assert_eq!(unpack(&archive, &other, false).unwrap(), 0, "the same files stay");
     }
 
     #[test]
@@ -261,12 +186,41 @@ mod tests {
     }
 
     #[test]
-    fn unsafe_entry_paths_are_refused() {
-        let d = tmp("unsafe");
-        assert!(inside(&d, "../x").is_none());
-        assert!(inside(&d, "/etc/x").is_none());
-        assert!(inside(&d, "a\\b").is_none());
-        assert!(inside(&d, "ok/file.sav").is_some());
+    fn the_archive_wins_whatever_the_file_times_say() {
+        let (port, other) = (tmp("times-a"), tmp("times-b"));
+        let archive = tmp("times-saves").join("a.romora-saves.zip");
+        std::fs::write(port.join("save"), b"current").unwrap();
+        assert!(pack(&port, &archive).unwrap());
+        std::fs::write(other.join("save"), b"stale").unwrap();
+        let future = SystemTime::now() + Duration::from_secs(86_400);
+        std::fs::File::options().write(true).open(other.join("save")).unwrap().set_modified(future).unwrap();
+        assert_eq!(unpack(&archive, &other, true).unwrap(), 0);
+        assert_eq!(unpack(&archive, &other, false).unwrap(), 1);
+        assert_eq!(std::fs::read(other.join("save")).unwrap(), b"current");
+    }
+
+    #[test]
+    fn a_zip_made_elsewhere_lands_in_the_right_folder() {
+        let place = |names: &[&str], existing: Option<&str>| {
+            let card = tmp("foreign").join("data/USA/Card A");
+            std::fs::create_dir_all(&card).unwrap();
+            if let Some(name) = existing {
+                std::fs::create_dir_all(card.join(name).parent().unwrap()).unwrap();
+                std::fs::write(card.join(name), b"old").unwrap();
+            }
+            let files = names.iter().map(|n| (n.to_string(), Vec::new())).collect();
+            targets(save_files::Contents { files, packed: false }, &card)
+                .into_iter()
+                .map(|(p, _)| p.strip_prefix(&card).unwrap().to_string_lossy().replace('\\', "/"))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(place(&["zelda.gci"], None), ["zelda.gci"]);
+        // The whole data folder zipped: this region's card only.
+        assert_eq!(place(&["data/USA/Card A/z.gci", "data/EUR/Card A/z.gci", "data/config.json"], None), ["z.gci"]);
+        assert_eq!(place(&["Card A/z.gci"], None), ["z.gci"]);
+        // The game already has that file somewhere: it replaces it.
+        assert_eq!(place(&["backup/slot/z.dat"], Some("slot/z.dat")), ["slot/z.dat"]);
+        assert_eq!(place(&["z.dat"], Some("slot/z.dat")), ["slot/z.dat"]);
     }
 
     #[test]
@@ -296,7 +250,7 @@ mod tests {
         assert_eq!(archived_folders(&archive), BTreeSet::from(["ULUS10041".to_string(), "ULUS10041DATA".to_string()]));
         // Another device gets this game's folders and nothing else.
         let other = tmp("savedata-other");
-        assert_eq!(unpack(&archive, &other).unwrap().written, 2);
+        assert_eq!(unpack(&archive, &other, false).unwrap(), 2);
         assert!(other.join("ULUS10041/DATA.BIN").is_file() && !other.join("NPJH50017").exists());
     }
 }

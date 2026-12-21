@@ -96,7 +96,8 @@ capability contract and the distinction between automated evidence and real-devi
   format. One save per game across emulators: Romora shows whether your save works with each way
   to play and converts it where the format is known. A game's info shows every copy and backup;
   each transfer shows in Downloads with Retry; games you only have a save for show as "Save only".
-  Import a save file from another device or emulator in the game's info (the old one is backed up).
+  Import a save from another device or emulator in the game's info, a ZIP or a loose file of any
+  type (the old one is backed up). Saves uploaded to RomM by hand work the same way.
   Saves and backups always stay in the selected local saves folder. Signing in to the single shared
   RomM connection also enables automatic save uploads. On RomM 5.5 or newer, the game's info lists
   channels with their save histories; create or select a channel there before playing, and subsequent

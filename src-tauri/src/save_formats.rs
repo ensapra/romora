@@ -15,8 +15,7 @@ use tauri::State;
 use crate::catalog::{Kind, Manifest, SaveFormat};
 use crate::library::Library;
 use crate::platforms;
-
-const PORT_ARCHIVE: &str = ".romora-saves.zip";
+use crate::save_files::ARCHIVE as PORT_ARCHIVE;
 
 /// The save file an emulator writes for this console, when its entry says.
 pub fn of<'a>(m: &'a Manifest, system: &str) -> Option<&'a SaveFormat> {
@@ -114,7 +113,8 @@ pub enum Compat {
 /// Can `m` use the save in `file` (a file name in the game's save folder)?
 pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> Compat {
     if let Some(port) = file.strip_suffix(PORT_ARCHIVE) {
-        return if m.kind == Kind::Port && archive_id(&m.id) == port { Compat::Works } else { Compat::New };
+        let works = m.kind == Kind::Port && archive_id(&m.id) == port || m.saves.iter().filter_map(crate::launcher::archive_name).any(|name| name == file);
+        return if works { Compat::Works } else { Compat::New };
     }
     if m.kind == Kind::Port {
         return Compat::New;
@@ -212,6 +212,9 @@ pub fn plan(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, r
 /// `<name>.<time>.bak`. Returns a note for the player.
 pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, rom: &Path, choice: SaveChoice) -> Result<Option<String>, String> {
     let Some(target) = of(m, system) else { return Ok(None) };
+    if crate::launcher::names_saves_after_game(m, system) && crate::saves::name_for_emulator(save_dir, rom, &target.ext)? {
+        log::info!("saves: named a save in {} after its game", save_dir.display());
+    }
     let Some(plan) = plan(catalog, m, system, save_dir, rom) else { return Ok(None) };
     if plan.converts && choice == SaveChoice::NewSave {
         return Ok(Some(format!("{} starts a new save. Your {} save stays as it is.", m.name, plan.from_file)));

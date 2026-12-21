@@ -119,6 +119,7 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
         let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
         super::collect_saves(&b, &game, since)
             .map_err(|e| format!("Saves could not be collected: {e}"))?;
+        crate::save_files::made(&game.save_dir, since)?;
     }
     let report = saves::sync_game(app, game_id).await?;
     if let Some(e) = report.errors.first() {

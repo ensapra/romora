@@ -66,6 +66,7 @@ pub async fn check_program_in(folder: &Path, m: &Manifest) -> Result<(), String>
 pub fn is_save_extension(ext: &str) -> bool {
     bridge::SAVE_EXTENSIONS.contains(&ext)
 }
+pub(crate) use bridge::archive_name;
 #[cfg(test)]
 pub use spec::arg_templates;
 pub(crate) use spec::Intent;
@@ -118,6 +119,25 @@ async fn choose(app: &AppHandle, game: &GameFile, requested: Option<String>) -> 
         .or_else(|| ranked.first().map(|o| o.id.clone()))
         .ok_or_else(|| format!("Nothing in the catalog plays {} games on this device yet", game.platform))?;
     manifest(&id)
+}
+
+/// Whether an emulator reads one save file named like the game.
+pub(crate) fn names_saves_after_game(m: &Manifest, system: &str) -> bool {
+    bridge::location(&m.saves, catalog::current_platform(), system).is_none_or(|l| l.matching == catalog::SaveMatching::Rom)
+}
+
+/// How the way this game is played takes a save the player imports.
+pub(crate) async fn takes_saves(app: &AppHandle, game: &GameFile) -> saves::Takes {
+    let Ok(m) = choose(app, game, None).await else { return saves::Takes::File(None) };
+    let own_way = bridge::location(&m.saves, catalog::current_platform(), &game.platform);
+    match own_way.map(|l| l.matching) {
+        Some(catalog::SaveMatching::GameFolders) => saves::Takes::GameFolders,
+        // Ports without a location say in their setup profile where their files go.
+        None if m.kind == Kind::Port => saves::Takes::Folder,
+        None | Some(catalog::SaveMatching::Rom) => saves::Takes::File(crate::save_formats::of(&m, &game.platform).map(|f| f.ext.clone())),
+        Some(catalog::SaveMatching::Changed) => saves::Takes::Named,
+        Some(catalog::SaveMatching::Tree) => saves::Takes::Folder,
+    }
 }
 
 /// Starts getting a game ready: remembers the chosen way to play, then downloads the ROM
@@ -540,6 +560,9 @@ async fn finish(
     // Files written from a little before the session started are this game's.
     let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
     let collected = emulator_saves.map_or(Ok(0), |b| collect_saves(b, game, since));
+    if let Err(e) = crate::save_files::made(&game.save_dir, since) {
+        log::warn!("game {}: could not note the saves it made: {e}", game.id);
+    }
     match collected {
         // Anything the sync couldn't settle is asked about (`save-question`).
         Ok(_) => session::after_play(app, &game.id, saves::sync_game(app, &game.id).await),

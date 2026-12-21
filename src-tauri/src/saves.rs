@@ -712,7 +712,9 @@ pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
         let remote = Romm(lib.romm_auth().await?);
-        use_copy(&remote, &lib.folder(Place::Saves), &rom, &file_name).await?
+        let set_aside = use_copy(&remote, &lib.folder(Place::Saves), &rom, &file_name).await?;
+        crate::save_files::choose(&game_dir(&lib.folder(Place::Saves), &rom), &sanitize(&file_name))?;
+        set_aside
     };
     let mut report = sync_games(&lib, vec![rom.clone()], HashMap::new()).await?;
     let game = rom.name.clone().unwrap_or(rom.fs_name.clone());
@@ -876,15 +878,82 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
 /// Largest save file Romora imports: far above any console save, small enough to read whole.
 const IMPORT_LIMIT: u64 = 64 * 1024 * 1024;
 
-/// The name an imported save takes in the game's save folder. An emulator save (`.sav`,
-/// `.srm`, ...) is named after the game file, the name emulators look for; anything else (a
-/// port's save archive, a memory card) keeps its own name.
-pub(crate) fn import_name(picked: &Path, rom: &Path) -> Result<String, String> {
+/// How the way a game is played takes a save the player brings.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Takes {
+    /// A folder of files (a port's own): the file goes in at the next start, raw or
+    /// unpacked, under the name it came with.
+    Folder,
+    /// Folders beside other games' (PSP, 3DS, Wii): only a ZIP of them says where files go.
+    GameFolders,
+    /// Single files its emulator names itself: they keep the names they came with.
+    Named,
+    /// One file named after the game. The type its emulator reads, when known.
+    File(Option<String>),
+}
+
+/// The name an imported save takes in the game's save folder: its own, or for an emulator the
+/// game's. A type that isn't a save type Romora knows gets the one the emulator reads.
+pub(crate) fn import_name(picked: &Path, rom: &Path, takes: &Takes) -> Result<String, String> {
     let name = picked.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).ok_or("Choose a save file")?;
-    let ext = picked.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let Takes::File(reads) = takes else { return Ok(sanitize(&name)) };
+    let ext = picked.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+    let lower = ext.to_ascii_lowercase();
+    let known = SAVE_FORMATS.contains(&lower.as_str()) || crate::launcher::is_save_extension(&lower);
     let stem = rom.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let emulator_save = SAVE_FORMATS.contains(&ext.as_str()) || crate::launcher::is_save_extension(&ext);
-    Ok(sanitize(&if emulator_save && !stem.is_empty() { format!("{stem}.{}", picked.extension().unwrap_or_default().to_string_lossy()) } else { name }))
+    Ok(sanitize(&match (known.then_some(ext).or_else(|| reads.clone()), stem.is_empty()) {
+        (Some(ext), false) => format!("{stem}.{ext}"),
+        _ => name,
+    }))
+}
+
+/// The files an import puts in the save folder: the one picked, or for an emulator what is
+/// inside a ZIP.
+fn imported(picked: &Path, bytes: Vec<u8>, rom: &Path, takes: &Takes) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let zipped = crate::save_files::is_zip(picked);
+    let inside = if zipped { crate::save_files::read_from(std::io::Cursor::new(&bytes))?.files } else { Vec::new() };
+    if zipped && inside.is_empty() {
+        return Err("That ZIP holds no saves".into());
+    }
+    if !zipped && *takes == Takes::GameFolders {
+        return Err("This emulator keeps a game's saves in folders. Import a ZIP of the game's save folder.".into());
+    }
+    if !zipped || *takes != Takes::Named && !matches!(takes, Takes::File(_)) {
+        return Ok(vec![(import_name(picked, rom, takes)?, bytes)]);
+    }
+    // Notes and pictures beside the save in the ZIP are left out when a save type is there.
+    let is_save = |name: &str| {
+        let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+        SAVE_FORMATS.contains(&ext.as_str()) || crate::launcher::is_save_extension(&ext)
+    };
+    let any = inside.iter().any(|(name, _)| is_save(name));
+    let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+    for (name, bytes) in inside.into_iter().filter(|(name, _)| !any || is_save(name)) {
+        let name = import_name(Path::new(&name), rom, takes)?;
+        if out.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+            return Err("That ZIP holds several saves. Unpack it and import the one you want.".into());
+        }
+        out.push((name, bytes));
+    }
+    Ok(out)
+}
+
+/// A save that reached the folder under another name (uploaded to RomM by hand) becomes the
+/// game's own when an emulator that reads one file has none yet. Returns whether it did.
+pub(crate) fn name_for_emulator(dir: &Path, rom: &Path, reads: &str) -> Result<bool, String> {
+    let stem = rom.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    let files = crate::save_files::others(dir);
+    let is_games = |p: &Path| p.file_stem().is_some_and(|s| s.to_string_lossy().to_lowercase() == stem) && !crate::save_files::is_zip(p);
+    // Several can't be told apart: the player imports the one they want.
+    let [only] = files.as_slice() else { return Ok(false) };
+    if stem.is_empty() || is_games(only) {
+        return Ok(false);
+    }
+    let bytes = std::fs::read(only).map_err(|e| format!("Could not read {}: {e}", only.display()))?;
+    for (name, bytes) in imported(only, bytes, rom, &Takes::File(Some(reads.into())))? {
+        write_atomic(&dir.join(name), &bytes)?;
+    }
+    Ok(true)
 }
 
 /// Puts `bytes` in `dir` as `name`, keeping what was there: in the backups when the game is on
@@ -920,7 +989,8 @@ pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, pa
     }
     let bytes = std::fs::read(&picked).map_err(|e| format!("Could not read {path}: {e}"))?;
     let game = lib.game_file(&id).await?;
-    let name = import_name(&picked, &game.path)?;
+    let takes = crate::launcher::takes_saves(&app, &game).await;
+    let files = imported(&picked, bytes, &game.path, &takes)?;
     let rom = if lib.saves_on_romm() { synced_rom(&lib, &id).await.ok().flatten() } else { None };
     {
         let _guard = SYNC_LOCK.lock().await;
@@ -928,11 +998,14 @@ pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, pa
         if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
             return Err("A storage folder is being moved. Try again when it is done.".into());
         }
-        put_imported(&lib.folder(Place::Saves), &game.save_dir, &name, &bytes, rom.as_ref().map(|r| r.id))?;
+        for (name, bytes) in &files {
+            put_imported(&lib.folder(Place::Saves), &game.save_dir, name, bytes, rom.as_ref().map(|r| r.id))?;
+            crate::save_files::choose(&game.save_dir, name)?;
+        }
     }
     let Some(rom) = rom else { return Ok(Report::default()) };
     // The imported save is the player's choice, so it wins over RomM's copy.
-    let report = sync_games(&lib, vec![rom], HashMap::from([(name, Keep::Device)])).await?;
+    let report = sync_games(&lib, vec![rom], files.into_iter().map(|(name, _)| (name, Keep::Device)).collect()).await?;
     let _ = app.emit("saves-synced", &report);
     Ok(report)
 }
@@ -1121,11 +1194,40 @@ mod tests {
     #[test]
     fn imported_emulator_saves_take_the_game_file_name() {
         let rom = Path::new("/roms/gba/Pokemon Emerald (USA).gba");
-        assert_eq!(import_name(Path::new("/x/old name.sav"), rom).unwrap(), "Pokemon Emerald (USA).sav");
-        assert_eq!(import_name(Path::new("/x/backup.SRM"), rom).unwrap(), "Pokemon Emerald (USA).SRM");
-        // A port's save archive or other files keep their own name.
-        assert_eq!(import_name(Path::new("/x/zelda.romora-saves.zip"), rom).unwrap(), "zelda.romora-saves.zip");
-        assert!(import_name(Path::new("/x/.hidden"), rom).is_err());
+        let name = |picked: &str, takes: &Takes| import_name(Path::new(picked), rom, takes).unwrap();
+        let file = Takes::File(Some("sav".into()));
+        assert_eq!(name("/x/old name.sav", &file), "Pokemon Emerald (USA).sav");
+        assert_eq!(name("/x/backup.SRM", &file), "Pokemon Emerald (USA).SRM");
+        assert_eq!(name("/x/any.xyz", &file), "Pokemon Emerald (USA).sav");
+        assert_eq!(name("/x/any.xyz", &Takes::File(None)), "any.xyz");
+        // A port finds its files by their own names.
+        assert_eq!(name("/x/zelda.gci", &Takes::Folder), "zelda.gci");
+        assert_eq!(name("/x/slot1.sav", &Takes::Folder), "slot1.sav");
+        assert!(import_name(Path::new("/x/.hidden"), rom, &file).is_err());
+    }
+
+    #[test]
+    fn a_zipped_save_is_unpacked_for_an_emulator() {
+        let rom = Path::new("/roms/gba/Game.gba");
+        let file = Takes::File(Some("sav".into()));
+        let zip = crate::save_files::wrap(&[("backup/old.sav", b"save"), ("backup/readme.txt", b"hi")]);
+        let names = |r: Result<Vec<(String, Vec<u8>)>, String>| r.map(|f| f.into_iter().map(|(n, _)| n).collect::<Vec<_>>());
+        assert_eq!(names(imported(Path::new("/x/a.zip"), zip.clone(), rom, &file)).unwrap(), ["Game.sav"]);
+        assert_eq!(names(imported(Path::new("/x/a.zip"), zip.clone(), rom, &Takes::Folder)).unwrap(), ["a.zip"]);
+        let two = crate::save_files::wrap(&[("a.sav", b"1"), ("b.sav", b"2")]);
+        assert_eq!(names(imported(Path::new("/x/a.zip"), zip.clone(), rom, &Takes::Named)).unwrap(), ["old.sav"]);
+        assert!(imported(Path::new("/x/DATA.BIN"), b"x".to_vec(), rom, &Takes::GameFolders).is_err());
+        assert!(imported(Path::new("/x/a.zip"), two, rom, &file).is_err());
+        assert!(imported(Path::new("/x/a.zip"), b"not a zip".to_vec(), rom, &file).is_err());
+
+        // The same when it came through RomM under another name.
+        let dir = tmp("named");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("upload.zip"), &zip).unwrap();
+        assert!(name_for_emulator(&dir, rom, "sav").unwrap());
+        assert_eq!(std::fs::read(dir.join("Game.sav")).unwrap(), b"save");
+        assert!(!name_for_emulator(&dir, rom, "sav").unwrap(), "the game has its save now");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

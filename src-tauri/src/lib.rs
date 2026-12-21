@@ -40,6 +40,7 @@ mod playthroughs;
 mod romm_live;
 mod saves;
 mod save_formats;
+mod save_files;
 mod save_support;
 mod favourites;
 mod secrets;
