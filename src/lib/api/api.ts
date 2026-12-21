@@ -88,7 +88,8 @@ export type SaveConflict = {
 };
 
 /** One playthrough of a game: a RomM channel with its own saves and versions. */
-export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean };
+export type ChannelSave = { id: number; file_name: string; size: number; updated_at: string; current: boolean };
+export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean; saves: ChannelSave[] };
 
 /** The player's answer about one save: this device's copy, RomM's, or kept on this device only. */
 export type SaveKeep = "device" | "romm" | "here";
@@ -528,7 +529,7 @@ export const api = {
   cachedGameDetails: (id: string) => call<Details | null>("cached_game_details", { id }),
   /** One of `Details.screenshots` kept on the game's server, as a `data:` address (never stored). */
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
-  listSaves: () => call<SaveEntry[]>("list_saves"),
+  listSaves: (id?: string) => call<SaveEntry[]>("list_saves", { id }),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
   playthroughs: (id: string) => call<Playthrough[] | null>("playthroughs", { id }),
@@ -539,8 +540,8 @@ export const api = {
   checkSaves: (id: string) => call<SaveQuestion>("check_saves", { id }),
   resolveSaveConflict: (id: string, fileName: string, keep: SaveKeep) =>
     call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
-  listSaveBackups: () => call<SaveBackup[]>("list_save_backups"),
-  restoreSaveBackup: (id: string) => call<SyncReport>("restore_save_backup", { id }),
+  listSaveBackups: (id?: string) => call<SaveBackup[]>("list_save_backups", { id }),
+  restoreSaveBackup: (id: string, gameId?: string) => call<SyncReport>("restore_save_backup", { id, gameId }),
   /** Makes a save file the game's current save; what was there goes to the backups first. */
   importSave: (id: string, path: string) => call<SyncReport>("import_save", { id, path }),
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),

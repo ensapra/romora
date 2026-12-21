@@ -30,7 +30,6 @@
   const setConversion = (c: SaveChoice) => save(() => saveConversion, (v) => (saveConversion = v), c, api.setSaveConversion);
 
   onMount(() => {
-    if (!setup.saves_sync_supported) return;
     api
       .syncSettings()
       .then((s) => {
@@ -40,6 +39,8 @@
       .catch(() => {});
   });
 </script>
+
+<p class="muted small">Saves and backups are kept in the saves folder selected in Library settings. Sign in under RomM to also upload saves automatically.</p>
 
 <SettingGroup heading="Save behavior">
   <SettingRow controlId="settings-backups-per-save">

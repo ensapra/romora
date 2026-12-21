@@ -30,7 +30,7 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget, SourceConfig};
+use crate::config::{AppConfig, LibrarySource, RommAuth, SourceConfig};
 use crate::romm::{self, Rom};
 use crate::secrets::{self, SecretStore};
 use crate::sources::{RomSource, Source};
@@ -63,6 +63,17 @@ impl Library {
         if attach_romm_tokens(&mut config, &*secrets) {
             // The tokens are in the secret store now; rewrite config.json without them.
             let _ = config.save(&config_dir);
+        }
+        let downloads = config.folders.get(&Place::Roms).or(config.download_dir.as_ref()).cloned().unwrap_or_else(|| data_dir.join(Place::Roms.default_name()));
+        let before = romm_tokens(&mut config);
+        config.single_romm(&downloads);
+        let changes = changed_tokens(before, romm_tokens(&mut config));
+        let stored = changes.iter().filter_map(|(key, value)| value.as_ref().map(|value| (key, value)))
+            .all(|(key, value)| secrets::set_json(&*secrets, key, value).is_ok());
+        if stored && config.save(&config_dir).is_ok() {
+            for (key, value) in changes {
+                if value.is_none() { let _ = secrets.delete(&key); }
+            }
         }
         Self {
             app_handle: app.clone(),
@@ -154,10 +165,10 @@ impl Library {
         cfg.settings.allow_delete_local.unwrap_or_else(|| romm_set_up(&cfg))
     }
 
-    /// Whether saves should sync with RomM: chosen in setup, and a RomM sign-in exists.
+    /// Saves always stay local; a configured RomM account additionally syncs them.
     pub(crate) fn saves_on_romm(&self) -> bool {
         let cfg = self.config.locked();
-        cfg.save_target == SaveTarget::Romm && romm_set_up(&cfg)
+        romm_set_up(&cfg)
     }
 
     /// RomM games known so far. Starts from the list saved last time, so the library (and every
@@ -214,6 +225,8 @@ impl Library {
         let before = romm_tokens(&mut cfg);
         let clients_before = client_tokens(&mut cfg);
         f(&mut cfg);
+        let downloads = self.configured_folder(&cfg, Place::Roms);
+        cfg.single_romm(&downloads);
         let after = romm_tokens(&mut cfg);
         for (key, new) in changed_tokens(before, after) {
             match new {

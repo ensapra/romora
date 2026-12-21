@@ -95,7 +95,7 @@ pub(crate) fn set_aside(saves_root: &Path, rom: &Rom) -> Result<usize, String> {
 }
 
 /// Writes next to the target then renames, so a crash never leaves half a save.
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let dir = path.parent().ok_or("bad save path")?;
     std::fs::create_dir_all(dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
     let tmp = dir.join(format!(".{}.romora-tmp", path.file_name().unwrap_or_default().to_string_lossy()));
@@ -237,7 +237,22 @@ pub const LOCAL_BACKUPS: &str = ".romora-backups";
 /// Keeps `bytes`, a save about to be replaced, as a new file in the game's own backups (the
 /// newest ones up to Settings › Saves' count stay).
 pub fn back_up_beside(save_dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    backup_into(&save_dir.join(LOCAL_BACKUPS).join(sanitize(name)), Origin::Device, bytes, backups_kept())
+    let dir = save_dir.join(LOCAL_BACKUPS).join(sanitize(name));
+    let latest = backup_files(&dir).first().and_then(|(_, _, path)| std::fs::read(path).ok());
+    if latest.as_deref() == Some(bytes) { return Ok(()); }
+    backup_into(&dir, Origin::Device, bytes, backups_kept())
+}
+
+/// Keeps the latest local save available for recovery, including when RomM is offline.
+/// Identical saves do not consume additional backup slots.
+fn checkpoint_local(dir: &Path) -> Result<(), String> {
+    for (name, path) in local_files(dir) {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let latest = backup_files(&dir.join(LOCAL_BACKUPS).join(sanitize(&name))).first()
+            .and_then(|(_, _, path)| std::fs::read(path).ok());
+        if latest.as_deref() != Some(bytes.as_slice()) { back_up_beside(dir, &name, &bytes)?; }
+    }
+    Ok(())
 }
 
 /// The game's save files as they were before a game ran: once the game's newer saves replace
@@ -526,6 +541,11 @@ pub async fn sync_rom_reporting(
 
 pub(crate) async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
     let _guard = SYNC_LOCK.lock().await;
+    sync_games_locked(lib, roms, answers).await
+}
+
+/// The caller holds SYNC_LOCK, including across channel switches.
+pub(crate) async fn sync_games_locked(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
     apply_backup_limit(lib);
     if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("A storage folder is being moved. Saves will sync when it is done.".into());
@@ -560,8 +580,8 @@ pub(crate) async fn synced_rom(lib: &Library, game_id: &str) -> Result<Option<Ro
     if game_id.starts_with(crate::sources::romm::ID_PREFIX) {
         return rom_for(lib, game_id).await.map(Some);
     }
-    match lib.source() {
-        Some(crate::sources::Source::Folder(folder)) => {
+    match lib.source_for_game(game_id)? {
+        crate::sources::Source::Folder(folder) => {
             let entry = folder.entry(game_id)?;
             Ok(crate::sources::folder::romm_twin(lib, &entry).await)
         }
@@ -574,6 +594,13 @@ pub(crate) async fn synced_rom(lib: &Library, game_id: &str) -> Result<Option<Ro
 /// game RomM doesn't have.
 pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String> {
     let lib = app.state::<Library>();
+    {
+        let _guard = SYNC_LOCK.lock().await;
+        apply_backup_limit(&lib);
+        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) { return Err("A storage folder is being moved. Try again when it is done.".into()); }
+        // Save-only library entries have no playable file; normal games always do.
+        if let Ok(game) = lib.game_file(game_id).await { checkpoint_local(&game.save_dir)?; }
+    }
     if !lib.saves_on_romm() {
         return Ok(Report::default());
     }
@@ -600,7 +627,8 @@ pub async fn latest_save(lib: &Library, game_id: &str, dir: &Path) -> Option<Str
     }
     let rom = synced_rom(lib, game_id).await.ok()??;
     let auth = lib.romm_auth().await.ok()?;
-    let remote = newest_by_name(romm::list_saves(&auth, Some(rom.id)).await.ok()?);
+    let remote = crate::playthroughs::remote_for(&auth, &lib.folder(Place::Saves), &rom).await.ok()?;
+    let remote = newest_by_name(remote.list(rom.id).await.ok()?);
     remote.into_iter().max_by_key(|(_, s)| romm::parse_time(&s.updated_at).unwrap_or(0)).map(|(name, _)| name)
 }
 
@@ -733,12 +761,39 @@ fn list_backup_entries(root: &Path, roms: &[Rom]) -> Vec<BackupEntry> {
 
 /// Every backup on this device, newest first.
 #[tauri::command]
-pub async fn list_save_backups(lib: State<'_, Library>) -> Result<Vec<BackupEntry>, String> {
-    let roms = if lib.saves_on_romm() { lib.roms().await.unwrap_or_default() } else { Vec::new() };
+pub async fn list_save_backups(lib: State<'_, Library>, id: Option<String>) -> Result<Vec<BackupEntry>, String> {
+    let roms = lib.saved_roms().unwrap_or_default();
     let root = lib.folder(Place::Saves);
-    tauri::async_runtime::spawn_blocking(move || list_backup_entries(&root, &roms))
-        .await
-        .map_err(|e| e.to_string())
+    let local = match id.as_deref() {
+        Some(id) => lib.game_file(id).await.ok().map(|g| (id.to_string(), g)),
+        None => None,
+    };
+    let twin = match id.as_deref() {
+        Some(id) if lib.saves_on_romm() => synced_rom(&lib, id).await.ok().flatten(),
+        _ => None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut entries = list_backup_entries(&root, &roms);
+        if let Some((id, game)) = local {
+            let remote_id = twin.map(|r| format!("romm:{}", r.id)).unwrap_or_else(|| id.clone());
+            entries.retain(|b| b.game_id == remote_id);
+            for b in &mut entries { b.game_id = id.clone(); }
+            let dir = game.save_dir.join(LOCAL_BACKUPS);
+            if let Ok(files) = std::fs::read_dir(&dir) {
+                for file in files.flatten() {
+                    let name = file.file_name().to_string_lossy().into_owned();
+                    for (created, origin, path) in backup_files(&file.path()) {
+                        let rel = path.strip_prefix(&root).ok().map(|p| p.to_string_lossy().replace('\\', "/"));
+                        if let Some(rel) = rel {
+                            entries.push(BackupEntry { id: format!("local:{rel}"), game_id: id.clone(), game: game.title.clone(), file_name: name.clone(), origin, created, size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) });
+                        }
+                    }
+                }
+            }
+        }
+        entries.sort_by(|a, b| b.created.cmp(&a.created));
+        entries
+    }).await.map_err(|e| e.to_string())
 }
 
 /// Turns a backup id back into a path, refusing anything that leaves the backups folder.
@@ -754,14 +809,41 @@ fn backup_path(root: &Path, id: &str) -> Result<PathBuf, String> {
 /// Puts a backup back as the game's current save on this device (backing up what was
 /// there), then syncs so RomM gets it too.
 #[tauri::command]
-pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: String) -> Result<Report, String> {
+pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: String, game_id: Option<String>) -> Result<Report, String> {
     let root = lib.folder(Place::Saves);
+    if let Some(rel) = id.strip_prefix("local:") {
+        let game_id = game_id.ok_or("Choose the game for this backup")?;
+        let game = lib.game_file(&game_id).await?;
+        let rel = Path::new(rel);
+        if rel.components().any(|c| !matches!(c, Component::Normal(_))) { return Err("Unknown backup".into()); }
+        let path = root.join(rel).canonicalize().map_err(|_| "That backup is gone")?;
+        let base = game.save_dir.join(LOCAL_BACKUPS).canonicalize().map_err(|_| "Unknown backup")?;
+        if !path.starts_with(&base) || path.strip_prefix(&base).map_err(|_| "Unknown backup")?.components().count() != 2 {
+            return Err("Unknown backup".into());
+        }
+        let file = path.parent().and_then(Path::file_name).and_then(|n| n.to_str()).ok_or("Unknown backup")?;
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        {
+            let _guard = SYNC_LOCK.lock().await;
+            apply_backup_limit(&lib);
+            if lib.moving.load(std::sync::atomic::Ordering::SeqCst) { return Err("A storage folder is being moved. Try again when it is done.".into()); }
+            put_imported(&root, &game.save_dir, file, &bytes, None)?;
+        }
+        if lib.saves_on_romm() {
+            if let Some(rom) = synced_rom(&lib, &game_id).await? {
+                let report = sync_games(&lib, vec![rom], HashMap::from([(file.to_string(), Keep::Device)])).await?;
+                let _ = app.emit("saves-synced", &report);
+                return Ok(report);
+            }
+        }
+        return Ok(Report::default());
+    }
     let path = backup_path(&root, &id)?;
     let bytes = std::fs::read(&path).map_err(|_| "That backup is gone".to_string())?;
     let mut parts = id.split('/');
     let rom_id: i64 = parts.next().and_then(|n| n.parse().ok()).ok_or("Unknown backup")?;
     let game_id = format!("romm:{rom_id}");
-    let rom = rom_for(&lib, &game_id).await?;
+    let rom = lib.rom(&game_id).ok().or_else(|| lib.saved_roms().unwrap_or_default().into_iter().find(|r| r.id == rom_id)).ok_or("The game for this backup is no longer in the saved library")?;
     // The backup folder is named after the sanitised file name, which is what lands on disk.
     let file = parts.next().ok_or("Unknown backup")?.to_string();
     {
@@ -778,6 +860,7 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
         }
         write_atomic(&target, &bytes)?;
     }
+    if !lib.saves_on_romm() { return Ok(Report::default()); }
     // A restored save is the player's choice, so it wins over RomM's copy.
     let report = sync_games(&lib, vec![rom], HashMap::from([(file, Keep::Device)])).await?;
     let _ = app.emit("saves-synced", &report);
@@ -808,7 +891,7 @@ fn put_imported(saves_root: &Path, dir: &Path, name: &str, bytes: &[u8], rom_id:
         }
         match rom_id {
             Some(id) => backup(saves_root, id, name, Origin::Device, &current)?,
-            None => write_atomic(&dir.join(format!("{name}.{}.bak", romm::now())), &current)?,
+            None => back_up_beside(dir, name, &current)?,
         }
     }
     write_atomic(&target, bytes)?;
@@ -886,8 +969,23 @@ pub fn set_save_conversion(lib: State<'_, Library>, choice: crate::save_formats:
     lib.update_config(|c| c.settings.save_conversion = choice)
 }
 
+fn prune_local_backups(dir: &Path, keep: usize) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        if !entry.file_type().is_ok_and(|t| t.is_dir()) { continue; }
+        if entry.file_name() == LOCAL_BACKUPS {
+            if let Ok(files) = std::fs::read_dir(entry.path()) {
+                for file in files.flatten() { prune_backups(&file.path(), keep); }
+            }
+        } else if entry.file_name() != META_DIR {
+            prune_local_backups(&entry.path(), keep);
+        }
+    }
+}
+
 /// Keeps only the newest `keep` backups of every save file.
 fn prune_all_backups(saves_root: &Path, keep: usize) {
+    prune_local_backups(saves_root, keep);
     let Ok(games) = std::fs::read_dir(meta_dir(saves_root).join("backups")) else { return };
     for game in games.flatten().filter(|e| e.path().is_dir()) {
         let Ok(files) = std::fs::read_dir(game.path()) else { continue };
@@ -1041,11 +1139,29 @@ mod tests {
         assert_eq!(backup_files(&backup_dir(&root, 7, "Game.sav")).len(), 1);
         // Not on RomM: the old save stays beside it, where sync and emulators ignore it.
         put_imported(&root, &dir, "Game.sav", b"newer", None).unwrap();
-        let beside: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".bak")).collect();
+        let beside = backup_files(&dir.join(LOCAL_BACKUPS).join("Game.sav"));
         assert_eq!(beside.len(), 1);
-        assert_eq!(std::fs::read(dir.join(&beside[0])).unwrap(), b"new");
+        assert_eq!(std::fs::read(&beside[0].2).unwrap(), b"new");
         assert_eq!(local_files(&dir).keys().collect::<Vec<_>>(), ["Game.sav"]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn local_checkpoints_keep_changed_saves_without_a_server() {
+        let root = tmp("local-checkpoints");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("Game.sav"), b"first").unwrap();
+        checkpoint_local(&root).unwrap();
+        checkpoint_local(&root).unwrap();
+        let backups = root.join(LOCAL_BACKUPS).join("Game.sav");
+        assert_eq!(backup_files(&backups).len(), 1);
+        std::fs::write(root.join("Game.sav"), b"second").unwrap();
+        checkpoint_local(&root).unwrap();
+        let kept = backup_files(&backups);
+        assert_eq!(kept.len(), 2);
+        assert!(kept.iter().any(|(_, _, p)| std::fs::read(p).unwrap() == b"first"));
+        assert_eq!(local_files(&root).len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

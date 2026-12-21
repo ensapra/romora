@@ -281,7 +281,7 @@ const mockConflict = {
   romm_modified: now - 5_400,
 };
 /** Preview: each RomM game's playthroughs, made on first look. */
-const mockPlays: Record<string, { id: string; label: string; saved_at: number | null; versions: number; active: boolean }[]> = {};
+const mockPlays: Record<string, { id: string; label: string; saved_at: number | null; versions: number; active: boolean; saves: { id: number; file_name: string; size: number; updated_at: string; current: boolean }[] }[]> = {};
 /** Preview (when `romora-preview-conflict` is set in localStorage): Pokémon Emerald's save
  * changed here and on RomM until the player picks one. */
 let mockConflictOpen = typeof localStorage !== "undefined" && localStorage.getItem("romora-preview-conflict") === "1";
@@ -311,7 +311,7 @@ function setup(): SetupState {
     username: saved?.username ?? null,
     local_path: saved?.path ?? null,
     download_dir: folders.roms ?? `${base}\\roms`,
-    save_target: saved?.saveTarget ?? "romm",
+    save_target: "folder",
     saves_romm_url: saved?.savesAccount?.url ?? null,
     saves_sync_supported: saved?.source === "romm" || !!saved?.savesAccount,
     saves_sync_disabled_reason: saved?.source === "romm" || saved?.savesAccount ? null : "Save sync needs a RomM sign-in.",
@@ -564,7 +564,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "setup_state":
       return setup() as T;
     case "list_source_types":
-      return sourceTypes as T;
+      return sourceTypes.filter((s) => s.id !== "romm") as T;
     case "list_sources": {
       const stored = persistedSources();
       saveSources(stored);
@@ -587,14 +587,19 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return source as T;
     }
     case "add_romm_source": {
+      if (currentRommAccount()) throw "Romora uses one RomM connection. Change it in Settings › RomM.";
       if (!String(args.password ?? "")) throw "Wrong username or password";
       const sources = persistedSources();
       const url = String(args.url).trim().replace(/\/$/, "");
       const host = url.replace(/^https?:\/\//, "");
       const name = String(args.name ?? "").trim() || host;
       const source = { id: `romm-${Date.now()}`, name, kind: "romm", connected: true, error: null, path: null, url: url.startsWith("http") ? url : `https://${url}` } as SourceInfo;
-      saveSources([...sources, source]);
-      if (!sources.length) store({ source: "romm", url: source.url, username: args.username });
+      if (!sources.length) {
+        saveSources([{ ...source, id: "legacy" }]);
+        store({ source: "romm", url: source.url, username: args.username });
+      } else {
+        store({ ...savedSetup(), savesAccount: { url: source.url, username: args.username } });
+      }
       return source as T;
     }
     case "remove_source": {
@@ -744,7 +749,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       }
       const only = games.find((g) => g.save_only)!;
       list.push({ game_id: only.id, game: only.name, platform: only.platform_name, file_name: "Pokemon FireRed.sav", emulator: "mgba", size: 131_072, updated_at: new Date(Date.now() - 60 * 86_400_000).toISOString(), in_use: true, choices: 1 });
-      return list as T;
+      return (args.id ? list.filter((s) => s.game_id === args.id) : list) as T;
     }
     case "use_save": {
       await sleep(600);
@@ -905,7 +910,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "app_updates":
       return [...installedApps.values()]
-        .filter((a) => a.version !== "v1.2.2")
+        .filter((a) => a.version !== "v1.2.2" && a.version !== "latest")
         .map((a) => ({ id: a.id, current: a.version, latest: "v1.2.2", channel: "stable" })) as T;
     case "window_mode":
       return windowMode as T;
@@ -936,15 +941,15 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "playthroughs": {
       if (!String(args.id).startsWith("romm:")) return null as T;
       const list = (mockPlays[args.id] ??= [
-        { id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true },
+        { id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true, saves: [{ id: 1, file_name: "Game.sav", size: 8192, updated_at: new Date((now - 3600) * 1000).toISOString(), current: true }] },
       ]);
       return list.map((p) => ({ ...p })) as T;
     }
     case "use_playthrough":
     case "new_playthrough": {
       await sleep(400);
-      const list = (mockPlays[args.id] ??= [{ id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true }]);
-      if (cmd === "new_playthrough") list.push({ id: `c-${list.length}`, label: args.label, saved_at: null, versions: 0, active: false });
+      const list = (mockPlays[args.id] ??= [{ id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true, saves: [{ id: 1, file_name: "Game.sav", size: 8192, updated_at: new Date((now - 3600) * 1000).toISOString(), current: true }] }]);
+      if (cmd === "new_playthrough") list.push({ id: `c-${list.length}`, label: args.label, saved_at: null, versions: 0, active: false, saves: [] });
       const pick = cmd === "new_playthrough" ? list[list.length - 1].id : args.channel;
       for (const p of list) p.active = p.id === pick;
       const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };

@@ -24,42 +24,48 @@ pub struct SaveEntry {
 
 /// Every save on RomM for this account, newest first, with which copy of each save is in use.
 #[tauri::command]
-pub async fn list_saves(lib: State<'_, Library>) -> Result<Vec<SaveEntry>, String> {
-    // RomM as the games source, or a RomM sign-in for saves next to a games folder.
+pub async fn list_saves(lib: State<'_, Library>, id: Option<String>) -> Result<Vec<SaveEntry>, String> {
+    if let Some(id) = &id {
+        let (dir, title, platform) = match lib.game_file(id).await {
+            Ok(game) => (game.save_dir, game.title, game.platform),
+            Err(error) => match crate::saves::synced_rom(&lib, id).await? {
+                Some(rom) => (crate::saves::game_dir(&lib.folder(crate::storage::Place::Saves), &rom), crate::sources::romm::title(&rom), rom.platform_slug),
+                None => return Err(error),
+            },
+        };
+        let mut saves: Vec<SaveEntry> = crate::saves::local_files(&dir).into_iter().filter_map(|(name, path)| {
+            let meta = std::fs::metadata(path).ok()?;
+            let seconds = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+            Some(SaveEntry { game_id: id.clone(), game: title.clone(), platform: platform.clone(), file_name: name, emulator: None, size: meta.len(), updated_at: seconds.to_string(), in_use: true, choices: 1 })
+        }).collect();
+        saves.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        return Ok(saves);
+    }
     if !lib.saves_on_romm() {
         return Ok(Vec::new());
     }
     let auth = lib.romm_auth().await?;
-    let saves: Vec<serde_json::Value> = romm::get(&auth, "/api/saves")
-        .await?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    if lib.roms.locked().is_empty() {
-        let roms = romm::list_roms(&auth).await?;
-        *lib.roms.locked() = roms;
-    }
-    let roms = lib.roms.locked().clone();
+    let saves = romm::list_saves(&auth, None).await?;
+    let roms = lib.roms().await?;
     let mut out: Vec<SaveEntry> = saves
-        .iter()
-        .filter_map(|s| {
-            let rom_id = s.get("rom_id")?.as_i64()?;
-            let rom = roms.iter().find(|r| r.id == rom_id);
-            Some(SaveEntry {
-                game_id: format!("romm:{rom_id}"),
+        .into_iter()
+        .map(|s| {
+            let rom = roms.iter().find(|r| r.id == s.rom_id);
+            SaveEntry {
+                game_id: id.clone().unwrap_or_else(|| format!("romm:{}", s.rom_id)),
                 game: rom
                     .and_then(|r| r.name.clone())
-                    .unwrap_or_else(|| format!("Game {rom_id}")),
+                    .unwrap_or_else(|| format!("Game {}", s.rom_id)),
                 platform: rom
                     .and_then(|r| r.platform_display_name.clone())
                     .unwrap_or_default(),
-                file_name: s.get("file_name")?.as_str()?.to_string(),
-                emulator: s.get("emulator").and_then(|v| v.as_str()).map(str::to_string),
-                size: s.get("file_size_bytes").and_then(|v| v.as_u64()).unwrap_or(0),
-                updated_at: s.get("updated_at")?.as_str()?.to_string(),
+                file_name: s.file_name,
+                emulator: s.emulator,
+                size: s.file_size_bytes,
+                updated_at: s.updated_at,
                 in_use: true,
                 choices: 1,
-            })
+            }
         })
         .collect();
     out.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));

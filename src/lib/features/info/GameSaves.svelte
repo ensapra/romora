@@ -13,6 +13,8 @@
   let saves = $state<SaveEntry[]>([]);
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
+  let playsChecked = $state(false);
+  let channelError = $state("");
   let newName = $state("");
   let backups = $state<SaveBackup[]>([]);
   let showBackups = $state(false);
@@ -22,11 +24,14 @@
   let limit = $state(10);
 
   async function load() {
-    const [s, b, cfg] = await Promise.all([api.listSaves(), api.listSaveBackups(), api.syncSettings().catch(() => null)]);
+    const [s, b, cfg] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id), api.syncSettings().catch(() => null)]);
     saves = s.filter((x) => x.game_id === game.id);
     backups = b.filter((x) => x.game_id === game.id);
     if (cfg) limit = cfg.backups_per_file;
-    plays = await api.playthroughs(game.id).catch(() => null);
+    channelError = "";
+    try { plays = await api.playthroughs(game.id); }
+    catch (e) { plays = null; channelError = String(e); }
+    playsChecked = true;
   }
 
   /** Another playthrough's save comes in; this one's goes to the backups (it stays on RomM). */
@@ -37,8 +42,11 @@
       await run();
       notice = done;
       await load();
+      return true;
     } catch (e) {
       notice = String(e);
+      await load().catch(() => {});
+      return false;
     } finally {
       busy = null;
     }
@@ -47,7 +55,7 @@
   function startPlay() {
     const label = newName.trim();
     if (!label || busy) return;
-    void switchTo(() => api.newPlaythrough(game.id, label), "play:new", `Started “${label}”. Its first save goes to RomM after you play.`).then(() => (newName = ""));
+    void switchTo(() => api.newPlaythrough(game.id, label), "play:new", `Created “${label}”. Saves stay here and upload to this channel after you play.`).then((ok) => { if (ok) newName = ""; });
   }
 
   /** One list of backups per save file, so each emulator's format keeps its own. */
@@ -119,7 +127,7 @@
     busy = b.id;
     notice = "";
     try {
-      await api.restoreSaveBackup(b.id);
+      await api.restoreSaveBackup(b.id, game.id);
       notice = `Restored ${b.file_name}`;
       await load();
     } catch (e) {
@@ -149,10 +157,10 @@
       </div>
     {/each}
     {#if plays}
-      <h4 class="sub">Playthroughs <span class="count" title="Each keeps its own save and every version of it on RomM">{plays.length}</span></h4>
-      <ul class="choices" aria-label="Playthroughs">
+      <h4 class="sub">Channels <span class="count" title="Each channel keeps its own save history on RomM">{plays.length}</span></h4>
+      <ul class="choices" aria-label="Channels">
         {#each plays as p (p.id || p.label)}
-          <li class:selected={p.active}>
+          <li class="channel-choice" class:selected={p.active}>
             <button class="pick" aria-pressed={p.active} aria-label={p.active ? `${p.label}, playing` : `Play ${p.label}`} disabled={busy !== null} onclick={() => pickPlay(p)}>
               <span class="what">
                 <strong>{p.label}</strong>
@@ -161,15 +169,26 @@
                 >
               </span>
             </button>
+            {#if p.saves.length}
+              <ul class="channel-saves" aria-label={`${p.label} saves`}>
+                {#each p.saves as s (s.id)}
+                  <li><span class="what"><strong>{s.file_name}</strong><span class="muted">{saveSize(s.size)} · {savedWhen(s.updated_at)}{s.current ? " · Current" : " · Previous save"}</span></span></li>
+                {/each}
+              </ul>
+            {/if}
           </li>
         {/each}
       </ul>
+      <p class="muted small">Choose a channel, then Play. Your save uploads to that channel after playing.</p>
       <form class="new-play" onsubmit={(e) => (e.preventDefault(), startPlay())}>
-        <input class="field" maxlength="50" placeholder="New playthrough name" aria-label="New playthrough name" bind:value={newName} />
-        <button class="btn" type="submit" disabled={!newName.trim() || busy !== null}>{busy === "play:new" ? "Starting…" : "Start"}</button>
+        <input class="field" maxlength="50" placeholder="New channel name" aria-label="New channel name" bind:value={newName} />
+        <button class="btn" type="submit" disabled={!newName.trim() || busy !== null}>{busy === "play:new" ? "Creating…" : "Create channel"}</button>
       </form>
     {/if}
+    {#if channelError}<p class="muted small">Channels could not load: {channelError}</p>
+    {:else if playsChecked && !plays}<p class="muted small">Channels need a matching game with a ROM file on a RomM server that supports channels. Local saves and backups remain available.</p>{/if}
     {#if saves.length}
+      <h4 class="sub">On this device</h4>
       <ul class="choices">
         {#each saves as s (s.file_name)}
           <li class:selected={s.in_use && s.choices > 1} aria-current={s.in_use ? "true" : undefined}>
@@ -198,7 +217,7 @@
       <MoreToggle open={showBackups} hidden={backups.length} what="backups" onToggle={() => (showBackups = !showBackups)} />
     {/if}
     {#each showBackups ? backupLists : [] as g (g.file)}
-      <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title="Older ones are deleted from this device, never from RomM">{g.list.length} of {limit}</span></h4>
+      <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title={`Up to ${limit} backups per file in each local backup folder; server history is kept separately`}>{g.list.length}</span></h4>
       <ul class="choices">
         {#each g.list as b (b.id)}
           <li>
@@ -254,6 +273,9 @@
     font-weight: 500;
     margin-left: 4px;
   }
+  .choices > li.channel-choice { display: flex; flex-direction: column; align-items: stretch; }
+  .channel-saves { list-style: none; margin: 0; padding: 0 12px 8px; max-height: 240px; overflow-y: auto; }
+  .channel-saves li { padding: 6px 0; }
   .new-play {
     display: flex;
     gap: 8px;

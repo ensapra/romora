@@ -92,9 +92,8 @@
   /** RomM syncs saves; without it, games are read from the games folder and saves stay here. */
   const finish = () =>
     run(async () => {
-      if (useRomm && signedIn) await api.setSaveTarget("romm");
-      else {
-        await api.setSaveTarget("folder");
+      await api.setSaveTarget("folder");
+      if (!(useRomm && signedIn)) {
         const games = (await api.storageFolders()).find((f) => f.place === "roms");
         if (!games) throw "Choose your games folder first.";
         await api.setLocalFolder(games.path);

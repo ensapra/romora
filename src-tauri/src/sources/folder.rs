@@ -188,7 +188,7 @@ impl RomSource for FolderSource {
         let twin = romm_twin(lib, &entry).await;
         let save_dir = match &twin {
             Some(rom) => crate::saves::game_dir(&lib.folder(Place::Saves), rom),
-            None if self.primary_downloads => {
+            None if self.primary_downloads && self.legacy_ids => {
                 let relative = entry.path.strip_prefix(&self.root).map_err(|e| e.to_string())?;
                 let platform = relative.parent().and_then(|p| p.iter().next());
                 let root = lib.folder(Place::Saves);
