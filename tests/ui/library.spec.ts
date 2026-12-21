@@ -68,6 +68,7 @@ test("clicking a game that isn't set up yet opens its options instead of playing
 
 test("choosing a way to play that isn't installed downloads both", async ({ library: page }) => {
   await page.addInitScript(() => localStorage.setItem("romora-preview-speed", "50"));
+  await page.reload(); // the preview is already open, and reads the speed as it loads
   await tab(page, "Library").click();
   await page.getByTitle("Download Mario Kart 64").click();
   const picker = page.getByRole("dialog", { name: "How to play Mario Kart 64" });
@@ -76,8 +77,8 @@ test("choosing a way to play that isn't installed downloads both", async ({ libr
   await expect(picker).toBeHidden();
   // Home lists it after both the ROM and its selected emulator finish installing.
   await tab(page, "Play").click();
-  const homeGame = page.locator("main [data-home-card]").filter({ hasText: "Mario Kart 64" });
-  await expect(homeGame).toBeVisible({ timeout: 30_000 });
+  // By its button: the card shows the name as text only until its cover loads.
+  await expect(gameCard(page, "Mario Kart 64")).toBeVisible({ timeout: 30_000 });
   await art(page, "Mario Kart 64").click();
   await expect(page.getByRole("status")).toContainText("with ares", { timeout: 5_000 });
 });
