@@ -37,6 +37,30 @@ fn quiver() -> Vec<Manifest> {
 }
 
 #[test]
+fn recomplauncher_handles_a_large_catalog_and_keeps_first_duplicate() {
+    let fixture: Value = serde_json::from_str(include_str!("testdata/recomplauncher.json")).unwrap();
+    let apps: Vec<Value> = (0..3_000).map(|i| {
+        let mut app = fixture["apps"][0].clone();
+        app["id"] = json!(format!("bulk-{i}"));
+        // Upstream also supplies large metadata fields that Romora does not consume.
+        app["unused_metadata"] = json!("x".repeat(4_096));
+        app
+    }).collect();
+    let mut duplicate = apps[0].clone();
+    duplicate["name"] = json!("A later duplicate must not replace the first entry");
+    let extra = fixture["apps"][4].clone();
+    let list = json!({ "apps": apps, "apps_min": [{ "apps": [duplicate, extra] }] });
+    let (entries, report) = read_catalog(&addon("recomplauncher"), responses(json!({ "list": list }))).unwrap();
+    assert_eq!(report.skipped, 0);
+    assert_eq!(entries.len(), 3_001);
+    assert_eq!(entries[0].source_id, "bulk-0");
+    assert_eq!(entries[0].name, "Zelda 64: Recompiled");
+    assert_eq!(entries[2_999].source_id, "bulk-2999");
+    assert_eq!(entries[3_000].source_id, "dusklight");
+    assert!(entries[3_000].profile.is_some());
+}
+
+#[test]
 fn recomplauncher_lists_what_romora_can_and_cannot_install() {
     let entries = recomplauncher();
     // `soon` entries and entries without a repository are left out.
