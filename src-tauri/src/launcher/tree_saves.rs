@@ -143,7 +143,12 @@ pub fn put(contents: save_files::Contents, dir: &Path, only_missing: bool) -> Re
     if only_missing {
         files.retain(|(path, _)| !path.exists());
     }
-    save_files::place(files, false)
+    let placed: Vec<PathBuf> = files.iter().map(|(path, _)| path.clone()).collect();
+    let n = save_files::place(files, false)?;
+    for path in &placed {
+        save_files::hide_tagged(path)?;
+    }
+    Ok(n)
 }
 
 #[cfg(test)]

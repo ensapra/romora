@@ -96,6 +96,11 @@ fn archive_id(id: &str) -> String {
     id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
 }
 
+/// The archive of a port whose setup profile says where its saves are.
+pub fn port_archive(id: &str) -> String {
+    format!("{}{PORT_ARCHIVE}", archive_id(id))
+}
+
 /// Whether the game's current save works with a way to play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

@@ -198,6 +198,7 @@
             <button
               class="pick"
               aria-pressed={s.in_use}
+              title={s.in_use ? "The next start uses this save" : "Use this save at the next start"}
               aria-label={s.in_use ? `${s.file_name}, in use` : `Use ${s.file_name}`}
               disabled={busy !== null}
               onclick={() => use(s)}

@@ -160,42 +160,76 @@ fn note_used(dir: &Path, used: &Used) -> Result<(), String> {
     write(&dir.join(USED), &serde_json::to_vec(used).map_err(|e| e.to_string())?)
 }
 
-/// Save files, ZIP or not, that arrived beside `archive` since the last time, as one set of
-/// files. They go in after the archive. Told by content, never by time. On a device that sees
-/// the game for the first time, the archive is the save and what lies beside it is history.
-/// Call `took` once they are in place. `loose`: also files that aren't ZIPs.
-pub fn arrived(archive: &Path, loose: bool) -> Result<Vec<(String, Vec<u8>)>, String> {
+/// A file name without the version tag RomM adds (`Game [2026-12-16_14-39-12-000].sav`).
+pub fn untagged(name: &str) -> String {
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => name.split_at(i),
+        _ => (name, ""),
+    };
+    if let Some(open) = stem.rfind(" [") {
+        let tag = &stem[open + 2..];
+        let is_tag = tag.ends_with(']')
+            && tag.len() == 24
+            && tag[..tag.len() - 1].chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_');
+        if is_tag {
+            return format!("{}{ext}", &stem[..open]);
+        }
+    }
+    name.to_string()
+}
+
+/// The files that arrived beside `archive` since the last time, in the order they go in: told
+/// by content, never by time. On a device that sees the game for the first time, the archive
+/// is the save and what lies beside it is history. `loose`: also files that aren't ZIPs.
+pub fn pending(archive: &Path, loose: bool) -> Result<Vec<PathBuf>, String> {
     let Some(dir) = archive.parent() else { return Ok(Vec::new()) };
     let files = others(dir);
-    if files.is_empty() {
-        return Ok(Vec::new());
-    }
     let now = hashes(&files)?;
     let before = match used(dir) {
         Some(used) => used,
-        None if archive.exists() => {
-            note_used(dir, &now)?;
-            now.clone()
-        }
+        None if archive.exists() => return Ok(Vec::new()),
         None => Used::new(),
     };
-    let mut out: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut new: Vec<_> = files.into_iter().filter(|p| {
         let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
         before.get(&name) != now.get(&name) && (loose || is_zip(p))
     }).collect();
     // Of several that arrived together, the last changed goes over the others.
     new.sort_by_key(|p| p.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH));
+    Ok(new)
+}
+
+/// What the `pending` files hold, as one set of save files. They go in after the archive.
+/// Call `took` once they are in place.
+pub fn arrived(archive: &Path, loose: bool) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let new = pending(archive, loose)?;
+    if let Some(dir) = archive.parent().filter(|dir| archive.exists() && used(dir).is_none()) {
+        took(dir)?;
+    }
+    let mut out: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for path in new {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
         if is_zip(&path) {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
             out.extend(read(&path).map_err(|e| format!("{name}: {e}"))?.files);
         } else {
-            let bytes = std::fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
-            out.insert(path.file_name().unwrap_or_default().to_string_lossy().into_owned(), bytes);
+            // Under the name the game gave it, so it goes over the game's own file.
+            out.insert(untagged(&name), std::fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?);
         }
     }
     Ok(out.into_iter().collect())
+}
+
+/// Hides copies of `path` that still carry RomM's version tag: a game that reads every file in
+/// its folder could load one of them instead.
+pub fn hide_tagged(path: &Path) -> Result<(), String> {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name().map(|n| n.to_string_lossy().into_owned())) else { return Ok(()) };
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let other = entry.file_name().to_string_lossy().into_owned();
+        if other != name && untagged(&other) == name {
+            std::fs::rename(entry.path(), sidecar(&entry.path(), "backup")).map_err(|e| format!("Could not move {other} aside: {e}"))?;
+        }
+    }
+    Ok(())
 }
 
 /// Notes that everything in the save folder has been used.
@@ -220,13 +254,10 @@ pub fn made(dir: &Path, since: SystemTime) -> Result<(), String> {
     note_used(dir, &used)
 }
 
-/// The player chose this file as the save: it goes in at the next start, even when Romora
-/// used the same one before.
+/// The player chose this file as the save: it alone goes in at the next start, even when
+/// Romora used the same one before.
 pub fn choose(dir: &Path, name: &str) -> Result<(), String> {
-    let mut used = match used(dir) {
-        Some(used) => used,
-        None => hashes(&others(dir))?,
-    };
+    let mut used = hashes(&others(dir))?;
     used.remove(name);
     note_used(dir, &used)
 }
@@ -395,6 +426,25 @@ mod tests {
         assert!(names().is_empty());
         std::fs::write(d.join("later.sav"), b"x").unwrap();
         assert_eq!(names(), ["later.sav"]);
+        std::fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn one_file_is_chosen_and_romms_tag_is_dropped() {
+        let d = tmp("choose");
+        let archive = d.join("card.romora-saves.zip");
+        let tagged = "01-GZ2E-gczelda2 [2026-12-15_22-16-30-182].gci";
+        for (name, bytes) in [("card.romora-saves.zip", "zip"), (tagged, "raw"), ("other.gci", "x")] {
+            std::fs::write(d.join(name), bytes).unwrap();
+        }
+        assert!(pending(&archive, true).unwrap().is_empty());
+        choose(&d, "other.gci").unwrap();
+        choose(&d, tagged).unwrap();
+        assert_eq!(pending(&archive, true).unwrap(), [d.join(tagged)]);
+        assert_eq!(arrived(&archive, true).unwrap(), [("01-GZ2E-gczelda2.gci".to_string(), b"raw".to_vec())]);
+        // Choosing the archive again.
+        took(&d).unwrap();
+        assert!(pending(&archive, true).unwrap().is_empty());
         std::fs::remove_dir_all(d).ok();
     }
 }

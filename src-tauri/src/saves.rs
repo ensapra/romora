@@ -704,6 +704,26 @@ async fn use_copy(remote: &impl Remote, saves_root: &Path, rom: &Rom, file: &str
 /// The player picked which copy of a game's save to play with.
 #[tauri::command]
 pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_name: String) -> Result<Report, String> {
+    if let Ok(game) = lib.game_file(&id).await {
+        if local_files(&game.save_dir).contains_key(&file_name) {
+            let takes = crate::launcher::takes_saves(&app, &game).await;
+            let archive = crate::launcher::save_archive(&app, &game).await;
+            let rom = if lib.saves_on_romm() { synced_rom(&lib, &id).await.ok().flatten() } else { None };
+            let names = {
+                let _guard = SYNC_LOCK.lock().await;
+                apply_backup_limit(&lib);
+                if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
+                    return Err("A storage folder is being moved. Try again when it is done.".into());
+                }
+                use_local(&lib.folder(Place::Saves), &game.save_dir, &file_name, &game.path, &takes, archive.as_deref(), rom.as_ref().map(|r| r.id))?
+            };
+            // For a game with an archive, only what goes in at the next start changed.
+            let Some(rom) = rom.filter(|_| archive.is_none()) else { return Ok(Report::default()) };
+            let report = sync_games(&lib, vec![rom], names.into_iter().map(|n| (n, Keep::Device)).collect()).await?;
+            let _ = app.emit("saves-synced", &report);
+            return Ok(report);
+        }
+    }
     let rom = rom_for(&lib, &id).await?;
     let set_aside = {
         let _guard = SYNC_LOCK.lock().await;
@@ -896,6 +916,7 @@ pub(crate) enum Takes {
 /// game's. A type that isn't a save type Romora knows gets the one the emulator reads.
 pub(crate) fn import_name(picked: &Path, rom: &Path, takes: &Takes) -> Result<String, String> {
     let name = picked.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).ok_or("Choose a save file")?;
+    let name = crate::save_files::untagged(&name);
     let Takes::File(reads) = takes else { return Ok(sanitize(&name)) };
     let ext = picked.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
     let lower = ext.to_ascii_lowercase();
@@ -973,6 +994,69 @@ fn put_imported(saves_root: &Path, dir: &Path, name: &str, bytes: &[u8], rom_id:
     // The import is the newest save, so "keep newest" keeps it everywhere.
     let _ = std::fs::File::options().write(true).open(&target).and_then(|f| f.set_modified(std::time::SystemTime::now()));
     Ok(())
+}
+
+/// Which of the save folder's files the next start uses, for the way the game is played.
+pub(crate) fn in_use(dir: &Path, names: &[String], rom: &Path, takes: &Takes, archive: Option<&str>) -> BTreeSet<String> {
+    if let Some(archive) = archive {
+        let pending = crate::save_files::pending(&dir.join(archive), *takes != Takes::GameFolders).unwrap_or_default();
+        let last = pending.last().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned());
+        return last.into_iter().chain(pending.is_empty().then(|| archive.to_string())).filter(|n| names.contains(n)).collect();
+    }
+    if *takes == Takes::Named {
+        return names.iter().filter(|n| !crate::save_files::is_zip(Path::new(n))).cloned().collect();
+    }
+    let stem = rom.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    let mut slots = BTreeSet::new();
+    let named: BTreeSet<String> = names
+        .iter()
+        .filter(|n| Path::new(n).file_stem().is_some_and(|s| s.to_string_lossy().to_lowercase() == stem) && !crate::save_files::is_zip(Path::new(n)))
+        // The newest of one save in several formats; `names` come newest first.
+        .filter(|n| save_slot(n).is_none_or(|slot| slots.insert(slot)))
+        .cloned()
+        .collect();
+    // A single file under another name is taken for the game's at the next start.
+    if named.is_empty() && names.len() == 1 { names.iter().cloned().collect() } else { named }
+}
+
+/// Makes a file already in the save folder the save the next start uses. Returns the names
+/// that now hold it.
+fn use_local(saves_root: &Path, dir: &Path, name: &str, rom: &Path, takes: &Takes, archive: Option<&str>, rom_id: Option<i64>) -> Result<Vec<String>, String> {
+    let path = dir.join(name);
+    if let Some(archive) = archive {
+        if name == archive {
+            crate::save_files::took(dir)?;
+        } else if name.ends_with(crate::save_files::ARCHIVE) {
+            return Err("That save belongs to another way to play this game.".into());
+        } else if *takes == Takes::GameFolders && !crate::save_files::is_zip(&path) {
+            return Err("This emulator keeps a game's saves in folders. Import a ZIP of the game's save folder.".into());
+        } else {
+            crate::save_files::choose(dir, name)?;
+        }
+        return Ok(vec![name.to_string()]);
+    }
+    if name.ends_with(crate::save_files::ARCHIVE) {
+        return Err("That save belongs to another way to play this game.".into());
+    }
+    let bytes = std::fs::read(&path).map_err(|e| format!("Could not read {name}: {e}"))?;
+    let files = imported(&path, bytes, rom, takes)?;
+    for (file, bytes) in &files {
+        put_imported(saves_root, dir, file, bytes, rom_id)?;
+        let _ = std::fs::File::options().write(true).open(dir.join(file)).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+        // The same save in other formats goes to the backups: one save per game.
+        let slot = save_slot(file);
+        for (other, path) in local_files(dir) {
+            if other != *file && slot.is_some() && save_slot(&other) == slot && !crate::save_formats::kept(dir).contains(&other) {
+                let old = std::fs::read(&path).map_err(|e| format!("Could not read {other}: {e}"))?;
+                match rom_id {
+                    Some(id) => backup(saves_root, id, &other, Origin::Device, &old)?,
+                    None => back_up_beside(dir, &other, &old)?,
+                }
+                std::fs::remove_file(&path).map_err(|e| format!("Could not move {other} to backups: {e}"))?;
+            }
+        }
+    }
+    Ok(files.into_iter().map(|(name, _)| name).collect())
 }
 
 /// Imports a save file the player picked (from another device, emulator or backup) as the
@@ -1227,6 +1311,40 @@ mod tests {
         assert!(name_for_emulator(&dir, rom, "sav").unwrap());
         assert_eq!(std::fs::read(dir.join("Game.sav")).unwrap(), b"save");
         assert!(!name_for_emulator(&dir, rom, "sav").unwrap(), "the game has its save now");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_save_in_use_is_marked_and_can_be_changed() {
+        let dir = tmp("in-use");
+        std::fs::create_dir_all(&dir).unwrap();
+        let rom = Path::new("/roms/ngc/Zelda.iso");
+        let (card, raw) = ("dusklight-card-a.romora-saves.zip", "01-GZ2E-gczelda2 [2026-12-15_22-16-30-182].gci");
+        std::fs::write(dir.join(card), b"zip").unwrap();
+        std::fs::write(dir.join(raw), b"raw").unwrap();
+        let used = |names: &[&str], takes: &Takes, archive| {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            in_use(&dir, &names, rom, takes, archive).into_iter().collect::<Vec<_>>()
+        };
+        let pick = |name: &str, takes: &Takes, archive| use_local(&dir, &dir, name, rom, takes, archive, None);
+        // A port: exactly one, and picking changes it both ways.
+        let port = || used(&[raw, card], &Takes::Folder, Some(card));
+        assert_eq!(port(), [card]);
+        pick(raw, &Takes::Folder, Some(card)).unwrap();
+        assert_eq!(port(), [raw]);
+        pick(card, &Takes::Folder, Some(card)).unwrap();
+        assert_eq!(port(), [card]);
+        assert!(pick(card, &Takes::Folder, Some("other.romora-saves.zip")).is_err());
+
+        // An emulator: the newest format of the game's own save.
+        let file = Takes::File(Some("sav".into()));
+        assert_eq!(used(&["old.sav", "Zelda.srm", "Zelda.sav"], &file, None), ["Zelda.srm"]);
+        assert_eq!(used(&["old.sav"], &file, None), ["old.sav"]);
+        std::fs::write(dir.join("Zelda.srm"), b"srm").unwrap();
+        std::fs::write(dir.join("old.sav"), b"old").unwrap();
+        assert_eq!(pick("old.sav", &file, None).unwrap(), ["Zelda.sav"]);
+        assert_eq!(std::fs::read(dir.join("Zelda.sav")).unwrap(), b"old");
+        assert!(!dir.join("Zelda.srm").exists() && dir.join(LOCAL_BACKUPS).join("Zelda.srm").is_dir());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

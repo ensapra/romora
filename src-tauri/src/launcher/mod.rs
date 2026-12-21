@@ -140,6 +140,23 @@ pub(crate) async fn takes_saves(app: &AppHandle, game: &GameFile) -> saves::Take
     }
 }
 
+/// The archive the way this game is played keeps its saves in, when it keeps a folder of them.
+pub(crate) async fn save_archive(app: &AppHandle, game: &GameFile) -> Option<String> {
+    let m = choose(app, game, None).await.ok()?;
+    let own = bridge::location(&m.saves, catalog::current_platform(), &game.platform);
+    #[cfg(not(target_os = "android"))]
+    if m.kind == Kind::Port {
+        let profile = match install_dir_of(app, &m.id) {
+            Some(dir) => recomp::has_profile(&dir).await.unwrap_or(false),
+            None => false,
+        };
+        if profile || own.is_none() {
+            return Some(crate::save_formats::port_archive(&m.id));
+        }
+    }
+    own.and_then(archive_name)
+}
+
 /// Starts getting a game ready: remembers the chosen way to play, then downloads the ROM
 /// and installs the recomp or emulator in the background. Called by the download picker.
 /// An emulator the player installs from its store page answers with that page instead, for

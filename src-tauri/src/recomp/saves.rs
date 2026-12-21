@@ -183,9 +183,10 @@ impl Saves {
             let Some(target) = self.target(&name, packed)? else { continue };
             if !self.private(&target) { files.push((target, bytes)); }
         }
-        let n = files.len();
+        let placed: Vec<PathBuf> = files.iter().map(|(path, _)| path.clone()).collect();
         save_files::place(files, true)?;
-        Ok(n)
+        for path in &placed { save_files::hide_tagged(path)?; }
+        Ok(placed.len())
     }
 
     /// Where a file from the archive goes. A ZIP Romora packed only uses the slots' labels; in

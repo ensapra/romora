@@ -579,6 +579,13 @@ mod tests {
         assert_eq!(collect(&bridge, &saves, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
         assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 0);
         assert_eq!(std::fs::read(card.join("zelda.gci")).unwrap(), b"played");
+        // RomM's version tag doesn't make it a second save, nor does one an older Romora put in.
+        let tagged = "zelda [2026-12-15_22-16-30-182].gci";
+        std::fs::write(card.join(tagged), b"left over").unwrap();
+        std::fs::write(saves.join(tagged), b"tagged").unwrap();
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        assert_eq!(std::fs::read(card.join("zelda.gci")).unwrap(), b"tagged");
+        assert!(!card.join(tagged).exists());
         // A new one does, and the progress it replaces is kept.
         std::fs::write(saves.join("zelda.gci"), b"another").unwrap();
         assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
