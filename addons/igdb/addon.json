@@ -1,0 +1,41 @@
+{
+  "$schema": "../schema/v1/addon.schema.json",
+  "api": 1,
+  "id": "igdb",
+  "name": "IGDB",
+  "version": "1.0.0",
+  "description": "Landscape promotional artwork for Home. Uses a Twitch application client ID and secret.",
+  "author": "Romora",
+  "homepage": "https://api-docs.igdb.com/",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "wallpapers"
+  ],
+  "hosts": [
+    "id.twitch.tv",
+    "api.igdb.com",
+    "images.igdb.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/igdb/addon.json",
+  "files": {},
+  "wallpapers": {
+    "provider": "igdb"
+  },
+  "fields": [
+    {
+      "id": "client-id",
+      "label": "Twitch client ID",
+      "kind": "secret",
+      "required": true
+    },
+    {
+      "id": "client-secret",
+      "label": "Twitch client secret",
+      "kind": "secret",
+      "required": true
+    }
+  ]
+}

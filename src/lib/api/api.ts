@@ -199,7 +199,7 @@ export type StoreItem = {
 };
 
 /** An Addon: a source of ports and emulators, in its own folder (docs/addons.md). */
-export type AddonCapability = "catalog" | "releases" | "profiles" | "covers" | "icons";
+export type AddonCapability = "catalog" | "releases" | "profiles" | "covers" | "icons" | "wallpapers";
 export type AddonReport = {
   entries: number;
   /** Entries it listed that Romora couldn't use, and why for the first few. */
@@ -214,7 +214,7 @@ export type AddonReport = {
 /** Kinds of thing asked for in an order (first wins): ports and emulators from Addons, games
  * from the library's sources, BIOS from RomM or the BIOS folder, covers from beside the game,
  * RomM or the covers Addons. */
-export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork" | "covers" | "icons";
+export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork" | "covers" | "icons" | "wallpapers";
 /** One Addon or source in such an order. */
 export type OrderItem = { id: string; name: string };
 /** A setting an Addon asks for. Secrets are kept in the system keychain and never sent back:
@@ -247,6 +247,7 @@ export type AddonView = {
 };
 /** A game to find pictures for, through the covers Addons: its console, dump names to try
  * (best first) or only its title, and whether the box or a wide title screen is wanted. */
+export type WallpaperQuery = { console: string; title: string; igdb?: number | null };
 export type CoverQuery = { console: string; names?: string[]; title?: string | null; kind?: "boxart" | "title" | "snap" };
 export type AddonPreview = {
   id: string;
@@ -573,6 +574,7 @@ export const api = {
   addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
   /** For each query, picture addresses to try, best first (empty with no covers Addon on). */
+  addonWallpapers: (query: WallpaperQuery) => call<string[]>("addon_wallpapers", { query }),
   addonCovers: (queries: CoverQuery[]) => call<string[][]>("addon_covers", { queries }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
   setAddonField: (id: string, field: string, value: string) => call<AddonView>("addon_set_field", { id, field, value }),
@@ -770,7 +772,7 @@ export function onProgress(cb: (p: Progress) => void): () => void {
 
 /** An Addon refreshed its catalog, or Addons changed: new ports and emulators to show in the Store. */
 export function onCatalogChanged(cb: () => void): () => void {
-  if (!inApp) return () => {};
+  if (!inApp) return mock.on("catalog-changed", cb);
   const un = listen("catalog-changed", () => cb());
   return () => void un.then((f) => f());
 }

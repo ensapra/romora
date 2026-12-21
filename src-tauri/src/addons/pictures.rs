@@ -117,6 +117,7 @@ fn parse_lookup(url: &str) -> Option<(String, String, Value)> {
 /// For a lookup address: the pictures its Addon finds, best first (`Err` when the search
 /// couldn't be made, so a miss isn't remembered while offline). `None` for any other address.
 pub async fn found(url: &str) -> Option<Result<Vec<String>, String>> {
+    if let Some(found) = super::wallpapers::found(url).await { return Some(found); }
     let (id, search, game) = parse_lookup(url)?;
     let Some(addon) = covers_addons().into_iter().find(|p| p.id == id) else {
         return Some(Ok(Vec::new()));

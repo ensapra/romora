@@ -213,6 +213,7 @@ pub fn run() {
             addons::addons_list,
             addons::addon_set_enabled,
             addons::addon_covers,
+            addons::addon_wallpapers,
             addons::addon_order,
             addons::addon_order_move,
             addons::addon_set_field,

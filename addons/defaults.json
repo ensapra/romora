@@ -11,6 +11,9 @@
     "scoop-emulators",
     "app-icons",
     "libretro-thumbnails",
-    "wikipedia-covers"
+    "wikipedia-covers",
+    "steamgriddb",
+    "igdb",
+    "screenscraper"
   ]
 }

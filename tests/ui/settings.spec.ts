@@ -164,17 +164,17 @@ test("Addons: one line each with a switch, its own settings page and Remove @pho
   await page.getByRole("button", { name: "Remove Quiver" }).click();
   await page.getByRole("button", { name: "Remove?" }).click();
   await expect(page.getByRole("switch", { name: "Use Quiver" })).toHaveCount(0);
-  // The repository's Addons show without asking; one with settings opens on its page.
+  // Wallpaper sources are bundled; their credentials live on their own settings page.
   const more = page.locator("section", { has: page.getByRole("heading", { name: "More Addons" }) });
   await expect(more.getByText("Can't add")).toBeVisible();
-  await more.locator("li", { hasText: "SteamGridDB" }).getByRole("button", { name: "Add" }).click();
+  await openSettingsSection(page, "SteamGridDB");
   await expect(page.locator(".settings h2").last()).toHaveText("SteamGridDB");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByText("Fill in API key first")).toBeVisible();
   await page.getByLabel("API key").fill("secret");
   await page.getByLabel("API key").press("Tab");
   await page.getByRole("button", { name: "Check", exact: true }).click();
-  await expect(page.getByText(/^Working/)).toBeVisible();
+  await expect(page.getByText("Connected: wallpaper source is ready", { exact: true })).toBeVisible();
   // The + asks for an Addon's address.
   await openSettingsSection(page, "Addons");
   await page.locator(".title-add").click();
@@ -330,4 +330,55 @@ test("choices become dropdowns in narrow controls and retain their value on resi
   // The preview backend keeps save settings in memory, like a running native backend.
   await openSettings(page, "Saves");
   await expect(conversion).toHaveValue("keep");
+});
+
+test("wallpaper providers have secure settings and a separate source order @phone", async ({ library: page }) => {
+  await openSettings(page, "Appearance");
+  const order = page.getByRole("list", { name: "Wallpaper sources order" });
+  await expect(order.locator("li")).toHaveText([/SteamGridDB/, /IGDB/, /ScreenScraper/]);
+  await order.getByRole("button", { name: "Move IGDB up", exact: true }).click();
+  await expect(order.locator("li").first()).toContainText("IGDB");
+  for (const [source, fields] of [
+    ["SteamGridDB", ["API key"]],
+    ["IGDB", ["Twitch client ID", "Twitch client secret"]],
+    ["ScreenScraper", ["Developer ID", "Developer password", "Username", "Password"]],
+  ] as const) {
+    await openSettingsSection(page, source);
+    for (const field of fields) await expect(page.getByLabel(field, { exact: true })).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText(/^Fill in .+ first$/)).toBeVisible();
+    for (const field of fields) {
+      await page.getByLabel(field, { exact: true }).fill("preview-only-key");
+      await page.getByLabel(field, { exact: true }).blur();
+    }
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText("Connected: wallpaper source is ready", { exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const wallpaper = page.locator(".home-backdrop .wallpaper").last();
+  await expect(wallpaper).toBeVisible();
+  expect(decodeURIComponent(await wallpaper.getAttribute("src") ?? "")).toContain("igdb:");
+  expect(decodeURIComponent(await wallpaper.getAttribute("src") ?? "")).not.toContain("preview-only-key");
+  // Simulate an unusable hero image without a network dependency. The next source wins.
+  await page.evaluate(() => {
+    const Original = window.Image;
+    window.Image = class extends Original {
+      set src(value: string) {
+        if (decodeURIComponent(value).includes("steamgriddb:")) queueMicrotask(() => this.dispatchEvent(new Event("error")));
+        else super.src = value;
+      }
+      get src() { return super.src; }
+    } as typeof Image;
+  });
+  await openSettings(page, "Addons");
+  await page.getByRole("switch", { name: "Use IGDB", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect.poll(async () => decodeURIComponent(await wallpaper.getAttribute("src") ?? "")).toContain("screenscraper:");
+  await openSettings(page, "Addons");
+  await page.getByRole("switch", { name: "Use SteamGridDB", exact: true }).click();
+  await page.getByRole("switch", { name: "Use ScreenScraper", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator(".home-backdrop .wallpaper")).toHaveCount(0);
+
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });

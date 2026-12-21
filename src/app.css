@@ -89,6 +89,10 @@
   box-sizing: border-box;
 }
 
+/* Home fills the window; only its game shelf can move horizontally. */
+html:has(.home-screen), body:has(.home-screen) { overflow: clip; }
+body:has(.preview) { --previewbar: 28px; }
+
 /* Game options own their scroll areas while the underlying collection stays in place. */
 html:has(.panel[data-game-id]),
 body:has(.panel[data-game-id]) {
