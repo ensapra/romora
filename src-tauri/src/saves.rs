@@ -354,6 +354,14 @@ pub trait Remote {
     async fn list(&self, rom_id: i64) -> Result<Vec<RemoteSave>, String>;
     async fn fetch(&self, save: &RemoteSave) -> Result<Vec<u8>, String>;
     async fn store(&self, rom_id: i64, file: &str, bytes: Vec<u8>) -> Result<RemoteSave, String>;
+    /// Whether a synced file RomM no longer lists was deleted there, so the player is asked.
+    fn can_be_gone(&self, _rom_id: i64, _file: &str) -> bool {
+        true
+    }
+    /// Whether a file already the same on RomM still has to go up: its channel is empty.
+    fn wants(&self, _rom_id: i64, _file: &str) -> bool {
+        false
+    }
 }
 
 pub(crate) struct Romm(pub crate::config::RommAuth);
@@ -481,7 +489,14 @@ pub async fn sync_rom_reporting(
             device_modified: local_state.as_ref().map(|s| s.modified).unwrap_or(0),
             romm_modified,
         };
-        match decide(local_state.as_ref(), remote_state.as_ref(), last, local_only, keep) {
+        let mut action = decide(local_state.as_ref(), remote_state.as_ref(), last, local_only, keep);
+        let unchanged = local_state.as_ref().is_some_and(|l| last == Some(l.sha1.as_str()));
+        if action == SyncAction::AskRemoved && !remote.can_be_gone(rom.id, name) {
+            action = if unchanged { SyncAction::Nothing } else { SyncAction::Upload };
+        } else if action == SyncAction::Nothing && local_state.is_some() && remote_state.is_some() && remote.wants(rom.id, name) {
+            action = SyncAction::Upload;
+        }
+        match action {
             SyncAction::Nothing => {
                 if let (Some(l), Some(r)) = (&local_state, r) {
                     records.insert(key, Record { sha1: l.sha1.clone(), remote_updated_at: r.updated_at.clone(), local_only: false });
@@ -497,7 +512,7 @@ pub async fn sync_rom_reporting(
                 transfers.started(&game_id, &game, name, true, bytes.len() as u64);
                 let sha1 = local_state.as_ref().map(|s| s.sha1.clone()).unwrap_or_default();
                 let done: Result<String, String> = async {
-                    if let Some(r) = r {
+                    if let Some(r) = r.filter(|_| remote_state.as_ref().map(|s| &s.sha1) != local_state.as_ref().map(|s| &s.sha1)) {
                         let old = match remote_bytes.take() {
                             Some(b) => b,
                             None => remote.fetch(r).await?,
@@ -1194,6 +1209,10 @@ mod tests {
         saves: Mutex<Vec<(RemoteSave, Vec<u8>)>>,
         fetches: Mutex<usize>,
         clock: Mutex<i64>,
+        /// A file whose channel is still empty.
+        empty_channel: Mutex<Option<String>>,
+        /// Files another one took the place of.
+        replaced: Mutex<BTreeSet<String>>,
     }
 
     impl Fake {
@@ -1230,7 +1249,14 @@ mod tests {
             self.saves.locked().iter().find(|(s, _)| s.id == save.id).map(|(_, b)| b.clone()).ok_or("gone".into())
         }
         async fn store(&self, rom_id: i64, file: &str, bytes: Vec<u8>) -> Result<RemoteSave, String> {
+            *self.empty_channel.locked() = None;
             Ok(self.put(rom_id, file, &bytes))
+        }
+        fn can_be_gone(&self, _: i64, file: &str) -> bool {
+            !self.replaced.locked().contains(file)
+        }
+        fn wants(&self, _: i64, file: &str) -> bool {
+            self.empty_channel.locked().as_deref() == Some(file)
         }
     }
 
@@ -1273,6 +1299,26 @@ mod tests {
     fn set_mtime(path: &Path, secs: i64) {
         let f = std::fs::File::options().write(true).open(path).unwrap();
         f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs as u64)).unwrap();
+    }
+
+    #[test]
+    fn an_empty_channel_gets_the_save_and_a_replaced_file_is_not_asked_about() {
+        let root = tmp("channel");
+        let dir = game_dir(&root, &rom());
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["a.zip", "raw.gci"] { std::fs::write(dir.join(name), name).unwrap(); }
+        let fake = Fake::default();
+        assert_eq!(sync(&fake, &root).uploaded.len(), 2);
+        *fake.empty_channel.locked() = Some("a.zip".into());
+        assert_eq!(sync(&fake, &root).uploaded, ["Zelda: a.zip"], "the same save, but not in its channel");
+        assert!(list_backup_entries(&root, &[rom()]).is_empty(), "nothing was replaced");
+        assert!(sync(&fake, &root).uploaded.is_empty());
+        fake.saves.locked().retain(|(s, _)| s.file_name != "raw.gci");
+        assert_eq!(sync(&fake, &root).gone_from_romm.len(), 1);
+        fake.replaced.locked().insert("raw.gci".into());
+        let r = sync(&fake, &root);
+        assert!(r.gone_from_romm.is_empty() && r.uploaded.is_empty());
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]
