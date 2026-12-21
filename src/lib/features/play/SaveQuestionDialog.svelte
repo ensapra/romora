@@ -18,6 +18,12 @@
   const before = $derived(q.when === "before_play");
   const kind = $derived(q.unreachable ? "unreachable" : q.conflicts.length ? "conflict" : "gone");
   const file = $derived((q.conflicts[0] ?? q.gone_from_romm[0])?.file_name ?? "");
+  let program = $state<string | null>(null);
+  $effect(() => {
+    const name = file;
+    if (name) api.savePrograms(q.game_id, [name]).then((p) => (program = p[name] ?? null)).catch(() => {});
+  });
+  const which = $derived(program ? `${program} save` : "save");
   let password = $state("");
   let error = $state("");
 
@@ -87,9 +93,9 @@
     {#if kind === "unreachable"}
       {q.unreachable}{before ? "" : ". Your save is safe on this device and uploads before your next Play."}
     {:else if kind === "conflict"}
-      <code>{file}</code> changed on this device and on RomM since they last synced.{q.conflicts.length > 1 ? ` The choice applies to all ${q.conflicts.length} of its save files.` : ""}
+      The <strong title={file}>{which}</strong> changed on this device and on RomM since they last synced.{q.conflicts.length > 1 ? ` The choice applies to all ${q.conflicts.length} of its save files.` : ""}
     {:else}
-      RomM had <code>{file}</code> when it last synced, and doesn't any more.
+      RomM had the <strong title={file}>{which}</strong> when it last synced, and doesn't any more.
     {/if}
   {/snippet}
   {#if kind === "unreachable" && q.sign_in}

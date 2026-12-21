@@ -137,6 +137,31 @@ pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> C
     }
 }
 
+/// Who a save file belongs to, for the name players see. `played`: how the game is played now;
+/// it wins when several programs keep the file the same way. None: any of several could have
+/// written it.
+pub fn program<'a>(catalog: &'a [Manifest], played: Option<&'a Manifest>, system: &str, file: &str) -> Option<&'a Manifest> {
+    let ext = file.rsplit_once('.').map(|(_, ext)| ext).unwrap_or_default();
+    let writes = |m: &Manifest| {
+        if file.ends_with(PORT_ARCHIVE) {
+            compat(catalog, m, system, file) == Compat::Works
+        } else if let Some((id, _)) = file.strip_suffix(".handoff.zip").map(|f| f.split_once('.').unwrap_or((f, ""))) {
+            archive_id(&m.id) == id
+        } else {
+            of(m, system).is_some_and(|f| f.ext.eq_ignore_ascii_case(ext))
+        }
+    };
+    if let Some(m) = played.filter(|m| writes(m)) {
+        return Some(m);
+    }
+    let mut found = catalog.iter().filter(|m| writes(m));
+    match (found.next(), found.next()) {
+        (Some(only), None) => Some(only),
+        // A raw file only the port has a use for, or one nothing in the catalog describes.
+        _ => played.filter(|m| !file.ends_with(".zip") && (m.kind == Kind::Port || of(m, system).is_none())),
+    }
+}
+
 fn modified(path: &Path) -> Option<SystemTime> {
     path.metadata().ok()?.modified().ok()
 }
@@ -329,6 +354,20 @@ mod tests {
         let archive = format!("{}{PORT_ARCHIVE}", archive_id(&port.id));
         assert_eq!(c("port", &archive), Compat::Works);
         assert_eq!(c("mgba", &archive), Compat::New);
+    }
+
+    #[test]
+    fn tells_which_program_a_save_belongs_to() {
+        let cat = catalog();
+        let who = |played: &str, file: &str| program(&cat, cat.iter().find(|m| m.source_id == played), "gba", file).map(|m| m.source_id.clone());
+        let port = by(&cat, "port").id;
+        assert_eq!(who("bizhawk", "Game.SaveRAM").as_deref(), Some("bizhawk"));
+        assert_eq!(who("retroarch", "Game.SaveRAM").as_deref(), Some("bizhawk"), "only BizHawk writes it");
+        assert_eq!(who("bizhawk", &port_archive(&port)).as_deref(), Some("port"));
+        assert_eq!(who("port", "01-GZ2E-gczelda2.gci").as_deref(), Some("port"), "a raw file for the port");
+        assert_eq!(who("bizhawk", "Game.xyz"), None);
+        assert_eq!(who("bizhawk", "gone.romora-saves.zip"), None);
+        assert_eq!(who("bizhawk", &format!("{port}.linux.handoff.zip")).as_deref(), Some("port"));
     }
 
     #[test]

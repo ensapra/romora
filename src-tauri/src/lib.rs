@@ -292,6 +292,7 @@ pub fn run() {
             saves::set_backups_per_save,
             saves::set_save_conversion,
             launcher::save_conversion,
+            launcher::save_programs,
             launcher::check_saves,
             playthroughs::playthroughs,
             playthroughs::use_playthrough,

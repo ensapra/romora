@@ -157,6 +157,21 @@ pub(crate) async fn save_archive(app: &AppHandle, game: &GameFile) -> Option<Str
     own.and_then(archive_name)
 }
 
+/// The port or emulator each of a game's save files belongs to, by name, where it can be told.
+#[tauri::command]
+pub async fn save_programs(app: AppHandle, lib: State<'_, Library>, id: String, files: Vec<String>) -> Result<std::collections::HashMap<String, String>, String> {
+    let game = lib.game_file(&id).await?;
+    let played = choose(&app, &game, None).await.ok();
+    let catalog = catalog::all();
+    Ok(files
+        .into_iter()
+        .filter_map(|file| {
+            let name = crate::save_formats::program(&catalog, played.as_ref(), &game.platform, &file)?.name.clone();
+            Some((file, name))
+        })
+        .collect())
+}
+
 /// Starts getting a game ready: remembers the chosen way to play, then downloads the ROM
 /// and installs the recomp or emulator in the background. Called by the download picker.
 /// An emulator the player installs from its store page answers with that page instead, for
