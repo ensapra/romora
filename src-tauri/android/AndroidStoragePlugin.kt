@@ -313,10 +313,16 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     io.execute {
       try {
         val tree = Uri.parse(args.treeUri)
-        requirePersisted(tree)
+        val patched = PatchedApps.isTree(activity, tree)
+        if (!patched) requirePersisted(tree)
         val local = safeDestination(args.local)
         val parts = args.subpath.split('/').filter { it.isNotEmpty() }
         if (parts.any { it == "." || it == ".." || it.contains('\\') }) throw SecurityException("Unsafe folder path")
+        // Never collect files left over from an earlier snapshot, including when the app
+        // removed the complete save folder since the last pull.
+        if (patched && args.direction == "pull" && local.exists()) {
+          if (!local.deleteRecursively()) throw IOException("Could not refresh the save snapshot")
+        }
         var docId = DocumentsContract.getTreeDocumentId(tree)
         val count = intArrayOf(0)
         for (part in parts) {
@@ -328,7 +334,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(JSObject().put("files", 0)); return@execute
           }
         }
-        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count) else pullTree(tree, docId, local, 0, count)
+        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count, patched) else pullTree(tree, docId, local, 0, count)
         invoke.resolve(JSObject().put("files", files))
       } catch (e: Exception) {
         invoke.reject(accessError(e))
@@ -373,7 +379,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     return copied
   }
 
-  private fun pushTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray): Int {
+  private fun pushTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray, force: Boolean = false): Int {
     if (depth > maxDepth) throw IOException("The folder is nested too deeply")
     val there = children(tree, docId, count).associateBy { it.name }
     var written = 0
@@ -385,8 +391,8 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         val dirId = existing?.takeIf { it.dir }?.id ?: DocumentsContract.createDocument(activity.contentResolver,
           DocumentsContract.buildDocumentUriUsingTree(tree, docId), DocumentsContract.Document.MIME_TYPE_DIR, name)
           ?.let { DocumentsContract.getDocumentId(it) } ?: throw IOException("Could not create $name")
-        written += pushTree(tree, dirId, file, depth + 1, count)
-      } else if (file.isFile && (existing == null || file.lastModified() > existing.modified)) {
+        written += pushTree(tree, dirId, file, depth + 1, count, force)
+      } else if (file.isFile && (force || existing == null || file.lastModified() > existing.modified)) {
         if (existing?.dir == true) continue
         val uri = existing?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it.id) }
           ?: DocumentsContract.createDocument(activity.contentResolver,

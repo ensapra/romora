@@ -15,8 +15,7 @@ use tauri::State;
 use crate::catalog::{Kind, Manifest, SaveFormat};
 use crate::library::Library;
 use crate::platforms;
-
-const PORT_ARCHIVE: &str = ".romora-saves.zip";
+use crate::save_files::ARCHIVE as PORT_ARCHIVE;
 
 /// The save file an emulator writes for this console, when its entry says.
 pub fn of<'a>(m: &'a Manifest, system: &str) -> Option<&'a SaveFormat> {
@@ -97,6 +96,11 @@ fn archive_id(id: &str) -> String {
     id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
 }
 
+/// The archive of a port whose setup profile says where its saves are.
+pub fn port_archive(id: &str) -> String {
+    format!("{}{PORT_ARCHIVE}", archive_id(id))
+}
+
 /// Whether the game's current save works with a way to play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -114,7 +118,8 @@ pub enum Compat {
 /// Can `m` use the save in `file` (a file name in the game's save folder)?
 pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> Compat {
     if let Some(port) = file.strip_suffix(PORT_ARCHIVE) {
-        return if m.kind == Kind::Port && archive_id(&m.id) == port { Compat::Works } else { Compat::New };
+        let works = m.kind == Kind::Port && archive_id(&m.id) == port || m.saves.iter().filter_map(crate::launcher::archive_name).any(|name| name == file);
+        return if works { Compat::Works } else { Compat::New };
     }
     if m.kind == Kind::Port {
         return Compat::New;
@@ -129,6 +134,31 @@ pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> C
         Some(f) if convertible(system, &f, &target.format) => Compat::Converts,
         Some(_) => Compat::New,
         None => Compat::Unknown,
+    }
+}
+
+/// Who a save file belongs to, for the name players see. `played`: how the game is played now;
+/// it wins when several programs keep the file the same way. None: any of several could have
+/// written it.
+pub fn program<'a>(catalog: &'a [Manifest], played: Option<&'a Manifest>, system: &str, file: &str) -> Option<&'a Manifest> {
+    let ext = file.rsplit_once('.').map(|(_, ext)| ext).unwrap_or_default();
+    let writes = |m: &Manifest| {
+        if file.ends_with(PORT_ARCHIVE) {
+            compat(catalog, m, system, file) == Compat::Works
+        } else if let Some((id, _)) = file.strip_suffix(".handoff.zip").map(|f| f.split_once('.').unwrap_or((f, ""))) {
+            archive_id(&m.id) == id
+        } else {
+            of(m, system).is_some_and(|f| f.ext.eq_ignore_ascii_case(ext))
+        }
+    };
+    if let Some(m) = played.filter(|m| writes(m)) {
+        return Some(m);
+    }
+    let mut found = catalog.iter().filter(|m| writes(m));
+    match (found.next(), found.next()) {
+        (Some(only), None) => Some(only),
+        // A raw file only the port has a use for, or one nothing in the catalog describes.
+        _ => played.filter(|m| !file.ends_with(".zip") && (m.kind == Kind::Port || of(m, system).is_none())),
     }
 }
 
@@ -212,6 +242,9 @@ pub fn plan(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, r
 /// `<name>.<time>.bak`. Returns a note for the player.
 pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, rom: &Path, choice: SaveChoice) -> Result<Option<String>, String> {
     let Some(target) = of(m, system) else { return Ok(None) };
+    if crate::launcher::names_saves_after_game(m, system) && crate::saves::name_for_emulator(save_dir, rom, &target.ext)? {
+        log::info!("saves: named a save in {} after its game", save_dir.display());
+    }
     let Some(plan) = plan(catalog, m, system, save_dir, rom) else { return Ok(None) };
     if plan.converts && choice == SaveChoice::NewSave {
         return Ok(Some(format!("{} starts a new save. Your {} save stays as it is.", m.name, plan.from_file)));
@@ -321,6 +354,20 @@ mod tests {
         let archive = format!("{}{PORT_ARCHIVE}", archive_id(&port.id));
         assert_eq!(c("port", &archive), Compat::Works);
         assert_eq!(c("mgba", &archive), Compat::New);
+    }
+
+    #[test]
+    fn tells_which_program_a_save_belongs_to() {
+        let cat = catalog();
+        let who = |played: &str, file: &str| program(&cat, cat.iter().find(|m| m.source_id == played), "gba", file).map(|m| m.source_id.clone());
+        let port = by(&cat, "port").id;
+        assert_eq!(who("bizhawk", "Game.SaveRAM").as_deref(), Some("bizhawk"));
+        assert_eq!(who("retroarch", "Game.SaveRAM").as_deref(), Some("bizhawk"), "only BizHawk writes it");
+        assert_eq!(who("bizhawk", &port_archive(&port)).as_deref(), Some("port"));
+        assert_eq!(who("port", "01-GZ2E-gczelda2.gci").as_deref(), Some("port"), "a raw file for the port");
+        assert_eq!(who("bizhawk", "Game.xyz"), None);
+        assert_eq!(who("bizhawk", "gone.romora-saves.zip"), None);
+        assert_eq!(who("bizhawk", &format!("{port}.linux.handoff.zip")).as_deref(), Some("port"));
     }
 
     #[test]

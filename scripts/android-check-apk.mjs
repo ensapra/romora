@@ -19,6 +19,11 @@ for (const name of dexNames) {
   for (const cls of dexClasses(execFileSync("unzip", ["-p", apk, name], { maxBuffer: 1 << 30 }))) inApk.add(cls);
 }
 
+for (const name of ["ApkSavePatch", "PatchedApps"]) {
+  if (!inApk.has(`Ldev/romora/app/${name};`)) throw new Error(`Missing APK patcher class: ${name}`);
+}
+if (!listing.split("\n").includes("assets/romora-save-provider.dex")) throw new Error("Missing injected save-provider dex asset");
+
 const sources = [join("src-tauri", "android"), ...process.argv.slice(3)];
 const missing = [];
 let expected = 0;

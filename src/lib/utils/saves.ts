@@ -41,3 +41,19 @@ export function savedWhen(t: string | number): string {
 export function saveSize(n: number): string {
   return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 }
+
+/** The name players see for a save: the port or emulator it belongs to and when it was written,
+ * such as "dusklight_20261221_1918". The file keeps its own name: sync and games go by that. */
+export function saveName(program: string | null | undefined, t: string | number): string {
+  const d = typeof t === "number" || /^\d+$/.test(t) ? new Date(Number(t) * 1000) : new Date(t);
+  const who = (program ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "save";
+  if (Number.isNaN(d.getTime())) return who;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${who}_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`;
+}
+
+/** What kind of file a save is, such as "GCI" or "ZIP": tells apart two saves of one minute. */
+export function saveKind(file: string): string {
+  const dot = file.lastIndexOf(".");
+  return dot > 0 ? file.slice(dot + 1).toUpperCase() : "";
+}

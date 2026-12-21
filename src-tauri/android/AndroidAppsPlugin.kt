@@ -187,6 +187,27 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  @Command
+  fun patchApk(invoke: Invoke) {
+    val input = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+    Thread {
+      try {
+        val patched = PatchedApps.patch(activity, input)
+        invoke.resolve(JSObject().put("path", patched.absolutePath))
+      } catch (e: Exception) {
+        invoke.reject(e.message ?: "Could not patch the APK")
+      }
+    }.start()
+  }
+
+  @Command
+  fun patchTree(invoke: Invoke) {
+    try {
+      val tree = PatchedApps.tree(activity, invoke.parseArgs(PackageArgs::class.java).packageName)
+      invoke.resolve(JSObject().apply { tree?.let { put("uri", it.toString()) } })
+    } catch (e: Exception) { invoke.reject(e.message ?: "Could not reach patched saves") }
+  }
+
   /**
    * Opens Android's install screen, first asking for "Install unknown apps" if needed, and
    * answers once the player has closed it: `installed` is whether Android now has this APK's
@@ -228,7 +249,10 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
       val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
       val archive = archiveInfo(apk, 0)
       val have = archive?.packageName?.let { installedInfo(it) }
-      val installed = archive != null && have != null && versionCode(have) >= versionCode(archive)
+      val patched = apk.name.startsWith("patched-")
+      val installed = archive != null && have != null && versionCode(have) >= versionCode(archive) &&
+        (!patched || PatchedApps.tree(activity, archive.packageName) != null)
+      if (patched) apk.delete()
       invoke.resolve(JSObject().apply { put("installed", installed) })
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not check the install")

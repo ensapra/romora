@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Disposable emulator/phone only: installs and removes every required APK. Never skip one.
+set -euo pipefail
+host=dev.romora.patchtest
+receiver="$host/dev.romora.app.PatchTestReceiver"
+files="/sdcard/Android/data/$host/files"
+mkdir -p out/patching
+python3 tests/android-patching/save-paths.py > out/patching/required.tsv
+adb install -r tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
+adb shell mkdir -p "$files"
+invoke() {
+  adb logcat -c
+  adb shell am broadcast -n "$receiver" --es operation "$1" --es package "${2:-}" --es subpath "${3:-}" >/dev/null
+  for _ in $(seq 1 180); do
+    result=$(adb logcat -d -s RomoraPatchTest:I '*:S')
+    if [[ "$result" == *"FAIL "* ]]; then echo "$result"; return 1; fi
+    if [[ "$result" == *"PASS $1"* ]]; then return 0; fi
+    sleep 1
+  done
+  echo "::error::No patch-test response: $*"; return 1
+}
+while IFS=$'\t' read -r name apk package subpath; do
+  echo "::group::$name ($package)"
+  adb uninstall "$package" >/dev/null 2>&1 || true
+  adb push "$apk" "$files/input.apk" >/dev/null
+  invoke patch
+  adb pull "$files/patched.apk" "out/patching/$name.apk" >/dev/null
+  adb install -r -g "out/patching/$name.apk"
+  invoke roundtrip "$package" "$subpath"
+  invoke roundtrip "$package" "data/romora-provider-test.bin"
+  # Shell is a different UID and must not be able to read a save through the provider.
+  denied=$(adb shell content query --uri "content://$package.romora.saves/tree/root/document/data" 2>&1 || true)
+  [[ "$denied" == *SecurityException* ]] || { echo "::error::Unauthorized save access was not rejected"; exit 1; }
+  # Patching the original again uses the same Android Keystore key; Android's update must
+  # preserve both private and app-specific external saves.
+  invoke patch
+  adb pull "$files/patched.apk" "out/patching/$name-update.apk" >/dev/null
+  adb install -r "out/patching/$name-update.apk"
+  invoke check "$package" "$subpath"
+  invoke check "$package" "data/romora-provider-test.bin"
+  adb logcat -c
+  adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
+  sleep 10
+  adb shell pidof "$package" >/dev/null || { adb logcat -d > "out/patching/$name-logcat.txt"; echo "::error::$name exited after launch"; exit 1; }
+  adb exec-out screencap -p > "out/patching/$name.png"
+  adb logcat -d > "out/patching/$name-logcat.txt"
+  echo "$name: install, authenticated save roundtrip, caller rejection, update preservation, launch PASS" | tee -a out/patching/results.txt
+  adb uninstall "$package" >/dev/null
+  echo "::endgroup::"
+done < out/patching/required.tsv

@@ -179,20 +179,68 @@ fn changed_or_user_restored_archive_is_not_overwritten_by_prelaunch_collection()
     assert_eq!(std::fs::read(native).unwrap(), b"older restored cloud snapshot");
 }
 
-#[test]
-fn save_locations_migrate_by_ordinal_when_slot_count_is_unchanged() {
-    let f = Fixture::new();
-    let save_dir = f.0.join("cloud");
-    let mut first = profile(); first["saves"] = serde_json::json!(["{data}/old-slot"]);
-    let mut setup = f.load(first).unwrap(); setup.configure(&mut FakeHost::default()).unwrap();
-    let old_file = f.0.join("install/recompdata/old-slot/save.dat");
-    std::fs::create_dir_all(old_file.parent().unwrap()).unwrap(); std::fs::write(&old_file, b"slot data").unwrap();
-    let saves = setup.save_bridge(&save_dir, "port").unwrap(); saves.collect().unwrap();
+fn zip(path: &std::path::Path, files: &[(&str, &[u8])]) {
+    use std::io::Write;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (name, bytes) in files { zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap(); zip.write_all(bytes).unwrap(); }
+    zip.finish().unwrap();
+}
 
-    let mut migrated = profile(); migrated["saves"] = serde_json::json!(["{data}/new-slot"]);
-    let setup = f.load(migrated).unwrap();
-    setup.save_bridge(&save_dir, "port").unwrap().restore().unwrap();
-    assert_eq!(std::fs::read(f.0.join("install/recompdata/new-slot/save.dat")).unwrap(), b"slot data");
+#[test]
+fn ordinary_zips_and_loose_files_reach_the_ports_save_folder() {
+    // What the ZIP holds, a file the port already has, and where the save must end up.
+    for (entry, has, lands) in [
+        ("saves/profile/save", None, "saves/profile/save"),
+        ("Longshot backup/user/saves/profile/save", None, "saves/profile/save"),
+        ("profile/save", None, "saves/profile/save"),
+        ("save", Some("saves/profile/save"), "saves/profile/save"),
+        ("save", None, "saves/save"),
+        ("saves", None, "saves/saves"),
+        ("backup/options.json", None, "options.json"),
+        ("card.gci", None, "cards/card.gci"),
+    ] {
+        let f = Fixture::new();
+        let mut value = profile(); value["saves"] = serde_json::json!(["{data}/other", "{data}/saves", "{data}/options.json", "{data}/cards/*.gci"]);
+        let setup = f.load(value).unwrap();
+        let data = f.0.join("install/recompdata");
+        if let Some(has) = has { let has = data.join(has); std::fs::create_dir_all(has.parent().unwrap()).unwrap(); std::fs::write(has, b"old").unwrap(); }
+        if entry == "backup/options.json" { std::fs::create_dir_all(&data).unwrap(); std::fs::write(data.join("options.json"), b"old").unwrap(); }
+        // In a ZIP, or as it is.
+        if entry.contains('/') { zip(&f.0.join("cloud/uploaded.zip"), &[(entry, b"imported")]); }
+        else { std::fs::create_dir_all(f.0.join("cloud")).unwrap(); std::fs::write(f.0.join("cloud").join(entry), b"imported").unwrap(); }
+        setup.save_bridge(&f.0.join("cloud"), "port").unwrap().restore().unwrap();
+        assert!(f.0.join("cloud/port.romora-saves.zip").is_file());
+        assert_eq!(std::fs::read(data.join(lands)).ok().as_deref(), Some(&b"imported"[..]), "{entry} -> {lands}");
+    }
+}
+
+#[test]
+fn a_save_reaches_another_device_and_a_numbered_archive_is_refused() {
+    let (a, b) = (Fixture::new(), Fixture::new());
+    let declared = || { let mut v = profile(); v["saves"] = serde_json::json!(["{data}/saves", "{install}/saves"]); v };
+    let from = a.0.join("install/recompdata/saves/slot/save"); std::fs::create_dir_all(from.parent().unwrap()).unwrap(); std::fs::write(&from, b"one").unwrap();
+    std::fs::create_dir_all(a.0.join("install/saves")).unwrap(); std::fs::write(a.0.join("install/saves/save"), b"two").unwrap();
+    a.load(declared()).unwrap().save_bridge(&a.0.join("cloud"), "port").unwrap().collect().unwrap();
+    std::fs::create_dir_all(b.0.join("cloud")).unwrap();
+    std::fs::copy(a.0.join("cloud/port.romora-saves.zip"), b.0.join("cloud/port.romora-saves.zip")).unwrap();
+    // This device has a save with a later time: the synced one still wins, the old one stays beside it.
+    let to = b.0.join("install/recompdata/saves/slot/save"); std::fs::create_dir_all(to.parent().unwrap()).unwrap(); std::fs::write(&to, b"stale").unwrap();
+    let saves = b.load(declared()).unwrap().save_bridge(&b.0.join("cloud"), "port").unwrap();
+    saves.collect().unwrap(); saves.restore().unwrap();
+    assert_eq!(std::fs::read(&to).unwrap(), b"one");
+    assert_eq!(std::fs::read(b.0.join("install/saves/save")).unwrap(), b"two");
+    assert_eq!(std::fs::read_dir(to.parent().unwrap()).unwrap().count(), 2);
+
+    zip(&b.0.join("cloud/port.romora-saves.zip"), &[("0/slot/save", b"old layout"), (".romora-times.json", b"{}")]);
+    assert!(saves.restore().unwrap_err().contains("older Romora"));
+    assert_eq!(std::fs::read(&to).unwrap(), b"one");
+    // Importing a save gets past it.
+    zip(&b.0.join("cloud/mine.zip"), &[("saves/slot/save", b"imported")]);
+    crate::save_files::choose(&b.0.join("cloud"), "mine.zip").unwrap();
+    saves.restore().unwrap();
+    assert_eq!(std::fs::read(&to).unwrap(), b"imported");
+    saves.restore().unwrap();
 }
 
 #[test]
@@ -207,10 +255,8 @@ fn malformed_duplicate_save_archive_leaves_existing_files_untouched() {
     let file = std::fs::File::create(save_dir.join("port.romora-saves.zip")).unwrap();
     let mut zip = zip::ZipWriter::new(file);
     let opts = zip::write::SimpleFileOptions::default();
-    zip.start_file("0/save.dat", opts).unwrap(); use std::io::Write; zip.write_all(b"bad replace one").unwrap();
-    zip.start_file("0/../escape", opts).unwrap(); zip.write_all(b"invalid path").unwrap();
-    zip.start_file(".romora-times.json", opts).unwrap();
-    zip.write_all(br#"{"slots":[false],"times":{"0/save.dat":{"seconds":1,"nanos":0}}}"#).unwrap();
+    zip.start_file("data/save.dat", opts).unwrap(); use std::io::Write; zip.write_all(b"bad replace one").unwrap();
+    zip.start_file("data/../escape", opts).unwrap(); zip.write_all(b"invalid path").unwrap();
     zip.finish().unwrap();
     assert!(saves.restore().is_err());
     assert_eq!(std::fs::read(existing).unwrap(), b"keep this");
@@ -229,7 +275,7 @@ fn generated_restore_backups_never_return_to_the_save_archive() {
     let file = std::fs::File::open(f.0.join("cloud/port.romora-saves.zip")).unwrap();
     let mut archive = zip::ZipArchive::new(file).unwrap();
     let names: Vec<_> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().unwrap().to_string()).collect();
-    assert!(names.iter().any(|name| name == "0/save.dat"));
+    assert!(names.iter().any(|name| name == "data/save.dat"));
     assert!(!names.iter().any(|name| name.contains("backup") || name.contains("tmp")));
 }
 
@@ -274,9 +320,9 @@ fn wildcard_save_slots_resolve_parent_before_leaf_and_allow_disjoint_declaration
     let file = std::fs::File::open(f.0.join("cloud/port.romora-saves.zip")).unwrap();
     let mut archive = zip::ZipArchive::new(file).unwrap();
     let names: Vec<_> = (0..archive.len()).map(|i| archive.by_index(i).unwrap().name().unwrap().to_string()).collect();
-    assert!(names.contains(&"0/profile.sav".to_string()));
-    assert!(names.contains(&"1/file".to_string()));
-    assert!(names.contains(&"2/profile.state".to_string()));
+    assert!(names.contains(&"user/profile.sav".to_string()));
+    assert!(names.contains(&"settings.toml".to_string()));
+    assert!(names.contains(&"user/profile.state".to_string()));
 
     let mut conflicting = profile();
     conflicting["saves"] = serde_json::json!(["{data}/user/*.sav", "{data}/user/profile.*"]);
@@ -512,7 +558,7 @@ fn save_archives_exclude_keys_inputs_caches_and_programs_and_restore_extensionle
     std::fs::write(f.0.join("install/extensionless"), b"file").unwrap(); bridge.collect().unwrap();
     let mut archive = zip::ZipArchive::new(std::fs::File::open(f.0.join("saves/port.romora-saves.zip")).unwrap()).unwrap();
     let mut names = Vec::new(); for i in 0..archive.len() { names.push(archive.by_index(i).unwrap().name().unwrap().into_owned()); }
-    assert_eq!(names, ["0/progress.dat", "1/file", ".romora-times.json"]);
+    assert_eq!(names, ["data/progress.dat", "extensionless"]);
     std::fs::remove_file(f.0.join("install/extensionless")).unwrap(); bridge.restore().unwrap();
     assert_eq!(std::fs::read(f.0.join("install/extensionless")).unwrap(), b"file");
 }

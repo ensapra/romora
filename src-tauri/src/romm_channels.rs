@@ -69,23 +69,7 @@ impl Snapshot {
     }
 }
 
-/// A file name without the version tag RomM adds (`Game [2026-12-16_14-39-12-000].sav`).
-pub fn untagged(name: &str) -> String {
-    let (stem, ext) = match name.rfind('.') {
-        Some(i) if i > 0 => name.split_at(i),
-        _ => (name, ""),
-    };
-    if let Some(open) = stem.rfind(" [") {
-        let tag = &stem[open + 2..];
-        let is_tag = tag.ends_with(']')
-            && tag.len() == 24
-            && tag[..tag.len() - 1].chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_');
-        if is_tag {
-            return format!("{}{ext}", &stem[..open]);
-        }
-    }
-    name.to_string()
-}
+pub use crate::save_files::untagged;
 
 /// RomM's content hash of a save: md5 of the file, or for a zip, md5 over its entries' names and
 /// md5s in name order (what RomM checks a pushed save against).

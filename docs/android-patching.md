@@ -1,0 +1,80 @@
+# Experimental Android APK save bridge
+
+Settings > Store > **Patch Android apps for save sync (experimental)** enables normal Android
+installs with a small save provider injected into each downloaded APK. It is off by default,
+requires Android 8 or later, turns off WhiteBox, and restarts Romora when enabled. Switching
+WhiteBox on turns patching off. Existing installs and their saves are never removed or migrated
+automatically. Already patched apps keep receiving patched updates even after the switch is off.
+
+The patch is generic. It changes the binary manifest, adds one dependency-free dex and a caller
+certificate pin, and signs the result using Android's APK signer. Original dex, resources, native
+libraries, package identity and launch intents are preserved. Stored native libraries retain
+16 KB ZIP alignment. APKs are streamed through temporary files rather than unpacked into memory.
+There are no storage hooks, native shims, polling services, runtime compilers or per-app patches.
+ARSCLib 1.3.8 (Apache-2.0) edits the manifest; apksig 8.6.1 (Apache-2.0) signs and verifies APKs.
+Their dependencies stay in Romora; only the provider dex goes into installed apps.
+
+The provider exposes two document roots: `data` (the app's private data directory) and `files`
+(its app-specific external files directory). Each request checks the calling UID and Romora's
+pinned signing certificate. URI grants cannot bypass these checks. Canonical path checks reject
+traversal and symlinks. The provider has no Files-picker integration or background component.
+
+Existing Addon save rules translate `{app_data}` and `{app_files}` into those roots. Save layouts,
+console overrides, wildcard matching and archive names retain their existing behavior. Only the
+configured save subtree is copied into a per-game snapshot. Romora pulls before restore and on
+return, pushes restored saves before launch, and refreshes the snapshot while checking for stable
+files. Pulls replace stale snapshots, and restores write even if their timestamps are older.
+Provider failures leave the game's sync pending. RetroArch retains its configured shared save
+folder and the existing shared-storage permission flow.
+
+## Installation and updates
+
+Romora verifies the source APK signature before patching and verifies the patched APK before
+opening Android's normal install prompt. Invalid signatures, split APKs and shared-user apps are
+rejected. There is no silent fallback to an unpatched install. Romora never changes signature
+checks inside an app; apps that require their original signing identity may refuse to work.
+
+An official/differently signed installed copy blocks patching with an explicit error. Back up its
+saves before removing it yourself. Android enforces the signature difference; this feature does
+not bypass it. WhiteBox copies also remain separate and require deliberate save migration.
+
+A non-exportable RSA signing key is generated in Android Keystore for each app on this Romora
+installation. Separate keys preserve signature-based isolation between apps. Each key is reused
+for that app's patched updates. Updating Romora preserves it; uninstalling Romora or
+clearing its data loses it. Another phone gets a different key. Keep Romora installed and export
+saves before resetting it. Key loss means patched apps need a save backup and a fresh install.
+
+## Required apps and evidence
+
+`tests/android-patching/required-apps.json` names Dusklight, Wind Waker HD, Eden, Peanuts Native,
+Banana Native, ARMSX2, ARMSX3, Cemu, PPSSPP, Dolphin (Wii), Vita3K, melonDS, RetroArch and SkyEmu.
+The Rust route test checks their production Addon save rules. No special patch configuration is
+needed for any of them.
+
+The **Android APK patching (experimental)** PR workflow builds a small test host using production
+patch wiring, then runs host tests for real APK signatures, binary manifests, unchanged original
+content, multidex, ZIP alignment, double-patch rejection and shared-user rejection. Its device
+test requires every APK download and checks patch/install, authenticated save read/write at the
+Addon path, traversal rejection, unauthorized shell rejection, repeat patch/update preserving
+saves, and a launch smoke test. Missing downloads or unsupported ABIs fail; they never count as
+support. Screenshots, logs and results are uploaded as `apk-patching-evidence`.
+
+These are synthetic save round trips and launch checks, not proof of game-specific save behavior.
+Actual gameplay, RomM upload/restore and rendering still require the appropriate game assets and
+an arm64 phone, especially for arm64-only ports. The option remains experimental until those
+checks pass. Do not label an app verified solely because its save rule exists or an APK signs.
+
+The test script installs and uninstalls apps: use only a disposable emulator or phone.
+
+## Local checks
+
+With Java 21, Android SDK 35 and Gradle 8.10.2 available:
+
+```sh
+node tests/android-patching/setup.mjs
+gradle -p tests/android-patching :app:assembleDebug
+```
+
+The workflow contains the host-test compile/run commands. Set `ROMORA_APK_PATCH_TEST=1` when using
+`scripts/android-container-apps-download.sh`, then run `scripts/android-patching-test.sh` against
+a disposable device. It derives the save paths from the production Addon entries.

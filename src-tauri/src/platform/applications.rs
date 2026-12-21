@@ -83,6 +83,10 @@ pub fn apk_file(app: &AppHandle, apk: &Path) -> ApkFile {
     f
 }
 
+pub(crate) fn patched_tree(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
+    native::patch_tree(app, package)
+}
+
 /// Whether an APK signed by `signers` comes from the developer whose certificate is
 /// `expected`. Unknown when Android couldn't read the signature.
 pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
@@ -97,6 +101,15 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
 /// no install screen and no permission. An app the container can't take is installed in
 /// Android as usual, which asks for "Install unknown apps" only then.
 pub fn open_installer(app: &AppHandle, apk: &Path) -> Result<bool, String> {
+    use tauri::Manager;
+    let package = apk_file(app, apk).package;
+    let patched = package.as_deref().is_some_and(|p| super::patched::tree(app, p).ok().flatten().is_some());
+    if app.state::<crate::library::Library>().settings().android_patching || patched {
+        let output = native::patch_apk(app, apk)?;
+        let result = native::open_installer(app, &output);
+        let _ = std::fs::remove_file(output);
+        return result;
+    }
     if super::container::active(app) {
         match super::container::install(app, apk) {
             Ok(package) => {
@@ -236,6 +249,20 @@ mod native {
             .map_err(|e| e.to_string())
     }
 
+    pub fn patch_apk(app: &AppHandle, apk: &Path) -> Result<std::path::PathBuf, String> {
+        #[derive(Deserialize)]
+        struct Patched { path: std::path::PathBuf }
+        handle(app)?.run_mobile_plugin::<Patched>("patchApk", Apk { path: apk.to_string_lossy().into_owned() })
+            .map(|r| r.path).map_err(|e| e.to_string())
+    }
+
+    pub fn patch_tree(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
+        #[derive(Deserialize)]
+        struct Tree { uri: Option<String> }
+        handle(app)?.run_mobile_plugin::<Tree>("patchTree", Package { package_name: package })
+            .map(|r| r.uri).map_err(|e| e.to_string())
+    }
+
     #[derive(Deserialize)]
     struct InstallResult {
         #[serde(default)]
@@ -287,6 +314,12 @@ mod native {
     pub fn apk_file(_app: &AppHandle, _apk: &Path) -> Result<super::ApkFile, String> {
         Ok(super::ApkFile::default())
     }
+
+    pub fn patch_apk(_app: &AppHandle, _apk: &Path) -> Result<std::path::PathBuf, String> {
+        Err("APK save patching is Android only".into())
+    }
+
+    pub fn patch_tree(_app: &AppHandle, _package: &str) -> Result<Option<String>, String> { Ok(None) }
 
     pub fn apk_icon(_app: &AppHandle, _apk: &Path) -> Result<Option<String>, String> {
         Ok(None)

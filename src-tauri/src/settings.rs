@@ -156,6 +156,9 @@ pub struct Settings {
     /// `android_container` almost always held the old default (off), so it is not read.
     #[serde(default = "yes", rename = "app_container")]
     pub android_container: bool,
+    /// Experimental: add a caller-authenticated save provider to downloaded Android APKs.
+    #[serde(default)]
+    pub android_patching: bool,
     /// Whether Romora may delete game files and saves on this device. Unset follows RomM:
     /// on with RomM (its copies stay safe there), off with only local folders.
     #[serde(default)]
@@ -217,6 +220,7 @@ mod tests {
     #[test]
     fn app_container_is_on_unless_switched_off() {
         assert!(Settings::default().android_container);
+        assert!(!Settings::default().android_patching);
         // The old opt-in key held "off" for nearly everyone: it is not read.
         let old: Settings = serde_json::from_str(r#"{"android_container": false}"#).unwrap();
         assert!(old.android_container);

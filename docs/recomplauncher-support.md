@@ -12,7 +12,9 @@ Supported checks include SHA-256, named update files, known dump size/CRC identi
 
 ## Save handling
 
-`saves` and `folders.saves` locations are collected into one deterministic `.romora-saves.zip` archive per installed port. Directory trees, single files, and filename wildcards are supported. Archive paths, metadata, entry count, individual and total uncompressed sizes, destination types, and overlapping paths are validated before restore; symlinks, keys, setup inputs, managed delivery copies, caches, and common executable/game-image files are excluded. Restores stage all file content before replacement and retain backups. Empty local locations do not overwrite an archive. Same-count save-location changes map by declared slot order.
+`saves` and `folders.saves` locations are packed into one ordinary ZIP per installed port (`<port>.romora-saves.zip`), each file under the last name of its declared folder (`{data}/saves` becomes `saves/...`; a second folder of the same name gets `saves-2`). There is no metadata inside. Directory trees, single files, and filename wildcards are supported.
+
+Before a start, Romora puts the current save in place whatever the file times say; replaced files are kept beside the new ones. Save files that reached the game's save folder under another name, imported or uploaded to RomM by hand, go in once, whether a ZIP or a loose file of any type. In those, a file goes to the declared folder its path names, else over the file of that name the port already has, else to a matching wildcard, else to the declared save folder. Paths, entry count, and sizes are checked before anything is written; symlinks, keys, setup inputs, managed delivery copies, caches, and common executable/game-image files are left out. Empty local locations do not overwrite an archive.
 
 ## Unsupported or limited behavior
 

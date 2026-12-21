@@ -44,7 +44,11 @@ add() { # <name> <command...>
 
 # Ports
 add dusklight gh_apk dusklight TwilitRealm/dusklight '*android-arm64.apk'
-add windwakerhd gh_apk windwakerhd ZeldaWWHDRecomp/ZeldaWWHDRecomp '*android-x86_64.apk'
+if [ "${ROMORA_APK_PATCH_TEST:-0}" = 1 ]; then
+  add windwakerhd gh_apk windwakerhd ZeldaWWHDRecomp/ZeldaWWHDRecomp '*android-arm64.apk'
+else
+  add windwakerhd gh_apk windwakerhd ZeldaWWHDRecomp/ZeldaWWHDRecomp '*android-x86_64.apk'
+fi
 add ghostship gh_apk ghostship HarbourMasters/Ghostship '*-Android.zip'
 # Emulators
 add skyemu gh_apk skyemu skylersaleh/SkyEmu 'SkyEmu-*-Android.apk'
@@ -54,6 +58,7 @@ add armsx2 gh_apk armsx2 ARMSX2/ARMSX2 'ARMSX2-*-a13-*.apk'
 add armsx3 gh_apk armsx3 ARMSX2/ARMSX3 'ARMSX3-*-a13-*.apk'
 add peanuts gh_apk peanuts igawa6/peanuts-native 'PeanutsNative-*.apk'
 add cemu gh_apk cemu sapphirerhodonite/cemu '*.apk'
+add vita3k gh_apk vita3k Vita3K/Vita3K 'android-latest.apk'
 eden_tag=$(curl -sfL https://git.eden-emu.dev/api/v1/repos/eden-emu/eden/releases?limit=1 | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['tag_name'])")
 add eden url_apk eden "https://git.eden-emu.dev/eden-emu/eden/releases/download/$eden_tag/Eden-Android-$eden_tag-standard.apk"
 banana=$(curl -sfL "https://git.eden-emu.dev/api/v1/repos/Wick3dPhant0m/BananaNative/releases?limit=1" | python3 -c "import json,sys;r=json.load(sys.stdin)[0];print(next(a['browser_download_url'] for a in r['assets'] if a['name'].endswith('.apk')))")

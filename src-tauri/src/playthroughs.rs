@@ -3,8 +3,10 @@
 //! Each game syncs with one channel: the one picked in its info, else "default", the one other
 //! RomM apps use. Each upload becomes a new snapshot, so RomM keeps every version. Which
 //! channel each game uses is remembered in `<saves>/.romora/playthroughs.json`, beside the sync
-//! state, so it moves with the folder. Servers without channels, games without a ROM file, and
-//! games with several save files keep syncing plain saves on the implicit default.
+//! state, so it moves with the folder. A channel holds one save: for a game whose saves travel
+//! in an archive that is the archive, and raw files brought in beside it stay plain saves.
+//! Servers without channels, games without a ROM file, and games with several save files and no
+//! archive keep syncing plain saves on the implicit default.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -78,21 +80,58 @@ pub(crate) struct ChannelRemote {
     file_id: i64,
     channel: Mutex<Option<Channel>>,
     plain_until_first_push: bool,
+    /// The archive the channel is for; other files are plain saves. None: any file.
+    archive: Option<String>,
+    /// The channel nobody had to pick, where plain saves count too.
+    implicit: bool,
+}
+
+/// The one archive a game's saves travel in: on this device, or the channel's current save.
+/// None when there is none, or several (played as different ports).
+fn archive_of<'a>(local: impl Iterator<Item = &'a String>, current: Option<&'a String>) -> Option<String> {
+    let found: std::collections::BTreeSet<&String> = local.chain(current).filter(|n| n.ends_with(crate::save_files::ARCHIVE)).collect();
+    (found.len() == 1).then(|| found.into_iter().next().cloned()).flatten()
+}
+
+/// What RomM holds for a game: the channel's save, and the plain saves that are not its
+/// older copies.
+fn beside(current: Option<RemoteSave>, plain: Vec<RemoteSave>, archive: Option<&str>) -> Vec<RemoteSave> {
+    let Some(current) = current else { return plain };
+    let others = plain.into_iter().filter(|s| archive.is_some_and(|a| s.file_name != a) && s.file_name != current.file_name);
+    others.chain([current.clone()]).collect()
+}
+
+impl ChannelRemote {
+    fn current(&self, rom_id: i64) -> Option<RemoteSave> {
+        self.channel.locked().as_ref().and_then(|c| c.current.clone()).and_then(|s| s.as_remote_save(rom_id))
+    }
 }
 
 impl Remote for ChannelRemote {
     async fn list(&self, rom_id: i64) -> Result<Vec<RemoteSave>, String> {
-        let current = self.channel.locked().as_ref().and_then(|c| c.current.clone());
-        match current.and_then(|s| s.as_remote_save(rom_id)) {
-            Some(s) => Ok(vec![s]),
-            None if self.plain_until_first_push => romm::list_saves(&self.auth, Some(rom_id)).await,
-            None => Ok(Vec::new()),
-        }
+        let current = self.current(rom_id);
+        let plain = match current {
+            None if self.plain_until_first_push => true,
+            None => false,
+            Some(_) => self.implicit && self.archive.is_some(),
+        };
+        let plain = if plain { romm::list_saves(&self.auth, Some(rom_id)).await? } else { Vec::new() };
+        Ok(beside(current, plain, self.archive.as_deref()))
+    }
+    fn can_be_gone(&self, rom_id: i64, file: &str) -> bool {
+        // A channel holds one save: under another name, this one was replaced, not deleted.
+        self.archive.as_deref().is_none_or(|a| a == file) && self.current(rom_id).is_none_or(|s| s.file_name == file)
+    }
+    fn wants(&self, rom_id: i64, file: &str) -> bool {
+        self.plain_until_first_push && self.current(rom_id).is_none() && self.archive.as_deref().is_none_or(|a| a == file)
     }
     async fn fetch(&self, save: &RemoteSave) -> Result<Vec<u8>, String> {
         romm::download_save(&self.auth, save).await
     }
     async fn store(&self, rom_id: i64, file: &str, bytes: Vec<u8>) -> Result<RemoteSave, String> {
+        if self.archive.as_deref().is_some_and(|a| a != file) {
+            return romm::upload_save(&self.auth, rom_id, None, file, bytes).await;
+        }
         let (id, expected) = {
             let c = self.channel.locked();
             (c.as_ref().map(|c| c.id.clone()), c.as_ref().and_then(|c| c.current_snapshot_id))
@@ -111,10 +150,11 @@ impl Remote for ChannelRemote {
         }
         let Pushed::Stored(snapshot) = pushed else { return Err("Another device keeps changing this playthrough. Try again.".into()) };
         let saved = snapshot.as_remote_save(rom_id).ok_or("RomM stored the playthrough without its save")?;
-        if let Some(c) = self.channel.locked().as_mut() {
-            c.current_snapshot_id = Some(snapshot.id);
-            c.current = Some(snapshot);
-        }
+        let mut channel = self.channel.locked();
+        // The server just made the channel: later files of this sync need to know it isn't empty.
+        let c = channel.get_or_insert_with(|| Channel { id: String::new(), label: DEFAULT_LABEL.into(), current_snapshot_id: None, current: None, snapshot_count: 0, is_own: true });
+        c.current_snapshot_id = Some(snapshot.id);
+        c.current = Some(snapshot);
         Ok(saved)
     }
 }
@@ -171,6 +211,18 @@ impl Remote for GameRemote {
             Self::Channel(r) => r.store(rom_id, file, bytes).await,
         }
     }
+    fn can_be_gone(&self, rom_id: i64, file: &str) -> bool {
+        match self {
+            Self::Plain(_) => true,
+            Self::Channel(r) => r.can_be_gone(rom_id, file),
+        }
+    }
+    fn wants(&self, rom_id: i64, file: &str) -> bool {
+        match self {
+            Self::Plain(_) => false,
+            Self::Channel(r) => r.wants(rom_id, file),
+        }
+    }
 }
 
 /// The remote a game's saves sync with.
@@ -182,13 +234,16 @@ pub(crate) async fn remote_for(auth: &RommAuth, root: &Path, rom: &Rom) -> Resul
     if picked.as_ref().is_some_and(|id| !list.iter().any(|c| &c.id == id)) {
         return Err("The selected channel is no longer available. Choose a channel in the game's saves.".into());
     }
-    if saves::local_files(&saves::game_dir(root, rom)).len() > 1 {
+    let channel = chosen(&list, picked.as_deref()).cloned();
+    let local = saves::local_files(&saves::game_dir(root, rom));
+    let current = channel.as_ref().and_then(|c| c.current.as_ref()?.as_remote_save(rom.id)).map(|s| s.file_name);
+    let archive = archive_of(local.keys(), current.as_ref());
+    if local.len() > 1 && archive.is_none() {
         if picked.is_none() { return Ok(plain()); }
         return Err("This game has several save files. Keep one active save format before syncing a channel.".into());
     }
-    let channel = chosen(&list, picked.as_deref()).cloned();
     let plain_until_first_push = channel.as_ref().is_none_or(|c| c.label == DEFAULT_LABEL && c.current.is_none());
-    Ok(GameRemote::Channel(ChannelRemote { auth: auth.clone(), file_id, channel: Mutex::new(channel), plain_until_first_push }))
+    Ok(GameRemote::Channel(ChannelRemote { auth: auth.clone(), file_id, channel: Mutex::new(channel), plain_until_first_push, archive, implicit: picked.is_none() }))
 }
 
 // ---------- Commands ----------
@@ -339,6 +394,120 @@ mod tests {
 
     fn channel(id: &str, label: &str) -> Channel {
         Channel { id: id.into(), label: label.into(), current_snapshot_id: None, current: None, snapshot_count: 0, is_own: true }
+    }
+
+    fn save(name: &str) -> RemoteSave {
+        serde_json::from_value(serde_json::json!({ "id": 1, "rom_id": 7, "file_name": name, "file_size_bytes": 1, "updated_at": "2026-12-21T19:18:00Z" })).unwrap()
+    }
+
+    fn remote(current: Option<&str>, archive: Option<&str>) -> ChannelRemote {
+        let current = current.map(|n| serde_json::from_value(serde_json::json!({ "id": 3, "created_at": "2026-12-21T19:18:00Z", "save": { "id": 4, "file_name": n } })).unwrap());
+        let auth = serde_json::from_value(serde_json::json!({ "url": "http://127.0.0.1:9", "username": "", "access_expires_at": 0 })).unwrap();
+        ChannelRemote { auth, file_id: 1, plain_until_first_push: current.is_none(), channel: Mutex::new(Some(Channel { current, ..channel("b", DEFAULT_LABEL) })), archive: archive.map(String::from), implicit: true }
+    }
+
+    const CARD: &str = "dusklight-card-a.romora-saves.zip";
+    const RAW: &str = "01-GZ2E-gczelda2.gci";
+
+    #[test]
+    fn a_channel_is_for_the_archive_whatever_lies_beside_it() {
+        let of = |local: &[&str], current: Option<&str>| {
+            let local: Vec<String> = local.iter().map(|n| n.to_string()).collect();
+            archive_of(local.iter(), current.map(String::from).as_ref())
+        };
+        assert_eq!(of(&[RAW, "01-GZ2E-gczelda2 [2026-12-15_22-16-30-182].gci", CARD], None).as_deref(), Some(CARD));
+        assert_eq!(of(&[RAW], Some(CARD)).as_deref(), Some(CARD), "a device that doesn't have it yet");
+        assert_eq!(of(&["Mario.eep", "Mario.mpk"], None), None);
+        assert_eq!(of(&["other.romora-saves.zip", CARD], None), None, "two ports");
+
+        let names = |v: Vec<RemoteSave>| v.into_iter().map(|s| s.file_name).collect::<Vec<_>>();
+        let plain = || vec![save(CARD), save(RAW)];
+        assert_eq!(names(beside(None, plain(), Some(CARD))), [CARD, RAW], "saves from before channels");
+        assert_eq!(beside(Some(save(CARD)), plain(), Some(CARD)).len(), 2, "the channel's, not the plain copy too");
+        assert_eq!(names(beside(Some(save("Game.sav")), vec![save("Game.srm")], None)), ["Game.sav"]);
+    }
+
+    #[test]
+    fn an_empty_default_channel_wants_the_save_and_a_replaced_file_is_not_gone() {
+        let empty = remote(None, Some(CARD));
+        assert!(empty.wants(7, CARD) && !empty.wants(7, RAW));
+        assert!(empty.can_be_gone(7, CARD));
+        let full = remote(Some(CARD), Some(CARD));
+        assert!(!full.wants(7, CARD) && !full.can_be_gone(7, RAW));
+        // The raw file was the channel's save until the game packed its own.
+        assert!(!remote(Some(RAW), Some(CARD)).can_be_gone(7, CARD));
+        assert!(remote(Some("Game.sav"), None).can_be_gone(7, "Game.sav"));
+    }
+
+    /// A RomM with one empty default channel; notes what is uploaded where.
+    fn server() -> (String, std::sync::Arc<Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let log = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen = log.clone();
+        std::thread::spawn(move || {
+            let mut current = serde_json::Value::Null;
+            for (n, stream) in listener.incoming().enumerate() {
+                let mut stream = stream.unwrap();
+                let (mut data, mut buf) = (Vec::new(), [0u8; 4096]);
+                let text = loop {
+                    let n = stream.read(&mut buf).unwrap();
+                    data.extend_from_slice(&buf[..n]);
+                    let text = String::from_utf8_lossy(&data).into_owned();
+                    let Some(head) = text.find("\r\n\r\n") else { assert!(n > 0); continue };
+                    let size: usize = text[..head].lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap())).unwrap_or(0);
+                    let start = data.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+                    if data.len() >= start + size || n == 0 { break text; }
+                };
+                let line = text.lines().next().unwrap_or_default().to_string();
+                let file = text.split("filename=\"").nth(1).and_then(|t| t.split('"').next()).unwrap_or_default().to_string();
+                let at = format!("2026-12-21T19:18:{:02}Z", n % 60);
+                let body = if line.starts_with("GET /api/roms/") {
+                    serde_json::json!({ "files": [{ "id": 5, "file_name": "x" }] })
+                } else if line.starts_with("GET /api/channels") {
+                    serde_json::json!([{ "id": "c", "label": "default", "current": current, "current_snapshot_id": current["id"] }])
+                } else if line.starts_with("POST /api/snapshots") {
+                    seen.locked().push(format!("channel {file}"));
+                    current = serde_json::json!({ "id": n, "created_at": at, "save": { "id": n, "file_name": file } });
+                    current.clone()
+                } else if line.starts_with("POST /api/saves") {
+                    seen.locked().push(format!("plain {file}"));
+                    serde_json::json!({ "id": n, "rom_id": 7, "file_name": file, "updated_at": at })
+                } else {
+                    serde_json::json!([])
+                };
+                let body = body.to_string();
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (url, log)
+    }
+
+    #[test]
+    fn the_games_archive_reaches_its_channel_with_raw_files_beside_it() {
+        let root = std::env::temp_dir().join(format!("romora-channel-archive-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let rom: Rom = serde_json::from_value(serde_json::json!({ "id": 7, "name": "Zelda", "fs_name": "Zelda.iso", "platform_slug": "ngc" })).unwrap();
+        let dir = saves::game_dir(&root, &rom);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in [RAW, "01-GZ2E-gczelda2 [2026-12-15_22-16-30-182].gci", CARD] { std::fs::write(dir.join(name), name).unwrap(); }
+        let (url, log) = server();
+        let auth: RommAuth = serde_json::from_value(serde_json::json!({ "url": url, "username": "", "access_token": "t", "access_expires_at": i64::MAX })).unwrap();
+        let sync = || tauri::async_runtime::block_on(async {
+            let remote = remote_for(&auth, &root, &rom).await.unwrap();
+            saves::sync_rom(&remote, &root, &rom, &Default::default()).await.unwrap()
+        });
+        sync();
+        let sent = log.locked().clone();
+        assert_eq!(sent.iter().filter(|s| s.starts_with("channel ")).collect::<Vec<_>>(), [&format!("channel {CARD}")]);
+        assert_eq!(sent.len(), 3);
+        // Played: only the new archive goes up, and nothing is asked.
+        std::fs::write(dir.join(CARD), b"more progress").unwrap();
+        let r = sync();
+        assert!(r.gone_from_romm.is_empty() && r.conflicts.is_empty() && r.errors.is_empty());
+        assert_eq!(log.locked()[3..], [format!("channel {CARD}")]);
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]

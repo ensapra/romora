@@ -1,5 +1,9 @@
 # App container on Android
 
+An alternative, off-by-default [experimental APK save bridge](android-patching.md) installs
+patched apps directly into Android. Enabling it turns off the container; existing copies and
+saves remain separate.
+
 **Status:** on by default since 2026-12-16 (saves syncing is the point). Every Android build has it; the player can switch it off in Settings › Store › "Install Android apps inside Romora".
 
 ## Why

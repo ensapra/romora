@@ -904,6 +904,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { available: false, on: false } as T;
     case "set_app_container":
       return undefined as T;
+    case "app_patching":
+      return { available: false, on: false } as T;
+    case "set_app_patching":
+      return undefined as T;
     case "app_support":
       return (storeItems.find((i) => i.id === args.id)?.support ?? null) as T;
     case "app_versions":
@@ -941,6 +945,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "list_save_backups":
       return backups as T;
+    case "save_programs":
+      return Object.fromEntries((args.files as string[]).map((f) => [f, /\.SaveRAM$/.test(f) ? "BizHawk" : /\.sav$/.test(f) ? "mGBA" : "ares"])) as T;
     case "romm_game_id":
       return (String(args.id).startsWith("romm:") ? args.id : null) as T;
     case "sync_game_saves": {

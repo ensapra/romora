@@ -1,0 +1,66 @@
+package dev.romora.app;
+
+import android.content.*;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.util.Log;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+/** Test-only shell endpoint. Never included in Romora's production APK. */
+public final class PatchTestReceiver extends BroadcastReceiver {
+    @Override public void onReceive(Context context, Intent intent) {
+        PendingResult pending = goAsync();
+        new Thread(() -> {
+            try {
+                String action = intent.getStringExtra("operation");
+                if (action.equals("patch")) {
+                    File output = PatchedApps.patch(context, new File(context.getExternalFilesDir(null), "input.apk"));
+                    java.nio.file.Files.copy(output.toPath(), new File(context.getExternalFilesDir(null), "patched.apk").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    Uri tree = PatchedApps.tree(context, intent.getStringExtra("package"));
+                    if (tree == null) throw new IOException("No authenticated save bridge");
+                    String path = intent.getStringExtra("subpath");
+                    String id = "root";
+                    Uri uri = null;
+                    String[] parts = path.split("/");
+                    for (int i = 0; i < parts.length; i++) {
+                        String name = parts[i];
+                        String child = find(context, tree, id, name);
+                        if (child == null) {
+                            if (action.equals("check")) throw new IOException("Save missing after APK update");
+                            uri = DocumentsContract.createDocument(context.getContentResolver(), DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                                i == parts.length - 1 ? "application/octet-stream" : DocumentsContract.Document.MIME_TYPE_DIR, name);
+                            if (uri == null) throw new IOException("Create failed: " + name);
+                            child = DocumentsContract.getDocumentId(uri);
+                        }
+                        id = child;
+                    }
+                    uri = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                    if (!action.equals("check")) {
+                        try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt")) { out.write("romora-save-roundtrip".getBytes(StandardCharsets.UTF_8)); }
+                    }
+                    try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+                        byte[] bytes = new byte[128]; int n = in.read(bytes);
+                        if (!new String(bytes, 0, n, StandardCharsets.UTF_8).equals("romora-save-roundtrip")) throw new IOException("Save content differs");
+                    }
+                    if (action.equals("roundtrip")) {
+                        try {
+                            context.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, "data/../escaped"));
+                            throw new AssertionError("Traversal accepted");
+                        } catch (SecurityException expected) { }
+                    }
+                }
+                Log.i("RomoraPatchTest", "PASS " + action);
+            } catch (Throwable e) { Log.e("RomoraPatchTest", "FAIL " + intent.getStringExtra("operation"), e); }
+            finally { pending.finish(); }
+        }).start();
+    }
+    private static String find(Context context, Uri tree, String parent, String name) {
+        try (android.database.Cursor cursor = context.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent),
+            new String[]{"document_id", "_display_name"}, null, null, null)) {
+            while (cursor != null && cursor.moveToNext()) if (name.equals(cursor.getString(1))) return cursor.getString(0);
+            return null;
+        }
+    }
+}

@@ -40,6 +40,7 @@ mod playthroughs;
 mod romm_live;
 mod saves;
 mod save_formats;
+mod save_files;
 mod save_support;
 mod favourites;
 mod secrets;
@@ -292,6 +293,7 @@ pub fn run() {
             saves::set_backups_per_save,
             saves::set_save_conversion,
             launcher::save_conversion,
+            launcher::save_programs,
             launcher::check_saves,
             playthroughs::playthroughs,
             playthroughs::use_playthrough,
@@ -307,6 +309,8 @@ pub fn run() {
             platform::applications::android_permissions,
             platform::container::app_container,
             platform::container::set_app_container,
+            platform::patched::app_patching,
+            platform::patched::set_app_patching,
             platform::applications::open_android_permission,
             downloads::download_game,
             downloads::list_downloads,

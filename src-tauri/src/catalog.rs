@@ -385,7 +385,7 @@ impl SaveLocation {
     pub fn reachable_on_android(&self) -> bool {
         self.in_shared_storage()
             || (self.provider.is_some() && self.path.starts_with("{provider}"))
-            || (self.in_app_files() && crate::platform::container::is_active())
+            || (self.in_app_files() && (crate::platform::container::is_active() || crate::platform::patched::is_active()))
     }
 
     /// Android: whether it lies in the app's own folders (`{app_files}`, `{app_data}`), which

@@ -532,6 +532,8 @@ export const api = {
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: (id?: string) => call<SaveEntry[]>("list_saves", { id }),
   /** RomM ID for a local game sharing the server copy's saves. */
+  /** The port or emulator each save file belongs to (file name -> its name), where it can be told. */
+  savePrograms: (id: string, files: string[]) => call<Record<string, string>>("save_programs", { id, files }),
   rommGameId: (id: string) => call<string | null>("romm_game_id", { id }),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
@@ -591,6 +593,8 @@ export const api = {
   /** Experimental app container (Android container build only). */
   appContainer: () => call<{ available: boolean; on: boolean }>("app_container"),
   setAppContainer: (on: boolean) => call<void>("set_app_container", { on }),
+  appPatching: () => call<{ available: boolean; on: boolean }>("app_patching"),
+  setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
