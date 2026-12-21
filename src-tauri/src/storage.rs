@@ -299,9 +299,10 @@ pub async fn set_storage_folder(
             check_move(&from, &to)?;
             if move_files {
                 let (f, t) = (from.clone(), to.clone());
+                let progress = app.clone();
                 let report = tauri::async_runtime::spawn_blocking(move || {
                     merge_into(&f, &t, &mut |done, total| {
-                        let _ = app.emit("move-progress", MoveProgress { place, done, total });
+                        let _ = progress.emit("move-progress", MoveProgress { place, done, total });
                     })
                 })
                 .await
@@ -313,6 +314,9 @@ pub async fn set_storage_folder(
             }
             let is_default = to == lib.default_folder(place);
             lib.set_folder(place, if is_default { None } else { Some(to) })?;
+            if place == Place::Roms {
+                let _ = app.emit("games-changed", ());
+            }
         }
         Ok::<FolderChange, String>(FolderChange { folders: describe(folders(&lib)).await?, kept })
     }

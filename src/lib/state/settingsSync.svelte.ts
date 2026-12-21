@@ -27,7 +27,7 @@ const CONFIG_SYNC = "romora-config-sync";
 const CONFIGS = "romora-configs";
 // What each setting held in its config file on this device when last read or written.
 const CONFIGS_SEEN = "romora-configs-seen";
-// Not perRow: how many games fit a row depends on the device's screen, so each keeps its own.
+// Cover height stays on this device so each screen keeps its own sizing.
 const SYNCED_KEYS = ["theme", "buttonLayout", "artShape", "showName", "showPlatform", "homeArtShape", "artFit", "homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode", "libraryGroup", "storeSections", "hideAi", "infoWallpaper", "raSignedOutNote"] as const;
 
 type Synced = Partial<Pick<typeof prefs, (typeof SYNCED_KEYS)[number]>>;

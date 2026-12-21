@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { prefs } from "$lib/state/prefs.svelte";
+  import { coverHeight, prefs } from "$lib/state/prefs.svelte";
 
   /** Rows of placeholder covers shown before the games load, in the size and shape from Settings. */
   let { rows = 2 }: { rows?: number } = $props();
@@ -8,20 +8,21 @@
 <div
   class="grid-skeleton"
   aria-hidden="true"
-  style:--per-row={prefs.perRow}
+  style:--cover-height={coverHeight()}
   style:--art-ratio={prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4"}
 >
-  {#each Array(prefs.perRow * rows) as _}<div class="skeleton"></div>{/each}
+  {#each Array(6 * rows) as _}<div class="skeleton"></div>{/each}
 </div>
 
 <style>
   /* Same columns and gaps as GameGrid, so nothing jumps when the real covers arrive. */
   .grid-skeleton {
-    display: grid;
-    grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 22px 18px;
   }
   .skeleton {
+    height: var(--cover-height);
     aspect-ratio: var(--art-ratio);
     border-radius: var(--radius);
     background: var(--surface);

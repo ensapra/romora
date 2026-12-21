@@ -57,6 +57,12 @@ test("Home options open below the strip of games and restore its position and fo
   const selected = cardButton(page, "Pokémon Emerald");
   const opener = selected.getByRole("button", { name: "Game info" });
   await opener.focus();
+  // Adaptive widths settle after the artwork loads; opening options must preserve
+  // that loaded layout rather than the placeholder's initial aspect ratio.
+  await expect.poll(() => homeCards(page).evaluateAll((cards) => cards.every((card) => {
+    const image = card.querySelector("img");
+    return image?.complete && image.naturalWidth > 0;
+  }))).toBe(true);
   const before = await selected.boundingBox();
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "Pokémon Emerald" });

@@ -529,6 +529,8 @@ export const api = {
   /** One of `Details.screenshots` kept on the game's server, as a `data:` address (never stored). */
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: () => call<SaveEntry[]>("list_saves"),
+  /** RomM ID for a local game's matching server copy, if saves sync with RomM. */
+  rommGameId: (id: string) => call<string | null>("romm_game_id", { id }),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
   playthroughs: (id: string) => call<Playthrough[] | null>("playthroughs", { id }),
@@ -681,6 +683,7 @@ export const api = {
   rommAccount: () => call<{ url: string; username: string } | null>("romm_account"),
   /** Settings › RomM: signs in (games from RomM keep using it; otherwise it's for saves, BIOS and covers). */
   rommConnect: (url: string, username: string, password: string) => call<{ ok: boolean; message: string }>("romm_connect", { url, username, password }),
+  rommDisconnect: () => call<void>("romm_disconnect"),
   /** Connects with the saved RomM sign-in and says how it went. */
   rommCheck: () => call<{ ok: boolean; message: string }>("romm_check"),
   downloadSettings: () => call<DownloadSettings>("download_settings"),

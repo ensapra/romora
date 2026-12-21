@@ -102,14 +102,21 @@ impl Library {
     /// Where a kind of file lives now: the player's choice, or the default.
     pub fn folder(&self, place: Place) -> PathBuf {
         let cfg = self.config.locked();
-        let legacy = if place == Place::Roms { cfg.download_dir.clone() } else { None };
-        cfg.folders.get(&place).cloned().or(legacy).unwrap_or_else(|| self.default_folder(place))
+        self.configured_folder(&cfg, place)
+    }
+
+    fn configured_folder(&self, cfg: &AppConfig, place: Place) -> PathBuf {
+        let legacy = if place == Place::Roms { cfg.download_dir.as_ref() } else { None };
+        cfg.folders.get(&place).or(legacy).cloned().unwrap_or_else(|| self.default_folder(place))
     }
 
     pub fn set_folder(&self, place: Place, path: Option<PathBuf>) -> Result<(), String> {
         self.update_config(|c| {
             if place == Place::Roms {
                 c.download_dir = None;
+                if let Some(LibrarySource::Downloaded { path: root }) = &mut c.source {
+                    *root = path.clone().unwrap_or_else(|| self.default_folder(place));
+                }
             }
             match path {
                 Some(p) => c.folders.insert(place, p),
@@ -172,6 +179,14 @@ impl Library {
     pub(crate) async fn fetch_roms(&self) -> Result<Vec<Rom>, String> {
         let auth = self.romm_auth().await?;
         let roms = romm::list_roms(&auth).await?;
+        let cfg = self.config.locked();
+        let current = match (&cfg.source, &cfg.romm) {
+            (Some(LibrarySource::Romm(a)), _) => Some(a),
+            (_, separate) => separate.as_ref(),
+        };
+        if !current.is_some_and(|a| a.url == auth.url && a.username == auth.username) {
+            return Err("The RomM connection changed while loading games.".into());
+        }
         save_json(&self.roms_file(), &roms);
         *self.roms.locked() = roms.clone();
         Ok(roms)
@@ -333,7 +348,7 @@ impl Library {
         let _refreshing = self.romm_refresh.lock().await;
         let mut auth = match self.source_config(source_id).map(|s| s.source) {
             Some(LibrarySource::Romm(auth)) => auth,
-            Some(LibrarySource::Local { .. } | LibrarySource::SafFolder { .. }) => return Err("This source is not a RomM server".into()),
+            Some(LibrarySource::Local { .. } | LibrarySource::Downloaded { .. } | LibrarySource::SafFolder { .. }) => return Err("This source is not a RomM server".into()),
             None => return Err("This RomM source was removed".into()),
         };
         if !auth.signed_in() {

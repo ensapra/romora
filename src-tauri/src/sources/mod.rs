@@ -89,6 +89,7 @@ impl Source {
         match &source.source {
             LibrarySource::Romm(auth) => Source::Romm(romm::RommSource::new(source.id.clone(), source.legacy_ids, auth.clone())),
             LibrarySource::Local { path } => Source::Folder(folder::FolderSource::new(path.clone(), source.id.clone(), source.legacy_ids)),
+            LibrarySource::Downloaded { path } => Source::Folder(folder::FolderSource::downloaded(path.clone(), source.id.clone(), source.legacy_ids)),
             LibrarySource::SafFolder { uri, label } => Source::SafFolder(saf::SafFolderSource { id: source.id.clone(), uri: uri.clone(), label: label.clone(), legacy_ids: source.legacy_ids }),
         }
     }

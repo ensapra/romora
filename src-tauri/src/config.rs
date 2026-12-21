@@ -52,6 +52,8 @@ impl RommAuth {
 pub enum LibrarySource {
     Romm(RommAuth),
     Local { path: PathBuf },
+    /// The primary RomM library's downloads, available while disconnected.
+    Downloaded { path: PathBuf },
     /// Android Storage Access Framework tree; `uri` is opaque and never treated as a path.
     SafFolder { uri: String, label: String },
 }
@@ -124,6 +126,7 @@ impl AppConfig {
             id: Self::PRIMARY.into(),
             name: match &source {
                 LibrarySource::Local { path } => path.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| "Games folder".into()),
+                LibrarySource::Downloaded { .. } => "Downloaded games".into(),
                 LibrarySource::Romm(auth) => auth.url.clone(),
                 LibrarySource::SafFolder { label, .. } => label.clone(),
             },
@@ -141,6 +144,14 @@ impl AppConfig {
         let before = self.sources.len();
         self.sources.retain(|source| source.id != id);
         before != self.sources.len()
+    }
+
+    pub fn disconnect_romm(&mut self, downloads: PathBuf) {
+        if matches!(self.source, Some(LibrarySource::Romm(_))) {
+            self.source = Some(LibrarySource::Downloaded { path: downloads });
+        }
+        self.romm = None;
+        self.save_target = SaveTarget::Folder;
     }
 
     pub fn save(&self, dir: &Path) -> Result<(), String> {
@@ -212,6 +223,25 @@ mod tests {
         assert!(cfg.remove_source("legacy"));
         assert!(cfg.source.is_none());
         assert_eq!(cfg.all_sources().len(), 1);
+    }
+
+    #[test]
+    fn disconnect_romm_keeps_downloads_and_independent_sources() {
+        let json = r#"{
+          "source":{"kind":"romm","url":"https://main","username":"player","access_expires_at":0},
+          "romm":{"url":"https://saves","username":"player","access_expires_at":0},
+          "sources":[{"id":"other","name":"Other server","kind":"romm","url":"https://other","username":"player","access_expires_at":0}]
+        }"#;
+        let mut cfg: AppConfig = serde_json::from_str(json).unwrap();
+        cfg.disconnect_romm("/downloads".into());
+        assert!(matches!(&cfg.source, Some(LibrarySource::Downloaded { path }) if path == Path::new("/downloads")));
+        assert!(cfg.romm.is_none());
+        assert_eq!(cfg.save_target, SaveTarget::Folder);
+        assert_eq!(cfg.sources[0].id, "other");
+
+        cfg.source = Some(LibrarySource::Local { path: "/chosen".into() });
+        cfg.disconnect_romm("/downloads".into());
+        assert!(matches!(&cfg.source, Some(LibrarySource::Local { path }) if path == Path::new("/chosen")));
     }
 
     #[test]

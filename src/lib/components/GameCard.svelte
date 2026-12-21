@@ -8,7 +8,7 @@
   import { scale } from "svelte/transition";
   import { api, type Game } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { prefs, type RevealMode } from "$lib/state/prefs.svelte";
+  import { coverHeight, prefs, type RevealMode } from "$lib/state/prefs.svelte";
   import { lib, removal, removalNote, type Stage } from "$lib/state/state.svelte";
   import { fill, fillOf, watchFill } from "$lib/state/fill.svelte";
 
@@ -65,17 +65,10 @@
     rawRatio = img.naturalWidth / img.naturalHeight;
     natural = Math.min(1.6, Math.max(0.55, rawRatio));
   }
-  /** "Keep layout": where the centred picture sits in the card, so the title and the highlight
-      ring hug the picture rather than the empty card around it. */
-  const frameInset = $derived.by(() => {
-    if (prefs.artFit !== "frame" || !rawRatio || !cover) return { x: "0%", y: "0%" };
-    const box = prefs.homeArtShape === "square" ? 1 : 3 / 4;
-    return rawRatio < box
-      ? { x: `${((1 - rawRatio / box) / 2) * 100}%`, y: "0%" }
-      : { x: "0%", y: `${((1 - box / rawRatio) / 2) * 100}%` };
-  });
   const artRatio = $derived(
-    prefs.artFit === "adapt" && natural ? `${natural}` : prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4",
+    prefs.artFit === "frame" && rawRatio ? `${rawRatio}`
+      : prefs.artFit === "adapt" && natural ? `${natural}`
+      : prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4",
   );
   function revealClass(mode: RevealMode) { return mode === "hover" ? "reveal-hover" : mode === "never" ? "reveal-never" : ""; }
 
@@ -174,7 +167,7 @@
   }
 </script>
 
-<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home style:--fx={frameInset.x} style:--fy={frameInset.y} bind:this={el}>
+<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home style:--fx="0%" style:--fy="0%" style:--cover-height={coverHeight()} bind:this={el}>
   <button
     class="art"
     style:--art-ratio={artRatio}
@@ -285,7 +278,8 @@
   .art {
     position: relative;
     aspect-ratio: var(--art-ratio, 3 / 4);
-    width: 100%;
+    height: var(--cover-height);
+    width: auto;
     padding: 0;
     border: 0;
     border-radius: var(--radius);
