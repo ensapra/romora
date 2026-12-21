@@ -15,14 +15,15 @@ export function ratingLine(o: PlayOption): string {
   return parts.join(" · ");
 }
 
-/** Green ticks always come first. With a save, each status group is ordered by what happens to it:
+/** Favourites come first, then green ticks, then warnings. With a save, each group is ordered by what happens to it:
  * it works, then it converts, then unknown, then it starts without it; inside each, the catalogs' order (recommendation, score)
  * stays. Never recommend one the save doesn't work with: the recommendation moves to the first
  * that works (else converts); with none, nothing is recommended. A favourite ("Your pick") stays. */
 const SAVE_RANK: Record<string, number> = { works: 0, converts: 1, unknown: 2, new: 3 };
 export function recommendForSave(options: PlayOption[], compat: SaveCompatReport | null | undefined): PlayOption[] {
   const statusRank = (o: PlayOption) => Number(playStatus(o, compat?.options[o.id], compat?.file).kind !== "ok");
-  if (!compat?.file) return [...options].sort((a, b) => statusRank(a) - statusRank(b));
+  const priority = (a: PlayOption, b: PlayOption) => Number(b.favourite) - Number(a.favourite) || statusRank(a) - statusRank(b);
+  if (!compat?.file) return [...options].sort(priority);
   const rank = (o: PlayOption) => SAVE_RANK[compat.options[o.id] ?? "unknown"] ?? 2;
   const ok = (o: PlayOption) => rank(o) <= 1;
   const current = options.find((o) => o.recommended);
@@ -30,7 +31,7 @@ export function recommendForSave(options: PlayOption[], compat: SaveCompatReport
   const best = keep ? current : options.find((o) => rank(o) === 0) ?? options.find((o) => rank(o) === 1);
   return options
     .map((o, i) => ({ o: { ...o, recommended: o.id === best?.id }, i }))
-    .sort((a, b) => statusRank(a.o) - statusRank(b.o) || rank(a.o) - rank(b.o) || Number(b.o.recommended) - Number(a.o.recommended) || a.i - b.i)
+    .sort((a, b) => priority(a.o, b.o) || rank(a.o) - rank(b.o) || Number(b.o.recommended) - Number(a.o.recommended) || a.i - b.i)
     .map((x) => x.o);
 }
 
