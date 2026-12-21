@@ -271,8 +271,9 @@ pub(super) async fn run(
         if let Some((loc, folder)) = self::app_folders::patched(app, &m.saves, platform, &game.platform, &android.package, &game.id)? {
             let at = bridge::Where { provider: Some(&folder.copy), ..at };
             if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
-                notes.extend(kept_note(&m.name, bridge::put_in_place(&game.save_dir, &bridge, &game.path)?));
-                folder.push(app)?;
+                let placed = bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+                notes.extend(kept_note(&m.name, placed));
+                if placed > 0 { folder.push(app)?; }
             }
         } else if let Some(loc) = app_saves {
             // Saves in the app's own folder, which it shares through Android's file picker:

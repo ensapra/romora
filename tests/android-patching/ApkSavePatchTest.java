@@ -65,6 +65,10 @@ public final class ApkSavePatchTest {
         catch (IOException expected) { require(expected.getMessage().contains("already"), "Double patch diagnosis"); }
         byte[] manifest;
         try (ZipFile zip = new ZipFile(fixture)) { manifest = zip.getInputStream(zip.getEntry("AndroidManifest.xml")).readAllBytes(); }
+        AndroidManifestBlock legacy = AndroidManifestBlock.load(new ByteArrayInputStream(manifest));
+        legacy.setMinSdkVersion(21); legacy.refreshFull();
+        AndroidManifestBlock raised = AndroidManifestBlock.load(new ByteArrayInputStream(ApkSavePatch.manifest(new ByteArrayInputStream(legacy.getBytes()), "test.romora")));
+        require(raised.getMinSdkVersion() == 26, "Patched APK enforces provider minimum SDK");
         AndroidManifestBlock shared = AndroidManifestBlock.load(new ByteArrayInputStream(manifest));
         shared.getManifestElement().getOrCreateAndroidAttribute("sharedUserId", 0x0101000b).setValueAsString("test.shared"); shared.refreshFull();
         try { ApkSavePatch.manifest(new ByteArrayInputStream(shared.getBytes()), "test.romora"); throw new AssertionError("Shared user accepted"); } catch (IOException expected) { }

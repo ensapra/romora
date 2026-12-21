@@ -318,11 +318,6 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         val local = safeDestination(args.local)
         val parts = args.subpath.split('/').filter { it.isNotEmpty() }
         if (parts.any { it == "." || it == ".." || it.contains('\\') }) throw SecurityException("Unsafe folder path")
-        // Never collect files left over from an earlier snapshot, including when the app
-        // removed the complete save folder since the last pull.
-        if (patched && args.direction == "pull" && local.exists()) {
-          if (!local.deleteRecursively()) throw IOException("Could not refresh the save snapshot")
-        }
         var docId = DocumentsContract.getTreeDocumentId(tree)
         val count = intArrayOf(0)
         for (part in parts) {
@@ -331,10 +326,11 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
               DocumentsContract.buildDocumentUriUsingTree(tree, docId), DocumentsContract.Document.MIME_TYPE_DIR, part)
               ?.let { DocumentsContract.getDocumentId(it) } ?: throw IOException("Could not create $part")
           } else {
+            if (patched && local.exists() && !local.deleteRecursively()) throw IOException("Could not remove the stale save snapshot")
             invoke.resolve(JSObject().put("files", 0)); return@execute
           }
         }
-        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count, patched) else pullTree(tree, docId, local, 0, count)
+        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count, patched) else pullTree(tree, docId, local, 0, count, patched)
         invoke.resolve(JSObject().put("files", files))
       } catch (e: Exception) {
         invoke.reject(accessError(e))
@@ -342,19 +338,20 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  private data class Child(val id: String, val name: String, val dir: Boolean, val modified: Long)
+  private data class Child(val id: String, val name: String, val dir: Boolean, val modified: Long, val size: Long)
 
   private fun children(tree: Uri, parentId: String, count: IntArray): List<Child> {
     val out = mutableListOf<Child>()
     activity.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId),
       arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-        DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+        DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c ->
       while (c.moveToNext()) {
         if (++count[0] > maxEntries) throw IOException("This folder holds too many files to sync")
         val id = c.getString(0) ?: continue
         val name = c.getString(1) ?: continue
         if (name == "." || name == ".." || name.contains('/') || name.contains('\\')) continue
-        out.add(Child(id, name, c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR, if (c.isNull(3)) 0L else c.getLong(3)))
+        out.add(Child(id, name, c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR, if (c.isNull(3)) 0L else c.getLong(3), if (c.isNull(4)) -1L else c.getLong(4)))
       }
     } ?: throw IOException("The app's folder is unavailable")
     return out
@@ -363,14 +360,24 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
   private fun childId(tree: Uri, parentId: String, name: String): String? =
     children(tree, parentId, intArrayOf(0)).firstOrNull { it.name == name }?.id
 
-  private fun pullTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray): Int {
+  private fun pullTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray, refresh: Boolean = false): Int {
     if (depth > maxDepth) throw IOException("The folder is nested too deeply")
     var copied = 0
-    for (child in children(tree, docId, count)) {
+    val remote = children(tree, docId, count)
+    if (refresh) {
+      // Prune removed snapshot files, without recopying unchanged save trees every ten seconds.
+      val names = remote.map { it.name }.toSet()
+      for (old in local.listFiles() ?: emptyArray()) {
+        if (old.name !in names && !old.deleteRecursively()) throw IOException("Could not remove a stale snapshot file")
+      }
+    }
+    for (child in remote) {
       val target = File(local, child.name)
+      if (refresh && target.exists() && target.isDirectory != child.dir && !target.deleteRecursively()) throw IOException("Could not refresh the snapshot file type")
       if (child.dir) {
-        copied += pullTree(tree, child.id, target, depth + 1, count)
-      } else if (!target.exists() || child.modified > target.lastModified()) {
+        if (refresh && !target.exists() && !target.mkdirs()) throw IOException("Could not create the save snapshot folder")
+        copied += pullTree(tree, child.id, target, depth + 1, count, refresh)
+      } else if (!target.exists() || (if (refresh) child.modified != target.lastModified() || child.size != target.length() else child.modified > target.lastModified())) {
         copyUri(DocumentsContract.buildDocumentUriUsingTree(tree, child.id), target, null)
         if (child.modified > 0) target.setLastModified(child.modified)
         copied++

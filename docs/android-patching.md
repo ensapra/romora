@@ -23,7 +23,8 @@ Existing Addon save rules translate `{app_data}` and `{app_files}` into those ro
 console overrides, wildcard matching and archive names retain their existing behavior. Only the
 configured save subtree is copied into a per-game snapshot. Romora pulls before restore and on
 return, pushes restored saves before launch, and refreshes the snapshot while checking for stable
-files. Pulls replace stale snapshots, and restores write even if their timestamps are older.
+files. Pulls prune removed files and copy changed sizes or timestamps (including older ones),
+so stability checks avoid recopying an unchanged save tree. Restores write even if their timestamps are older.
 Provider failures leave the game's sync pending. RetroArch retains its configured shared save
 folder and the existing shared-storage permission flow.
 

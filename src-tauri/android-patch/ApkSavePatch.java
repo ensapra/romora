@@ -23,6 +23,8 @@ public final class ApkSavePatch {
             throw new IOException("Split APKs and shared-user apps are not supported by save patching");
         ResXmlElement application = doc.getApplicationElement();
         if (application == null) throw new IOException("APK has no application");
+        Integer minimum = doc.getMinSdkVersion();
+        if (minimum == null || minimum < 26) doc.setMinSdkVersion(26);
         String pkg = doc.getPackageName();
         if (pkg == null || !pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+") || pkg.equals(owner)) throw new IOException("Invalid patch target");
         Iterator<ResXmlElement> providers = application.getElements("provider");
