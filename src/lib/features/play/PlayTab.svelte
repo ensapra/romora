@@ -6,12 +6,14 @@
   import GameGrid from "$lib/components/GameGrid.svelte";
   import { installStage, lib } from "$lib/state/state.svelte";
   import { edgeFade } from "$lib/utils/edgeFade";
+  import HomeShelf from "./HomeShelf.svelte";
 
   let { query, onInfo, onBrowse, focusId }: { query: string; onInfo: (g: Game, cover: string | null) => void; onBrowse: () => void; focusId?: string } =
     $props();
 
   // Home is a playable collection: a ROM must be present and have an installed way to play it.
   const ready = $derived(lib.games.filter((g) => g.downloaded && lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined)));
+  let selectedId = $state<string | undefined>();
 
   $effect(() => {
     if (!focusId) return;
@@ -27,10 +29,12 @@
     <p class="muted">Install a game and its way to play to add it here.</p>
     <button class="btn primary" onclick={onBrowse}>Open library</button>
   </div>
-{:else}
+{:else if focusId}
   <div class="home-collection" use:edgeFade>
     <GameGrid games={ready} {query} {onInfo} {focusId} home />
   </div>
+{:else}
+  <HomeShelf games={ready} {query} {onInfo} bind:selectedId />
 {/if}
 
 <style>
