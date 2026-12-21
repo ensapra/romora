@@ -3,7 +3,7 @@
   import type { Game } from "$lib/api/api";
   import GameCard from "./GameCard.svelte";
   import { askDownload, cardJob, installStage, jobFor, lib, playOrShow, removeGame, toggleDownload } from "$lib/state/state.svelte";
-  import { prefs } from "$lib/state/prefs.svelte";
+  import { coverHeight, prefs } from "$lib/state/prefs.svelte";
   import { byRecentPlay } from "$lib/utils/order";
 
   let {
@@ -32,7 +32,7 @@
     return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
-    `--art-ratio: ${prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4"}; --per-row: ${prefs.perRow}`,
+    `--art-ratio: ${prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4"}; --cover-height: ${coverHeight()}`,
   );
 
   const shown = $derived(
@@ -82,10 +82,10 @@
 
 <style>
   .grid {
-    display: grid;
-    grid-template-columns: repeat(var(--per-row, 6), minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 22px 18px;
-    /* "Adapt" cards differ in height; they line up on their bottom edge, like boxes on a shelf. */
+    /* Width follows the artwork; every cover keeps the chosen height. */
     align-items: end;
   }
   .home-card { min-width: 0; }

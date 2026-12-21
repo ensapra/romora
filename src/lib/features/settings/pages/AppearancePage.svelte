@@ -27,8 +27,8 @@
   ];
   const artFits: { id: ArtFit; label: string; hint: string }[] = [
     { id: "crop", label: "Crop", hint: "Fill the card, trimming the edges" },
-    { id: "frame", label: "Keep layout", hint: "Same card shape, with bars around the art" },
-    { id: "adapt", label: "Adapt", hint: "The card follows the art's own shape" },
+    { id: "frame", label: "Keep layout", hint: "Show the whole cover at the chosen height" },
+    { id: "adapt", label: "Adapt", hint: "Follow the artwork shape at the chosen height" },
   ];
   const homeOptions: { key: "homeTitleMode" | "homeConsoleMode" | "homeTagMode" | "homeActionsMode"; label: string }[] = [
     { key: "homeTitleMode", label: "Title" },
@@ -78,8 +78,8 @@
     <ChoiceControl label="If artwork doesn't fit" options={artFits} value={prefs.artFit} onchange={(value) => setPref("artFit", value)} />
   </SettingRow>
   <SettingRow>
-    {#snippet caption()}<label for="games-per-row">Per row · {prefs.perRow}</label>{/snippet}
-    <input id="games-per-row" class="slider" type="range" min="2" max="10" step="1" aria-label="Games per row" value={prefs.perRow} oninput={(e) => setPref("perRow", Number(e.currentTarget.value))} />
+    {#snippet caption()}<label for="cover-height">Cover height · {prefs.coverSize}</label>{/snippet}
+    <input id="cover-height" class="slider" type="range" min="1" max="10" step="1" aria-label="Cover height" aria-valuetext={`${prefs.coverSize} of 10`} value={prefs.coverSize} oninput={(e) => setPref("coverSize", Number(e.currentTarget.value))} />
   </SettingRow>
   {#each homeOptions as option (option.key)}
     <RevealModeControl label={option.label} value={prefs[option.key]} onchange={(value) => setPref(option.key, value)} />

@@ -273,7 +273,7 @@
     {:else if section.id === "consoles"}
       <section class="store-row" aria-label="Consoles">
         <h2 class="section-title">Consoles <span class="count">{consoles.length}</span></h2>
-        <div class="folder-grid" style="--per-row: {prefs.perRow}">
+        <div class="folder-grid">
           {#each consoles as c (c.id)}
             <FolderTile id={c.id} name={name(c.id)} sub={folderLine(c)} onclick={() => openFolder(c.id)}>
               {#snippet art()}<ConsoleArt id={c.id} />{/snippet}

@@ -206,7 +206,7 @@
     {/if}
   </section>
 {:else if prefs.libraryGroup === "console" && !query.trim()}
-  <div class="folder-grid" style="--per-row: {prefs.perRow}">
+  <div class="folder-grid">
     {#each byConsole.folders as f (f.id)}
       <FolderTile id={f.id} name={f.name} sub={folderLine(f)} off={!inUse(f)} onclick={() => openFolder(f.id)}>
         {#snippet art()}<ConsoleArt id={f.id} />{/snippet}
