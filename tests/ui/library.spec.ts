@@ -262,14 +262,18 @@ test("a save changed here and on RomM is asked about before Play", async ({ libr
   await expect(page.getByRole("status").filter({ hasText: "Pokémon Emerald" })).toContainText("Playing with", { timeout: 5_000 });
 });
 
-test("the game's info lists RomM playthroughs and starts a new one", async ({ library: page }) => {
+test("the game's info groups saves by channel and creates and switches channels", async ({ library: page }) => {
   await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
   const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
-  const plays = saves.getByRole("list", { name: "Playthroughs" });
+  const plays = saves.getByRole("list", { name: "Channels" });
   await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");
-  await saves.getByRole("textbox", { name: "New playthrough name" }).fill("100% run");
-  await saves.getByRole("button", { name: "Start" }).click();
+  await saves.getByRole("textbox", { name: "New channel name" }).fill("100% run");
+  await expect(saves.getByRole("list", { name: "default saves" })).toContainText("Game.sav");
+  await expect(saves.getByRole("list", { name: "default saves" })).toContainText("Current");
+  await saves.getByRole("button", { name: "Create channel" }).click();
   await expect(plays.getByRole("button", { name: "100% run, playing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(plays.getByRole("button", { name: "100% run, playing" })).toContainText("No save yet");
+  await expect(saves.getByRole("list", { name: "default saves" })).toContainText("Game.sav");
   await plays.getByRole("button", { name: "Play default" }).click();
   await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");
 });

@@ -28,7 +28,7 @@ export function compatNote(c: SaveCompat | null | undefined): string | null {
 /** "12 min ago", "3 h ago", "2 days ago", then a date: when a save or backup was written.
  * Takes an ISO time or Unix seconds. */
 export function savedWhen(t: string | number): string {
-  const d = typeof t === "number" ? new Date(t * 1000) : new Date(t);
+  const d = typeof t === "number" || /^\d+$/.test(t) ? new Date(Number(t) * 1000) : new Date(t);
   const mins = Math.floor((Date.now() - d.getTime()) / 60_000);
   if (mins < 60) return `${Math.max(1, mins)} min ago`;
   if (mins < 60 * 24) return `${Math.floor(mins / 60)} h ago`;

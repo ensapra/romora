@@ -195,7 +195,8 @@ test("RomM: its own section signs in and says how the connection went @phone", a
   await expect(page.getByLabel("Server address")).toHaveValue("https://romm.home.lan");
   await page.getByRole("button", { name: "Connect and verify" }).click();
   await expect(page.getByText(/Connected to romm\.home\.lan · RomM 4\.4, signed in as pau/)).toBeVisible({ timeout: 5_000 });
-  await expect(page.getByRole("switch", { name: "Sync saves automatically" })).toBeVisible();
+  await expect(page.getByText(/Saves and backups stay in your selected local saves folder/)).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Sync saves automatically" })).toHaveCount(0);
 });
 
 test("RomM disconnect can be confirmed, persists, and allows reconnecting @phone", async ({ library: page }) => {
@@ -205,8 +206,7 @@ test("RomM disconnect can be confirmed, persists, and allows reconnecting @phone
   await page.getByRole("button", { name: "Disconnect from RomM?" }).click();
   await expect(page.getByText("Disconnected from RomM. Local games and saves are kept.")).toBeVisible();
   const sync = page.getByRole("switch", { name: "Sync saves automatically" });
-  await expect(sync).toBeDisabled();
-  await expect(sync).toHaveAttribute("aria-checked", "false");
+  await expect(sync).toHaveCount(0);
 
   await page.reload();
   await openSettings(page, "RomM");
@@ -218,9 +218,11 @@ test("RomM disconnect can be confirmed, persists, and allows reconnecting @phone
   await page.getByLabel("Password").fill("example");
   await page.getByRole("button", { name: "Connect and verify" }).click();
   await expect(page.getByText(/Connected to romm\.home\.lan/)).toBeVisible();
-  await expect(sync).toBeEnabled();
-  await expect(sync).toHaveAttribute("aria-checked", "false");
+  await expect(sync).toHaveCount(0);
+  await expect(page.getByText(/While signed in, saves also sync automatically/)).toBeVisible();
 });
+
+
 
 test("order lists: games and BIOS in Library, ports and emulators in Store, covers in Appearance", async ({ library: page }) => {
   await openSettings(page, "Store");
@@ -284,7 +286,10 @@ test("RomM, Achievements and Saves share row spacing and control alignment @phon
       expect(rows[i].height, `${section}: equal row heights`).toBe(rows[0].height);
       expect(rows[i].controlHeight, `${section}: equal control heights`).toBe(rows[0].controlHeight);
     }
-    measurements.push(rows[0]);
+    // Introductory text and group headings may move the first row vertically.
+    // Compare the shared row dimensions and horizontal control alignment.
+    const { y, ...alignment } = rows[0];
+    measurements.push(alignment);
   }
   for (const row of measurements.slice(1)) {
     expect(row).toEqual(measurements[0]);

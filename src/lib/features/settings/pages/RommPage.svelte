@@ -2,9 +2,8 @@
   import { onMount } from "svelte";
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
-  import Toggle from "$lib/ui/Toggle.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
-  import { api, type SaveTarget, type SetupState } from "$lib/api/api";
+  import { api, type SetupState } from "$lib/api/api";
 
   // RomM has its own section for now (Pau 2026-12-07); later it moves to an Addon SDK.
   let { setup, onConnectionChanged }: { setup: SetupState; onConnectionChanged: () => Promise<void> } = $props();
@@ -14,7 +13,6 @@
   let rommPassword = $state("");
   let rommSignedIn = $state(false);
   let connectionAction = $state<"connect" | "disconnect" | null>(null);
-  let changingTarget = $state(false);
   let rommNote = $state<{ ok: boolean; text: string } | null>(null);
   async function connectRomm() {
     connectionAction = "connect";
@@ -44,7 +42,6 @@
       rommUser = "";
       rommPassword = "";
       rommSignedIn = false;
-      saveTarget = "folder";
       await onConnectionChanged();
       rommNote = { ok: true, text: "Disconnected from RomM. Local games and saves are kept." };
     } catch (e) {
@@ -54,25 +51,6 @@
     }
   }
 
-  // Saves can sync once RomM is signed in, also when that happened on this page just now.
-  const rommAvailable = $derived(setup.saves_sync_supported || rommSignedIn);
-  let saveTarget = $state<SaveTarget>("romm");
-  $effect.pre(() => {
-    saveTarget = setup.saves_sync_supported ? setup.save_target : "folder";
-  });
-  async function setTarget(t: SaveTarget) {
-    if (t === "romm" && !rommAvailable) return;
-    const before = saveTarget;
-    saveTarget = t;
-    changingTarget = true;
-    try {
-      await api.setSaveTarget(t);
-    } catch {
-      saveTarget = before;
-    } finally {
-      changingTarget = false;
-    }
-  }
   onMount(() => {
     api.rommAccount().then((a) => { if (a) { rommUrl = a.url; rommUser = a.username; rommSignedIn = true; } }).catch(() => {});
   });
@@ -93,15 +71,11 @@
   </SettingRow>
   <!-- Signs in with what's typed above (or checks the saved sign-in) and says plainly whether it worked. -->
   <div class="check-row">
-    <button class="btn primary" disabled={!!connectionAction || changingTarget || !rommUrl.trim() || (!rommSignedIn && (!rommUser.trim() || !rommPassword))} onclick={connectRomm}>{connectionAction === "connect" ? "Connecting…" : "Connect and verify"}</button>
+    <button class="btn primary" disabled={!!connectionAction || !rommUrl.trim() || (!rommSignedIn && (!rommUser.trim() || !rommPassword))} onclick={connectRomm}>{connectionAction === "connect" ? "Connecting…" : "Connect and verify"}</button>
     {#if rommSignedIn}
-      <ConfirmButton label={connectionAction === "disconnect" ? "Disconnecting…" : "Disconnect"} confirmLabel="Disconnect from RomM?" disabled={!!connectionAction || changingTarget} onConfirm={disconnectRomm} />
+      <ConfirmButton label={connectionAction === "disconnect" ? "Disconnecting…" : "Disconnect"} confirmLabel="Disconnect from RomM?" disabled={!!connectionAction} onConfirm={disconnectRomm} />
     {/if}
     {#if rommNote}<span class="small" class:error={!rommNote.ok} class:ok-note={rommNote.ok}>{rommNote.text}</span>{/if}
   </div>
 </SettingGroup>
-<SettingGroup>
-  <Toggle checked={saveTarget === "romm"} disabled={!rommAvailable || !!connectionAction || changingTarget} onclick={() => setTarget(saveTarget === "romm" ? "folder" : "romm")}>
-    <span>Sync saves automatically</span>
-  </Toggle>
-</SettingGroup>
+<p class="muted small">Saves and backups stay in your selected local saves folder. While signed in, saves also sync automatically with this RomM server. This connection is shared by games, saves, BIOS and covers.</p>

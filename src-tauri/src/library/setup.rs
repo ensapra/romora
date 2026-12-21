@@ -24,8 +24,7 @@ pub struct SetupState {
     save_target: SaveTarget,
     /// RomM address used for saves when games come from a folder.
     saves_romm_url: Option<String>,
-    /// Save sync with RomM needs the first source to be RomM, or a saves-only sign-in.
-    /// Games from added sources keep their saves on this device.
+    /// Whether the shared RomM connection is configured for additional uploads.
     saves_sync_supported: bool,
     saves_sync_disabled_reason: Option<String>,
     /// Folder picking: desktop paths, or the system folder picker on Android.
@@ -46,7 +45,7 @@ pub fn setup_state(lib: State<'_, Library>) -> SetupState {
     SetupState {
         saves_sync_supported,
         saves_sync_disabled_reason: (!saves_sync_supported)
-            .then(|| "Save sync needs a RomM server as your first source, or a RomM sign-in for saves.".to_string()),
+            .then(|| "Sign in to RomM in Settings to also upload local saves.".to_string()),
         source,
         romm_url,
         username,
@@ -81,15 +80,20 @@ pub async fn romm_login(
 pub async fn romm_login_saves(lib: State<'_, Library>, url: String, username: String, password: String) -> Result<(), String> {
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
+    lib.forget_roms();
     lib.update_config(|c| {
-        c.romm = Some(auth);
-        c.save_target = SaveTarget::Romm;
+        if matches!(c.source, Some(LibrarySource::Romm(_))) {
+            c.source = Some(LibrarySource::Romm(auth));
+        } else {
+            c.romm = Some(auth);
+        }
     })
 }
 
 #[tauri::command]
 pub fn set_save_target(lib: State<'_, Library>, target: SaveTarget) -> Result<(), String> {
-    lib.update_config(|c| c.save_target = target)
+    let _ = target; // Compatibility with older frontends; connection now controls uploads.
+    lib.update_config(|c| c.save_target = SaveTarget::Folder)
 }
 
 /// Signs in to the same RomM server and account again, e.g. so a sign-in from before
@@ -155,6 +159,7 @@ pub async fn romm_connect(lib: State<'_, Library>, url: String, username: String
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
     {
+        let _syncing = crate::saves::SYNC_LOCK.lock().await;
         let _refreshing = lib.romm_refresh.lock().await;
         let replace_catalog = {
             let cfg = lib.config.locked();
@@ -241,14 +246,20 @@ pub async fn set_local_folder(lib: State<'_, Library>, path: serde_json::Value) 
             if !root.is_dir() { return Err(format!("{} is not a folder", root.display())); }
             let games = crate::sources::folder::scan(&root);
             let platforms = games.iter().map(|g| &g.platform).collect::<std::collections::HashSet<_>>().len();
-            lib.update_config(|c| c.source = Some(LibrarySource::Local { path: root }))?;
+            lib.update_config(|c| {
+                if let Some(LibrarySource::Romm(auth)) = &c.source { c.romm = Some(auth.clone()); }
+                c.source = Some(LibrarySource::Local { path: root });
+            })?;
             Ok(FolderScan { platforms, games: games.len() })
         }
         crate::platform::storage::Selection::SafTree { uri, label } => {
             let games = crate::sources::saf::scan_tree(&lib.app_handle, uri.as_str(), AppConfig::PRIMARY).await?;
             let platforms = games.iter().map(|game| &game.platform).collect::<std::collections::HashSet<_>>().len();
             let count = games.len();
-            lib.update_config(|c| c.source = Some(LibrarySource::SafFolder { uri: uri.as_str().to_string(), label }))?;
+            lib.update_config(|c| {
+                if let Some(LibrarySource::Romm(auth)) = &c.source { c.romm = Some(auth.clone()); }
+                c.source = Some(LibrarySource::SafFolder { uri: uri.as_str().to_string(), label });
+            })?;
             Ok(FolderScan { platforms, games: count })
         }
     }
@@ -325,7 +336,7 @@ fn source_info(source: &SourceConfig, connected: bool, error: Option<String>) ->
 
 #[tauri::command]
 pub fn list_source_types() -> Vec<crate::sources::registry::SourceTypeInfo> {
-    crate::sources::registry::source_types()
+    crate::sources::registry::source_types().into_iter().filter(|s| s.id != "romm").collect()
 }
 
 /// Every source with whether it can be reached now.
@@ -417,10 +428,23 @@ pub async fn add_romm_source(
     username: String,
     password: String,
 ) -> Result<SourceInfo, String> {
+    if super::romm_set_up(&lib.config()) {
+        return Err("Romora uses one RomM connection. Change it in Settings › RomM.".into());
+    }
     let url = romm::normalize_url(&url)?;
     let auth = romm::login(&url, username.trim(), &password).await?;
-    let fallback = reqwest::Url::parse(&url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_else(|| url.clone());
-    add_source_config(&lib, LibrarySource::Romm(auth), source_name(name, fallback))
+    let _ = name;
+    lib.forget_roms();
+    lib.update_config(|cfg| {
+        if cfg.source.is_none() || matches!(cfg.source, Some(LibrarySource::Downloaded { .. })) {
+            cfg.source = Some(LibrarySource::Romm(auth));
+        } else {
+            cfg.romm = Some(auth);
+        }
+    })?;
+    let cfg = lib.config();
+    let source = SourceConfig { id: AppConfig::PRIMARY.into(), name: url, source: cfg.source.filter(|s| matches!(s, LibrarySource::Romm(_))).unwrap_or_else(|| LibrarySource::Romm(cfg.romm.unwrap())), legacy_ids: true };
+    Ok(source_info(&source, true, None))
 }
 
 /// Adds a source of a registered type from the form values the UI collected.
