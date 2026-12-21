@@ -47,7 +47,11 @@ public final class ApkSavePatchTest {
             }
             AndroidManifestBlock manifest = AndroidManifestBlock.load(after.getInputStream(after.getEntry("AndroidManifest.xml")));
             require(manifest.getPackageName().equals("dev.romora.patchtest"), "Package identity preserved");
-            require(manifest.listApplicationElementsByTag("provider").stream().anyMatch(p -> ApkSavePatch.PROVIDER.equals(p.searchAttributeByResourceId(0x01010003).getValueAsString())), "Provider registered");
+            boolean providerFound = false;
+            for (com.reandroid.arsc.chunk.xml.ResXmlElement provider : manifest.listApplicationElementsByTag("provider")) {
+                if (ApkSavePatch.PROVIDER.equals(provider.searchAttributeByResourceId(0x01010003).getValueAsString())) providerFound = true;
+            }
+            require(providerFound, "Provider registered");
         }
         // Verify actual ZIP data offsets, including a stored native library after compressed entries.
         byte[] archive = Files.readAllBytes(output.toPath());
