@@ -72,6 +72,12 @@ rhai = { version = "1", default-features = false, features = ["std", "sync", "se
 sevenz-rust2 = { version = "0.27", default-features = false, features = ["util", "compress"] }
 lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz", "encoder"] }
 
+# Run the Rhai interpreter with optimizations in debug/test builds too. Live catalogs
+# contain thousands of entries; an unoptimized interpreter can exhaust the script's
+# wall-clock budget even though the same bounded script finishes in release builds.
+[profile.dev.package.rhai]
+opt-level = 2
+
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1

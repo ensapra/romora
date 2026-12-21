@@ -34,7 +34,7 @@
       // Ways with no file for this device aren't offered: they would only fail to download.
       .then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id)))
       .then((o) => {
-        options = o;
+        options = recommendForSave(o, null);
         api.saveCompat(game.id, o.map((x) => x.id)).then((c) => ((compat = c), (options = recommendForSave(o, c))), () => {});
         favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
       })
