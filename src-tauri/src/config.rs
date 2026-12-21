@@ -71,12 +71,13 @@ pub struct SourceConfig {
     pub legacy_ids: bool,
 }
 
-/// Where saves are kept: only in the saves folder, or also synced with RomM.
+/// Legacy preference retained for compatibility. Saves always use the local folder;
+/// the shared RomM connection enables uploads independently of this value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SaveTarget {
-    Folder,
     #[default]
+    Folder,
     Romm,
 }
 
@@ -146,11 +147,33 @@ impl AppConfig {
         before != self.sources.len()
     }
 
+    /// Consolidates older independent connections without deleting downloaded files.
+    pub fn single_romm(&mut self, downloads: &Path) {
+        if matches!(self.source, Some(LibrarySource::Romm(_))) {
+            self.romm = None;
+        }
+        for source in &mut self.sources {
+            if let LibrarySource::Romm(auth) = &source.source {
+                if self.romm.is_none() && !matches!(self.source, Some(LibrarySource::Romm(_))) {
+                    self.romm = Some(auth.clone());
+                }
+                source.source = LibrarySource::Downloaded { path: downloads.join("sources").join(crate::library::sanitize(&source.id)) };
+            }
+        }
+        // The folder is always the primary save destination. A sign-in adds sync.
+        self.save_target = SaveTarget::Folder;
+    }
+
     pub fn disconnect_romm(&mut self, downloads: PathBuf) {
         if matches!(self.source, Some(LibrarySource::Romm(_))) {
-            self.source = Some(LibrarySource::Downloaded { path: downloads });
+            self.source = Some(LibrarySource::Downloaded { path: downloads.clone() });
         }
         self.romm = None;
+        for source in &mut self.sources {
+            if matches!(source.source, LibrarySource::Romm(_)) {
+                source.source = LibrarySource::Downloaded { path: downloads.join("sources").join(crate::library::sanitize(&source.id)) };
+            }
+        }
         self.save_target = SaveTarget::Folder;
     }
 
@@ -212,6 +235,38 @@ mod tests {
     fn missing_file_is_default() {
         let cfg = AppConfig::load(Path::new("/definitely/not/here"));
         assert!(cfg.source.is_none());
+        assert_eq!(cfg.save_target, SaveTarget::Folder);
+    }
+
+    #[test]
+    fn single_connection_keeps_primary_and_preserves_other_downloads() {
+        let json = r#"{
+          "source":{"kind":"romm","url":"https://main","username":"player","access_expires_at":0},
+          "romm":{"url":"https://saves","username":"player","access_expires_at":0},
+          "sources":[{"id":"other","name":"Other server","kind":"romm","url":"https://other","username":"player","access_expires_at":0}]
+        }"#;
+        let mut cfg: AppConfig = serde_json::from_str(json).unwrap();
+        cfg.single_romm(Path::new("/downloads"));
+        assert!(cfg.romm.is_none());
+        assert!(matches!(&cfg.source, Some(LibrarySource::Romm(a)) if a.url == "https://main"));
+        assert!(matches!(&cfg.sources[0].source, LibrarySource::Downloaded { path } if path == Path::new("/downloads/sources/other")));
+        assert_eq!(cfg.save_target, SaveTarget::Folder);
+        cfg.single_romm(Path::new("/downloads"));
+        assert!(cfg.romm.is_none());
+    }
+
+    #[test]
+    fn single_connection_promotes_added_server_next_to_local_folder() {
+        let json = r#"{
+          "source":{"kind":"local","path":"/games"},
+          "sources":[{"id":"other","name":"Server","kind":"romm","url":"https://other","username":"player","access_token":"rmm_test","access_expires_at":0}]
+        }"#;
+        let mut cfg: AppConfig = serde_json::from_str(json).unwrap();
+        cfg.single_romm(Path::new("/downloads"));
+        assert!(matches!(&cfg.source, Some(LibrarySource::Local { path }) if path == Path::new("/games")));
+        assert_eq!(cfg.romm.as_ref().unwrap().access_token, "rmm_test");
+        cfg.single_romm(Path::new("/downloads"));
+        assert_eq!(cfg.romm.as_ref().unwrap().url, "https://other");
     }
 
     #[test]
