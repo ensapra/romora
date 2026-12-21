@@ -530,6 +530,8 @@ export const api = {
   /** One of `Details.screenshots` kept on the game's server, as a `data:` address (never stored). */
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: (id?: string) => call<SaveEntry[]>("list_saves", { id }),
+  /** RomM ID for a local game sharing the server copy's saves. */
+  rommGameId: (id: string) => call<string | null>("romm_game_id", { id }),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
   playthroughs: (id: string) => call<Playthrough[] | null>("playthroughs", { id }),

@@ -222,6 +222,8 @@ test("RomM disconnect can be confirmed, persists, and allows reconnecting @phone
   await expect(page.getByText(/While signed in, saves also sync automatically/)).toBeVisible();
 });
 
+
+
 test("order lists: games and BIOS in Library, ports and emulators in Store, covers in Appearance", async ({ library: page }) => {
   await openSettings(page, "Store");
   const ports = page.getByRole("list", { name: "Ports order" });
@@ -284,7 +286,10 @@ test("RomM, Achievements and Saves share row spacing and control alignment @phon
       expect(rows[i].height, `${section}: equal row heights`).toBe(rows[0].height);
       expect(rows[i].controlHeight, `${section}: equal control heights`).toBe(rows[0].controlHeight);
     }
-    measurements.push(rows[0]);
+    // Introductory text and group headings may move the first row vertically.
+    // Compare the shared row dimensions and horizontal control alignment.
+    const { y, ...alignment } = rows[0];
+    measurements.push(alignment);
   }
   for (const row of measurements.slice(1)) {
     expect(row).toEqual(measurements[0]);

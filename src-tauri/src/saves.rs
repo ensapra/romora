@@ -639,6 +639,12 @@ pub async fn save_dir(lib: &Library, game_id: &str) -> Result<PathBuf, String> {
 
 // ---------- Commands ----------
 
+/// The RomM game ID whose saves are shared by this game, if any.
+#[tauri::command]
+pub async fn romm_game_id(lib: State<'_, Library>, id: String) -> Result<Option<String>, String> {
+    Ok(synced_rom(&lib, &id).await?.map(|rom| format!("romm:{}", rom.id)))
+}
+
 /// Syncs one game's saves now.
 #[tauri::command]
 pub async fn sync_game_saves(app: AppHandle, id: String) -> Result<Report, String> {

@@ -1,6 +1,6 @@
 <script lang="ts" module>
-  /** The banner that loaded for each game this session (null: none did), so later tiles skip the misses. */
-  const found = new Map<string, string | null>();
+  /** Successful banners shared across views; failed attempts remain retryable. */
+  const found = new Map<string, string>();
 </script>
 
 <script lang="ts">
@@ -30,7 +30,7 @@
   const game = $derived(item.games.find((g) => !inConsole || g.platform === inConsole) ?? item.games[0]);
   const key = $derived(game ? `${tall ? "tall" : "wide"}|${item.id}|${game.platform}|${game.title}` : "");
   const tries = $derived.by(() => {
-    if (!game || found.get(key) === null) return [];
+    if (!game) return [];
     if (found.has(key)) return [found.get(key)!];
     // The port's own pictures first, when its source gives them; guessed ones after.
     const own = (list: (string | null | undefined)[]) => list.filter((u): u is string => !!u && /^https:\/\//.test(u));
@@ -41,6 +41,7 @@
   let loaded = $state(false);
   $effect(() => {
     void key;
+    void tries;
     attempt = 0;
     loaded = false;
   });
@@ -52,7 +53,6 @@
   function missed() {
     if (attempt + 1 < tries.length) attempt++;
     else {
-      found.set(key, null);
       attempt = tries.length;
     }
   }

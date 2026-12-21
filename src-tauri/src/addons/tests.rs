@@ -215,6 +215,29 @@ fn obtainium() -> Vec<Manifest> {
 }
 
 #[test]
+fn obtainium_reads_split_source_files_and_object_settings() {
+    let pack = json!({
+        "Obtainium-Emulation-Pack-main/src/apps/aps3e.json": {
+            "id": "aenu.aps3e", "url": "https://github.com/aenu1/aps3e",
+            "name": "aPS3e", "categories": ["Emulator"], "overrideSource": "GitHub",
+            "additionalSettings": { "about": "PlayStation 3 emulator", "apkFilterRegEx": "arm64.*apk$" }
+        },
+        "Obtainium-Emulation-Pack-main/src/settings.json": { "groupBy": "category" },
+        "Obtainium-Emulation-Pack-main/tests/fixture.json": {
+            "id": "example.fixture", "categories": ["Emulator"]
+        }
+    });
+    let (entries, report) = read_catalog(&addon("obtainium-emulators"), responses(json!({ "pack": pack }))).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(report.skipped, 0);
+    let entry = &entries[0];
+    assert_eq!(entry.source.repo, "aenu1/aps3e");
+    assert_eq!(entry.systems, ["ps3"]);
+    let build = entry.build_for("android").unwrap();
+    assert_eq!(build.android.as_ref().unwrap().package, "aenu.aps3e");
+}
+
+#[test]
 fn scoop_lists_windows_emulators_by_their_own_repository() {
     let entries = scoop();
     let ids: Vec<_> = entries.iter().map(|e| e.source_id.as_str()).collect();

@@ -919,6 +919,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "list_save_backups":
       return backups as T;
+    case "romm_game_id":
+      return (String(args.id).startsWith("romm:") ? args.id : null) as T;
     case "sync_game_saves": {
       await sleep(900);
       // Saves that were not here come down through Downloads, like the real sync.

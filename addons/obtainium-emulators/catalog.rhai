@@ -85,7 +85,18 @@ fn page_of(url, s) {
 fn catalog(r, ctx) {
     let out = [];
     let seen = #{};
-    for a in r.pack.apps {
+    // Current upstream stores one app per src/apps/*.json; older cached packs use apps.
+    let apps = [];
+    if type_of(r.pack.apps) == "array" {
+        apps = r.pack.apps;
+    } else {
+        for path in r.pack.keys() {
+            if path.contains("/src/apps/") && path.ends_with(".json") {
+                apps.push(r.pack[path]);
+            }
+        }
+    }
+    for a in apps {
         let cats = if type_of(a.categories) == "array" { a.categories } else { [] };
         if !("Emulator" in cats) { continue; }
         // Track-only items carry a number, not a package name.
@@ -93,6 +104,7 @@ fn catalog(r, ctx) {
         let url = text_of(a.url);
         let s = #{};
         if type_of(a.additionalSettings) == "string" { s = parse_json(a.additionalSettings); }
+        else if type_of(a.additionalSettings) == "map" { s = a.additionalSettings; }
         if type_of(s) != "map" { s = #{}; }
         if s.includePrereleases == true && a.name.to_lower().contains("nightly") { continue; }
         let kind = text_of(a.overrideSource);

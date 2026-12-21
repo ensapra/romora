@@ -11,6 +11,7 @@
   let { game }: { game: Game } = $props();
 
   let saves = $state<SaveEntry[]>([]);
+  let rommGameId = $state<string | null>(null);
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
   let playsChecked = $state(false);
@@ -24,7 +25,9 @@
   let limit = $state(10);
 
   async function load() {
-    const [s, b, cfg] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id), api.syncSettings().catch(() => null)]);
+    rommGameId = null;
+    const [s, b, cfg, remoteId] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id), api.syncSettings().catch(() => null), api.rommGameId(game.id).catch(() => null)]);
+    rommGameId = remoteId;
     saves = s.filter((x) => x.game_id === game.id);
     backups = b.filter((x) => x.game_id === game.id);
     if (cfg) limit = cfg.backups_per_file;
@@ -64,7 +67,7 @@
     for (const b of [...backups].sort((x, y) => y.created - x.created)) by.set(b.file_name, [...(by.get(b.file_name) ?? []), b]);
     return [...by].map(([file, list]) => ({ file, ext: file.includes(".") ? file.slice(file.lastIndexOf(".") + 1) : "", list }));
   });
-  const conflicts = $derived(lib.saveConflicts.filter((c) => c.game_id === game.id));
+  const conflicts = $derived(lib.saveConflicts.filter((c) => c.game_id === game.id || c.game_id === rommGameId));
 
   async function settle(c: SaveConflict, keep: "device" | "romm") {
     busy = c.file_name;
