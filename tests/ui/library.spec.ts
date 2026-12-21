@@ -1,4 +1,4 @@
-import { test, expect, tab, art, storeEmulator, openLibrary } from "./fixtures";
+import { test, expect, tab, art, gameCard, storeEmulator, openLibrary } from "./fixtures";
 
 // Library, downloads with the way-to-play picker, game info and playing. These look at every game
 // at once, so the Library groups by state here; library-groups.spec.ts covers the console folders.
@@ -120,7 +120,7 @@ test("a running download pauses from its card and is cancelled in Downloads", as
 });
 
 test("game info shows details and plays the game until it closes", async ({ library: page }) => {
-  const game = page.locator("main .card").filter({ hasText: "Pokémon Emerald" });
+  const game = gameCard(page, "Pokémon Emerald");
   await game.getByRole("button", { name: "Game info" }).click();
 
   const info = page.getByRole("dialog", { name: "Pokémon Emerald" });
@@ -172,7 +172,7 @@ test("global search by console name, closed with Esc", async ({ library: page })
 
 test("a favourite ranks first and clicking a way to play picks it", async ({ library: page }) => {
   const openInfo = async () => {
-    await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+    await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
     const ways = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Ways to play" });
     await expect(ways).toBeVisible();
     return ways.getByRole("listitem");
@@ -230,7 +230,7 @@ test("the controller brings a tile in a Store row past the faded edge into view"
 });
 
 test("the game's info lists its saves and backups, and another save can be put in use", async ({ library: page }) => {
-  await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+  await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
   const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
   await expect(saves.getByRole("button", { name: "Pokémon Emerald.sav, in use" })).toHaveAttribute("aria-pressed", "true");
   // Backups stay hidden until asked for.
@@ -245,7 +245,7 @@ test("the game's info lists its saves and backups, and another save can be put i
 test("a save changed here and on RomM is asked about before Play", async ({ library: page }) => {
   await page.evaluate(() => localStorage.setItem("romora-preview-conflict", "1"));
   await page.reload();
-  await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+  await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
   await page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("button", { name: "Play", exact: true }).click();
 
   const ask = page.getByRole("dialog", { name: "Which Pokémon Emerald save do you keep?" });
@@ -263,7 +263,7 @@ test("a save changed here and on RomM is asked about before Play", async ({ libr
 });
 
 test("the game's info groups saves by channel and creates and switches channels", async ({ library: page }) => {
-  await page.locator("main .card").filter({ hasText: "Pokémon Emerald" }).getByRole("button", { name: "Game info" }).click();
+  await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
   const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
   const plays = saves.getByRole("list", { name: "Channels" });
   await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");

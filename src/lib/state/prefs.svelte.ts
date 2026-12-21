@@ -52,8 +52,8 @@ type Prefs = {
   theme: Theme;
   buttonLayout: ButtonLayout;
   artShape: ArtShape;
-  /** Games per row in the grid, 2 to 10. */
-  perRow: number;
+  /** Cover height on a small-to-large scale, 1 to 10. */
+  coverSize: number;
   showName: boolean;
   showPlatform: boolean;
   /** Shared game card artwork and metadata across Home and Library. */
@@ -86,12 +86,12 @@ const narrow = typeof matchMedia !== "undefined" && matchMedia("(max-width: 600p
 /** Known before the platform answers: the Android WebView says so in its user agent. */
 const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 /** Defaults that differ per app (Android, phones, computers). The player's own choice always wins. */
-const platformDefaults: Partial<Prefs> = android ? { perRow: 2 } : narrow ? { perRow: 3 } : {};
+const platformDefaults: Partial<Prefs> = android ? { coverSize: 5 } : narrow ? { coverSize: 6 } : {};
 const defaults: Prefs = {
   theme: "dark",
   buttonLayout: "auto",
   artShape: "tall",
-  perRow: 6,
+  coverSize: 8,
   showName: true,
   showPlatform: true,
   homeArtShape: "square",
@@ -119,7 +119,8 @@ function load(): Prefs {
     if (!("homeArtShape" in raw) && "artShape" in raw) p.homeArtShape = raw.artShape === "square" ? "square" : "portrait";
     if (!("homeTitleMode" in raw) && raw.showName === false) p.homeTitleMode = "never";
     if (!("homeConsoleMode" in raw) && raw.showPlatform === false) p.homeConsoleMode = "never";
-    p.perRow = Math.min(10, Math.max(2, Math.round(Number(p.perRow) || defaults.perRow)));
+    p.coverSize = Math.min(10, Math.max(1, Math.round(Number(p.coverSize) || defaults.coverSize)));
+    delete p.perRow;
     if (p.theme !== "dark" && p.theme !== "light") p.theme = defaults.theme;
     if (!["auto", "xbox", "playstation", "switch"].includes(p.buttonLayout)) p.buttonLayout = defaults.buttonLayout;
     if (!["tall", "square", "wide"].includes(p.artShape)) p.artShape = defaults.artShape;
@@ -162,4 +163,9 @@ export const artRatio: Record<ArtShape, string> = { tall: "3 / 4", square: "1 / 
 export function setPref<K extends keyof typeof prefs>(key: K, value: (typeof prefs)[K]) {
   prefs[key] = value;
   savePrefs();
+}
+
+/** A shared height; even wide artwork fits inside a narrow viewport. */
+export function coverHeight() {
+  return `min(${48 + (prefs.coverSize - 1) * 24}px, calc((100vw - 64px) / 1.6))`;
 }

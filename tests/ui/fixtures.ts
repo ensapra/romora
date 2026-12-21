@@ -20,6 +20,12 @@ export const art = (page: Page, name: string) => {
   return page.locator("main").getByRole("button", { name: new RegExp(label) });
 };
 
+/** One installed game's card in either the Home shelf or Library grid. */
+export const gameCard = (page: Page, name: string) =>
+  page.locator("main [data-home-card]").filter({
+    has: page.getByRole("button", { name: `Play ${name} (right click for options)`, exact: true }),
+  });
+
 /** A tile in the Store: a console folder, or a port's or emulator's tile, by its exact name. */
 export const storeTile = (page: Page, name: string) => {
   const exact = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
