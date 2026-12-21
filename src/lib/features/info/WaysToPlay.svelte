@@ -20,13 +20,14 @@
   let options = $state<PlayOption[] | null>(null);
   /** Whether the game's current save works with each way to play. */
   let compat = $state<SaveCompatReport | null>(null);
-  // Play uses the player's pick when it is still offered, else the top option.
-  const inUse = $derived(options?.find((o) => o.id === choice)?.id ?? options?.[0]?.id ?? null);
   let error = $state("");
   let favourites = $state<Record<string, boolean>>({});
   /** The first few, like a port's versions; the one in use always shows. */
   let all = $state(false);
-  const shown = $derived(firstOptions(options ?? [], all, inUse));
+  const ordered = $derived(recommendForSave((options ?? []).map((o) => ({ ...o, favourite: favourites[o.id] ?? o.favourite })), compat));
+  // Play uses the player's pick when it is still offered, else the top option.
+  const inUse = $derived(ordered.find((o) => o.id === choice)?.id ?? ordered[0]?.id ?? null);
+  const shown = $derived(firstOptions(ordered, all, inUse));
 
   $effect(() => {
     api
@@ -34,8 +35,8 @@
       // Ways with no file for this device aren't offered: they would only fail to download.
       .then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id)))
       .then((o) => {
-        options = recommendForSave(o, null);
-        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => ((compat = c), (options = recommendForSave(o, c))), () => {});
+        options = o;
+        api.saveCompat(game.id, o.map((x) => x.id)).then((c) => (compat = c), () => {});
         favourites = Object.fromEntries(o.map((x) => [x.id, x.favourite]));
       })
       .catch((e) => (error = String(e)));
