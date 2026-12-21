@@ -76,9 +76,9 @@ test("choosing a way to play that isn't installed downloads both", async ({ libr
   await expect(picker).toBeHidden();
   // Home lists it after both the ROM and its selected emulator finish installing.
   await tab(page, "Play").click();
-  const homeGame = page.locator("main [data-home-card]").filter({ hasText: "Mario Kart 64" });
+  const homeGame = art(page, "Mario Kart 64");
   await expect(homeGame).toBeVisible({ timeout: 30_000 });
-  await art(page, "Mario Kart 64").click();
+  await homeGame.click();
   await expect(page.getByRole("status")).toContainText("with ares", { timeout: 5_000 });
 });
 
