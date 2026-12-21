@@ -140,12 +140,30 @@ pub async fn list(auth: &RommAuth, rom_file_id: i64) -> Result<Option<Vec<Channe
     match r.status() {
         s if s.is_success() => {
             let all: Vec<Channel> = r.json().await.map_err(|e| format!("RomM answered the channel list oddly: {e}"))?;
-            Ok(Some(all.into_iter().filter(|c| c.is_own).collect()))
+            Ok(Some(all))
         }
         StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED => Ok(None),
         StatusCode::UNAUTHORIZED => Err(SIGN_IN_EXPIRED.into()),
         s => Err(format!("RomM answered {s} for the game's playthroughs")),
     }
+}
+
+/// Every save version in a channel, newest first. Follow RomM's history cursor.
+pub async fn history(auth: &RommAuth, channel: &str) -> Result<Vec<Snapshot>, String> {
+    let mut snapshots = Vec::new();
+    let mut cursor = None;
+    loop {
+        let mut url = romm::api_url(auth, "/api/snapshots")?;
+        url.query_pairs_mut().append_pair("channel_id", channel).append_pair("limit", "50");
+        if let Some(id) = cursor { url.query_pairs_mut().append_pair("cursor", &format!("{id}")); }
+        let page: Vec<Snapshot> = romm::get(auth, &format!("/api/snapshots?{}", url.query().unwrap_or_default())).await?.json().await.map_err(|e| format!("RomM answered the channel history oddly: {e}"))?;
+        let next = page.last().map(|s| s.id);
+        let done = page.len() < 50 || next == cursor;
+        snapshots.extend(page);
+        if done { break; }
+        cursor = next;
+    }
+    Ok(snapshots)
 }
 
 /// Makes a new, empty playthrough on a ROM file.
