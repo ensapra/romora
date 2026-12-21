@@ -234,12 +234,16 @@ test("the game's info lists its saves and backups, and another save can be put i
   await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
   const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
   await expect(saves.getByRole("button", { name: /^mgba_\d{8}_\d{4} SAV, in use$/ })).toHaveAttribute("aria-pressed", "true");
+  const context = saves.getByLabel("Current save and upload destination");
+  await expect(context).toContainText("Upload destination: “default” on RomM");
   // Backups stay hidden until asked for.
   await expect(saves.getByRole("button", { name: "Restore" })).toHaveCount(0);
   await saves.getByRole("button", { name: /Show backups/ }).click();
   await expect(saves.getByRole("button", { name: "Restore" }).first()).toBeVisible();
   await saves.getByRole("button", { name: /^Use bizhawk_\d{8}_\d{4} SAVERAM$/ }).click();
   await expect(saves.getByRole("button", { name: /^bizhawk_\d{8}_\d{4} SAVERAM, in use$/ })).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
+  await expect(context).toContainText(/Starting save: bizhawk_/);
+  await expect(context).toContainText("Upload destination: “default” on RomM");
   await expect(saves.getByRole("button", { name: /^Use mgba_\d{8}_\d{4} SAV$/ })).toBeVisible();
 });
 
@@ -266,15 +270,35 @@ test("a save changed here and on RomM is asked about before Play", async ({ libr
 test("the game's info groups saves by channel and creates and switches channels", async ({ library: page }) => {
   await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
   const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
-  const plays = saves.getByRole("list", { name: "Channels" });
+  await saves.locator("summary").filter({ hasText: "Playthroughs" }).click();
+  const context = saves.getByLabel("Current save and upload destination");
+  await expect(context).toContainText("Playthrough: default");
+  await expect(context).toContainText("Upload destination: “default” on RomM");
+  const plays = saves.getByRole("list", { name: "Playthroughs" });
   await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");
-  await saves.getByRole("textbox", { name: "New channel name" }).fill("100% run");
+  await saves.getByRole("textbox", { name: "New playthrough name" }).fill("100% run");
   await expect(saves.getByRole("list", { name: "default saves" })).toContainText(/mgba_\d{8}_\d{4}/);
   await expect(saves.getByRole("list", { name: "default saves" })).toContainText("Current");
-  await saves.getByRole("button", { name: "Create channel" }).click();
+  await saves.getByRole("button", { name: "Create playthrough" }).click();
   await expect(plays.getByRole("button", { name: "100% run, playing" })).toHaveAttribute("aria-pressed", "true");
   await expect(plays.getByRole("button", { name: "100% run, playing" })).toContainText("No save yet");
+  await expect(context).toContainText("Upload destination: “100% run” on RomM");
   await expect(saves.getByRole("list", { name: "default saves" })).toContainText(/mgba_\d{8}_\d{4}/);
   await plays.getByRole("button", { name: "Play default" }).click();
   await expect(plays.getByRole("button", { name: "default, playing" })).toHaveAttribute("aria-pressed", "true");
+});
+
+
+test("a local save stays selectable when playthroughs are unavailable", async ({ library: page }) => {
+  await page.evaluate(() => localStorage.setItem("romora-preview-no-playthroughs", "1"));
+  await page.reload();
+  await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
+  const saves = page.getByRole("dialog", { name: "Pokémon Emerald" }).getByRole("region", { name: "Saves" });
+  const context = saves.getByLabel("Current save and upload destination");
+  await expect(context).toContainText("Playthrough: Local saves");
+  await expect(context).toContainText("No playthrough is active");
+  await saves.getByRole("button", { name: /^Use bizhawk_\d{8}_\d{4} SAVERAM$/ }).click();
+  await expect(context).toContainText(/Starting save: bizhawk_/);
+  await expect(saves.getByRole("button", { name: /^bizhawk_\d{8}_\d{4} SAVERAM, in use$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(context).toContainText("No playthrough is active");
 });

@@ -943,6 +943,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return report as T;
     }
     case "playthroughs": {
+      if (localStorage.getItem("romora-preview-no-playthroughs") === "1") return null as T;
       if (!String(args.id).startsWith("romm:")) return null as T;
       const list = (mockPlays[args.id] ??= [
         { id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true, saves: [{ id: 1, file_name: "Game.sav", size: 8192, updated_at: new Date((now - 3600) * 1000).toISOString(), current: true }] },
