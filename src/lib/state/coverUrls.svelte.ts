@@ -6,6 +6,8 @@ import { api, type CoverQuery } from "$lib/api/api";
 import { famousGames } from "$lib/utils/famousGames";
 
 const answers = new SvelteMap<string, string[]>();
+const pending = new Set<string>();
+let generation = 0;
 const waiting = new Map<string, CoverQuery>();
 let flushing: ReturnType<typeof setTimeout> | undefined;
 
@@ -13,13 +15,20 @@ async function flush() {
   flushing = undefined;
   const batch = [...waiting];
   waiting.clear();
-  let out: string[][] = [];
+  const version = generation;
+  let out: string[][];
   try {
     out = await api.addonCovers(batch.map(([, q]) => q));
   } catch {
-    // No covers this time; asked again after Addons change.
+    // A transient failure must not become a permanent empty answer.
+    if (version === generation) batch.forEach(([key]) => pending.delete(key));
+    return;
   }
-  batch.forEach(([key], i) => answers.set(key, out[i] ?? []));
+  if (version !== generation) return;
+  batch.forEach(([key], i) => {
+    pending.delete(key);
+    answers.set(key, out[i] ?? []);
+  });
 }
 
 /** Addresses to try for a game's picture, best first (empty until the Addons answer). */
@@ -27,7 +36,8 @@ export function coverUrls(q: CoverQuery): string[] {
   const key = JSON.stringify([q.console, q.names ?? [], q.title ?? null, q.kind ?? "boxart"]);
   const known = answers.get(key);
   if (known) return known;
-  if (!waiting.has(key)) {
+  if (!pending.has(key)) {
+    pending.add(key);
     waiting.set(key, q);
     flushing ??= setTimeout(flush, 0);
   }
@@ -36,6 +46,9 @@ export function coverUrls(q: CoverQuery): string[] {
 
 /** Covers Addons were switched or changed: ask them again. */
 export function coversChanged() {
+  generation++;
+  pending.clear();
+  waiting.clear();
   answers.clear();
 }
 

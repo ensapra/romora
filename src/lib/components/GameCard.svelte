@@ -50,6 +50,7 @@
   let cover = $state<string | null>(null);
   let confirmDelete = $state(false);
   let coverRequest = 0;
+  let recoveredCover = false;
   let coverWatch: IntersectionObserver | null = null;
   let coverVersion = art.version;
 
@@ -78,14 +79,14 @@
   );
   function revealClass(mode: RevealMode) { return mode === "hover" ? "reveal-hover" : mode === "never" ? "reveal-never" : ""; }
 
-  // The cover fills in colour one channel per step, bottom to top: red, green, blue, like liquid
-  // rising: each level eases towards its target and its surface is a moving wave.
+  // One full-color layer rises over grayscale across all three install steps.
   // The fill is shared with the options panel (fill.svelte.ts), so both always match.
   $effect(() => {
     if (!stage) return;
     return watchFill(game.id);
   });
   const shown = $derived(fillOf(game.id));
+  const progress = $derived((shown.r + shown.g + shown.b) / 3);
 
   /**
    * A clip path filled to `v` (0..1) with a wavy top. The waterline travels from one wave height
@@ -107,7 +108,6 @@
     return `polygon(${pts.join(", ")}, 100% 100%, 0% 100%)`;
   }
 
-  const ringColour = ["#ff5a5a", "#3ddc84", "#4d8dff"];
   const R = 26;
   const C = 2 * Math.PI * R;
   /** How far the ring is round: the current step's progress (setup has no %, so its fill). */
@@ -138,10 +138,10 @@
    * The cached cover at once; otherwise the small one is fetched once the card is near view.
    * `recheck` asks again even with a cached cover, as new settings may prefer another source.
    */
-  function loadCover(recheck = false) {
+  function loadCover(recheck = false, skipCached = false) {
     const request = ++coverRequest;
     coverWatch?.disconnect();
-    cover = coverSrc(game.cover) ?? loadedCovers.get(game.id) ?? null;
+    cover = skipCached ? null : coverSrc(game.cover) ?? loadedCovers.get(game.id) ?? null;
     if (!game.has_cover || (cover && !recheck)) return;
     coverWatch = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
@@ -186,24 +186,26 @@
   >
     {#snippet picture(cls = "")}
       {#if cover}
-        <img class={cls} src={cover} alt="" loading="lazy" onload={measure} />
+        <img class={cls} src={cover} alt="" loading="lazy" onload={measure} onerror={() => {
+          if (cover) loadedCovers.delete(game.id);
+          cover = null;
+          if (!recoveredCover) { recoveredCover = true; loadCover(true, true); }
+        }} />
       {:else}
         <span class="placeholder {cls}">{game.name.slice(0, 1)}</span>
       {/if}
     {/snippet}
 
     {#if stage}
-      <span class="channels" class:done={stage.blue >= 1}>
-        <span class="ghost">{@render picture()}</span>
-        <span class="ch r" style:clip-path={liquid(shown.r, 0)}>{@render picture()}</span>
-        <span class="ch g" style:clip-path={liquid(shown.g, 2.1)}>{@render picture()}</span>
-        <span class="ch b" style:clip-path={liquid(shown.b, 4.2)}>{@render picture()}</span>
+      <span class="install-art">
+        <span class="grayscale">{@render picture()}</span>
+        <span class="colour" style:clip-path={liquid(progress, 0)}>{@render picture()}</span>
       </span>
       <!-- With options open, the panel carries the words and numbers; the cover only fills. -->
       {#if !hideActions}
       {#if !stage.problem && !stageDone}
         <span class="ringwrap" out:scale={{ duration: 180, start: 0.6 }}>
-          <svg class="ring" viewBox="0 0 64 64" style:--ring={ringColour[stage.step]}>
+          <svg class="ring" viewBox="0 0 64 64" style:--ring="var(--accent)">
             <circle cx="32" cy="32" r={R} class="track" />
             <circle cx="32" cy="32" r={R} class="bar" stroke-dasharray={C} stroke-dashoffset={C * (1 - ring)} />
           </svg>
@@ -219,11 +221,11 @@
       {/if}
       {/if}
     {:else}
-      <span class="cover" class:only-red={setupMissing && !!lib.saveIssues[game.id]} class:no-green={setupMissing && !lib.saveIssues[game.id]} class:no-blue={!setupMissing && game.downloaded && !!lib.saveIssues[game.id]}>{@render picture()}</span>
+      <span class="cover">{@render picture()}</span>
     {/if}
 
     {#if game.save_only}
-      <!-- No ROM in the library: the card is the save, marked in the save step's blue. -->
+      <!-- No ROM in the library: the card represents the save. -->
       <span class="save-only" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" /></svg>Save only
       </span>
@@ -333,16 +335,13 @@
      picture itself keeps the rounded corners. */
   .fit-frame .art { background: transparent; }
   .fit-frame .art:hover, .fit-frame .art:focus-visible { box-shadow: none; }
-  .fit-frame .cover, .fit-frame .channels > span { display: flex; align-items: center; justify-content: center; }
-  .fit-frame .channels, .fit-frame .cover.only-red, .fit-frame .cover.no-blue, .fit-frame .cover.no-green { background: transparent; }
+  .fit-frame .cover, .fit-frame .install-art > span { display: flex; align-items: center; justify-content: center; }
+  .fit-frame .install-art { background: transparent; }
   .fit-frame .art :global(img) { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius); }
   .fit-frame .cover-details { left: var(--fx); right: var(--fx); bottom: var(--fy); border-radius: 0 0 var(--radius) var(--radius); }
   .card.fit-frame::after { inset: var(--fy) var(--fx); }
   .fit-frame .meta { top: var(--fy); left: var(--fx); }
   .fit-frame .placeholder { width: 100%; border-radius: var(--radius); background: var(--surface); }
-  .cover.only-red { filter: url(#romora-only-r); background: var(--media-black); }
-  .cover.no-blue { filter: url(#romora-no-b); background: var(--media-black); }
-  .cover.no-green { filter: url(#romora-no-g); background: var(--media-black); }
   img {
     width: 100%;
     height: 100%;
@@ -406,34 +405,10 @@
   .art:focus-visible .overlay.hover {
     opacity: 1;
   }
-  /* Install fill: three copies of the cover, each keeping one colour channel, added together
-     (screen on black) so the finished picture is the original. */
-  .channels {
-    position: absolute;
-    inset: 0;
-    background: var(--media-black);
-    isolation: isolate;
-  }
-  .channels > span {
-    position: absolute;
-    inset: 0;
-  }
-  .channels :global(img),
-  .channels :global(.placeholder) {
-    filter: none;
-    opacity: 1;
-  }
-  .ghost {
-    filter: grayscale(1) brightness(0.55);
-    opacity: 0.35;
-    transition: opacity 0.5s;
-  }
-  .done .ghost {
-    opacity: 0;
-  }
-  .ch {
-    mix-blend-mode: screen;
-  }
+  /* A single reveal keeps the artwork's original colors throughout installation. */
+  .install-art, .install-art > span { position: absolute; inset: 0; }
+  .install-art :global(img), .install-art :global(.placeholder) { filter: none; opacity: 1; }
+  .grayscale { filter: grayscale(1); }
   .ringwrap {
     position: absolute;
     inset: 0 0 34px 0;
@@ -467,10 +442,7 @@
     color: var(--media-white);
     text-shadow: 0 1px 6px var(--media-black);
   }
-  .ch.r { filter: url(#romora-only-r); }
-  .ch.g { filter: url(#romora-only-g); }
-  .ch.b { filter: url(#romora-only-b); }
-  .channels .placeholder {
+  .install-art .placeholder {
     background: linear-gradient(150deg, #8a5cf6, #22c3a6);
     color: var(--media-white);
   }
@@ -555,8 +527,6 @@
   .dl {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
-    background: var(--accent);
     display: grid;
     place-items: center;
   }
@@ -564,7 +534,8 @@
     width: 24px;
     height: 24px;
     fill: none;
-    stroke: var(--accent-ink);
+    stroke: var(--media-white);
+    filter: drop-shadow(0 1px 3px var(--media-black));
     stroke-width: 2.4;
     stroke-linecap: round;
     stroke-linejoin: round;
