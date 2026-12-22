@@ -29,7 +29,7 @@ test("No RomM: straight to folders, Back returns to the choice", async ({ page }
   await page.getByRole("button", { name: /No, only this device/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Where should your files go?" })).toBeVisible();
-  for (const name of ["Games", "Saves", "BIOS", "Emulators", "Ports"]) await expect(page.locator(".panel")).toContainText(name);
+  for (const name of ["Games", "Saves", "BIOS", "Ports and emulators"]) await expect(page.locator(".panel")).toContainText(name);
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("button", { name: /No, only this device/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Continue" }).click();
