@@ -42,13 +42,14 @@
     };
     const menu = (e: Event) => e.preventDefault();
     const focus = () => document.body.classList.contains("pad") && show();
+    const blur = () => queueMicrotask(hide); // Removing a focused row can blur during a render.
     el.addEventListener("pointerdown", press);
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", hide);
     el.addEventListener("click", click);
     el.addEventListener("contextmenu", menu);
     row?.addEventListener("focus", focus);
-    row?.addEventListener("blur", hide);
+    row?.addEventListener("blur", blur);
     window.addEventListener("scroll", hide, true);
     return () => {
       clearTimeout(timer);
@@ -58,7 +59,7 @@
       el.removeEventListener("click", click);
       el.removeEventListener("contextmenu", menu);
       row?.removeEventListener("focus", focus);
-      row?.removeEventListener("blur", hide);
+      row?.removeEventListener("blur", blur);
       window.removeEventListener("scroll", hide, true);
     };
   });

@@ -37,8 +37,6 @@
           set(value.slice(0, -1));
           return true;
         }
-        // Nothing under the keyboard reacts while typing.
-        if (a === "prev" || a === "next" || a === "search") return true;
       },
     }),
   );

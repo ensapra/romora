@@ -22,12 +22,7 @@
   onMount(() =>
     openPanel({
       first: "[data-primary]",
-      onAction: (a) => {
-        if (a === "back") {
-          onClose();
-          return true;
-        }
-      },
+      onBack: onClose,
     }),
   );
 

@@ -132,7 +132,7 @@
 <!-- Wide screens: a window over the app, which blurs behind it. Narrow: its own full screen. -->
 {#if windowed}<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>{/if}
 <div class="settings" class:windowed class:measuring={!ready} class:showing-page={showingPage} style:--settings-fit="{fit}px" aria-label="Settings" data-nav-scope>
-  <nav class="side" bind:this={side} aria-label="Settings sections">
+  <nav class="side" data-nav-region bind:this={side} aria-label="Settings sections">
     <header class="side-header">
       <h2>Settings</h2>
       <button class="btn ghost phone-only" onclick={onClose}>Done</button>
@@ -159,7 +159,7 @@
     </header>
 
     {#key page}
-    <div class="settings-page" in:fly={{ y: 8, duration: 180 }}>
+    <div class="settings-page" data-nav-region in:fly={{ y: 8, duration: 180 }}>
     {#if page === "appearance"}<AppearancePage />
     {:else if page === "library"}<LibraryPage {setup} />
     {:else if page === "romm"}<RommPage {setup} {onConnectionChanged} />

@@ -69,6 +69,13 @@ function defaultAction(a: Action) {
     }
     return;
   }
+  if (el instanceof HTMLInputElement && el.type === "range" && (a === "left" || a === "right")) {
+    if (a === "left") el.stepDown();
+    else el.stepUp();
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
   switch (a) {
     case "up":
     case "down":
@@ -89,7 +96,7 @@ function defaultAction(a: Action) {
 // ---------- Spatial navigation ----------
 
 // Buttons taken out of the tab order (title bar, scroll arrows) are mouse-only.
-const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
+const FOCUSABLE = 'button:not(:disabled):not([tabindex="-1"]), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href], [tabindex="0"]';
 
 /** What a controller can focus inside `root` (a selector), for focusFirst. */
 export const focusableIn = (root: string) => FOCUSABLE.split(", ").map((s) => `${root} ${s}`).join(", ");
@@ -101,7 +108,7 @@ function scope(): ParentNode {
 
 function visible(el: Element) {
   const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+  return !el.closest("[inert]") && r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
 }
 
 /** Focus an element so it looks the same as under the mouse: a controller (or the keyboard) moving
@@ -154,9 +161,12 @@ function distance(from: DOMRect, r: DOMRect, dir: Dir): number | null {
     ? Math.max(0, r.top - from.bottom, from.top - r.bottom)
     : Math.max(0, r.left - from.right, from.left - r.right);
   if (horizontal && across > 0) return null;
-  // Among items that overlap, prefer the one lined up with this one's start (same column or row).
-  const align = horizontal ? Math.abs(r.top - from.top) : Math.abs(r.left - from.left);
-  return Math.max(0, gap) + across * 3 + align * 0.3;
+  // Prefer aligned edges within a row, but let vertical distance lead so a short,
+  // left-aligned action between right-aligned rows cannot be skipped in both directions.
+  const align = horizontal
+    ? Math.min(Math.abs(r.top - from.top), Math.abs(r.bottom - from.bottom))
+    : Math.min(Math.abs(r.left - from.left), Math.abs(r.right - from.right));
+  return Math.max(0, gap) + across * 0.1 + align * 0.03;
 }
 
 function move(dir: Dir) {
@@ -168,14 +178,16 @@ function move(dir: Dir) {
   }
   const from = current.getBoundingClientRect();
   const inBar = !!current.closest(BAR);
+  const region = current.closest("[data-nav-region]");
   let best: HTMLElement | null = null;
   let bestScore = Infinity;
   let bestBar: HTMLElement | null = null;
   let bestBarScore = Infinity;
   for (const el of root.querySelectorAll<HTMLElement>(FOCUSABLE)) {
     if (el === current || !visible(el)) continue;
-    const score = distance(from, el.getBoundingClientRect(), dir);
+    let score = distance(from, el.getBoundingClientRect(), dir);
     if (score === null) continue;
+    if (region && !region.contains(el)) score += 1e6;
     if (!inBar && el.closest(BAR)) {
       // The page leaves for the top bar only going up.
       if (dir === "up" && score < bestBarScore) {
@@ -259,7 +271,7 @@ function watchFocus(now: number) {
  * first item matching `first` as soon as one shows (some panels measure themselves hidden first),
  * runs `onAction` before anything under it, and gives focus back to what had it when it closes.
  * Call from onMount and return what it returns. */
-export function openPanel(opts: { first?: string | string[]; onAction?: Handler; restore?: boolean } = {}): () => void {
+export function openPanel(opts: { first?: string | string[]; onBack?: () => void; onAction?: Handler; restore?: boolean } = {}): () => void {
   const previous = document.activeElement as HTMLElement | null;
   const wanted = [opts.first ?? []].flat();
   let tries = 0;
@@ -275,7 +287,14 @@ export function openPanel(opts: { first?: string | string[]; onAction?: Handler;
     if (++tries < 90) frame = requestAnimationFrame(focusSoon);
   };
   queueMicrotask(focusSoon);
-  const off = opts.onAction ? onAction(opts.onAction) : () => {};
+  // Panels own shortcuts as well as focus; unhandled directions and Confirm use navigation.
+  const off = onAction((a) => {
+    if (a === "back" && opts.onBack) {
+      opts.onBack();
+      return true;
+    }
+    return opts.onAction?.(a) === true || (!DIRS.has(a) && a !== "confirm");
+  });
   return () => {
     cancelAnimationFrame(frame);
     off();
@@ -300,29 +319,18 @@ function wantsKeyboard(el: Element | null): el is HTMLInputElement | HTMLTextAre
 // ---------- Gamepad polling ----------
 
 // Standard mapping: 0 bottom, 1 right, 2 left, 3 top, 4 LB, 5 RB, 8 view/select, 9 start, 12-15 d-pad.
-function buttonFor(a: Action, fam: Family): number[] {
-  const nintendo = fam === "switch";
-  switch (a) {
-    case "confirm": return [nintendo ? 1 : 0];
-    case "back": return [nintendo ? 0 : 1];
-    case "options": return [3];
-    case "menu": return [9];
-    case "search": return [8];
-    case "prev": return [4];
-    case "next": return [5];
-    case "up": return [12];
-    case "down": return [13];
-    case "left": return [14];
-    case "right": return [15];
-  }
-}
+const BUTTONS: Record<Action, number> = {
+  confirm: 0, back: 1, options: 3, menu: 9, search: 8, prev: 4, next: 5,
+  up: 12, down: 13, left: 14, right: 15,
+};
 
 const ALL: Action[] = ["up", "down", "left", "right", "confirm", "back", "options", "menu", "prev", "next", "search"];
 const DIRS = new Set<Action>(["up", "down", "left", "right"]);
 const held = new Map<Action, number>(); // action -> time of next repeat
 
 function pressed(gp: Gamepad, a: Action, fam: Family): boolean {
-  if (buttonFor(a, fam).some((i) => gp.buttons[i]?.pressed)) return true;
+  const button = fam === "switch" && (a === "confirm" || a === "back") ? 1 - BUTTONS[a] : BUTTONS[a];
+  if (gp.buttons[button]?.pressed) return true;
   const [x = 0, y = 0] = gp.axes;
   const T = 0.55;
   return (a === "left" && x < -T) || (a === "right" && x > T) || (a === "up" && y < -T) || (a === "down" && y > T);
@@ -388,6 +396,8 @@ function poll(now: number) {
       if (Math.abs(ry) > 0.25) scroller().scrollBy({ top: ry * 18 });
     }
   } else if (pad.name) {
+    held.clear();
+    padPressedAt.clear();
     pad.name = "";
     pad.active = false;
     document.body.classList.remove("pad");
@@ -431,7 +441,7 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault();
     return;
   }
-  const typing = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
+  const typing = e.target instanceof Element && e.target.matches(TEXT);
   if (isSearchKey(e, typing)) {
     e.preventDefault();
     dispatch("search");

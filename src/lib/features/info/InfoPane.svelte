@@ -58,7 +58,7 @@
        scroll); the next picture if one fails. -->
   <div class="wall info-wall" class:alone={!rail} aria-hidden="true" style:z-index={layer}><img src={picture(wall)} alt="" class:on={shown} onload={() => (shown = true)} onerror={() => tried++} /></div>
 {/if}
-<div class="modal info-pane" class:alone={!rail} class:walled={!!wall} data-game-id={id} data-nav-scope={rail ? undefined : ""} role="dialog" aria-label={title} style:z-index={layer + 1}>
+<div class="modal info-pane" data-nav-region class:alone={!rail} class:walled={!!wall} data-game-id={id} data-nav-scope={rail ? undefined : ""} role="dialog" aria-label={title} style:z-index={layer + 1}>
   <div class="body">
     <!-- One compact block: the arrow beside the title and the details line under it. -->
     <!-- Back is the whole strip left of the title: from the pane's left edge, top to bottom. -->

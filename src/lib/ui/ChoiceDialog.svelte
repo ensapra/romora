@@ -43,12 +43,7 @@
   onMount(() =>
     openPanel({
       first: "[data-chosen]",
-      onAction: (a) => {
-        if (a === "back") {
-          onAnswer(null);
-          return true;
-        }
-      },
+      onBack: () => onAnswer(null),
     }),
   );
 
