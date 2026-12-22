@@ -13,8 +13,8 @@ completed=0
 : > out/patching/results.txt
 adb_transport() {
   # Buffer reads so a transport disconnect cannot publish partial evidence. Never retry
-  # an app assertion (such as pidof returning 1). Call only for reads and the same
-  # APK's repeatable -r installation; never repeat patch broadcasts or uninstall.
+  # an app assertion (such as pidof returning 1). Call only for reads, repeatable test
+  # file staging and the same APK's -r install; never repeat broadcasts or uninstall.
   local output errors status attempt
   output=$(mktemp)
   errors=$(mktemp)
@@ -27,7 +27,8 @@ adb_transport() {
     else
       status=$?
     fi
-    if [ "$status" -ne 255 ] && ! rg -q 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors"; then
+    if ! rg -q 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors" \
+        && { [ "$status" -ne 255 ] || [ "$1" = install ]; }; then
       break
     fi
     echo "::warning::ADB transport disconnected (attempt $attempt of 3): $*" >&2
@@ -68,11 +69,22 @@ PY
   echo "::error::No patch-test response: $*"; return 1
 }
 pull_patched() {
-  # Retry only this read-only transfer; an interrupted stream must never reach install.
+  local expected_hash actual_hash
+  expected_hash=$(adb_transport exec-out run-as "$host" sha256sum files/patched.apk)
+  expected_hash=${expected_hash%% *}
+  [[ "$expected_hash" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid device APK checksum"; return 1; }
+  # The shell opens the staging file as the shell UID; run-as only reads the debug
+  # host's private output. Use ADB's sync protocol instead of a raw exec-out stream,
+  # which can end early with a successful exit code after a transport disconnect.
+  adb_transport shell "run-as $host cat files/patched.apk > /data/local/tmp/romora-patch-test.apk"
   for attempt in 1 2 3; do
-    if timeout 90s adb exec-out run-as "$host" cat files/patched.apk > "$1.part"; then
-      mv "$1.part" "$1"
-      return 0
+    if timeout 90s adb pull /data/local/tmp/romora-patch-test.apk "$1.part"; then
+      actual_hash=$(sha256sum "$1.part")
+      if [ "${actual_hash%% *}" = "$expected_hash" ]; then
+        mv "$1.part" "$1"
+        return 0
+      fi
+      echo "::warning::Patched APK checksum differs from device; rejecting incomplete transfer"
     fi
     echo "::warning::Patched APK transfer failed (attempt $attempt of 3)"
     timeout 30s adb wait-for-device || true
