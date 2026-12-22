@@ -272,7 +272,6 @@ pub(super) async fn run(
             let at = bridge::Where { provider: Some(&folder.copy), ..at };
             if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
                 let placed = bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
-                notes.extend(kept_note(&m.name, placed));
                 if placed > 0 { folder.push(app)?; }
             }
         } else if let Some(loc) = app_saves {

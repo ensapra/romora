@@ -39,8 +39,9 @@ jobs:
           arsc=$(find ~/.gradle/caches -name ARSCLib-1.3.8.jar | head -1)
           apksig=$(find ~/.gradle/caches -name apksig-8.6.1.jar | head -1)
           mkdir -p out/host-tests
+          keytool -genkeypair -keystore "$RUNNER_TEMP/romora-patch-tests.jks" -storetype JKS -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Romora patch tests"
           javac -cp "$arsc:$apksig" -d out/host-tests src-tauri/android-patch/ApkSavePatch.java tests/android-patching/ApkSavePatchTest.java
-          java -cp "out/host-tests:$arsc:$apksig" dev.romora.app.ApkSavePatchTest tests/android-patching/app/build/outputs/apk/debug/app-debug.apk out/host-patched.apk ~/.android/debug.keystore
+          java -cp "out/host-tests:$arsc:$apksig" dev.romora.app.ApkSavePatchTest tests/android-patching/app/build/outputs/apk/debug/app-debug.apk out/host-patched.apk "$RUNNER_TEMP/romora-patch-tests.jks"
       - name: Download all required APKs
         env:
           GH_TOKEN: ${{ github.token }}
