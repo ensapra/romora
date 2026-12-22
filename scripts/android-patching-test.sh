@@ -27,7 +27,7 @@ adb_transport() {
     else
       status=$?
     fi
-    if ! rg -q 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors" \
+    if ! grep -Eq 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors" \
         && { [ "$status" -ne 255 ] || [ "$1" = install ] || [[ "$*" == 'shell pm install '* ]]; }; then
       break
     fi
@@ -47,6 +47,7 @@ install_apk() {
 }
 install_apk tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p "$files"
+device_abis=$(adb_transport shell getprop ro.product.cpu.abilist)
 invoke() {
   adb logcat -c
   # adb shell joins its arguments into a remote shell command. Quote there as well,
@@ -86,10 +87,25 @@ install_patched() {
 # Keep the app list off stdin: adb shell can consume stdin even without input data.
 while IFS=$'\t' read -r name apk package subpath <&3; do
   echo "::group::$name ($package)"
+  # Prefer a complete native-library ABI supported by this device. Some APKs include
+  # only helper libraries for x86_64, causing Android's automatic selection to crash.
+  app_abi=$(python3 - "$name" "$device_abis" <<'PY'
+import sys
+with open("apps/list.txt") as source:
+    available = next(line.split()[3] for line in source if line.split()[0] == sys.argv[1])
+if available != "none":
+    matching = [abi for abi in sys.argv[2].strip().split(",") if abi in available.split(",")]
+    if not matching:
+        raise SystemExit("No complete APK ABI is supported by this device: " + sys.argv[1])
+    print(matching[0])
+PY
+)
+  abi_args=()
+  if [ -n "$app_abi" ]; then abi_args=(--abi "$app_abi"); echo "Installing complete ABI: $app_abi"; fi
   adb uninstall "$package" >/dev/null 2>&1 || true
   adb push "$apk" "$files/input.apk" >/dev/null
   invoke patch
-  install_patched -g
+  install_patched "${abi_args[@]}" -g
   invoke roundtrip "$package" "$subpath"
   invoke roundtrip "$package" "data/romora-provider-test.bin"
   # Shell is a different UID and must not be able to read a save through the provider.
@@ -98,7 +114,7 @@ while IFS=$'\t' read -r name apk package subpath <&3; do
   # Patching the original again uses the same Android Keystore key; Android's update must
   # preserve both private and app-specific external saves.
   invoke patch
-  install_patched
+  install_patched "${abi_args[@]}"
   invoke check "$package" "$subpath"
   invoke check "$package" "data/romora-provider-test.bin"
   adb logcat -c
