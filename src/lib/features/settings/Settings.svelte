@@ -1,6 +1,6 @@
 <script lang="ts">
   import BackButton from "$lib/ui/BackButton.svelte";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { inApp, type SetupState } from "$lib/api/api";
   import { focusableIn, focusFirst, focusItem, openPanel } from "$lib/state/gamepad.svelte";
@@ -24,7 +24,8 @@
     setup,
     onClose,
     onConnectionChanged,
-  }: { setup: SetupState; onClose: () => void; onConnectionChanged: () => Promise<void> } = $props();
+    initialPage,
+  }: { setup: SetupState; onClose: () => void; onConnectionChanged: () => Promise<void>; initialPage?: string } = $props();
 
   // Sidebar order. Each page is its own component and loads its own settings when it opens.
   const PAGES = [
@@ -42,7 +43,7 @@
     { id: "report", label: "Report a bug" },
   ];
 
-  let page = $state("appearance");
+  let page = $state(untrack(() => initialPage) ?? "appearance");
   const pages = $derived([
     ...PAGES.map((p) => ({ ...p, group: "Settings" })),
     // Each Addon switched on that has settings of its own gets a page, under its own divider.
@@ -55,7 +56,7 @@
   // Phones: Settings opens on the list of sections; a section takes the whole screen, with a way back.
   const PHONE = "(max-width: 600px)";
   let phone = $state(false);
-  let showingPage = $state(false);
+  let showingPage = $state(!!untrack(() => initialPage));
   function openPage(id: string) {
     page = id;
     showingPage = true;

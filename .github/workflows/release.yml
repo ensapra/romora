@@ -226,7 +226,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          includeUpdaterJson: true
+          # The four desktop jobs would each read, extend and re-upload one shared latest.json at
+          # the same time, so the last to finish drops the others' entries (0.1.2-beta.16 shipped
+          # without Windows and Linux). Each job uploads only its bundle and .sig; "Tidy assets"
+          # writes latest.json once, after all of them.
+          includeUpdaterJson: false
           args: ${{ matrix.args }}
 
   android:
@@ -298,50 +302,52 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ needs.prepare.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
-          # Drop a half-finished macOS build: if a Mac job failed, latest.json has no entry for
-          # that arch, so any .dmg or .app.tar.gz it managed to upload would never be offered.
-          gh release download "$TAG" -R "$REPO" -p latest.json -O latest.json || echo '{}' > latest.json
-          # The two Mac jobs finish close together and each rewrites latest.json from what it read,
-          # so one can drop the other's entry. Put it back from that job's own .app.tar.gz + .sig.
-          for pair in aarch64:aarch64 x86_64:x64; do
-            jq -e '.platforms' latest.json > /dev/null || break
-            key=${pair%%:*}; file=${pair##*:}
-            app="Romora_$file.app.tar.gz"
-            if ! jq -e --arg k "darwin-$key" '.platforms | has($k)' latest.json > /dev/null \
-              && gh release download "$TAG" -R "$REPO" -p "$app.sig" -O app.sig 2>/dev/null; then
-              url="https://github.com/$REPO/releases/download/$TAG/$app"
-              jq --arg k "darwin-$key" --arg sig "$(cat app.sig)" --arg url "$url" \
-                '.platforms[$k] = {signature: $sig, url: $url} | .platforms[$k + "-app"] = {signature: $sig, url: $url}' \
-                latest.json > latest.fixed.json && mv latest.fixed.json latest.json
-              rm app.sig
-              echo "Restored darwin-$key in latest.json from $app.sig"
+          # latest.json, written once from each bundle's .sig (see includeUpdaterJson above). Links
+          # point at this release's own tag: releases/latest/download/... would 404 for a beta (a
+          # pre-release is never "latest") and hand an older stable's files to newer installs.
+          base="https://github.com/$REPO/releases/download/$TAG"
+          assets=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')
+          echo '{}' > platforms.json
+          # updater key, its installer-specific alias, and the bundle the in-app updater downloads
+          while read -r key alias file; do
+            if ! grep -qxF "$file" <<< "$assets" || ! grep -qxF "$file.sig" <<< "$assets"; then
+              echo "No $file (or its .sig) in this release: no $key update."
+              continue
             fi
+            gh release download "$TAG" -R "$REPO" -p "$file.sig" -O bundle.sig --clobber
+            jq --arg k "$key" --arg a "$alias" --arg sig "$(cat bundle.sig)" --arg url "$base/$file" \
+              '.[$k] = {signature: $sig, url: $url} | .[$a] = .[$k]' platforms.json > platforms.next.json
+            mv platforms.next.json platforms.json
+            rm bundle.sig
+          done <<EOF
+          windows-x86_64 windows-x86_64-nsis Romora_${VERSION}_x64-setup.exe
+          linux-x86_64 linux-x86_64-appimage Romora_${VERSION}_amd64.AppImage
+          darwin-aarch64 darwin-aarch64-app Romora_aarch64.app.tar.gz
+          darwin-x86_64 darwin-x86_64-app Romora_x64.app.tar.gz
+          EOF
+          # Windows and Linux must be there: without them those installs can't update at all.
+          for key in windows-x86_64 linux-x86_64; do
+            jq -e --arg k "$key" 'has($k)' platforms.json > /dev/null || { echo "::error::latest.json would have no $key entry."; exit 1; }
           done
+          # Drop a half-finished macOS build: a failed Mac job leaves no entry for its arch, so any
+          # .dmg or .app.tar.gz it managed to upload would never be offered.
           for pair in aarch64:aarch64 x86_64:x64; do
-            jq -e '.platforms' latest.json > /dev/null || { echo "::warning::No latest.json in this release."; break; }
             key=${pair%%:*}; file=${pair##*:}
-            if ! jq -e --arg k "darwin-$key" '.platforms | has($k)' latest.json > /dev/null; then
+            if ! jq -e --arg k "darwin-$key" 'has($k)' platforms.json > /dev/null; then
               echo "::warning::No macOS $key build in this release (its job failed or was skipped)."
               for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq ".assets[].name | select((endswith(\".dmg\") or endswith(\".app.tar.gz\")) and contains(\"_$file\"))"); do
                 gh release delete-asset "$TAG" "$a" -R "$REPO" --yes
               done
             fi
           done
-          # tauri-action writes the download links while the release is still a draft, as
-          # releases/latest/download/... That 404s for a beta (a pre-release is never "latest") and
-          # would hand an older stable's files to anyone on a newer release, so point every link at
-          # this release's own tag. The signatures cover the files, not latest.json, so they stay valid.
-          if jq -e '.platforms' latest.json > /dev/null; then
-            jq --arg base "https://github.com/$REPO/releases/download/$TAG/" \
-              '.platforms |= map_values(.url |= sub("^https://github.com/[^/]+/[^/]+/releases/(latest/download|download/[^/]+)/"; $base))' \
-              latest.json > latest.fixed.json
-            mv latest.fixed.json latest.json
-            jq '.platforms | map_values(.url)' latest.json
-            gh release upload "$TAG" latest.json --clobber -R "$REPO"
-          fi
-          rm latest.json
+          jq -n --arg v "$VERSION" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --slurpfile p platforms.json \
+            '{version: $v, notes: "", pub_date: $date, platforms: $p[0]}' > latest.json
+          jq '.platforms | map_values(.url)' latest.json
+          gh release upload "$TAG" latest.json --clobber -R "$REPO"
+          rm latest.json platforms.json
           # Signatures are embedded in latest.json; the .sig files are redundant. macOS keeps two
           # files: the .dmg to install and the .app.tar.gz the in-app updater downloads.
           for a in $(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name | select(endswith(".sig"))'); do

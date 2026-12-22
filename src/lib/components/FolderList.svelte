@@ -23,17 +23,58 @@
     shortcuts: { name: "Shortcuts", hint: "Game shortcuts for other front ends, one folder per console" },
   };
 
+  /** One line in the list: a single location, or Ports and Emulators together. */
+  type Row = { id: string; name: string; path: string; default_path: string; is_default: boolean; size: number; parts: Folder[] };
+  /** Ports and emulators share one folder the player picks, each in its own subfolder. */
+  const APPS: { place: Place; sub: string }[] = [
+    { place: "recomps", sub: "Ports" },
+    { place: "emulators", sub: "Emulators" },
+  ];
+
   let folders = $state<Folder[]>([]);
   let error = $state("");
-  let pending = $state<{ place: Place; path: string | null } | null>(null);
-  let kept = $state<{ place: Place; files: string[] } | null>(null);
-  const shown = $derived(places ? places.map((p) => folders.find((f) => f.place === p)).filter((f) => !!f) : folders);
-  let moving = $state<{ place: Place; done: number; total: number } | null>(null);
+  let pending = $state<{ row: string; path: string | null } | null>(null);
+  let kept = $state<{ row: string; files: string[] } | null>(null);
+  let moving = $state<{ row: string; done: number; total: number } | null>(null);
+
+  const sep = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");
+  const parent = (path: string) => path.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
+  const join = (root: string, name: string) => root.replace(/[\\/]+$/, "") + sep(root) + name;
+
+  const rows = $derived.by(() => {
+    const listed = places ? places.map((p) => folders.find((f) => f.place === p)).filter((f) => !!f) : folders;
+    const apps = APPS.map((a) => listed.find((f) => f.place === a.place)).filter((f) => !!f);
+    const out: Row[] = [];
+    for (const f of listed) {
+      if (apps.length === APPS.length && apps.includes(f)) {
+        if (f !== apps[0]) continue; // the row goes where the first of the two was listed
+        const roots = apps.map((a) => parent(a.path));
+        out.push({
+          id: "apps",
+          name: "Ports and emulators",
+          // Already together (or both default): the folder they share. Apart: each one's own.
+          path: roots.every((r) => r === roots[0]) ? roots[0] : apps.map((a) => a.path).join("  ·  "),
+          default_path: parent(apps[0].default_path),
+          is_default: apps.every((a) => a.is_default),
+          size: apps.reduce((n, a) => n + a.size, 0),
+          parts: apps,
+        });
+      } else {
+        out.push({ id: f.place, name: labels[f.place].name, path: f.path, default_path: f.default_path, is_default: f.is_default, size: f.size, parts: [f] });
+      }
+    }
+    return out;
+  });
 
   onMount(() => {
     api.storageFolders().then((f) => (folders = f)).catch((e) => (error = String(e)));
     return onMoveProgress((p) => {
-      if (moving) moving = p;
+      // Ports and emulators move one after the other: count both against their combined size.
+      if (!moving) return;
+      const row = rows.find((r) => r.id === moving!.row);
+      if (!row) return;
+      const before = row.parts.slice(0, row.parts.findIndex((f) => f.place === p.place)).reduce((n, f) => n + f.size, 0);
+      moving = { row: row.id, done: before + p.done, total: row.size };
     });
   });
 
@@ -44,32 +85,44 @@
     return "Empty";
   }
 
-  async function change(f: Folder) {
+  async function change(r: Row) {
     error = "";
     try {
-      const path = await pickFolder(`Choose a folder for ${labels[f.place].name.toLowerCase()}`);
-      if (!path || path === f.path) return;
-      if (ask && f.size > 0) pending = { place: f.place, path };
-      else apply(f.place, path, false);
+      const path = await pickFolder(`Choose a folder for ${r.name.toLowerCase()}`);
+      if (!path || path === r.path) return;
+      if (ask && r.size > 0) pending = { row: r.id, path };
+      else apply(r, path, false);
     } catch (e) {
       error = String(e);
     }
   }
 
-  function reset(f: Folder) {
+  function reset(r: Row) {
     error = "";
-    if (ask && f.size > 0) pending = { place: f.place, path: null };
-    else apply(f.place, null, false);
+    if (ask && r.size > 0) pending = { row: r.id, path: null };
+    else apply(r, null, false);
   }
 
-  async function apply(place: Place, path: string | null, moveFiles: boolean) {
+  /** Where each location of the row goes: ports and emulators into subfolders of the one picked. */
+  function targets(r: Row, path: string | null): { place: Place; path: string | null }[] {
+    if (r.id !== "apps") return [{ place: r.parts[0].place, path }];
+    return APPS.map((a) => ({ place: a.place, path: path === null ? null : join(path, a.sub) }));
+  }
+
+  async function apply(r: Row, path: string | null, moveFiles: boolean) {
     pending = null;
     kept = null;
-    moving = { place, done: 0, total: 0 };
+    moving = { row: r.id, done: 0, total: 0 };
+    const left: string[] = [];
     try {
-      const r = await api.setStorageFolder(place, path, moveFiles);
-      folders = r.folders;
-      if (r.kept.length) kept = { place, files: r.kept };
+      for (const t of targets(r, path)) {
+        const current = folders.find((f) => f.place === t.place);
+        if (current && (t.path === null ? current.is_default : t.path === current.path)) continue;
+        const change = await api.setStorageFolder(t.place, t.path, moveFiles);
+        folders = change.folders;
+        left.push(...change.kept);
+      }
+      if (left.length) kept = { row: r.id, files: left };
     } catch (e) {
       error = String(e);
     } finally {
@@ -77,15 +130,14 @@
     }
   }
 
-  const target = (p: { place: Place; path: string | null }) =>
-    p.path ?? folders.find((f) => f.place === p.place)?.default_path ?? "";
+  const target = (r: Row, p: { path: string | null }) => p.path ?? r.default_path;
 </script>
 
 <div class="folders">
-  {#each shown as f (f.place)}
+  {#each rows as f (f.id)}
     <div class="folder">
       <div class="info">
-        <span class="name">{labels[f.place].name}<span class="muted size">{size(f.size)}</span></span>
+        <span class="name">{f.name}<span class="muted size">{size(f.size)}</span></span>
         <span class="path muted" title={f.path}>{f.path}</span>
       </div>
       {#if canPick}
@@ -97,29 +149,33 @@
         </div>
       {/if}
 
-      {#if pending?.place === f.place}
+      {#if f.id === "apps"}
+        <span class="muted small">{APPS.map((a) => a.sub).join(" and ")} each get a folder inside it</span>
+      {/if}
+
+      {#if pending?.row === f.id}
         <div class="confirm">
           <p>
-            This folder holds {size(f.size)}. Move it to <strong>{target(pending)}</strong>? Nothing already in the new
+            This folder holds {size(f.size)}. Move it to <strong>{target(f, pending)}</strong>? Nothing already in the new
             folder is replaced or deleted. Files are copied and checked before the old copy goes.
           </p>
           <div class="buttons">
             <button class="btn ghost small" onclick={() => (pending = null)}>Cancel</button>
-            <button class="btn small" onclick={() => apply(f.place, pending!.path, false)}>Just switch</button>
-            <button class="btn primary small" onclick={() => apply(f.place, pending!.path, true)}>Move files</button>
+            <button class="btn small" onclick={() => apply(f, pending!.path, false)}>Just switch</button>
+            <button class="btn primary small" onclick={() => apply(f, pending!.path, true)}>Move files</button>
           </div>
         </div>
       {/if}
 
-      {#if kept?.place === f.place}
+      {#if kept?.row === f.id}
         <p class="muted small note">
           {kept.files.length} file{kept.files.length === 1 ? "" : "s"} stayed in the old folder because the new one already
           had a file with the same name: {kept.files.slice(0, 3).join(", ")}{kept.files.length > 3 ? "…" : ""}
         </p>
       {/if}
 
-      {#if moving?.place === f.place}
-        <div class="progress" role="progressbar" aria-label="Moving {labels[f.place].name}">
+      {#if moving?.row === f.id}
+        <div class="progress" role="progressbar" aria-label="Moving {f.name}">
           <span style="width: {moving.total ? (moving.done / moving.total) * 100 : 8}%"></span>
         </div>
         <span class="muted small">

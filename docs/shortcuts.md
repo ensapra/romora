@@ -8,7 +8,7 @@ emulator, its setup, and save sync with RomM before and after the game.
 - **Make them all:** Settings › Library › Game shortcuts › Make (one per game on this device).
 - **Make one:** a game's info › Shortcut. On Windows and Linux it goes straight on the Desktop
   (no console folder); on Android it goes in the Shortcuts folder like the rest.
-- **Where:** the Shortcuts folder (Settings › Library › Storage). Defaults: `Documents/Romora
+- **Where:** the Shortcuts folder (Settings › Library › Storage). Defaults: `Desktop/Romora
   Shortcuts` on Windows and Linux, `Romora/Shortcuts` in shared storage on Android (needs "All
   files access").
 

@@ -197,14 +197,20 @@ pub async fn romm_disconnect(lib: State<'_, Library>) -> Result<(), String> {
 }
 
 /// Connects to the RomM server Romora is signed in to and says how it went: its version and
-/// the account, or what went wrong.
+/// the account, or what went wrong. Light enough to run every few minutes for the status dot:
+/// the heartbeat, then one signed-in request for a single game, so "connected" means the
+/// server answers *and* accepts the sign-in.
 #[tauri::command]
 pub async fn romm_check(lib: State<'_, Library>) -> Result<RommCheck, String> {
     let auth = match lib.romm_auth().await {
         Ok(a) => a,
         Err(e) => return Ok(RommCheck { ok: false, message: e }),
     };
-    Ok(match romm::probe(&auth.url).await {
+    let server = match romm::probe(&auth.url).await {
+        Ok(info) => romm::auth_probe(&auth).await.map(|()| info),
+        Err(e) => Err(e),
+    };
+    Ok(match server {
         Ok(info) => RommCheck {
             ok: true,
             message: format!(

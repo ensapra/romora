@@ -29,7 +29,7 @@ use crate::library::{sanitize, Library};
 use crate::storage::Place;
 
 const SCHEME: &str = "romora://play/";
-const MANIFEST: &str = ".romora-shortcuts.json";
+pub(crate) const MANIFEST: &str = ".romora-shortcuts.json";
 
 /// A game to make a shortcut for, as the library lists it.
 #[derive(Debug, Clone, Deserialize)]
