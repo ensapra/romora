@@ -187,9 +187,13 @@ pub(super) async fn run(
 
     #[cfg(target_os = "android")]
     if let Some(h) = &handoff {
-        // Saves come back once Romora is in front again (quiet_sync), through the game itself.
-        start_session(app);
-        h.launch(app, &game, window)?;
+        // Saves come back once the game closes or Romora is in front again (quiet_sync),
+        // through the game itself. They are marked waiting first: if Android ends Romora
+        // during play, its next start syncs them.
+        let (_, started_unix) = start_session(app);
+        let before = quiet_sync::mark_pending(app, id, started_unix);
+        h.launch(app, &game, window).inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
+        watch_game(app, &game, h.package(), false, h.handoff.launch.close_notice, &mut notes);
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         let _ = (native_owns_saves, args, handoff_saves);
         return Ok(());
@@ -299,19 +303,21 @@ pub(super) async fn run(
             ));
         }
         // Mark the accepted launch before handing off: the return can happen in a few
-        // seconds, and the window focus event may arrive while this command unwinds.
-        start_session(app);
+        // seconds, and the window focus event may arrive while this command unwinds. Its
+        // saves are marked waiting too: if Android ends Romora during play, its next start
+        // syncs them.
+        let (_, started_unix) = start_session(app);
+        let before = quiet_sync::mark_pending(app, id, started_unix);
         // Experimental: an app in Romora's app container starts there.
         let launch_plain = (!skip_to_game).then(|| spec::intent_without_game(android)).flatten();
         if launch_plain.is_some() && record.sessions == 0 {
             notes.push(launcher_note.clone());
         }
         let intent = spec::intent(launch_plain.as_ref().unwrap_or(android), &values);
-        if crate::platform::container::has(app, &android.package) {
-            crate::platform::container::start(app, &intent)?;
-        } else {
-            self::android::start_intent(&intent)?;
-        }
+        let contained = crate::platform::container::has(app, &android.package);
+        let started = if contained { crate::platform::container::start(app, &intent) } else { self::android::start_intent(&intent) };
+        started.inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
+        watch_game(app, &game, &android.package, contained, false, &mut notes);
         emit(
             app,
             id,
@@ -488,5 +494,26 @@ pub(super) async fn run(
         )
         .await;
         Ok(())
+    }
+}
+
+/// Android: watches the game Android just opened, so its saves sync once it closes (see
+/// `game_watch`). Only when they sync with RomM. The first time, says how Romora can see the
+/// game close while it is in the background.
+#[cfg(target_os = "android")]
+fn watch_game(app: &AppHandle, game: &GameFile, package: &str, contained: bool, close_notice: bool, notes: &mut Vec<String>) {
+    if !app.state::<Library>().saves_on_romm() {
+        return;
+    }
+    super::game_watch::start(app, super::game_watch::Watch {
+        game_id: game.id.clone(),
+        title: game.title.clone(),
+        package: package.to_string(),
+        contained,
+        close_notice,
+    });
+    let first = app.state::<Launcher>().records.get(&game.id).sessions == 0;
+    if first && !contained && !close_notice && !super::game_watch::usage_access() {
+        notes.push("To sync saves as soon as you close a game, allow Romora \"Usage access\" in Android's settings (Apps › Special app access).".into());
     }
 }

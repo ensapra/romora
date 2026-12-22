@@ -84,3 +84,56 @@ pub fn start_intent(intent: &Intent) -> Result<(), String> {
         Ok(())
     }).map_err(|_| format!("Android could not open {}. Is it installed?", intent.package))
 }
+
+/// Calls a static method of one of Romora's own classes: the context, then `args`. It answers
+/// a string when `returns_string`, else nothing.
+fn call_romora_static(class: &str, method: &str, args: &[&str], returns_string: bool) -> Result<Option<String>, String> {
+    use jni::objects::{JClass, JObject, JString, JValue};
+
+    with_android(|env, context| {
+        // App classes are not visible to a native thread's default class loader.
+        let loader = env.call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+        let name = env.new_string(class)?;
+        let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::from(&name)])?.l()?;
+        let strings = args.iter().map(|a| env.new_string(a)).collect::<Result<Vec<_>, _>>()?;
+        let mut values = vec![JValue::from(context)];
+        values.extend(strings.iter().map(|s| JValue::from(s)));
+        let returns = if returns_string { "Ljava/lang/String;" } else { "V" };
+        let sig = format!("(Landroid/content/Context;{}){returns}", "Ljava/lang/String;".repeat(args.len()));
+        let out = env.call_static_method(&JClass::from(class), method, sig, &values)?;
+        if !returns_string {
+            return Ok(None);
+        }
+        let out: JObject = out.l()?;
+        if out.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(env.get_string(&JString::from(out))?.into()))
+    })
+}
+
+const GAME_WATCH: &str = "dev.romora.app.GameWatch";
+
+/// Starts the game watch's foreground service (android/GameWatchService.kt) for a game.
+/// `package`: the app to watch through Usage access; empty when Romora can't see it that way.
+pub fn watch_start(game_id: &str, title: &str, package: &str) -> Result<(), String> {
+    call_romora_static(GAME_WATCH, "start", &[game_id, title, package], false).map(drop)
+}
+
+/// What Usage access shows of the watched game: `open`, `left` (another app took the screen),
+/// `back` (Romora did), `waiting` (not seen yet) or `unknown` (no Usage access).
+pub fn watch_state(game_id: &str) -> String {
+    call_romora_static(GAME_WATCH, "state", &[game_id], true).ok().flatten().unwrap_or_else(|| "unknown".into())
+}
+
+/// Stops the game watch, if it still watches this game.
+pub fn watch_stop(game_id: &str) {
+    if let Err(e) = call_romora_static(GAME_WATCH, "stop", &[game_id], false) {
+        log::warn!("game {game_id}: could not stop the game watch: {e}");
+    }
+}
+
+/// Whether Romora may see which app is on screen ("Usage access").
+pub fn usage_access() -> bool {
+    call_romora_static(GAME_WATCH, "usageAccess", &[], true).ok().flatten().is_some_and(|s| s == "true")
+}

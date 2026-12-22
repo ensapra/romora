@@ -16,6 +16,8 @@ pub struct Storage {
     roms: u64,
     /// Installed recomps and emulators.
     apps: u64,
+    /// Game saves on this device, with their backups.
+    saves: u64,
     /// Cached artwork.
     covers: u64,
     /// Space left and total size of the drive holding the downloads, when known.
@@ -41,10 +43,15 @@ pub async fn storage_usage(lib: State<'_, Library>) -> Result<Storage, String> {
     let roms_dir = lib.download_dir();
     let app_dirs = [lib.folder(Place::Emulators), lib.folder(Place::Recomps), lib.legacy_apps_dir()];
     let covers_dir = lib.cache_dir.join("covers");
+    let saves_dir = lib.folder(Place::Saves);
     tauri::async_runtime::spawn_blocking(move || {
         let probe = if roms_dir.exists() { roms_dir.clone() } else { roms_dir.ancestors().find(|p| p.exists()).map(Path::to_path_buf).unwrap_or_default() };
+        let saves = dir_size(&saves_dir);
+        // A saves folder the player put inside the games folder counts once, as saves.
+        let roms = dir_size(&roms_dir).saturating_sub(if saves_dir.starts_with(&roms_dir) { saves } else { 0 });
         Storage {
-            roms: dir_size(&roms_dir),
+            roms,
+            saves,
             apps: app_dirs.iter().map(|d| dir_size(d)).sum(),
             covers: dir_size(&covers_dir),
             free: fs2::available_space(&probe).ok(),

@@ -18,6 +18,8 @@ mod android;
 mod bundle;
 mod handoff;
 pub(crate) mod install;
+#[cfg(target_os = "android")]
+mod game_watch;
 mod lifecycle;
 mod play;
 mod quiet_sync;
@@ -350,6 +352,25 @@ pub async fn check_saves(app: AppHandle, id: String) -> Result<session::SaveQues
     Ok(session::SaveQuestion::new(&id, session::When::BeforePlay, result, saves::has_save(&game.save_dir)))
 }
 
+/// A game's info is open: syncs its saves with RomM so a save uploaded from another device (or
+/// from this one after an Android game closed) shows up and is the one in use. Saves an
+/// Android session left waiting are collected first. Nothing while the game is open: its saves
+/// sync when it closes, and a download now would sit under the running game.
+#[tauri::command]
+pub async fn refresh_saves(app: AppHandle, id: String) -> Result<saves::Report, String> {
+    let launcher = app.state::<Launcher>();
+    if launcher.running().as_ref().is_some_and(|r| r.game_id == id) {
+        return Ok(saves::Report::default());
+    }
+    if launcher.records.get(&id).pending_sync.is_some() {
+        return match quiet_sync::settle(&app, &id).await? {
+            quiet_sync::Settled::Synced(report) => Ok(report),
+            quiet_sync::Settled::StillOpen => Ok(saves::Report::default()),
+        };
+    }
+    saves::sync_game(&app, &id).await
+}
+
 /// Before Play: the save Romora would have to convert for the game's way to play, so the
 /// player can choose what happens to it. None when nothing needs converting (a rename is not
 /// asked about). Syncs the game's saves first so the answer is about the latest save.
@@ -576,16 +597,22 @@ async fn finish(
     if let Err(e) = launcher.records.update(&game.id, |r| r.add_session(seconds, ended)) {
         notes.push(format!("Play time was not saved: {e}"));
     }
-    if matches!(completion, SessionCompletion::ReturnedToApp) {
-        // Android can't tell whether the game closed: its saves sync once they stop
+    if let SessionCompletion::ReturnedToApp | SessionCompletion::GameClosed = completion {
+        // Noted at launch already; noted again in case that failed. Unless the game watch saw
+        // it close, Android can't tell whether the game closed: its saves sync once they stop
         // changing, or on the next start or Play.
         quiet_sync::mark_pending(app, &game.id, ended - seconds as i64);
+        let closed = matches!(completion, SessionCompletion::GameClosed);
         if app.state::<Library>().saves_on_romm() {
-            notes.insert(0, format!("Welcome back. {}'s saves will sync with RomM in a moment.", game.title));
+            notes.insert(0, if closed {
+                format!("{} closed. Its saves are syncing with RomM.", game.title)
+            } else {
+                format!("Welcome back. {}'s saves will sync with RomM in a moment.", game.title)
+            });
         }
         launcher.running().take();
         emit(app, &game.id, Stage::ReturnedToApp, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));
-        quiet_sync::after_return(app.clone(), game.id.clone());
+        quiet_sync::after_return(app.clone(), game.id.clone(), closed);
         return;
     }
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
@@ -618,30 +645,27 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
         let Some(claim) = android_focus_changed(&mut launcher.running(), focused) else { return };
         claim
     };
+    session_ended(app, returned, SessionCompletion::ReturnedToApp);
+}
+
+/// Android: ends a session that Romora's return (or the game watch) claimed. The saves are
+/// collected once they stop changing, or right away when the game closed (see quiet_sync).
+fn session_ended(app: &AppHandle, returned: lifecycle::AndroidReturn, completion: SessionCompletion) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let lib = app.state::<Library>();
-        let Ok(game) = lib.game_file(&returned.game_id).await else {
+        let gone = |app: &AppHandle| {
             app.state::<Launcher>().running().take();
-            return;
+            #[cfg(target_os = "android")]
+            game_watch::stop(&returned.game_id);
         };
+        let Ok(game) = lib.game_file(&returned.game_id).await else { return gone(&app) };
         let choice = app.state::<Launcher>().records.get(&returned.game_id).choice;
-        let Some(m) = choice.and_then(|c| manifest(&c).ok()) else {
-            app.state::<Launcher>().running().take();
-            return;
-        };
-        log::info!("game {}: Romora is back (focus loss seen: {})", game.id, returned.observed_focus_loss);
-        // The saves are collected once they stop changing (see quiet_sync), not now.
-        finish(
-            &app,
-            &game,
-            &m,
-            None,
-            returned.elapsed_seconds,
-            crate::romm::now(),
-            None,
-            SessionCompletion::ReturnedToApp,
-        )
-        .await;
+        let Some(m) = choice.and_then(|c| manifest(&c).ok()) else { return gone(&app) };
+        match completion {
+            SessionCompletion::GameClosed => log::info!("game {}: closed while Romora was in the background", game.id),
+            _ => log::info!("game {}: Romora is back (focus loss seen: {})", game.id, returned.observed_focus_loss),
+        }
+        finish(&app, &game, &m, None, returned.elapsed_seconds, crate::romm::now(), None, completion).await;
     });
 }

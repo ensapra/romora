@@ -3,6 +3,7 @@
   import ChoiceControl from "$lib/ui/ChoiceControl.svelte";
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
+  import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import { api, type SaveChoice, type SetupState } from "$lib/api/api";
 
   let { setup }: { setup: SetupState } = $props();
@@ -15,6 +16,33 @@
   ];
   let backupsPerSave = $state(10);
   let saveConversion = $state<SaveChoice>("ask");
+  /** The save backups on this device, null until counted. */
+  let kept = $state<{ files: number; bytes: number } | null>(null);
+  let clearing = $state(false);
+  let clearNote = $state("");
+
+  function size(n: number) {
+    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+    if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(n / 1e3))} KB`;
+  }
+  const backupsText = (t: { files: number; bytes: number }) => `${t.files} ${t.files === 1 ? "backup" : "backups"} · ${size(t.bytes)}`;
+  const count = () => api.clearSaveBackups(false).then((t) => (kept = t)).catch(() => {});
+
+  /** Deletes every save backup on this device, after the button's confirmation. */
+  async function clearBackups() {
+    clearing = true;
+    clearNote = "";
+    try {
+      const gone = await api.clearSaveBackups(true);
+      clearNote = gone.files ? `Deleted ${backupsText(gone)}.` : "There were no backups to delete.";
+    } catch (e) {
+      clearNote = String(e);
+    } finally {
+      clearing = false;
+      await count();
+    }
+  }
 
   /** Shows the new value at once and puts the old one back if saving it fails. */
   async function save<T>(get: () => T, put: (v: T) => void, value: T, send: (v: T) => Promise<unknown>) {
@@ -37,6 +65,7 @@
         saveConversion = s.save_conversion;
       })
       .catch(() => {});
+    void count();
   });
 </script>
 
@@ -52,4 +81,20 @@
     {#snippet caption()}<span title="For a save from another emulator that the one starting can't read as it is">Convert saves</span>{/snippet}
     <ChoiceControl label="When a save needs converting" options={conversions} value={saveConversion} onchange={setConversion} />
   </SettingRow>
+  <SettingRow>
+    {#snippet caption()}<span title="Older copies Romora kept when a save was replaced. Your saves stay, and RomM keeps its copies.">Backups on this device</span>{/snippet}
+    <span class="clear-backups">
+      {#if kept}<span class="muted small">{kept.files ? backupsText(kept) : "None"}</span>{/if}
+      <ConfirmButton label={clearing ? "Clearing…" : "Clear backups"} confirmLabel={kept?.files ? `Delete ${backupsText(kept)}?` : "Clear backups?"} disabled={clearing || kept?.files === 0} onConfirm={clearBackups} />
+    </span>
+  </SettingRow>
+  {#if clearNote}<p class="muted small" role="status">{clearNote}</p>{/if}
 </SettingGroup>
+
+<style>
+  .clear-backups {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+</style>

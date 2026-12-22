@@ -147,6 +147,49 @@
     load().catch((e) => (notice = String(e)));
   });
   onMount(() => onSavesSynced(() => void load().catch(() => {})));
+
+  /** How often an open game info asks RomM for saves uploaded elsewhere. RomM doesn't announce
+   * uploads, so Romora asks; each look only lists the saves, a download happens on a change. */
+  const REFRESH_MS = 30_000;
+  let refreshing = false;
+  /** A game whose look was asked for during another one; it runs next. */
+  let queued: string | null = null;
+  /** Syncs the game's saves with RomM, so a newer one from another device (or from this one
+   * after an Android game closed) shows up and is used. Quiet: a failure shows on the game. */
+  async function refresh(id: string) {
+    if (busy || document.hidden) return;
+    if (refreshing) {
+      queued = id;
+      return;
+    }
+    refreshing = true;
+    try {
+      await api.refreshSaves(id);
+      if (id === game.id) await load();
+    } catch {
+      // RomM unreachable or signed out: the next look tries again; Play asks if it still fails.
+    } finally {
+      refreshing = false;
+      const next = queued;
+      queued = null;
+      if (next && next === game.id) void refresh(next);
+    }
+  }
+  // Once when the info opens (or shows another game), then every REFRESH_MS while it is on
+  // screen, and when Romora comes back to the front (after a game, or from another app).
+  $effect(() => {
+    const id = game.id;
+    void refresh(id);
+    const timer = setInterval(() => void refresh(id), REFRESH_MS);
+    const back = () => !document.hidden && void refresh(id);
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  });
 </script>
 
 <section class="game-saves" aria-label="Saves">

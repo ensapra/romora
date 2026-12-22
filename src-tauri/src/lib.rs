@@ -171,7 +171,7 @@ pub fn run() {
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
-            // Saves a game left waiting last time (Android can't see games close).
+            // Syncs right away the saves a game left waiting: Android may have closed Romora during play.
             launcher::sync_waiting_saves(app.handle());
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
@@ -291,10 +291,12 @@ pub fn run() {
             saves::game_save_dir,
             saves::sync_settings,
             saves::set_backups_per_save,
+            saves::clear_save_backups,
             saves::set_save_conversion,
             launcher::save_conversion,
             launcher::save_programs,
             launcher::check_saves,
+            launcher::refresh_saves,
             playthroughs::playthroughs,
             playthroughs::use_playthrough,
             playthroughs::new_playthrough,

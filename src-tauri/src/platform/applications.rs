@@ -129,6 +129,10 @@ pub struct Permissions {
     pub install_apps: bool,
     /// "All files access": Romora may use a shared folder that emulators can read.
     pub all_files: bool,
+    /// "Usage access": Romora sees a game it started leave the screen, so its saves sync
+    /// straight away (launcher/game_watch.rs).
+    #[serde(default)]
+    pub usage_access: bool,
     /// Android: the device's shared storage, e.g. `/storage/emulated/0`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage: Option<String>,
@@ -157,10 +161,10 @@ pub fn android_permissions(app: AppHandle) -> Result<Permissions, String> {
     native::permissions(&app)
 }
 
-/// Opens Android's settings screen for `kind` (`install_apps` or `all_files`).
+/// Opens Android's settings screen for `kind` (`install_apps`, `all_files` or `usage_access`).
 #[tauri::command(async)]
 pub fn open_android_permission(app: AppHandle, kind: String) -> Result<(), String> {
-    if !matches!(kind.as_str(), "install_apps" | "all_files") {
+    if !matches!(kind.as_str(), "install_apps" | "all_files" | "usage_access") {
         return Err("Unknown permission".into());
     }
     native::open_permission(&app, &kind)
@@ -334,7 +338,7 @@ mod native {
     }
 
     pub fn permissions(_app: &AppHandle) -> Result<super::Permissions, String> {
-        Ok(super::Permissions { install_apps: true, all_files: true, storage: None })
+        Ok(super::Permissions { install_apps: true, all_files: true, usage_access: true, storage: None })
     }
 
     pub fn open_permission(_app: &AppHandle, _kind: &str) -> Result<(), String> {

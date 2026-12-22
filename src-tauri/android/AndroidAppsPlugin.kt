@@ -119,13 +119,15 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
 
   /**
    * The special permissions Romora asks for in its welcome flow: "Install unknown apps" (for
-   * emulators and its own updates) and "All files access" (games and saves shared with emulators).
+   * emulators and its own updates) and "All files access" (games and saves shared with emulators),
+   * and "Usage access" (saves sync as soon as a game closes).
    */
   @Command
   fun permissions(invoke: Invoke) {
     invoke.resolve(JSObject().apply {
       put("install_apps", ApkInstall.mayInstall(activity))
       put("all_files", allFiles())
+      put("usage_access", GameWatch.hasUsageAccess(activity))
       put("storage", Environment.getExternalStorageDirectory().absolutePath)
     })
   }
@@ -141,6 +143,8 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
         } else {
           Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
         }
+        // Lets the game watch see a game leave the screen (GameWatchService.kt).
+        "usage_access" -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         else -> throw IllegalArgumentException("Unknown permission")
       }
       activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

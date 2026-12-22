@@ -1147,35 +1147,94 @@ pub fn set_save_conversion(lib: State<'_, Library>, choice: crate::save_formats:
     lib.update_config(|c| c.settings.save_conversion = choice)
 }
 
-fn prune_local_backups(dir: &Path, keep: usize) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        if !entry.file_type().is_ok_and(|t| t.is_dir()) { continue; }
-        if entry.file_name() == LOCAL_BACKUPS {
-            if let Ok(files) = std::fs::read_dir(entry.path()) {
-                for file in files.flatten() { prune_backups(&file.path(), keep); }
-            }
-        } else if entry.file_name() != META_DIR {
-            prune_local_backups(&entry.path(), keep);
-        }
-    }
-}
-
 /// Keeps only the newest `keep` backups of every save file.
 fn prune_all_backups(saves_root: &Path, keep: usize) {
-    prune_local_backups(saves_root, keep);
+    each_backup_folder(saves_root, &mut |dir| prune_backups(dir, keep));
+}
+
+/// Calls `f` with every save file's backups folder: synced games' (in `.romora/backups`) and
+/// those of saves that stay on this device (each game's `.romora-backups`).
+fn each_backup_folder(saves_root: &Path, f: &mut dyn FnMut(&Path)) {
+    fn local(dir: &Path, f: &mut dyn FnMut(&Path)) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            if !entry.file_type().is_ok_and(|t| t.is_dir()) { continue; }
+            if entry.file_name() == LOCAL_BACKUPS {
+                let Ok(files) = std::fs::read_dir(entry.path()) else { continue };
+                for file in files.flatten().filter(|e| e.path().is_dir()) { f(&file.path()); }
+            } else if entry.file_name() != META_DIR {
+                local(&entry.path(), f);
+            }
+        }
+    }
+    local(saves_root, f);
     let Ok(games) = std::fs::read_dir(meta_dir(saves_root).join("backups")) else { return };
     for game in games.flatten().filter(|e| e.path().is_dir()) {
         let Ok(files) = std::fs::read_dir(game.path()) else { continue };
-        for file in files.flatten().filter(|e| e.path().is_dir()) {
-            prune_backups(&file.path(), keep);
-        }
+        for file in files.flatten().filter(|e| e.path().is_dir()) { f(&file.path()); }
     }
+}
+
+/// How many save backups this device keeps, and their size.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BackupTotal {
+    pub files: usize,
+    pub bytes: u64,
+}
+
+/// Counts every save backup on this device; with `delete`, deletes them too and counts what
+/// went. Saves themselves are never touched, and RomM keeps its copies.
+fn clear_backups(saves_root: &Path, delete: bool) -> BackupTotal {
+    let mut total = BackupTotal::default();
+    each_backup_folder(saves_root, &mut |dir| {
+        for (_, _, path) in backup_files(dir) {
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            if delete && std::fs::remove_file(&path).is_err() { continue; }
+            total.files += 1;
+            total.bytes += size;
+        }
+        if delete { let _ = std::fs::remove_dir(dir); }
+    });
+    total
+}
+
+/// Settings › Saves: how many backups there are, or (`delete`) deletes them all from this
+/// device and says how many went.
+#[tauri::command]
+pub async fn clear_save_backups(app: AppHandle, lib: State<'_, Library>, delete: bool) -> Result<BackupTotal, String> {
+    let _guard = SYNC_LOCK.lock().await;
+    if delete && lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("A storage folder is being moved. Try again when it is done.".into());
+    }
+    let root = lib.folder(Place::Saves);
+    let total = tauri::async_runtime::spawn_blocking(move || clear_backups(&root, delete)).await.map_err(|e| e.to_string())?;
+    if delete {
+        // Game infos list backups: they reload on this.
+        let _ = app.emit("saves-synced", &Report::default());
+    }
+    Ok(total)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clearing_backups_deletes_every_backup_and_no_save() {
+        let root = std::env::temp_dir().join(format!("romora-clear-backups-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let game = root.join("gba").join("Zelda");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("Zelda.sav"), b"v1").unwrap();
+        back_up_beside(&game, "Zelda.sav", b"v0").unwrap();
+        backup_into(&backup_dir(&root, 7, "Zelda.srm"), Origin::Romm, b"remote", 3).unwrap();
+        let counted = clear_backups(&root, false);
+        assert_eq!(counted, BackupTotal { files: 2, bytes: 8 });
+        assert_eq!(clear_backups(&root, true), counted);
+        assert_eq!(clear_backups(&root, false), BackupTotal::default());
+        assert_eq!(std::fs::read(game.join("Zelda.sav")).unwrap(), b"v1");
+        std::fs::remove_dir_all(root).ok();
+    }
 
     #[test]
     fn local_saves_keep_a_backup_of_what_a_newer_save_replaced() {
