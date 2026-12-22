@@ -72,7 +72,7 @@
   {#if shortcutsAvailable()}
     <!-- Other front ends (iiSU, ES-DE, Playnite...) start games through Romora, so saves still sync. -->
     <div class="row cache-row">
-      <span>Game shortcuts<span class="muted sub">For other front ends: one per game on this device, by console, in the Shortcuts folder</span></span>
+      <span>Game shortcuts<span class="muted sub">For other front ends: one per game on this device, in the Shortcuts folder (the Desktop unless you pick another)</span></span>
       <button class="btn compact-btn" aria-label="Make game shortcuts" onclick={createShortcuts} disabled={makingShortcuts}>Make</button>
     </div>
     {#if shortcutsNote}<p class="muted small" role="status">{shortcutsNote}</p>{/if}

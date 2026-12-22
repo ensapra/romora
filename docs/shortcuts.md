@@ -8,11 +8,11 @@ emulator, its setup, and save sync with RomM before and after the game.
 - **Make them all:** Settings › Library › Game shortcuts › Make (one per game on this device).
 - **Make one:** a game's info › Shortcut. On Windows and Linux it goes straight on the Desktop
   (no console folder); on Android it goes in the Shortcuts folder like the rest.
-- **Where:** the Shortcuts folder (Settings › Library › Storage). Defaults: `Desktop/Romora
-  Shortcuts` on Windows and Linux, `Romora/Shortcuts` in shared storage on Android (needs "All
-  files access").
+- **Where:** the Shortcuts folder (Settings › Library › Storage). Defaults: the Desktop itself on
+  Windows and Linux, `Romora/Shortcuts` in shared storage on Android (needs "All files access").
 
-Inside, there is one folder per console, named the way ES-DE names its systems (`snes`, `gba`,
+On the Desktop the shortcuts sit side by side, ready to double-click. In any other Shortcuts
+folder there is one folder per console, named the way ES-DE names its systems (`snes`, `gba`,
 `psx`, `gc`, `n3ds`...), so front ends that scan ROM folders by console find them:
 
 | Device  | File               | What it is                                                         |
@@ -34,7 +34,9 @@ inside Romora uses the same small window and keeps the main window hidden until 
 closes (`src-tauri/src/play_window.rs`, `features/play/PlayWindow.svelte`).
 
 Romora never replaces or deletes a file it didn't write: it lists its own files in
-`.romora-shortcuts.json` in the folder, and making shortcuts again only rewrites those.
+`.romora-shortcuts.json` in the folder (for the Desktop, in `desktop-shortcuts.json` in Romora's
+app data, so nothing extra lands there), and making shortcuts again only rewrites those.
+Shortcuts don't count towards storage, and changing the Shortcuts folder never moves them.
 
 ## Setting up a front end
 

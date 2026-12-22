@@ -1,56 +1,77 @@
 <script lang="ts">
-  import MoreToggle from "$lib/ui/MoreToggle.svelte";
-  // A game's saves on RomM and its backups, in the game's info. The copy in use is outlined
-  // like the way to play in Ways to play; picking another copy makes it the one in use.
+  // A game's saves in its info, the same for every game: a card per playthrough (a
+  // RomM channel, or just this device when the game has none). Clicking a row uses it; its arrow
+  // drops down its saves, and a branch from the playthrough's dot points at the save it plays. Conflicts are asked about at Play.
   import { onMount } from "svelte";
-  import { api, onSavesSynced, pickSaveFile, type Game, type SaveBackup, type Playthrough, type SaveConflict, type SaveEntry } from "$lib/api/api";
+  import { api, onSavesSynced, pickSaveFile, type Game, type Playthrough, type SaveBackup, type SaveEntry } from "$lib/api/api";
   import { saveKind, saveName, saveSize, savedWhen } from "$lib/utils/saves";
-  import { lib } from "$lib/state/state.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
 
   let { game }: { game: Game } = $props();
 
   let saves = $state<SaveEntry[]>([]);
-  let rommGameId = $state<string | null>(null);
+  let backups = $state<SaveBackup[]>([]);
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
-  let playsChecked = $state(false);
   /** The port or emulator behind each save file, for the names shown. */
   let programs = $state<Record<string, string>>({});
-  let channelError = $state("");
-  let newName = $state("");
-  let playsOpen = $state(false);
-  const activePlay = $derived(plays?.find((p) => p.active));
-  const currentSaves = $derived(saves.filter((s) => s.in_use));
-  let backups = $state<SaveBackup[]>([]);
-  let showBackups = $state(false);
+  /** The playthroughs dropped down, by row key. */
+  let open = $state<Record<string, boolean>>({});
+  let adding = $state(false);
   let busy = $state<string | null>(null);
   let notice = $state("");
-  /** Backups kept per save file (Settings › Saves); each format counts on its own. */
-  let limit = $state(10);
+  let newName = $state("");
 
   async function load() {
-    rommGameId = null;
-    const [s, b, cfg, remoteId] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id), api.syncSettings().catch(() => null), api.rommGameId(game.id).catch(() => null)]);
-    rommGameId = remoteId;
+    const [s, b] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id)]);
     saves = s.filter((x) => x.game_id === game.id);
     backups = b.filter((x) => x.game_id === game.id);
-    if (cfg) limit = cfg.backups_per_file;
-    channelError = "";
-    try { plays = await api.playthroughs(game.id); }
-    catch (e) { plays = null; channelError = String(e); }
-    playsChecked = true;
+    plays = await api.playthroughs(game.id).catch(() => null);
   }
 
   const named = (file: string, when: string | number) => saveName(programs[file], when);
-  const about = (file: string, size: number) => [saveKind(file), saveSize(size)].filter(Boolean).join(" · ");
+  const secs = (t: string | number) => (typeof t === "number" ? t : Date.parse(t) / 1000);
 
-  /** Another playthrough's save comes in; this one's goes to the backups (it stays on RomM). */
-  async function switchTo(run: () => Promise<unknown>, key: string, done: string) {
+  const active = $derived(plays?.find((p) => p.active) ?? null);
+  const inUse = $derived(saves.find((s) => s.in_use) ?? null);
+  /** The channel's last save: RomM's for a playthrough, else the save this device plays. */
+  const lastSave = $derived(active?.saved_at ?? (inUse ? secs(inUse.updated_at) : null));
+
+  type Choice = { key: string; title: string; detail: string; at: number; current?: boolean; pick: () => Promise<unknown>; done: string };
+  /** The channel's saves to pick from, newest first: the one in use, this device's other saves
+   * and the backups. */
+  const list = $derived.by<Choice[]>(() => {
+    const list: Choice[] = [];
+    for (const s of saves) {
+      list.push({
+        current: s.in_use,
+        key: `save:${s.file_name}`,
+        title: named(s.file_name, s.updated_at),
+        detail: [savedWhen(s.updated_at), "On this device", saveKind(s.file_name), saveSize(s.size)].filter(Boolean).join(" · "),
+        at: secs(s.updated_at),
+        pick: () => api.useSave(s.game_id, s.file_name),
+        done: `Now using ${named(s.file_name, s.updated_at)}`,
+      });
+    }
+    for (const b of backups) {
+      list.push({
+        key: `backup:${b.id}`,
+        title: named(b.file_name, b.created),
+        detail: [savedWhen(b.created), `Backup from ${b.origin === "device" ? "this device" : "RomM"}`, saveKind(b.file_name), saveSize(b.size)].filter(Boolean).join(" · "),
+        at: b.created,
+        pick: () => api.restoreSaveBackup(b.id, game.id),
+        done: `Restored ${named(b.file_name, b.created)}. The save you had is in the backups.`,
+      });
+    }
+    return list.sort((a, b) => b.at - a.at);
+  });
+
+  async function run(key: string, act: () => Promise<unknown>, done: string) {
+    if (busy) return false;
     busy = key;
     notice = "";
     try {
-      await run();
+      await act();
       notice = done;
       await load();
       return true;
@@ -62,40 +83,61 @@
       busy = null;
     }
   }
-  const pickPlay = (p: Playthrough) => !p.active && !busy && switchTo(() => api.usePlaythrough(game.id, p.id), `play:${p.id}`, `Playing “${p.label}” now`);
+
+  const switchPlay = (p: Playthrough) => !p.active && run(`play:${p.id}`, () => api.usePlaythrough(game.id, p.id), `Playing “${p.label}” now`);
+
+  type Row = { key: string; label: string; at: number | null; active: boolean; play: Playthrough | null; saves: Choice[] };
+  /** One row per playthrough, the one played first. The played one lists this device's saves and
+   * backups; another lists its saves on RomM, which it starts from when picked. */
+  const rows = $derived.by<Row[]>(() => {
+    if (!plays) return [{ key: "device", label: "This device", at: lastSave, active: true, play: null, saves: list }];
+    const rows = plays.map<Row>((p) => ({
+      key: p.id || p.label,
+      label: p.label,
+      at: p.active ? lastSave : p.saved_at,
+      active: p.active,
+      play: p,
+      saves: p.active
+        ? list
+        : [...p.saves]
+            .sort((a, b) => secs(b.updated_at) - secs(a.updated_at))
+            .map((s) => ({
+              key: `romm:${s.id}`,
+              title: named(s.file_name, s.updated_at),
+              detail: [savedWhen(s.updated_at), "On RomM", saveKind(s.file_name), saveSize(s.size)].filter(Boolean).join(" · "),
+              at: secs(s.updated_at),
+              current: s.current,
+              pick: async () => {},
+              done: "",
+            })),
+    }));
+    return rows.sort((a, b) => Number(b.active) - Number(a.active));
+  });
+
   function startPlay() {
     const label = newName.trim();
-    if (!label || busy) return;
-    void switchTo(() => api.newPlaythrough(game.id, label), "play:new", `Created “${label}”. Progress uploads to this playthrough after you play.`).then((ok) => { if (ok) newName = ""; });
+    if (label) void run("play:new", () => api.newPlaythrough(game.id, label), `Playing “${label}” now`).then((ok) => ok && ((newName = ""), (adding = false)));
   }
 
-  /** One list of backups per save file, so each emulator's format keeps its own. */
-  const backupLists = $derived.by(() => {
-    const by = new Map<string, SaveBackup[]>();
-    for (const b of [...backups].sort((x, y) => y.created - x.created)) by.set(b.file_name, [...(by.get(b.file_name) ?? []), b]);
-    return [...by].map(([file, list]) => ({ file, ext: file.includes(".") ? file.slice(file.lastIndexOf(".") + 1) : "", list }));
-  });
-  const conflicts = $derived(lib.saveConflicts.filter((c) => c.game_id === game.id || c.game_id === rommGameId));
+  /** Importing reads a file by path, which Android's picker doesn't give. */
+  const canImport = !isAndroid();
 
-  async function settle(c: SaveConflict, keep: "device" | "romm") {
-    busy = c.file_name;
+  /** A save from another device or emulator becomes this game's save; the old one is backed up. */
+  async function importSave() {
     notice = "";
+    let path: string | null;
     try {
-      await api.resolveSaveConflict(c.game_id, c.file_name, keep);
-      lib.saveConflicts = lib.saveConflicts.filter((x) => x !== c);
-      if (!lib.saveConflicts.some((x) => x.game_id === c.game_id)) delete lib.saveIssues[c.game_id];
-      notice = keep === "device" ? "Kept this device's save" : "Kept RomM's save";
-      await load();
+      path = await pickSaveFile();
     } catch (e) {
       notice = String(e);
-    } finally {
-      busy = null;
+      return;
     }
+    if (path) await run("import", () => api.importSave(game.id, path!), "Imported. The save you had is in the backups.");
   }
 
   $effect(() => {
     const id = game.id;
-    const files = [...new Set([...saves, ...backups, ...conflicts, ...(plays ?? []).flatMap((p) => p.saves)].map((x) => x.file_name))];
+    const files = [...new Set([...saves, ...backups, ...(plays ?? []).flatMap((p) => p.saves)].map((x) => x.file_name))];
     if (!files.length) return;
     let current = true;
     api.savePrograms(id, files).then((p) => { if (current) programs = p; }).catch(() => {});
@@ -106,193 +148,157 @@
     load().catch((e) => (notice = String(e)));
   });
   onMount(() => onSavesSynced(() => void load().catch(() => {})));
-
-  async function use(s: SaveEntry) {
-    if (s.in_use || busy) return;
-    busy = s.file_name;
-    notice = "";
-    try {
-      await api.useSave(s.game_id, s.file_name);
-      notice = `Now using ${named(s.file_name, s.updated_at)}`;
-      await load();
-    } catch (e) {
-      notice = String(e);
-    } finally {
-      busy = null;
-    }
-  }
-
-  /** Importing reads a file by path, which Android's picker doesn't give. */
-  const canImport = !isAndroid();
-
-  /** A save from another device or emulator becomes this game's save; the old one is backed up. */
-  async function importSave() {
-    notice = "";
-    try {
-      const path = await pickSaveFile();
-      if (!path) return;
-      busy = "import";
-      await api.importSave(game.id, path);
-      notice = "Imported. The save you had is in the backups.";
-      await load();
-    } catch (e) {
-      notice = String(e);
-    } finally {
-      busy = null;
-    }
-  }
-
-  async function restore(b: SaveBackup) {
-    busy = b.id;
-    notice = "";
-    try {
-      await api.restoreSaveBackup(b.id, game.id);
-      notice = `Restored ${named(b.file_name, b.created)}`;
-      await load();
-    } catch (e) {
-      notice = String(e);
-    } finally {
-      busy = null;
-    }
-  }
 </script>
 
-{#if saves.length || backups.length || conflicts.length || canImport || plays}
-  <section class="game-saves" aria-label="Saves">
-    <h3 class="section-title">Saves<span class="section-tags">
-      {#if canImport}<button class="pane-more" disabled={busy !== null} onclick={importSave} title="Use a save file from another device or emulator">{busy === "import" ? "Importing…" : "Import"}</button>{/if}
-    </span></h3>
-    {#each conflicts as c (c.file_name)}
-      <!-- Both copies changed and the player chose to decide: the older one goes to the backups. -->
-      <div class="conflict" role="group" aria-label="{named(c.file_name, c.device_modified)} changed on this device and on RomM">
-        <span class="what">
-          <strong title={c.file_name}>{named(c.file_name, c.device_modified)}</strong>
-          <span class="muted">Changed on this device and on RomM. The one you don't keep goes to the backups.</span>
-        </span>
-        <span class="keep">
-          <button class="btn" disabled={busy !== null} onclick={() => settle(c, "device")}>This device's <span class="muted">· {savedWhen(c.device_modified)}</span></button>
-          <button class="btn" disabled={busy !== null} onclick={() => settle(c, "romm")}>RomM's <span class="muted">· {savedWhen(c.romm_modified)}</span></button>
-        </span>
-      </div>
-    {/each}
-    <div class="save-context" aria-label="Current save and upload destination">
-      <p><strong>Playthrough:</strong> {activePlay ? activePlay.label : channelError ? "Could not load" : !playsChecked ? "Loading…" : "Local saves"}</p>
-      <p><strong>Starting save:</strong> {currentSaves.length ? currentSaves.map((s) => named(s.file_name, s.updated_at)).join(", ") : "No save selected"}</p>
-      <p class="muted small">{#if activePlay}Upload destination: “{activePlay.label}” on RomM. Progress uploads after playing when sync succeeds.
-        {:else if channelError}Upload destination could not be checked. Your local saves remain selectable below.
-        {:else if !playsChecked}Checking upload destination…
-        {:else if plays}No playthrough selected. Your local saves remain selectable below.
-        {:else}No playthrough is active. Saves stay on this device; when RomM sync is available, they use ordinary saves.{/if}</p>
-    </div>
-    {#if plays}
-      <details class="playthroughs" bind:open={playsOpen}>
-      <summary>Playthroughs <span class="count">{plays.length}</span></summary>
-      <ul class="choices" aria-label="Playthroughs">
-        {#each plays as p (p.id || p.label)}
-          <li class="channel-choice" class:selected={p.active}>
-            <button class="pick" aria-pressed={p.active} aria-label={p.active ? `${p.label}, playing` : `Play ${p.label}`} disabled={busy !== null} onclick={() => pickPlay(p)}>
-              <span class="what">
-                <strong>{p.label}</strong>
-                <span class="muted"
-                  >{p.saved_at ? `Saved ${savedWhen(p.saved_at)}` : "No save yet"}{p.versions ? ` · ${p.versions} ${p.versions === 1 ? "version" : "versions"}` : ""}{#if p.active}{" · "}<em class="in-use">Playing</em>{/if}{#if busy === `play:${p.id}`}{" · Switching…"}{/if}</span
-                >
-              </span>
-            </button>
-            {#if p.saves.length}
-              <ul class="channel-saves" aria-label={`${p.label} saves`}>
-                {#each p.saves as s (s.id)}
-                  <li><span class="what"><strong title={s.file_name}>{named(s.file_name, s.updated_at)}</strong><span class="muted">{about(s.file_name, s.size)} · {savedWhen(s.updated_at)}{s.current ? " · Current" : " · Previous save"}</span></span></li>
-                {/each}
-              </ul>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-      <p class="muted small">Switching playthroughs replaces the starting save and keeps a backup. Selecting a local save below keeps the active playthrough as the upload destination.</p>
-      <form class="new-play" onsubmit={(e) => (e.preventDefault(), startPlay())}>
-        <input class="field" maxlength="50" placeholder="New playthrough name" aria-label="New playthrough name" bind:value={newName} />
-        <button class="btn" type="submit" disabled={!newName.trim() || busy !== null}>{busy === "play:new" ? "Creating…" : "Create playthrough"}</button>
-      </form>
-      </details>
-    {/if}
-    {#if channelError}<p class="muted small">Playthroughs could not load: {channelError}</p>
-    {:else if playsChecked && !plays}<p class="muted small">Playthroughs need a matching game on a RomM server that supports them. You can still select a local save below.</p>{/if}
-    {#if saves.length}
-      <h4 class="sub">Save to play</h4>
-      <p class="muted small">Select a save for the next start, including imported files with no playthrough. This changes your starting save, not the upload destination above.</p>
-      <ul class="choices">
-        {#each saves as s (s.file_name)}
-          <li class:selected={s.in_use} aria-current={s.in_use ? "true" : undefined}>
-            <button
-              class="pick"
-              aria-pressed={s.in_use}
-              title={`${s.in_use ? "The next start uses this save" : "Use this save at the next start"}\nFile: ${s.file_name}`}
-              aria-label={s.in_use ? `${named(s.file_name, s.updated_at)} ${saveKind(s.file_name)}, in use` : `Use ${named(s.file_name, s.updated_at)} ${saveKind(s.file_name)}`}
-              disabled={busy !== null}
-              onclick={() => use(s)}
-            >
-              <span class="what">
-                <strong>{named(s.file_name, s.updated_at)}</strong>
-                <span class="muted"
-                  >{about(s.file_name, s.size)} · {savedWhen(s.updated_at)}{#if s.in_use}{" · "}<em
-                      class="in-use">In use</em
-                    >{/if}{#if busy === s.file_name}{" · Switching…"}{/if}</span
-                >
-              </span>
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    <!-- Backups stay hidden until asked for. -->
-    {#if backups.length}
-      <MoreToggle open={showBackups} hidden={backups.length} what="backups" onToggle={() => (showBackups = !showBackups)} />
-    {/if}
-    {#each showBackups ? backupLists : [] as g (g.file)}
-      <h4 class="sub">Backups{g.ext ? ` · .${g.ext}` : ""} <span class="count" title={`Up to ${limit} backups per file in each local backup folder; server history is kept separately`}>{g.list.length}</span></h4>
-      <ul class="choices">
-        {#each g.list as b (b.id)}
-          <li>
+<section class="game-saves" aria-label="Saves">
+  <h3 class="section-title">Saves<span class="section-tags">
+    {#if canImport}<button class="pane-more" disabled={busy !== null} onclick={importSave} title="Use a save file from another device or emulator">{busy === "import" ? "Importing…" : "Import"}</button>{/if}
+  </span></h3>
+
+  <ul class="plays" aria-label="Playthroughs">
+    {#each rows as r (r.key)}
+      {@const shown = !!open[r.key]}
+      {@const pointed = r.saves.some((o) => o.current)}
+      <li class="play" class:active={r.active} aria-label={r.label}>
+        <div class="head" class:linked={shown && pointed}>
+          <span class="dot" class:on={r.active} aria-hidden="true"></span>
+          <button class="row" aria-label={r.active ? `${r.label}, in use` : `Use ${r.label}`} aria-pressed={r.active} disabled={busy !== null || r.active} onclick={() => r.play && switchPlay(r.play)}>
             <span class="what">
-              <strong title={b.file_name}>{named(b.file_name, b.created)}</strong>
-              <span class="muted">{b.origin === "device" ? "From this device" : "From RomM"} · {saveSize(b.size)} · {savedWhen(b.created)}</span>
+              <strong>{r.label}</strong>
+              <span class="muted">{r.at ? `Last save ${savedWhen(r.at)}` : "No save yet"}</span>
             </span>
-            <button class="btn ghost" disabled={busy !== null} onclick={() => restore(b)}>{busy === b.id ? "Restoring…" : "Restore"}</button>
-          </li>
-        {/each}
-      </ul>
+            <span class="state" class:on={r.active}>{r.play && busy === `play:${r.play.id}` ? "Switching…" : r.active ? "In use" : "Use"}</span>
+          </button>
+          <button class="chevron" class:flip={shown} aria-expanded={shown} aria-label={shown ? `Hide saves of ${r.label}` : `Show saves of ${r.label}`} disabled={!r.saves.length} onclick={() => (open[r.key] = !shown)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+        </div>
+        {#if shown}
+          {@const at = r.saves.findIndex((o) => o.current)}
+          <ul class="saves" class:muted-branch={!r.active} aria-label={`Saves of ${r.label}`}>
+            {#each r.saves as o, i (o.key)}
+              <li class:current={o.current} class:above={i < at}>
+                <span class="dot" class:on={o.current && r.active} class:mark={o.current && !r.active} aria-hidden="true"></span>
+                {#if r.active}
+                  <button class="pick" aria-label={o.current ? `${o.title}, in use` : `Use ${o.title}`} aria-pressed={!!o.current} disabled={busy !== null || o.current} onclick={() => run(o.key, o.pick, o.done)}>
+                    <span class="what"><strong>{o.title}</strong><span class="muted">{o.detail}</span></span>
+                    {#if busy === o.key}<span class="state">Switching…</span>{/if}
+                  </button>
+                {:else}
+                  {@const p = r.play}
+                  <button class="pick" aria-label={o.current ? `Use ${r.label}, from ${o.title}` : o.title} disabled={busy !== null || !o.current} onclick={() => p && switchPlay(p)}>
+                    <span class="what"><strong>{o.title}</strong><span class="muted">{o.detail}</span></span>
+                  </button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </li>
     {/each}
-    {#if notice}<p class="muted small" role="status">{notice}</p>{/if}
-  </section>
-{/if}
+  </ul>
+  {#if plays}
+    <div class="foot">
+      {#if adding}
+        <form class="new-play" onsubmit={(e) => (e.preventDefault(), startPlay())}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input class="field" maxlength="50" placeholder="Name" aria-label="New playthrough name" autofocus bind:value={newName} onkeydown={(e) => e.key === "Escape" && ((adding = false), (newName = ""))} />
+          <button class="btn compact-btn" type="submit" disabled={!newName.trim() || busy !== null}>{busy === "play:new" ? "Creating…" : "Create"}</button>
+        </form>
+      {:else}
+        <button class="pane-more add" disabled={busy !== null} onclick={() => (adding = true)}>+ New playthrough</button>
+      {/if}
+    </div>
+  {/if}
+  {#if notice}<p class="muted small" role="status">{notice}</p>{/if}
+</section>
 
 <style>
-  .save-context {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-  }
-  .save-context p { margin: 0; overflow-wrap: anywhere; }
-  .save-context p + p { margin-top: 6px; }
-  .playthroughs summary { cursor: pointer; font-weight: 600; }
-  .playthroughs[open] summary { margin-bottom: 8px; }
   .game-saves {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
-  h3,
-  .sub {
+  h3 {
     margin: 0;
   }
-  .sub {
-    margin-top: 6px;
-    font-size: var(--font-small);
-    color: var(--muted);
-    font-weight: 600;
+  /* A card per playthrough, the one in use outlined. --x is the playthrough's dot centre, --sx
+     its saves' one. */
+  .plays,
+  .saves {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
-  .choices > li {
-    min-height: 48px;
+  .plays {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .play {
+    --dot: 10px;
+    --x: 11px;
+    --sx: 33px;
+    --branch: var(--accent);
+    padding: 4px 10px;
+    border-radius: var(--radius-card);
+    background: var(--surface-2);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  .play.active {
+    outline-color: var(--accent);
+  }
+  .head,
+  .saves li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .head {
+    padding: 6px 0;
+    border-radius: var(--radius-sm);
+  }
+  .dot {
+    flex: none;
+    width: var(--dot);
+    height: var(--dot);
+    margin-left: calc(var(--x) - var(--dot) / 2);
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+    background: var(--surface-2);
+    position: relative;
+    z-index: 1;
+  }
+  .dot.on {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .dot.mark {
+    background: var(--muted);
+  }
+  .saves .dot {
+    margin-left: calc(var(--sx) - var(--dot) / 2);
+  }
+  .row,
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  .row:disabled,
+  .pick:disabled {
+    opacity: 1;
+  }
+  .pick {
+    padding: 6px 0 6px 4px;
   }
   .what {
     display: flex;
@@ -301,47 +307,130 @@
     flex: 1;
     text-align: left;
   }
-  .what strong,
-  .what .muted {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .what strong {
+    font-size: var(--font-body-sm);
   }
   .what .muted {
     font-size: var(--font-small);
   }
-  .sub .count {
-    font-weight: 500;
-    margin-left: 4px;
+  .what > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .choices > li.channel-choice { display: flex; flex-direction: column; align-items: stretch; }
-  .channel-saves { list-style: none; margin: 0; padding: 0 12px 8px; max-height: 240px; overflow-y: auto; }
-  .channel-saves li { padding: 6px 0; }
+  .state {
+    flex: none;
+    font-size: var(--font-small);
+    color: var(--muted);
+  }
+  .state.on {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .row:not(:disabled):hover .state,
+  .row:focus-visible .state {
+    color: var(--accent);
+  }
+  .chevron {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--muted);
+  }
+  .chevron:disabled {
+    visibility: hidden;
+  }
+  .chevron svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    transition: transform var(--duration-fast);
+  }
+  .chevron.flip svg {
+    transform: rotate(180deg);
+  }
+  .chevron:hover:not(:disabled),
+  .chevron:focus-visible {
+    color: var(--text);
+    background: var(--surface);
+  }
+  .head:hover:has(.row:not(:disabled)),
+  .saves li:hover:has(button.pick:not(:disabled)) {
+    background: var(--surface);
+    border-radius: var(--radius-sm);
+  }
+
+  /* The branch: out of the bottom of the playthrough's dot, down and into the save it plays.
+     Green for the playthrough in use, grey for the others. The saves share a grey rail. */
+  .muted-branch,
+  .play:not(.active) .head {
+    --branch: var(--muted);
+  }
+  .head.linked::after,
+  .saves li.above::before,
+  .saves li.current::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--x) - 1px);
+    width: 2px;
+    background: var(--branch);
+  }
+  .head.linked::after {
+    top: 50%;
+    bottom: 0;
+  }
+  .saves li.above::before {
+    top: 0;
+    bottom: 0;
+  }
+  .saves li.current::before {
+    top: 0;
+    height: calc(50% + 1px);
+    width: calc(var(--sx) - var(--x));
+    border: 2px solid var(--branch);
+    border-top: 0;
+    border-right: 0;
+    border-bottom-left-radius: 8px;
+    background: none;
+  }
+  .saves li::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--sx) - 1px);
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--line);
+  }
+  .saves li:first-child::after {
+    top: 50%;
+  }
+  .saves li:last-child::after {
+    bottom: 50%;
+  }
+  .saves {
+    padding-bottom: 6px;
+  }
+
+  .foot {
+    display: flex;
+    justify-content: flex-end;
+  }
   .new-play {
     display: flex;
-    gap: 8px;
+    gap: 6px;
   }
   .new-play .field {
-    flex: 1;
-    min-width: 0;
-  }
-  .conflict {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    padding: 10px 12px;
-    border-radius: var(--radius-card);
-    border: 1px solid color-mix(in srgb, var(--step-setup) 45%, transparent);
-    background: color-mix(in srgb, var(--step-setup) 10%, var(--surface));
-  }
-  .conflict .keep {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .in-use {
-    color: var(--accent);
-    font-style: normal;
+    width: 180px;
+    padding: 4px 10px;
   }
 </style>

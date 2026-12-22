@@ -1,9 +1,10 @@
 //! Game shortcuts for other front ends (iiSU, ES-DE, Daijishō, Playnite, the Start menu...).
 //!
 //! Every shortcut starts the game *through Romora*, so the usual Play flow runs: the save is
-//! fetched before the game and synced after it. They live in the Shortcuts folder, one folder
-//! per console named the way ES-DE names its systems (most Android front ends read the same
-//! names):
+//! fetched before the game and synced after it. They live in the Shortcuts folder: on Windows
+//! and Linux that is the Desktop itself unless the player picks another, where they sit side by
+//! side; in any other folder, one folder per console named the way ES-DE names its systems (most
+//! Android front ends read the same names):
 //!
 //! - Windows: `<Game>.lnk`, a normal shortcut to Romora with the game's link as its argument.
 //! - Linux: `<Game>.desktop`, the same as a desktop entry.
@@ -11,12 +12,12 @@
 //!   with Romora (an intent with the file's content:// link, see LaunchRequestPlugin.kt), the way
 //!   it would hand a ROM to an emulator. docs/shortcuts.md shows the setup for each front end.
 //!
-//! On Windows and Linux a single game's Shortcut button puts it on the Desktop instead, so it
-//! can be double-clicked right away; the list of Desktop files Romora wrote is kept in its own
-//! app data, not on the Desktop.
+//! On Windows and Linux a single game's Shortcut button puts it on the Desktop too, so it can be
+//! double-clicked right away.
 //!
 //! The link is `romora://play/<game id>`. Romora never replaces or deletes a file it did not
-//! write: the files it wrote are listed in `.romora-shortcuts.json` in the folder.
+//! write: the files it wrote are listed in `.romora-shortcuts.json` in the folder, or, for the
+//! Desktop, in `desktop-shortcuts.json` in Romora's app data, so nothing extra lands there.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -210,6 +211,25 @@ impl<'a> Target<'a> {
     fn shortcuts(root: &'a Path) -> Self {
         Self { root, manifest: root.join(MANIFEST), by_console: true }
     }
+
+    /// The Desktop: side by side, the list kept in Romora's app data (`data_dir`).
+    fn desktop(root: &'a Path, data_dir: &Path) -> Self {
+        Self { root, manifest: desktop_manifest(data_dir), by_console: false }
+    }
+
+    /// Where the Shortcuts folder's shortcuts go: laid out for the Desktop when it is the Desktop.
+    fn folder(root: &'a Path, data_dir: &Path) -> Self {
+        if is_desktop(root) { Self::desktop(root, data_dir) } else { Self::shortcuts(root) }
+    }
+}
+
+/// The list of shortcut files Romora put on the Desktop.
+fn desktop_manifest(data_dir: &Path) -> PathBuf {
+    data_dir.join("desktop-shortcuts.json")
+}
+
+fn is_desktop(dir: &Path) -> bool {
+    desktop_dir().is_some_and(|d| d == dir)
 }
 
 /// Writes a shortcut per game into the target (`<console>/<name>.<ext>` or `<name>.<ext>`). A file
@@ -253,7 +273,8 @@ fn write_all(target: &Target, format: Format, games: &[ShortcutGame]) -> Result<
     }
 }
 
-/// Makes a shortcut for each game in the Shortcuts folder, one folder per console.
+/// Makes a shortcut for each game in the Shortcuts folder: side by side on the Desktop, else one
+/// folder per console.
 #[tauri::command]
 pub async fn create_shortcuts(app: AppHandle, lib: State<'_, Library>, games: Vec<ShortcutGame>) -> Result<ShortcutReport, String> {
     let format = format()?;
@@ -261,11 +282,12 @@ pub async fn create_shortcuts(app: AppHandle, lib: State<'_, Library>, games: Ve
         return Err("Front ends can only read shortcuts in shared storage: allow Romora \"All files access\" first.".into());
     }
     let root = lib.folder(Place::Shortcuts);
-    tauri::async_runtime::spawn_blocking(move || write_all(&Target::shortcuts(&root), format, &games)).await.map_err(|e| e.to_string())?
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || write_all(&Target::folder(&root, &data_dir), format, &games)).await.map_err(|e| e.to_string())?
 }
 
 /// The system's Desktop (a OneDrive-moved one on Windows, XDG's on Linux); none on phones.
-fn desktop_dir() -> Option<PathBuf> {
+pub(crate) fn desktop_dir() -> Option<PathBuf> {
     #[cfg(desktop)]
     return dirs::desktop_dir();
     #[cfg(not(desktop))]
@@ -280,8 +302,8 @@ pub async fn create_desktop_shortcuts(app: AppHandle, games: Vec<ShortcutGame>) 
         return Err("Android has no Desktop: use the Shortcuts folder.".into());
     }
     let desktop = desktop_dir().ok_or("Could not find the Desktop.")?;
-    let manifest = app.path().app_data_dir().map_err(|e| e.to_string())?.join("desktop-shortcuts.json");
-    tauri::async_runtime::spawn_blocking(move || write_all(&Target { root: &desktop, manifest, by_console: false }, format, &games))
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || write_all(&Target::desktop(&desktop, &data_dir), format, &games))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -418,7 +440,8 @@ mod tests {
         let desktop = base.join("Desktop");
         std::fs::create_dir_all(&desktop).unwrap();
         std::fs::write(desktop.join("Mine.romora"), "player's file").unwrap();
-        let target = Target { root: &desktop, manifest: base.join("data/desktop-shortcuts.json"), by_console: false };
+        let data = base.join("data");
+        let target = Target::desktop(&desktop, &data);
         let games = [game("romm:1", "Mine", "snes"), game("romm:2", "Mario 64", "n64")];
         let report = write_all(&target, Format::Romora, &games).unwrap();
         assert_eq!((report.written, report.kept.clone()), (1, vec!["Mine.romora".to_string()]));
@@ -426,6 +449,7 @@ mod tests {
         assert!(desktop.join("Mario 64.romora").exists());
         assert!(!desktop.join(MANIFEST).exists());
         assert_eq!(read_manifest(&target.manifest), BTreeSet::from(["Mario 64.romora".to_string()]));
+        assert_eq!(target.manifest, data.join("desktop-shortcuts.json"));
         let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -643,7 +643,8 @@ export const api = {
   favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
   mergeFavouriteChoices: (choices: Record<string, Choice>) =>
     call<Record<string, Choice>>("merge_favourite_choices", { choices }),
-  /** Shortcuts other front ends open to play these games through Romora, one folder per console. */
+  /** Shortcuts other front ends open to play these games through Romora: side by side on the
+   * Desktop, or one folder per console in any other Shortcuts folder. */
   createShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_shortcuts", { games: shortcutGames(games) }),
   /** The same shortcuts, but on the Desktop (Windows and Linux), side by side. */
   createDesktopShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_desktop_shortcuts", { games: shortcutGames(games) }),

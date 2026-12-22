@@ -20,7 +20,7 @@
     emulators: { name: "Emulators", hint: "Installed emulators" },
     recomps: { name: "Ports", hint: "Installed recomps, decomp ports and other ports" },
     bios: { name: "BIOS", hint: "BIOS, firmware and keys, one folder per console" },
-    shortcuts: { name: "Shortcuts", hint: "Game shortcuts for other front ends, one folder per console" },
+    shortcuts: { name: "Shortcuts", hint: "Game shortcuts for other front ends: on the Desktop, or one folder per console in a folder you pick" },
   };
 
   /** One line in the list: a single location, or Ports and Emulators together. */
@@ -137,7 +137,7 @@
   {#each rows as f (f.id)}
     <div class="folder">
       <div class="info">
-        <span class="name">{f.name}<span class="muted size">{size(f.size)}</span></span>
+        <span class="name">{f.name}{#if f.id !== "shortcuts"}<span class="muted size">{size(f.size)}</span>{/if}</span>
         <span class="path muted" title={f.path}>{f.path}</span>
       </div>
       {#if canPick}
@@ -147,10 +147,6 @@
           {/if}
           <button class="btn small" onclick={() => change(f)} disabled={!!moving}>Change</button>
         </div>
-      {/if}
-
-      {#if f.id === "apps"}
-        <span class="muted small">{APPS.map((a) => a.sub).join(" and ")} each get a folder inside it</span>
       {/if}
 
       {#if pending?.row === f.id}
