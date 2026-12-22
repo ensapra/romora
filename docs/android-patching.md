@@ -76,6 +76,8 @@ node tests/android-patching/setup.mjs
 gradle -p tests/android-patching :app:assembleDebug
 ```
 
-The workflow contains the host-test compile/run commands. Set `ROMORA_APK_PATCH_TEST=1` when using
+Run `:app:testPatchHost` with `-PpatchTestKeystore=/path/to/disposable-test.jks` for the host tests;
+the workflow shows how to generate that test-only key. Gradle resolves the test dependencies.
+Set `ROMORA_APK_PATCH_TEST=1` when using
 `scripts/android-container-apps-download.sh`, then run `scripts/android-patching-test.sh` against
 a disposable device. It derives the save paths from the production Addon entries.
