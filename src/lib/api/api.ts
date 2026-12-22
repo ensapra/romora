@@ -292,7 +292,7 @@ export type Folder = { place: Place; path: string; default_path: string; is_defa
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; saves: number; covers: number; free: number | null; total: number | null };
-export type AndroidPermission = "install_apps" | "all_files";
+export type AndroidPermission = "install_apps" | "all_files" | "usage_access";
 export type AndroidPermissions = Record<AndroidPermission, boolean>;
 export type Installed = {
   id: string;

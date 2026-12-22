@@ -1076,7 +1076,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return null as T;
     }
     case "android_permissions":
-      return { install_apps: true, all_files: true } as T;
+      return { install_apps: true, all_files: true, usage_access: true } as T;
     case "open_android_permission":
       return undefined as T;
     case "link_app":

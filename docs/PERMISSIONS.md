@@ -17,6 +17,9 @@ when you sign in to something or choose to send a bug report.
 | `QUERY_ALL_PACKAGES` | (no prompt) | See which emulator apps are already installed, so Romora can launch them and offer updates. Emulators' app ids are read from the APK Romora downloads and can differ from the catalog's, so Romora asks to see all apps. It only checks for emulators; the list is never sent anywhere. |
 | `MANAGE_EXTERNAL_STORAGE` | All files access | Keep games and saves in a shared Romora folder that emulator apps such as RetroArch can open by path, and sync RetroArch's saves from there. Asked once in the welcome flow; you can turn it off in Android's settings. |
 | `READ_` / `WRITE_EXTERNAL_STORAGE` | Files and media | The same shared folder on older Android versions only (up to Android 10 and 12). |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | (no prompt) | While a game Romora started is open (and its saves sync with RomM), a "Playing …" notification keeps Romora running, so the game's saves upload as soon as it closes instead of the next time you open Romora. It stops once they synced. |
+| `POST_NOTIFICATIONS` | Notifications | Shows that notification, and "Open Romora to sync …'s saves" if Android closed Romora during play. Without it Romora still runs and syncs; you just don't see the notification. |
+| `PACKAGE_USAGE_STATS` | Usage access | Optional, allowed in Android's settings (Apps › Special app access › Usage access). Lets Romora see the game it started leave the screen (closed, or another app opened) so its saves sync straight away. Romora only looks at that game's app, only while it is open, and nothing leaves the device. Without it, saves sync when you're back in Romora. |
 
 Folders you pick as a game source go through Android's own folder picker (Storage Access
 Framework); Romora only gets access to the folders you choose there.

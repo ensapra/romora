@@ -18,6 +18,8 @@ mod android;
 mod bundle;
 mod handoff;
 pub(crate) mod install;
+#[cfg(target_os = "android")]
+mod game_watch;
 mod lifecycle;
 mod play;
 mod quiet_sync;
@@ -595,16 +597,22 @@ async fn finish(
     if let Err(e) = launcher.records.update(&game.id, |r| r.add_session(seconds, ended)) {
         notes.push(format!("Play time was not saved: {e}"));
     }
-    if matches!(completion, SessionCompletion::ReturnedToApp) {
-        // Android can't tell whether the game closed: its saves sync once they stop
+    if let SessionCompletion::ReturnedToApp | SessionCompletion::GameClosed = completion {
+        // Noted at launch already; noted again in case that failed. Unless the game watch saw
+        // it close, Android can't tell whether the game closed: its saves sync once they stop
         // changing, or on the next start or Play.
         quiet_sync::mark_pending(app, &game.id, ended - seconds as i64);
+        let closed = matches!(completion, SessionCompletion::GameClosed);
         if app.state::<Library>().saves_on_romm() {
-            notes.insert(0, format!("Welcome back. {}'s saves will sync with RomM in a moment.", game.title));
+            notes.insert(0, if closed {
+                format!("{} closed. Its saves are syncing with RomM.", game.title)
+            } else {
+                format!("Welcome back. {}'s saves will sync with RomM in a moment.", game.title)
+            });
         }
         launcher.running().take();
         emit(app, &game.id, Stage::ReturnedToApp, Some(&m.name), (!notes.is_empty()).then(|| notes.join("\n")), Some(seconds / 60));
-        quiet_sync::after_return(app.clone(), game.id.clone());
+        quiet_sync::after_return(app.clone(), game.id.clone(), closed);
         return;
     }
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
@@ -637,30 +645,27 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
         let Some(claim) = android_focus_changed(&mut launcher.running(), focused) else { return };
         claim
     };
+    session_ended(app, returned, SessionCompletion::ReturnedToApp);
+}
+
+/// Android: ends a session that Romora's return (or the game watch) claimed. The saves are
+/// collected once they stop changing, or right away when the game closed (see quiet_sync).
+fn session_ended(app: &AppHandle, returned: lifecycle::AndroidReturn, completion: SessionCompletion) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let lib = app.state::<Library>();
-        let Ok(game) = lib.game_file(&returned.game_id).await else {
+        let gone = |app: &AppHandle| {
             app.state::<Launcher>().running().take();
-            return;
+            #[cfg(target_os = "android")]
+            game_watch::stop(&returned.game_id);
         };
+        let Ok(game) = lib.game_file(&returned.game_id).await else { return gone(&app) };
         let choice = app.state::<Launcher>().records.get(&returned.game_id).choice;
-        let Some(m) = choice.and_then(|c| manifest(&c).ok()) else {
-            app.state::<Launcher>().running().take();
-            return;
-        };
-        log::info!("game {}: Romora is back (focus loss seen: {})", game.id, returned.observed_focus_loss);
-        // The saves are collected once they stop changing (see quiet_sync), not now.
-        finish(
-            &app,
-            &game,
-            &m,
-            None,
-            returned.elapsed_seconds,
-            crate::romm::now(),
-            None,
-            SessionCompletion::ReturnedToApp,
-        )
-        .await;
+        let Some(m) = choice.and_then(|c| manifest(&c).ok()) else { return gone(&app) };
+        match completion {
+            SessionCompletion::GameClosed => log::info!("game {}: closed while Romora was in the background", game.id),
+            _ => log::info!("game {}: Romora is back (focus loss seen: {})", game.id, returned.observed_focus_loss),
+        }
+        finish(&app, &game, &m, None, returned.elapsed_seconds, crate::romm::now(), None, completion).await;
     });
 }

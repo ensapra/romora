@@ -215,6 +215,12 @@ impl Found {
         tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref())).await.map_err(|e| e.to_string())?
     }
 
+    /// Android: the app that runs it.
+    #[cfg(target_os = "android")]
+    pub fn package(&self) -> &str {
+        &self.package
+    }
+
     /// Android: whether the game said it has closed (games with `close_notice`). Answered once.
     pub async fn closed(&self, app: &AppHandle) -> bool {
         #[cfg(target_os = "android")]

@@ -1,10 +1,12 @@
-//! Android: after Romora comes back from an external game, its saves are synced quietly.
+//! Android: after an external game, its saves are synced quietly.
 //!
-//! Android can't tell Romora when the other app really closed, so Romora waits until the
-//! game's save files stop changing, then collects and syncs them. Apps in Romora's app
-//! container (experimental) are the exception: Romora sees when they close and syncs then. The game stays marked
-//! "saves pending" (in `play.json`) until that works, so the next app start and the next
-//! Play of that game try again. Uploads keep a backup of the RomM copy they replace.
+//! A game is marked "saves pending" (in `play.json`) as soon as Android accepts its launch,
+//! and stays marked until its saves synced, so a Romora that Android closed during play, or a
+//! sync that failed, is caught up on the next app start (`on_start`, straight away) and before
+//! the next Play of that game. When Romora sees the game close (`game_watch`: Usage access, an
+//! app in its app container, a Handoff close notice), it syncs right away. Otherwise, back in
+//! Romora, it waits until the game's save files stop changing, then collects and syncs them.
+//! Uploads keep a backup of the RomM copy they replace.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -103,9 +105,22 @@ fn emulator_saves_unpatched(app: &AppHandle, game: &GameFile) -> Option<Bridge> 
 }
 
 /// Marks a game's saves as waiting for a sync. `since`: unix seconds the session started.
-pub(super) fn mark_pending(app: &AppHandle, game_id: &str, since: i64) {
+/// Saves already waiting keep their earlier start, so their files are still collected.
+/// Returns what was noted before, for [`restore_pending`].
+pub(super) fn mark_pending(app: &AppHandle, game_id: &str, since: i64) -> Option<i64> {
+    let before = app.state::<Launcher>().records.get(game_id).pending_sync;
+    let since = before.map_or(since, |b| b.min(since));
     if let Err(e) = app.state::<Launcher>().records.update(game_id, |r| r.pending_sync = Some(since)) {
         log::warn!("game {game_id}: could not note pending saves: {e}");
+    }
+    before
+}
+
+/// Puts back what [`mark_pending`] replaced, when the game didn't start after all.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(super) fn restore_pending(app: &AppHandle, game_id: &str, before: Option<i64>) {
+    if let Err(e) = app.state::<Launcher>().records.update(game_id, |r| r.pending_sync = before) {
+        log::warn!("game {game_id}: could not restore its pending saves: {e}");
     }
 }
 
@@ -172,71 +187,79 @@ fn report(app: &AppHandle, game_id: &str, outcome: Result<Settled, String>) {
 }
 
 /// After returning from the game: syncs once its save files stop changing, or right away
-/// when a Handoff game says it closed. A Handoff game that is still open ("busy") is asked
-/// again every `RETRY` until `GIVE_UP`.
-pub(super) fn after_return(app: AppHandle, game_id: String) {
+/// when the game closed (`closed`: the game watch saw it close; or a Handoff game says so).
+/// A Handoff game that is still open ("busy") is asked again every `RETRY` until `GIVE_UP`.
+/// The game watch's service stops once this is done, whatever the outcome.
+pub(super) fn after_return(app: AppHandle, game_id: String, closed: bool) {
     tauri::async_runtime::spawn(async move {
-        let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
-        let handoff = handoff_saves(&app, &game).await;
-        let bridge = match emulator_saves(&app, &game) {
-            Ok(bridge) => bridge,
-            Err(e) => return report(&app, &game_id, Err(e)),
+        watch_saves(app.clone(), game_id.clone(), closed).await;
+        #[cfg(target_os = "android")]
+        super::game_watch::stop(&game_id);
+    });
+}
+
+async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
+    let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
+    let handoff = handoff_saves(&app, &game).await;
+    let bridge = match emulator_saves(&app, &game) {
+        Ok(bridge) => bridge,
+        Err(e) => return report(&app, &game_id, Err(e)),
+    };
+    // Experimental: an app in Romora's app container says when it closed.
+    let contained = app.state::<Launcher>().records.get(&game_id).choice.and_then(|c| manifest(&c).ok()).and_then(|m| super::app_folders::package(&app, &m, catalog::current_platform()));
+    let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
+    let look = || fingerprint(&dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+    let start = std::time::Instant::now();
+    let mut last = look();
+    let mut quiet_since = std::time::Instant::now();
+    let mut wait = STABLE;
+    loop {
+        tokio::time::sleep(TICK).await;
+        // Playing again (this game or another): that launch syncs what's waiting first.
+        if app.state::<Launcher>().is_playing() || app.state::<Launcher>().records.get(&game_id).pending_sync.is_none() {
+            return;
+        }
+        let running = match &contained {
+            Some(package) => {
+                let (app, package) = (app.clone(), package.clone());
+                tauri::async_runtime::spawn_blocking(move || crate::platform::container::running(&app, &package)).await.ok().flatten()
+            }
+            None => None,
         };
-        // Experimental: an app in Romora's app container says when it closed.
-        let contained = app.state::<Launcher>().records.get(&game_id).choice.and_then(|c| manifest(&c).ok()).and_then(|m| super::app_folders::package(&app, &m, catalog::current_platform()));
-        let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
-        let look = || fingerprint(&dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
-        let start = std::time::Instant::now();
-        let mut last = look();
-        let mut quiet_since = std::time::Instant::now();
-        let mut wait = STABLE;
-        loop {
-            tokio::time::sleep(TICK).await;
-            // Playing again (this game or another): that launch syncs what's waiting first.
-            if app.state::<Launcher>().is_playing() || app.state::<Launcher>().records.get(&game_id).pending_sync.is_none() {
-                return;
-            }
-            let running = match &contained {
-                Some(package) => {
-                    let (app, package) = (app.clone(), package.clone());
-                    tauri::async_runtime::spawn_blocking(move || crate::platform::container::running(&app, &package)).await.ok().flatten()
-                }
-                None => None,
+        // Still running in the container: Romora is in front, so the app sits in the
+        // background (Android apps stay alive there until the system or the player closes
+        // them). Its saves sync once its save folder has been quiet for a while, as for apps
+        // outside the container, rather than waiting for a close that may never come.
+        let closed = std::mem::take(&mut closed_now)
+            || running == Some(false)
+            || match &handoff {
+                Some((found, _)) => found.closed(&app).await,
+                None => false,
             };
-            // Still running in the container: Romora is in front, so the app sits in the
-            // background (Android apps stay alive there until the system or the player closes
-            // them). Its saves sync once its save folder has been quiet for a while, as for apps
-            // outside the container, rather than waiting for a close that may never come.
-            let closed = running == Some(false)
-                || match &handoff {
-                    Some((found, _)) => found.closed(&app).await,
-                    None => false,
-                };
-            // A provider snapshot must be refreshed before looking for stability; otherwise
-            // changes made by the game in the background would be invisible here.
-            if let Err(e) = emulator_saves(&app, &game) {
-                return report(&app, &game_id, Err(e));
-            }
-            let now = look();
-            if now != last {
-                last = now;
-                quiet_since = std::time::Instant::now();
-            }
-            if closed || quiet_since.elapsed() >= wait {
-                match settle(&app, &game_id).await {
-                    Ok(Settled::StillOpen) => {
-                        quiet_since = std::time::Instant::now();
-                        wait = RETRY;
-                    }
-                    outcome => return report(&app, &game_id, outcome),
+        // A provider snapshot must be refreshed before looking for stability; otherwise
+        // changes made by the game in the background would be invisible here.
+        if let Err(e) = emulator_saves(&app, &game) {
+            return report(&app, &game_id, Err(e));
+        }
+        let now = look();
+        if now != last {
+            last = now;
+            quiet_since = std::time::Instant::now();
+        }
+        if closed || quiet_since.elapsed() >= wait {
+            match settle(&app, &game_id).await {
+                Ok(Settled::StillOpen) => {
+                    quiet_since = std::time::Instant::now();
+                    wait = RETRY;
                 }
-            }
-            if start.elapsed() >= GIVE_UP {
-                log::info!("game {game_id}: saves not settled yet; syncing on the next start or Play");
-                return;
+                outcome => return report(&app, &game_id, outcome),
             }
         }
-    });
+        if start.elapsed() >= GIVE_UP {
+            log::info!("game {game_id}: saves not settled yet; syncing on the next start or Play");
+            return;
+        }
+    }
 }
 
 /// On app start: syncs every game whose saves were left waiting last time.

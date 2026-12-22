@@ -62,6 +62,26 @@ for (const [permission, maxSdk] of [["MANAGE_EXTERNAL_STORAGE"], ["WRITE_EXTERNA
     beforeApplication(`<uses-permission android:name="android.permission.${permission}"${limit} />`);
   }
 }
+// The game watch (GameWatchService.kt): while a game Romora started is open, a foreground
+// service keeps Romora running, with a notification, so the game's saves sync with RomM as soon
+// as it closes. "Usage access" (PACKAGE_USAGE_STATS, which the player allows in Android's
+// settings, never asked by a prompt) lets it see the game leave the screen; without it, saves
+// sync when the player is back in Romora. Romora is not on Google Play, whose policy limits both.
+if (!/xmlns:tools=/.test(manifestText)) {
+  manifestText = manifestText.replace(/<manifest(\s)/, `<manifest xmlns:tools="http://schemas.android.com/tools"$1`);
+}
+for (const permission of ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS"]) {
+  if (!manifestText.includes(`android.permission.${permission}"`)) {
+    beforeApplication(`<uses-permission android:name="android.permission.${permission}" />`);
+  }
+}
+if (!manifestText.includes("android.permission.PACKAGE_USAGE_STATS")) {
+  beforeApplication(`<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />`);
+}
+if (!manifestText.includes("GameWatchService")) {
+  const service = `<service android:name="dev.romora.app.GameWatchService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Romora running while a game it started is open, so the game's saves sync to the player's RomM server when it closes." /></service>`;
+  manifestText = manifestText.replace(/<\/application>/, `${service}</application>`);
+}
 const packages = profilePackages();
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);

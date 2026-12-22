@@ -33,10 +33,30 @@ pub(super) fn android_focus_changed(
     })
 }
 
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+/// Android: the game watch (`game_watch`) saw `game_id` close, or leave the screen, while
+/// Romora was in the background. Claims the session like a return to Romora does, once.
+pub(super) fn android_game_left(running: &mut Option<Running>, game_id: &str) -> Option<AndroidReturn> {
+    let session = running.as_mut().filter(|s| s.game_id == game_id)?;
+    if !session.session_started || session.finishing {
+        return None;
+    }
+    session.finishing = true;
+    Some(AndroidReturn {
+        game_id: session.game_id.clone(),
+        elapsed_seconds: session.started.elapsed().as_secs(),
+        observed_focus_loss: true,
+    })
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum SessionCompletion {
     ProcessExited,
+    /// Android: Romora came back to the front; the game may still be open behind it.
     ReturnedToApp,
+    /// Android: the game watch saw the game close while Romora was in the background.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    GameClosed,
 }
 
 #[cfg(test)]
@@ -61,6 +81,23 @@ mod lifecycle_tests {
         assert_eq!(returned.game_id, "game");
         assert!(returned.elapsed_seconds >= 6);
         assert!(android_focus_changed(&mut running, true).is_none());
+    }
+
+    #[test]
+    fn android_game_left_claims_only_its_own_started_session_once() {
+        let mut running = Some(Running {
+            game_id: "game".into(),
+            started: Instant::now(),
+            session_started: true,
+            finishing: false,
+            left_app: false,
+        });
+        assert!(android_game_left(&mut running, "other").is_none());
+        assert_eq!(android_game_left(&mut running, "game").unwrap().game_id, "game");
+        assert!(android_game_left(&mut running, "game").is_none());
+        // The focus regain that follows doesn't claim it again.
+        assert!(android_focus_changed(&mut running, true).is_none());
+        assert!(android_game_left(&mut None, "game").is_none());
     }
 
     #[test]
