@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { api, type Storage } from "$lib/api/api";
+  import { onMount } from "svelte";
+  import { api, onSavesSynced, type Storage } from "$lib/api/api";
   import { lib } from "$lib/state/state.svelte";
   import { art } from "$lib/state/artwork.svelte";
 
-  /** How much room games, ports and emulators and artwork take, against the free space. */
+  /** How much room games, ports and emulators, saves and artwork take, against the free space. */
   let storage = $state<Storage | null>(null);
+  let synced = $state(0);
+  onMount(() => onSavesSynced(() => synced++));
   const onDevice = $derived(lib.games.filter((g) => g.downloaded).length);
 
   // Recount whenever a game or app is added or removed.
@@ -12,6 +15,7 @@
     void onDevice;
     void lib.apps.length;
     void art.version; // the artwork cache may have been cleared
+    void synced; // a sync brought saves down or set some aside
     api.storageUsage().then((s) => (storage = s)).catch(() => {});
   });
 
@@ -24,7 +28,7 @@
 
   const pct = (n: number) => (storage?.total ? `${Math.max(0.5, (n / storage.total) * 100)}%` : "0%");
   const other = $derived(
-    storage?.total && storage.free != null ? Math.max(0, storage.total - storage.free - storage.roms - storage.apps - storage.covers) : 0,
+    storage?.total && storage.free != null ? Math.max(0, storage.total - storage.free - storage.roms - storage.apps - storage.saves - storage.covers) : 0,
   );
 </script>
 
@@ -33,6 +37,7 @@
     <div class="legend">
       <span><i class="dot roms"></i>Games <strong>{size(storage.roms)}</strong></span>
       <span><i class="dot apps"></i>Ports and emulators <strong>{size(storage.apps)}</strong></span>
+      <span><i class="dot saves"></i>Saves <strong>{size(storage.saves)}</strong></span>
       <span><i class="dot covers"></i>Artwork <strong>{size(storage.covers)}</strong></span>
       {#if storage.free != null}
         <span class="free">{size(storage.free)} free{storage.total ? ` of ${size(storage.total)}` : ""}</span>
@@ -42,6 +47,7 @@
       <div class="bar">
         <span class="roms" style="width: {pct(storage.roms)}"></span>
         <span class="apps" style="width: {pct(storage.apps)}"></span>
+        <span class="saves" style="width: {pct(storage.saves)}"></span>
         <span class="covers" style="width: {pct(storage.covers)}"></span>
         <span class="other" style="width: {pct(other)}"></span>
       </div>
@@ -94,6 +100,10 @@
   .apps.dot,
   .bar .apps {
     background: #7aa7ff;
+  }
+  .saves.dot,
+  .bar .saves {
+    background: var(--step-rom);
   }
   .covers {
     background: var(--star);

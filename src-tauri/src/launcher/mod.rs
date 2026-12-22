@@ -350,6 +350,25 @@ pub async fn check_saves(app: AppHandle, id: String) -> Result<session::SaveQues
     Ok(session::SaveQuestion::new(&id, session::When::BeforePlay, result, saves::has_save(&game.save_dir)))
 }
 
+/// A game's info is open: syncs its saves with RomM so a save uploaded from another device (or
+/// from this one after an Android game closed) shows up and is the one in use. Saves an
+/// Android session left waiting are collected first. Nothing while the game is open: its saves
+/// sync when it closes, and a download now would sit under the running game.
+#[tauri::command]
+pub async fn refresh_saves(app: AppHandle, id: String) -> Result<saves::Report, String> {
+    let launcher = app.state::<Launcher>();
+    if launcher.running().as_ref().is_some_and(|r| r.game_id == id) {
+        return Ok(saves::Report::default());
+    }
+    if launcher.records.get(&id).pending_sync.is_some() {
+        return match quiet_sync::settle(&app, &id).await? {
+            quiet_sync::Settled::Synced(report) => Ok(report),
+            quiet_sync::Settled::StillOpen => Ok(saves::Report::default()),
+        };
+    }
+    saves::sync_game(&app, &id).await
+}
+
 /// Before Play: the save Romora would have to convert for the game's way to play, so the
 /// player can choose what happens to it. None when nothing needs converting (a rename is not
 /// asked about). Syncs the game's saves first so the answer is about the latest save.

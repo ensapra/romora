@@ -291,7 +291,7 @@ export type ShortcutReport = { folder: string; written: number; kept: string[] }
 export type Folder = { place: Place; path: string; default_path: string; is_default: boolean; size: number };
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
-export type Storage = { roms: number; apps: number; covers: number; free: number | null; total: number | null };
+export type Storage = { roms: number; apps: number; saves: number; covers: number; free: number | null; total: number | null };
 export type AndroidPermission = "install_apps" | "all_files";
 export type AndroidPermissions = Record<AndroidPermission, boolean>;
 export type Installed = {
@@ -543,6 +543,9 @@ export const api = {
   /** Syncs a game's saves before Play (or again after an answer) and returns what the player
    * has to decide, if anything. */
   checkSaves: (id: string) => call<SaveQuestion>("check_saves", { id }),
+  /** A game's info is open: brings a save uploaded elsewhere down (it becomes the one in use).
+   * Nothing while the game is open. */
+  refreshSaves: (id: string) => call<SyncReport>("refresh_saves", { id }),
   resolveSaveConflict: (id: string, fileName: string, keep: SaveKeep) =>
     call<SyncReport>("resolve_save_conflict", { id, fileName, keep }),
   listSaveBackups: (id?: string) => call<SaveBackup[]>("list_save_backups", { id }),
@@ -551,6 +554,8 @@ export const api = {
   importSave: (id: string, path: string) => call<SyncReport>("import_save", { id, path }),
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
+  /** How many save backups this device keeps (and their size); with `remove`, deletes them all. */
+  clearSaveBackups: (remove: boolean) => call<{ files: number; bytes: number }>("clear_save_backups", { delete: remove }),
   setBackupsPerSave: (count: number) => call<void>("set_backups_per_save", { count }),
   setSaveConversion: (choice: SaveChoice) => call<void>("set_save_conversion", { choice }),
   saveConversion: (id: string, option: string | null = null, synced = false) => call<SaveConversionPlan | null>("save_conversion", { id, option, synced }),

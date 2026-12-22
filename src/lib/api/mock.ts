@@ -947,10 +947,19 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return undefined as T;
     case "list_save_backups":
       return backups as T;
+    case "clear_save_backups": {
+      const total = { files: backups.length, bytes: backups.reduce((n, b) => n + b.size, 0) };
+      if (args.delete) {
+        backups.length = 0;
+        emit("saves-synced", { uploaded: [], downloaded: [], conflicts: [], errors: [] });
+      }
+      return total as T;
+    }
     case "save_programs":
       return Object.fromEntries((args.files as string[]).map((f) => [f, /\.SaveRAM$/.test(f) ? "BizHawk" : /\.sav$/.test(f) ? "mGBA" : "ares"])) as T;
     case "romm_game_id":
       return (String(args.id).startsWith("romm:") ? args.id : null) as T;
+    case "refresh_saves":
     case "sync_game_saves": {
       await sleep(900);
       // Saves that were not here come down through Downloads, like the real sync.
@@ -1008,7 +1017,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return `/home/player/.local/share/romora/saves/${args.id}` as T;
     case "storage_usage": {
       const roms = games.filter((g) => g.downloaded).reduce((n, g) => n + g.size, 0);
-      return { roms, apps: installedApps.size * 61_000_000, covers: 3_400_000, free: 212_000_000_000, total: 512_000_000_000 } as T;
+      return { roms, apps: installedApps.size * 61_000_000, saves: 2_300_000, covers: 3_400_000, free: 212_000_000_000, total: 512_000_000_000 } as T;
     }
     case "romm_login_saves":
       if (!args.password) throw "Wrong username or password";
