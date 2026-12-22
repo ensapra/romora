@@ -31,7 +31,7 @@ test("Home selects games across one cover shelf and keeps the existing navigatio
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("Installed");
   await expect(page.locator("main .dots")).toHaveCount(0);
-  await page.getByRole("button", { name: "Game options", exact: true }).click();
+  await second.getByRole("button", { name: "Game info" }).click();
   await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeVisible();
 });
 
