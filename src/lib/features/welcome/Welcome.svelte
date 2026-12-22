@@ -46,15 +46,12 @@
 
   onMount(() => {
     focusFirst();
-    const stopActions = onAction((a) => {
+    return onAction((a) => {
       if (a !== "back" || busy || !history.length) return;
       if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
       back();
       return true;
     });
-    return () => {
-      stopActions();
-    };
   });
 
   async function run(task: () => Promise<void>) {
