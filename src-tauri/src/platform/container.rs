@@ -45,7 +45,8 @@ pub fn available(app: &AppHandle) -> bool {
 
 /// Whether new installs go into the container: the build has it and the player switched it on.
 pub fn active(app: &AppHandle) -> bool {
-    available(app) && app.state::<crate::library::Library>().settings().android_container
+    let settings = app.state::<crate::library::Library>().settings();
+    available(app) && settings.android_container && !settings.android_patching
 }
 
 /// `active`, kept for code that has no app handle (what a catalog entry's saves support).
@@ -54,9 +55,10 @@ static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 /// Notes whether the container is on, and keeps the engine's start switch in step with the
 /// setting (it applies from the next start). Called at start and when the setting changes.
 pub fn remember(app: &AppHandle) {
+    super::patched::remember(app);
     ACTIVE.store(active(app), std::sync::atomic::Ordering::Relaxed);
     if available(app) {
-        let on = app.state::<crate::library::Library>().settings().android_container;
+        let on = active(app);
         if let Err(e) = native::set_enabled(app, on, false) {
             log::warn!("Could not save the app container switch: {e}");
         }
@@ -168,11 +170,18 @@ pub fn app_container(app: AppHandle) -> State {
 #[tauri::command]
 pub fn set_app_container(app: AppHandle, on: bool) -> Result<(), String> {
     let library = app.state::<crate::library::Library>();
-    library.update_config(|c| c.settings.android_container = on)?;
+    let before = library.settings();
+    library.update_config(|c| {
+        c.settings.android_container = on;
+        if on { c.settings.android_patching = false; }
+    })?;
     // The engine starts with the app: Romora restarts so the change applies now.
     if available(&app) {
         if let Err(e) = native::set_enabled(&app, on, true) {
-            let _ = library.update_config(|c| c.settings.android_container = !on);
+            let _ = library.update_config(|c| {
+                c.settings.android_container = before.android_container;
+                c.settings.android_patching = before.android_patching;
+            });
             return Err(e);
         }
     }

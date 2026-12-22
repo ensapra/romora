@@ -174,6 +174,12 @@ function previewCovers(q: CoverQuery): string[] {
   return names.map((n) => `https://thumbnails.libretro.com/${encodeURIComponent(system)}/${folder}/${encodeURIComponent(file(n))}.png`);
 }
 
+// A dedicated landscape fixture: no cover or gameplay screenshot doubles as wallpaper.
+function wallpaperArt(source: string, title: string) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><linearGradient id="sky"><stop stop-color="#172746"/><stop offset="1" stop-color="#38817d"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#sky)"/><circle cx="1450" cy="320" r="180" fill="#d5e4d8"/><path d="M0 1080L700 350 1100 900 1450 500 1920 1080" fill="#112b33"/><metadata>${source}: ${title.replace(/[<&]/g, "")}</metadata></svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
 // Addons, as Settings > Addons shows them: covers and the Store's lists in one place.
 type Kind = AddonView["provides"][number];
 function sampleAddon(id: string, name: string, description: string, capabilities: AddonView["capabilities"], isDefault = true, entries = 0, provides: Kind[] = ["ports", "emulators"]): AddonView {
@@ -185,7 +191,17 @@ function sampleAddon(id: string, name: string, description: string, capabilities
     provides, fields: [],
   };
 }
+const wallpaperAddons: AddonView[] = [
+  ["steamgriddb", "SteamGridDB", [["api-key", "API key"]]],
+  ["igdb", "IGDB", [["client-id", "Twitch client ID"], ["client-secret", "Twitch client secret"]]],
+  ["screenscraper", "ScreenScraper", [["dev-id", "Developer ID"], ["dev-password", "Developer password"], ["username", "Username"], ["password", "Password"]]],
+].map(([id, name, fields]) => ({
+  ...sampleAddon(id as string, name as string, "Landscape artwork for Home. Set up your credentials to enable this wallpaper source.", ["wallpapers"], true, 0, ["wallpapers"]),
+  refresh_hours: null,
+  fields: (fields as string[][]).map(([id, label]) => ({ id, label, kind: "secret" as const, value: "", set: false, required: true })),
+}));
 const addons: AddonView[] = [
+  ...wallpaperAddons,
   sampleAddon("romora", "Romora", "Romora's own hand-made data: how to set up emulators and ports no source describes (settings, launch details, BIOS places, save folders), and the few emulators no other source lists yet.", ["catalog", "profiles"], true, 64, ["emulators"]),
   { ...sampleAddon("es-de", "ES-DE", "How to start games in emulators, from ES-DE's systems and find rules: launch arguments, Android apps and intents.", ["profiles"], true, 25, []), },
   sampleAddon("obtainium-emulators", "Obtainium Emulation Pack", "Android emulators from GitHub.", ["catalog"], true, 25, ["emulators"]),
@@ -780,12 +796,13 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return addonViews() as T;
     case "addon_set_enabled":
       addons.find((a) => a.id === args.id)!.enabled = args.on;
+      emit("catalog-changed", undefined);
       return addonViews() as T;
     case "addon_check": {
       await sleep(500);
       const a = addons.find((x) => x.id === args.id)!;
       const missing = a.fields.find((f) => f.required && !f.set);
-      return (missing ? { ok: false, message: `Fill in ${missing.label} first` } : { ok: true, message: `Working: ${a.report.entries} entries` }) as T;
+      return (missing ? { ok: false, message: `Fill in ${missing.label} first` } : { ok: true, message: a.capabilities.includes("wallpapers") ? "Connected: wallpaper source is ready" : `Working: ${a.report.entries} entries` }) as T;
     }
     case "romm_account":
       return currentRommAccount() as T;
@@ -831,6 +848,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return orderFor(args.kind) as T;
     case "addon_order_move":
       moveIn(args.kind, String(args.id), !!args.up);
+      emit("catalog-changed", undefined);
       return orderFor(args.kind) as T;
     case "addon_preview":
     case "addon_install": {
@@ -839,15 +857,17 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       if (!file && !/^(https:\/\/|[\w.-]+\/[\w.-]+)/.test(from)) throw "Give a repository (owner/repo), an addon.json link or a file";
       const parts = from.split(/[\\/]/).filter(Boolean);
       const id = (from.endsWith("addon.json") ? parts[parts.length - 2] : parts.pop()!.replace(/\.(json|zip)$/i, "")).toLowerCase().replace(/[^a-z0-9-]/g, "-") || "addon";
-      const known: Record<string, string> = { steamgriddb: "SteamGridDB" };
+      const known: Record<string, string> = {};
       if (cmd === "addon_preview")
         return { id, name: id, version: "1.0.0", description: "An Addon from " + from, author: "", capabilities: ["catalog"], hosts: ["example.org"], compatible: { Ok: null }, replaces: addons.find((a) => a.id === id)?.version ?? null } as T;
-      const about: Record<string, string> = { steamgriddb: "Community ports list that needs an API key." };
+      const about: Record<string, string> = {};
       const a = sampleAddon(id, known[id] ?? id, about[id] ?? "An Addon from " + from, ["catalog"], false, 0, ["ports"]);
-      if (id === "steamgriddb") a.fields = [{ id: "api_key", label: "API key", kind: "secret", value: "", set: false, required: true }];
       addons.push(a);
       return addonViews().find((a) => a.id === id) as T;
     }
+    case "addon_wallpapers":
+      return orderFor("wallpapers").filter(({ id }) => addons.find((a) => a.id === id)!.fields.every((f) => f.set))
+        .map(({ id }) => wallpaperArt(id, args.query.title)) as T;
     case "addon_covers":
       return (args.queries as CoverQuery[]).map(previewCovers) as T;
     case "addon_removal_impact":
@@ -855,19 +875,21 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "addon_remove": {
       const i = addons.findIndex((a) => a.id === args.id);
       if (i >= 0) addons.splice(i, 1);
+      emit("catalog-changed", undefined);
       return addonViews() as T;
     }
     case "addon_set_field": {
       const f = addons.find((x) => x.id === args.id)!.fields.find((x) => x.id === args.field)!;
       if (f.kind === "secret") [f.value, f.set] = ["", args.value !== ""];
       else [f.value, f.set] = [args.value, args.value !== ""];
+      emit("catalog-changed", undefined);
       return addonView(args.id) as T;
     }
     case "addon_directory": {
       const raw = (id: string) => `https://raw.githubusercontent.com/ensapra/romora/main/addons/${id}/addon.json`;
       return [
         { id: "quiver", name: "Quiver", description: "Ports and emulators from Quiver's public catalog.", version: "1.1.0", from: raw("quiver"), capabilities: ["catalog", "releases"], lists: true, problem: null },
-        { id: "steamgriddb", name: "SteamGridDB", description: "A community ports list. Needs a free API key.", version: "1.0.0", from: raw("steamgriddb"), capabilities: ["catalog"], lists: true, problem: null },
+        { id: "steamgriddb", name: "SteamGridDB", description: "Wide hero artwork for Home. Needs an API key.", version: "1.0.0", from: raw("steamgriddb"), capabilities: ["wallpapers"], lists: false, problem: null },
                 { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
       ] as T;
     }
@@ -881,6 +903,10 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "app_container":
       return { available: false, on: false } as T;
     case "set_app_container":
+      return undefined as T;
+    case "app_patching":
+      return { available: false, on: false } as T;
+    case "set_app_patching":
       return undefined as T;
     case "app_support":
       return (storeItems.find((i) => i.id === args.id)?.support ?? null) as T;

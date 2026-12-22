@@ -67,24 +67,31 @@
     "catalog": { "$ref": "#/$defs/catalog" },
     "releases": { "$ref": "#/$defs/releases" },
     "covers": { "$ref": "#/$defs/pictures", "description": "Where box art and title screens are: script function covers(game, data)." },
-    "icons": { "$ref": "#/$defs/pictures", "description": "Where app icons are: script function icons(app, data)." }
+    "icons": { "$ref": "#/$defs/pictures", "description": "Where app icons are: script function icons(app, data)." },
+    "wallpapers": {
+      "type": "object", "additionalProperties": false, "required": ["provider"],
+      "description": "Authenticated landscape artwork through a built-in provider adapter.",
+      "properties": { "provider": { "enum": ["steamgriddb", "igdb", "screenscraper"] } }
+    }
   },
   "allOf": [
     { "if": { "$ref": "#/$defs/has/catalogOrProfiles" }, "then": { "required": ["catalog"] }, "else": { "not": { "required": ["catalog"] } } },
     { "if": { "$ref": "#/$defs/has/releases" }, "then": { "required": ["releases"] }, "else": { "not": { "required": ["releases"] } } },
     { "if": { "$ref": "#/$defs/has/covers" }, "then": { "required": ["covers"] }, "else": { "not": { "required": ["covers"] } } },
-    { "if": { "$ref": "#/$defs/has/icons" }, "then": { "required": ["icons"] }, "else": { "not": { "required": ["icons"] } } }
+    { "if": { "$ref": "#/$defs/has/icons" }, "then": { "required": ["icons"] }, "else": { "not": { "required": ["icons"] } } },
+    { "if": { "$ref": "#/$defs/has/wallpapers" }, "then": { "required": ["wallpapers"] }, "else": { "not": { "required": ["wallpapers"] } } }
   ],
   "$defs": {
     "capability": {
-      "enum": ["catalog", "profiles", "releases", "covers", "icons"],
+      "enum": ["catalog", "profiles", "releases", "covers", "icons", "wallpapers"],
       "description": "catalog: lists ports and emulators. profiles: adds setup (settings, launch details, BIOS, saves, firmware lists) to projects. releases: lists a project's downloads itself. covers: says where game pictures are. icons: says where app icons are."
     },
     "has": {
       "catalogOrProfiles": { "properties": { "capabilities": { "anyOf": [{ "contains": { "const": "catalog" } }, { "contains": { "const": "profiles" } }] } } },
       "releases": { "properties": { "capabilities": { "contains": { "const": "releases" } } } },
       "covers": { "properties": { "capabilities": { "contains": { "const": "covers" } } } },
-      "icons": { "properties": { "capabilities": { "contains": { "const": "icons" } } } }
+      "icons": { "properties": { "capabilities": { "contains": { "const": "icons" } } } },
+      "wallpapers": { "properties": { "capabilities": { "contains": { "const": "wallpapers" } } } }
     },
     "catalog": {
       "type": "object",

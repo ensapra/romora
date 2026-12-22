@@ -69,12 +69,7 @@
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
     return openPanel({
       first: ["[data-primary]", ".info-pane .body button"],
-      onAction: (a) => {
-        if (a === "back") {
-          onClose();
-          return true;
-        }
-      },
+      onBack: onClose,
     });
   });
   // A finished install shows up in the list.

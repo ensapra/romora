@@ -1,0 +1,35 @@
+{
+  "$schema": "../schema/v1/addon.schema.json",
+  "api": 1,
+  "id": "steamgriddb",
+  "name": "SteamGridDB",
+  "version": "1.0.0",
+  "description": "Wide hero artwork for Home. Add your SteamGridDB API key to enable lookups.",
+  "author": "Romora",
+  "homepage": "https://www.steamgriddb.com/profile/preferences/api",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "wallpapers"
+  ],
+  "hosts": [
+    "www.steamgriddb.com",
+    "cdn2.steamgriddb.com",
+    "cdn.steamgriddb.com"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/steamgriddb/addon.json",
+  "files": {},
+  "wallpapers": {
+    "provider": "steamgriddb"
+  },
+  "fields": [
+    {
+      "id": "api-key",
+      "label": "API key",
+      "kind": "secret",
+      "required": true
+    }
+  ]
+}

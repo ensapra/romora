@@ -35,6 +35,9 @@ writeFileSync(
 );
 console.log("Android FileProvider paths written.");
 
+const { wirePatching } = await import("./android-patching.mjs");
+wirePatching(join("src-tauri", "gen", "android", "app"));
+
 // Romora installs its own updates and the emulators its Addons list on Android: it downloads the APK
 // and opens Android's install screen (the player still confirms each install), and Remove opens
 // Android's uninstall screen. Android 11+ only lets Romora see whether an app is installed when

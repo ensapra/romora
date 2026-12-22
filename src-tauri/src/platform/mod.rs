@@ -1,6 +1,7 @@
 //! Host identity and capabilities shared by the UI and native services.
 pub mod applications;
 pub mod container;
+pub mod patched;
 pub mod device;
 
 mod identity;

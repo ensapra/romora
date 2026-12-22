@@ -104,8 +104,6 @@
           toResults();
           return true;
         }
-        // Tabs stay put while searching.
-        if (a === "prev" || a === "next") return true;
       },
     });
   });

@@ -51,15 +51,9 @@
         options = [];
         queueMicrotask(() => focusFirst("[data-primary]"));
       });
-    // The ways to play load first: their focus moves come from the calls above.
     return openPanel({
       first: ["[data-chosen]", "[data-primary]"],
-      onAction: (a) => {
-        if (a === "back") {
-          onClose();
-          return true;
-        }
-      },
+      onBack: onClose,
     });
   });
 

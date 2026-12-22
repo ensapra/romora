@@ -39,6 +39,7 @@ jobs:
               - 'src-tauri/**'
               - 'addons/**'
               - 'tests/romm/**'
+              - 'tests/artwork/**'
               - '.github/workflows/ci.yml'
       - name: Decide what runs
         id: run
@@ -86,6 +87,10 @@ jobs:
         if: runner.os == 'Linux'
         run: node scripts/addon-files.mjs --check addons/*/ docs/addon-template
       - run: npm run build
+      - name: Wallpaper provider fixtures
+        if: runner.os == 'Linux' && steps.run.outputs.rust == 'true'
+        run: cargo test --manifest-path tests/artwork/Cargo.toml
+
       - name: Rust tests
         if: steps.run.outputs.rust == 'true'
         run: cargo test --manifest-path src-tauri/Cargo.toml

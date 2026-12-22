@@ -27,6 +27,8 @@ pub enum Capability {
     Covers,
     /// Says where to find an app's icon when its listing gives none (`icons`).
     Icons,
+    /// Landscape artwork for Home, through an authenticated provider adapter.
+    Wallpapers,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -75,6 +77,8 @@ pub struct Manifest {
     pub covers: Option<PicturesSpec>,
     #[serde(default)]
     pub icons: Option<PicturesSpec>,
+    #[serde(default)]
+    pub wallpapers: Option<WallpapersSpec>,
     /// Starts switched off when Romora installs it by itself (a default Addon on first run).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub starts_off: bool,
@@ -101,6 +105,15 @@ pub struct PicturesSpec {
     #[serde(default)]
     pub data: Option<String>,
 }
+
+/// Authenticated landscape-art providers supported by this app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WallpaperProvider { Steamgriddb, Igdb, Screenscraper }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WallpapersSpec { pub provider: WallpaperProvider }
 
 /// One setting an Addon asks the player for.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -313,6 +326,9 @@ impl Manifest {
                 (Some(_), false) => return Err(format!("{}: a {what} section needs the {what} capability", self.id)),
                 (None, false) => {}
             }
+        }
+        if self.has(Capability::Wallpapers) != self.wallpapers.is_some() {
+            return Err(format!("{}: wallpapers capability and section must appear together", self.id));
         }
         if let Some(r) = self.replaces.iter().find(|r| !id_ok(r) || **r == self.id) {
             return Err(format!("{}: replaces `{r}`, which is not another Addon id", self.id));

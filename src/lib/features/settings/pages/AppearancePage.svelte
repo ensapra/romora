@@ -102,3 +102,8 @@
   <SourceOrder kind="artwork" label="Asked in this order" />
 </SettingGroup>
 
+
+<SettingGroup heading="Home wallpaper">
+  <p class="muted small">Landscape artwork from SteamGridDB, IGDB and ScreenScraper. Set up each source in Addons. When none has a wallpaper, Home uses a gradient.</p>
+  <SourceOrder kind="wallpapers" label="Wallpaper sources" />
+</SettingGroup>

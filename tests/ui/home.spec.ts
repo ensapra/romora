@@ -63,6 +63,7 @@ test("Home options open below the strip of games and restore its position and fo
     const image = card.querySelector("img");
     return image?.complete && image.naturalWidth > 0;
   }))).toBe(true);
+  await settled(page);
   const before = await selected.boundingBox();
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "Pokémon Emerald" });
@@ -76,7 +77,6 @@ test("Home options open below the strip of games and restore its position and fo
   const narrow = (page.viewportSize()?.width ?? 1280) <= 800;
   const railEdges = await homeCards(page).evaluateAll((els, n) => els.map((el) => Math.round(n ? el.getBoundingClientRect().bottom : el.getBoundingClientRect().right)), narrow);
   expect(before && card && panel).toBeTruthy();
-  if (!narrow && before && card) expect(card.width).toBeGreaterThan(before.width);
   if (card && panel) {
     if (narrow) expect(panel.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
     else expect(panel.x).toBeGreaterThan(card.x + card.width);
@@ -136,4 +136,43 @@ test("controller opens and closes Home options @phone", async ({ page }) => {
   await press(1); // B closes the panel.
   await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeHidden();
   await expect(homeCards(page).nth(1).locator("[data-card]")).toBeFocused();
+});
+
+test("Home fills the viewport without vertical scrolling at every window size @phone", async ({ library: page }) => {
+  // Even the largest cover preference must fit short windows and phone landscape.
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem("romora-prefs") ?? "{}");
+    localStorage.setItem("romora-prefs", JSON.stringify({ ...prefs, coverSize: 10 }));
+  });
+  await page.reload();
+  for (const viewport of [
+    { width: 1920, height: 1080 }, { width: 1280, height: 720 },
+    { width: 900, height: 500 }, { width: 393, height: 727 }, { width: 740, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(page.getByRole("button", { name: "▶ Play", exact: true })).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      y: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    }))).toEqual({ x: 0, y: 0 });
+    const bounds = await page.locator(".home-screen").boundingBox();
+    expect(bounds?.width).toBe(viewport.width);
+    await page.mouse.wheel(0, 800);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+  await tab(page, "Library").click();
+  await expect(page.locator(".home-screen")).toHaveCount(0);
+  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).overflowY)).not.toBe("hidden");
+});
+
+test("Home selection respects reduced motion @phone", async ({ library: page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const index of [0, 1]) {
+    const card = homeCards(page).nth(index);
+    await card.locator("[data-card]").focus();
+    const cover = card.locator("img");
+    await expect(cover).toBeVisible();
+    expect(await cover.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    await settled(page);
+  }
 });

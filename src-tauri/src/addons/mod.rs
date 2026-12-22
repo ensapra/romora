@@ -14,6 +14,7 @@ pub mod merge;
 pub mod package;
 pub mod page;
 pub mod pictures;
+pub mod wallpapers;
 pub mod releases;
 pub mod script;
 
@@ -347,6 +348,7 @@ fn provides(l: &Loaded) -> Vec<&'static str> {
     if m.has(Capability::Covers) {
         out.push("covers");
     }
+    if m.has(Capability::Wallpapers) { out.push("wallpapers"); }
     if m.has(Capability::Icons) {
         out.push("icons");
     }
@@ -527,6 +529,7 @@ impl Addons {
                 .filter(|l| l.pkg.manifest.has(Capability::Releases))
                 .map(|l| (l.pkg.manifest.id.clone(), l.pkg.manifest.clone()))
                 .collect();
+            wallpapers::set(&prefs.ordered(loaded, "wallpapers").into_iter().filter_map(|id| active.iter().find(|l| l.pkg.manifest.id == id).map(|l| l.pkg.manifest.clone())).collect::<Vec<_>>());
             pictures::set(&active.iter().map(|l| &l.pkg).collect::<Vec<_>>());
             (merged, rel)
         };
@@ -657,7 +660,7 @@ impl Addons {
 
     /// Moves an Addon earlier (`up`) or later among those giving `kind`.
     pub fn move_in(&self, kind: &str, id: &str, up: bool) -> Result<Vec<String>, String> {
-        if !KINDS.iter().any(|(n, _)| *n == kind) {
+        if kind != "wallpapers" && !KINDS.iter().any(|(n, _)| *n == kind) {
             return Err(format!("Addons don't give {kind}"));
         }
         {
@@ -1065,7 +1068,7 @@ pub struct OrderItem {
 #[tauri::command]
 pub fn addon_order(app: AppHandle, kind: String) -> Result<Vec<OrderItem>, String> {
     match kind.as_str() {
-        "ports" | "emulators" => {
+        "ports" | "emulators" | "wallpapers" => {
             let addons = app.state::<Addons>();
             let names: HashMap<String, String> = addons.views().into_iter().map(|v| (v.id, v.name)).collect();
             Ok(addons.order(&kind).into_iter().map(|id| OrderItem { name: names.get(&id).cloned().unwrap_or_else(|| id.clone()), id }).collect())
@@ -1077,7 +1080,7 @@ pub fn addon_order(app: AppHandle, kind: String) -> Result<Vec<OrderItem>, Strin
 #[tauri::command]
 pub fn addon_order_move(app: AppHandle, kind: String, id: String, up: bool) -> Result<Vec<OrderItem>, String> {
     match kind.as_str() {
-        "ports" | "emulators" => {
+        "ports" | "emulators" | "wallpapers" => {
             app.state::<Addons>().move_in(&kind, &id, up)?;
             addon_order(app, kind)
         }
@@ -1094,6 +1097,7 @@ pub fn addon_order_move(app: AppHandle, kind: String, id: String, up: bool) -> R
 pub async fn addon_set_field(app: AppHandle, id: String, field: String, value: String) -> Result<View, String> {
     let addons = app.state::<Addons>();
     addons.set_field(&id, &field, &value)?;
+    addons.publish();
     addons.refresh_one(&id).await;
     addons.views().into_iter().find(|v| v.id == id).ok_or_else(|| format!("No Addon {id}"))
 }
@@ -1106,6 +1110,12 @@ pub async fn addon_check(app: AppHandle, id: String) -> Result<Check, String> {
     let v = addons.views().into_iter().find(|v| v.id == id).ok_or_else(|| format!("No Addon {id}"))?;
     if let Some(f) = v.fields.iter().find(|f| f.required && !f.set) {
         return Ok(Check { ok: false, message: format!("Fill in {} first", f.label) });
+    }
+    if v.capabilities.contains(&Capability::Wallpapers) {
+        return Ok(match wallpapers::check(&id).await {
+            Ok(()) => Check { ok: true, message: "Connected: wallpaper source is ready".into() },
+            Err(message) => Check { ok: false, message },
+        });
     }
     Ok(match (&v.problem, &v.report.error) {
         (Some(e), _) | (None, Some(e)) => Check { ok: false, message: e.clone() },
@@ -1275,3 +1285,7 @@ pub fn set_source_choice(app: AppHandle, id: String, addon: String) -> Result<()
 
 #[cfg(test)]
 mod tests;
+
+/// Lazy wallpaper lookups, in the player's source order. Credentials stay in the backend.
+#[tauri::command]
+pub fn addon_wallpapers(query: wallpapers::Query) -> Vec<String> { wallpapers::urls(&query) }

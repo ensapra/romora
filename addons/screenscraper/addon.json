@@ -1,0 +1,53 @@
+{
+  "$schema": "../schema/v1/addon.schema.json",
+  "api": 1,
+  "id": "screenscraper",
+  "name": "ScreenScraper",
+  "version": "1.0.0",
+  "description": "Retro-game fanart for Home. Requires ScreenScraper developer credentials and your user account.",
+  "author": "Romora",
+  "homepage": "https://www.screenscraper.fr/webapi2.php",
+  "license": "MIT",
+  "requires": {
+    "romora": ">=0.1.0"
+  },
+  "capabilities": [
+    "wallpapers"
+  ],
+  "hosts": [
+    "api.screenscraper.fr",
+    "screenscraper.fr",
+    "www.screenscraper.fr"
+  ],
+  "update": "https://raw.githubusercontent.com/ensapra/romora/main/addons/screenscraper/addon.json",
+  "files": {},
+  "wallpapers": {
+    "provider": "screenscraper"
+  },
+  "fields": [
+    {
+      "id": "dev-id",
+      "label": "Developer ID",
+      "kind": "secret",
+      "required": true
+    },
+    {
+      "id": "dev-password",
+      "label": "Developer password",
+      "kind": "secret",
+      "required": true
+    },
+    {
+      "id": "username",
+      "label": "Username",
+      "kind": "secret",
+      "required": true
+    },
+    {
+      "id": "password",
+      "label": "Password",
+      "kind": "secret",
+      "required": true
+    }
+  ]
+}

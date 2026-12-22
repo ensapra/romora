@@ -268,7 +268,13 @@ pub(super) async fn run(
         let app_files = crate::platform::container::app_folders(app, &android.package);
         let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
         let app_saves = bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()).cloned();
-        if let Some(loc) = app_saves {
+        if let Some((loc, folder)) = self::app_folders::patched(app, &m.saves, platform, &game.platform, &android.package, &game.id)? {
+            let at = bridge::Where { provider: Some(&folder.copy), ..at };
+            if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
+                let placed = bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+                if placed > 0 { folder.push(app)?; }
+            }
+        } else if let Some(loc) = app_saves {
             // Saves in the app's own folder, which it shares through Android's file picker:
             // the first time, the player allows Romora to see it.
             match self::app_folders::open(app, &loc, &android.package, true) {

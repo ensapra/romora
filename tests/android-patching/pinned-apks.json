@@ -1,0 +1,12 @@
+{
+  "eden": {
+    "version": "v0.2.1",
+    "url": "https://stable.eden-emu.dev/v0.2.1/Eden-Android-v0.2.1-standard.apk",
+    "sha256": "befbf70b1a05715811fe092ef9cf71e6f1c1672008a6c5caa31d633e99615668"
+  },
+  "banana": {
+    "version": "r0.4.0-preview",
+    "url": "https://git.eden-emu.dev/Wick3dPhant0m/BananaNative/releases/download/r0.4.0-preview/banana-native-0.4.0-preview.apk",
+    "sha256": "712b0cd014522d8625639f71ada6b07b9374c95e0f8fc1019fa7075dd6b9ec91"
+  }
+}
