@@ -38,9 +38,14 @@ export function recommendForSave(options: PlayOption[], compat: SaveCompatReport
 /** How many ways to play show before "Show more" (game info and the play picker alike). */
 export const FIRST_OPTIONS = 4;
 
-/** The top few ways to play, or all of them when `all`; the one picked (`keep`) always shows. */
-export const firstOptions = (options: PlayOption[], all: boolean, keep: string | null) =>
-  all ? options : options.filter((o, i) => i < FIRST_OPTIONS || o.id === keep);
+/** The top few ways to play (never more than FIRST_OPTIONS), or all of them when `all`. The one
+ * picked (`keep`) always shows: when it ranks lower, it takes the last place. */
+export function firstOptions(options: PlayOption[], all: boolean, keep: string | null) {
+  if (all) return options;
+  const at = options.findIndex((o) => o.id === keep);
+  if (at < FIRST_OPTIONS) return options.slice(0, FIRST_OPTIONS);
+  return [...options.slice(0, FIRST_OPTIONS - 1), options[at]];
+}
 
 /** The icon a way to play shows: `ok` when it works fully here, else its main problem. */
 export type StatusKind = "ok" | "install" | "launch" | "program" | "save" | "unknown" | "local";
