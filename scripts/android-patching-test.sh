@@ -7,6 +7,9 @@ files="/sdcard/Android/data/$host/files"
 mkdir -p out/patching
 trap 'failure_status=$?; if [ "$failure_status" -ne 0 ]; then timeout 30s adb logcat -d > out/patching/failure-logcat.txt || true; fi' EXIT
 python3 tests/android-patching/save-paths.py > out/patching/required.tsv
+expected=$(wc -l < out/patching/required.tsv)
+completed=0
+: > out/patching/results.txt
 adb install -r tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p "$files"
 adb_read() {
@@ -69,7 +72,8 @@ pull_patched() {
   echo "::error::Could not retrieve the patched APK from the debug host"
   return 1
 }
-while IFS=$'\t' read -r name apk package subpath; do
+# Keep the app list off stdin: adb shell can consume stdin even without input data.
+while IFS=$'\t' read -r name apk package subpath <&3; do
   echo "::group::$name ($package)"
   adb uninstall "$package" >/dev/null 2>&1 || true
   adb push "$apk" "$files/input.apk" >/dev/null
@@ -96,5 +100,10 @@ while IFS=$'\t' read -r name apk package subpath; do
   adb_read logcat -d > "out/patching/$name-logcat.txt"
   echo "$name: install, authenticated save roundtrip, caller rejection, update preservation, launch PASS" | tee -a out/patching/results.txt
   adb uninstall "$package" >/dev/null
+  completed=$((completed + 1))
   echo "::endgroup::"
-done < out/patching/required.tsv
+done 3< out/patching/required.tsv
+[ "$expected" -gt 0 ] && [ "$completed" -eq "$expected" ] || {
+  echo "::error::Only $completed of $expected required apps completed"; exit 1;
+}
+echo "PASS: all $completed required apps completed"
