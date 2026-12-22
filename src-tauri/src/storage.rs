@@ -230,7 +230,8 @@ async fn describe(list: Vec<(Place, PathBuf, PathBuf)>) -> Result<Vec<Folder>, S
         list.into_iter()
             .map(|(place, path, default)| Folder {
                 place,
-                size: dir_size(&path),
+                // Shortcuts weigh nothing worth counting (and may be the whole Desktop).
+                size: if place == Place::Shortcuts { 0 } else { dir_size(&path) },
                 is_default: path == default,
                 path: path.to_string_lossy().into_owned(),
                 default_path: default.to_string_lossy().into_owned(),
@@ -295,9 +296,13 @@ pub async fn set_storage_folder(
         let from = lib.folder(place);
         let to = path.map(PathBuf::from).unwrap_or_else(|| lib.default_folder(place));
         let mut kept = Vec::new();
+        // Shortcuts are never moved (the folder may be the Desktop): new ones go to the new folder.
+        let shortcuts = place == Place::Shortcuts;
         if to != from {
-            check_move(&from, &to)?;
-            if move_files {
+            if !shortcuts {
+                check_move(&from, &to)?;
+            }
+            if move_files && !shortcuts {
                 let (f, t) = (from.clone(), to.clone());
                 let progress = app.clone();
                 let report = tauri::async_runtime::spawn_blocking(move || {

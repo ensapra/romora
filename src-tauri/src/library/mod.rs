@@ -92,7 +92,8 @@ impl Library {
     pub fn default_folder(&self, place: Place) -> PathBuf {
         if place == Place::Shortcuts {
             // Other front ends read them, so not inside Romora's own app data: Romora's shared
-            // folder on Android (once "All files access" is allowed), the Desktop on desktops.
+            // folder on Android (once "All files access" is allowed), the Desktop itself on
+            // desktops, where they sit side by side (shortcuts.rs).
             #[cfg(target_os = "android")]
             if let Some(shared) = crate::platform::applications::shared_root(&self.app_handle) {
                 return shared.join("Shortcuts");
@@ -105,8 +106,11 @@ impl Library {
                 if let Some(earlier) = earlier.filter(|d| d.join(crate::shortcuts::MANIFEST).is_file()) {
                     return earlier;
                 }
-                if let Some(desktop) = dirs::desktop_dir().or_else(dirs::document_dir) {
-                    return desktop.join("Romora Shortcuts");
+                if let Some(desktop) = crate::shortcuts::desktop_dir() {
+                    return desktop;
+                }
+                if let Some(docs) = dirs::document_dir() {
+                    return docs.join("Romora Shortcuts");
                 }
             }
         }

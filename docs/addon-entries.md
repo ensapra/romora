@@ -32,7 +32,7 @@ emulators with setup, BIOS and saves, and ports with save folders.
 | `popularity` | no | Players or downloads the source counts, for sorting |
 | `ai` | no | `generated` (mostly made with AI) or `assisted`, as the source says. Shown as a tag; players can hide `generated` ones (Settings › Store) |
 | `ended` | no | Why it won't be updated any more (the project ended or its repository is archived). Shown as a note; ranks it lower |
-| `reports` | no | `{broken, issues}`: players' reports on the source. Broken reports show as a note and rank it lower |
+| `reports` | no | `{broken, issues}`: players' reports on the source. Not used for now |
 | `unsupported` | no | Why Romora can't install it (installer only, builds from source, ...). The entry is still listed, honestly marked |
 | `manual_steps` | no | Steps the player does by hand, shown on its page |
 | `profile` | no | A RecompLauncher-style `recomplauncher.json` object, written into the install when the release carries none |

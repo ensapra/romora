@@ -80,3 +80,18 @@ describe("playStatus", () => {
     expect(playStatus(way({ saves: false }, { saves: undefined })).kind).toBe("local");
   });
 });
+
+describe("firstOptions", () => {
+  const six = ["a", "b", "c", "d", "e", "f"].map((id) => way({}, { id }));
+  const ids = (o: PlayOption[]) => o.map((x) => x.id);
+
+  it("shows at most four, the rest under Show more", () => {
+    expect(ids(firstOptions(six, false, null))).toEqual(["a", "b", "c", "d"]);
+    expect(ids(firstOptions(six, false, "b"))).toEqual(["a", "b", "c", "d"]);
+    expect(ids(firstOptions(six, true, null))).toHaveLength(6);
+  });
+
+  it("keeps the one picked in the fourth place when it ranks lower", () => {
+    expect(ids(firstOptions(six, false, "f"))).toEqual(["a", "b", "c", "f"]);
+  });
+});

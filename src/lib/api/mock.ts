@@ -415,7 +415,7 @@ const ANDROID_BUILDS = new Set(["dusklight", "sonic3air", "mgba", "melonds", "pp
 const onAndroid = typeof navigator !== "undefined" && !navigator.webdriver && /android/i.test(navigator.userAgent);
 // What sources say about some samples: AI use, ended projects, players' reports.
 const sampleFlags: Record<string, Partial<StoreItem>> = {
-  heylisten: { ai: "generated", reports: { broken: 2, issues: 3 }, support: { install: true, launch: "direct", configure: true, saves: true, notes: ["2 players report it doesn't work, 3 hit problems."] } },
+  heylisten: { ai: "generated", reports: { broken: 2, issues: 3 }, support: { install: true, launch: "direct", configure: true, saves: true, notes: [] } },
   banjorecomp: { ai: "assisted" },
   "perfect-dark": { ended: "The developer has stopped working on it. No more updates are planned.", support: { install: true, launch: "direct", configure: true, saves: true, notes: ["No longer updated: The developer has stopped working on it. No more updates are planned."] } },
 };
@@ -487,10 +487,12 @@ function folderList() {
     recomps: [...installedApps.keys()].filter((id) => storeItems.find((s) => s.id === id)?.kind === "port").length * 61_000_000,
     shortcuts: 4_000,
   };
+  // Shortcuts default to the Desktop itself, like on Windows and Linux.
+  const fallback = (place: string) => (place === "shortcuts" ? "C:\\Users\\you\\Desktop" : `${base}\\${place}`);
   return Object.entries(folders).map(([place, path]) => ({
     place,
-    path: path ?? `${base}\\${place}`,
-    default_path: `${base}\\${place}`,
+    path: path ?? fallback(place),
+    default_path: fallback(place),
     is_default: path === null,
     size: sizes[place],
   }));
@@ -1020,7 +1022,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "create_desktop_shortcuts":
       return { folder: "C:\\Users\\you\\Desktop", written: args.games.length, kept: [] } as T;
     case "create_shortcuts":
-      return { folder: folders.shortcuts ?? `${base}\\shortcuts`, written: args.games.length, kept: [] } as T;
+      return { folder: folders.shortcuts ?? "C:\\Users\\you\\Desktop", written: args.games.length, kept: [] } as T;
     case "take_launch_request":
       return null as T;
     case "show_main_window":

@@ -941,10 +941,6 @@ impl Manifest {
         if let Some(why) = &self.ended {
             notes.push(format!("No longer updated: {why}"));
         }
-        if let Some(r) = self.reports.filter(|r| r.broken > 0) {
-            let players = |n: u32| if n == 1 { "1 player reports".to_string() } else { format!("{n} players report") };
-            notes.push(format!("{} it doesn't work here.", players(r.broken)));
-        }
         if let Some(find) = self.saves.iter().filter(|l| platform_ids(platform).any(|p| p == l.platform)).find_map(|l| l.find.as_ref()) {
             notes.push(format!("Its saves sync once you choose \"{}\" as its folder in the app.", find.pick_label()));
         }
