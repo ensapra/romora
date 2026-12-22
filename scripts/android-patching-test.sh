@@ -43,9 +43,11 @@ invoke() {
   adb logcat -c
   # adb shell joins its arguments into a remote shell command. Quote there as well,
   # preserving empty patch arguments and save paths such as Dusklight's "Card A".
+  # Return once Android accepts the request; completion is checked below. Large APK
+  # patches must not keep an idle ADB shell open for the entire signing operation.
   command=$(python3 - "$receiver" "$1" "${2:-}" "${3:-}" <<'PY'
 import shlex, sys
-print(shlex.join(["am", "broadcast", "-n", sys.argv[1], "--es", "operation", sys.argv[2],
+print(shlex.join(["am", "broadcast", "--async", "-n", sys.argv[1], "--es", "operation", sys.argv[2],
                   "--es", "package", sys.argv[3], "--es", "subpath", sys.argv[4]]))
 PY
 )
