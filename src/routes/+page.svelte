@@ -17,9 +17,11 @@
   import { applyTheme } from "$lib/state/prefs.svelte";
   import { lib, loadGames } from "$lib/state/state.svelte";
   import { followSystemInsets } from "$lib/utils/insets";
+  import { checkRomm, startRommWatch } from "$lib/state/rommStatus.svelte";
 
   let setup = $state<SetupState | null>(null);
   let settingsOpen = $state(false);
+  let settingsPage = $state<string | undefined>(undefined);
   let dismissed = $state("");
   let showNotice = $state(false);
   let showPlaying = $state(false);
@@ -39,6 +41,10 @@
     if (!setup.source) revealMainWindow(); // a shortcut can't play anything before setup
   }
 
+  // A RomM account added (here, in Welcome or Settings), changed or removed: check it now.
+  const rommAccount = $derived(setup ? `${setup.romm_url ?? setup.saves_romm_url ?? ""}|${setup.username ?? ""}` : null);
+  $effect(() => { if (rommAccount !== null) void checkRomm(); });
+
   async function onConnectionChanged() {
     await refreshSetup();
     await loadGames(true);
@@ -51,7 +57,9 @@
     const stopInput = startInput();
     void refreshSetup().catch(() => {});
     const stopUpdateChecks = startUpdateChecks();
+    const stopRommWatch = startRommWatch();
     return () => {
+      stopRommWatch();
       stopInsets();
       stopInput();
       stopUpdateChecks();
@@ -71,10 +79,11 @@
 {#if setup && !setup.source}
   <Welcome canPickFolder={setup.can_pick_folder} onDone={refreshSetup} />
 {:else if setup}
-  <Shell {setup} onOpenSettings={() => (settingsOpen = true)} />
+  <Shell {setup} onOpenSettings={(page) => { settingsPage = page; settingsOpen = true; }} />
   {#if settingsOpen}
     <Settings
       {setup}
+      initialPage={settingsPage}
       onClose={() => (settingsOpen = false)}
       {onConnectionChanged}
     />
