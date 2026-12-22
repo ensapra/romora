@@ -9,6 +9,33 @@ trap 'failure_status=$?; if [ "$failure_status" -ne 0 ]; then timeout 30s adb lo
 python3 tests/android-patching/save-paths.py > out/patching/required.tsv
 adb install -r tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p "$files"
+adb_read() {
+  # Buffer reads so a transport disconnect cannot publish partial evidence. Never retry
+  # an app assertion (such as pidof returning 1) or a mutating Android command here.
+  local output errors status attempt
+  output=$(mktemp)
+  errors=$(mktemp)
+  for attempt in 1 2 3; do
+    if timeout 90s adb "$@" > "$output" 2> "$errors"; then
+      cat "$output"
+      cat "$errors" >&2
+      rm -f "$output" "$errors"
+      return 0
+    else
+      status=$?
+    fi
+    if [ "$status" -ne 255 ] && ! rg -q 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors"; then
+      break
+    fi
+    echo "::warning::ADB read disconnected (attempt $attempt of 3): $*" >&2
+    timeout 30s adb wait-for-device || true
+    sleep 2
+  done
+  cat "$output"
+  cat "$errors" >&2
+  rm -f "$output" "$errors"
+  return "$status"
+}
 invoke() {
   adb logcat -c
   # adb shell joins its arguments into a remote shell command. Quote there as well,
@@ -21,7 +48,7 @@ PY
 )
   adb shell "$command" >/dev/null
   for _ in $(seq 1 180); do
-    result=$(adb logcat -d -s RomoraPatchTest:I '*:S')
+    result=$(adb_read logcat -d -s RomoraPatchTest:I '*:S')
     if [[ "$result" == *"FAIL "* ]]; then echo "$result"; return 1; fi
     if [[ "$result" == *"PASS $1"* ]]; then return 0; fi
     sleep 1
@@ -52,7 +79,7 @@ while IFS=$'\t' read -r name apk package subpath; do
   invoke roundtrip "$package" "$subpath"
   invoke roundtrip "$package" "data/romora-provider-test.bin"
   # Shell is a different UID and must not be able to read a save through the provider.
-  denied=$(adb shell content query --uri "content://$package.romora.saves/tree/root/document/data" 2>&1 || true)
+  denied=$(adb_read shell content query --uri "content://$package.romora.saves/tree/root/document/data" 2>&1 || true)
   [[ "$denied" == *SecurityException* ]] || { echo "::error::Unauthorized save access was not rejected"; exit 1; }
   # Patching the original again uses the same Android Keystore key; Android's update must
   # preserve both private and app-specific external saves.
@@ -64,9 +91,9 @@ while IFS=$'\t' read -r name apk package subpath; do
   adb logcat -c
   adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
   sleep 10
-  adb shell pidof "$package" >/dev/null || { adb logcat -d > "out/patching/$name-logcat.txt"; echo "::error::$name exited after launch"; exit 1; }
-  adb exec-out screencap -p > "out/patching/$name.png"
-  adb logcat -d > "out/patching/$name-logcat.txt"
+  adb_read shell pidof "$package" >/dev/null || { adb_read logcat -d > "out/patching/$name-logcat.txt"; echo "::error::$name exited after launch"; exit 1; }
+  adb_read exec-out screencap -p > "out/patching/$name.png"
+  adb_read logcat -d > "out/patching/$name-logcat.txt"
   echo "$name: install, authenticated save roundtrip, caller rejection, update preservation, launch PASS" | tee -a out/patching/results.txt
   adb uninstall "$package" >/dev/null
   echo "::endgroup::"
