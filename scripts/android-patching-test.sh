@@ -10,7 +10,15 @@ adb install -r tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p "$files"
 invoke() {
   adb logcat -c
-  adb shell am broadcast -n "$receiver" --es operation "$1" --es package "${2:-}" --es subpath "${3:-}" >/dev/null
+  # adb shell joins its arguments into a remote shell command. Quote there as well,
+  # preserving empty patch arguments and save paths such as Dusklight's "Card A".
+  command=$(python3 - "$receiver" "$1" "${2:-}" "${3:-}" <<'PY'
+import shlex, sys
+print(shlex.join(["am", "broadcast", "-n", sys.argv[1], "--es", "operation", sys.argv[2],
+                  "--es", "package", sys.argv[3], "--es", "subpath", sys.argv[4]]))
+PY
+)
+  adb shell "$command" >/dev/null
   for _ in $(seq 1 180); do
     result=$(adb logcat -d -s RomoraPatchTest:I '*:S')
     if [[ "$result" == *"FAIL "* ]]; then echo "$result"; return 1; fi

@@ -1,4 +1,5 @@
-plugins { id("com.android.application") version "8.6.1" }
+// Match the Android plugin in the generated Tauri project.
+plugins { id("com.android.application") version "9.5.2" }
 android {
     namespace = "dev.romora.patchtest"
     compileSdk = 35
@@ -11,9 +12,11 @@ dependencies {
     implementation("io.github.reandroid:ARSCLib:1.3.8")
     implementation("com.android.tools.build:apksig:8.6.1")
 }
+val saveProviderBootClasspath = androidComponents.sdkComponents.bootClasspath
+val saveProviderSdkDirectory = androidComponents.sdkComponents.sdkDirectory
 val compileSaveProvider by tasks.registering(JavaCompile::class) {
     source(fileTree("romora-save-provider") { include("*.java") })
-    classpath = files(android.bootClasspath)
+    classpath = files(saveProviderBootClasspath)
     destinationDirectory.set(layout.buildDirectory.dir("romora-save-provider/classes"))
     sourceCompatibility = "1.8"
     targetCompatibility = "1.8"
@@ -28,11 +31,12 @@ val dexSaveProvider by tasks.registering(Exec::class) {
     dependsOn(jarSaveProvider)
     val dexDir = layout.buildDirectory.dir("romora-save-provider/dex")
     inputs.file(jarSaveProvider.flatMap { it.archiveFile })
+    inputs.files(saveProviderBootClasspath)
     outputs.dir(dexDir)
     doFirst {
         dexDir.get().asFile.mkdirs()
-        commandLine(android.sdkDirectory.resolve("build-tools/" + android.buildToolsVersion + "/d8"),
-            "--min-api", "26", "--lib", android.bootClasspath.first(),
+        commandLine(saveProviderSdkDirectory.get().asFile.resolve("build-tools/" + android.buildToolsVersion + "/d8"),
+            "--min-api", "26", "--lib", saveProviderBootClasspath.get().first().asFile,
             "--output", dexDir.get().asFile, jarSaveProvider.get().archiveFile.get().asFile)
     }
 }
@@ -42,5 +46,7 @@ val stageSaveProvider by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("generated/save-provider-assets"))
     rename("classes.dex", "romora-save-provider.dex")
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/save-provider-assets"))
+// AGP 9 rejects lazy Providers in SourceSet APIs. The preBuild dependency below
+// explicitly orders generation before asset packaging on both AGP 8 and AGP 9.
+android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/save-provider-assets").get().asFile)
 tasks.named("preBuild").configure { dependsOn(stageSaveProvider) }

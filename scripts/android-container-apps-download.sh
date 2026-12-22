@@ -68,6 +68,7 @@ ra=$(page_link https://buildbot.libretro.com/stable/ '/stable/[0-9.]+/' | tr -d 
 add retroarch url_apk retroarch "https://buildbot.libretro.com/stable/$ra/android/RetroArch.apk"
 pp=$(page_link https://www.ppsspp.org/download/ 'https://www\.ppsspp\.org/files/[0-9_]+/ppsspp\.apk')
 add ppsspp url_apk ppsspp "$pp"
-dol=$(page_link https://dolphin-emu.org/download/ 'https://dl\.dolphin-emu\.org/releases/[0-9]+/dolphin-[0-9]+\.apk')
+# Stable hotfix tags include a letter suffix (for example 2609b).
+dol=$(page_link https://dolphin-emu.org/download/ 'https://dl\.dolphin-emu\.org/releases/[0-9]+[a-z]*/dolphin-[0-9]+[a-z]*\.apk')
 add dolphin url_apk dolphin "$dol"
 echo "Downloaded:"; cat apps/list.txt

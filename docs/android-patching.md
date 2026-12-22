@@ -69,7 +69,7 @@ The test script installs and uninstalls apps: use only a disposable emulator or 
 
 ## Local checks
 
-With Java 21, Android SDK 35 and Gradle 8.10.2 available:
+With Java 21, Android SDK 35 and Gradle 9.9.2 available (matching Tauri's generated project):
 
 ```sh
 node tests/android-patching/setup.mjs
