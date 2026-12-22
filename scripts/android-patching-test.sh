@@ -28,7 +28,7 @@ adb_transport() {
       status=$?
     fi
     if ! rg -q 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors" \
-        && { [ "$status" -ne 255 ] || [ "$1" = install ]; }; then
+        && { [ "$status" -ne 255 ] || [ "$1" = install ] || [[ "$*" == 'shell pm install '* ]]; }; then
       break
     fi
     echo "::warning::ADB transport disconnected (attempt $attempt of 3): $*" >&2
@@ -68,30 +68,20 @@ PY
   done
   echo "::error::No patch-test response: $*"; return 1
 }
-pull_patched() {
-  local expected_hash actual_hash
+install_patched() {
+  local expected_hash actual_hash result
   expected_hash=$(adb_transport exec-out run-as "$host" sha256sum files/patched.apk)
   expected_hash=${expected_hash%% *}
   [[ "$expected_hash" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid device APK checksum"; return 1; }
   # The shell opens the staging file as the shell UID; run-as only reads the debug
-  # host's private output. Use ADB's sync protocol instead of a raw exec-out stream,
-  # which can end early with a successful exit code after a transport disconnect.
+  # host's private output. Keep the patched APK on-device for installation, avoiding
+  # a large pull/re-upload that is unnecessary for the compatibility assertions.
   adb_transport shell "run-as $host cat files/patched.apk > /data/local/tmp/romora-patch-test.apk"
-  for attempt in 1 2 3; do
-    if timeout 90s adb pull /data/local/tmp/romora-patch-test.apk "$1.part"; then
-      actual_hash=$(sha256sum "$1.part")
-      if [ "${actual_hash%% *}" = "$expected_hash" ]; then
-        mv "$1.part" "$1"
-        return 0
-      fi
-      echo "::warning::Patched APK checksum differs from device; rejecting incomplete transfer"
-    fi
-    echo "::warning::Patched APK transfer failed (attempt $attempt of 3)"
-    timeout 30s adb wait-for-device || true
-    sleep 2
-  done
-  echo "::error::Could not retrieve the patched APK from the debug host"
-  return 1
+  actual_hash=$(adb_transport shell sha256sum /data/local/tmp/romora-patch-test.apk)
+  [ "${actual_hash%% *}" = "$expected_hash" ] || { echo "::error::Staged APK checksum differs"; return 1; }
+  result=$(adb_transport shell pm install -r "$@" /data/local/tmp/romora-patch-test.apk)
+  echo "$result"
+  [[ "$result" == *Success* && "$result" != *Failure* ]] || { echo "::error::Patched APK install did not succeed"; return 1; }
 }
 # Keep the app list off stdin: adb shell can consume stdin even without input data.
 while IFS=$'\t' read -r name apk package subpath <&3; do
@@ -99,8 +89,7 @@ while IFS=$'\t' read -r name apk package subpath <&3; do
   adb uninstall "$package" >/dev/null 2>&1 || true
   adb push "$apk" "$files/input.apk" >/dev/null
   invoke patch
-  pull_patched "out/patching/$name.apk"
-  install_apk -g "out/patching/$name.apk"
+  install_patched -g
   invoke roundtrip "$package" "$subpath"
   invoke roundtrip "$package" "data/romora-provider-test.bin"
   # Shell is a different UID and must not be able to read a save through the provider.
@@ -109,8 +98,7 @@ while IFS=$'\t' read -r name apk package subpath <&3; do
   # Patching the original again uses the same Android Keystore key; Android's update must
   # preserve both private and app-specific external saves.
   invoke patch
-  pull_patched "out/patching/$name-update.apk"
-  install_apk "out/patching/$name-update.apk"
+  install_patched
   invoke check "$package" "$subpath"
   invoke check "$package" "data/romora-provider-test.bin"
   adb logcat -c
