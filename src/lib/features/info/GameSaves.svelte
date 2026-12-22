@@ -32,10 +32,9 @@
   const named = (file: string, when: string | number) => saveName(programs[file], when);
   const secs = (t: string | number) => (typeof t === "number" ? t : Date.parse(t) / 1000);
 
-  const active = $derived(plays?.find((p) => p.active) ?? null);
   const inUse = $derived(saves.find((s) => s.in_use) ?? null);
-  /** The channel's last save: RomM's for a playthrough, else the save this device plays. */
-  const lastSave = $derived(active?.saved_at ?? (inUse ? secs(inUse.updated_at) : null));
+  /** This device's last save, for a game without playthroughs. A playthrough shows its own. */
+  const lastSave = $derived(inUse ? secs(inUse.updated_at) : null);
 
   type Choice = { key: string; title: string; detail: string; at: number; current?: boolean; pick: () => Promise<unknown>; done: string };
   /** The channel's saves to pick from, newest first: the one in use, this device's other saves
@@ -94,7 +93,7 @@
     const rows = plays.map<Row>((p) => ({
       key: p.id || p.label,
       label: p.label,
-      at: p.active ? lastSave : p.saved_at,
+      at: p.saved_at,
       active: p.active,
       play: p,
       saves: p.active
