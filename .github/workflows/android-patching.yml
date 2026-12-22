@@ -38,6 +38,14 @@ jobs:
         run: |
           keytool -genkeypair -keystore "$RUNNER_TEMP/romora-patch-tests.jks" -storetype JKS -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Romora patch tests"
           gradle -p tests/android-patching :app:testPatchHost -PpatchTestKeystore="$RUNNER_TEMP/romora-patch-tests.jks" --console=plain
+      - name: Restore pinned APK fixtures
+        id: apk-fixtures
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            apps/eden.apk
+            apps/banana.apk
+          key: apk-fixtures-${{ hashFiles('tests/android-patching/pinned-apks.json') }}
       - name: Download all required APKs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,6 +53,15 @@ jobs:
         run: |
           bash scripts/android-container-apps-download.sh
           python3 tests/android-patching/save-paths.py > /dev/null
+      # Save before device tests so an unrelated failure does not discard verified downloads.
+      - name: Cache verified pinned APK fixtures
+        if: steps.apk-fixtures.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            apps/eden.apk
+            apps/banana.apk
+          key: ${{ steps.apk-fixtures.outputs.cache-primary-key }}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

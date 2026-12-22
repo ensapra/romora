@@ -64,6 +64,8 @@ Eden and Banana test downloads use versioned official URLs and SHA-256 checksums
 `tests/android-patching/pinned-apks.json`, because their release-list API rejects CI requests.
 When updating these fixtures, download the new official release and update its URL, version
 and checksum together. Download or checksum failures still fail the compatibility gate.
+CI caches these two fixtures after successful download and validation, before device tests.
+The cache key includes the pin file, and cached APKs must pass the same checksum validation.
 
 These are synthetic save round trips and launch checks, not proof of game-specific save behavior.
 Actual gameplay, RomM upload/restore and rendering still require the appropriate game assets and

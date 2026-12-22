@@ -55,6 +55,13 @@ print(fixture["url"], fixture["sha256"], sep="\t")
 PY
 ) || return 1
   IFS=$'\t' read -r url checksum <<< "$fixture"
+  if [ -f "apps/$1.apk" ]; then
+    if printf '%s  %s\n' "$checksum" "apps/$1.apk" | sha256sum --check; then
+      echo "Using verified pinned fixture: $1"
+      return 0
+    fi
+    rm -f "apps/$1.apk"
+  fi
   url_apk "$1" "$url" || return 1
   printf '%s  %s\n' "$checksum" "apps/$1.apk" | sha256sum --check || return 1
 }
