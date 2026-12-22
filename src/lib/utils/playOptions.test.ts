@@ -15,7 +15,7 @@ const way = (support: Partial<Support> = {}, extra: Partial<PlayOption> = {}): P
 });
 
 describe("ways to play ordering", () => {
-  it("puts green ticks before warnings, including favourites, before truncating the list", () => {
+  it("puts favourites first, then green ticks, then warnings before truncating the list", () => {
     const options = [
       way({}, { id: "dusklight", recommended: true }),
       way({ launch: "program" }, { id: "tpvr", favourite: true }),
@@ -24,14 +24,14 @@ describe("ways to play ordering", () => {
       way({}, { id: "another-green" }),
     ];
     const sorted = recommendForSave(options, null);
-    expect(sorted.map((o) => o.id)).toEqual(["dusklight", "retroarch", "another-green", "tpvr", "local"]);
-    expect(firstOptions(sorted, false, null).map((o) => o.id)).toEqual(["dusklight", "retroarch", "another-green", "tpvr"]);
+    expect(sorted.map((o) => o.id)).toEqual(["tpvr", "dusklight", "retroarch", "another-green", "local"]);
+    expect(firstOptions(sorted, false, null).map((o) => o.id)).toEqual(["tpvr", "dusklight", "retroarch", "another-green"]);
     expect(options.map((o) => o.id)).toEqual(["dusklight", "tpvr", "retroarch", "local", "another-green"]);
     expect(recommendForSave(options, undefined)).toEqual(sorted);
     expect(recommendForSave(options, { file: null, options: {} })).toEqual(sorted);
   });
 
-  it("uses the displayed status ahead of save ranks and recommendations", () => {
+  it("keeps favourites ahead of green ticks when a current save exists", () => {
     const options = [
       way({ launch: "program" }, { id: "program", recommended: true, favourite: true }),
       way({}, { id: "new" }),
@@ -44,9 +44,9 @@ describe("ways to play ordering", () => {
       options: { program: "works", new: "new", unknown: "unknown", converts: "converts", works: "works" },
     } as const;
     const sorted = recommendForSave(options, compat);
-    expect(sorted.map((o) => o.id)).toEqual(["works", "converts", "program", "unknown", "new"]);
+    expect(sorted.map((o) => o.id)).toEqual(["program", "works", "converts", "unknown", "new"]);
     expect(sorted.map((o) => playStatus(o, compat.options[o.id as keyof typeof compat.options], compat.file).kind))
-      .toEqual(["ok", "ok", "program", "unknown", "save"]);
+      .toEqual(["program", "ok", "ok", "unknown", "save"]);
   });
 });
 
