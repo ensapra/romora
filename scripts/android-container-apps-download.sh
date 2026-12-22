@@ -19,7 +19,28 @@ gh_apk() { # <name> <repo> <pattern> [tag]
   [ -n "$f" ] && cp "$f" "apps/$1.apk"
 }
 url_apk() { # <name> <url>
-  curl -sfL --retry 3 -o "apps/$1.apk" "$2"
+  curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 -o "apps/$1.apk" "$2"
+}
+release_apk() { # <name> <Eden-hosted repo> <asset pattern>
+  local metadata url
+  metadata=$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 90 \
+    -A 'Romora-APK-compatibility-tests/1.0' \
+    "https://git.eden-emu.dev/api/v1/repos/$2/releases?limit=1") || return 1
+  url=$(python3 -c '
+import fnmatch, json, sys
+try:
+    releases = json.load(sys.stdin)
+except ValueError:
+    raise SystemExit("Release API returned invalid JSON")
+if not isinstance(releases, list) or not releases:
+    raise SystemExit("Release API returned no releases")
+matches = [a["browser_download_url"] for a in releases[0].get("assets", [])
+           if fnmatch.fnmatchcase(a.get("name", ""), sys.argv[1])]
+if len(matches) != 1:
+    raise SystemExit("Expected one APK matching " + sys.argv[1] + "; found " + str(len(matches)))
+print(matches[0])
+' "$3" <<< "$metadata") || return 1
+  url_apk "$1" "$url"
 }
 # The newest link on a page matching a pattern.
 page_link() { # <page> <pattern>
@@ -59,10 +80,8 @@ add armsx3 gh_apk armsx3 ARMSX2/ARMSX3 'ARMSX3-*-a13-*.apk'
 add peanuts gh_apk peanuts igawa6/peanuts-native 'PeanutsNative-*.apk'
 add cemu gh_apk cemu sapphirerhodonite/cemu '*.apk'
 add vita3k gh_apk vita3k Vita3K/Vita3K 'android-latest.apk'
-eden_tag=$(curl -sfL https://git.eden-emu.dev/api/v1/repos/eden-emu/eden/releases?limit=1 | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['tag_name'])")
-add eden url_apk eden "https://git.eden-emu.dev/eden-emu/eden/releases/download/$eden_tag/Eden-Android-$eden_tag-standard.apk"
-banana=$(curl -sfL "https://git.eden-emu.dev/api/v1/repos/Wick3dPhant0m/BananaNative/releases?limit=1" | python3 -c "import json,sys;r=json.load(sys.stdin)[0];print(next(a['browser_download_url'] for a in r['assets'] if a['name'].endswith('.apk')))")
-add banana url_apk banana "$banana"
+add eden release_apk eden eden-emu/eden '*-standard.apk'
+add banana release_apk banana Wick3dPhant0m/BananaNative '*.apk'
 add duckstation url_apk duckstation https://duckstation-mirror.rmacias.workers.dev/duckstation-android.apk
 ra=$(page_link https://buildbot.libretro.com/stable/ '/stable/[0-9.]+/' | tr -d '/' | sed 's/stable//')
 add retroarch url_apk retroarch "https://buildbot.libretro.com/stable/$ra/android/RetroArch.apk"
