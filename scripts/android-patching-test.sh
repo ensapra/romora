@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Disposable emulator/phone only: installs and removes every required APK. Never skip one.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error::Compatibility command failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 host=dev.romora.patchtest
 receiver="$host/dev.romora.app.PatchTestReceiver"
 files="/sdcard/Android/data/$host/files"
@@ -10,11 +11,10 @@ python3 tests/android-patching/save-paths.py > out/patching/required.tsv
 expected=$(wc -l < out/patching/required.tsv)
 completed=0
 : > out/patching/results.txt
-adb install -r tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
-adb shell mkdir -p "$files"
-adb_read() {
+adb_transport() {
   # Buffer reads so a transport disconnect cannot publish partial evidence. Never retry
-  # an app assertion (such as pidof returning 1) or a mutating Android command here.
+  # an app assertion (such as pidof returning 1). Call only for reads and the same
+  # APK's repeatable -r installation; never repeat patch broadcasts or uninstall.
   local output errors status attempt
   output=$(mktemp)
   errors=$(mktemp)
@@ -30,7 +30,7 @@ adb_read() {
     if [ "$status" -ne 255 ] && ! rg -q 'device offline|device .* not found|no devices/emulators found|connection (reset|closed)' "$errors"; then
       break
     fi
-    echo "::warning::ADB read disconnected (attempt $attempt of 3): $*" >&2
+    echo "::warning::ADB transport disconnected (attempt $attempt of 3): $*" >&2
     timeout 30s adb wait-for-device || true
     sleep 2
   done
@@ -39,6 +39,13 @@ adb_read() {
   rm -f "$output" "$errors"
   return "$status"
 }
+install_apk() {
+  # Stage first rather than holding a streamed package-install session open. Retrying
+  # this exact -r update after a lost response preserves the app's existing data.
+  adb_transport install --no-streaming -r "$@"
+}
+install_apk tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
+adb shell mkdir -p "$files"
 invoke() {
   adb logcat -c
   # adb shell joins its arguments into a remote shell command. Quote there as well,
@@ -53,7 +60,7 @@ PY
 )
   adb shell "$command" >/dev/null
   for _ in $(seq 1 180); do
-    result=$(adb_read logcat -d -s RomoraPatchTest:I '*:S')
+    result=$(adb_transport logcat -d -s RomoraPatchTest:I '*:S')
     if [[ "$result" == *"FAIL "* ]]; then echo "$result"; return 1; fi
     if [[ "$result" == *"PASS $1"* ]]; then return 0; fi
     sleep 1
@@ -81,25 +88,25 @@ while IFS=$'\t' read -r name apk package subpath <&3; do
   adb push "$apk" "$files/input.apk" >/dev/null
   invoke patch
   pull_patched "out/patching/$name.apk"
-  adb install -r -g "out/patching/$name.apk"
+  install_apk -g "out/patching/$name.apk"
   invoke roundtrip "$package" "$subpath"
   invoke roundtrip "$package" "data/romora-provider-test.bin"
   # Shell is a different UID and must not be able to read a save through the provider.
-  denied=$(adb_read shell content query --uri "content://$package.romora.saves/tree/root/document/data" 2>&1 || true)
+  denied=$(adb_transport shell content query --uri "content://$package.romora.saves/tree/root/document/data" 2>&1 || true)
   [[ "$denied" == *SecurityException* ]] || { echo "::error::Unauthorized save access was not rejected"; exit 1; }
   # Patching the original again uses the same Android Keystore key; Android's update must
   # preserve both private and app-specific external saves.
   invoke patch
   pull_patched "out/patching/$name-update.apk"
-  adb install -r "out/patching/$name-update.apk"
+  install_apk "out/patching/$name-update.apk"
   invoke check "$package" "$subpath"
   invoke check "$package" "data/romora-provider-test.bin"
   adb logcat -c
   adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
   sleep 10
-  adb_read shell pidof "$package" >/dev/null || { adb_read logcat -d > "out/patching/$name-logcat.txt"; echo "::error::$name exited after launch"; exit 1; }
-  adb_read exec-out screencap -p > "out/patching/$name.png"
-  adb_read logcat -d > "out/patching/$name-logcat.txt"
+  adb_transport shell pidof "$package" >/dev/null || { adb_transport logcat -d > "out/patching/$name-logcat.txt"; echo "::error::$name exited after launch"; exit 1; }
+  adb_transport exec-out screencap -p > "out/patching/$name.png"
+  adb_transport logcat -d > "out/patching/$name-logcat.txt"
   echo "$name: install, authenticated save roundtrip, caller rejection, update preservation, launch PASS" | tee -a out/patching/results.txt
   adb uninstall "$package" >/dev/null
   completed=$((completed + 1))
