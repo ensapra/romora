@@ -16,7 +16,9 @@ public final class PatchTestReceiver extends BroadcastReceiver {
                 String action = intent.getStringExtra("operation");
                 if (action.equals("patch")) {
                     File output = PatchedApps.patch(context, new File(context.getExternalFilesDir(null), "input.apk"));
-                    java.nio.file.Files.copy(output.toPath(), new File(context.getExternalFilesDir(null), "patched.apk").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    // Keep the result private; the disposable debug host exposes it to the
+                    // test runner through run-as, without depending on external FUSE access.
+                    java.nio.file.Files.move(output.toPath(), new File(context.getFilesDir(), "patched.apk").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 } else {
                     Uri tree = PatchedApps.tree(context, intent.getStringExtra("package"));
                     if (tree == null) throw new IOException("No authenticated save bridge");

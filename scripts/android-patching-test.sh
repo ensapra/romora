@@ -5,6 +5,7 @@ host=dev.romora.patchtest
 receiver="$host/dev.romora.app.PatchTestReceiver"
 files="/sdcard/Android/data/$host/files"
 mkdir -p out/patching
+trap 'failure_status=$?; if [ "$failure_status" -ne 0 ]; then adb logcat -d > out/patching/failure-logcat.txt || true; fi' EXIT
 python3 tests/android-patching/save-paths.py > out/patching/required.tsv
 adb install -r tests/android-patching/app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p "$files"
@@ -32,7 +33,7 @@ while IFS=$'\t' read -r name apk package subpath; do
   adb uninstall "$package" >/dev/null 2>&1 || true
   adb push "$apk" "$files/input.apk" >/dev/null
   invoke patch
-  adb pull "$files/patched.apk" "out/patching/$name.apk" >/dev/null
+  adb exec-out run-as "$host" cat files/patched.apk > "out/patching/$name.apk"
   adb install -r -g "out/patching/$name.apk"
   invoke roundtrip "$package" "$subpath"
   invoke roundtrip "$package" "data/romora-provider-test.bin"
@@ -42,7 +43,7 @@ while IFS=$'\t' read -r name apk package subpath; do
   # Patching the original again uses the same Android Keystore key; Android's update must
   # preserve both private and app-specific external saves.
   invoke patch
-  adb pull "$files/patched.apk" "out/patching/$name-update.apk" >/dev/null
+  adb exec-out run-as "$host" cat files/patched.apk > "out/patching/$name-update.apk"
   adb install -r "out/patching/$name-update.apk"
   invoke check "$package" "$subpath"
   invoke check "$package" "data/romora-provider-test.bin"
