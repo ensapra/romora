@@ -93,7 +93,6 @@
       {/each}
     </div>
     <div class="actions">
-      <button onclick={() => onInfo(selected, covers[selected.id] ?? null)}>Game options</button>
       <button onclick={() => playOrShow(selected, onInfo, covers[selected.id] ?? null)}>▶ Play</button>
     </div>
   </section>
@@ -115,11 +114,9 @@
   dt { font-size: var(--font-2xs); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 5px; color: var(--muted); }
   .home-collection { display: flex; flex: none; align-items: flex-end; gap: 22px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 24px 12px 12px; min-height: 0; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
   .home-collection::-webkit-scrollbar { display: none; }
-  .actions { display: flex; flex: none; justify-content: space-between; align-items: center; padding: 6px 12px 0; }
-  .actions button { border: 0; background: transparent; color: var(--text-2); font-size: var(--font-small); padding: 10px 0; transition: color 180ms, transform 180ms; }
-  .actions button:last-child { padding: 10px 28px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-  .actions button:hover { color: var(--text); transform: translateY(-2px); }
-  .actions button:last-child:hover { color: var(--accent-ink); }
+  .actions { display: flex; flex: none; justify-content: flex-end; align-items: center; padding: 6px 12px 0; }
+  .actions button { border: 0; font-size: var(--font-small); transition: color 180ms, transform 180ms; padding: 10px 28px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .actions button:hover { transform: translateY(-2px); }
   .none { text-align: center; padding: 80px 0; }
   @media (max-width: 600px) {
     .details { padding: 12px 8px; }
