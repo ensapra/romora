@@ -47,7 +47,15 @@ mod imp {
         }
         let url = asset.url.parse().map_err(|e| format!("{e}"))?;
         let builder = webview.updater_builder().endpoints(vec![url]).map_err(|e| e.to_string())?;
-        let update = builder.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+        let update = builder.build().map_err(|e| e.to_string())?.check().await.map_err(|e| {
+            let e = e.to_string();
+            // The updater's own wording names its internal platform keys; say what it means.
+            if e.contains("`platforms` object") {
+                format!("Romora {} has no update for this system yet. Try again later.", asset.version)
+            } else {
+                e
+            }
+        })?;
         Ok(update.map(|update| UpdateMetadata {
             current_version: update.current_version.clone(),
             version: update.version.clone(),
