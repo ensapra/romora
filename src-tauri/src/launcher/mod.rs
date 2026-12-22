@@ -66,6 +66,7 @@ pub async fn check_program_in(folder: &Path, m: &Manifest) -> Result<(), String>
 pub fn is_save_extension(ext: &str) -> bool {
     bridge::SAVE_EXTENSIONS.contains(&ext)
 }
+pub(crate) use bridge::archive_name;
 #[cfg(test)]
 pub use spec::arg_templates;
 pub(crate) use spec::Intent;
@@ -118,6 +119,57 @@ async fn choose(app: &AppHandle, game: &GameFile, requested: Option<String>) -> 
         .or_else(|| ranked.first().map(|o| o.id.clone()))
         .ok_or_else(|| format!("Nothing in the catalog plays {} games on this device yet", game.platform))?;
     manifest(&id)
+}
+
+/// Whether an emulator reads one save file named like the game.
+pub(crate) fn names_saves_after_game(m: &Manifest, system: &str) -> bool {
+    bridge::location(&m.saves, catalog::current_platform(), system).is_none_or(|l| l.matching == catalog::SaveMatching::Rom)
+}
+
+/// How the way this game is played takes a save the player imports.
+pub(crate) async fn takes_saves(app: &AppHandle, game: &GameFile) -> saves::Takes {
+    let Ok(m) = choose(app, game, None).await else { return saves::Takes::File(None) };
+    let own_way = bridge::location(&m.saves, catalog::current_platform(), &game.platform);
+    match own_way.map(|l| l.matching) {
+        Some(catalog::SaveMatching::GameFolders) => saves::Takes::GameFolders,
+        // Ports without a location say in their setup profile where their files go.
+        None if m.kind == Kind::Port => saves::Takes::Folder,
+        None | Some(catalog::SaveMatching::Rom) => saves::Takes::File(crate::save_formats::of(&m, &game.platform).map(|f| f.ext.clone())),
+        Some(catalog::SaveMatching::Changed) => saves::Takes::Named,
+        Some(catalog::SaveMatching::Tree) => saves::Takes::Folder,
+    }
+}
+
+/// The archive the way this game is played keeps its saves in, when it keeps a folder of them.
+pub(crate) async fn save_archive(app: &AppHandle, game: &GameFile) -> Option<String> {
+    let m = choose(app, game, None).await.ok()?;
+    let own = bridge::location(&m.saves, catalog::current_platform(), &game.platform);
+    #[cfg(not(target_os = "android"))]
+    if m.kind == Kind::Port {
+        let profile = match install_dir_of(app, &m.id) {
+            Some(dir) => recomp::has_profile(&dir).await.unwrap_or(false),
+            None => false,
+        };
+        if profile || own.is_none() {
+            return Some(crate::save_formats::port_archive(&m.id));
+        }
+    }
+    own.and_then(archive_name)
+}
+
+/// The port or emulator each of a game's save files belongs to, by name, where it can be told.
+#[tauri::command]
+pub async fn save_programs(app: AppHandle, lib: State<'_, Library>, id: String, files: Vec<String>) -> Result<std::collections::HashMap<String, String>, String> {
+    let game = lib.game_file(&id).await?;
+    let played = choose(&app, &game, None).await.ok();
+    let catalog = catalog::all();
+    Ok(files
+        .into_iter()
+        .filter_map(|file| {
+            let name = crate::save_formats::program(&catalog, played.as_ref(), &game.platform, &file)?.name.clone();
+            Some((file, name))
+        })
+        .collect())
 }
 
 /// Starts getting a game ready: remembers the chosen way to play, then downloads the ROM
@@ -540,6 +592,9 @@ async fn finish(
     // Files written from a little before the session started are this game's.
     let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
     let collected = emulator_saves.map_or(Ok(0), |b| collect_saves(b, game, since));
+    if let Err(e) = crate::save_files::made(&game.save_dir, since) {
+        log::warn!("game {}: could not note the saves it made: {e}", game.id);
+    }
     match collected {
         // Anything the sync couldn't settle is asked about (`save-question`).
         Ok(_) => session::after_play(app, &game.id, saves::sync_game(app, &game.id).await),

@@ -199,7 +199,7 @@ export type StoreItem = {
 };
 
 /** An Addon: a source of ports and emulators, in its own folder (docs/addons.md). */
-export type AddonCapability = "catalog" | "releases" | "profiles" | "covers" | "icons";
+export type AddonCapability = "catalog" | "releases" | "profiles" | "covers" | "icons" | "wallpapers";
 export type AddonReport = {
   entries: number;
   /** Entries it listed that Romora couldn't use, and why for the first few. */
@@ -214,7 +214,7 @@ export type AddonReport = {
 /** Kinds of thing asked for in an order (first wins): ports and emulators from Addons, games
  * from the library's sources, BIOS from RomM or the BIOS folder, covers from beside the game,
  * RomM or the covers Addons. */
-export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork" | "covers" | "icons";
+export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork" | "covers" | "icons" | "wallpapers";
 /** One Addon or source in such an order. */
 export type OrderItem = { id: string; name: string };
 /** A setting an Addon asks for. Secrets are kept in the system keychain and never sent back:
@@ -247,6 +247,7 @@ export type AddonView = {
 };
 /** A game to find pictures for, through the covers Addons: its console, dump names to try
  * (best first) or only its title, and whether the box or a wide title screen is wanted. */
+export type WallpaperQuery = { console: string; title: string; igdb?: number | null };
 export type CoverQuery = { console: string; names?: string[]; title?: string | null; kind?: "boxart" | "title" | "snap" };
 export type AddonPreview = {
   id: string;
@@ -531,6 +532,8 @@ export const api = {
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: (id?: string) => call<SaveEntry[]>("list_saves", { id }),
   /** RomM ID for a local game sharing the server copy's saves. */
+  /** The port or emulator each save file belongs to (file name -> its name), where it can be told. */
+  savePrograms: (id: string, files: string[]) => call<Record<string, string>>("save_programs", { id, files }),
   rommGameId: (id: string) => call<string | null>("romm_game_id", { id }),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
@@ -573,6 +576,7 @@ export const api = {
   addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
   /** For each query, picture addresses to try, best first (empty with no covers Addon on). */
+  addonWallpapers: (query: WallpaperQuery) => call<string[]>("addon_wallpapers", { query }),
   addonCovers: (queries: CoverQuery[]) => call<string[][]>("addon_covers", { queries }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
   setAddonField: (id: string, field: string, value: string) => call<AddonView>("addon_set_field", { id, field, value }),
@@ -589,6 +593,8 @@ export const api = {
   /** Experimental app container (Android container build only). */
   appContainer: () => call<{ available: boolean; on: boolean }>("app_container"),
   setAppContainer: (on: boolean) => call<void>("set_app_container", { on }),
+  appPatching: () => call<{ available: boolean; on: boolean }>("app_patching"),
+  setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
@@ -770,7 +776,7 @@ export function onProgress(cb: (p: Progress) => void): () => void {
 
 /** An Addon refreshed its catalog, or Addons changed: new ports and emulators to show in the Store. */
 export function onCatalogChanged(cb: () => void): () => void {
-  if (!inApp) return () => {};
+  if (!inApp) return mock.on("catalog-changed", cb);
   const un = listen("catalog-changed", () => cb());
   return () => void un.then((f) => f());
 }

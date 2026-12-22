@@ -1,0 +1,6 @@
+.gradle/
+local.properties
+**/build/
+app/romora-save-provider/
+app/src/main/java/dev/romora/app/ApkSavePatch.java
+app/src/main/java/dev/romora/app/PatchedApps.java

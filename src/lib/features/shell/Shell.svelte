@@ -263,7 +263,7 @@
   const mac = $derived(platform.info.os === "macos");
 </script>
 
-  <div class="shell" class:home-focused={(railTab && !!infoGame) || appRail} style:--home-card-width={`${focusCard.width}px`} data-nav-scope={(railTab && !!infoGame) || appRail ? "" : undefined}>
+  <div class="shell" class:home-screen={tab === "play" && !infoGame} class:home-focused={(railTab && !!infoGame) || appRail} style:--home-card-width={`${focusCard.width}px`} data-nav-scope={(railTab && !!infoGame) || appRail ? "" : undefined}>
   <header data-tauri-drag-region data-nav-bar>
     <nav class="tabs" aria-label="Sections" bind:this={navEl}>
       <span
@@ -401,6 +401,24 @@
     padding: 8px 28px 40px;
     /* Cards gliding between the grid and the options rail never make the page scroll sideways. */
     overflow-x: clip;
+  }
+  .shell.home-screen {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    height: calc(100dvh - var(--titlebar, 0px) - var(--previewbar, 0px) - var(--safe-top) - var(--safe-bottom));
+    padding: 12px clamp(20px, 3.5vw, 72px) 20px;
+    overflow: clip;
+  }
+  .home-screen header { flex: none; margin-bottom: 0; }
+  .home-screen main { flex: 1; min-height: 0; padding-bottom: 0; }
+  .home-screen .view { height: 100%; }
+  .home-screen:has(main.padded) { padding-bottom: 64px; }
+  @media (max-width: 600px) {
+    .shell.home-screen { padding: 12px 14px calc(88px + var(--safe-bottom)); }
+    .home-screen:has(main.padded) { padding-bottom: calc(88px + var(--safe-bottom)); }
   }
   .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: 0; margin-left: 0; margin-right: 0; }
   .home-focused .view { width: 100%; }

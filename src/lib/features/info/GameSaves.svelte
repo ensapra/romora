@@ -4,7 +4,7 @@
   // like the way to play in Ways to play; picking another copy makes it the one in use.
   import { onMount } from "svelte";
   import { api, onSavesSynced, pickSaveFile, type Game, type SaveBackup, type Playthrough, type SaveConflict, type SaveEntry } from "$lib/api/api";
-  import { saveSize, savedWhen } from "$lib/utils/saves";
+  import { saveKind, saveName, saveSize, savedWhen } from "$lib/utils/saves";
   import { lib } from "$lib/state/state.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
 
@@ -15,6 +15,8 @@
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
   let playsChecked = $state(false);
+  /** The port or emulator behind each save file, for the names shown. */
+  let programs = $state<Record<string, string>>({});
   let channelError = $state("");
   let newName = $state("");
   let backups = $state<SaveBackup[]>([]);
@@ -36,6 +38,9 @@
     catch (e) { plays = null; channelError = String(e); }
     playsChecked = true;
   }
+
+  const named = (file: string, when: string | number) => saveName(programs[file], when);
+  const about = (file: string, size: number) => [saveKind(file), saveSize(size)].filter(Boolean).join(" · ");
 
   /** Another playthrough's save comes in; this one's goes to the backups (it stays on RomM). */
   async function switchTo(run: () => Promise<unknown>, key: string, done: string) {
@@ -86,6 +91,14 @@
   }
 
   $effect(() => {
+    const id = game.id;
+    const files = [...new Set([...saves, ...backups, ...conflicts, ...(plays ?? []).flatMap((p) => p.saves)].map((x) => x.file_name))];
+    if (!files.length) return;
+    let current = true;
+    api.savePrograms(id, files).then((p) => { if (current) programs = p; }).catch(() => {});
+    return () => { current = false; };
+  });
+  $effect(() => {
     void game.id;
     load().catch((e) => (notice = String(e)));
   });
@@ -97,7 +110,7 @@
     notice = "";
     try {
       await api.useSave(s.game_id, s.file_name);
-      notice = `Now using ${s.file_name}`;
+      notice = `Now using ${named(s.file_name, s.updated_at)}`;
       await load();
     } catch (e) {
       notice = String(e);
@@ -131,7 +144,7 @@
     notice = "";
     try {
       await api.restoreSaveBackup(b.id, game.id);
-      notice = `Restored ${b.file_name}`;
+      notice = `Restored ${named(b.file_name, b.created)}`;
       await load();
     } catch (e) {
       notice = String(e);
@@ -148,9 +161,9 @@
     </span></h3>
     {#each conflicts as c (c.file_name)}
       <!-- Both copies changed and the player chose to decide: the older one goes to the backups. -->
-      <div class="conflict" role="group" aria-label="{c.file_name} changed on this device and on RomM">
+      <div class="conflict" role="group" aria-label="{named(c.file_name, c.device_modified)} changed on this device and on RomM">
         <span class="what">
-          <strong>{c.file_name}</strong>
+          <strong title={c.file_name}>{named(c.file_name, c.device_modified)}</strong>
           <span class="muted">Changed on this device and on RomM. The one you don't keep goes to the backups.</span>
         </span>
         <span class="keep">
@@ -175,7 +188,7 @@
             {#if p.saves.length}
               <ul class="channel-saves" aria-label={`${p.label} saves`}>
                 {#each p.saves as s (s.id)}
-                  <li><span class="what"><strong>{s.file_name}</strong><span class="muted">{saveSize(s.size)} · {savedWhen(s.updated_at)}{s.current ? " · Current" : " · Previous save"}</span></span></li>
+                  <li><span class="what"><strong title={s.file_name}>{named(s.file_name, s.updated_at)}</strong><span class="muted">{about(s.file_name, s.size)} · {savedWhen(s.updated_at)}{s.current ? " · Current" : " · Previous save"}</span></span></li>
                 {/each}
               </ul>
             {/if}
@@ -198,14 +211,15 @@
             <button
               class="pick"
               aria-pressed={s.in_use}
-              aria-label={s.in_use ? `${s.file_name}, in use` : `Use ${s.file_name}`}
+              title={`${s.in_use ? "The next start uses this save" : "Use this save at the next start"}\nFile: ${s.file_name}`}
+              aria-label={s.in_use ? `${named(s.file_name, s.updated_at)} ${saveKind(s.file_name)}, in use` : `Use ${named(s.file_name, s.updated_at)} ${saveKind(s.file_name)}`}
               disabled={busy !== null}
               onclick={() => use(s)}
             >
               <span class="what">
-                <strong>{s.file_name}</strong>
+                <strong>{named(s.file_name, s.updated_at)}</strong>
                 <span class="muted"
-                  >{s.emulator ? `${s.emulator} · ` : ""}{saveSize(s.size)} · {savedWhen(s.updated_at)}{#if s.in_use && s.choices > 1}{" · "}<em
+                  >{about(s.file_name, s.size)} · {savedWhen(s.updated_at)}{#if s.in_use && s.choices > 1}{" · "}<em
                       class="in-use">In use</em
                     >{/if}{#if busy === s.file_name}{" · Switching…"}{/if}</span
                 >
@@ -225,7 +239,7 @@
         {#each g.list as b (b.id)}
           <li>
             <span class="what">
-              <strong>{b.file_name}</strong>
+              <strong title={b.file_name}>{named(b.file_name, b.created)}</strong>
               <span class="muted">{b.origin === "device" ? "From this device" : "From RomM"} · {saveSize(b.size)} · {savedWhen(b.created)}</span>
             </span>
             <button class="btn ghost" disabled={busy !== null} onclick={() => restore(b)}>{busy === b.id ? "Restoring…" : "Restore"}</button>

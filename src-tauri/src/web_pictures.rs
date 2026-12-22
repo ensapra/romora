@@ -121,7 +121,7 @@ async fn fetch_any(url: &str) -> Result<Option<(Vec<u8>, &'static str)>, String>
         match fetch(&u).await {
             Ok(Some(picture)) => return Ok(Some(picture)),
             Ok(None) => answered = true,
-            Err(e) => error = Some(e),
+            Err(e) => error = Some(if url.contains("#romora-wallpaper=") { "Wallpaper image could not be fetched".into() } else { e }),
         }
     }
     match error {

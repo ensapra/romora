@@ -42,7 +42,7 @@ pub fn package(app: &AppHandle, m: &Manifest, platform: &str) -> Option<String> 
 /// a grant yet, `ask` opens the system picker at that folder. None when the player hasn't
 /// allowed it (or the app doesn't share it).
 pub fn open(app: &AppHandle, loc: &SaveLocation, package: &str, ask: bool) -> Result<Option<AppFolder>, String> {
-    let Some((authority, subpath)) = target(loc, package) else { return Ok(None) };
+    let Some((authority, _)) = target(loc, package) else { return Ok(None) };
     let tree = match android_storage::provider_access(app, &authority)? {
         Some(tree) => tree,
         None if ask => match android_storage::pick_provider(app, &authority)? {
@@ -51,15 +51,39 @@ pub fn open(app: &AppHandle, loc: &SaveLocation, package: &str, ask: bool) -> Re
         },
         None => return Ok(None),
     };
-    let copy = android_storage::managed_root_now(app)?
+    open_tree(app, loc, package, tree, None).map(Some)
+}
+
+fn open_tree(app: &AppHandle, loc: &SaveLocation, package: &str, tree: String, scope: Option<&str>) -> Result<AppFolder, String> {
+    let (authority, subpath) = target(loc, package).ok_or("Invalid save provider path")?;
+    let mut copy = android_storage::managed_root_now(app)?
         .parent()
         .map(Path::to_path_buf)
         .ok_or("Romora's private storage is unavailable")?
         .join("app-folders")
         .join(&authority);
+    if let Some(scope) = scope { copy = copy.join(crate::library::sanitize(scope)); }
     let folder = AppFolder { tree, subpath, copy };
     folder.sync(app, Mirror::Pull)?;
-    Ok(Some(folder))
+    Ok(folder)
+}
+
+/// Translate existing private save rules for the generic bridge. Shared rules (RetroArch)
+/// continue to use normal shared storage, including the player's existing permissions.
+fn patched_location(locations: &[SaveLocation], platform: &str, system: &str) -> Option<SaveLocation> {
+    let private: Vec<_> = locations.iter().filter(|l| l.in_app_files()).cloned().collect();
+    let mut loc = super::bridge::location(&private, platform, system)?.clone();
+    loc.path = loc.path.replacen("{app_files}", "{provider}/files", 1).replacen("{app_data}", "{provider}/data", 1);
+    loc.provider = Some("{package}.romora.saves".into());
+    Some(loc)
+}
+
+pub fn patched(app: &AppHandle, locations: &[SaveLocation], platform: &str, system: &str, package: &str, game_id: &str) -> Result<Option<(SaveLocation, AppFolder)>, String> {
+    if platform != "android" || crate::platform::container::has(app, package) { return Ok(None); }
+    let Some(tree) = crate::platform::patched::tree(app, package)? else { return Ok(None); };
+    let Some(loc) = patched_location(locations, platform, system) else { return Ok(None); };
+    let folder = open_tree(app, &loc, package, tree, Some(game_id))?;
+    Ok(Some((loc, folder)))
 }
 
 impl AppFolder {
@@ -78,6 +102,32 @@ impl AppFolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_required_android_app_has_a_patch_or_shared_save_route() {
+        let entries: Vec<Manifest> = serde_json::from_str(include_str!("../../../addons/romora/entries.json")).unwrap();
+        for id in ["dusklight", "zeldawwhdrecomp", "eden", "peanuts-native", "banana-native", "armsx2", "armsx3", "cemu", "ppsspp", "dolphin", "vita3k", "melonds", "skyemu"] {
+            let m = entries.iter().find(|m| m.id == id && m.saves.iter().any(SaveLocation::in_app_files)).expect(id);
+            let system = m.saves.iter().find(|s| s.platform == "android" && s.in_app_files()).and_then(|s| s.systems.first()).map(String::as_str).unwrap_or("");
+            let loc = patched_location(&m.saves, "android", system).unwrap_or_else(|| panic!("{id}: no private save route"));
+            let (authority, subpath) = target(&loc, "test.app").expect(id);
+            assert_eq!(authority, "test.app.romora.saves", "{id}");
+            assert!(subpath == "files" || subpath.starts_with("files/") || subpath.starts_with("data/"), "{id}: {subpath}");
+            assert!(!loc.path.contains("{app_files}") && !loc.path.contains("{app_data}"), "{id}");
+        }
+        let retroarch = entries.iter().find(|m| m.id == "retroarch").unwrap();
+        assert!(retroarch.saves.iter().any(|s| s.platform == "android" && s.path.starts_with("{shared}/retroarch/saves")));
+    }
+
+    #[test]
+    fn patch_rules_keep_layout_and_matching_and_choose_console_overrides() {
+        let generic = SaveLocation { platform: "android".into(), path: "{app_files}/saves".into(), ..Default::default() };
+        let specific = SaveLocation { systems: vec!["psp".into()], path: "{app_data}/files/cards/*".into(), ..generic.clone() };
+        let rules = [generic.clone(), specific];
+        assert_eq!(patched_location(&rules, "android", "psp").unwrap().path, "{provider}/data/files/cards/*");
+        assert_eq!(patched_location(&rules, "android", "gba").unwrap().path, "{provider}/files/saves");
+        assert!(patched_location(&[generic], "linux", "gba").is_none());
+    }
 
     #[test]
     fn copies_only_the_save_part_of_the_app_folder() {

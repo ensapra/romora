@@ -326,3 +326,34 @@ with no app release. An Addon hosted anywhere else can still be added by address
 - The Obtainium Emulation Pack lists only GitHub-hosted apps here; apps it finds on web pages
   (Dolphin, PPSSPP, RetroArch for Android) are left out.
 - Android keeps one version of an app; side-by-side versions are for computers.
+
+### Home wallpaper providers
+
+The `wallpapers` capability is separate from `covers`: Home uses landscape artwork, never box
+art or gameplay screenshots. The built-in authenticated adapters are selected with
+`"wallpapers": { "provider": "steamgriddb" }` (or `igdb`, `screenscraper`). Their addon manifests
+live in the matching folders under `addons/` and declare the permitted API and image hosts.
+
+Set up each source in **Settings › Addons** (or its own settings page):
+
+| Source | Artwork | Required secret fields |
+| --- | --- | --- |
+| SteamGridDB | Static heroes | `api-key` ([get a key](https://www.steamgriddb.com/profile/preferences/api)) |
+| IGDB | Landscape `artworks`, not `screenshots` | `client-id`, `client-secret` from a [Twitch application](https://api-docs.igdb.com/#account-creation) |
+| ScreenScraper | `fanart` | `dev-id`, `dev-password`, `username`, `password` ([developer API access](https://www.screenscraper.fr/webapi2.php)) |
+
+Credentials stay in the system keychain; the UI receives only whether they are set. **Check**
+contacts the source to validate access. Enabling a source without its credentials makes no
+requests. Reorder sources in **Settings › Appearance › Home wallpaper**; defaults are
+SteamGridDB, IGDB, then ScreenScraper. These are Romora's own connections; configuration in a
+RomM server is not automatically copied to Romora.
+
+Each lookup is lazy: a source is contacted only when its wallpaper is needed. The picture
+cache keeps successful images for offline use and does not remember network/authentication
+failures as missing artwork. Unknown or ambiguous game matches are skipped. IGDB uses the
+library's game ID where available, otherwise title and platform; ScreenScraper matches title
+and platform; SteamGridDB requires a unique exact title. Missing artwork falls back to a gradient.
+
+Run provider fixtures without desktop dependencies with
+`cargo test --manifest-path tests/artwork/Cargo.toml`. These tests use dummy credentials and
+local fixtures; validating real accounts still requires credentials in the app.

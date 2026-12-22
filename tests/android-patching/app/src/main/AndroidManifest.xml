@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <application android:label="Romora patch tests" android:allowBackup="false">
+        <receiver android:name="dev.romora.app.PatchTestReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

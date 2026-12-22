@@ -62,7 +62,25 @@ fn fingerprint(dirs: &[&Path]) -> Fingerprint {
 
 /// Where the game's emulator keeps its saves on this device, as at launch.
 /// Saves in the app's own shared folder are pulled into Romora's copy first.
-fn emulator_saves(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
+fn emulator_saves(app: &AppHandle, game: &GameFile) -> Result<Option<Bridge>, String> {
+    let Some(choice) = app.state::<Launcher>().records.get(&game.id).choice else { return Ok(None); };
+    let m = manifest(&choice)?;
+    let platform = catalog::current_platform();
+    if let Some(package) = super::app_folders::package(app, &m, platform) {
+        match super::app_folders::patched(app, &m.saves, platform, &game.platform, &package, &game.id) {
+            Ok(Some((loc, folder))) => {
+                let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform,
+                    shared: None, provider: Some(&folder.copy), app_files: None };
+                return Ok(bridge::folder(std::slice::from_ref(&loc), platform, &at));
+            }
+            Err(e) => return Err(format!("Patched saves unavailable: {e}")),
+            Ok(None) => {}
+        }
+    }
+    Ok(emulator_saves_unpatched(app, game))
+}
+
+fn emulator_saves_unpatched(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
     let choice = app.state::<Launcher>().records.get(&game.id).choice?;
     let m = manifest(&choice).ok()?;
     let platform = catalog::current_platform();
@@ -115,10 +133,11 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
         if collected == Collected::Busy {
             return Ok(Settled::StillOpen);
         }
-    } else if let Some(b) = emulator_saves(app, &game) {
+    } else if let Some(b) = emulator_saves(app, &game)? {
         let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
         super::collect_saves(&b, &game, since)
             .map_err(|e| format!("Saves could not be collected: {e}"))?;
+        crate::save_files::made(&game.save_dir, since)?;
     }
     let report = saves::sync_game(app, game_id).await?;
     if let Some(e) = report.errors.first() {
@@ -159,7 +178,10 @@ pub(super) fn after_return(app: AppHandle, game_id: String) {
     tauri::async_runtime::spawn(async move {
         let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
         let handoff = handoff_saves(&app, &game).await;
-        let bridge = emulator_saves(&app, &game);
+        let bridge = match emulator_saves(&app, &game) {
+            Ok(bridge) => bridge,
+            Err(e) => return report(&app, &game_id, Err(e)),
+        };
         // Experimental: an app in Romora's app container says when it closed.
         let contained = app.state::<Launcher>().records.get(&game_id).choice.and_then(|c| manifest(&c).ok()).and_then(|m| super::app_folders::package(&app, &m, catalog::current_platform()));
         let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
@@ -190,6 +212,11 @@ pub(super) fn after_return(app: AppHandle, game_id: String) {
                     Some((found, _)) => found.closed(&app).await,
                     None => false,
                 };
+            // A provider snapshot must be refreshed before looking for stability; otherwise
+            // changes made by the game in the background would be invisible here.
+            if let Err(e) = emulator_saves(&app, &game) {
+                return report(&app, &game_id, Err(e));
+            }
             let now = look();
             if now != last {
                 last = now;

@@ -24,13 +24,14 @@ pub struct SaveEntry {
 
 /// Every save on RomM for this account, newest first, with which copy of each save is in use.
 #[tauri::command]
-pub async fn list_saves(lib: State<'_, Library>, id: Option<String>) -> Result<Vec<SaveEntry>, String> {
+pub async fn list_saves(app: tauri::AppHandle, lib: State<'_, Library>, id: Option<String>) -> Result<Vec<SaveEntry>, String> {
     if let Some(id) = &id {
-        let (dir, title, platform) = match lib.game_file(id).await {
-            Ok(game) => (game.save_dir, game.title, game.platform),
+        let game = lib.game_file(id).await;
+        let (dir, title, platform) = match &game {
+            Ok(game) => (game.save_dir.clone(), game.title.clone(), game.platform.clone()),
             Err(error) => match crate::saves::synced_rom(&lib, id).await? {
                 Some(rom) => (crate::saves::game_dir(&lib.folder(crate::storage::Place::Saves), &rom), crate::sources::romm::title(&rom), rom.platform_slug),
-                None => return Err(error),
+                None => return Err(error.clone()),
             },
         };
         let mut saves: Vec<SaveEntry> = crate::saves::local_files(&dir).into_iter().filter_map(|(name, path)| {
@@ -39,6 +40,15 @@ pub async fn list_saves(lib: State<'_, Library>, id: Option<String>) -> Result<V
             Some(SaveEntry { game_id: id.clone(), game: title.clone(), platform: platform.clone(), file_name: name, emulator: None, size: meta.len(), updated_at: seconds.to_string(), in_use: true, choices: 1 })
         }).collect();
         saves.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        let Ok(game) = game else { return Ok(mark_choices(saves)) };
+        let takes = crate::launcher::takes_saves(&app, &game).await;
+        let archive = crate::launcher::save_archive(&app, &game).await;
+        let names: Vec<String> = saves.iter().map(|s| s.file_name.clone()).collect();
+        let used = crate::saves::in_use(&dir, &names, &game.path, &takes, archive.as_deref());
+        for s in &mut saves {
+            s.in_use = used.contains(&s.file_name);
+            s.choices = names.len();
+        }
         return Ok(saves);
     }
     if !lib.saves_on_romm() {

@@ -157,6 +157,10 @@
 
 <style>
   .preview {
+    height: 28px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     text-align: center;
     font-size: var(--font-caption);
     color: var(--muted);
