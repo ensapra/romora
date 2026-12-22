@@ -19,7 +19,31 @@ gh_apk() { # <name> <repo> <pattern> [tag]
   [ -n "$f" ] && cp "$f" "apps/$1.apk"
 }
 url_apk() { # <name> <url>
-  curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 -o "apps/$1.apk" "$2"
+  local headers
+  headers=$(mktemp) || return 1
+  if curl --fail-with-body -sSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+      --dump-header "$headers" -o "apps/$1.apk.part" "$2"; then
+    rm -f "$headers"
+    mv "apps/$1.apk.part" "apps/$1.apk"
+    return 0
+  fi
+  mkdir -p out/patching
+  # Keep a bounded public error response, excluding cookies and redirect URLs.
+  python3 - "$1" "$headers" "apps/$1.apk.part" <<'PY' | tee "out/patching/download-$1.txt"
+import pathlib, sys
+print("APK download failed:", sys.argv[1])
+headers = pathlib.Path(sys.argv[2]).read_text(errors="replace")
+for line in headers.splitlines():
+    if line.startswith("HTTP/") or line.partition(":")[0].lower() in {
+        "content-type", "server", "retry-after", "cf-mitigated"
+    }:
+        print(line[:300])
+body = pathlib.Path(sys.argv[3])
+if body.exists() and any(t in headers.lower() for t in ("text/", "application/json")):
+    print(body.read_bytes()[:2000].decode("utf-8", errors="replace"))
+PY
+  rm -f "$headers" "apps/$1.apk.part"
+  return 1
 }
 pinned_apk() { # <name>; reproducible fixtures, without the release-list API
   local fixture url checksum
