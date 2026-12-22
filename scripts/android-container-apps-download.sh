@@ -21,6 +21,19 @@ gh_apk() { # <name> <repo> <pattern> [tag]
 url_apk() { # <name> <url>
   curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 -o "apps/$1.apk" "$2"
 }
+pinned_apk() { # <name>; reproducible fixtures, without the release-list API
+  local fixture url checksum
+  fixture=$(python3 - "$1" <<'PY'
+import json, sys
+with open("tests/android-patching/pinned-apks.json") as source:
+    fixture = json.load(source)[sys.argv[1]]
+print(fixture["url"], fixture["sha256"], sep="\t")
+PY
+) || return 1
+  IFS=$'\t' read -r url checksum <<< "$fixture"
+  url_apk "$1" "$url" || return 1
+  printf '%s  %s\n' "$checksum" "apps/$1.apk" | sha256sum --check || return 1
+}
 release_apk() { # <name> <Eden-hosted repo> <asset pattern>
   local metadata url
   metadata=$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 90 \
@@ -80,8 +93,13 @@ add armsx3 gh_apk armsx3 ARMSX2/ARMSX3 'ARMSX3-*-a13-*.apk'
 add peanuts gh_apk peanuts igawa6/peanuts-native 'PeanutsNative-*.apk'
 add cemu gh_apk cemu sapphirerhodonite/cemu '*.apk'
 add vita3k gh_apk vita3k Vita3K/Vita3K 'android-latest.apk'
-add eden release_apk eden eden-emu/eden '*-standard.apk'
-add banana release_apk banana Wick3dPhant0m/BananaNative '*.apk'
+if [ "${ROMORA_APK_PATCH_TEST:-0}" = 1 ]; then
+  add eden pinned_apk eden
+  add banana pinned_apk banana
+else
+  add eden release_apk eden eden-emu/eden '*-standard.apk'
+  add banana release_apk banana Wick3dPhant0m/BananaNative '*.apk'
+fi
 add duckstation url_apk duckstation https://duckstation-mirror.rmacias.workers.dev/duckstation-android.apk
 ra=$(page_link https://buildbot.libretro.com/stable/ '/stable/[0-9.]+/' | tr -d '/' | sed 's/stable//')
 add retroarch url_apk retroarch "https://buildbot.libretro.com/stable/$ra/android/RetroArch.apk"

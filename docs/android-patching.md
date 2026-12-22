@@ -60,6 +60,11 @@ Addon path, traversal rejection, unauthorized shell rejection, repeat patch/upda
 saves, and a launch smoke test. Missing downloads or unsupported ABIs fail; they never count as
 support. Screenshots, logs and results are uploaded as `apk-patching-evidence`.
 
+Eden and Banana test downloads use versioned official URLs and SHA-256 checksums in
+`tests/android-patching/pinned-apks.json`, because their release-list API rejects CI requests.
+When updating these fixtures, download the new official release and update its URL, version
+and checksum together. Download or checksum failures still fail the compatibility gate.
+
 These are synthetic save round trips and launch checks, not proof of game-specific save behavior.
 Actual gameplay, RomM upload/restore and rendering still require the appropriate game assets and
 an arm64 phone, especially for arm64-only ports. The option remains experimental until those
