@@ -72,8 +72,35 @@ public final class ApkSavePatchTest {
         AndroidManifestBlock shared = AndroidManifestBlock.load(new ByteArrayInputStream(manifest));
         shared.getManifestElement().getOrCreateAndroidAttribute("sharedUserId", 0x0101000b).setValueAsString("test.shared"); shared.refreshFull();
         try { ApkSavePatch.manifest(new ByteArrayInputStream(shared.getBytes()), "test.romora"); throw new AssertionError("Shared user accepted"); } catch (IOException expected) { }
+        // ARMSX2 uses a v3-only signer covering API 33+, matching its declared minSdk.
+        // Verification must respect that range while still rejecting unsigned input.
+        File modernUnsigned = new File(output + ".modern-unsigned"), modern = new File(output + ".modern.apk"), modernPatched = new File(output + ".modern-patched.apk");
+        try (ZipFile zip = new ZipFile(original); ZipOutputStream out = new ZipOutputStream(new FileOutputStream(modernUnsigned))) {
+            for (ZipEntry old : Collections.list(zip.entries())) {
+                if (old.getName().startsWith("META-INF/")) continue;
+                out.putNextEntry(new ZipEntry(old.getName()));
+                if (old.getName().equals("AndroidManifest.xml")) {
+                    AndroidManifestBlock newer = AndroidManifestBlock.load(zip.getInputStream(old));
+                    newer.setMinSdkVersion(33); newer.refreshFull(); out.write(newer.getBytes());
+                } else zip.getInputStream(old).transferTo(out);
+                out.closeEntry();
+            }
+        }
+        ApkSigner.SignerConfig modernSigner = new ApkSigner.SignerConfig.Builder("test-modern", key, Collections.singletonList(cert)).setMinSdkVersion(33).build();
+        new ApkSigner.Builder(Collections.singletonList(modernSigner)).setInputApk(modernUnsigned).setOutputApk(modern)
+            .setMinSdkVersion(33).setV1SigningEnabled(false).setV2SigningEnabled(false).setV3SigningEnabled(true).build().sign();
+        require(new ApkVerifier.Builder(modern).build().verify().isVerified(), "Modern source signature");
+        require(!new ApkVerifier.Builder(modern).setMinCheckedPlatformVersion(26).build().verify().isVerified(), "Fixture reproduces incompatible API override");
+        ApkSavePatch.patch(modern, modernPatched, dex, "test.romora", "pin", key, cert);
+        require(new ApkVerifier.Builder(modernPatched).build().verify().isVerified(), "Modern patched signature");
+        try (ZipFile zip = new ZipFile(modernPatched)) {
+            require(AndroidManifestBlock.load(zip.getInputStream(zip.getEntry("AndroidManifest.xml"))).getMinSdkVersion() == 33, "Higher minimum SDK preserved");
+        }
+        try { ApkSavePatch.patch(modernUnsigned, modernPatched, dex, "test.romora", "pin", key, cert); throw new AssertionError("Unsigned source accepted"); }
+        catch (IOException expected) { require(expected.getMessage().contains("signature"), "Unsigned source rejected"); }
+        modernUnsigned.delete(); modern.delete(); modernPatched.delete();
         unsigned.delete(); fixture.delete();
-        System.out.println("PASS: signatures, provider registration, original dex/resources/native bytes, multidex, 16 KB alignment, double-patch and shared-user rejection; provider dex=" + dex.length + " bytes");
+        System.out.println("PASS: signatures including minSdk33/v3-only input, unsigned rejection, provider registration, original dex/resources/native bytes, multidex, 16 KB alignment, double-patch and shared-user rejection; provider dex=" + dex.length + " bytes");
     }
     private static void require(boolean condition, String detail) { if (!condition) throw new AssertionError(detail); }
     private static int u16(byte[] b, int i) { return (b[i] & 255) | ((b[i + 1] & 255) << 8); }

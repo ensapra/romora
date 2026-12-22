@@ -48,7 +48,9 @@ public final class ApkSavePatch {
 
     public static void patch(File input, File output, byte[] dex, String owner, String pin,
                              PrivateKey key, X509Certificate certificate) throws Exception {
-        if (!new ApkVerifier.Builder(input).setMinCheckedPlatformVersion(26).build().verify().isVerified())
+        // Verify the source over its declared Android support range. Forcing API 26
+        // rejects valid newer APKs whose v3 signer starts at their higher minSdk.
+        if (!new ApkVerifier.Builder(input).build().verify().isVerified())
             throw new IOException("The downloaded APK signature could not be verified");
         File unsigned = new File(output.getPath() + ".unsigned");
         try {
