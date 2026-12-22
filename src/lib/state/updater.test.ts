@@ -14,7 +14,7 @@ vi.mock("./prefs.svelte", () => ({ prefs: { autoInstall: false, includeBeta: fal
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.0.0" }));
 
 import { checkApkUpdate, downloadApkUpdate, installApkUpdate } from "$lib/api/api";
-import { checkNow, download, updates } from "./updater.svelte";
+import { checkNow, download, startUpdateChecks, updates } from "./updater.svelte";
 import { prefs } from "./prefs.svelte";
 
 function setPlatform(os: PlatformInfo["os"]) {
@@ -120,3 +120,56 @@ describe("Android APK updater", () => {
 function release(version: string) {
   return { version, notes: "Release notes" };
 }
+
+describe("update checks when Romora comes to the front", () => {
+  it("checks on focus or when shown again, skips flapping and keeps a downloaded update", async () => {
+    vi.useFakeTimers();
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    const win = new EventTarget();
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", win);
+    setPlatform("android");
+    Object.assign(prefs, { autoCheck: true });
+    Object.assign(updates, { status: "idle", available: null });
+    const checks = vi.mocked(checkApkUpdate);
+    checks.mockReset();
+    checks.mockResolvedValue(null);
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    const stop = startUpdateChecks();
+    await settle();
+    expect(checks).toHaveBeenCalledTimes(1); // at start
+
+    win.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(checks).toHaveBeenCalledTimes(1); // too soon after the last check
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(checks).toHaveBeenCalledTimes(1); // sent to the back
+
+    doc.visibilityState = "visible";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    win.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(checks).toHaveBeenCalledTimes(2); // back to the front, once
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    updates.status = "ready";
+    win.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(checks).toHaveBeenCalledTimes(2); // a downloaded update is kept
+
+    updates.status = "idle";
+    Object.assign(prefs, { autoCheck: false });
+    win.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(checks).toHaveBeenCalledTimes(2); // setting off
+
+    stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+});
