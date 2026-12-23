@@ -11,9 +11,9 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
-| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Dialog`, `Glyph`, `Logo`, `OnScreenKeyboard`, `TextEntry`, `Toast` | `ui/`, `input/`, plus `state/` for prefs |
+| `lib/ui/` | Building blocks with no app data: `Icon`, `Section`, `EmptyState`, `Badge`, `ProgressBar`, `ProgressRing`, `Toggle`, `SettingRow`, `ChoiceControl`, `Dialog`, `Loading`, `GridSkeleton`, `ScrollRow`, `HintBar`, `Glyph`, `OnScreenKeyboard`, `TextEntry`, `Toast` | `ui/`, `input/`, plus `state/` for prefs |
 | `lib/input/` | Controller and keyboard: moving, focus, hints (below) | `input/`, plus `state/` for prefs |
-| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, `PlayStatus`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `input/`, `state/`, `api/`, `utils/` |
+| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, `PlayStatus`, `FavouriteButton`, `CardActions`, art (`StoreArt`, `RecompArt`, `ConsoleArt`, `InstallArt`) | `ui/`, `input/`, `state/`, `api/`, `utils/` |
 | `lib/features/<screen>/` | A screen and the parts only it uses: `shell`, `store`, `library`, `play`, `downloads`, `info`, `settings`, `welcome` | anything above, never another feature's internals |
 | `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, updater, sync | `api/`, `utils/`, `platform/` |
 | `lib/api/` | Backend commands and their types (`api.ts`) and the preview's mock (`mock/`, one file per part) | `utils/`, `platform/` |
@@ -32,12 +32,35 @@ Use theme variables instead of literal colors. Reuse the spacing and radius vari
 
 `src/app.css` defines every value a component may use:
 
-- **Text sizes:** `--font-2xs` 0.68, `--font-xs` 0.72, `--font-caption` 0.8, `--font-small` 0.85, `--font-body-sm` 0.9, `--font-body` 1, `--font-lg` 1.1, `--font-xl` 1.2, `--font-title` 1.3rem. Display sizes (1.5rem and up), `em` and `clamp()` are fine.
+- **Text sizes:** `--font-2xs` 0.68, `--font-xs` 0.72, `--font-caption` 0.8, `--font-small` 0.85, `--font-body-sm` 0.9, `--font-body` 1, `--font-lg` 1.1, `--font-title` 1.3rem. Display sizes (1.5rem and up), `em` and `clamp()` are fine.
 - **Radii:** `--radius-xs` 6, `--radius-sm` 8, `--radius-control` 10, `--radius-card` 12, `--radius` 14, `--radius-dialog` 20px. Also `0`, `50%` and `999px` (pill).
-- **Theme colours:** `--bg`, `--surface`, `--surface-2`, `--line`, `--text`, `--text-2`, `--muted`, `--faint`, `--accent`, `--accent-ink`, `--danger`, `--caution`.
+- **Theme colours:** `--bg`, `--surface`, `--surface-2`, `--line`, `--text`, `--text-2`, `--muted`, `--faint`, `--accent`, `--accent-ink`, `--danger`.
 - **Fixed colours:** `--step-rom`, `--step-app`, `--step-setup` (a game's setup steps), `--star`, and over artwork `--media-white`, `--media-black`, `--scrim`, `--scrim-ink`. For see-through, mix a token: `color-mix(in srgb, var(--scrim) 60%, transparent)`.
 
-`npm run lint:ui` (part of `npm test`) fails when a component adds a raw colour, text size or radius. Older one-off values are listed per file in `scripts/ui-lint-baseline.json`; a file's count may only go down. After removing some, run `npm run lint:ui -- --update` so the baseline shrinks with it. Need a new value? Add a token in `app.css` instead.
+`npm run lint:ui` (part of `npm test`) fails when a component adds one of these:
+
+- a raw colour, text size or radius (add a token in `app.css` instead);
+- an `<svg>` (add the icon to `lib/ui/icons.ts` and use `Icon`);
+- a `role="dialog"` without `use:layer` (use `Dialog`; a full screen uses `use:layer` directly);
+- a progress bar of its own (use `ProgressBar` or `ProgressRing`);
+- a focus ring of its own;
+- a size or date written by hand (use `lib/utils/format.ts`).
+
+Older one-off values are listed per file in `scripts/ui-lint-baseline.json`; a file's count may only go down. After removing some, run `npm run lint:ui -- --update` so the baseline shrinks with it.
+
+## Shared parts
+
+| Use | For |
+| --- | --- |
+| `Icon name="refresh"` | Every icon. The shapes are in `icons.ts`; size and colour come from the text around it |
+| `Section title count` | A heading with its content, and an action beside it |
+| `EmptyState` | A screen or list with nothing in it, or that failed to load: what happened, and the button that helps |
+| `Badge` | A short label on or beside something |
+| `ProgressBar`, `ProgressRing` | A download, an install or a move |
+| `FavouriteButton`, `CardActions` | The star, and the buttons that appear on a card |
+| `InstallArt` | A port's or emulator's picture with its install progress around it |
+| `cardCover()` in `state/cover.svelte.ts` | A game's cover: when to load it, its shape, and what shows when it is missing |
+| `utils/format.ts` | Sizes, dates, durations, "3 games" |
 
 ## Buttons and fields
 

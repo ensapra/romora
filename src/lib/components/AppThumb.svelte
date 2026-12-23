@@ -10,7 +10,7 @@
 
 <span class="app-thumb">
   {#if item}
-    <StoreArt {item} ribbon={false} tall={item.kind !== "emulator"} />
+    <StoreArt {item} tall={item.kind !== "emulator"} />
   {:else if cover}
     <img class="blur" src={picture(cover)} alt="" aria-hidden="true" />
     <img class="cover" src={picture(cover)} alt="" />

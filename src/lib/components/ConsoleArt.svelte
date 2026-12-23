@@ -3,6 +3,7 @@
   // The console's picture (RomM's icons, linked, not shipped) on a colour. Romora's own drawn
   // device shape shows instead when there's no picture or it can't load (offline).
   import { consoleIcon } from "$lib/utils/consoles";
+  import { hueOf } from "$lib/utils/hue";
   let { id }: { id: string } = $props();
   const icon = $derived(consoleIcon(id));
   let failed = $state(false);
@@ -23,7 +24,7 @@
     xbox: 120, xbox360: 100, sms: 10, genesis: 20, dc: 25, pce: 35, ngp: 45, ws: 55,
   };
   const shape = $derived(shapes[id] ?? "pad");
-  const hue = $derived(hues[id] ?? [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
+  const hue = $derived(hues[id] ?? hueOf(id));
 </script>
 
 <svg class="art" viewBox="0 0 120 90" aria-hidden="true" style="--h: {hue}">

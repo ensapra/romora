@@ -57,7 +57,7 @@
   aria-label={onclick ? undefined : name}
   {onclick}
 >
-  <span class="art"><StoreArt {item} console={inConsole} ribbon={false} tall={port} /></span>
+  <span class="art"><StoreArt {item} console={inConsole} tall={port} /></span>
   {#if badge}
     <!-- Two overlapping squares (a copy, not the original) and what kind of port it is. -->
     <span class="badge" class:count={stack > 1} aria-label={badge} title={stack > 1 ? `${stack} ports of ${name}` : `${badge}: a native PC version, not the original game`}>

@@ -3,8 +3,8 @@
   // Works with a mouse, a keyboard, a touch screen (soft keyboard) or a controller (on-screen keyboard).
   import { onMount, tick } from "svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import { api, type Game, type StoreItem } from "$lib/api/api";
-  import { art, coverSrc } from "$lib/state/artwork.svelte";
+  import { type Game, type StoreItem } from "$lib/api/api";
+  import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { controls } from "$lib/input/controls.svelte";
   import { focusSoon } from "$lib/input/focus";
   import { input as using } from "$lib/input/input.svelte";
@@ -14,6 +14,7 @@
   import { catalogItem } from "$lib/state/catalog.svelte";
   import { inStore } from "$lib/utils/ports";
   import { prefs } from "$lib/state/prefs.svelte";
+  import Badge from "$lib/ui/Badge.svelte";
   import OnScreenKeyboard from "$lib/ui/OnScreenKeyboard.svelte";
 
   let {
@@ -57,26 +58,10 @@
   );
   const first = $derived(groups[0]?.list[0]);
 
-  // Box art next to the games shown, fetched once each (the same cached covers the library uses).
-  let covers = $state<Record<string, string | null>>({});
-  let asked = new Set<string>();
-  let coversVersion = art.version;
-  $effect(() => {
-    // Artwork settings or the cache changed: look up the shown covers again.
-    if (art.version !== coversVersion) {
-      coversVersion = art.version;
-      asked = new Set();
-      covers = {};
-    }
-    for (const r of found.games.slice(0, LIMIT.game)) {
-      if (asked.has(r.id)) continue;
-      asked.add(r.id);
-      const g = games.find((x) => x.id === r.id);
-      if (g?.cover) covers[r.id] = coverSrc(g.cover);
-      if (g && !g.cover && g.has_cover)
-        api.gameCover(g.id, "small").then((c) => (covers[g.id] = coverSrc(c))).catch(() => {});
-    }
-  });
+  // Box art next to the games shown.
+  const shownGames = $derived(new Map(found.games.slice(0, LIMIT.game).flatMap((r) => games.find((g) => g.id === r.id) ?? []).map((g) => [g.id, g])));
+  $effect(() => wantCovers([...shownGames.values()]));
+  const coverOf = (r: Result) => (shownGames.has(r.id) ? gameCover(shownGames.get(r.id)!) : null);
   const typed = $derived(query.trim());
 
   function type(ch: string) {
@@ -160,17 +145,17 @@
             <h3 class="section-title">
               <span>{g.label} <span class="count">{g.list.length}</span></span>
               {#if g.list.length > LIMIT[g.kind]}
-                <button type="button" class="all" onclick={() => onShowAll(g.kind, typed)}>Show all</button>
+                <button type="button" class="linkish" onclick={() => onShowAll(g.kind, typed)}>Show all</button>
               {/if}
             </h3>
             <ul>
               {#each g.list.slice(0, LIMIT[g.kind]) as r (r.id)}
                 <li>
                   <button type="button" class="result" data-result data-hint={r.kind === "game" ? "Open" : "Show in the Store"} onclick={() => onPick(r)}>
-                    <AppRow item={r.kind === "game" ? undefined : catalogItem(r.id)} cover={covers[r.id]} title={r.title}>
+                    <AppRow item={r.kind === "game" ? undefined : catalogItem(r.id)} cover={coverOf(r)} title={r.title}>
                       {#snippet detail()}{r.detail}{/snippet}
                       {#if r.ready}
-                        <span class="ready">{r.kind === "game" ? "Ready" : "Installed"}</span>
+                        <Badge tone="accent">{r.kind === "game" ? "Ready" : "Installed"}</Badge>
                       {/if}
                     </AppRow>
                   </button>
@@ -265,20 +250,6 @@
   .count {
     margin-left: 4px;
   }
-  .all {
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font-size: var(--font-caption);
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
-  }
-  .all:hover {
-    background: var(--surface-2);
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -302,12 +273,6 @@
     background: var(--surface-2);
   }
   .result { --focus-gap: -3px; }
-  .ready {
-    flex: none;
-    font-size: var(--font-xs);
-    font-weight: 600;
-    color: var(--accent);
-  }
   @media (max-width: 760px) {
     .body {
       flex-direction: column;

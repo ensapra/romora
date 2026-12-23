@@ -18,7 +18,6 @@
   --accent: #3ddc84;
   --accent-ink: #0e1015;
   --danger: #ff6b6b;
-  --caution: #f2b84b;
   --text-2: #c9cdd6;
   --faint: #4b5263;
   /* Shared sizing and rhythm. Specialized artwork/layout can use its own dimensions. */
@@ -35,7 +34,6 @@
   --font-body-sm: 0.9rem;
   --font-body: 1rem;
   --font-lg: 1.1rem;
-  --font-xl: 1.2rem;
   --font-title: 1.3rem;
   --radius-2xs: 3px;
   --radius-xs: 6px;
@@ -64,6 +62,10 @@
   --scrim: #0a0c11;
   --scrim-ink: #0e1015;
   --media-muted: #d3d7df;
+  /* Windows' own red for closing a window. */
+  --window-close: #e81123;
+  /* A button of the controller in the hints. */
+  --pad-key: #2a2f3a;
   /* Behind a name over the foot of a picture. */
   --cover-foot: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--scrim) 70%, transparent) 14px, color-mix(in srgb, var(--scrim) 90%, transparent));
   --radius: 14px;
@@ -85,7 +87,6 @@
   --accent: #1fa463;
   --accent-ink: #ffffff;
   --danger: #d93f3f;
-  --caution: #b7791f;
   --text-2: #3a404d;
   --faint: #a3a9b6;
   color-scheme: light;
@@ -466,7 +467,7 @@ html::-webkit-scrollbar-track {
 .modal-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(6, 7, 10, 0.72);
+  background: color-mix(in srgb, var(--scrim) 72%, transparent);
   backdrop-filter: blur(6px);
   z-index: 20;
   animation: fade 0.15s ease-out;

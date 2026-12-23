@@ -51,7 +51,7 @@
 
 {#if face && input.mode !== "keyboard"}
   <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="11" fill="#2a2f3a" />
+    <circle cx="12" cy="12" r="11" fill="var(--pad-key)" />
     {#if "text" in face}
       <text x="12" y="16.5" text-anchor="middle" font-size="12.5" font-weight="700" fill={face.color}>{face.text}</text>
     {:else}
@@ -76,11 +76,11 @@
     height: 20px;
     padding: 0 6px;
     border-radius: var(--radius-xs);
-    background: #2a2f3a;
+    background: var(--pad-key);
     font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.02em;
-    color: #eceef2;
+    color: var(--media-white);
   }
   .arrow { min-width: 20px; padding: 0 4px; }
 </style>
