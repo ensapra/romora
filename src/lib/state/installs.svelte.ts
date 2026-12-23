@@ -182,7 +182,11 @@ function sendToStore(name: string, url: string) {
  * Android won't let Romora replace (ReinstallDialog). Every install of an app goes through it. */
 export async function installOver(id: string, name: string, install: () => Promise<void>) {
   // When this can't be told, the install itself says what is wrong.
-  if (await api.needsReinstall(id).catch(() => false)) lib.reinstall = { id, name, install };
+  if (await api.needsReinstall(id).catch(() => false)) {
+    // Asked for again while its question waits: the last pick counts, in the same place.
+    const at = lib.reinstalls.findIndex((r) => r.id === id);
+    lib.reinstalls.splice(at < 0 ? lib.reinstalls.length : at, at < 0 ? 0 : 1, { id, name, install });
+  }
   else await install();
 }
 

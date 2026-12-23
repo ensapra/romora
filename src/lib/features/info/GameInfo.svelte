@@ -10,7 +10,6 @@
   import { onMount, untrack } from "svelte";
   import { api, type Details, type Game, type PlayOption } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { settleSaves } from "$lib/state/gameSaves.svelte";
   import { installStage, prepareGame } from "$lib/state/installs.svelte";
   import { removal, removalNote } from "$lib/state/removal.svelte";
   import { lib, loadSetups } from "$lib/state/state.svelte";

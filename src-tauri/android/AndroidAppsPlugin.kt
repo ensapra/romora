@@ -54,7 +54,7 @@ class AppApkArgs {
 @TauriPlugin
 class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
 
-  /** The asked-for packages that are installed, each with its version name and app icon. */
+  /** The asked-for packages that are installed, each with its version name, install times and app icon. */
   @Command
   fun installedPackages(invoke: Invoke) {
     val asked = invoke.parseArgs(PackagesArgs::class.java).packages
@@ -64,6 +64,8 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
       found.put(JSObject().apply {
         put("package", name)
         put("version", info.versionName ?: "")
+        put("installed_at", info.firstInstallTime)
+        put("updated_at", info.lastUpdateTime)
         iconOf(info)?.let { put("icon", it) }
       })
     }
@@ -215,7 +217,8 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   /**
    * Opens Android's install screen, first asking for "Install unknown apps" if needed, and
    * answers once the player has closed it: `installed` is whether Android now has this APK's
-   * version of the app (a declined install or update answers false).
+   * version of the app or a newer one. Romora also looks at `updated_at` before and after: that
+   * tells a declined install of a version the player already had.
    */
   @Command
   fun installApk(invoke: Invoke) {

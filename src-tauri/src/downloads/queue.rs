@@ -7,14 +7,13 @@ use super::job::{Job, Status};
 /// Finished jobs kept in the list so the Downloads tab can show what just completed.
 const HISTORY: usize = 30;
 
-/// Ids of queued jobs to start now, oldest first, so that at most `max` run at once.
+/// Ids of queued jobs to start now, oldest first, so that at most `max` run at once. One that
+/// Play waits for starts whatever else is running: big games must not hold it up.
 pub fn next_to_start(jobs: &[Job], max: usize) -> Vec<String> {
     let running = jobs.iter().filter(|j| j.status == Status::Running).count();
-    jobs.iter()
-        .filter(|j| j.status == Status::Queued)
-        .take(max.saturating_sub(running))
-        .map(|j| j.id.clone())
-        .collect()
+    let queued = |awaited: bool| jobs.iter().filter(move |j| j.status == Status::Queued && j.awaited == awaited);
+    let room = max.saturating_sub(running + queued(true).count());
+    queued(true).chain(queued(false).take(room)).map(|j| j.id.clone()).collect()
 }
 
 /// After a restart nothing is running: jobs that were go back to the queue, keeping their
@@ -92,6 +91,15 @@ mod tests {
         assert_eq!(next_to_start(&jobs, 2), vec!["c"]);
         assert_eq!(next_to_start(&jobs, 3), vec!["c", "d"]);
         assert!(next_to_start(&jobs, 1).is_empty());
+    }
+
+    #[test]
+    fn what_play_waits_for_never_waits_for_a_big_game() {
+        let mut jobs = vec![job("rom", Status::Running), job("rom2", Status::Queued), job("update", Status::Queued)];
+        jobs[2].awaited = true;
+        assert_eq!(next_to_start(&jobs, 1), vec!["update"]);
+        assert_eq!(next_to_start(&jobs, 2), vec!["update"]);
+        assert_eq!(next_to_start(&jobs, 3), vec!["update", "rom2"]);
     }
 
     #[test]

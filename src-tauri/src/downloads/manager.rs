@@ -115,6 +115,14 @@ impl Downloads {
         self.pump();
     }
 
+    /// Play waits for this job: if it is still queued, it starts now.
+    pub fn hurry(&self, id: &str) {
+        if let Some(j) = self.lock().jobs.iter_mut().find(|j| j.id == id && j.status == Status::Queued) {
+            j.awaited = true;
+        }
+        self.pump();
+    }
+
     pub fn pause(&self, id: &str) {
         let mut inner = self.lock();
         if let Some(live) = inner.live.get(id) {
@@ -242,6 +250,7 @@ impl Downloads {
         for id in start {
             let Some(j) = inner.jobs.iter_mut().find(|j| j.id == id) else { continue };
             j.status = Status::Running;
+            j.awaited = false;
             j.error = None;
             j.step = j.steps.first().copied().unwrap_or(Step::Download);
             let spec = j.spec.clone();

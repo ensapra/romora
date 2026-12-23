@@ -38,6 +38,9 @@ use crate::library::Library;
 
 /// One sync at a time, so a game closing during a manual sync can't race it.
 pub(crate) static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// SYNC_LOCK, held. What changes the sync records outside a sync asks for it: a sync running
+/// beside it would write its own copy of them back over the change.
+pub(crate) type SyncHeld = tokio::sync::MutexGuard<'static, ()>;
 
 /// True while a save sync is running, so the saves folder is not moved under it.
 pub fn syncing() -> bool {

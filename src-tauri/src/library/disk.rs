@@ -69,6 +69,15 @@ pub struct Removed {
     rom: bool,
     /// The port or emulator it played with, when no other game uses it.
     app: Option<String>,
+    /// That one is still here, because saves in it would be lost.
+    would_lose: Option<WouldLose>,
+}
+
+/// A port or emulator the player has to be asked about again (`apps::Uninstalled::WouldLose`).
+#[derive(Debug, Serialize)]
+pub struct WouldLose {
+    app: String,
+    why: String,
 }
 
 /// Removes a game from this device: its port, or its emulator when no other game plays with
@@ -89,8 +98,11 @@ pub async fn remove_game(app: AppHandle, id: String) -> Result<Removed, String> 
     if let Some(option) = records.get(&id).choice {
         let shared = records.choices().into_iter().any(|(game, other)| game != id && other == option);
         if !shared && crate::launcher::install::installed(&app, &option).is_some() {
-            crate::apps::uninstall_app(app.clone(), option.clone()).await?;
-            removed.app = Some(option);
+            match crate::apps::uninstall_app(app.clone(), option.clone(), false).await? {
+                crate::apps::Uninstalled::Gone => removed.app = Some(option),
+                crate::apps::Uninstalled::Kept => {}
+                crate::apps::Uninstalled::WouldLose { why } => removed.would_lose = Some(WouldLose { app: option, why }),
+            }
         }
     }
     Ok(removed)

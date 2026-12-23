@@ -98,6 +98,7 @@ export async function playCommands<T>(cmd: string, args: any): Promise<T | typeo
     case "open_game_folder":
       return undefined as T;
     case "play_game": {
+      if (running) throw running === args.id ? "This game is already running" : "Another game is still running";
       const g = games.find((x) => x.id === args.id)!;
       const opts = playOptions(g.platform, g.name);
       const using = opts.find((o: any) => o.id === choices.get(g.id)) ?? opts[0];

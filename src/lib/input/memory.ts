@@ -52,19 +52,23 @@ function same(m: Mark, items: HTMLElement[]): HTMLElement | undefined {
 /** Focuses the marked item, its twin, or what is nearest to where it was; not the bar, unless it was
  * there. */
 export function goTo(m: Mark | null): boolean {
-  if (!m) return false;
+  const el = m && (same(m, focusable()) ?? nearest(m));
+  if (!el) return false;
+  focusItem(el, { scroll: false });
+  reveal(el, "instant");
+  return true;
+}
+
+function nearest(m: Mark): HTMLElement | undefined {
   const items = focusable().filter((el) => !inBar(el) || inBar(m.el));
-  if (!items.length) return false;
+  if (!items.length) return;
   const x = m.rect.left + m.rect.width / 2;
   const y = m.rect.top + m.rect.height / 2;
   const away = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y) + (el.closest("[data-nav-region]") === m.region ? 0 : 1e4);
   };
-  const el = same(m, items) ?? items.reduce((a, b) => (away(b) < away(a) ? b : a));
-  focusItem(el, { scroll: false });
-  reveal(el, "instant");
-  return true;
+  return items.reduce((a, b) => (away(b) < away(a) ? b : a));
 }
 
 /** From the pop-ups back to what had focus before them. */
@@ -108,7 +112,11 @@ export function watchFocus(now: number) {
   }
 }
 
-/** Focus for a press that finds none: where it was, or the first item. */
+/** Focus for when there is none: where it was, or the first item. A game or folder that is gone may
+ * only be drawn anew (a list loading again), so it is looked for a moment before the nearest will do. */
 export function recover() {
-  if (!isWaiting() && !goTo(last)) focusSoon();
+  const m = last;
+  if (isWaiting()) return;
+  if (!m?.key || same(m, focusable())) return void (goTo(m) || focusSoon());
+  focusSoon([], { find: () => same(m, focusable()), fallback: () => nearest(m) });
 }

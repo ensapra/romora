@@ -3,6 +3,7 @@
   // from anywhere else has to go before Romora can install its own (docs/android-patching.md).
   import { api } from "$lib/api/api";
   import ChoiceDialog from "$lib/ui/ChoiceDialog.svelte";
+  import { uninstallAsking } from "$lib/state/removal.svelte";
   import { loadApps } from "$lib/state/state.svelte";
 
   let { id, name, install, onClose }: { id: string; name: string; /** Runs once the old copy is gone. */ install: () => Promise<void>; onClose: () => void } = $props();
@@ -18,7 +19,7 @@
     // Closing takes the props away.
     const next = install;
     try {
-      if (await api.uninstallForReinstall(id)) {
+      if ((await uninstallAsking(name, (anyway) => api.uninstallForReinstall(id, anyway))).state === "gone") {
         onClose();
         await loadApps();
         await next();

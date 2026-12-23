@@ -5,8 +5,10 @@
   // below it, a main column and a side column. GameInfo and AppInfo only fill the parts, so a
   // change to the look here shows in both.
   import type { Snippet } from "svelte";
+  import { untrack } from "svelte";
   import { controls } from "$lib/input/controls.svelte";
   import { layer } from "$lib/input/layer";
+  import { openLevel } from "$lib/input/layers";
   import { stepRail } from "$lib/state/focus.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import BackButton from "$lib/ui/BackButton.svelte";
@@ -17,7 +19,6 @@
     backLabel = "Back",
     onClose,
     rail = true,
-    level = 10,
     id,
     wallpapers = [],
     pictures = [],
@@ -35,8 +36,6 @@
     /** A rail of the list sits on its left (Home, Library, Store). Without one the pane is its
      * own navigation scope and covers the screen on phones. */
     rail?: boolean;
-    /** Stacking: a port's details can open over a game's. */
-    level?: number;
     id?: string;
     /** Pictures to try, in order, for the blurred backdrop (a port's or game's banner). */
     wallpapers?: string[];
@@ -50,19 +49,22 @@
     asideHead?: Snippet;
     aside?: Snippet;
   } = $props();
+  /** On its own it covers the app, over what it was opened from (a port's details over a game's). */
+  const level = untrack(() => rail) ? undefined : openLevel();
+  const z = level ?? 10;
   let tried = $state(0);
   let shown = $state(false);
   const wall = $derived(prefs.infoWallpaper ? (wallpapers[tried] ?? null) : null);
 </script>
 
-<div class="modal-scrim info-scrim" onclick={onClose} role="presentation" style:z-index={level}></div>
+<div class="modal-scrim info-scrim" onclick={onClose} role="presentation" style:z-index={z}></div>
 {#if wall}
   <!-- The banner, blurred and dark, behind the pane (not inside it, so it never makes the pane
        scroll); the next picture if one fails. -->
-  <div class="wall info-wall" class:alone={!rail} aria-hidden="true" style:z-index={level}><img src={picture(wall)} alt="" class:on={shown} onload={() => (shown = true)} onerror={() => tried++} /></div>
+  <div class="wall info-wall" class:alone={!rail} aria-hidden="true" style:z-index={z}><img src={picture(wall)} alt="" class:on={shown} onload={() => (shown = true)} onerror={() => tried++} /></div>
 {/if}
 <div class="modal info-pane" data-nav-region class:alone={!rail} class:walled={!!wall} data-game-id={id} role="dialog"
-  use:layer={{ first: ["[data-primary]", ".actions *"], modal: !rail, restore: !rail }}
+  use:layer={{ first: ["[data-primary]", ".actions *"], level, restore: !rail }}
   use:controls={{
     anywhere: true,
     back: { label: "Close", run: onClose },
@@ -70,7 +72,7 @@
     prev: rail && { label: "Previous, next", run: () => stepRail(-1) },
     next: rail && { run: () => stepRail(1) },
   }}
-  aria-label={title} style:z-index={level + 1}>
+  aria-label={title} style:z-index={z + 1}>
   <div class="body">
     <!-- One compact block: the arrow beside the title and the details line under it. -->
     <!-- Back is the whole strip left of the title: from the pane's left edge, top to bottom. -->

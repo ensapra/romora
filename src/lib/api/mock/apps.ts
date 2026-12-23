@@ -7,6 +7,12 @@ import { askedVersion, queue } from "./downloads";
 // Versions per entry, kept while the page is open.
 const androidUa = () => typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
 let patchingOn = true;
+/** Android: a copy Romora didn't install. The samples were there before it ("latest"), and with
+ * `romora-preview-foreign-apps` in localStorage so were the old ones; what it installs is its own. */
+const fromElsewhere = (id: string) => {
+  const version = installedApps.get(id)?.version;
+  return androidUa() && patchingOn && (version === "latest" || (version === "v1.2.1" && localStorage.getItem("romora-preview-foreign-apps") === "1"));
+};
 /** Bytes the old app container left on a phone that had one. */
 let oldContainer = androidUa() ? 640_000_000 : 0;
 const versions = new Map<string, AppVersion[]>();
@@ -33,6 +39,12 @@ export function versionsFor(id: string): AppVersion[] {
   return versions.get(id)!;
 }
 
+/** With `romora-preview-stuck-saves`, a game's last saves can't be brought back before an uninstall. */
+export const stuckSaves = (anyway: boolean) =>
+  !anyway && localStorage.getItem("romora-preview-stuck-saves") === "1"
+    ? { state: "would_lose", why: "Pokémon Emerald's last saves are still in it, and uninstalling deletes them. Emerald.sav makes the saves too large to sync" }
+    : null;
+
 /** Answers `cmd`, or `NOT_MINE` when it belongs to another part. */
 export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
@@ -47,13 +59,13 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
       patchingOn = args.on;
       return undefined as T;
     case "needs_reinstall":
-      // The samples were there before Romora ("latest"); what it installs has a version.
-      return (androidUa() && patchingOn && installedApps.get(args.id)?.version === "latest") as T;
+      return fromElsewhere(args.id) as T;
     case "uninstall_for_reinstall": {
+      if (stuckSaves(args.anyway)) return stuckSaves(args.anyway) as T;
       // As in Android's own screen, the player says yes or keeps the app.
       const gone = window.confirm(`Do you want to uninstall ${args.id}?`);
-      if (gone) installedApps.delete(args.id);
-      return gone as T;
+      if (gone) (installedApps.delete(args.id), versions.delete(args.id));
+      return { state: gone ? "gone" : "kept" } as T;
     }
     case "old_container":
       return { size: oldContainer, not_copied: 0 } as T;
@@ -66,6 +78,7 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
       return versionsFor(args.id).map((v) => ({ ...v })) as T;
     case "install_app_version": {
       const item = storeItems.find((i) => i.id === args.id)!;
+      if (fromElsewhere(args.id)) throw `${item.name} was installed from somewhere else, so Android won't update it with Romora's`;
       askedVersion.set(args.id, args.version);
       queue.add(
         { id: `app:${args.id}`, title: item.name, subtitle: args.version, kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
@@ -123,8 +136,9 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
       return undefined as T;
     case "uninstall_app":
       await sleep(900);
+      if (stuckSaves(args.anyway)) return stuckSaves(args.anyway) as T;
       installedApps.delete(args.id);
-      return undefined as T;
+      return { state: "gone" } as T;
     default:
       return NOT_MINE;
   }

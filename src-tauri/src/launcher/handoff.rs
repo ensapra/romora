@@ -20,10 +20,11 @@ use tauri::{AppHandle, Manager};
 use crate::catalog::{Build, Manifest};
 use crate::handoff::files::{self, Library as FileLibrary};
 use crate::handoff::manifest::{fill, FileType, Handoff, Values};
-use crate::handoff::saves::{archive_name, Collected, GameSaves};
+use crate::handoff::saves::{archive_name, Collected, GameSaves, Restored};
 use crate::handoff::Runner;
 use crate::library::{GameFile, Library};
 use crate::settings::WindowMode;
+use super::unplaced;
 
 /// An installed port or emulator's `handoff.json`, and how to reach it.
 #[derive(Clone)]
@@ -37,6 +38,22 @@ pub(super) struct Found {
     env: Vec<(String, String)>,
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     package: String,
+    /// When this install began, where Romora can tell: Android says so; on a computer, when the
+    /// one before it was removed with everything in its folder.
+    install: Option<i64>,
+}
+
+/// Where Romora notes what it gave an installed port or emulator.
+fn notes_file(app: &AppHandle, id: &str, kind: &str) -> Result<PathBuf, String> {
+    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("handoff").join(format!("{}.{kind}", crate::library::sanitize(id))))
+}
+
+/// A port or emulator was uninstalled and nothing of it is left: the next install starts over.
+pub(crate) fn uninstalled(app: &AppHandle, id: &str) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+    if let Err(e) = notes_file(app, id, "removed").and_then(|p| crate::save_files::write(&p, now.to_string().as_bytes())) {
+        log::warn!("{id}: could not note that it was uninstalled: {e}");
+    }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -100,22 +117,23 @@ fn find_desktop(install: &Path, m: &Manifest) -> Option<(Handoff, PathBuf, Vec<(
 pub(super) async fn locate(app: &AppHandle, m: &Manifest, build: &Build, install_dir: &Path) -> Option<Found> {
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (app, build);
-        let (install, m) = (install_dir.to_path_buf(), m.clone());
-        let (handoff, program, env) = tauri::async_runtime::spawn_blocking(move || find_desktop(&install, &m)).await.ok()??;
+        let _ = build;
+        let install = notes_file(app, &m.id, "removed").ok().and_then(|p| std::fs::read_to_string(p).ok()?.trim().parse().ok());
+        let (folder, m) = (install_dir.to_path_buf(), m.clone());
+        let (handoff, program, env) = tauri::async_runtime::spawn_blocking(move || find_desktop(&folder, &m)).await.ok()??;
         let runner = Arc::new(crate::handoff::command::Desktop { program: program.clone(), env: env.clone() });
-        Some(Found { handoff, runner, program, env, package: String::new() })
+        Some(Found { handoff, runner, program, env, package: String::new(), install })
     }
     #[cfg(target_os = "android")]
     {
         let _ = install_dir;
         let package = crate::apps::android_package(app, &m.id).or_else(|| build.android.as_ref().map(|a| a.package.clone()))?;
         let (a, p) = (app.clone(), package.clone());
-        let text = tauri::async_runtime::spawn_blocking(move || crate::handoff::android::manifest(&a, &p)).await.ok()?.ok()??;
+        let (text, install) = tauri::async_runtime::spawn_blocking(move || Some((crate::handoff::android::manifest(&a, &p).ok()??, crate::platform::applications::installed_at(&a, &p)))).await.ok()??;
         let handoff = Handoff::parse(&text).map_err(|e| log::warn!("{package}: {e}")).ok()?;
         handoff.program()?;
         let runner = Arc::new(crate::handoff::android::App { app: app.clone(), package: package.clone() });
-        Some(Found { handoff, runner, program: PathBuf::new(), env: Vec::new(), package })
+        Some(Found { handoff, runner, program: PathBuf::new(), env: Vec::new(), package, install })
     }
 }
 
@@ -138,6 +156,8 @@ impl Found {
             game: self.game_id(game),
             dir: game.save_dir.clone(),
             label: self.handoff.name.clone(),
+            install: self.install,
+            outlive_install: cfg!(not(target_os = "android")),
             saves,
         })
     }
@@ -191,7 +211,7 @@ impl Found {
         if self.handoff.files.is_empty() && self.handoff.ready.is_none() {
             return Ok(Vec::new());
         }
-        let state = app.path().app_data_dir().map_err(|e| e.to_string())?.join("handoff").join(format!("{}.json", crate::library::sanitize(&m.id)));
+        let state = notes_file(app, &m.id, "json")?;
         let bios_root = lib.folder(crate::storage::Place::Bios);
         let (found, game) = (self.clone(), game.clone());
         tauri::async_runtime::spawn_blocking(move || {
@@ -199,7 +219,7 @@ impl Found {
             let bios_dir = |system: &str| bios_root.join(crate::library::sanitize(system));
             let lib = FileLibrary { rom: &game.path, bios_dir: &bios_dir, system: &game.platform };
             let entry = found.handoff.game_for(&game.title);
-            let result = files::set_up(&found.handoff, entry, &lib, found.runner.as_ref(), &mut imported);
+            let result = files::set_up(&found.handoff, entry, &lib, found.runner.as_ref(), found.install, &mut imported);
             if let Some(dir) = state.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
@@ -211,9 +231,10 @@ impl Found {
     }
 
     /// Before playing: gives the game the latest synced saves.
-    pub async fn restore(&self, saves: &GameSaves) -> Result<bool, String> {
+    pub async fn restore(&self, app: &AppHandle, held: &crate::saves::SyncHeld, game: &GameFile, saves: &GameSaves) -> Result<Restored, String> {
+        let on_romm = unplaced::OnRomm::of(app, game, held).await;
         let (runner, saves) = (self.runner.clone(), saves.clone());
-        tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref())).await.map_err(|e| e.to_string())?
+        tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref(), &|file, held| on_romm.asks(file, held))).await.map_err(|e| e.to_string())?
     }
 
     /// Android: the app that runs it.
@@ -234,9 +255,20 @@ impl Found {
     }
 
     /// After playing: puts the game's saves in its save folder when they changed.
-    pub async fn collect(&self, saves: &GameSaves) -> Result<Collected, String> {
+    pub async fn collect(&self, app: &AppHandle, held: &crate::saves::SyncHeld, game: &GameFile, saves: &GameSaves) -> Result<Collected, String> {
+        let on_romm = unplaced::OnRomm::of(app, game, held).await;
         let (runner, saves) = (self.runner.clone(), saves.clone());
-        tauri::async_runtime::spawn_blocking(move || saves.collect(runner.as_ref())).await.map_err(|e| e.to_string())?
+        let (collected, aside) = tauri::async_runtime::spawn_blocking(move || {
+            let aside = std::sync::atomic::AtomicBool::new(false);
+            let collected = saves.collect(runner.as_ref(), &unplaced::noting(&|file, held| on_romm.asks(file, held), &aside));
+            (collected, aside.into_inner())
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        if aside {
+            app.state::<super::Launcher>().tell(&game.id, unplaced::kept_aside(&game.title));
+        }
+        collected
     }
 }
 

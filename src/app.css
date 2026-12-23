@@ -475,18 +475,16 @@ html::-webkit-scrollbar-track {
 .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
 
 /* Every dialog: a blurred scrim, then a centred panel over it. Components only add what differs
-   (width, layout, padding, z-index). */
+   (width, layout, padding); what lies over what is lib/input/layers.ts. */
 .modal-scrim {
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--scrim) 72%, transparent);
   backdrop-filter: blur(6px);
-  z-index: 20;
   animation: fade 0.15s ease-out;
 }
 .modal {
   position: fixed;
-  z-index: 21;
   inset: 0;
   margin: auto;
   width: min(560px, calc(100% - 32px));

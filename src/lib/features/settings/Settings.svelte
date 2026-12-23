@@ -7,6 +7,7 @@
   import { focusItem, focusSoon } from "$lib/input/focus";
   import { input } from "$lib/input/input.svelte";
   import { layer } from "$lib/input/layer";
+  import { openLevel } from "$lib/input/layers";
   import { addons, hasSettings, watchAddons } from "./addons.svelte";
   import SettingsNav from "./SettingsNav.svelte";
   import BugReport from "./BugReport.svelte";
@@ -28,6 +29,8 @@
     onConnectionChanged,
     initialPage,
   }: { setup: SetupState; onClose: () => void; onConnectionChanged: () => Promise<void>; initialPage?: string } = $props();
+
+  const level = openLevel();
 
   // Sidebar order. Each page is its own component and loads its own settings when it opens.
   const PAGES = [
@@ -122,12 +125,13 @@
 </script>
 
 <!-- Wide screens: a window over the app, which blurs behind it. Narrow: its own full screen. -->
-{#if windowed}<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>{/if}
-<div class="settings" class:windowed class:measuring={!ready} class:showing-page={showingPage} style:--settings-fit="{fit}px" role="dialog" aria-label="Settings"
-  use:layer={{ first: phone && showingPage ? ".settings-page *" : ".settings .page.on" }}
+{#if windowed}<div class="modal-scrim" style:z-index={level} onclick={onClose} role="presentation"></div>{/if}
+<div class="settings" class:windowed class:measuring={!ready} class:showing-page={showingPage} style:--settings-fit="{fit}px" style:z-index={level + 1} role="dialog" aria-label="Settings"
+  use:layer={{ level, first: phone && showingPage ? ".settings-page *" : ".settings .page.on" }}
   use:controls={{
     anywhere: true,
-    back: { label: "Close", run: onClose },
+    // On a phone the page covers the list, wherever focus is (a touch leaves it nowhere).
+    back: phone && showingPage ? { label: "Sections", run: backToList } : { label: "Close", run: onClose },
     menu: { run: onClose },
     prev: { label: "Sections", run: () => step(-1) },
     next: { run: () => step(1) },
@@ -136,7 +140,7 @@
 
   <div class="content" bind:this={content} use:controls={{ back: { label: "Sections", run: backToList } }}>
     <header>
-      <BackButton class="phone-only" label="All settings" onclick={() => (showingPage = false)} />
+      <BackButton class="phone-only" label="All settings" onclick={backToList} />
       <h2>{current?.label}</h2>
       <button class="btn ghost" data-nav-skip onclick={onClose}>Done</button>
     </header>
@@ -165,7 +169,6 @@
 <style>
 
   .settings {
-    z-index: 11;
     position: fixed;
     /* Fixed, so the body's safe-area padding doesn't apply: keep clear of the status bar,
        notches and the gesture bar here too. */
@@ -188,7 +191,6 @@
     max-width: var(--settings-width, 640px);
     margin-bottom: 18px;
   }
-  .settings-scrim { z-index: 10; }
   .settings.windowed {
     inset: calc(var(--titlebar, 0px) + 48px) 48px 48px;
     margin: auto;

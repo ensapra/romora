@@ -38,7 +38,7 @@ by piece over what its Addon says:
   library: `game` is the game's ROM, `bios`/`firmware`/`key`/`other` a file in that console's
   BIOS folder (filled from RomM first when signed in). With `sha256`, only a matching file is
   used; without it, only when it is the single file with an accepted extension. Each is
-  imported once (remembered per install by path, size and time) with its `import` command,
+  imported once (remembered per install by path, size and time; forgotten when it is uninstalled) with its `import` command,
   then `ready` runs: exit 5 stops Play and names what is missing.
 - **Saves.** With `saves` (ports, or emulators with `per_game`), the game exports its saves
   into the game's save folder as `<entry id>.handoff.zip` (`<entry id>.<os>.handoff.zip`
@@ -47,7 +47,9 @@ by piece over what its Addon says:
   ZIP, relative names, at most 4000 files and 1 GiB) and imported, after the game's current
   saves are exported to `.romora/handoff-backups/` (last 10 kept). After Play it exports again
   (skipped when `saves.info` says nothing changed); an export with the same files is not a new
-  save. Without per-game `saves`, the Addon's save rules still apply.
+  save. A game installed again gets its saves again. When it made new saves before Romora's archive
+  ever got in, both are kept and the player chooses. On a computer saves can outlive an
+  uninstall, so there the game is asked first: only one that has none gets the archive straight away. Without per-game `saves`, the Addon's save rules still apply.
 - **Android.** Commands go to the app's `handoff.action.COMMAND` activity with
   `startActivityForResult`, one file shared per command (read for imports, write for exports),
   the game file as the `rom` extra (read only). The player allows Romora once in the game.

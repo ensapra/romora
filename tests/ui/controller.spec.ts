@@ -102,16 +102,16 @@ test.describe("Xbox controller", () => {
   test("the d-pad's Android key copies don't act twice", async ({ page }) => {
     await tab(page, "Library").click();
     await page.locator("main [data-card]").first().focus();
-    // Android sends a d-pad press as both a gamepad button and an arrow key.
-    const reads = await page.evaluate(() => {
+    // Android sends a d-pad press as both a gamepad button and an arrow key. All in the page, so a
+    // slow machine doesn't hold the button long enough to repeat.
+    await page.evaluate(async () => {
       const w = window as any;
+      const reads = w.__padReads;
       w.__pad.buttons[15] = { pressed: true, touched: true, value: 1 };
-      w.__pad.timestamp = performance.now();
-      return w.__padReads as number;
+      while (w.__padReads === reads) await new Promise((r) => requestAnimationFrame(r)); // Romora saw the button first
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+      w.__pad.buttons[15] = { pressed: false, touched: false, value: 0 };
     });
-    await page.waitForFunction((n) => (window as any).__padReads > n, reads); // Romora saw the button first
-    await page.keyboard.press("ArrowRight");
-    await page.evaluate(() => ((window as any).__pad.buttons[15] = { pressed: false, touched: false, value: 0 }));
     const cards = page.locator("main [data-card]");
     // One step right: the second card, not the third.
     await expect(cards.nth(1)).toBeFocused();

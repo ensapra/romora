@@ -61,6 +61,20 @@ public final class PatchTestReceiver extends BroadcastReceiver {
                         if (!DocumentsContract.deleteDocument(context.getContentResolver(), extra)) throw new IOException("Delete failed");
                         if (find(context, tree, DocumentsContract.getDocumentId(folder), "romora-delete-test") != null) throw new IOException("The deleted save is still there");
                         if (find(context, tree, DocumentsContract.getDocumentId(folder), parts[parts.length - 1]) == null) throw new IOException("Another save was deleted");
+                        // A new save takes the old one's place in one step.
+                        try {
+                            DocumentsContract.renameDocument(context.getContentResolver(), folder, "");
+                            throw new AssertionError("Accepted an empty name");
+                        } catch (SecurityException expected) { }
+                        try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt")) { out.write("older".getBytes(StandardCharsets.UTF_8)); }
+                        Uri fresh = DocumentsContract.createDocument(context.getContentResolver(), folder, "application/octet-stream", ".romora-swap-test");
+                        try (OutputStream out = context.getContentResolver().openOutputStream(fresh, "wt")) { out.write("romora-save-roundtrip".getBytes(StandardCharsets.UTF_8)); }
+                        if (DocumentsContract.renameDocument(context.getContentResolver(), fresh, parts[parts.length - 1]) == null) throw new IOException("Rename failed");
+                        try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+                            byte[] bytes = new byte[128]; int n = in.read(bytes);
+                            if (!new String(bytes, 0, n, StandardCharsets.UTF_8).equals("romora-save-roundtrip")) throw new IOException("The save was not replaced");
+                        }
+                        if (find(context, tree, DocumentsContract.getDocumentId(folder), ".romora-swap-test") != null) throw new IOException("The new save is still under its first name");
                     }
                 }
                 Log.i("RomoraPatchTest", "PASS " + action);

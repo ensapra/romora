@@ -2,7 +2,8 @@
 // into the same actions (controls.svelte.ts). Started once, by the page.
 import { onAndroidBack } from "$lib/platform/lifecycle";
 import { platformReady } from "$lib/platform/platform.svelte";
-import { act, isTextField } from "./controls.svelte";
+import { act, isTextField, takesText } from "./controls.svelte";
+import { copies } from "./copies";
 import { scope, scroller } from "./focus";
 import { feelOn } from "./haptics";
 import { refreshHints } from "./hints.svelte";
@@ -26,17 +27,16 @@ interface PadState {
 }
 const pads = new Map<number, PadState>();
 
-// Android's WebView also sends a controller's buttons as keys: the d-pad as arrows, A as Enter. Each
-// press then arrives twice, in either order; the second is dropped.
-const padActed = new Map<Action, number>();
-const keyActed = new Map<Action, number>();
-const isHeld = (a: Action) => [...pads.values()].some((p) => p.held.has(a));
-
 function usePad(gp: Gamepad) {
   input.padName = gp.id;
   input.detected = detectFamily(gp.id);
   setMode("pad");
   feelOn(gp);
+}
+
+function letGo(pad: PadState, action: Action, now: number) {
+  pad.held.delete(action);
+  copies.padUp(action, familyOf(pad.detected), now);
 }
 
 function readPad(gp: Gamepad, now: number, elapsed: number) {
@@ -48,9 +48,11 @@ function readPad(gp: Gamepad, now: number, elapsed: number) {
   }
   const [x = 0, y = 0, , ry = 0] = gp.axes;
   state.stick = stickDirection(x, y, state.stick);
-  const down = heldActions(gp, familyOf(state.detected), state.stick);
-  for (const a of state.held.keys()) if (!down.has(a)) state.held.delete(a);
+  const family = familyOf(state.detected);
+  const down = heldActions(gp, family, state.stick);
+  for (const a of state.held.keys()) if (!down.has(a)) letGo(state, a, now);
   for (const a of down) {
+    copies.padDown(a, family);
     const held = state.held.get(a);
     if (!inFront()) {
       // A game or another app is in front: what is held now does nothing until it is pressed again.
@@ -58,12 +60,10 @@ function readPad(gp: Gamepad, now: number, elapsed: number) {
     } else if (!held) {
       usePad(gp);
       state.held.set(a, { next: now + repeatDelay(0), repeats: 0 });
-      padActed.set(a, now);
-      if (now - (keyActed.get(a) ?? -Infinity) > 60) act(a);
+      if (!copies.ofKey(a, family, now)) act(a);
     } else if (isDirection(a) && now >= held.next) {
       held.repeats++;
       held.next = now + repeatDelay(held.repeats);
-      padActed.set(a, now);
       act(a, held.repeats);
     }
   }
@@ -85,6 +85,7 @@ function poll(now: number) {
     if (connected.some((p) => p.index === index)) continue;
     // Unplugged, perhaps while a button was down.
     const gone = pads.get(index)!;
+    for (const a of gone.held.keys()) letGo(gone, a, now);
     pads.delete(index);
     if (gone.id !== input.padName || connected.some((p) => p.id === gone.id)) continue;
     input.padName = connected[0]?.id ?? "";
@@ -125,7 +126,7 @@ function actionOf(e: KeyboardEvent): Action | null {
 
 function onKey(e: KeyboardEvent) {
   const pressed: Action | undefined = e.key === "Enter" || e.key === " " ? "confirm" : KEYS[e.key];
-  if (pressed && input.padName && (isHeld(pressed) || performance.now() - (padActed.get(pressed) ?? -Infinity) < 150)) {
+  if (pressed && input.padName && copies.ofPad(pressed, performance.now(), 150)) {
     e.preventDefault();
     return;
   }
@@ -134,11 +135,13 @@ function onKey(e: KeyboardEvent) {
     if (keepTabInside(scope(), e.shiftKey)) e.preventDefault();
     return;
   }
-  if (pressed) keyActed.set(pressed, performance.now());
+  if (pressed) copies.key(pressed, performance.now());
   const action = actionOf(e);
   if (!action) return;
   const shortcut = action === "search" && e.key !== "/";
   if (action !== "refresh" && !shortcut) {
+    // Letters in a layer that is typed in (Search, with a result in focus) are for its text.
+    if (e.key.length === 1 && takesText()) return;
     // Keys that edit text do that; in a box of several lines only Esc leaves.
     if (isTextField(e.target) && (e.target instanceof HTMLTextAreaElement ? action !== "back" : !["up", "down", "back"].includes(action))) return;
     // A list opens and moves with its own keys.
@@ -174,12 +177,13 @@ export function startInput(): () => void {
       frame = requestAnimationFrame(poll);
       const stopBack = onAndroidBack(() => {
         // Android's back button and gesture; a controller's B can arrive as one too.
-        if (performance.now() - (padActed.get("back") ?? -Infinity) > 300) act("back");
+        if (!copies.ofPad("back", performance.now(), 300)) act("back");
       });
       stop = () => {
         events.abort();
         cancelAnimationFrame(frame);
         pads.clear();
+        copies.clear();
         setMode("pointer");
         stopBack();
       };

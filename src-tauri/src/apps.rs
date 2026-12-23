@@ -358,28 +358,50 @@ pub fn android_package(app: &AppHandle, id: &str) -> Option<String> {
     installed_apps(app.clone()).ok()?.into_iter().find(|i| i.id == id).map(|i| i.package).filter(|p| !p.is_empty())
 }
 
+/// How asking to uninstall a port or emulator went.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Uninstalled {
+    Gone,
+    /// The player kept it, on Android's own screen.
+    Kept,
+    /// Still installed: saves in it can't be brought back first (`why`), and would be deleted with
+    /// it. Only `anyway`, once the player was told, goes on.
+    WouldLose { why: String },
+}
+
+/// `anyway`: the player accepted losing the saves an earlier call answered [`Uninstalled::WouldLose`] about.
 #[tauri::command]
-pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
+pub async fn uninstall_app(app: AppHandle, id: String, anyway: bool) -> Result<Uninstalled, String> {
     if !id_ok(&id) {
         return Err("invalid id".into());
     }
     if cfg!(target_os = "android") {
         // The player confirms on Android's own screen; keeping the app there changes nothing here.
         if let Some(package) = android_package(&app, &id) {
+            // Everything it holds goes with it, so what the last sessions saved comes out first.
+            let games = match crate::launcher::collect_before_uninstall(&app, &id, true, anyway).await {
+                Ok(games) => games,
+                Err(why) => return Ok(Uninstalled::WouldLose { why }),
+            };
             let handle = app.clone();
             let gone = tauri::async_runtime::spawn_blocking(move || applications::open_uninstaller(&handle, &package))
                 .await
                 .map_err(|e| e.to_string())??;
             if !gone {
-                return Ok(());
+                return Ok(Uninstalled::Kept);
             }
+            crate::launcher::after_uninstall(&app, games);
         }
     }
+    let mut nothing_left = false;
     for (dir, info) in installed_in(&app_dirs(&app.state::<Library>())) {
         if info.id != id {
             continue;
         }
-        if info.linked {
+        let folder = dir.clone();
+        let linked = info.linked;
+        if linked {
             // The player's own copy stays where it is: only Romora's record goes.
             forget(&dir).await?;
         } else if info.files.is_empty() {
@@ -389,8 +411,12 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
             // only the release goes, and the folder too once nothing else is left in it.
             tauri::async_runtime::spawn_blocking(move || remove_release(&dir, &info)).await.map_err(|e| e.to_string())??;
         }
+        nothing_left |= !linked && !folder.exists();
     }
-    Ok(())
+    if nothing_left {
+        crate::launcher::forget_uninstalled(&app, &id);
+    }
+    Ok(Uninstalled::Gone)
 }
 
 /// Removes an install's release files, its kept versions and its record, and leaves
@@ -667,7 +693,7 @@ mod tests {
             Installed { file: "a.apk".into(), path: "/e/azahar/a.apk".into(), package: "org.azahar_emu.azahar".into(), ..Installed::new("azahar", "2") },
         ];
         let installed = [
-            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into(), icon: Some("data:image/png;base64,AA".into()) },
+            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into(), icon: Some("data:image/png;base64,AA".into()), ..Default::default() },
             // Installed from a store, never through Romora.
             AndroidApp { package: "org.ppsspp.ppsspp".into(), version: "".into(), ..Default::default() },
         ];

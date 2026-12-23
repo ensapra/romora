@@ -1,7 +1,8 @@
 //! The files a game needs from the player (`files`: the game, BIOS, firmware, keys) and the
 //! `ready` check. Romora finds each in the player's library (the game's ROM, the console's
 //! BIOS folder), refuses a file whose hash isn't listed, and hands it over with the file's
-//! `import` command. What was imported is remembered per install, so it isn't repeated.
+//! `import` command. What was imported is remembered per install, so it isn't repeated: a game
+//! installed anew gets everything again.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -73,7 +74,9 @@ fn still_open(name: &str) -> String {
 /// Imports every file the game still needs, then runs `ready`. `imported` is what earlier
 /// runs already handed over (file id to stamp); it is updated as files are imported.
 /// Returns notes for the player; an error means the game can't start yet.
-pub fn set_up(handoff: &Handoff, game: Option<&Game>, lib: &Library, runner: &dyn Runner, imported: &mut BTreeMap<String, String>) -> Result<Vec<String>, String> {
+/// `install`: when the game's present install began, where Romora can tell. One noted without it
+/// (by an older Romora) is imported once more, which changes nothing in the game.
+pub fn set_up(handoff: &Handoff, game: Option<&Game>, lib: &Library, runner: &dyn Runner, install: Option<i64>, imported: &mut BTreeMap<String, String>) -> Result<Vec<String>, String> {
     let mut notes = Vec::new();
     let mut missing = Vec::new();
     for file in handoff.files_for(game) {
@@ -83,7 +86,7 @@ pub fn set_up(handoff: &Handoff, game: Option<&Game>, lib: &Library, runner: &dy
             }
             continue;
         };
-        let Some(stamp) = stamp(&path) else { continue };
+        let Some(stamp) = stamp(&path).map(|s| install.map_or(s.clone(), |at| format!("{s}|{at}"))) else { continue };
         if imported.get(&file.id) == Some(&stamp) {
             continue;
         }
@@ -182,9 +185,14 @@ mod tests {
         let lib = Library { rom: &dir.join("game.gba"), bios_dir: &bios, system: "gba" };
         let game = Game { imported: RefCell::default(), ready: true };
         let mut done = BTreeMap::new();
-        set_up(&h, None, &lib, &game, &mut done).unwrap();
-        set_up(&h, None, &lib, &game, &mut done).unwrap();
+        set_up(&h, None, &lib, &game, None, &mut done).unwrap();
+        set_up(&h, None, &lib, &game, None, &mut done).unwrap();
         assert_eq!(*game.imported.borrow(), ["gba_bios.bin"]);
+        // Installed anew: it lost what it was given.
+        for install in [1000, 1000, 2000] {
+            set_up(&h, None, &lib, &game, Some(install), &mut done).unwrap();
+        }
+        assert_eq!(game.imported.borrow().len(), 3);
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -194,16 +202,16 @@ mod tests {
         let bios = |s: &str| dir.join("bios").join(s);
         let lib = Library { rom: &dir.join("game.gba"), bios_dir: &bios, system: "gba" };
         let game = Game { imported: RefCell::default(), ready: false };
-        let without_ready = set_up(&manifest("", false), None, &lib, &game, &mut BTreeMap::new()).unwrap_err();
+        let without_ready = set_up(&manifest("", false), None, &lib, &game, None, &mut BTreeMap::new()).unwrap_err();
         assert!(without_ready.contains("GBA BIOS") && without_ready.contains("gba BIOS folder"), "{without_ready}");
-        let with_ready = set_up(&manifest("", true), None, &lib, &game, &mut BTreeMap::new()).unwrap_err();
+        let with_ready = set_up(&manifest("", true), None, &lib, &game, None, &mut BTreeMap::new()).unwrap_err();
         assert!(with_ready.contains("still needs: GBA BIOS"), "{with_ready}");
         // Two files without a hash: no guessing.
         std::fs::write(dir.join("bios/gba/a.bin"), b"a").unwrap();
         std::fs::write(dir.join("bios/gba/b.bin"), b"b").unwrap();
-        assert!(set_up(&manifest("", false), None, &lib, &game, &mut BTreeMap::new()).is_err());
+        assert!(set_up(&manifest("", false), None, &lib, &game, None, &mut BTreeMap::new()).is_err());
         std::fs::remove_file(dir.join("bios/gba/b.bin")).unwrap();
-        set_up(&manifest("", false), None, &lib, &game, &mut BTreeMap::new()).unwrap();
+        set_up(&manifest("", false), None, &lib, &game, None, &mut BTreeMap::new()).unwrap();
         assert_eq!(*game.imported.borrow(), ["a.bin"]);
         std::fs::remove_dir_all(dir).ok();
     }
