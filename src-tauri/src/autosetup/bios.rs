@@ -96,6 +96,7 @@ pub fn sign_in_message(emulator: &str, missing: &[&Bios]) -> String {
 }
 
 /// Copies a BIOS file to where an emulator wants it, unless an identical copy is there.
+#[cfg(not(target_os = "android"))]
 pub fn place(file: &Path, dest: &Path) -> Result<(), String> {
     let same = match (std::fs::metadata(file), std::fs::metadata(dest)) {
         (Ok(a), Ok(b)) => a.len() == b.len() && a.modified().ok() <= b.modified().ok(),

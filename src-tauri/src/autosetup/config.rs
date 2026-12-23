@@ -15,6 +15,7 @@ pub struct Entry {
 
 /// Flattens nested catalog tables (`[setup.always.BIOS] SearchDirectory = "{bios}"`) into
 /// entries, filling placeholders in string values.
+#[cfg(not(target_os = "android"))]
 pub fn entries(table: &toml::Table, values: &Values) -> Result<Vec<Entry>, String> {
     fn walk(table: &toml::Table, prefix: &[String], values: &Values, out: &mut Vec<Entry>) -> Result<(), String> {
         for (k, v) in table {
