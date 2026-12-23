@@ -1,4 +1,5 @@
-import { installStage, lib } from "./state.svelte";
+import { installStage } from "./installs.svelte";
+import { lib } from "./state.svelte";
 
 /**
  * The one animated install fill per game: the red, green and blue levels eased towards the

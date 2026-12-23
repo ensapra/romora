@@ -2,7 +2,11 @@
   import type { Section } from "$lib/utils/libraryGroups";
   import type { Game } from "$lib/api/api";
   import GameCard from "./GameCard.svelte";
-  import { askDownload, cardJob, installStage, jobFor, lib, playOrShow, removeGame, toggleDownload } from "$lib/state/state.svelte";
+  import { jobFor, toggleDownload } from "$lib/state/downloads.svelte";
+  import { askDownload, cardJob, installStage } from "$lib/state/installs.svelte";
+  import { playOrShow } from "$lib/state/play.svelte";
+  import { removeGame } from "$lib/state/removal.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { coverHeight, prefs } from "$lib/state/prefs.svelte";
   import { byRecentPlay } from "$lib/utils/order";
 

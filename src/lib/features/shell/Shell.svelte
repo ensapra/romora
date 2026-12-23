@@ -25,19 +25,12 @@
   import BiosHelp from "./BiosHelp.svelte";
   import SaveConvertDialog from "$lib/features/play/SaveConvertDialog.svelte";
   import SaveQuestionDialog from "$lib/features/play/SaveQuestionDialog.svelte";
-  import {
-    activeCount,
-    askDownload,
-    cancelDownload,
-    dismissInstall,
-    lib,
-    listen,
-    loadApps,
-    loadGames,
-    playGame,
-    prepareGame,
-    removeGame,
-  } from "$lib/state/state.svelte";
+  import { activeCount, cancelDownload } from "$lib/state/downloads.svelte";
+  import { askDownload, dismissInstall, prepareGame } from "$lib/state/installs.svelte";
+  import { listen } from "$lib/state/listen.svelte";
+  import { playGame } from "$lib/state/play.svelte";
+  import { removeGame } from "$lib/state/removal.svelte";
+  import { lib, loadApps, loadGames } from "$lib/state/state.svelte";
   import PlayTab from "$lib/features/play/PlayTab.svelte";
   import LibraryTab from "$lib/features/library/LibraryTab.svelte";
   import StoreTab from "$lib/features/store/StoreTab.svelte";

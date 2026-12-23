@@ -3,7 +3,7 @@
   import { fade, fly } from "svelte/transition";
   import { api, onCatalogChanged, picture, type Details, type Game } from "$lib/api/api";
   import { art } from "$lib/state/artwork.svelte";
-  import { playOrShow } from "$lib/state/state.svelte";
+  import { playOrShow } from "$lib/state/play.svelte";
   import { byRecentPlay } from "$lib/utils/order";
   import { wallpaperUrls, wallpapersChanged } from "$lib/state/wallpapers.svelte";
   import HomeCover from "./HomeCover.svelte";

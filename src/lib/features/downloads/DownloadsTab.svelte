@@ -4,7 +4,8 @@
   import AppThumb from "$lib/components/AppThumb.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
   import { GRAPH_SECONDS, speedHistory } from "$lib/state/downloadGraph.svelte";
-  import { cancelDownload, lib, pauseDownload, resumeDownload } from "$lib/state/state.svelte";
+  import { cancelDownload, pauseDownload, resumeDownload } from "$lib/state/downloads.svelte";
+  import { lib } from "$lib/state/state.svelte";
 
   let { query }: { query: string } = $props();
 

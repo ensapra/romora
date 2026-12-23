@@ -3,7 +3,8 @@
 import { api, onLaunchRequest, type Game } from "$lib/api/api";
 import { platform } from "$lib/platform/platform.svelte";
 import { revealMainWindow } from "$lib/platform/windowControls";
-import { lib, playOrShow } from "./state.svelte";
+import { playOrShow } from "./play.svelte";
+import { lib } from "./state.svelte";
 
 /** Windows (.lnk), Linux (.desktop) and Android (.romora files); not macOS yet. */
 export const shortcutsAvailable = () => ["windows", "linux", "android"].includes(platform.info.os);

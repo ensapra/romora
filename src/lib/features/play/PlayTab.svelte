@@ -4,7 +4,8 @@
   import { tick } from "svelte";
   import type { Game } from "$lib/api/api";
   import GameGrid from "$lib/components/GameGrid.svelte";
-  import { installStage, lib } from "$lib/state/state.svelte";
+  import { installStage } from "$lib/state/installs.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { edgeFade } from "$lib/utils/edgeFade";
   import HomeShelf from "./HomeShelf.svelte";
 

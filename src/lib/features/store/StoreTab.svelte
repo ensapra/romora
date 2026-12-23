@@ -10,7 +10,8 @@
   import { prefs } from "$lib/state/prefs.svelte";
   import { api, inApp, type GameRef, type StoreItem } from "$lib/api/api";
   import { consoleName, consoleRank, inRomm } from "$lib/utils/consoles";
-  import { installApp, lib } from "$lib/state/state.svelte";
+  import { installApp } from "$lib/state/installs.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import { appSheet, nav, openApp } from "$lib/state/catalog.svelte";
   import AppRail from "$lib/components/AppRail.svelte";

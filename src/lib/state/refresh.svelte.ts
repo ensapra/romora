@@ -2,7 +2,9 @@
 // again first, then reloads the library, and picks up what had failed because RomM was gone.
 import { checkRomm, romm } from "./rommStatus.svelte";
 import { openSettings } from "./settingsWindow.svelte";
-import { lib, loadApps, loadGames, resumeDownload, syncSave } from "./state.svelte";
+import { resumeDownload } from "./downloads.svelte";
+import { syncSave } from "./gameSaves.svelte";
+import { lib, loadApps, loadGames } from "./state.svelte";
 
 export const refresh = $state({ running: false });
 

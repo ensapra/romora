@@ -8,7 +8,9 @@
   import { consoleName } from "$lib/utils/consoles";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
-  import { installApp, lib, loadApps, prepareGame, uninstallApp } from "$lib/state/state.svelte";
+  import { installApp, prepareGame } from "$lib/state/installs.svelte";
+  import { uninstallApp } from "$lib/state/removal.svelte";
+  import { lib, loadApps } from "$lib/state/state.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";

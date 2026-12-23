@@ -7,7 +7,8 @@
   import FolderHead from "$lib/components/FolderHead.svelte";
   import ConsoleArt from "$lib/components/ConsoleArt.svelte";
   import AppTile from "$lib/components/AppTile.svelte";
-  import { gameState, lib } from "$lib/state/state.svelte";
+  import { gameState } from "$lib/state/installs.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { refresh, refreshAll } from "$lib/state/refresh.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";

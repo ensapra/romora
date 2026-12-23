@@ -9,7 +9,9 @@
   import { api, type Game } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { coverHeight, prefs, type RevealMode } from "$lib/state/prefs.svelte";
-  import { lib, removal, removalNote, type Stage } from "$lib/state/state.svelte";
+  import { type Stage } from "$lib/state/installs.svelte";
+  import { removal, removalNote } from "$lib/state/removal.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { fill, fillOf, watchFill } from "$lib/state/fill.svelte";
 
   let {
