@@ -6,6 +6,7 @@
   // An emulator: its own app icon in a square outline, no backing, its name on a faded foot.
   // Lay tiles out in a `.tile-grid` (or `.tile-grid.square` for emulators) or a ScrollRow.
   import type { StoreItem } from "$lib/api/api";
+  import { updateFor } from "$lib/state/appUpdates.svelte";
   import StoreArt from "./StoreArt.svelte";
 
   let {
@@ -39,6 +40,8 @@
   });
   const name = $derived(title ?? item.name);
   const line = $derived(!port ? sub : stack > 1 ? `${stack} ways to play` : games);
+  /** An installed one with a newer release out says so. A stack stands for several ports. */
+  const update = $derived(stack > 1 ? undefined : updateFor(item.id));
   const badge = $derived(port ? (stack > 1 ? `${stack} ports` : "Port") : "");
 </script>
 
@@ -67,7 +70,7 @@
     <span class="name">{name}</span>
     {#if line}<span class="sub">{line}</span>{/if}
   </span>
-  {#if installed}<span class="tag">Installed</span>{/if}
+  {#if update}<span class="tag" title="Version {update.latest} is out">Update</span>{:else if installed}<span class="tag">Installed</span>{/if}
 </svelte:element>
 
 <style>

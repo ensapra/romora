@@ -1,8 +1,10 @@
 <script lang="ts">
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { api, type DownloadJob, type Step } from "$lib/api/api";
+  import AppRow from "$lib/components/AppRow.svelte";
   import AppThumb from "$lib/components/AppThumb.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
+  import { appUpdates, updateApp, updating } from "$lib/state/appUpdates.svelte";
   import { GRAPH_SECONDS, speedHistory } from "$lib/state/downloadGraph.svelte";
   import { cancelDownload, lib, pauseDownload, resumeDownload } from "$lib/state/state.svelte";
 
@@ -33,6 +35,14 @@
   const queue = $derived(active.filter((j) => j !== current));
   const finished = $derived(
     lib.jobs.filter((j) => j.status === "done" && matches(j)).sort((a, b) => (b.finished ?? 0) - (a.finished ?? 0)),
+  );
+
+  /** Installed ports and emulators with a newer release that isn't on its way yet. */
+  const outdated = $derived(
+    appUpdates()
+      .filter((u) => !updating(u.id))
+      .map((u) => ({ ...u, item: catalogItem(u.id), name: catalogItem(u.id)?.name ?? u.id }))
+      .filter((u) => !q || u.name.toLowerCase().includes(q)),
   );
 
   const running = $derived(lib.jobs.filter((j) => j.status === "running"));
@@ -217,6 +227,23 @@
     <p class="muted idle">{waiting.length ? `Nothing downloading · ${waiting.length} waiting or paused` : "Nothing downloading"}</p>
   {/if}
 </section>
+
+{#if outdated.length}
+  <div class="section-bar">
+    <h3 class="section-title">Updates <span class="count">{outdated.length}</span></h3>
+    {#if outdated.length > 1}<button class="btn small ghost" onclick={() => outdated.forEach(updateApp)}>Update all</button>{/if}
+  </div>
+  <ul class="choices" aria-label="Updates">
+    {#each outdated as u (u.id)}
+      <li>
+        <AppRow item={u.item} title={u.name}>
+          {#snippet detail()}{u.current ? `${u.current} → ` : ""}{u.latest}{/snippet}
+          <button class="btn compact-btn" aria-label="Update {u.name}" onclick={() => updateApp(u)}>Update</button>
+        </AppRow>
+      </li>
+    {/each}
+  </ul>
+{/if}
 
 {#if active.length === 0 && finished.length === 0}
   <div class="empty">

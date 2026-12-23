@@ -3,6 +3,7 @@
   import { fly } from "svelte/transition";
   import { api, inApp, type SetupState } from "$lib/api/api";
   import { download, restart, startUpdateChecks, updates } from "$lib/state/updater.svelte";
+  import { startAppUpdateChecks } from "$lib/state/appUpdates.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import Welcome from "$lib/features/welcome/Welcome.svelte";
   import TitleBar from "$lib/features/shell/TitleBar.svelte";
@@ -57,12 +58,14 @@
     const stopInput = startInput();
     void refreshSetup().catch(() => {});
     const stopUpdateChecks = startUpdateChecks();
+    const stopAppUpdateChecks = startAppUpdateChecks();
     const stopRommWatch = startRommWatch();
     return () => {
       stopRommWatch();
       stopInsets();
       stopInput();
       stopUpdateChecks();
+      stopAppUpdateChecks();
     };
   });
 </script>

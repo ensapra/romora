@@ -4,6 +4,7 @@
   import type { Snippet } from "svelte";
   import type { PlayOption, SaveCompat } from "$lib/api/api";
   import AppRow from "./AppRow.svelte";
+  import { updateFor } from "$lib/state/appUpdates.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import { playStatus, ratingLine } from "$lib/utils/playOptions";
@@ -31,7 +32,7 @@
 
 <AppRow item={catalogItem(o.id)} title={o.name} {lead}>
   {#snippet detail()}
-    {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if installed}{" · Installed"}{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
+    {kindLabel(o)}{#if o.recommended}{" · "}<em>{o.favourite ? "Your pick" : "Recommended"}</em>{/if}{#if installed}{" · Installed"}{#if updateFor(o.id)}{" · Update available"}{/if}{/if}{#if ratingLine(o)}{" · "}{ratingLine(o)}{/if}
   {/snippet}
   {@render children?.()}
   <!-- On the right, next to the row's star. One icon: a tick when it works fully here, else its main problem; it explains itself. -->

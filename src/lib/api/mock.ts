@@ -340,18 +340,31 @@ function currentRommAccount(): { url: string; username: string } | null {
   return url && username ? { url, username } : savedSetup()?.savesAccount ?? null;
 }
 
+/** Preview (when `romora-preview-old-apps` is set in localStorage): the emulators have an update. */
+const appVersion = typeof localStorage !== "undefined" && localStorage.getItem("romora-preview-old-apps") === "1" ? "v1.2.1" : "latest";
 const installedApps = new Map<string, Installed>([
-  ["duckstation", { id: "duckstation", version: "latest", file: "", path: "" }],
-  ["mgba", { id: "mgba", version: "latest", file: "", path: "" }],
+  ["duckstation", { id: "duckstation", version: appVersion, file: "", path: "" }],
+  ["mgba", { id: "mgba", version: appVersion, file: "", path: "" }],
   // Installed before Addons, under the id the old catalog used: the Library still shows and removes it.
   ["ares", { id: "ares", version: "v148", file: "", path: "" }],
 ]);
 
+/** The version asked for of an app being installed, when not the newest. */
+const askedVersion = new Map<string, string>();
 const queue = createQueue(emit, (id) => {
   const g = games.find((x) => x.id === id);
   if (g) g.downloaded = true;
   else if (id.startsWith("save:")) return;
-  else installedApps.set(id.slice(4), { id: id.slice(4), version: "v1.2.2", file: "", path: "" });
+  else {
+    const app = id.slice(4);
+    const version = askedVersion.get(app) ?? "v1.2.2";
+    askedVersion.delete(app);
+    for (const v of versionsFor(app)) {
+      if (v.version === version) v.installed = true;
+      v.current = v.version === version;
+    }
+    installedApps.set(app, { id: app, version, file: "", path: "" });
+  }
 });
 // As if Romora was closed half way through a download, plus one that finished earlier.
 queue.seed({
@@ -915,12 +928,12 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "app_versions":
       return versionsFor(args.id).map((v) => ({ ...v })) as T;
     case "install_app_version": {
-      const list = versionsFor(args.id);
-      for (const v of list) {
-        if (v.version === args.version) v.installed = true;
-        v.current = v.version === args.version;
-      }
-      installedApps.set(args.id, { id: args.id, version: args.version, file: "", path: "" });
+      const item = storeItems.find((i) => i.id === args.id)!;
+      askedVersion.set(args.id, args.version);
+      queue.add(
+        { id: `app:${args.id}`, title: item.name, subtitle: args.version, kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
+        60_000_000,
+      );
       return undefined as T;
     }
     case "use_app_version": {
@@ -938,8 +951,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "app_updates":
       return [...installedApps.values()]
-        .filter((a) => a.version !== "v1.2.2" && a.version !== "latest")
-        .map((a) => ({ id: a.id, current: a.version, latest: "v1.2.2", channel: "stable" })) as T;
+        .filter((a) => a.version !== "v1.2.2" && a.version !== "latest" && !a.linked && storeItems.some((i) => i.id === a.id))
+        .map((a) => ({ id: a.id, current: a.version, latest: "v1.2.2", channel: "stable", declined: false })) as T;
     case "window_mode":
       return windowMode as T;
     case "set_window_mode":

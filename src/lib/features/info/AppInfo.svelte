@@ -9,6 +9,7 @@
   import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
   import { installApp, lib, loadApps, prepareGame, uninstallApp } from "$lib/state/state.svelte";
+  import { updateApp, updateFor, updating } from "$lib/state/appUpdates.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
@@ -31,6 +32,7 @@
   let hasFile = $state<boolean | null>(null);
   const installable = $derived(canInstall && support?.install !== false && hasFile !== false);
   const app = $derived(lib.apps.find((a) => a.id === item.id));
+  const update = $derived(updateFor(item.id));
   const progress = $derived(lib.progress[`app:${item.id}`]);
   const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
 
@@ -185,6 +187,7 @@
     {#if noGame}· <span class="no-game" title={item.requires ? `You need: ${item.requires}` : "It isn't in your library"}>You don't have this game</span>{/if}
   {/snippet}
   {#snippet status()}
+    {#if update && !updating(item.id)}<div><button class="btn primary compact-btn" data-primary onclick={() => updateApp(update)}>Update to {update.latest}</button></div>{/if}
     {#if hasFile === false && support?.install !== false}<p class="muted small">Its newest release has no file for this device yet.</p>{/if}
     {#if progress !== undefined}<div class="bar"><span style="width: {Math.round(progress * 100)}%"></span></div>{/if}
   {/snippet}

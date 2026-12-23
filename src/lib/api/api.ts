@@ -276,7 +276,7 @@ export type AppVersion = {
   current: boolean;
 };
 /** A newer release in the channel an install follows. */
-export type AppUpdate = { id: string; current: string; latest: string; channel: AppVersion["channel"] };
+export type AppUpdate = { id: string; current: string; latest: string; channel: AppVersion["channel"]; /** The player turned it down: only installed when they ask. */ declined: boolean };
 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
 export type PortArt = { path: string; kind: "cover" | "logo" };
@@ -797,6 +797,13 @@ export function onGamesChanged(cb: () => void): () => void {
 export function onDownloadsChanged(cb: (jobs: DownloadJob[]) => void): () => void {
   if (!inApp) return mock.on("downloads-changed", cb);
   const un = listen<DownloadJob[]>("downloads-changed", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** What is known about newer releases of ports and emulators changed. */
+export function onAppUpdates(cb: (updates: AppUpdate[]) => void): () => void {
+  if (!inApp) return mock.on("app-updates-changed", cb);
+  const un = listen<AppUpdate[]>("app-updates-changed", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }
 

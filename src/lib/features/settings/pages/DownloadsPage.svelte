@@ -4,7 +4,7 @@
   import SettingRow from "$lib/ui/SettingRow.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
   import { api, inApp, type DownloadSettings } from "$lib/api/api";
-  import { platform } from "$lib/platform/platform.svelte";
+  import { isAndroid, platform } from "$lib/platform/platform.svelte";
   import { prefs, setPref } from "$lib/state/prefs.svelte";
   import { checkNow, download, restart, updates } from "$lib/state/updater.svelte";
 
@@ -60,7 +60,7 @@
 </SettingGroup>
 <SettingGroup heading="Ports and emulators">
   <Toggle checked={dl.auto_update_apps} onclick={() => setDl({ auto_update_apps: !dl.auto_update_apps })}>
-    <span>Update automatically<span class="muted sub">New releases download in the background; a game that's open keeps its version until it closes</span></span>
+    <span>Update automatically<span class="muted sub">{isAndroid() ? "Before a game starts. Android asks you to confirm; close its screen to keep your version" : "In the background and before a game starts. A game that's open keeps its version until it closes"}</span></span>
   </Toggle>
 </SettingGroup>
 <SettingGroup heading="Downloads">
