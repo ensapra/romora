@@ -28,6 +28,7 @@ export const ICONS = {
   back: "m14 6-6 6 6 6M8 12h12",
   left: "M15 6l-6 6 6 6",
   right: "M9 6l6 6-6 6",
+  expand: "M6 9l6 6 6-6",
   up: "M12 19V5m0 0-6 6m6-6 6 6",
   down: "M12 5v14m0 0-6-6m6 6 6-6",
   shift: "M12 4 4 12h4.5v7h7v-7H20z",
