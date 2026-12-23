@@ -15,7 +15,8 @@ export const updateFor = (id: string) => appUpdates().find((u) => u.id === id);
 /** Asks for the list again; the core keeps release lists for a while, so this is cheap. */
 export async function checkAppUpdates() {
   // Offline: what was found before still counts.
-  await api.appUpdates().then((list) => (known.list = list)).catch(() => {});
+  const list = await api.appUpdates().catch(() => null);
+  if (list) known.list = list;
 }
 
 /** Its new version is in Downloads already, where it shows its progress. */
@@ -35,7 +36,7 @@ export async function updateApp(u: AppUpdate) {
 export function startAppUpdateChecks(): () => void {
   const stops = [
     keepChecking(() => void checkAppUpdates()),
-    onAppUpdates((list) => (known.list = list)),
+    onAppUpdates((list) => { known.list = list; }),
     onFinished((f) => void (f.id.startsWith("app:") && checkAppUpdates())),
   ];
   return () => stops.forEach((stop) => stop());

@@ -1072,6 +1072,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       return { folders: folderList(), kept: args.moveFiles && args.place === "roms" ? ["snes/Chrono Quest.sfc"] : [] } as T;
     }
     case "store_items":
+      // Preview: a catalog that takes a while (set in localStorage).
+      if (localStorage.getItem("romora-preview-slow-store") === "1") await sleep(2_000);
       return storeItems as T;
     case "console_names":
       return { "philips-cd-i": "Philips CD-i", mobile: "Legacy Mobile Device", win: "Windows", ps5: "PlayStation 5", arcade: "Arcade" } as T;

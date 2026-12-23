@@ -8,7 +8,12 @@ import { availableHere } from "$lib/utils/ports";
 
 // Raw state: thousands of entries that never change in place. A deep proxy over them made every
 // Store view slow; the list is replaced whole when the catalog changes.
-export const catalog = $state.raw({ items: [] as StoreItem[] });
+let items = $state.raw<StoreItem[]>([]);
+export const catalog = {
+  get items() {
+    return items;
+  },
+};
 
 let index = new Map<string, StoreItem>();
 let indexed: StoreItem[] | null = null;
@@ -22,8 +27,8 @@ export function catalogItem(id: string): StoreItem | undefined {
   return index.get(id);
 }
 
-export function setCatalog(items: StoreItem[]) {
-  catalog.items = items;
+export function setCatalog(list: StoreItem[]) {
+  items = list;
   available.clear();
 }
 
