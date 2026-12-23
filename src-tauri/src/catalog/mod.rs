@@ -16,7 +16,9 @@ pub use build::{AndroidLaunch, Build, Method};
 pub use manifest::Launch;
 pub use manifest::{GameRef, Kind, Manifest, Rating, Support, Tier};
 pub use saves::{SaveFind, SaveFormat, SaveLocation, SaveMatching};
-pub use setup::{AchievementsSetup, Adopt, Bios, ConfigFormat, KnownFile, Setup, SyncFile};
+#[cfg(not(target_os = "android"))]
+pub use setup::{AchievementsSetup, Adopt};
+pub use setup::{Bios, ConfigFormat, KnownFile, Setup, SyncFile};
 pub use source::{Page, Source, SourceRef, key_of};
 use source::id_for;
 

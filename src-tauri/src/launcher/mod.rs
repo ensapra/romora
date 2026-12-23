@@ -609,7 +609,7 @@ async fn finish(
     if let Err(e) = launcher.records.update(&game.id, |r| r.add_session(seconds, ended)) {
         notes.push(format!("Play time was not saved: {e}"));
     }
-    if let SessionCompletion::ReturnedToApp | SessionCompletion::GameClosed = completion {
+    if matches!(completion, SessionCompletion::ReturnedToApp | SessionCompletion::GameClosed) {
         // Noted at launch already; noted again in case that failed. Unless the game watch saw
         // it close, Android can't tell whether the game closed: its saves sync once they stop
         // changing, or on the next start or Play.

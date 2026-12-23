@@ -4,7 +4,9 @@
 
 use crate::catalog::ConfigFormat;
 
-use super::{ini, values::Values};
+use super::ini;
+#[cfg(not(target_os = "android"))]
+use super::values::Values;
 
 /// One setting: its path (section and key for INI, table path for TOML) and value.
 #[derive(Debug, Clone, PartialEq)]

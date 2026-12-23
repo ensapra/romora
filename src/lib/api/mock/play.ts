@@ -3,7 +3,7 @@ import type { StoreItem } from "../api";
 import { emit, sleep, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { appsCommands } from "./apps";
-import { downloadsCommands } from "./downloads";
+import { downloadGame } from "./downloads";
 import { installedApps, storeItems } from "./sampleStore";
 import { base, folders } from "./settings";
 import { favourites, raUser, raNames } from "./accounts";

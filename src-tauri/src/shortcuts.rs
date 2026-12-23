@@ -24,7 +24,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
+use tauri::Emitter;
+use tauri::{AppHandle, Manager, State};
 
 use crate::library::{sanitize, Library};
 use crate::storage::Place;
