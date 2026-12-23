@@ -97,7 +97,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Everything works with the controller alone: spatial focus that keeps its row and column, LB/RB tabs, LT/RT jumps, held directions speed up | ✅ | unit (moves, pads), ui (pad-only run from welcome to play, every control on every screen reached) | Keyboard does the same (arrows, Enter, Esc, I, X, PageUp/PageDown, Shift + PageUp/PageDown, Home/End) |
+| Everything works with the controller alone: spatial focus that keeps its row and column, LB/RB tabs, LT/RT jumps, held directions speed up | ✅ | unit (moves, pads), ui (pad-only run from welcome to play, every control on every screen reached) | Keyboard does the same (arrows, Enter, Esc, I, X, PageUp/PageDown, Shift + PageUp/PageDown) |
 | Focus comes back where it was: per tab, after a dialog or a game's info, when a list changes | ✅ | ui | Never lost to the page; dialogs keep it inside |
 | Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | unit, ui | Switch swaps confirm/back |
 | Hints at the foot say what each button does on the focused item, in the glyphs of the pad in use | ✅ | ui | Keys for the keyboard; hidden with mouse or touch. Switches as soon as another input is used |
