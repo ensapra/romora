@@ -32,6 +32,9 @@ After a change of playthrough, a push also names the files that belong to the on
 backed them up, and the provider deletes exactly those (a file, or a folder once empty; never a
 root). Apps patched by a Romora before 0.1.2 can't delete: Romora stops the launch and asks to
 update or reinstall the app instead of starting it with the wrong save.
+Each file is written under a temporary name, checked, then renamed over the old one, so a push
+that is cut short never leaves half a save. Apps patched before that existed can't rename: there
+the file is written in place, after what it held was backed up.
 Provider failures leave the game's sync pending. RetroArch retains its configured shared save
 folder and the existing shared-storage permission flow.
 

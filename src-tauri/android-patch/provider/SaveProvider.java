@@ -140,9 +140,30 @@ public final class SaveProvider extends ContentProvider {
         } catch (java.io.IOException e) { throw new IllegalArgumentException(e); }
     }
 
+    /**
+     * Gives a save file another name in its folder, over the file that has it: in one step, so the
+     * app never finds half a save.
+     */
+    private Bundle rename(Uri uri, String name) {
+        if (uri == null || !uri.getAuthority().equals(getContext().getPackageName() + ".romora.saves")) throw new SecurityException("Invalid save authority");
+        if (name == null || name.isEmpty() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")) throw new SecurityException("Invalid save name");
+        String id = DocumentsContract.getDocumentId(uri);
+        int slash = id.lastIndexOf('/');
+        if (slash < 0) throw new SecurityException("A save root can't be renamed");
+        String renamed = id.substring(0, slash + 1) + name;
+        try {
+            File from = file(id), to = file(renamed);
+            if (!from.isFile() || to.isDirectory() || !from.renameTo(to)) throw new IllegalArgumentException("Could not rename the save");
+        } catch (FileNotFoundException e) { throw new IllegalArgumentException(e); }
+        Bundle result = new Bundle();
+        result.putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(uri, renamed));
+        return result;
+    }
+
     @Override public Bundle call(String method, String arg, Bundle extras) {
         authorize();
         if ("android:deleteDocument".equals(method)) { delete(extras.<Uri>getParcelable("uri")); return null; }
+        if ("android:renameDocument".equals(method)) return rename(extras.<Uri>getParcelable("uri"), extras.getString("_display_name"));
         if (!"android:createDocument".equals(method)) throw new UnsupportedOperationException(method);
         Uri parent = extras.getParcelable("uri");
         String name = extras.getString("_display_name");
