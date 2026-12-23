@@ -25,6 +25,10 @@ configured save subtree is copied into a per-game snapshot. Romora pulls before 
 return, pushes restored saves before launch, and refreshes the snapshot while checking for stable
 files. Pulls prune removed files and copy changed sizes or timestamps (including older ones),
 so stability checks avoid recopying an unchanged save tree. Restores write even if their timestamps are older.
+After a change of playthrough, a push also names the files that belong to the one left: Romora has
+backed them up, and the provider deletes exactly those (a file, or a folder once empty; never a
+root). Apps patched by a Romora before 0.1.2 can't delete: Romora stops the launch and asks to
+update or reinstall the app instead of starting it with the wrong save.
 Provider failures leave the game's sync pending. RetroArch retains its configured shared save
 folder and the existing shared-storage permission flow.
 

@@ -10,7 +10,7 @@
 //! - `handoff`: a port or emulator's own `handoff.json` (launch, files, saves)
 
 mod app_folders;
-mod bridge;
+pub(crate) mod bridge;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod shared;
 #[cfg(target_os = "android")]
@@ -24,6 +24,7 @@ mod lifecycle;
 mod play;
 mod quiet_sync;
 pub use quiet_sync::on_start as sync_waiting_saves;
+pub(crate) use quiet_sync::collect_waiting as collect_waiting_saves;
 #[cfg(not(target_os = "android"))]
 mod process;
 #[cfg(not(target_os = "android"))]

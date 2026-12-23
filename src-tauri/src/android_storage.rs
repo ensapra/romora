@@ -231,7 +231,7 @@ struct ProviderRequest<'a> { authority: &'a str }
 #[cfg(target_os = "android")]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct MirrorRequest<'a> { tree_uri: &'a str, subpath: &'a str, local: String, direction: &'a str }
+struct MirrorRequest<'a> { tree_uri: &'a str, subpath: &'a str, local: String, direction: &'a str, remove: Vec<String> }
 
 #[cfg(target_os = "android")]
 #[derive(Deserialize)]
@@ -265,23 +265,28 @@ pub fn pick_provider(app: &AppHandle<Wry>, authority: &str) -> Result<Option<Str
 }
 
 /// Which way `mirror_provider` copies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mirror {
     /// From the app's folder to Romora's private copy.
     Pull,
-    /// From Romora's private copy to the app's folder.
-    Push,
+    /// From Romora's private copy to the app's folder. `remove`: paths in it to delete there
+    /// first, files before the folders they leave empty.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Push { remove: Vec<String> },
 }
 
 /// Keeps `local` (inside Romora's private storage) in step with `subpath` of a granted app
-/// folder: newer or missing files are copied the given way, nothing is deleted. Returns how
-/// many files it copied.
+/// folder: newer or missing files are copied the given way. Nothing is deleted in the app but
+/// the exact files `Mirror::Push` names. Returns how many files it copied.
 pub fn mirror_provider(app: &AppHandle<Wry>, tree_uri: &str, subpath: &str, local: &Path, way: Mirror) -> Result<usize, String> {
     #[cfg(target_os = "android")]
     {
-        let direction = if way == Mirror::Push { "push" } else { "pull" };
+        let (direction, remove) = match way {
+            Mirror::Push { remove } => ("push", remove),
+            Mirror::Pull => ("pull", Vec::new()),
+        };
         let r: FilesCount = handle(app)?.0
-            .run_mobile_plugin("mirrorProvider", MirrorRequest { tree_uri, subpath, local: local.to_string_lossy().into_owned(), direction })
+            .run_mobile_plugin("mirrorProvider", MirrorRequest { tree_uri, subpath, local: local.to_string_lossy().into_owned(), direction, remove })
             .map_err(|e| e.to_string())?;
         return Ok(r.files);
     }

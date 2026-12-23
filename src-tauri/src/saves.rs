@@ -243,6 +243,11 @@ pub fn back_up_beside(save_dir: &Path, name: &str, bytes: &[u8]) -> Result<(), S
     backup_into(&dir, Origin::Device, bytes, backups_kept())
 }
 
+/// Whether the game's own backups of `name` hold exactly these bytes.
+pub(crate) fn backed_up_beside(save_dir: &Path, name: &str, bytes: &[u8]) -> bool {
+    backup_files(&save_dir.join(LOCAL_BACKUPS).join(sanitize(name))).iter().any(|(_, _, path)| std::fs::read(path).is_ok_and(|b| b == bytes))
+}
+
 /// Keeps the latest local save available for recovery, including when RomM is offline.
 /// Identical saves do not consume additional backup slots.
 fn checkpoint_local(dir: &Path) -> Result<(), String> {
@@ -393,7 +398,7 @@ impl Transfers for NoTransfers {
 }
 
 /// Shows each transfer in Downloads (kind "save").
-struct InDownloads<'a>(&'a AppHandle);
+pub(crate) struct InDownloads<'a>(pub(crate) &'a AppHandle);
 
 impl Transfers for InDownloads<'_> {
     fn started(&self, game_id: &str, game: &str, file: &str, upload: bool, size: u64) {
@@ -554,17 +559,19 @@ pub async fn sync_rom_reporting(
     Ok(report)
 }
 
-pub(crate) async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
-    let _guard = SYNC_LOCK.lock().await;
-    sync_games_locked(lib, roms, answers).await
-}
-
-/// The caller holds SYNC_LOCK, including across channel switches.
-pub(crate) async fn sync_games_locked(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
+/// Before changing saves, with SYNC_LOCK held: how many backups to keep, and whether the saves
+/// folder is staying where it is.
+pub(crate) fn ready_to_change(lib: &Library) -> Result<(), String> {
     apply_backup_limit(lib);
     if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err("A storage folder is being moved. Saves will sync when it is done.".into());
+        return Err("A storage folder is being moved. Try again when it is done.".into());
     }
+    Ok(())
+}
+
+pub(crate) async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<String, Keep>) -> Result<Report, String> {
+    let _guard = SYNC_LOCK.lock().await;
+    ready_to_change(lib)?;
     let auth = lib.romm_auth().await?;
     let root = lib.folder(Place::Saves);
     let mut report = Report::default();
@@ -611,8 +618,7 @@ pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String>
     let lib = app.state::<Library>();
     {
         let _guard = SYNC_LOCK.lock().await;
-        apply_backup_limit(&lib);
-        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) { return Err("A storage folder is being moved. Try again when it is done.".into()); }
+        ready_to_change(&lib)?;
         // Save-only library entries have no playable file; normal games always do.
         if let Ok(game) = lib.game_file(game_id).await { checkpoint_local(&game.save_dir)?; }
     }
@@ -726,10 +732,7 @@ pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_
             let rom = if lib.saves_on_romm() { synced_rom(&lib, &id).await.ok().flatten() } else { None };
             let names = {
                 let _guard = SYNC_LOCK.lock().await;
-                apply_backup_limit(&lib);
-                if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
-                    return Err("A storage folder is being moved. Try again when it is done.".into());
-                }
+                ready_to_change(&lib)?;
                 use_local(&lib.folder(Place::Saves), &game.save_dir, &file_name, &game.path, &takes, archive.as_deref(), rom.as_ref().map(|r| r.id))?
             };
             // For a game with an archive, only what goes in at the next start changed.
@@ -742,10 +745,7 @@ pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_
     let rom = rom_for(&lib, &id).await?;
     let set_aside = {
         let _guard = SYNC_LOCK.lock().await;
-        apply_backup_limit(&lib);
-        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err("A storage folder is being moved. Try again when it is done.".into());
-        }
+        ready_to_change(&lib)?;
         let remote = Romm(lib.romm_auth().await?);
         let set_aside = use_copy(&remote, &lib.folder(Place::Saves), &rom, &file_name).await?;
         crate::save_files::choose(&game_dir(&lib.folder(Place::Saves), &rom), &sanitize(&file_name))?;
@@ -868,8 +868,7 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
         {
             let _guard = SYNC_LOCK.lock().await;
-            apply_backup_limit(&lib);
-            if lib.moving.load(std::sync::atomic::Ordering::SeqCst) { return Err("A storage folder is being moved. Try again when it is done.".into()); }
+            ready_to_change(&lib)?;
             put_imported(&root, &game.save_dir, file, &bytes, None)?;
         }
         if lib.saves_on_romm() {
@@ -891,10 +890,7 @@ pub async fn restore_save_backup(app: AppHandle, lib: State<'_, Library>, id: St
     let file = parts.next().ok_or("Unknown backup")?.to_string();
     {
         let _guard = SYNC_LOCK.lock().await;
-        apply_backup_limit(&lib);
-        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err("A storage folder is being moved. Try again when it is done.".into());
-        }
+        ready_to_change(&lib)?;
         let target = game_dir(&root, &rom).join(&file);
         if let Ok(current) = std::fs::read(&target) {
             if current != bytes {
@@ -1093,10 +1089,7 @@ pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, pa
     let rom = if lib.saves_on_romm() { synced_rom(&lib, &id).await.ok().flatten() } else { None };
     {
         let _guard = SYNC_LOCK.lock().await;
-        apply_backup_limit(&lib);
-        if lib.moving.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err("A storage folder is being moved. Try again when it is done.".into());
-        }
+        ready_to_change(&lib)?;
         for (name, bytes) in &files {
             put_imported(&lib.folder(Place::Saves), &game.save_dir, name, bytes, rom.as_ref().map(|r| r.id))?;
             crate::save_files::choose(&game.save_dir, name)?;

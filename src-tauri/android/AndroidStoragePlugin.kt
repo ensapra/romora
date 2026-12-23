@@ -55,6 +55,8 @@ class MirrorArgs {
   lateinit var subpath: String
   lateinit var local: String
   lateinit var direction: String
+  /** Push only: paths below `subpath` to delete in the app first, files before their folders. */
+  var remove: Array<String> = arrayOf()
 }
 
 @TauriPlugin
@@ -330,6 +332,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(JSObject().put("files", 0)); return@execute
           }
         }
+        if (args.direction == "push") for (path in args.remove) removeInApp(tree, docId, path)
         val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count, patched) else pullTree(tree, docId, local, 0, count, patched)
         invoke.resolve(JSObject().put("files", files))
       } catch (e: Exception) {
@@ -411,6 +414,28 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
       }
     }
     return written
+  }
+
+  /**
+   * Deletes one file Romora removed from its copy on purpose (it has a backup), or a folder that
+   * is empty by now. Anything else stays; a file already gone is fine.
+   */
+  private fun removeInApp(tree: Uri, rootId: String, path: String) {
+    val parts = path.split('/')
+    if (parts.any { it.isEmpty() || it == "." || it == ".." || it.contains('\\') }) throw SecurityException("Unsafe save path")
+    var child: Child? = null
+    for (part in parts) {
+      if (child?.dir == false) return
+      child = children(tree, child?.id ?: rootId, intArrayOf(0)).firstOrNull { it.name == part } ?: return
+    }
+    val found = child ?: return
+    if (found.dir && children(tree, found.id, intArrayOf(0)).isNotEmpty()) return
+    val deleted = try {
+      DocumentsContract.deleteDocument(activity.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, found.id))
+    } catch (e: UnsupportedOperationException) {
+      throw IOException("this app can't take another playthrough's save yet. Install it again from Romora, then press Play")
+    }
+    if (!deleted) throw IOException("the save of the playthrough you left could not be removed from the app")
   }
 
   private fun validateDocumentUnderTree(treeUri: Uri, documentUri: Uri) {

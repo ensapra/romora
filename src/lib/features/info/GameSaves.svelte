@@ -2,7 +2,7 @@
   // A game's saves in its info, the same for every game: a card per playthrough (a
   // RomM channel, or just this device when the game has none). Clicking a row uses it; its arrow
   // drops down its saves, and a branch from the playthrough's dot points at the save it plays. Conflicts are asked about at Play.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, onSavesSynced, pickSaveFile, type Game, type Playthrough, type SaveBackup, type SaveEntry } from "$lib/api/api";
   import { saveKind, saveName, saveSize, savedWhen } from "$lib/utils/saves";
   import { isAndroid } from "$lib/platform/platform.svelte";
@@ -13,6 +13,8 @@
   let backups = $state<SaveBackup[]>([]);
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
+  /** Why RomM's playthroughs couldn't be read last time; `plays` keeps the last good list. */
+  let playsProblem = $state("");
   /** The port or emulator behind each save file, for the names shown. */
   let programs = $state<Record<string, string>>({});
   /** The playthroughs dropped down, by row key. */
@@ -22,11 +24,33 @@
   let notice = $state("");
   let newName = $state("");
 
+  /** Counts the loads, so only the newest one counts: a slow answer from before a switch (or
+   * for the game shown before this one) must not put the old playthrough back. */
+  let asked = 0;
   async function load() {
-    const [s, b] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id)]);
-    saves = s.filter((x) => x.game_id === game.id);
-    backups = b.filter((x) => x.game_id === game.id);
-    plays = await api.playthroughs(game.id).catch(() => null);
+    const id = game.id;
+    const mine = ++asked;
+    const latest = () => mine === asked && id === game.id;
+    const listed = api.playthroughs(id).then((list) => ({ list, problem: "" }), (e) => ({ list: null, problem: String(e) }));
+    const [s, b] = await Promise.all([api.listSaves(id), api.listSaveBackups(id)]);
+    if (!latest()) return;
+    saves = s.filter((x) => x.game_id === id);
+    backups = b.filter((x) => x.game_id === id);
+    const got = await listed;
+    if (!latest()) return;
+    playsProblem = got.problem;
+    if (!got.problem) plays = got.list;
+  }
+  /** Another game's saves are never shown while this one's load. */
+  function clear() {
+    saves = [];
+    backups = [];
+    plays = null;
+    playsProblem = "";
+    open = {};
+    adding = false;
+    newName = "";
+    notice = "";
   }
 
   const named = (file: string, when: string | number) => saveName(programs[file], when);
@@ -144,6 +168,7 @@
   });
   $effect(() => {
     void game.id;
+    untrack(clear);
     load().catch((e) => (notice = String(e)));
   });
   onMount(() => onSavesSynced(() => void load().catch(() => {})));
@@ -213,6 +238,7 @@
           </button>
           <button class="chevron" class:flip={shown} aria-expanded={shown} aria-label={shown ? `Hide saves of ${r.label}` : `Show saves of ${r.label}`} disabled={!r.saves.length} onclick={() => (open[r.key] = !shown)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
         </div>
+        {#if r.play?.problem}<p class="problem muted small">Couldn't read its saves on RomM: {r.play.problem}</p>{/if}
         {#if shown}
           {@const at = r.saves.findIndex((o) => o.current)}
           <ul class="saves" class:muted-branch={!r.active} aria-label={`Saves of ${r.label}`}>
@@ -237,6 +263,7 @@
       </li>
     {/each}
   </ul>
+  {#if playsProblem}<p class="error small" role="alert">Couldn't read the playthroughs on RomM: {playsProblem}</p>{/if}
   {#if plays}
     <div class="foot">
       {#if adding}
@@ -409,6 +436,22 @@
   .saves li:hover:has(button.pick:not(:disabled)) {
     background: var(--surface);
     border-radius: var(--radius-sm);
+  }
+
+  .problem {
+    margin: 0 0 6px calc(var(--x) + 12px);
+  }
+  /* A finger needs more room than a mouse. */
+  @media (max-width: 600px), (pointer: coarse) {
+    .chevron {
+      width: 40px;
+      height: 40px;
+    }
+    .row,
+    .pick,
+    .new-play > * {
+      min-height: 40px;
+    }
   }
 
   /* The branch: out of the bottom of the playthrough's dot, down and into the save it plays.

@@ -89,7 +89,7 @@ export type SaveConflict = {
 
 /** One playthrough of a game: a RomM channel with its own saves and versions. */
 export type ChannelSave = { id: number; file_name: string; size: number; updated_at: string; current: boolean };
-export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean; saves: ChannelSave[] };
+export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean; saves: ChannelSave[]; /** Why its history on RomM couldn't be read. */ problem?: string | null };
 
 /** The player's answer about one save: this device's copy, RomM's, or kept on this device only. */
 export type SaveKeep = "device" | "romm" | "here";

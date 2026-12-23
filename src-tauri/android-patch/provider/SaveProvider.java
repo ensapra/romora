@@ -88,7 +88,7 @@ public final class SaveProvider extends ContentProvider {
                 case "mime_type": value = id.equals("root") || file.isDirectory() ? DocumentsContract.Document.MIME_TYPE_DIR : "application/octet-stream"; break;
                 case "_size": value = file == null ? 0L : file.length(); break;
                 case "last_modified": value = file == null ? 0L : file.lastModified(); break;
-                case "flags": value = file != null && file.isDirectory() ? DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE : DocumentsContract.Document.FLAG_SUPPORTS_WRITE; break;
+                case "flags": value = file != null && file.isDirectory() ? DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE : DocumentsContract.Document.FLAG_SUPPORTS_WRITE | DocumentsContract.Document.FLAG_SUPPORTS_DELETE; break;
             }
             row.add(value);
         }
@@ -127,8 +127,22 @@ public final class SaveProvider extends ContentProvider {
         return ParcelFileDescriptor.open(target, ParcelFileDescriptor.parseMode(mode));
     }
 
+    /** Deletes one save file, or an empty folder below a save root. Never a folder with anything in it. */
+    private void delete(Uri uri) {
+        if (uri == null || !uri.getAuthority().equals(getContext().getPackageName() + ".romora.saves")) throw new SecurityException("Invalid save authority");
+        String id = DocumentsContract.getDocumentId(uri);
+        if (id.indexOf('/') < 0) throw new SecurityException("A save root can't be deleted");
+        try {
+            File target = file(id);
+            if (target.getCanonicalFile().equals(root(id.split("/", 2)[0]).getCanonicalFile())) throw new SecurityException("A save root can't be deleted");
+            // File.delete refuses a folder that isn't empty.
+            if (target.exists() && !target.delete()) throw new IllegalArgumentException("Could not delete the save");
+        } catch (java.io.IOException e) { throw new IllegalArgumentException(e); }
+    }
+
     @Override public Bundle call(String method, String arg, Bundle extras) {
         authorize();
+        if ("android:deleteDocument".equals(method)) { delete(extras.<Uri>getParcelable("uri")); return null; }
         if (!"android:createDocument".equals(method)) throw new UnsupportedOperationException(method);
         Uri parent = extras.getParcelable("uri");
         String name = extras.getString("_display_name");

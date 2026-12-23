@@ -51,6 +51,16 @@ public final class PatchTestReceiver extends BroadcastReceiver {
                             context.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, "data/../escaped"));
                             throw new AssertionError("Traversal accepted");
                         } catch (SecurityException expected) { }
+                        // Only the one file named goes: never a folder that still holds something.
+                        Uri folder = DocumentsContract.buildDocumentUriUsingTree(tree, id.substring(0, id.lastIndexOf('/')));
+                        try {
+                            DocumentsContract.deleteDocument(context.getContentResolver(), folder);
+                            throw new AssertionError("Deleted a folder with saves");
+                        } catch (IllegalArgumentException | SecurityException expected) { }
+                        Uri extra = DocumentsContract.createDocument(context.getContentResolver(), folder, "application/octet-stream", "romora-delete-test");
+                        if (!DocumentsContract.deleteDocument(context.getContentResolver(), extra)) throw new IOException("Delete failed");
+                        if (find(context, tree, DocumentsContract.getDocumentId(folder), "romora-delete-test") != null) throw new IOException("The deleted save is still there");
+                        if (find(context, tree, DocumentsContract.getDocumentId(folder), parts[parts.length - 1]) == null) throw new IOException("Another save was deleted");
                     }
                 }
                 Log.i("RomoraPatchTest", "PASS " + action);

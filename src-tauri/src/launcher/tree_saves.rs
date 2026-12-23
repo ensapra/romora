@@ -4,7 +4,7 @@
 //! travels as one ZIP in the game's save folder: packed after the game, unpacked before the
 //! next one (`save_files`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -48,25 +48,29 @@ fn walk(root: &Path, dir: &Path, depth: usize, out: &mut BTreeMap<String, PathBu
     Ok(())
 }
 
+/// Every save file in `dir`, by its path there.
+pub fn files(dir: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut files = BTreeMap::new();
+    walk(dir, dir, 0, &mut files)?;
+    Ok(files)
+}
+
+/// Every save file in the sub-folders of `dir` that are `mine`.
+pub fn files_in(dir: &Path, mine: impl Fn(&str) -> bool) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut files = BTreeMap::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.file_type().is_ok_and(|t| t.is_dir()) && !skipped(&name) && mine(&name) {
+            walk(dir, &entry.path(), 1, &mut files)?;
+        }
+    }
+    Ok(files)
+}
+
 /// After the game: packs `dir` into `archive` when anything in it changed. Returns whether it
 /// wrote the archive. An empty folder never replaces an archive (a fresh device).
 pub fn pack(dir: &Path, archive: &Path) -> Result<bool, String> {
-    let mut files = BTreeMap::new();
-    walk(dir, dir, 0, &mut files)?;
-    save_files::pack(&files, archive)
-}
-
-/// The top folders the archive already holds (a game's save folders from before).
-fn archived_folders(archive: &Path) -> BTreeSet<String> {
-    let Ok(file) = std::fs::File::open(archive) else { return BTreeSet::new() };
-    let Ok(mut zip) = zip::ZipArchive::new(file) else { return BTreeSet::new() };
-    (0..zip.len())
-        .filter_map(|i| {
-            let entry = zip.by_index_raw(i).ok()?;
-            let name = entry.name().ok()?.into_owned();
-            name.split_once('/').map(|(top, _)| top.to_string())
-        })
-        .collect()
+    save_files::pack(&files(dir)?, archive)
 }
 
 /// After the game, for folders that hold one sub-folder per game: packs this game's
@@ -74,7 +78,7 @@ fn archived_folders(archive: &Path) -> BTreeSet<String> {
 /// one with a file written since `since` (the game ran then, nothing else did). Returns
 /// whether it wrote the archive.
 pub fn pack_game_folders(dir: &Path, archive: &Path, since: SystemTime) -> Result<bool, String> {
-    let before = archived_folders(archive);
+    let before = save_files::top_folders(archive);
     let mut files = BTreeMap::new();
     let Ok(entries) = std::fs::read_dir(dir) else { return Ok(false) };
     for entry in entries.flatten() {
@@ -154,6 +158,7 @@ pub fn put(contents: save_files::Contents, dir: &Path, only_missing: bool) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
     use std::time::Duration;
 
     fn tmp(name: &str) -> PathBuf {
@@ -246,13 +251,13 @@ mod tests {
         // The game writes its folder: only that one is packed.
         std::fs::write(emu.join("ULUS10041/DATA.BIN"), b"progress").unwrap();
         assert!(pack_game_folders(&emu, &archive, started).unwrap());
-        assert_eq!(archived_folders(&archive), BTreeSet::from(["ULUS10041".to_string()]));
+        assert_eq!(save_files::top_folders(&archive), BTreeSet::from(["ULUS10041".to_string()]));
         // Next session it writes a second folder; the first stays in its archive.
         let later = SystemTime::now() + Duration::from_secs(1);
         std::fs::write(emu.join("ULUS10041DATA/SYS.BIN"), b"new").unwrap();
         set_time(&emu.join("ULUS10041DATA/SYS.BIN"), later + Duration::from_secs(5));
         assert!(pack_game_folders(&emu, &archive, later).unwrap());
-        assert_eq!(archived_folders(&archive), BTreeSet::from(["ULUS10041".to_string(), "ULUS10041DATA".to_string()]));
+        assert_eq!(save_files::top_folders(&archive), BTreeSet::from(["ULUS10041".to_string(), "ULUS10041DATA".to_string()]));
         // Another device gets this game's folders and nothing else.
         let other = tmp("savedata-other");
         assert_eq!(unpack(&archive, &other, false).unwrap(), 2);

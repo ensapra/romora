@@ -1,4 +1,5 @@
 import { test, expect, tab, art, gameCard, storeEmulator, openLibrary } from "./fixtures";
+import type { Page } from "@playwright/test";
 
 // Library, downloads with the way-to-play picker, game info and playing. These look at every game
 // at once, so the Library groups by state here; library-groups.spec.ts covers the console folders.
@@ -278,6 +279,63 @@ test("the game's info creates and switches playthroughs", async ({ library: page
   await saves.getByRole("listitem", { name: "default" }).getByRole("button", { name: "Use default" }).click();
   await expect(saves.getByRole("listitem", { name: "default" })).toContainText("In use", { timeout: 5_000 });
   await expect(run.getByRole("button", { name: "Use 100% run" })).toBeVisible();
+});
+
+const savesOf = async (page: Page, game: string) => {
+  await gameCard(page, game).getByRole("button", { name: "Game info" }).click();
+  return page.getByRole("dialog", { name: game }).getByRole("region", { name: "Saves" });
+};
+
+test("another playthrough is made, picked and opened by touch @phone", async ({ library: page }) => {
+  const saves = await savesOf(page, "Pokémon Emerald");
+  await saves.getByRole("button", { name: "+ New playthrough" }).click();
+  await saves.getByRole("textbox", { name: "New playthrough name" }).fill("Nuzlocke");
+  await saves.getByRole("button", { name: "Create" }).click();
+  await expect(saves.getByRole("listitem", { name: "Nuzlocke" })).toContainText("In use", { timeout: 5_000 });
+  const old = saves.getByRole("listitem", { name: "default" });
+  // Everything to press is big enough for a finger on a phone.
+  if (page.viewportSize()!.width <= 600) {
+    for (const b of [old.getByRole("button", { name: "Use default" }), old.getByRole("button", { name: "Show saves of default" })]) {
+      const box = (await b.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+    }
+  }
+  await old.getByRole("button", { name: "Show saves of default" }).click();
+  await expect(saves.getByRole("list", { name: "Saves of default" }).getByRole("listitem")).toHaveCount(1);
+  await old.getByRole("button", { name: "Use default", exact: true }).click();
+  await expect(old).toContainText("In use", { timeout: 5_000 });
+  await expect(saves.getByRole("listitem", { name: "Nuzlocke" }).getByRole("button", { name: "Use Nuzlocke" })).toBeEnabled();
+});
+
+test("a slow answer from before a switch doesn't undo the playthrough picked", async ({ library: page }) => {
+  const saves = await savesOf(page, "Pokémon Emerald");
+  await expect(saves.getByRole("listitem", { name: "default" })).toContainText("In use");
+  const slow = (v?: string) => page.evaluate((v) => (v && localStorage.setItem("romora-preview-playthroughs", v), localStorage.getItem("romora-preview-playthroughs")), v);
+  await slow("slow");
+  // Romora coming back to the front looks at RomM again; that answer is on its way during the switch.
+  await expect.poll(async () => (await page.evaluate(() => void window.dispatchEvent(new Event("focus"))), await slow()), { timeout: 10_000 }).toBe("taken");
+  await saves.getByRole("button", { name: "+ New playthrough" }).click();
+  await saves.getByRole("textbox", { name: "New playthrough name" }).fill("Second run");
+  await saves.getByRole("button", { name: "Create" }).click();
+  const run = saves.getByRole("listitem", { name: "Second run" });
+  await expect(run).toContainText("In use", { timeout: 5_000 });
+  await page.waitForTimeout(3_000);
+  await expect(run).toContainText("In use");
+});
+
+test("playthroughs RomM can't give now are explained, not hidden", async ({ library: page }) => {
+  const set = (v: string) => page.evaluate((v) => localStorage.setItem("romora-preview-playthroughs", v), v);
+  await set("history");
+  const saves = await savesOf(page, "Pokémon Emerald");
+  const play = saves.getByRole("listitem", { name: "default" });
+  await expect(play).toContainText("In use");
+  await expect(play).toContainText("RomM answered 500");
+  // RomM stops answering: the list stays, with the reason.
+  await set("all");
+  await page.evaluate(() => void window.dispatchEvent(new Event("focus")));
+  await expect(saves.getByRole("alert")).toContainText("RomM didn't answer in time", { timeout: 5_000 });
+  await expect(play).toContainText("In use");
+  await expect(saves.getByRole("button", { name: "+ New playthrough" })).toBeVisible();
 });
 
 test("a local save stays selectable when playthroughs are unavailable", async ({ library: page }) => {

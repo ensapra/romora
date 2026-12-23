@@ -102,6 +102,9 @@ pub(super) async fn run(
         if let Some(s) = &handoff_saves {
             std::fs::create_dir_all(&game.save_dir).map_err(|e| format!("Could not create the save folder: {e}"))?;
             h.restore(s).await?;
+            if s.starts_from_another_playthrough()? {
+                notes.push(format!("{} still has the save of the playthrough you left, and gives Romora no way to clear it. Start a new game in it for this one.", m.name));
+            }
         }
     }
     #[cfg(not(target_os = "android"))]
@@ -275,8 +278,10 @@ pub(super) async fn run(
         if let Some((loc, folder)) = self::app_folders::patched(app, &m.saves, platform, &game.platform, &android.package, &game.id)? {
             let at = bridge::Where { provider: Some(&folder.copy), ..at };
             if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
-                let placed = bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
-                if placed > 0 { folder.push(app)?; }
+                let put = bridge::put_through(&game.save_dir, &bridge, &game.path, |put| if put.written > 0 || !put.removed.is_empty() { folder.push(app, &put.removed) } else { Ok(()) })?;
+                notes.extend(put.note(&m.name));
+            } else {
+                crate::left_saves::no_folder_yet(&game.save_dir)?;
             }
         } else if let Some(loc) = app_saves {
             // Saves in the app's own folder, which it shares through Android's file picker:
@@ -285,22 +290,37 @@ pub(super) async fn run(
                 Ok(Some(folder)) => {
                     let at = bridge::Where { provider: Some(&folder.copy), ..at };
                     if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
-                        bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
-                        folder.push(app)?;
+                        let put = bridge::put_through(&game.save_dir, &bridge, &game.path, |put| folder.push(app, &put.removed))?;
+                        notes.extend(put.note(&m.name));
+                    } else {
+                        crate::left_saves::no_folder_yet(&game.save_dir)?;
                     }
                 }
-                Ok(None) => notes.push(format!("Saves from {} sync once you let Romora see its folder: press Play again and choose \"Use this folder\".", m.name)),
+                Ok(None) => {
+                    notes.push(format!("Saves from {} sync once you let Romora see its folder: press Play again and choose \"Use this folder\".", m.name));
+                    notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
+                }
+                // After changing playthrough the app would start with the other one's save.
+                Err(e) if crate::left_saves::unreachable_note(&game.save_dir, &m.name).is_some() => {
+                    return Err(format!("This playthrough's save could not be put in {}: {e}. Press Play again.", m.name).into());
+                }
                 Err(e) => notes.push(format!("Saves from {} could not be reached: {e}", m.name)),
             }
         } else if let Some(bridge) = bridge::folder(&m.saves, platform, &at) {
-            bridge::put_in_place(&game.save_dir, &bridge, &game.path)?;
+            notes.extend(bridge::put_in_place(&game.save_dir, &bridge, &game.path)?.note(&m.name));
         } else if let Some(pick) = bridge::unpicked(&m.saves, platform, &at) {
             // Its save folder is one the player picks in the app; until then saves stay there.
+            crate::left_saves::no_folder_yet(&game.save_dir)?;
             notes.push(format!(
                 "Saves from {} sync once you choose \"{}\" as its folder when it asks (or in its settings).",
                 m.name,
                 bridge::pick_label(&pick, shared.as_deref())
             ));
+        } else if bridge::reachable(&m.saves, platform, &at).is_some_and(|l| shared.is_some() || !l.in_shared_storage()) {
+            crate::left_saves::no_folder_yet(&game.save_dir)?;
+        } else {
+            // Its saves are out of Romora's reach on this device.
+            notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
         }
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds. Its
@@ -398,7 +418,9 @@ pub(super) async fn run(
             )
         };
         if let Some(bridge) = &emulator_saves {
-            bridge::put_in_place(&game.save_dir, bridge, &game.path)?;
+            notes.extend(bridge::put_in_place(&game.save_dir, bridge, &game.path)?.note(&m.name));
+        } else {
+            crate::left_saves::no_folder_yet(&game.save_dir)?;
         }
         let mut cmd = match native_command {
             Some(mut cmd) => {

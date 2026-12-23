@@ -985,14 +985,23 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       const list = (mockPlays[args.id] ??= [
         { id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true, saves: [{ id: 1, file_name: "Game.sav", size: 8192, updated_at: new Date((now - 3600) * 1000).toISOString(), current: true }] },
       ]);
-      return list.map((p) => ({ ...p })) as T;
+      // Preview: RomM failing (`all`), or giving no history (`history`), and an answer from now
+      // that only arrives later (`slow`; `taken` once it has been read).
+      const trouble = localStorage.getItem("romora-preview-playthroughs");
+      if (trouble === "all") throw "RomM didn't answer in time";
+      const answer = list.map((p) => ({ ...p, ...(trouble === "history" && { saves: p.saves.filter((s) => s.current), problem: "RomM answered 500" }) }));
+      if (trouble === "slow") {
+        localStorage.setItem("romora-preview-playthroughs", "taken");
+        await sleep(2_500);
+      }
+      return answer as T;
     }
     case "use_playthrough":
     case "new_playthrough": {
       await sleep(400);
       const list = (mockPlays[args.id] ??= [{ id: "c-default", label: "default", saved_at: now - 3_600, versions: 4, active: true, saves: [{ id: 1, file_name: "Game.sav", size: 8192, updated_at: new Date((now - 3600) * 1000).toISOString(), current: true }] }]);
-      if (cmd === "new_playthrough") list.push({ id: `c-${list.length}`, label: args.label, saved_at: null, versions: 0, active: false, saves: [] });
-      const pick = cmd === "new_playthrough" ? list[list.length - 1].id : args.channel;
+      if (cmd === "new_playthrough" && !list.some((p) => p.label === args.label)) list.push({ id: `c-${list.length}`, label: args.label, saved_at: null, versions: 0, active: false, saves: [] });
+      const pick = cmd === "new_playthrough" ? list.find((p) => p.label === args.label)!.id : args.channel;
       for (const p of list) p.active = p.id === pick;
       const report = { uploaded: [], downloaded: [], conflicts: [], errors: [] };
       emit("saves-synced", report);

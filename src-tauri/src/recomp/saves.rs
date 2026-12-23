@@ -3,7 +3,7 @@
 //! Each file sits under the last name of its declared folder: `{data}/saves` -> `saves/...`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use crate::save_files;
+use crate::{left_saves, save_files};
 use super::{paths::{relative, Paths}, profile::Profile};
 
 /// `label`: the slot's folder in the archive, from the profile rather than this device's path.
@@ -96,7 +96,7 @@ impl Saves {
 
     pub fn collect(&self) -> Result<(), String> {
         if std::fs::symlink_metadata(&self.capture_guard).is_ok() { return Ok(()); }
-        if self.slots.is_empty() { return Ok(()); }
+        if self.slots.is_empty() || self.left_behind()? { return Ok(()); }
         let current_archive_hash = self.archive.exists().then(|| super::managed::hash(&self.archive)).transpose()?;
         if let Some(current) = &current_archive_hash {
             let baseline = std::fs::read_to_string(&self.baseline).ok();
@@ -107,7 +107,32 @@ impl Saves {
         self.pack()
     }
 
+    /// What tells this port's folders apart in the note of an earlier playthrough switch.
+    fn place(&self) -> String { self.baseline.to_string_lossy().into_owned() }
+
+    fn save_dir(&self) -> Result<&Path, String> { self.archive.parent().ok_or_else(|| "Invalid save archive".into()) }
+
+    /// Whether the port's folders still hold the save of a playthrough the game left.
+    fn left_behind(&self) -> Result<bool, String> { Ok(left_saves::Left::at(self.save_dir()?, &self.place())?.is_some()) }
+
+    /// Moves the save of a playthrough the game left out of the port's folders, into the backups.
+    fn clear_left_behind(&self) -> Result<(), String> {
+        if !self.left_behind()? { return Ok(()); }
+        let archive = self.archive.file_name().unwrap_or_default().to_string_lossy();
+        let roots: Vec<&Path> = self.slots.iter().map(|s| s.root.as_path()).collect();
+        left_saves::move_to_backups(self.save_dir()?, Some(&archive), &self.files()?, &roots).map(drop)
+    }
+
     fn pack(&self) -> Result<(), String> {
+        let files = self.files()?;
+        // No local files must not overwrite a downloaded archive on a fresh device.
+        if files.is_empty() { return Ok(()); }
+        save_files::pack(&files, &self.archive)?;
+        self.set_baseline()
+    }
+
+    /// The port's save files, by their name in the archive.
+    fn files(&self) -> Result<BTreeMap<String, PathBuf>, String> {
         let mut files = BTreeMap::new();
         for slot in &self.slots {
             if slot.root.is_file() {
@@ -117,8 +142,6 @@ impl Saves {
                 self.walk(slot, &slot.root, &mut files)?;
             }
         }
-        // No local files must not overwrite a downloaded archive on a fresh device.
-        if files.is_empty() { return Ok(()); }
         let targets: Vec<_> = files.values().collect();
         for (i, path) in targets.iter().enumerate() {
             let normalized = path.to_string_lossy().replace('\\', "/").to_lowercase();
@@ -127,8 +150,7 @@ impl Saves {
                 normalized == other || normalized.starts_with(&(other.clone() + "/")) || other.starts_with(&(normalized.clone() + "/"))
             }) { return Err("Declared save locations overlap and cannot be archived safely".into()); }
         }
-        save_files::pack(&files, &self.archive)?;
-        self.set_baseline()
+        Ok(files)
     }
 
     fn walk(&self, slot: &Slot, dir: &Path, files: &mut BTreeMap<String, PathBuf>) -> Result<(), String> {
@@ -153,6 +175,7 @@ impl Saves {
     /// Replaced files are kept beside the new ones.
     pub fn restore(&self) -> Result<(), String> {
         if self.slots.is_empty() { return Ok(()); }
+        self.clear_left_behind()?;
         let arrived = save_files::arrived(&self.archive, true)?;
         let contents = if self.archive.exists() { Some(save_files::read(&self.archive)?) } else { None };
         if let Some(contents) = contents {
@@ -171,9 +194,9 @@ impl Saves {
             // Into the archive right away, so a failed start can't lose it. A file that isn't
             // for this port changes nothing.
             if self.put(arrived, false)? > 0 { self.pack()?; }
-            save_files::took(self.archive.parent().ok_or("Invalid save archive")?)?;
+            save_files::took(self.save_dir()?)?;
         }
-        Ok(())
+        left_saves::made_right(self.save_dir()?, &self.place())
     }
 
     /// Returns how many of the files are saves of this port.

@@ -73,6 +73,12 @@ impl GameSaves {
         self.dir.join(format!(".{}.json", self.name))
     }
 
+    /// Whether the game still holds the save of a playthrough it left, and this one has none to
+    /// import over it: a game can't be told to forget its saves.
+    pub fn starts_from_another_playthrough(&self) -> Result<bool, String> {
+        Ok(!self.archive().is_file() && crate::left_saves::Left::at(&self.dir, &self.name)?.is_some())
+    }
+
     fn state(&self) -> State {
         std::fs::read(self.state_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
     }
@@ -128,6 +134,7 @@ impl GameSaves {
         let digest = archive::check(&archive).map_err(|e| format!("The saves for {} were not restored: {e}", self.label))?;
         let mut state = self.state();
         if state.digest.as_deref() == Some(digest.as_str()) {
+            crate::left_saves::made_right(&self.dir, &self.name)?;
             return Ok(false);
         }
         self.backup(runner)?;
@@ -138,6 +145,7 @@ impl GameSaves {
         state.digest = Some(digest);
         state.info = self.info(runner);
         self.save_state(&state)?;
+        crate::left_saves::made_right(&self.dir, &self.name)?;
         Ok(true)
     }
 
@@ -192,7 +200,10 @@ impl GameSaves {
                 return Err(format!("{} exported saves Romora can't use: {e}", self.label));
             }
         };
-        let changed = state.digest.as_deref() != Some(digest.as_str()) || !archive.is_file();
+        let same = state.digest.as_deref() == Some(digest.as_str());
+        // Nothing saved since the playthrough it left: that save isn't this one's.
+        let left_behind = same && self.starts_from_another_playthrough()?;
+        let changed = !left_behind && (!same || !archive.is_file());
         if changed {
             std::fs::rename(&temp, &archive).map_err(|e| format!("Could not store the saves: {e}"))?;
         } else {
@@ -201,6 +212,9 @@ impl GameSaves {
         state.digest = Some(digest);
         state.info = info;
         self.save_state(&state)?;
+        if changed {
+            crate::left_saves::made_right(&self.dir, &self.name)?;
+        }
         Ok(if changed { Collected::Changed } else { Collected::Unchanged })
     }
 }
@@ -289,6 +303,27 @@ mod tests {
         // Hidden state and temporary files never sit where sync would upload them.
         let visible: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).collect();
         assert_eq!(visible, ["dusk_light.handoff.zip"]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_save_of_a_playthrough_left_is_not_taken_for_the_new_one() {
+        let dir = temp("left");
+        let s = saves();
+        let g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into() };
+        let game = FakeGame::default();
+        game.saves.borrow_mut().push(("a.sav".into(), b"first".to_vec()));
+        assert_eq!(g.collect(&game).unwrap(), Collected::Changed);
+        // The game switches to an empty playthrough; the port can't be told to forget its save.
+        crate::left_saves::note(&dir).unwrap();
+        std::fs::remove_file(g.archive()).unwrap();
+        assert!(g.starts_from_another_playthrough().unwrap());
+        assert_eq!(g.collect(&game).unwrap(), Collected::Unchanged);
+        assert!(!g.archive().exists());
+        // A game started anew in it is the new playthrough's.
+        game.saves.borrow_mut()[0].1 = b"second".to_vec();
+        assert_eq!(g.collect(&game).unwrap(), Collected::Changed);
+        assert!(!g.starts_from_another_playthrough().unwrap());
         std::fs::remove_dir_all(dir).ok();
     }
 

@@ -140,19 +140,11 @@ pub(super) enum Settled {
 /// waiting.
 pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, String> {
     let launcher = app.state::<Launcher>();
-    let Some(since) = launcher.records.get(game_id).pending_sync else { return Ok(Settled::Synced(saves::Report::default())) };
-    let game = app.state::<Library>().game_file(game_id).await?;
-    // A game with Handoff saves exports them itself; else the emulator's folder is read.
-    if let Some((found, saves)) = handoff_saves(app, &game).await {
-        let collected = found.collect(&saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
-        if collected == Collected::Busy {
-            return Ok(Settled::StillOpen);
-        }
-    } else if let Some(b) = emulator_saves(app, &game)? {
-        let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
-        super::collect_saves(&b, &game, since)
-            .map_err(|e| format!("Saves could not be collected: {e}"))?;
-        crate::save_files::made(&game.save_dir, since)?;
+    if launcher.records.get(game_id).pending_sync.is_none() {
+        return Ok(Settled::Synced(saves::Report::default()));
+    }
+    if !collect_waiting(app, game_id).await? {
+        return Ok(Settled::StillOpen);
     }
     let report = saves::sync_game(app, game_id).await?;
     if let Some(e) = report.errors.first() {
@@ -160,6 +152,28 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
     }
     launcher.records.update(game_id, |r| r.pending_sync = None)?;
     Ok(Settled::Synced(report))
+}
+
+/// Brings waiting saves from the emulator to the game's save folder, without syncing them:
+/// they stay marked as waiting. False when the game says it is still open.
+pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<bool, String> {
+    // Never in the middle of a sync, or of a change of playthrough.
+    let _guard = saves::SYNC_LOCK.lock().await;
+    let Some(since) = app.state::<Launcher>().records.get(game_id).pending_sync else { return Ok(true) };
+    let game = app.state::<Library>().game_file(game_id).await?;
+    // A game with Handoff saves exports them itself; else the emulator's folder is read.
+    if let Some((found, saves)) = handoff_saves(app, &game).await {
+        let collected = found.collect(&saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+        if collected == Collected::Busy {
+            return Ok(false);
+        }
+    } else if let Some(b) = emulator_saves(app, &game)? {
+        let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
+        super::collect_saves(&b, &game, since)
+            .map_err(|e| format!("Saves could not be collected: {e}"))?;
+        crate::save_files::made(&game.save_dir, since)?;
+    }
+    Ok(true)
 }
 
 /// The game's Handoff saves, for the way to play it was last played with.
