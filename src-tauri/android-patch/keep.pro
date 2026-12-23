@@ -5,3 +5,6 @@
 -keep class android.** { *; }
 -keep class org.xmlpull.** { *; }
 -keep class com.android.apksig.** { *; }
+# The older APK signature format (apps for Android 6 and before, such as PPSSPP) is read through
+# annotations on those fields.
+-keepattributes RuntimeVisible*Annotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod
