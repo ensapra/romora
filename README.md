@@ -138,9 +138,9 @@ capability contract and the distinction between automated evidence and real-devi
 - **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
   melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight install and start from Romora,
   each with its Windows and Linux counterparts. Romora asks for Android permissions only when a
-  step needs them, and syncs saves when you leave a game. Emulators and ports run inside
-  Romora's own app container (WhiteBox, on by default), so even saves in their private folders
-  sync ([details](docs/android-container.md)).
+  step needs them, and syncs saves when you leave a game. Romora adds a small
+  save bridge to the emulators and ports it installs, so even saves in their private folders
+  sync ([details](docs/android-patching.md)).
 - **Controller first** on every platform, with achievements built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
@@ -246,6 +246,8 @@ credential store where there is one.
 On Android, Romora asks for **Install unknown apps** (to install emulators and its own updates;
 you confirm each one) and **All files access** (a shared games and saves folder that emulators
 like RetroArch can open), and can see which apps are installed so it can find your emulators.
+The emulators and ports it installs carry a save bridge only Romora can use, and are signed with
+a key made on your device; Settings > Store switches that off.
 Desktop builds need no special permissions.
 
 Every permission, connection and stored sign-in is listed in

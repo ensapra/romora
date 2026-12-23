@@ -13,7 +13,7 @@ when you sign in to something or choose to send a bug report.
 | --- | --- | --- |
 | `INTERNET` | (granted automatically) | Download ports, emulators, artwork and updates, and talk to your RomM server. |
 | `REQUEST_INSTALL_PACKAGES` | Install unknown apps | Install emulators from the catalog and Romora's own updates. Romora downloads the APK and opens Android's install screen; you confirm every install yourself. |
-| `REQUEST_DELETE_PACKAGES` | (no prompt) | Lets Remove open Android's uninstall screen for an emulator. You confirm every uninstall. |
+| `REQUEST_DELETE_PACKAGES` | (no prompt) | Lets Remove, and installing over a copy from elsewhere, open Android's uninstall screen for an emulator. You confirm every uninstall. |
 | `QUERY_ALL_PACKAGES` | (no prompt) | See which emulator apps are already installed, so Romora can launch them and offer updates. Emulators' app ids are read from the APK Romora downloads and can differ from the catalog's, so Romora asks to see all apps. It only checks for emulators; the list is never sent anywhere. |
 | `MANAGE_EXTERNAL_STORAGE` | All files access | Keep games and saves in a shared Romora folder that emulator apps such as RetroArch can open by path, and sync RetroArch's saves from there. Asked once in the welcome flow; you can turn it off in Android's settings. |
 | `READ_` / `WRITE_EXTERNAL_STORAGE` | Files and media | The same shared folder on older Android versions only (up to Android 10 and 12). |
@@ -28,6 +28,11 @@ Romora's own folders (games, imported games, saves, BIOS, shortcuts) show in And
 under "Romora", so you can copy, move, rename and delete files there; the game and saves folder
 buttons open them. Only Android's Files app and pickers can reach them, and nothing else in
 Romora's storage (settings, sign-ins, caches) is shown.
+
+The ports and emulators Romora installs get a small save bridge (Settings › Store › "Sync saves
+of Android apps", on unless you switch it off), so Romora can read and write the saves they keep
+to themselves. Only your Romora can use it: each request is checked against its signing key. It
+adds no permission to those apps. See [android-patching.md](android-patching.md).
 
 Romora is not distributed on Google Play. APKs come from this repository's
 [releases](https://github.com/ensapra/romora/releases) and are all signed with the same key.
