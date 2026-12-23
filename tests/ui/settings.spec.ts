@@ -246,6 +246,29 @@ test("Store settings offer pre-releases as an opt-in @phone", async ({ library: 
 });
 
 
+test("saves of Android apps sync unless switched off, on phones only @phone", async ({ library: page }, info) => {
+  await openSettings(page, "Store");
+  const sync = page.getByRole("switch", { name: /Sync saves of Android apps/ });
+  if (info.project.name !== "phone") return void (await expect(sync).toHaveCount(0));
+  await expect(sync).toHaveAttribute("aria-checked", "true");
+  await sync.click();
+  await expect(sync).toHaveAttribute("aria-checked", "false");
+  await openSettingsSection(page, "Library");
+  await openSettingsSection(page, "Store");
+  await expect(sync).toHaveAttribute("aria-checked", "false");
+});
+
+test("what the old app container left can be cleared, once it is there @phone", async ({ library: page }, info) => {
+  await openSettings(page, "Library");
+  await expect(page.getByRole("region", { name: "Storage" })).toBeVisible();
+  const row = page.locator(".setting-row", { hasText: "Old app container" });
+  if (info.project.name !== "phone") return void (await expect(row).toHaveCount(0));
+  await expect(row).toContainText("640 MB");
+  await row.getByRole("button", { name: "Clear old app container" }).click();
+  await row.getByRole("button", { name: "Delete it for good?" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("bug report respects the log switch when previewing and editing @phone", async ({ library: page }) => {
   await openSettings(page, "Report a bug");
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saves do not sync");

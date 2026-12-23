@@ -1,41 +1,125 @@
-//! Opt-in native Android installs with a small, authenticated save provider.
-use tauri::{AppHandle, Manager};
+//! Save sync for Android apps. Android keeps an app's own folders to itself, so Romora adds a
+//! small save bridge (a document provider only Romora may use) to each app it installs and signs
+//! the result with a key made on this device: android-patch/, docs/android-patching.md.
+//!
+//! On unless the player switches it off in Settings › Store. It needs Android 8; older devices
+//! install apps as they come.
+//!
+//! Android only updates an app with one signed by the same key, so a copy from anywhere else has
+//! to be uninstalled before Romora can install its own. Romora says so before downloading and
+//! never touches that copy by itself; playing with it keeps working.
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
+use tauri::{AppHandle, Manager};
 
+use super::applications;
+use crate::library::Library;
+
+/// The first Android version the save bridge runs on (Android 8).
+const MIN_API: u32 = 26;
+
+/// Whether installs are patched, kept for code that has no app handle (what a catalog entry's
+/// saves support).
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// Notes whether new installs are patched. Called at start and when the setting changes.
 pub fn remember(app: &AppHandle) {
-    ENABLED.store(cfg!(target_os = "android") && app.state::<crate::library::Library>().settings().android_patching, Ordering::Relaxed);
+    let on = app.state::<Library>().settings().android_patching;
+    ACTIVE.store(on && super::device::android_at_least(MIN_API), Ordering::Relaxed);
 }
 
-pub fn is_active() -> bool { ENABLED.load(Ordering::Relaxed) }
+/// Whether apps are installed with the save bridge.
+pub fn is_active() -> bool {
+    ACTIVE.load(Ordering::Relaxed)
+}
 
+/// The document tree `package`'s saves are reached through, when Romora installed it with the
+/// save bridge.
 pub fn tree(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
-    super::applications::patched_tree(app, package)
+    if package.is_empty() {
+        return Ok(None);
+    }
+    applications::patched_tree(app, package)
+}
+
+/// Whether an installed app has to be uninstalled before Romora can install or update it.
+fn blocked(active: bool, installed: bool, patched: bool) -> bool {
+    active && installed && !patched
+}
+
+/// Whether the installed copy of `package` came from somewhere else, so Romora can't replace it.
+pub fn is_foreign(app: &AppHandle, package: &str) -> Result<bool, String> {
+    let installed = !package.is_empty() && !applications::installed_packages(app, &[package.to_string()]).is_empty();
+    Ok(blocked(is_active(), installed, tree(app, package)?.is_some()))
+}
+
+/// Refuses to install `name` over a copy from somewhere else.
+pub fn check_replaceable(app: &AppHandle, package: &str, name: &str) -> Result<(), String> {
+    match is_foreign(app, package)? {
+        true => Err(format!(
+            "The {name} on this device isn't Romora's own copy, so Android won't let Romora replace it. Back up its saves, uninstall it, then install it from Romora again."
+        )),
+        false => Ok(()),
+    }
+}
+
+/// `check_replaceable` for catalog entry `id`, before anything is downloaded for it.
+pub fn check_entry(app: &AppHandle, id: &str, name: &str) -> Result<(), String> {
+    if !is_active() {
+        return Ok(());
+    }
+    match crate::apps::android_package(app, id) {
+        Some(package) => check_replaceable(app, &package, name),
+        None => Ok(()),
+    }
+}
+
+/// Settings › Store: whether this device can use the save bridge, and whether it's on.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct State {
+    pub available: bool,
+    pub on: bool,
 }
 
 #[tauri::command]
-pub fn app_patching(app: AppHandle) -> super::container::State {
-    super::container::State {
-        available: cfg!(target_os = "android"),
-        on: app.state::<crate::library::Library>().settings().android_patching,
-    }
+pub fn app_patching(app: AppHandle) -> State {
+    State { available: super::device::android_at_least(MIN_API), on: app.state::<Library>().settings().android_patching }
 }
 
 #[tauri::command]
 pub fn set_app_patching(app: AppHandle, on: bool) -> Result<(), String> {
-    if !cfg!(target_os = "android") { return Err("APK save patching is Android only".into()); }
-    let library = app.state::<crate::library::Library>();
-    let previous = library.settings().android_patching;
-    library.update_config(|c| c.settings.android_patching = on)?;
+    app.state::<Library>().update_config(|c| c.settings.android_patching = on)?;
     remember(&app);
-    if on {
-        // Stop WhiteBox at the next start, and restart now to release its processes.
-        if let Err(e) = super::container::set_app_container(app.clone(), false) {
-            library.update_config(|c| c.settings.android_patching = previous)?;
-            remember(&app);
-            return Err(e);
-        }
-    }
     Ok(())
+}
+
+/// Whether catalog entry `id` is installed from somewhere else and has to be uninstalled before
+/// Romora can install or update it. The UI asks before every install.
+#[tauri::command(async)]
+pub fn needs_reinstall(app: AppHandle, id: String) -> Result<bool, String> {
+    if !is_active() {
+        return Ok(false);
+    }
+    crate::apps::android_package(&app, &id).map_or(Ok(false), |package| is_foreign(&app, &package))
+}
+
+/// Opens Android's uninstall screen for a copy `needs_reinstall` found. True once it is gone;
+/// false when the player kept it.
+#[tauri::command(async)]
+pub fn uninstall_for_reinstall(app: AppHandle, id: String) -> Result<bool, String> {
+    crate::apps::android_package(&app, &id).map_or(Ok(true), |package| applications::open_uninstaller(&app, &package))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::blocked;
+
+    #[test]
+    fn only_an_installed_copy_from_elsewhere_blocks_an_install() {
+        assert!(blocked(true, true, false), "an official copy");
+        assert!(!blocked(true, true, true), "Romora's own copy updates in place");
+        assert!(!blocked(true, false, false), "nothing installed yet");
+        assert!(!blocked(false, true, false), "switched off: official copies update normally");
+    }
 }

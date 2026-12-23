@@ -59,3 +59,34 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(storeTile(page, "PlayStation")).toBeVisible();
 });
+
+test("a copy from elsewhere has to be uninstalled before Romora installs its own @phone", async ({ library: page }, info) => {
+  test.skip(info.project.name !== "phone", "Android only");
+  const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
+  const versions = mgba.getByRole("region", { name: "Versions" });
+  const install = versions.getByRole("button", { name: "Install", exact: true }).first();
+  await install.click();
+  const ask = page.getByRole("dialog", { name: "Uninstall your copy of mGBA first?" });
+  await expect(ask).toContainText("Uninstalling deletes its data");
+  // Backing out leaves the copy, still in use.
+  await ask.getByRole("button", { name: "Keep my copy" }).click();
+  await expect(ask).toBeHidden();
+  await expect(mgba).toContainText("Installed · latest");
+
+  // Keeping it on Android's own screen changes nothing either.
+  await install.click();
+  page.once("dialog", (d) => d.dismiss());
+  await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(ask.getByRole("alert")).toContainText("mGBA is still installed");
+  await expect(versions.locator("li.current")).toContainText("latest");
+
+  // Once it is gone, the install it asked for goes on by itself.
+  page.once("dialog", (d) => d.accept());
+  await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(ask).toBeHidden();
+  await expect(versions.locator("li.current")).toContainText("v1.");
+
+  // Romora's own copy updates without asking.
+  await install.click();
+  await expect(ask).toBeHidden();
+});

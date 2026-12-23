@@ -6,6 +6,7 @@ const sources = join(app, "src", "main", "java", "dev", "romora", "app");
 mkdirSync(sources, { recursive: true });
 for (const name of ["ApkSavePatch.java", "PatchedApps.java"]) cpSync(join("src-tauri", "android-patch", name), join(sources, name));
 cpSync(join("src-tauri", "android-patch", "provider"), join(app, "romora-save-provider"), { recursive: true });
+cpSync(join("src-tauri", "android-patch", "keep.pro"), join(app, "romora-patch-keep.pro"));
 const path = join(app, "build.gradle.kts");
 const text = readFileSync(path, "utf8");
 if (!text.includes("// Romora APK save patching")) writeFileSync(path, text + `
@@ -14,6 +15,7 @@ dependencies {
     implementation("io.github.reandroid:ARSCLib:1.3.8")
     implementation("com.android.tools.build:apksig:8.6.1")
 }
+android.buildTypes.configureEach { proguardFiles("romora-patch-keep.pro") }
 val saveProviderBootClasspath = androidComponents.sdkComponents.bootClasspath
 val saveProviderSdkDirectory = androidComponents.sdkComponents.sdkDirectory
 val compileSaveProvider by tasks.registering(JavaCompile::class) {

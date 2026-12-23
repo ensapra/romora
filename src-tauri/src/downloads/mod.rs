@@ -54,6 +54,8 @@ pub fn queue_app_version(app: &AppHandle, id: &str, version: Option<String>) -> 
         return Err("Managed app installation is unavailable on this device".into());
     }
     let job = app::job(id, version, crate::romm::now()).map_err(|e| e.to_string())?;
+    // Android: a copy Romora can't replace is told apart now rather than after the download.
+    crate::platform::patched::check_entry(app, id, &job.title)?;
     let job_id = job.id.clone();
     app.state::<Downloads>().enqueue(job);
     Ok(job_id)
@@ -75,7 +77,8 @@ pub fn store_page(id: &str) -> Option<String> {
     crate::catalog::find(id)?.store_page(crate::catalog::current_platform()).map(String::from)
 }
 
-#[tauri::command]
+/// Runs off the main thread: on Android it asks the system about the installed copy.
+#[tauri::command(async)]
 pub fn install_app(app: AppHandle, id: String) -> Result<Option<String>, String> {
     if let Some(store) = store_page(&id) {
         return Ok(Some(store));

@@ -331,12 +331,15 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
         return Err("invalid id".into());
     }
     if cfg!(target_os = "android") {
-        // The player confirms on Android's own screen; the app list refreshes when they return.
+        // The player confirms on Android's own screen; keeping the app there changes nothing here.
         if let Some(package) = android_package(&app, &id) {
             let handle = app.clone();
-            tauri::async_runtime::spawn_blocking(move || applications::open_uninstaller(&handle, &package))
+            let gone = tauri::async_runtime::spawn_blocking(move || applications::open_uninstaller(&handle, &package))
                 .await
                 .map_err(|e| e.to_string())??;
+            if !gone {
+                return Ok(());
+            }
         }
     }
     for (dir, info) in installed_in(&app_dirs(&app.state::<Library>())) {
@@ -509,7 +512,7 @@ pub async fn app_versions(app: AppHandle, id: String) -> Result<Vec<AppVersion>,
 }
 
 /// Installs release `version` of `id` beside the others; it becomes the one in use.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn install_app_version(app: AppHandle, id: String, version: String) -> Result<(), String> {
     if let Some((dir, info)) = install_of(&app, &id) {
         if info.version == version {

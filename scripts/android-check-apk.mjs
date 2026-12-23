@@ -1,7 +1,7 @@
 // Checks a built APK holds every Kotlin class in src-tauri/android/. Rust and Tauri find them by
 // name at run time, so a class that R8 dropped or that never got compiled in only fails on a
 // player's phone (0.1.37-beta.1: "ClassNotFoundException: dev.romora.app.RomShare").
-// Usage: node scripts/android-check-apk.mjs <app.apk> [more Kotlin folders]
+// Usage: node scripts/android-check-apk.mjs <app.apk>
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,10 +24,10 @@ for (const name of ["ApkSavePatch", "PatchedApps"]) {
 }
 if (!listing.split("\n").includes("assets/romora-save-provider.dex")) throw new Error("Missing injected save-provider dex asset");
 
-const sources = [join("src-tauri", "android"), ...process.argv.slice(3)];
+const source = join("src-tauri", "android");
 const missing = [];
 let expected = 0;
-for (const [source, file] of sources.flatMap((s) => readdirSync(s).filter((f) => f.endsWith(".kt")).map((f) => [s, f]))) {
+for (const file of readdirSync(source).filter((f) => f.endsWith(".kt"))) {
   const text = readFileSync(join(source, file), "utf8");
   const pkg = text.match(/^package\s+([\w.]+)/m)?.[1];
   for (const [, name] of text.matchAll(/^(?:[a-z]+\s+)*(?:class|object)\s+(\w+)/gm)) {

@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'src-tauri/android/**'
+      - 'src-tauri/android-patch/**'
       - 'src-tauri/src/launcher/android.rs'
       - 'scripts/android-*.mjs'
       - '.github/workflows/android-emulator.yml'
@@ -30,7 +31,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-linux-android
@@ -51,7 +52,6 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
-          ROMORA_CONTAINER_ABIS=x86_64 node scripts/android-container.mjs
           npm run tauri android build -- --apk --target x86_64
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)
           node scripts/android-check-apk.mjs "$apk"

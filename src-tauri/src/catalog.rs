@@ -378,22 +378,22 @@ impl SaveLocation {
         self.systems.is_empty() || self.systems.iter().any(|s| crate::platforms::same(s, system))
     }
 
-    /// Android: whether it lies in shared storage (Romora's folder or the storage root), which
-    /// Romora reads with "All files access", rather than in an app's own storage.
-    /// Android: whether Romora can reach it, in shared storage or through the app's shared
-    /// folder, rather than it being locked in the app's own storage.
+    /// Android: whether Romora can reach it: in shared storage, through the app's shared folder,
+    /// or in the app's own folders when Romora installs apps with its save bridge.
     pub fn reachable_on_android(&self) -> bool {
         self.in_shared_storage()
             || (self.provider.is_some() && self.path.starts_with("{provider}"))
-            || (self.in_app_files() && (crate::platform::container::is_active() || crate::platform::patched::is_active()))
+            || (self.in_app_files() && crate::platform::patched::is_active())
     }
 
     /// Android: whether it lies in the app's own folders (`{app_files}`, `{app_data}`), which
-    /// Romora reads only for apps in its app container (experimental build).
+    /// Romora reads only for apps it installed with its save bridge (platform/patched.rs).
     pub fn in_app_files(&self) -> bool {
         self.path.starts_with("{app_files}") || self.path.starts_with("{app_data}")
     }
 
+    /// Android: whether it lies in shared storage (Romora's folder or the storage root), which
+    /// Romora reads with "All files access".
     pub fn in_shared_storage(&self) -> bool {
         let shared = |p: &str| p.contains("{shared}") || p.contains("{storage}");
         shared(&self.path) || self.find.as_ref().is_some_and(|f| shared(&f.pick) && f.search.as_deref().is_none_or(shared))

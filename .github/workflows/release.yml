@@ -246,8 +246,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          # The app container engine (WhiteBox) is compiled for Java 21.
-          java-version: 21
+          java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
@@ -279,10 +278,9 @@ jobs:
           fi
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
-          node scripts/android-container.mjs
           # A release build: the Rust library is optimized and stripped (the debug build was ~270 MB).
           npm run tauri android build -- --apk --target aarch64
-          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)" src-tauri/android-container
+          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
           rm -f "$RUNNER_TEMP/romora.keystore"
       - name: Attach APK to the release
         env:
@@ -382,7 +380,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          # Published v* releases; drafts and other tags (container-test) are left alone. --cleanup-tag removes the tag too.
+          # Published v* releases; drafts and other tags are left alone. --cleanup-tag removes the tag too.
           # Stable: keep the newest KEEP_RELEASES. Betas: keep only the newest KEEP_RELEASES betas made
           # after the newest stable release (older betas are superseded by it).
           gh release list -R "$REPO" --exclude-drafts --limit 1000 --json tagName,createdAt,isPrerelease \

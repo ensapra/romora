@@ -177,8 +177,7 @@ jobs:
         if: steps.run.outputs.build == 'true'
         with:
           distribution: temurin
-          # The app container engine (WhiteBox) is compiled for Java 21.
-          java-version: 21
+          java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         if: steps.run.outputs.build == 'true'
         with:
@@ -199,7 +198,6 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android init -- --ci
           node scripts/android-setup.mjs
-          node scripts/android-container.mjs
       # Caches Gradle's downloads and wrapper; written only from main.
       - uses: gradle/actions/setup-gradle@v4
         if: steps.run.outputs.build == 'true'
@@ -215,7 +213,7 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri android build -- --apk --target aarch64
           ls -la src-tauri/gen/android/app/build/outputs/apk/*/release/*.apk
-          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)" src-tauri/android-container
+          node scripts/android-check-apk.mjs "$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release.apk' | head -1)"
       - uses: actions/upload-artifact@v4
         if: steps.run.outputs.build == 'true'
         with:
