@@ -246,6 +246,13 @@ test("the game's info lists each playthrough, and one drops down its saves to pi
   await expect(others.getByRole("button", { name: /^Use mgba_\d{8}_\d{4}$/ }).first()).toBeVisible();
 });
 
+test("pressing Play twice while the save is checked starts the game once @phone", async ({ library: page }) => {
+  await art(page, "Pokémon Emerald").dblclick();
+  await expect(page.getByRole("status").filter({ hasText: "Playing with mGBA" })).toBeVisible({ timeout: 5_000 });
+  // Looked at once: the notice goes away by itself, so waiting for none would always pass.
+  expect(await page.getByText(/Could not play|already running/).count()).toBe(0);
+});
+
 test("a save changed here and on RomM is asked about before Play", async ({ library: page }) => {
   await page.evaluate(() => localStorage.setItem("romora-preview-conflict", "1"));
   await page.reload();

@@ -6,8 +6,8 @@ import { lib, loadSetups, patchGame } from "./state.svelte";
 import { askSaveConversion, settleSaves } from "./gameSaves.svelte";
 
 /** Fills the cover's blue while `work` (the save check before Play) runs; resolves with its
- * result once the blue is full. */
-function pullSaveThenPlay<T>(id: string, work: Promise<T>): Promise<T> {
+ * result once the blue is full, or at once when the player stopped (null), so Play works again. */
+function pullSaveThenPlay<T>(id: string, work: Promise<T | null>): Promise<T | null> {
   lib.pullingSave[id] = 0;
   let done = false;
   let last = performance.now();
@@ -15,7 +15,15 @@ function pullSaveThenPlay<T>(id: string, work: Promise<T>): Promise<T> {
   // A hidden window draws no frames (a shortcut's game starts with Romora hidden): just wait.
   if (document.hidden) return synced.finally(() => void delete lib.pullingSave[id]);
   return new Promise((resolve) => {
+    let stopped = false;
+    synced.then((result) => {
+      if (result !== null) return;
+      stopped = true;
+      delete lib.pullingSave[id];
+      resolve(null);
+    }, () => {});
     const tick = (now: number) => {
+      if (stopped) return;
       const dt = Math.min(64, now - last);
       last = now;
       const v = lib.pullingSave[id] ?? 0;
@@ -51,7 +59,22 @@ export async function playOrShow(g: Game, onInfo: (g: Game, cover: string | null
   }
 }
 
+/** A Play whose saves are still being checked: pressing Play again then changes nothing. A
+ * second launch would be refused once the first game runs, and that refusal would read as if
+ * no game were running. */
+let starting = false;
+
 export async function playGame(g: Game) {
+  if (starting) return;
+  starting = true;
+  try {
+    await checkThenPlay(g);
+  } finally {
+    starting = false;
+  }
+}
+
+async function checkThenPlay(g: Game) {
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";
     return;
