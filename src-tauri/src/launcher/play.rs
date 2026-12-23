@@ -276,6 +276,7 @@ pub(super) async fn run(
             Located::At(folder) => notes.extend(folder.put_in_place(app, &game)?.note(&m.name)),
             Located::NoFolderYet(note) => {
                 crate::left_saves::no_folder_yet(&game.save_dir)?;
+                notes.extend(unplaced::note(&game.save_dir, &m.name, lib.saves_on_romm()));
                 notes.extend(note);
             }
             Located::NotYet(note) => {
@@ -380,6 +381,9 @@ pub(super) async fn run(
             notes.extend(bridge::put_in_place(&game.save_dir, bridge, &game.path)?.note(&m.name));
         } else {
             crate::left_saves::no_folder_yet(&game.save_dir)?;
+            if !native_owns_saves && handoff_saves.is_none() && bridge::location(&m.saves, platform, &game.platform).is_some() {
+                notes.extend(unplaced::note(&game.save_dir, &m.name, false));
+            }
         }
         let mut cmd = match native_command {
             Some(mut cmd) => {

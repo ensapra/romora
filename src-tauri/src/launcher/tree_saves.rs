@@ -4,7 +4,7 @@
 //! travels as one ZIP in the game's save folder: packed after the game, unpacked before the
 //! next one (`save_files`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -73,14 +73,18 @@ pub fn pack(dir: &Path, archive: &Path) -> Result<bool, String> {
     save_files::pack(&files(dir)?, archive)
 }
 
-/// After the game, for folders that hold one sub-folder per game: packs this game's
-/// sub-folders of `dir` into `archive`. They are the ones already in its archive plus every
-/// one with a file written since `since` (the game ran then, nothing else did). Returns
-/// whether it wrote the archive.
+/// For folders that hold one sub-folder per game: packs this game's sub-folders of `dir` (see
+/// [`game_folders`]) into `archive`. Returns whether it wrote the archive.
 pub fn pack_game_folders(dir: &Path, archive: &Path, since: SystemTime) -> Result<bool, String> {
-    let before = save_files::top_folders(archive);
+    save_files::pack(&game_folders(dir, &save_files::top_folders(archive), &|t| t >= since)?, archive)
+}
+
+/// The save files in this game's sub-folders of `dir`: the ones it had `before` (they are in its
+/// archive) plus every one with a file `wrote` says it changed (the game ran then, nothing else
+/// did).
+pub fn game_folders(dir: &Path, before: &BTreeSet<String>, wrote: &dyn Fn(SystemTime) -> bool) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut files = BTreeMap::new();
-    let Ok(entries) = std::fs::read_dir(dir) else { return Ok(false) };
+    let Ok(entries) = std::fs::read_dir(dir) else { return Ok(files) };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if !entry.file_type().is_ok_and(|t| t.is_dir()) || skipped(&name) {
@@ -88,7 +92,7 @@ pub fn pack_game_folders(dir: &Path, archive: &Path, since: SystemTime) -> Resul
         }
         let mut sub = BTreeMap::new();
         walk(dir, &entry.path(), 1, &mut sub)?;
-        let written = sub.values().any(|p| modified(p).is_some_and(|t| t >= since));
+        let written = sub.values().any(|p| modified(p).is_some_and(wrote));
         if before.contains(&name) || written {
             if files.len() + sub.len() > MAX_FILES {
                 return Err("The game's save folders hold too many files to sync".into());
@@ -96,7 +100,7 @@ pub fn pack_game_folders(dir: &Path, archive: &Path, since: SystemTime) -> Resul
             files.append(&mut sub);
         }
     }
-    save_files::pack(&files, archive)
+    Ok(files)
 }
 
 /// Which of a ZIP's files belong in `dir`, and where. One Romora packed is taken as it is. In
@@ -158,7 +162,6 @@ pub fn put(contents: save_files::Contents, dir: &Path, only_missing: bool) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeSet;
     use std::time::Duration;
 
     fn tmp(name: &str) -> PathBuf {

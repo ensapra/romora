@@ -4,6 +4,7 @@
 //! - `spec`: what to run (pure, tested)
 //! - `records`: chosen way to play and play time per game
 //! - `bridge`: saves between the emulator's folder and the game's save folder
+//! - `unplaced`: a save that never got into the program, against one the program has
 //! - `save_folder`: which folder that is, and (Android) how Romora reaches it
 //! - `app_folders`: Android folders reached through a document provider
 //! - `bundle`: the program inside a macOS `.app`
@@ -37,6 +38,7 @@ mod save_folder;
 mod session;
 mod spec;
 mod tree_saves;
+pub(crate) mod unplaced;
 mod status;
 
 use crate::locks::MutexExt;
@@ -583,9 +585,11 @@ pub async fn open_game_folder(app: AppHandle, id: String, which: String) -> Resu
 
 /// Brings the emulator's (or port's) saves back to the game's save folder. A save a newer
 /// one replaces is kept first, as a new file in the game's backups: saves are never lost.
-pub(super) fn collect_saves(b: &bridge::Bridge, game: &GameFile, since: std::time::SystemTime) -> Result<usize, String> {
+/// The caller holds SYNC_LOCK.
+pub(super) async fn collect_saves(app: &AppHandle, b: &bridge::Bridge, game: &GameFile, wrote: &(dyn Fn(std::time::SystemTime) -> bool + Sync)) -> Result<usize, String> {
+    let on_romm = unplaced::OnRomm::of(app, game).await;
     let before = saves::LocalCopies::take(&game.save_dir);
-    let n = bridge::collect(b, &game.save_dir, &game.path, since)?;
+    let n = bridge::collect_from(b, &game.save_dir, &game.path, wrote, &|file, held| on_romm.asks(file, held))?;
     before.back_up_replaced().map_err(|e| format!("the replaced save could not be backed up: {e}"))?;
     Ok(n)
 }
@@ -628,7 +632,13 @@ async fn finish(
     emit(app, &game.id, Stage::Syncing, Some(&m.name), None, None);
     // Files written from a little before the session started are this game's.
     let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
-    let collected = emulator_saves.map_or(Ok(0), |b| collect_saves(b, game, since));
+    let collected = match emulator_saves {
+        Some(b) => {
+            let _guard = saves::SYNC_LOCK.lock().await;
+            collect_saves(app, b, game, &|t| t >= since).await
+        }
+        None => Ok(0),
+    };
     if let Err(e) = crate::save_files::made(&game.save_dir, since) {
         log::warn!("game {}: could not note the saves it made: {e}", game.id);
     }

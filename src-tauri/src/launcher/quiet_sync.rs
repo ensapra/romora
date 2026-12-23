@@ -137,7 +137,8 @@ pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<bo
         }
     } else if let Some(b) = emulator_saves(app, &game)? {
         let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
-        super::collect_saves(&b, &game, since)
+        super::collect_saves(app, &b, &game, &|t| t >= since)
+            .await
             .map_err(|e| format!("Saves could not be collected: {e}"))?;
         crate::save_files::made(&game.save_dir, since)?;
     }

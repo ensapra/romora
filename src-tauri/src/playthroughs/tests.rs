@@ -456,6 +456,39 @@ fn a_new_playthrough_is_made_only_when_the_switch_can_go_on() {
 }
 
 #[test]
+fn a_first_save_made_without_the_one_on_romm_is_asked_about() {
+    let archive = "switch-saves.romora-saves.zip";
+    let p = Played::new("never-placed", SaveMatching::GameFolders, Some(archive));
+    p.start("GAME/save");
+    p.play("GAME/save", "good");
+    let good = p.save_of(DEFAULT_LABEL).unwrap();
+    // Another device: the save came down, but the emulator had no folder yet to put it in, and
+    // makes a save of its own.
+    let fresh = Bridge { dir: p.root.join("fresh-install"), ..p.bridge.clone() };
+    std::fs::create_dir_all(fresh.dir.join("GAME")).unwrap();
+    std::fs::write(fresh.dir.join("GAME/save"), b"new game").unwrap();
+    let on_romm = crate::launcher::unplaced::OnRomm { root: p.root.clone(), game: Ok(Some(rom().id)) };
+    let bring_back = || crate::launcher::bridge::collect_from(&fresh, &p.saves(), &p.rom_file, &|_| true, &|f, held| on_romm.asks(f, held)).unwrap();
+    assert_eq!(bring_back(), 1);
+    assert_eq!(bring_back(), 0, "once is enough");
+    let sync = |keep: Option<crate::sync::Keep>| tauri::async_runtime::block_on(async {
+        let remote = remote_for(&p.auth, &p.root, &rom()).await.unwrap();
+        saves::sync_rom(&remote, &p.root, &rom(), &keep.map(|k| (archive.to_string(), k)).into_iter().collect()).await.unwrap()
+    });
+    let asked = sync(None);
+    assert_eq!(asked.conflicts.len(), 1, "{asked:?}");
+    assert!(asked.uploaded.is_empty());
+    assert_eq!(p.save_of(DEFAULT_LABEL).unwrap(), good, "the good save stays until the player chose");
+    assert!(saves::backed_up_beside(&p.saves(), archive, &good));
+    // They keep RomM's: it goes in at the next start, and the new one is in the backups.
+    assert_eq!(sync(Some(crate::sync::Keep::Romm)).downloaded.len(), 1);
+    put_in_place(&p.saves(), &fresh, &p.rom_file).unwrap();
+    assert_eq!(std::fs::read(fresh.dir.join("GAME/save")).unwrap(), b"good");
+    assert_eq!(bring_back(), 0);
+    assert!(sync(None).conflicts.is_empty());
+}
+
+#[test]
 fn one_history_that_fails_hides_nothing() {
     let p = Played::new("history", SaveMatching::Rom, None);
     p.start("Zelda.sav");
