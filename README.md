@@ -190,7 +190,7 @@ src/                Svelte UI
   lib/components/   One shared component per kind (game card, app tile, rows, folder tiles, art)
   lib/features/     Screens, one folder each (shell, store, library, play, downloads, info, settings, welcome)
   lib/state/        App state ($state stores: prefs, catalog, gamepad, updater…)
-  lib/api/          Backend API (`api.ts`) and the preview's mock backend (`mock.ts`)
+  lib/api/          Backend API (`api.ts`) and the preview's mock backend (`mock/`)
   lib/utils/        Pure helpers (search, saves, ordering, consoles…), unit tested
   lib/platform/     Platform services (window, pickers, lifecycle)
 src-tauri/          Rust core and Tauri app shell

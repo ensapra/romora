@@ -1,6 +1,6 @@
 // A pretend download queue for the web preview: same commands and events as the Rust
 // manager (two at a time, steps, pause, resume, cancel), driven by a timer.
-import type { DownloadJob, Step } from "./api";
+import type { DownloadJob, Step } from "../api";
 
 type Emit = (event: string, payload: unknown) => void;
 type Item = DownloadJob & { rate: number };

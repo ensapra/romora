@@ -15,7 +15,7 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 | `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, `PlayStatus`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `state/`, `api/`, `utils/` |
 | `lib/features/<screen>/` | A screen and the parts only it uses: `shell`, `store`, `library`, `play`, `downloads`, `info`, `settings`, `welcome` | anything above, never another feature's internals |
 | `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, gamepad, updater, sync | `api/`, `utils/`, `platform/` |
-| `lib/api/` | Backend commands and their types (`api.ts`) and the preview's mock (`mock.ts`) | `utils/`, `platform/` |
+| `lib/api/` | Backend commands and their types (`api.ts`) and the preview's mock (`mock/`, one file per part) | `utils/`, `platform/` |
 | `lib/utils/` | Pure functions with unit tests beside them | `utils/`, `api/` (mostly types) |
 | `lib/platform/` | Platform services (window controls, pickers, lifecycle) | `api/` |
 

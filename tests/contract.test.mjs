@@ -1,7 +1,7 @@
 // Checks that the UI and the Rust core agree on every command, without running either:
 //   - each command the UI calls (src/lib/api/api.ts) is registered in src-tauri/src/lib.rs,
 //   - the argument names the UI sends match the Rust parameters (Tauri turns camelCase into snake_case),
-//   - the preview's mock backend (src/lib/api/mock.ts) answers it, so the UI tests cover it.
+//   - the preview's mock backend (src/lib/api/mock/) answers it, so the UI tests cover it.
 // Run with `npm run test:contract`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -77,14 +77,23 @@ function uiCalls() {
   return calls;
 }
 
-function mocked() {
-  return new Set([...read("src/lib/api/mock.ts").matchAll(/case\s+"(\w+)"\s*:/g)].map((m) => m[1]));
+/** Commands the mock answers → the files with a case for them. */
+function mockCases() {
+  const cases = new Map();
+  for (const name of readdirSync(join(root, "src/lib/api/mock")).filter((n) => n.endsWith(".ts"))) {
+    const file = `src/lib/api/mock/${name}`;
+    // Every part's `switch (cmd)`, up to its default: other switches do not answer commands.
+    for (const [body] of read(file).matchAll(/switch \(cmd\) \{[\s\S]*?\n    default:/g))
+      for (const [, cmd] of body.matchAll(/^    case\s+"(\w+)"\s*:/gm)) cases.set(cmd, [...(cases.get(cmd) ?? []), file]);
+  }
+  return cases;
 }
 
 const snake = (s) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 const commands = rustCommands();
 const handlers = registered();
 const calls = uiCalls();
+const mocked = mockCases();
 
 test("the UI calls at least the core commands", () => {
   for (const cmd of ["setup_state", "list_games", "play_game", "sync_game_saves"]) assert.ok(calls.has(cmd), cmd);
@@ -102,10 +111,17 @@ for (const [cmd, keys] of calls) {
     }
     const known = new Set(rust.params.map((p) => p.name));
     for (const k of keys) assert.ok(known.has(snake(k)), `${cmd}: the UI sends "${k}", which ${rust.file} does not take`);
-    assert.ok(mocked().has(cmd), `${cmd} has no case in src/lib/api/mock.ts, so the preview and UI tests cannot run it`);
+    assert.ok(mocked.has(cmd), `${cmd} has no case in src/lib/api/mock/, so the preview and UI tests cannot run it`);
   });
 }
 
 test("every registered command exists", () => {
   for (const h of handlers) assert.ok(commands.has(h), `${h} is registered but no #[tauri::command] fn has that name`);
+});
+
+test("each command is mocked once, and only if it exists", () => {
+  for (const [cmd, files] of mocked) {
+    assert.equal(files.length, 1, `${cmd} is answered in ${files.join(" and ")}: only the first is used`);
+    assert.ok(handlers.has(cmd), `${cmd} (${files[0]}) is not a registered command`);
+  }
 });
