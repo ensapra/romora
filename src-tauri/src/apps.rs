@@ -670,7 +670,7 @@ mod tests {
             Installed { file: "a.apk".into(), path: "/e/azahar/a.apk".into(), package: "org.azahar_emu.azahar".into(), ..Installed::new("azahar", "2") },
         ];
         let installed = [
-            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into(), icon: Some("data:image/png;base64,AA".into()) },
+            AndroidApp { package: "me.magnum.melonds".into(), version: "1.1".into(), icon: Some("data:image/png;base64,AA".into()), ..Default::default() },
             // Installed from a store, never through Romora.
             AndroidApp { package: "org.ppsspp.ppsspp".into(), version: "".into(), ..Default::default() },
         ];

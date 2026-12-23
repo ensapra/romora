@@ -35,6 +35,26 @@ pub struct AndroidApp {
     pub version: String,
     #[serde(default)]
     pub icon: Option<String>,
+    /// When Android first installed this copy (unix milliseconds). Updates keep it; uninstalling
+    /// deletes everything the app held, so a later time means it started over.
+    #[serde(default)]
+    pub installed_at: Option<i64>,
+    /// When Android last installed or updated it (unix milliseconds).
+    #[serde(default)]
+    pub updated_at: Option<i64>,
+}
+
+/// When Android first installed the copy of `package` it has now. None off Android, or when it
+/// isn't installed.
+pub fn installed_at(app: &AppHandle, package: &str) -> Option<i64> {
+    find_installed(app, package)?.installed_at
+}
+
+fn find_installed(app: &AppHandle, package: &str) -> Option<AndroidApp> {
+    if package.is_empty() {
+        return None;
+    }
+    installed_packages(app, &[package.to_string()]).into_iter().next()
 }
 
 /// Whether a downloaded file is an Android app to hand to Android's installer.
@@ -92,14 +112,25 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
 /// installed copy has it. A failed patch is an error, never a plain install.
 pub fn open_installer(app: &AppHandle, apk: &Path, name: &str) -> Result<bool, String> {
     let package = apk_file(app, apk).package.unwrap_or_default();
-    if !super::patched::is_active() && super::patched::tree(app, &package)?.is_none() {
-        return native::open_installer(app, apk);
-    }
-    super::patched::check_replaceable(app, &package, name)?;
-    let patched = native::patch_apk(app, apk)?;
-    let result = native::open_installer(app, &patched);
-    let _ = std::fs::remove_file(patched);
-    result
+    let updated_at = || find_installed(app, &package).and_then(|a| a.updated_at);
+    let before = updated_at();
+    let says = if !super::patched::is_active() && super::patched::tree(app, &package)?.is_none() {
+        native::open_installer(app, apk)?
+    } else {
+        super::patched::check_replaceable(app, &package, name)?;
+        let patched = native::patch_apk(app, apk)?;
+        let result = native::open_installer(app, &patched);
+        let _ = std::fs::remove_file(patched);
+        result?
+    };
+    Ok(really_installed(says, before, updated_at()))
+}
+
+/// Whether the install screen installed something. `says`: Android has the APK's version or a
+/// newer one, which it also has when the player closed the screen on the same version again, or on
+/// an older one. Only an install changes when the app was last updated.
+fn really_installed(says: bool, before: Option<i64>, after: Option<i64>) -> bool {
+    says && (after.is_none() || after != before)
 }
 
 /// Android's special permissions that Romora asks for up front. Always granted off Android.
@@ -350,6 +381,15 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn closing_the_install_screen_installs_nothing() {
+        assert!(really_installed(true, None, Some(5)), "new");
+        assert!(really_installed(true, Some(5), Some(9)), "updated, or the same version again");
+        assert!(!really_installed(true, Some(5), Some(5)), "closed on a version it already had");
+        assert!(!really_installed(false, None, None) && !really_installed(false, Some(5), Some(5)));
+        assert!(really_installed(true, None, None), "an app id Romora can't read: Android's word counts");
     }
 
     #[test]
