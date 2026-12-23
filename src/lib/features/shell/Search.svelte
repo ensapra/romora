@@ -9,6 +9,7 @@
   import { focusSoon } from "$lib/input/focus";
   import { input as using } from "$lib/input/input.svelte";
   import { layer } from "$lib/input/layer";
+  import { openLevel } from "$lib/input/layers";
   import { search, type Result, type ResultKind } from "$lib/utils/search";
   import AppRow from "$lib/components/AppRow.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
@@ -36,6 +37,7 @@
     onClose: () => void;
   } = $props();
 
+  const level = openLevel();
   /** The on-screen keyboard: on when search was opened with a controller. */
   const keyboard = using.mode === "pad";
   // Typing starts from the filter already applied (selected, so typing replaces it);
@@ -96,10 +98,10 @@
   }
 </script>
 
-<div class="modal-scrim" onclick={onClose} aria-hidden="true"></div>
+<div class="modal-scrim" style:z-index={level} onclick={onClose} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="panel modal" class:with-keyboard={keyboard} role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}
-  use:layer={{ first: keyboard ? "[data-osk]" : "input" }}
+<div class="panel modal" style:z-index={level + 1} class:with-keyboard={keyboard} role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}
+  use:layer={{ level, first: keyboard ? "[data-osk]" : "input" }}
   use:controls={{
     anywhere: true,
     back: { label: "Close", run: onClose },

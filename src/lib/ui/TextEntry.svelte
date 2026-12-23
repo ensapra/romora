@@ -36,7 +36,6 @@
   closeLabel="Done"
   onClose={done}
   first="[data-osk]"
-  level={40}
   more={{ options: { label: "Delete", run: erase }, secondary: { label: "Space", run: () => set(value + " ") }, menu: { label: "Done", run: done } }}
 >
   <div class="field preview" aria-live="polite">

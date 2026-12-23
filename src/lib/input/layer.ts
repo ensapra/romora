@@ -2,26 +2,32 @@
 // inside it, puts focus on its most useful item when it opens and back where it was when it closes.
 import type { Action as SvelteAction } from "svelte/action";
 import { focusable, focusItem, focusSoon } from "./focus";
+import { enterLayer, leaveLayer } from "./layers";
 import { giveBack, mark } from "./memory";
 
 export interface Layer {
   /** What gets focus, best first (`focusSoon`). */
   first?: string | string[];
-  /** False when it sits beside its list and both can be used (a game's info beside the games). */
-  modal?: boolean;
+  /** Its place over the app (`openLevel`). None when it sits beside its list and both can be used (a
+   * game's info beside the games). */
+  level?: number;
   /** False when whoever closes it says where focus goes. */
   restore?: boolean;
 }
 
 export const layer: SvelteAction<HTMLElement, Layer | undefined> = (node, options = {}) => {
-  const { first, modal = true, restore = true } = options;
-  if (modal) node.setAttribute("data-nav-scope", "");
+  const { first, level, restore = true } = options;
+  if (level !== undefined) {
+    node.setAttribute("data-nav-scope", "");
+    enterLayer(node, level);
+  }
   const before = mark();
   let stop = () => {};
   queueMicrotask(() => (stop = focusSoon(first, { within: node })));
   return {
     destroy() {
       stop();
+      leaveLayer(node);
       // A moment later: the layer is still on the page while it is being taken down.
       if (restore) queueMicrotask(() => giveBack(before));
     },

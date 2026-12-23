@@ -1,12 +1,13 @@
 // Reads the page for spatial.ts and moves focus. What can be focused is any enabled button, link or
 // field; components only mark what the page's structure doesn't say:
-//   data-nav-scope    the layer in front (a dialog, Settings): focus stays inside the last one
+//   data-nav-scope    a layer over the app (a dialog, Settings): focus stays inside the one in front (layers.ts)
 //   data-nav-region   a part moves stay within while they can (a rail, a pane, the tabs)
 //   data-nav-bar      the app's bar: entered on purpose only, never where focus starts or returns to
 //   data-nav-box      items in it count as filling it (a slideshow, whose slides are on the move)
 //   data-nav-section  a titled group the triggers jump between
 //   data-nav-skip     reachable by mouse only, because Back or another button does the same
 import { input } from "./input.svelte";
+import { frontLayer } from "./layers";
 import { remembered } from "./memory";
 import type { Direction } from "./pads";
 import { entryItem, nextItem, nextRegion, type Column, type Item, type Rect, type Region } from "./spatial";
@@ -20,12 +21,12 @@ const REGION = "[data-nav-region]";
 const CURRENT = '[aria-current]:not([aria-current="false"]), .selected > [data-card], .selected .art[data-card]';
 const BAR = "[data-nav-bar]";
 
-/** The layer in front: the last scope on the page, the pop-ups while focus is in them, else the page. */
+/** The layer in front: the pop-ups while focus is in them, else what was opened last, else the page. */
 export function scope(): HTMLElement {
   const toast = document.activeElement?.closest<HTMLElement>("[data-nav-notices]");
   if (toast) return toast;
-  const scopes = document.querySelectorAll<HTMLElement>("[data-nav-scope]");
-  return scopes[scopes.length - 1] ?? document.body;
+  // With no layer open, the app itself is one while an item's info is beside its list (Shell.svelte).
+  return frontLayer() ?? document.querySelector<HTMLElement>("[data-nav-scope]") ?? document.body;
 }
 
 export const inBar = (el: Element) => !!el.closest(BAR);
@@ -59,9 +60,9 @@ export const isWaiting = () => waiting !== 0;
 /** Focuses the most useful item of the layer in front, or of `within`: what `find` returns, else the
  * first match of `wanted`, best first. What it wants may show a moment later (a list still loading,
  * Play once the ways to play are known), so it keeps looking: after a third of a second anything
- * there will do, and after a second and a half the bar, when that is all there is. The player moving
- * on by themselves ends it. Returns how to call it off. */
-export function focusSoon(wanted: string | string[] = [], opts: { within?: HTMLElement; find?: () => HTMLElement | undefined } = {}): () => void {
+ * there will do (`fallback` picks it), and after a second and a half the bar, when that is all there
+ * is. The player moving on by themselves ends it. Returns how to call it off. */
+export function focusSoon(wanted: string | string[] = [], opts: { within?: HTMLElement; find?: () => HTMLElement | undefined; fallback?: () => HTMLElement | undefined } = {}): () => void {
   cancelAnimationFrame(waiting);
   waiting = 0;
   const selectors = [wanted].flat();
@@ -76,7 +77,7 @@ export function focusSoon(wanted: string | string[] = [], opts: { within?: HTMLE
     const own = items.filter((el) => !inBar(el));
     let el = opts.find?.();
     for (const selector of selectors) el ??= own.find((x) => x.matches(selector));
-    if (tries > 20 || !selectors.length) el ??= own[0];
+    if (tries > 20 || !(selectors.length || opts.fallback)) el ??= opts.fallback?.() ?? own[0];
     if (tries > 90) el ??= items.find((x) => x.matches(CURRENT)) ?? items[0];
     if (el) return focusItem(el);
     if (tries++ < 600) waiting = requestAnimationFrame(attempt);

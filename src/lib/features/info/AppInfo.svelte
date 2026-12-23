@@ -1,25 +1,21 @@
 <script lang="ts">
-  import MoreToggle from "$lib/ui/MoreToggle.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import Loading from "$lib/ui/Loading.svelte";
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
   import { onMount } from "svelte";
-  import { api, openUrl, pickFolder, type AppVersion, type StoreItem, type Support } from "$lib/api/api";
+  import { api, openUrl, type StoreItem, type Support } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
-  import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
+  import { kindLabel, portGames } from "$lib/utils/ports";
   import { updateApp, updateFor, updating } from "$lib/state/appUpdates.svelte";
   import { installApp, prepareGame } from "$lib/state/installs.svelte";
   import { uninstallApp } from "$lib/state/removal.svelte";
-  import { lib, loadApps } from "$lib/state/state.svelte";
-  import { isAndroid } from "$lib/platform/platform.svelte";
+  import { lib } from "$lib/state/state.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import AppVersions from "./AppVersions.svelte";
   import InfoPane from "./InfoPane.svelte";
   import Summary from "./Summary.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
-  import { formatBytes, formatDate } from "$lib/utils/format";
   import ProgressBar from "$lib/ui/ProgressBar.svelte";
   import Badge from "$lib/ui/Badge.svelte";
   import FavouriteButton from "$lib/components/FavouriteButton.svelte";
@@ -44,7 +40,6 @@
   const progress = $derived(lib.progress[`app:${item.id}`]);
   const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
 
-  /** The full description, after "More". */
   let favourite = $state(false);
   /** Pictures from its project's README, asked for when it opens. */
   let readmeShots = $state<string[]>([]);
@@ -103,7 +98,7 @@
 </script>
 
 <!-- The same window as a game's info (InfoPane), filled with what a port or emulator has. -->
-<InfoPane title={item.name} backLabel="Back" {onClose} {rail} level={rail ? 10 : 30} id={item.id} {wallpapers} {pictures}>
+<InfoPane title={item.name} backLabel="Back" {onClose} {rail} id={item.id} {wallpapers} {pictures}>
   {#snippet actions()}
     <span class="fav"><FavouriteButton id={item.id} bind:on={favourite} onError={(e) => (error = e)} /></span>
     {#if progress !== undefined}

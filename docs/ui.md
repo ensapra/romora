@@ -149,6 +149,8 @@ Every dialog is a `Dialog` (`lib/ui/Dialog.svelte`): the dimmed backdrop, the pa
 
 A full screen or a side panel that isn't a centred dialog (Settings, Search, a game's info) uses the same `use:layer` and `use:controls` directly.
 
+What lies over what is never a number in a component: a layer takes `const level = openLevel()` as it is created, draws its scrim at `level` and its panel at `level + 1`, and passes it on with `use:layer={{ level }}`. The last one opened is in front, for the eye and for the controller alike. `Dialog` does this for you.
+
 ## Controller and keyboard
 
 Everything is in `lib/input/`. A pad and the keyboard end up as the same few actions (`confirm`, `back`, `options` Y, `secondary` X, the bumpers, triggers, Start, View), so a component never looks at a button.
@@ -159,10 +161,12 @@ Everything is in `lib/input/`. A pad and the keyboard end up as the same few act
 | `spatial.ts` | Which item a direction leads to, from rectangles alone. Pure, unit tested |
 | `focus.ts` | What can have focus on the page, moving it and scrolling it comfortably into view |
 | `memory.ts` | Where focus was: per tab, before a dialog, and when the focused item disappears |
+| `layers.ts` | What lies over what: the level each layer gets as it opens, and which one is in front |
 | `controls.svelte.ts` | `use:controls`: what the buttons do on a component |
 | `hints.svelte.ts` | The hints at the foot of the screen, read from the same place |
 | `layer.ts` | `use:layer`: a panel in front takes focus, keeps it and gives it back |
 | `input.svelte.ts` | Pointer, keyboard or pad: what was used last, and which pad |
+| `copies.ts` | Android sends a controller's buttons as keys too: tells those copies from real keys |
 | `haptics.ts` | The short vibration on a press and at the end of a list (off by default) |
 | `start.ts` | Reads the pads and keys and calls the rest. Started once by the page |
 
@@ -188,6 +192,7 @@ The press and the hint both come from that line, so the bar can't promise someth
 Rules:
 
 - Everything on screen can be reached with the pad alone. `tests/ui/reachable.spec.ts` walks every main screen and fails when a control can't be, so a `data-nav-skip` needs another way to do it.
+- A letter is never a shortcut in a layer with a text field (Search): it is typed.
 - Focus that disappears (a list re-renders, Play becomes Install) comes back to the same spot on its own; a component never works around a lost focus.
 - One focus ring for everything, from `--focus-width`, `--focus-gap` and `--focus-glow` in `app.css`. Components don't draw their own.
 - Buttons mean the same everywhere: A does it, B goes back, Y is info or options, X is the second action (Refresh on the tabs), LB/RB switch tabs or sections, LT/RT jump through a long list, Start opens Settings, View opens Search.
