@@ -106,7 +106,7 @@
 
 <style>
   .info-scrim {
-    background: rgba(6, 7, 10, 0.38);
+    background: color-mix(in srgb, var(--scrim) 38%, transparent);
     backdrop-filter: blur(8px);
     animation: fade 0.28s ease;
   }

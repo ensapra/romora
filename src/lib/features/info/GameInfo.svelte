@@ -23,6 +23,7 @@
   import { recommendForSave } from "$lib/utils/playOptions";
   import GameAchievements from "./GameAchievements.svelte";
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
+  import SetupSteps from "./SetupSteps.svelte";
   import InfoPane from "./InfoPane.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
   import { formatBytes, timeAgo } from "$lib/utils/format";
@@ -52,11 +53,6 @@
   const thisOne = $derived(lib.playing?.id === game.id);
   /** Download and setup progress lives here while the panel is open, not on the cover. */
   const stage = $derived(installStage(game.id));
-  // Animate the shared fill while installing, the same one the cover shows.
-  $effect(() => {
-    if (!stage) return;
-    return watchFill(game.id);
-  });
   /** The ROM is here but nothing to play it with is installed yet. */
   const missingWay = $derived(game.downloaded && !downloading && !stage && !lib.setups[game.id]?.installed);
   let options = $state<PlayOption[]>([]);
@@ -158,40 +154,6 @@
 
 </script>
 
-{#snippet stepChips()}
-  {@const saveIssue = lib.saveIssues[game.id]}
-  {@const installing = downloading || !!stage}
-  {@const lv = fillOf(game.id)}
-  {@const steps = [
-        { key: "game", label: "Game", ok: installing ? lv.r >= 0.999 : game.downloaded, level: lv.r, colour: "#ff5a5a", attention: false },
-        { key: "way", label: toInstall?.name ?? "Emulator or port", ok: installing ? lv.g >= 0.999 : !missingWay, level: lv.g, colour: "#3ddc84", attention: !!stage?.problem },
-        { key: "save", label: !installing && !saveIssue ? "Save synced" : "Save", ok: installing ? lv.b >= 0.999 : !saveIssue, level: lv.b, colour: "#4d8dff", attention: !installing && !!saveIssue },
-      ]}
-  <!-- Game, way to play, save: same steps and fill as the cover. Grey: not there yet; own colour: done or filling; "!": needs you. -->
-  <div class="status-row steps" role="group" aria-label="Ready to play">
-        {#each steps as st (st.key)}
-          <!-- A step that needs you is the button that fixes it (sync the save, see what's missing). -->
-          <svelte:element
-            this={st.attention ? "button" : "span"}
-            role={st.attention ? undefined : "img"}
-            aria-label={st.attention ? (st.key === "save" ? "Sync save" : "What's missing?") : st.label}
-            onclick={st.attention ? () => (st.key === "save" ? settleSaves(game.id, game.name, null, "after_play") : lib.installs[game.id]?.problem && (lib.biosHelp = { gameId: game.id, game: game.name, missing: lib.installs[game.id].problem! })) : undefined}
-            class="chip"
-            class:ok={st.ok}
-            class:todo={!st.ok && (installing ? st.level <= 0.001 : true)}
-            class:attention={st.attention}
-            style:--level={`${Math.round((installing ? st.level : st.ok ? 1 : 0) * 100)}%`}
-            style:--c={st.colour}
-            title={st.key === "save" && saveIssue && !installing ? `${saveIssue}: click to sync` : st.attention ? `${st.label}: click to see what's missing` : st.label}
-          >
-            <span class="kind"><Icon name={st.key === "game" ? "game" : st.key === "way" ? "emulator" : "save"} size="15px" /></span>
-            <span class="label">{st.label}</span>
-            {#if st.attention || st.ok}<span class="state"><Icon name={st.attention ? "attention" : "check"} size="13px" weight={2.6} /></span>{/if}
-          </svelte:element>
-        {/each}
-  </div>
-{/snippet}
-
 <InfoPane title={game.name} backLabel="Back to games" {onClose} id={game.id} asideTitle="Activity" {pictures} wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
   {#snippet actions()}
         <!-- One big button, always top right: what the game needs next. Play; Download the game;
@@ -265,7 +227,7 @@
       {/if}
     </section>
   {/snippet}
-  {#snippet asideHead()}{#if game.downloaded || downloading || stage}{@render stepChips()}{/if}{/snippet}
+  {#snippet asideHead()}{#if game.downloaded || downloading || stage}<SetupSteps {game} wayName={toInstall?.name} {missingWay} />{/if}{/snippet}
   {#snippet aside()}
       {#if details}
         <dl class="pane-card">
@@ -325,37 +287,10 @@
   }
   .save-only-note .mark { color: var(--step-setup); }
 
-  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: var(--radius-card); background: var(--surface-2); }
-  .status-row .chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
-    font-size: var(--font-caption); font-weight: 600; color: var(--text); white-space: nowrap; min-width: 0;
-    /* Fills left to right in its colour, in step with the cover, and stays filled when done. */
-    background: linear-gradient(to right, color-mix(in srgb, var(--c) 30%, transparent) var(--level), color-mix(in srgb, var(--media-black) 25%, transparent) var(--level));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
-  }
-  /* Not there yet: an empty grey slot, dashed, waiting to fill. */
-  .status-row .chip.todo { color: var(--muted); background: transparent; box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); outline-offset: -1px; }
-  .status-row .chip.todo .kind { color: var(--muted); }
-  /* Needs you (missing BIOS, save conflict): the step's own colour, with a "!" that pulses once. */
-  .status-row .chip.attention .state { color: var(--c); animation: nudge 0.6s ease-out 2; }
-  @keyframes nudge { 50% { transform: scale(1.4); } }
-  .status-row .chip .label { overflow: hidden; text-overflow: ellipsis; }
-  .status-row .kind { color: var(--c); }
-  /* Narrow: one line. Each step is just its icon; the next step's button sits on the right. */
-  @container (max-width: 560px) {
-    .status-row { flex-wrap: nowrap; gap: 6px; padding: 8px; }
-    .status-row .chip { padding: 6px 8px; gap: 4px; }
-    .status-row .chip .label { display: none; }
-  }
-  .status-row.steps { padding: 0; background: none; gap: 6px; flex-wrap: nowrap; }
-  .status-row.steps .chip { padding: 4px 8px; gap: 4px; }
-  .status-row.steps .chip .label { display: none; }
-  button.chip { border: 0; font: inherit; cursor: pointer; }
   .doing { margin-left: auto; font-size: var(--font-small); font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .play-icon { margin-left: auto; }
   .doing + .play-icon { margin-left: 0; }
   .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
   .folders .compact-btn { gap: 6px; }
-  .ways { min-width: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

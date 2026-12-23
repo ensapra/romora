@@ -2,13 +2,13 @@
   import BackButton from "$lib/ui/BackButton.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
-  import { inApp, type SetupState } from "$lib/api/api";
+  import type { SetupState } from "$lib/api/api";
   import { controls } from "$lib/input/controls.svelte";
   import { focusItem, focusSoon } from "$lib/input/focus";
   import { input } from "$lib/input/input.svelte";
   import { layer } from "$lib/input/layer";
-  import { updates } from "$lib/state/updater.svelte";
   import { addons, hasSettings, watchAddons } from "./addons.svelte";
+  import SettingsNav from "./SettingsNav.svelte";
   import BugReport from "./BugReport.svelte";
   import AboutPage from "./pages/AboutPage.svelte";
   import AchievementsPage from "./pages/AchievementsPage.svelte";
@@ -53,7 +53,6 @@
       .filter((a) => a.enabled && hasSettings(a))
       .map((a) => ({ id: `addon:${a.id}`, label: a.name, group: "Addons" })),
   ]);
-  const navGroups = $derived(["Settings", "Addons"].filter((g) => pages.some((p) => p.group === g)));
   const current = $derived(pages.find((p) => p.id === page));
   // Phones: Settings opens on the list of sections; a section takes the whole screen, with a way back.
   const PHONE = "(max-width: 600px)";
@@ -82,8 +81,6 @@
     if (inside) enterPage();
     else void tick().then(() => focusItem(side?.querySelector<HTMLElement>(".page.on")));
   }
-  const version = $derived(updates.current || (inApp ? "…" : "preview"));
-
   onMount(() => {
     const offAddons = watchAddons();
     const phoneQuery = window.matchMedia(PHONE);
@@ -135,24 +132,7 @@
     prev: { label: "Sections", run: () => step(-1) },
     next: { run: () => step(1) },
   }}>
-  <nav class="side" data-nav-region bind:this={side} aria-label="Settings sections">
-    <header class="side-header">
-      <h2>Settings</h2>
-      <button class="btn ghost phone-only" onclick={onClose} data-nav-skip>Done</button>
-    </header>
-    <div class="pages">
-      {#each navGroups as group}
-        <div class="group" role="group" aria-label={group}>
-          {#each pages.filter((p) => p.group === group) as p (p.id)}
-          <button class="page" data-hint="Open" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => openPage(p.id)}>
-            {p.label}<span class="chevron phone-only" aria-hidden="true">›</span>
-          </button>
-          {/each}
-        </div>
-      {/each}
-    </div>
-    <span class="version muted">Romora {version}</span>
-  </nav>
+  <SettingsNav {pages} current={page} onOpen={openPage} {onClose} bind:el={side} />
 
   <div class="content" bind:this={content} use:controls={{ back: { label: "Sections", run: backToList } }}>
     <header>
@@ -197,53 +177,8 @@
     --settings-width: none;
     animation: fade 0.15s ease-out;
   }
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding: 22px 14px;
-    border-right: 1px solid var(--line);
-    overflow-y: auto;
-  }
-  .side-header {
-    padding: 0 12px;
-  }
-  .phone-only, :global(.back-button.phone-only) {
+  :global(.back-button.phone-only) {
     display: none;
-  }
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .pages {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  /* The Addons' own pages sit after a divider, with no heading. */
-  .group + .group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
-  .page {
-    border: 0;
-    background: transparent;
-    text-align: left;
-    padding: 10px 12px;
-    border-radius: var(--radius-control);
-    font-weight: 500;
-    color: var(--muted);
-    transition: background 0.15s, color 0.15s;
-  }
-  .page:hover {
-    color: var(--text);
-  }
-  .page.on {
-    background: var(--surface);
-    color: var(--text);
-  }
-  .version {
-    margin-top: auto;
-    padding: 0 12px;
-    font-size: var(--font-caption);
   }
   .content {
     overflow-y: auto;
@@ -264,7 +199,7 @@
     overflow: hidden;
     box-shadow: 0 24px 64px color-mix(in srgb, var(--media-black) 45%, transparent);
   }
-  .settings.windowed .side { overflow: hidden; }
+  .settings.windowed > :global(.side) { overflow: hidden; }
   .settings.measuring { visibility: hidden; }
   @media (max-width: 700px) {
     .settings {
@@ -281,53 +216,11 @@
     .settings {
       grid-template-columns: minmax(0, 1fr);
     }
-    .settings.showing-page .side,
+    .settings.showing-page > :global(.side),
     .settings:not(.showing-page) .content {
       display: none;
     }
-    .phone-only {
-      display: inline-flex;
-    }
     :global(.back-button.phone-only) { display: grid; }
-    .side {
-      border-right: 0;
-      padding: 14px 16px calc(24px + var(--safe-bottom));
-      gap: 14px;
-    }
-    .side-header {
-      padding: 0 2px;
-    }
-    .pages {
-      gap: 18px;
-    }
-    .group {
-      gap: 0;
-      background: var(--surface);
-      border-radius: var(--radius-card);
-      overflow: hidden;
-    }
-    .group + .group { border-top: 0; margin-top: 0; padding-top: 0; }
-    .page {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      min-height: 52px;
-      padding: 0 16px;
-      border-radius: 0;
-      color: var(--text);
-      border-top: 1px solid var(--line);
-    }
-    .chevron {
-      color: var(--muted);
-      font-size: var(--font-title);
-    }
-    .page.on {
-      background: transparent;
-    }
-    .version {
-      margin-top: 4px;
-      padding: 0 2px;
-    }
     .content {
       padding: 10px 16px calc(40px + var(--safe-bottom));
     }
