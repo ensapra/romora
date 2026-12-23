@@ -2,14 +2,10 @@
 
 use std::time::Duration;
 
-use super::manifest::{Capability, Manifest};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
-use tauri::{Emitter, Manager};
 
-use crate::locks::{MutexExt, RwLockExt};
-
-use super::{Addons, app_version};
+use super::app_version;
+use super::manifest::{Capability, Manifest};
 
 /// The Addons in Romora's repository, listed live for Browse Addons.
 const REPO_ADDONS: &str = "https://api.github.com/repos/ensapra/romora/contents/addons?ref=main";

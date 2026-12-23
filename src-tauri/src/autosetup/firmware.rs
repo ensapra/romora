@@ -7,10 +7,7 @@ use std::path::Path;
 use crate::config::RommAuth;
 use crate::library::sanitize;
 use crate::romm::{self, Firmware, FirmwareError};
-
-fn sha1_hex(bytes: &[u8]) -> String {
-    sha1_smol::Sha1::from(bytes).digest().to_string()
-}
+use crate::saves::sha1_hex;
 
 /// Whether `dir` already has this file: same name, and the same size when RomM knows it.
 pub fn have(dir: &Path, f: &Firmware) -> bool {

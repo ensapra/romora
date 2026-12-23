@@ -97,24 +97,6 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
-  fun treeStatus(invoke: Invoke) {
-    val args = invoke.parseArgs(TreeArgs::class.java)
-    io.execute {
-      try {
-        val uri = Uri.parse(args.treeUri)
-        requirePersisted(uri)
-        val rootUri = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
-        activity.contentResolver.query(rootUri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { cursor ->
-          if (!cursor.moveToFirst()) throw IOException("The folder is unavailable")
-        } ?: throw IOException("The folder is unavailable")
-        invoke.resolve(JSObject().put("available", true).put("message", JSONObject.NULL))
-      } catch (e: Exception) {
-        invoke.resolve(JSObject().put("available", false).put("message", accessError(e)))
-      }
-    }
-  }
-
-  @Command
   fun listTree(invoke: Invoke) {
     val args = invoke.parseArgs(TreeArgs::class.java)
     io.execute {

@@ -2,19 +2,16 @@
 //! `[setup.achievements]` part of their catalog entry, so games unlock achievements without
 //! the player signing in inside every emulator.
 //!
-//! Emulators keep a login token, never the password. Most store it as it is; DuckStation
-//! seals it with a key made from the user name (and, outside portable mode, the machine id),
-//! so `{ra.token_duckstation}` does the same.
+//! Emulators keep a login token, never the password. Most store it as it is (`{ra.token}`); one
+//! that seals it gets `{ra.token_<seal>}`, sealed the same way (see `seal`).
 
 use std::path::Path;
 
-use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
-use base64::Engine;
-use sha2::{Digest, Sha256};
+use crate::catalog::AchievementsSetup;
 
 use super::config::{self, Entry};
+use super::seal;
 use super::values::Values;
-use crate::catalog::AchievementsSetup;
 
 /// What emulators need to sign in by themselves.
 #[derive(Debug, Clone)]
@@ -26,14 +23,16 @@ pub struct Login {
 }
 
 /// Sets the `{ra.*}` placeholders. `portable` is whether the emulator runs in portable
-/// mode (its config next to the program), which changes how DuckStation seals the token.
+/// mode (its config next to the program), which can change how it seals the token.
 pub fn add_values(values: &mut Values, login: &Login, portable: bool) {
     values
         .set_text("ra.user", &login.user)
         .set_text("ra.token", &login.token)
         .set_text("ra.login_time", &login.login_time.to_string());
-    if let Some(key) = duckstation_machine_key(portable) {
-        values.set_text("ra.token_duckstation", &duckstation_seal(&login.token, &login.user, &key));
+    for (name, seal) in seal::SEALS {
+        if let Some(sealed) = seal(&login.token, &login.user, portable) {
+            values.set_text(&format!("ra.token_{name}"), &sealed);
+        }
     }
 }
 
@@ -59,54 +58,9 @@ pub fn write_token_file(path: &Path, token: &str) -> Result<(), String> {
     std::fs::write(path, token).map_err(|e| format!("Could not write {}: {e}", path.display()))
 }
 
-/// DuckStation's machine part of the key: nothing in portable mode, `/etc/machine-id` on
-/// Linux. None where Romora cannot read what DuckStation would (Windows outside portable
-/// mode, which Romora never uses).
-fn duckstation_machine_key(portable: bool) -> Option<Vec<u8>> {
-    if portable {
-        return Some(Vec::new());
-    }
-    if cfg!(target_os = "linux") {
-        return std::fs::read("/etc/machine-id").ok().filter(|k| !k.is_empty());
-    }
-    None
-}
-
-/// DuckStation's `EncryptLoginToken`: SHA-256 of machine key + user name, hashed 100 more
-/// times; AES-128-CBC with the first half as key and the second as IV, zero padded, base64.
-fn duckstation_seal(token: &str, user: &str, machine_key: &[u8]) -> String {
-    let mut key: [u8; 32] = Sha256::new().chain_update(machine_key).chain_update(user.as_bytes()).finalize().into();
-    for _ in 0..100 {
-        key = Sha256::digest(key).into();
-    }
-    let cipher = aes::Aes128::new(GenericArray::from_slice(&key[..16]));
-    let mut data = token.as_bytes().to_vec();
-    data.resize(data.len().div_ceil(16) * 16, 0);
-    let mut prev: [u8; 16] = key[16..].try_into().expect("16 bytes");
-    for chunk in data.chunks_mut(16) {
-        for (b, p) in chunk.iter_mut().zip(prev) {
-            *b ^= p;
-        }
-        let block = GenericArray::from_mut_slice(chunk);
-        cipher.encrypt_block(block);
-        prev.copy_from_slice(chunk);
-    }
-    base64::engine::general_purpose::STANDARD.encode(data)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn seals_tokens_like_duckstation() {
-        // Checked with: key = sha256 chain as above, then
-        // `openssl enc -aes-128-cbc -nopad -K <key[..16]> -iv <key[16..]>` and base64.
-        assert_eq!(duckstation_seal("abcdefghijklmnop", "player", b""), "SGscJDz7RypZ9aN5ohmzog==");
-        // Not a multiple of the block size: zero padded to 32 bytes.
-        assert_eq!(duckstation_seal("abcdefghijklmnopq", "player", b"machine\n").len(), 44);
-        assert_ne!(duckstation_seal("abcdefghijklmnop", "player", b"m"), duckstation_seal("abcdefghijklmnop", "player", b""));
-    }
 
     #[test]
     fn fills_values_and_skips_what_cannot_be_made() {

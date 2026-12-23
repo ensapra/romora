@@ -3,20 +3,20 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::library::{Library, sanitize};
 use crate::romm::Rom;
 use crate::storage::Place;
 use crate::sync::Keep;
 
+use super::SYNC_LOCK;
 use super::backups::{Origin, back_up_beside, backup};
 use super::exchange::{Report, ready_to_change, rom_for, sync_games, synced_rom};
-use super::files::{game_dir, local_files, newest_by_name, save_slot, set_aside, sha1_hex, superseded, write_atomic};
+use super::files::{game_dir, local_files, newest_by_name, save_slot, sha1_hex, write_atomic};
 use super::import::{Takes, imported, put_imported};
 use super::records::{Record, load_records, record_key, save_records};
 use super::remote::{Remote, Romm};
-use super::{SYNC_LOCK, save_dir};
 
 /// Makes one copy of a game's save (one emulator's format) the one in use: it comes to this
 /// device as the newest file and is stored on RomM again as the newest, so the next sync keeps

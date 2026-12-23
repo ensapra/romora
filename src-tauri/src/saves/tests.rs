@@ -1,13 +1,14 @@
-use super::*;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
-use tauri::{Emitter, Manager};
+
 use crate::romm::{self, RemoteSave, Rom};
 use crate::sync::Keep;
+
+use super::*;
 use super::backups::{BACKUPS_PER_FILE, BackupTotal, LOCAL_BACKUPS, LocalCopies, Origin, back_up_beside, backup, backup_dir, backup_files, backup_into, backup_path, checkpoint_local, clear_backups, list_backup_entries, prune_all_backups};
 use super::choose::{in_use, use_copy, use_local};
 use super::exchange::{Report, sync_rom, sync_rom_reporting};
-use super::files::{newest_by_name, superseded};
+use super::files::newest_by_name;
 use super::import::{Takes, import_name, imported, name_for_emulator, put_imported};
 
 #[test]

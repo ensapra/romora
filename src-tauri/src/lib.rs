@@ -16,6 +16,7 @@ mod gist;
 mod github;
 mod handoff;
 mod http;
+mod json_file;
 mod launcher;
 mod left_saves;
 mod library;
@@ -24,6 +25,7 @@ mod locks;
 mod migrate;
 mod logging;
 mod options;
+mod text;
 mod titles;
 #[cfg(not(target_os = "android"))]
 mod recomp;

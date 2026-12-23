@@ -76,7 +76,7 @@ impl Saves {
                 if a.pattern.is_none() && b.pattern.is_none() && paths_overlap(&a.root, &b.root) { return Err("Declared save locations overlap and cannot be archived safely".into()); }
             }
         }
-        let safe_id: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+        let safe_id: String = crate::text::id_file_name(id);
         let mut excluded: Vec<_> = paths.values.iter().filter(|(key, _)| key.starts_with("input:")).map(|(_, value)| PathBuf::from(value)).collect();
         for input in &profile.inputs { if let Some(destination) = &input.destination { excluded.push(relative(&paths.install, destination)?); } }
         excluded.extend(super::managed::Delivery::new(paths)?.owned());

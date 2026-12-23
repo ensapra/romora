@@ -2,8 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::find;
-
 /// Emulators: the file a console's in-game save goes in, and its layout. Two emulators with
 /// the same `format` for a console can use each other's saves; Romora renames the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

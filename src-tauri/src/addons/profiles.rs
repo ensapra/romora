@@ -4,14 +4,13 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde_json::{Value, json};
-use tauri::{Emitter, Manager};
+use serde_json::Value;
 
 use crate::catalog::Manifest as Entry;
-use crate::locks::{MutexExt, RwLockExt};
+use crate::locks::MutexExt;
 
 use super::fields::fill;
-use super::{fetch, page, release_addon, releases};
+use super::{fetch, release_addon};
 
 /// The setup profile (recomplauncher.json) the entry's Addon keeps for its release, if any.
 pub async fn addon_profile(m: &Entry) -> Option<Value> {

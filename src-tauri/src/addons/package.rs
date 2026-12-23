@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest, Sha256};
+use crate::save_files::sha256;
 
 use super::manifest::{self, Manifest};
 
@@ -53,10 +53,6 @@ fn bundled_checked() -> Vec<(String, Result<Package, String>)> {
 const BUNDLED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/addon_files.rs"));
 /// The ids in `addons/defaults.json`, in order.
 const DEFAULTS: &[&str] = include!(concat!(env!("OUT_DIR"), "/addon_defaults.rs"));
-
-fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
 
 /// Every listed file is there and matches, scripts compile, and nothing else is there.
 pub fn check(pkg: &Package) -> Result<(), String> {

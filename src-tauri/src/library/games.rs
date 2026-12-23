@@ -3,14 +3,12 @@
 use crate::locks::MutexExt;
 use std::path::PathBuf;
 
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::{save_json, Game, Library};
+use super::{Game, Library};
+use crate::json_file::write_json;
 use crate::romm;
-use crate::settings::ArtworkSource;
 use crate::sources::{artwork::{self, ArtSize}, RomSource, Source};
-
 
 /// All games. RomM games come from the list saved last time straight away, so installed games
 /// show and play without a connection; the server is then asked in the background and
@@ -193,14 +191,9 @@ pub fn cached_game_details(
     Some(details)
 }
 
-/// A file name for a game id such as `romm:123`.
-fn cache_name(id: &str) -> String {
-    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
-}
-
 impl Library {
     fn details_path(&self, id: &str) -> PathBuf {
-        self.cache_dir.join("details").join(format!("{}.json", cache_name(id)))
+        self.cache_dir.join("details").join(format!("{}.json", crate::text::id_file_name(id)))
     }
 
     pub(crate) fn cached_details(&self, id: &str) -> Option<romm::Details> {
@@ -209,18 +202,7 @@ impl Library {
 
     /// Best effort: a cache that can't be written only costs a slower panel next time.
     pub(crate) fn save_details(&self, id: &str, details: &romm::Details) {
-        save_json(&self.details_path(id), details);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::cache_name;
-
-    #[test]
-    fn ids_become_safe_file_names() {
-        assert_eq!(cache_name("romm:123"), "romm_123");
-        assert_eq!(cache_name("folder:snes/Chrono Quest.sfc"), "folder_snes_Chrono_Quest_sfc");
+        write_json(&self.details_path(id), details);
     }
 }
 

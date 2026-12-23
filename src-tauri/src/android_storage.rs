@@ -7,7 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Wry, plugin::{Builder, PluginHandle}, Manager};
+use tauri::{AppHandle, Wry};
+#[cfg(target_os = "android")]
+use tauri::{Manager, plugin::{Builder, PluginHandle}};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -28,13 +30,6 @@ pub struct SafEntry {
     pub mime_type: Option<String>,
     pub size: Option<u64>,
     pub modified_ms: Option<i64>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct TreeStatus {
-    pub available: bool,
-    pub message: Option<String>,
 }
 
 #[cfg(target_os = "android")]
@@ -147,15 +142,6 @@ pub async fn copy_document(app: &AppHandle<Wry>, uri: &str, destination: &Path, 
     }
     #[cfg(not(target_os = "android"))]
     { let _ = (app, uri, destination, max_bytes); Err("SAF staging is available on Android only.".into()) }
-}
-
-/// Check persisted permission and volume availability. This deliberately returns a status
-/// object so settings can show a clear re-pick action without losing the saved URI.
-pub async fn tree_status(app: &AppHandle<Wry>, tree_uri: &str) -> Result<TreeStatus, String> {
-    #[cfg(target_os = "android")]
-    { return handle(app)?.0.run_mobile_plugin("treeStatus", TreeRequest { tree_uri }).map_err(|e| e.to_string()); }
-    #[cfg(not(target_os = "android"))]
-    { let _ = (app, tree_uri); Err("SAF status is available on Android only.".into()) }
 }
 
 #[cfg(target_os = "android")]

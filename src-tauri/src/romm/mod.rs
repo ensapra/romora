@@ -15,6 +15,7 @@ pub use roms::{Details, Rom, details, list_roms, picture_data_url};
 pub use saves::{RemoteSave, download_save, list_saves, upload_save};
 pub use server::{ServerInfo, auth_probe, normalize_url, probe};
 pub use sign_in::{SIGN_IN_EXPIRED, ensure_fresh, login, revoke_client_token};
+#[cfg(test)]
 pub(crate) use sign_in::login_oauth;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -22,6 +23,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use reqwest::{Client, Response, StatusCode};
 
 use crate::config::RommAuth;
+use crate::text::url_escape;
 
 pub fn now() -> i64 {
     SystemTime::now()
@@ -91,17 +93,6 @@ pub async fn get_bounded(auth: &RommAuth, path_and_query: &str) -> Result<Respon
 pub fn content_path(rom: &Rom) -> String {
     let name: String = url_escape(&rom.fs_name);
     format!("/api/roms/{}/content/{}", rom.id, name)
-}
-
-fn url_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
 }
 
 async fn json(auth: &RommAuth, path: &str) -> Option<serde_json::Value> {

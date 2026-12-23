@@ -51,15 +51,7 @@ pub struct ShortcutReport {
 
 /// The game's link: `romora://play/<id>`, with anything but plain characters percent-encoded.
 pub fn link(game_id: &str) -> String {
-    let mut out = String::from(SCHEME);
-    for b in game_id.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'~') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
+    format!("{SCHEME}{}", crate::text::percent_encode(game_id, b"-_.:~"))
 }
 
 /// The game id in a link, or in a text (a `.romora` file, a command line) that holds one.

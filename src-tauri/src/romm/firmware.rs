@@ -4,9 +4,10 @@ use reqwest::{Response, StatusCode};
 use serde::Deserialize;
 
 use crate::config::RommAuth;
+use crate::text::url_escape;
 
 use super::sign_in::token_scopes;
-use super::{api_url, get, http, json, short_error, url_escape};
+use super::{api_url, http, short_error};
 
 /// A BIOS, firmware or key file stored on the server for a platform.
 #[derive(Debug, Clone, Deserialize)]

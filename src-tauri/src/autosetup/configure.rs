@@ -3,13 +3,12 @@
 
 use std::path::{Path, PathBuf};
 
-use super::values::Values;
-
 use crate::catalog::{ConfigFormat, Kind, Manifest, Setup};
 use crate::settings::WindowMode;
 
 use super::adopt::{adopt, adopt_legacy_profile};
 use super::folders::{config_path, folder_values};
+use super::values::Values;
 use super::{achievements, bios, config, values};
 
 /// Everything about one launch that setup needs.
@@ -39,7 +38,7 @@ pub struct Launch<'a> {
 }
 
 impl Launch<'_> {
-    fn values(&self) -> Values {
+    pub(super) fn values(&self) -> Values {
         let mut v = folder_values(&self.manifest.id, self.program, self.install, self.emulators);
         v.set("saves", self.saves)
             .set("bios", self.bios_dir)

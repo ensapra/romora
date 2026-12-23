@@ -12,7 +12,9 @@ mod source;
 pub mod tests;
 
 pub use build::{AndroidLaunch, Build, Method};
-pub use manifest::{GameRef, Kind, Launch, Manifest, Rating, Support, Tier};
+#[cfg(test)]
+pub use manifest::Launch;
+pub use manifest::{GameRef, Kind, Manifest, Rating, Support, Tier};
 pub use saves::{SaveFind, SaveFormat, SaveLocation, SaveMatching};
 pub use setup::{AchievementsSetup, Adopt, Bios, ConfigFormat, KnownFile, Setup, SyncFile};
 pub use source::{Page, Source, SourceRef, key_of};

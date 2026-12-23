@@ -1,6 +1,6 @@
 //! RomM as a sync sees it, and who hears about each save that moves.
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::romm::{self, RemoteSave};
 
@@ -41,8 +41,10 @@ pub trait Transfers: Sync {
 }
 
 /// Nobody listening (tests, background checks).
+#[cfg(test)]
 pub struct NoTransfers;
 
+#[cfg(test)]
 impl Transfers for NoTransfers {
     fn started(&self, _: &str, _: &str, _: &str, _: bool, _: u64) {}
     fn finished(&self, _: &str, _: &str, _: &Result<(), String>) {}

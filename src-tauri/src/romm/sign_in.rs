@@ -1,13 +1,12 @@
 //! Signing in: a client token that never expires where the server has them, else OAuth tokens
 //! that are refreshed.
 
-
 use reqwest::StatusCode;
 use serde::Deserialize;
 
 use crate::config::RommAuth;
 
-use super::{api_url, get, http, http_bounded, json, short_error};
+use super::{now, api_url, http, http_bounded, short_error};
 
 /// Browse, download, and read and write the player's own saves (`assets.write`).
 const SCOPES: &str = "me.read roms.read platforms.read assets.read assets.write";

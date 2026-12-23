@@ -8,7 +8,7 @@ use super::build::{Build, Method};
 use super::saves::{SaveFormat, SaveLocation};
 use super::setup::{Bios, Setup};
 use super::source::{Source, SourceRef, clean_id, forge_host_ok, id_for, id_ok};
-use super::{all, find, known_platform, platform_ids};
+use super::{known_platform, platform_ids};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

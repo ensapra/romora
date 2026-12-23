@@ -9,6 +9,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::json_file::{read_json, write_json};
+
 use super::manifest::{Format, Manifest, Request};
 
 /// Far above any real catalog page, so a broken server can't fill memory.
@@ -70,14 +72,14 @@ pub async fn request(http: &reqwest::Client, addon: &Manifest, req: &Request, ca
         match fetch_all(http, addon, req, url, if have { Some(&meta) } else { None }).await {
             Ok(Answer::NotModified) => {
                 if let Some(value) = read_json::<Value>(&body_file) {
-                    write_json(&meta_file, &Meta { fetched_at: super::now(), ..meta });
+                    write_json(&meta_file, &Meta { fetched_at: crate::romm::now(), ..meta });
                     return Ok(Fetched { value, offline: false, error: None });
                 }
             }
             Ok(Answer::New { value, etag, modified }) => {
                 std::fs::create_dir_all(cache).ok();
                 write_json(&body_file, &value);
-                write_json(&meta_file, &Meta { etag, modified, fetched_at: super::now() });
+                write_json(&meta_file, &Meta { etag, modified, fetched_at: crate::romm::now() });
                 return Ok(Fetched { value, offline: false, error: None });
             }
             Err(e) => last_error = e,
@@ -202,7 +204,7 @@ fn xml(text: &str) -> Result<Value, String> {
         for a in e.attributes() {
             let a = a.map_err(|e| format!("not XML: {e}"))?;
             let key = a.key.as_ref().to_string();
-            let value = a.unescape_value().map_err(|e| format!("not XML: {e}"))?.into_owned();
+            let value = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map_err(|e| format!("not XML: {e}"))?.into_owned();
             attrs.insert(key, Value::String(value));
         }
         let mut m = serde_json::Map::new();
@@ -278,21 +280,6 @@ pub async fn json(http: &reqwest::Client, addon: &Manifest, url: &str) -> Result
         return Err(format!("{u} is too large"));
     }
     serde_json::from_slice(&bytes).map(Some).map_err(|e| format!("{u}: not JSON: {e}"))
-}
-
-pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
-}
-
-/// Written next to the file and renamed into place, so a crash never leaves half a file.
-pub fn write_json<T: Serialize>(path: &Path, v: &T) {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).ok();
-    }
-    let tmp = path.with_extension("tmp");
-    if std::fs::write(&tmp, serde_json::to_vec(v).unwrap_or_default()).is_ok() {
-        std::fs::rename(&tmp, path).ok();
-    }
 }
 
 #[cfg(test)]

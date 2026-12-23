@@ -3,15 +3,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
+
 use super::manifest::Capability;
 use super::package::Package;
-use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
-
-use crate::locks::{MutexExt, RwLockExt};
-
 use super::view::{View, all_views};
-use super::{Addons, app_version, entries, manifest, package, pictures, wallpapers};
+use super::{Addons, app_version, package, pictures, wallpapers};
 
 #[tauri::command]
 pub fn addons_list(app: AppHandle) -> Vec<View> {

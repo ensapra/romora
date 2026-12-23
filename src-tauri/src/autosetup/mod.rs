@@ -9,7 +9,11 @@
 //! - `values`: the `{placeholders}` and what they stand for
 //! - `ini`, `config`: editing config files in place
 //! - `bios`: checking for BIOS files; `firmware`: getting them from RomM
-//! - `achievements`: the player's RetroAchievements sign-in, for emulators that support it
+//! - `achievements`: the player's RetroAchievements sign-in, for emulators that support it;
+//!   `seal`: how some of them seal its token
+//! - `folders`: the program's own folders; `adopt`: bringing in what older ones hold
+//! - `configure`: all of it together, before a game starts (desktop)
+//! - `missing`: what to tell the player when a BIOS isn't there; `validate`: checking entries
 
 #[cfg(not(target_os = "android"))]
 pub mod achievements;
@@ -23,6 +27,8 @@ pub mod firmware;
 mod folders;
 pub(crate) mod ini;
 mod missing;
+#[cfg(not(target_os = "android"))]
+mod seal;
 pub mod sync;
 mod validate;
 mod values;

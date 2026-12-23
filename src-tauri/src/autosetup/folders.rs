@@ -3,8 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::values::Values;
-
-use super::{config, values};
+use super::values;
 
 /// Folder under the emulators folder holding Linux and macOS emulators' own config and data, kept
 /// apart from the install so updates do not wipe the player's settings.

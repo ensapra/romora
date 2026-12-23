@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::RommAuth;
 
 use super::sign_in::{RESIGN_FOR_SAVES, SIGN_IN_EXPIRED};
-use super::{get, http, json, short_error};
+use super::{get, http, short_error};
 
 /// One save file stored on RomM.
 #[derive(Debug, Clone, Serialize, Deserialize)]

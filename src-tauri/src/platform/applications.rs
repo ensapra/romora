@@ -127,6 +127,7 @@ pub fn shared_root(app: &AppHandle) -> Option<std::path::PathBuf> {
 }
 
 /// Opens Android's settings screen for `kind` (`install_apps`, `all_files` or `usage_access`).
+#[cfg(target_os = "android")]
 pub fn open_android_permission(app: AppHandle, kind: String) -> Result<(), String> {
     if !matches!(kind.as_str(), "install_apps" | "all_files" | "usage_access") {
         return Err("Unknown permission".into());
@@ -307,10 +308,6 @@ mod native {
 
     pub fn permissions(_app: &AppHandle) -> Result<super::Permissions, String> {
         Ok(super::Permissions { install_apps: true, all_files: true, usage_access: true, storage: None })
-    }
-
-    pub fn open_permission(_app: &AppHandle, _kind: &str) -> Result<(), String> {
-        Err("These permissions are only for Android.".into())
     }
 
     pub fn open_uninstaller(_app: &AppHandle, _package: &str) -> Result<bool, String> {

@@ -2,12 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use super::values::Values;
-
 use crate::catalog;
 
 use super::folders::LEGACY_PROFILE;
-use super::{config, values};
+use super::values::Values;
 
 /// Brings the folders older Romora kept in `<emulators>/.profiles/<id>/` into the install,
 /// once, when there are any.

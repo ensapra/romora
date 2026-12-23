@@ -368,7 +368,6 @@ pub async fn romm_cover(lib: &Library, id: &str, source_id: &str, rom: &crate::r
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::File;
 
     #[test]
     fn provider_order_falls_back_and_cache_keys_are_namespaced() {

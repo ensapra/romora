@@ -27,7 +27,9 @@ pub mod wallpapers;
 #[cfg(test)]
 mod tests;
 
-pub use catalogs::{Firmware, read_catalog};
+pub use catalogs::Firmware;
+#[cfg(test)]
+pub use catalogs::read_catalog;
 pub use commands::*;
 pub use directory::*;
 pub use profiles::{addon_profile, repo_profile, with_profile};
@@ -45,10 +47,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::catalog::Manifest as Entry;
+use crate::json_file::{read_json, write_json};
+use crate::romm::now;
 
 /// Tells the UI to load the Store again.
 const CHANGED_EVENT: &str = "catalog-changed";
@@ -58,10 +62,6 @@ const TICK: Duration = Duration::from_secs(20 * 60);
 const UPDATE_EVERY: i64 = 6 * 3600;
 /// At most this many bad entries are named in an Addon's report.
 const MAX_PROBLEMS: usize = 20;
-
-pub fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 fn app_version() -> semver::Version {
     semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap_or(semver::Version::new(0, 0, 0))
@@ -145,7 +145,7 @@ impl Addons {
     fn open(app: AppHandle, root: PathBuf, cache: PathBuf) -> Self {
         std::fs::create_dir_all(&root).ok();
         *ROOT.write_locked() = Some(root.clone());
-        let mut prefs: Prefs = fetch::read_json(&root.join("prefs.json")).unwrap_or_default();
+        let mut prefs: Prefs = read_json(&root.join("prefs.json")).unwrap_or_default();
         let defaults = package::bundled();
         // Settings from before an Addon existed, for `legacy_switch`.
         let settings = app.try_state::<crate::library::Library>().and_then(|l| serde_json::to_value(l.settings()).ok()).unwrap_or(Value::Null);
@@ -195,8 +195,8 @@ impl Addons {
                     loaded.push(Loaded {
                         default: defaults.iter().any(|d| d.manifest.id == id),
                         entries: if problem.is_none() { cached_entries(&cache_dir, &id) } else { Vec::new() },
-                        firmware: if problem.is_none() { fetch::read_json(&cache_dir.join("firmware.json")).unwrap_or_default() } else { Firmware::new() },
-                        report: stale_if(fetch::read_json(&cache_dir.join("report.json")).unwrap_or_default(), new_app || upgraded.contains(&id)),
+                        firmware: if problem.is_none() { read_json(&cache_dir.join("firmware.json")).unwrap_or_default() } else { Firmware::new() },
+                        report: stale_if(read_json(&cache_dir.join("report.json")).unwrap_or_default(), new_app || upgraded.contains(&id)),
                         problem,
                         pkg,
                     });
@@ -211,7 +211,7 @@ impl Addons {
             retire(&root, &cache, &mut prefs, id);
         }
         prefs.order.retain(|id| loaded.iter().any(|l| l.pkg.manifest.id == *id));
-        fetch::write_json(&root.join("prefs.json"), &prefs);
+        write_json(&root.join("prefs.json"), &prefs);
         let host = Self { app, root, cache, inner: Mutex::new((loaded, prefs)), refreshing: tokio::sync::Mutex::new(()) };
         host.publish();
         host
@@ -234,7 +234,7 @@ impl Addons {
     }
 
     fn save_prefs(&self, prefs: &Prefs) {
-        fetch::write_json(&self.root.join("prefs.json"), prefs);
+        write_json(&self.root.join("prefs.json"), prefs);
     }
 
     /// Merges the enabled Addons' entries and makes them what the app reads.
@@ -320,8 +320,8 @@ impl Addons {
                 let cache = self.cache.join(&id);
                 match out {
                     Ok((entries, firmware, report)) => {
-                        fetch::write_json(&cache.join("entries.json"), &entries);
-                        fetch::write_json(&cache.join("firmware.json"), &firmware);
+                        write_json(&cache.join("entries.json"), &entries);
+                        write_json(&cache.join("firmware.json"), &firmware);
                         l.entries = entries;
                         l.firmware = firmware;
                         l.report = report;
@@ -331,7 +331,7 @@ impl Addons {
                         l.report.error = Some(e);
                     }
                 }
-                fetch::write_json(&cache.join("report.json"), &l.report);
+                write_json(&cache.join("report.json"), &l.report);
             }
         }
         self.publish();
@@ -492,9 +492,9 @@ impl Addons {
             }
         };
         package::commit(&self.root, &id);
-        fetch::write_json(&cache.join("entries.json"), &entries);
-        fetch::write_json(&cache.join("firmware.json"), &firmware);
-        fetch::write_json(&cache.join("report.json"), &report);
+        write_json(&cache.join("entries.json"), &entries);
+        write_json(&cache.join("firmware.json"), &firmware);
+        write_json(&cache.join("report.json"), &report);
         {
             let mut guard = self.lock();
             let (loaded, prefs) = &mut *guard;

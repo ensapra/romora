@@ -23,6 +23,7 @@ pub mod throttle;
 mod verify;
 
 /// Where `m` is (or would be) installed in Romora's folders.
+#[cfg(not(target_os = "android"))]
 pub(crate) use app::target_dir as install_folder;
 pub use direct::download_verified;
 pub use job::{Status, Step, View};

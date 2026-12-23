@@ -4,18 +4,18 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::RwLock;
 
-use super::manifest::Manifest;
 use serde_json::{Value, json};
-use tauri::{Emitter, Manager};
 
 use crate::catalog::Manifest as Entry;
-use crate::locks::{MutexExt, RwLockExt};
+use crate::locks::RwLockExt;
+use crate::text::url_escape;
 
-use super::{Addons, app_version, manifest};
+use super::manifest::Manifest;
+use super::manifest;
 
+/// An address template of an Addon, for one entry.
 pub(super) fn fill(template: &str, m: &Entry) -> String {
-    let enc = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.~".contains(c) { c.to_string() } else { format!("%{:02X}", c as u32 & 0xff) }).collect::<String>();
-    template.replace("{source_id}", &enc(&m.source_id)).replace("{repo}", &m.source.repo)
+    template.replace("{source_id}", &url_escape(&m.source_id)).replace("{repo}", &m.source.repo)
 }
 
 /// Where installed Addons' files live, for scripts read at release time.
@@ -41,8 +41,7 @@ pub(super) fn context(addon: &Manifest) -> Value {
 pub(super) fn with_fields(url: &str, fields: &serde_json::Map<String, Value>) -> String {
     let mut out = url.to_string();
     for (id, v) in fields {
-        let v = v.as_str().unwrap_or_default();
-        let enc: String = v.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+        let enc = url_escape(v.as_str().unwrap_or_default());
         out = out.replace(&format!("{{field:{id}}}"), &enc);
     }
     out

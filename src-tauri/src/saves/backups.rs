@@ -5,19 +5,18 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::library::{Library, sanitize};
 use crate::romm::{self, Rom};
 use crate::storage::Place;
 use crate::sync::Keep;
 
+use super::SYNC_LOCK;
 use super::exchange::{Report, ready_to_change, sync_games, synced_rom};
 use super::files::{game_dir, local_files, write_atomic};
 use super::import::put_imported;
 use super::records::{META_DIR, meta_dir};
-use super::remote::Romm;
-use super::{SYNC_LOCK, save_dir};
 
 /// Backups kept per save file unless Settings says otherwise; older ones are removed.
 pub const BACKUPS_PER_FILE: usize = 10;

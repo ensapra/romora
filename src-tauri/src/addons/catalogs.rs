@@ -4,18 +4,18 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::manifest::Manifest;
-use super::package::Package;
-use serde_json::{Value, json};
-use tauri::{Emitter, Manager};
+use serde_json::Value;
 
 use crate::catalog::Manifest as Entry;
-use crate::locks::{MutexExt, RwLockExt};
+use crate::json_file::read_json;
+use crate::romm::now;
 
 use super::fields::{context, fields_of, with_fields};
+use super::manifest::Manifest;
+use super::package::Package;
 use super::prefs::Prefs;
 use super::view::Report;
-use super::{MAX_PROBLEMS, entries, fetch, manifest, now, script};
+use super::{MAX_PROBLEMS, fetch, script};
 
 /// Known BIOS and firmware dumps by console (RomM slug).
 pub type Firmware = BTreeMap<String, Vec<crate::catalog::KnownFile>>;
@@ -54,7 +54,7 @@ pub(super) fn retire(root: &Path, cache: &Path, prefs: &mut Prefs, id: &str) {
 
 pub(super) fn cached_entries(cache: &Path, addon: &str) -> Vec<Entry> {
     // Read back through the same checks, in case the copy on disk was edited.
-    let Some(Value::Array(items)) = fetch::read_json::<Value>(&cache.join("entries.json")) else { return Vec::new() };
+    let Some(Value::Array(items)) = read_json::<Value>(&cache.join("entries.json")) else { return Vec::new() };
     items
         .into_iter()
         .filter_map(|mut v| {
@@ -97,13 +97,14 @@ pub(super) async fn run_catalog(pkg: &Package, cache: &Path) -> Result<(Vec<Entr
 }
 
 /// Turns an Addon's fetched responses (by request id) into checked entries.
+#[cfg(test)]
 pub fn read_catalog(pkg: &Package, responses: serde_json::Map<String, Value>) -> Result<(Vec<Entry>, Report), String> {
     read_catalog_full(pkg, responses).map(|(entries, _, report)| (entries, report))
 }
 
 /// Entries, plus the firmware lists a profiles Addon may give: the script returns either an
 /// array of entries or `{ entries, firmware: { <console>: [{ name, size, md5 }] } }`.
-pub fn read_catalog_full(pkg: &Package, mut responses: serde_json::Map<String, Value>) -> Result<(Vec<Entry>, Firmware, Report), String> {
+pub(super) fn read_catalog_full(pkg: &Package, mut responses: serde_json::Map<String, Value>) -> Result<(Vec<Entry>, Firmware, Report), String> {
     let m = &pkg.manifest;
     let spec = m.catalog.as_ref().ok_or("has no catalog")?;
     if let Some(data) = &spec.data {

@@ -2,14 +2,15 @@
 mod adapter;
 mod types;
 
-pub use adapter::{copy_saf_document, copy_saf_document_limited, copy_saf_tree_document, display_tree, list_saf_tree, managed_import_root, tree_status};
-pub use types::{LocalFolder, SafUri, Selection};
+pub use adapter::{copy_saf_document, copy_saf_document_limited, copy_saf_tree_document, display_tree, list_saf_tree, managed_import_root};
+pub use types::{SafUri, Selection};
 
 pub use crate::android_storage::SafEntry;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::types::LocalFolder;
     use serde_json::json;
 
     #[test]

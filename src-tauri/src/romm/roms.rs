@@ -57,9 +57,9 @@ impl Rom {
 
 #[derive(Deserialize)]
 pub(super) struct Page {
-    items: Vec<Rom>,
+    pub(super) items: Vec<Rom>,
     #[serde(default)]
-    total: Option<u64>,
+    pub(super) total: Option<u64>,
 }
 
 /// Every game the account can see, all platforms.

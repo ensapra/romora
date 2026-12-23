@@ -47,7 +47,6 @@ pub struct PrepareOption {
     pub os: Option<Vec<String>>,
     pub gpu: Option<String>,
     pub license: Option<License>,
-    pub default: Option<bool>,
     #[serde(default)] pub required: bool,
 }
 
@@ -61,7 +60,6 @@ pub struct Subgame {
     #[serde(default)] pub args: Vec<String>,
     #[serde(default)] pub inputs: Vec<String>,
     #[serde(default, deserialize_with = "lenient::maybe_one_or_many")] pub saves: Option<Vec<String>>,
-    pub title_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

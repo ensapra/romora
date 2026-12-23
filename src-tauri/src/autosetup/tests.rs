@@ -1,9 +1,10 @@
-use super::*;
 use std::path::{Path, PathBuf};
-use crate::catalog::{Kind, Manifest};
+
+use crate::catalog::{self, Kind, Manifest};
 use crate::settings::WindowMode;
+
+use super::*;
 use super::adopt::adopt;
-use crate::catalog::{self, Kind};
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("romora-setup-{name}-{}", std::process::id()));

@@ -7,10 +7,9 @@ use serde::Serialize;
 use tauri::State;
 
 use super::{sanitize, Library};
-use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget, SourceConfig};
+use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
 use crate::romm;
 use crate::storage::Place;
-
 
 #[derive(Serialize)]
 pub struct SetupState {
@@ -278,11 +277,8 @@ pub fn set_prereleases(lib: State<'_, Library>, on: bool) -> Result<(), String> 
     lib.update_config(|c| c.settings.prereleases = on)
 }
 
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn android_folders_show_a_readable_place() {
         let display = |uri: &str| crate::platform::storage::display_tree(&crate::platform::storage::SafUri::parse(uri).unwrap());

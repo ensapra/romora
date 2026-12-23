@@ -1,6 +1,5 @@
 //! The saves list from RomM.
 
-use crate::locks::MutexExt;
 use serde::Serialize;
 use tauri::State;
 

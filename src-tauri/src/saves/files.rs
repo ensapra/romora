@@ -4,8 +4,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use tauri::{Emitter, Manager};
-
 use crate::library::sanitize;
 use crate::romm::{self, RemoteSave, Rom};
 

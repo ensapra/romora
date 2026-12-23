@@ -2,8 +2,7 @@
 
 use crate::catalog::Manifest;
 
-use super::adopt::adopt;
-use super::{achievements, bios, config, sync, values};
+use super::values;
 
 /// Checks the `[setup]` and `[[bios]]` parts of a manifest when the catalog is read.
 pub fn validate(m: &Manifest) -> Result<(), String> {

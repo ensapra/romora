@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::config::RommAuth;
 
 use super::sign_in::SIGN_IN_EXPIRED;
-use super::{get, http, json, short_error};
+use super::{http, short_error};
 
 /// `https://host/` from whatever the user typed: adds a scheme and drops a trailing `/api`.
 pub fn normalize_url(input: &str) -> Result<String, String> {

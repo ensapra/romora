@@ -1,14 +1,13 @@
 //! Settings › Saves.
 
 use serde::Serialize;
-use tauri::{Emitter, Manager, State};
+use tauri::State;
 
 use crate::library::Library;
 use crate::storage::Place;
-use crate::sync::Keep;
 
-use super::backups::{apply_backup_limit, backups_kept, prune_all_backups};
 use super::SYNC_LOCK;
+use super::backups::{apply_backup_limit, prune_all_backups};
 
 #[derive(Serialize)]
 pub struct SyncSettings {

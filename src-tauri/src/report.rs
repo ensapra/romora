@@ -366,18 +366,6 @@ pub fn issue_body(draft: &Draft, sys: &SystemInfo, logs: Option<&str>) -> (Strin
     (body, lines)
 }
 
-/// Percent-encodes a query value.
-fn encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() * 3);
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
-
 /// GitHub's new-issue page filled with `title` and the report without its log, which is
 /// too long for a link. `note` says where the full report is. Long descriptions are cut
 /// to keep the link working; the file always has everything.
@@ -388,11 +376,11 @@ pub fn new_issue_url(title: &str, body: &str, note: &str) -> String {
     };
     let base = format!(
         "https://github.com/{OWNER}/{REPO}/issues/new?template=in-app-report.md&title={}&body=",
-        encode(title)
+        crate::text::url_escape(title)
     );
     let mut text = short.as_str();
     let mut cut = false;
-    while base.len() + encode(text).len() > MAX_URL && !text.is_empty() {
+    while base.len() + crate::text::url_escape(text).len() > MAX_URL && !text.is_empty() {
         let mut end = text.len() * 3 / 4;
         while !text.is_char_boundary(end) {
             end -= 1;
@@ -401,9 +389,9 @@ pub fn new_issue_url(title: &str, body: &str, note: &str) -> String {
         cut = true;
     }
     if cut {
-        format!("{base}{}", encode(&format!("{text}…\n\n{note}\n")))
+        format!("{base}{}", crate::text::url_escape(&format!("{text}…\n\n{note}\n")))
     } else {
-        format!("{base}{}", encode(text))
+        format!("{base}{}", crate::text::url_escape(text))
     }
 }
 
@@ -669,6 +657,6 @@ mod tests {
         let long = Draft { description: "x".repeat(20_000), ..draft };
         let url = new_issue_url("t", &issue_body(&long, &sys(), None).0, "NOTE");
         assert!(url.len() <= MAX_URL);
-        assert!(url.ends_with(&encode("…\n\nNOTE\n")));
+        assert!(url.ends_with(&crate::text::url_escape("…\n\nNOTE\n")));
     }
 }

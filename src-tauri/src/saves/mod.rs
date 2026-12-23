@@ -24,16 +24,15 @@ pub use choose::*;
 pub use exchange::*;
 pub use files::{game_dir, has_save, sha1_hex};
 pub use import::*;
-pub use records::Record;
-pub use remote::{NoTransfers, Remote, Transfers};
+#[cfg(test)]
+pub use remote::NoTransfers;
+pub use remote::{Remote, Transfers};
 pub use settings::*;
 pub(crate) use files::{local_files, save_slot, set_aside, write_atomic};
 pub(crate) use records::{META_DIR, forget_records, load_records, save_records};
 pub(crate) use remote::{InDownloads, Romm};
 
 use std::path::PathBuf;
-
-use tauri::{Emitter, Manager};
 
 use crate::library::Library;
 

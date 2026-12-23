@@ -3,7 +3,6 @@
 use serde::{Deserialize, Serialize};
 
 use super::manifest::Support;
-use super::all;
 
 /// A game a recomp is built from. The player's ROM of this game is used to set it up.
 /// Where a project lives: its repository, which is also its identity across Addons.

@@ -1,12 +1,10 @@
 //! Addons as Settings shows them.
 
-use super::manifest::Capability;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
-use crate::locks::{MutexExt, RwLockExt};
-
-use super::{Addons, Loaded, entries, manifest, wallpapers};
+use super::manifest::Capability;
+use super::{Addons, Loaded, manifest};
 
 /// What the player has filled in for one Addon setting. Secrets never come back: `set`
 /// only says one is kept.

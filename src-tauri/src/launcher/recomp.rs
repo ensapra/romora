@@ -15,11 +15,6 @@ pub struct Prepared {
     pub fallback_env: Vec<(String, String)>,
 }
 
-pub async fn needs_original(install: &Path, game: &Path, repo: &str) -> Result<bool, String> {
-    let (install, game, repo) = (install.to_path_buf(), game.to_path_buf(), repo.to_string());
-    tauri::async_runtime::spawn_blocking(move || load(&install, &game, &repo)?.setup.map_or(Ok(true), |setup| setup.needs_original())).await.map_err(|e| e.to_string())?
-}
-
 #[derive(Clone)]
 struct ProfileLocation { source: PathBuf, runtime: PathBuf, data_parent: PathBuf, metadata_root: PathBuf, persistent_data: bool }
 struct ProfileDiscovery { locations: Vec<ProfileLocation>, appimage_root: Option<PathBuf> }

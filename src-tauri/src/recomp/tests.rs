@@ -25,7 +25,7 @@ impl Drop for Fixture { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&se
 struct FakeHost { commands: Vec<Command>, fail: bool, picks: BTreeMap<String, PathBuf>, asked: Vec<String>, options: BTreeMap<String, bool> }
 impl Host for FakeHost {
     fn pick(&mut self, input: &Input) -> Result<Option<PathBuf>, String> { self.asked.push(input.id.clone()); Ok(self.picks.get(&input.id).cloned()) }
-    fn option(&mut self, option: &PrepareOption) -> Result<bool, String> { Ok(self.options.get(&option.id).copied().unwrap_or(option.license.is_none() && option.default.unwrap_or(true))) }
+    fn option(&mut self, option: &PrepareOption) -> Result<bool, String> { Ok(self.options.get(&option.id).copied().unwrap_or(option.license.is_none())) }
     fn run(&mut self, cmd: &Command) -> Result<(), String> {
         self.commands.push(cmd.clone());
         if self.fail { return Err("Preparation failed".into()); }

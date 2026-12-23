@@ -12,11 +12,11 @@ use crate::romm::{self, Rom};
 use crate::storage::Place;
 use crate::sync::{Keep, SaveState, SyncAction, decide};
 
+use super::SYNC_LOCK;
 use super::backups::{Origin, apply_backup_limit, backup, checkpoint_local};
 use super::files::{game_dir, local_files, mtime, newest_by_name, sha1_hex, superseded, write_atomic};
 use super::records::{Record, load_records, record_key, save_records};
-use super::remote::{InDownloads, NoTransfers, Remote, Romm, Transfers};
-use super::{SYNC_LOCK, save_dir};
+use super::remote::{InDownloads, Remote, Transfers};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Conflict {
@@ -57,13 +57,14 @@ impl Report {
 
 /// Syncs every save file of one game. `answers` holds the player's choice for files they
 /// were asked about (a conflict, or a save gone from RomM).
+#[cfg(test)]
 pub async fn sync_rom(
     remote: &impl Remote,
     saves_root: &Path,
     rom: &Rom,
     answers: &HashMap<String, Keep>,
 ) -> Result<Report, String> {
-    sync_rom_reporting(remote, saves_root, rom, answers, &NoTransfers).await
+    sync_rom_reporting(remote, saves_root, rom, answers, &super::NoTransfers).await
 }
 
 /// `sync_rom`, telling `transfers` about each save sent or brought.

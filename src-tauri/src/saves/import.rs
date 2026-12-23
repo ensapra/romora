@@ -2,16 +2,16 @@
 
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::library::{Library, sanitize};
 use crate::storage::Place;
 use crate::sync::Keep;
 
+use super::SYNC_LOCK;
 use super::backups::{Origin, back_up_beside, backup};
 use super::exchange::{Report, ready_to_change, sync_games, synced_rom};
 use super::files::{SAVE_FORMATS, write_atomic};
-use super::{SYNC_LOCK, save_dir};
 
 /// Largest save file Romora imports: far above any console save, small enough to read whole.
 const IMPORT_LIMIT: u64 = 64 * 1024 * 1024;
