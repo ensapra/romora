@@ -277,21 +277,31 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  /** Opens Android's screen to uninstall an app; the player confirms it there. */
+  /**
+   * Opens Android's screen to uninstall an app and answers once the player has closed it:
+   * `removed` is whether Android no longer has the app.
+   */
   @Command
   fun uninstallPackage(invoke: Invoke) {
     try {
       val name = invoke.parseArgs(PackageArgs::class.java).packageName
       if (installedInfo(name) == null) {
-        invoke.resolve()
+        invoke.resolve(JSObject().apply { put("removed", true) })
         return
       }
-      val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$name")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      activity.startActivity(intent)
-      invoke.resolve()
+      // With a result asked for, the screen stays until the app is really gone.
+      val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$name")).putExtra(Intent.EXTRA_RETURN_RESULT, true)
+      startActivityForResult(invoke, intent, "uninstallResult")
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not open Android's uninstall screen")
     }
+  }
+
+  /** The uninstall screen closed. Its result code isn't trusted: Android itself is asked. */
+  @ActivityCallback
+  fun uninstallResult(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+    val name = invoke.parseArgs(PackageArgs::class.java).packageName
+    invoke.resolve(JSObject().apply { put("removed", installedInfo(name) == null) })
   }
 
   @Suppress("DEPRECATION")

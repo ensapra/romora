@@ -31,6 +31,12 @@ fn sdk() -> Option<u32> {
     })
 }
 
+/// Whether this is an Android device on API level `needed` or newer (an unreadable version
+/// counts: Android itself says no then).
+pub fn android_at_least(needed: u32) -> bool {
+    cfg!(target_os = "android") && sdk().is_none_or(|have| have >= needed)
+}
+
 /// Why an APK needing `abis` and `min_sdk` can't run on this device, or None when it can (or
 /// when this isn't Android, or nothing is known).
 pub fn android_mismatch(platform: &str, abis: &[String], min_sdk: Option<u32>) -> Option<String> {

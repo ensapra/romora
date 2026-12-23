@@ -61,7 +61,7 @@ public final class PatchedApps {
         if (archive == null) throw new IllegalArgumentException("Could not read the APK");
         try {
             pm.getPackageInfo(archive.packageName, 0);
-            if (!signedHere(context, archive.packageName)) throw new IllegalStateException("An official or differently signed copy is installed. Back up its saves and remove it yourself before installing a patched copy.");
+            if (!signedHere(context, archive.packageName)) throw new IllegalStateException("A copy from somewhere else is installed. Back up its saves and uninstall it first.");
         } catch (PackageManager.NameNotFoundException absent) { /* Fresh install. */ }
         PackageInfo owner = pm.getPackageInfo(context.getPackageName(), Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
         android.content.pm.Signature[] ownerSigners = Build.VERSION.SDK_INT >= 28 ? owner.signingInfo.getApkContentsSigners() : owner.signatures;

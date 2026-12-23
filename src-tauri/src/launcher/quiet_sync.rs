@@ -3,8 +3,8 @@
 //! A game is marked "saves pending" (in `play.json`) as soon as Android accepts its launch,
 //! and stays marked until its saves synced, so a Romora that Android closed during play, or a
 //! sync that failed, is caught up on the next app start (`on_start`, straight away) and before
-//! the next Play of that game. When Romora sees the game close (`game_watch`: Usage access, an
-//! app in its app container, a Handoff close notice), it syncs right away. Otherwise, back in
+//! the next Play of that game. When Romora sees the game close (`game_watch`: Usage access, or
+//! a Handoff close notice), it syncs right away. Otherwise, back in
 //! Romora, it waits until the game's save files stop changing, then collects and syncs them.
 //! Uploads keep a backup of the RomM copy they replace.
 
@@ -13,10 +13,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager};
 
-use super::bridge::{self, Bridge};
+use super::bridge::Bridge;
+use super::save_folder::{self, Located};
 use super::status::{emit, Stage};
 use super::{manifest, session, Launcher};
-use crate::catalog;
 use crate::handoff::saves::{Collected, GameSaves};
 use crate::library::{GameFile, Library};
 use crate::saves;
@@ -62,46 +62,14 @@ fn fingerprint(dirs: &[&Path]) -> Fingerprint {
     out
 }
 
-/// Where the game's emulator keeps its saves on this device, as at launch.
-/// Saves in the app's own shared folder are pulled into Romora's copy first.
+/// Where the game's emulator keeps its saves on this device, as at launch. Saves in the app's
+/// own storage are pulled into Romora's copy first, so call it again to see newer ones.
 fn emulator_saves(app: &AppHandle, game: &GameFile) -> Result<Option<Bridge>, String> {
-    let Some(choice) = app.state::<Launcher>().records.get(&game.id).choice else { return Ok(None); };
-    let m = manifest(&choice)?;
-    let platform = catalog::current_platform();
-    if let Some(package) = super::app_folders::package(app, &m, platform) {
-        match super::app_folders::patched(app, &m.saves, platform, &game.platform, &package, &game.id) {
-            Ok(Some((loc, folder))) => {
-                let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform,
-                    shared: None, provider: Some(&folder.copy), app_files: None };
-                return Ok(bridge::folder(std::slice::from_ref(&loc), platform, &at));
-            }
-            Err(e) => return Err(format!("Patched saves unavailable: {e}")),
-            Ok(None) => {}
-        }
-    }
-    Ok(emulator_saves_unpatched(app, game))
-}
-
-fn emulator_saves_unpatched(app: &AppHandle, game: &GameFile) -> Option<Bridge> {
-    let choice = app.state::<Launcher>().records.get(&game.id).choice?;
-    let m = manifest(&choice).ok()?;
-    let platform = catalog::current_platform();
-    let shared = match super::app_folders::package(app, &m, platform) {
-        Some(package) => crate::platform::applications::shared_root_for(app, &package),
-        None => crate::platform::applications::shared_root(app),
-    };
-    let app_files = super::app_folders::package(app, &m, platform).and_then(|p| crate::platform::container::app_folders(app, &p));
-    let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
-    match bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()) {
-        Some(loc) => {
-            let package = super::app_folders::package(app, &m, platform)?;
-            let folder = super::app_folders::open(app, loc, &package, false)
-                .map_err(|e| log::warn!("game {}: app folder unavailable: {e}", game.id))
-                .ok()??;
-            bridge::folder(std::slice::from_ref(loc), platform, &bridge::Where { provider: Some(&folder.copy), ..at })
-        }
-        None => bridge::folder(&m.saves, platform, &at),
-    }
+    let Some(choice) = app.state::<Launcher>().records.get(&game.id).choice else { return Ok(None) };
+    Ok(match save_folder::locate(app, &manifest(&choice)?, game, false)? {
+        Located::At(folder) => Some(folder.bridge),
+        Located::NotYet(_) | Located::Nowhere => None,
+    })
 }
 
 /// Marks a game's saves as waiting for a sync. `since`: unix seconds the session started.
@@ -205,8 +173,6 @@ async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
         Ok(bridge) => bridge,
         Err(e) => return report(&app, &game_id, Err(e)),
     };
-    // Experimental: an app in Romora's app container says when it closed.
-    let contained = app.state::<Launcher>().records.get(&game_id).choice.and_then(|c| manifest(&c).ok()).and_then(|m| super::app_folders::package(&app, &m, catalog::current_platform()));
     let dirs: Vec<PathBuf> = bridge.iter().map(|b| b.dir.clone()).chain([game.save_dir.clone()]).collect();
     let look = || fingerprint(&dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
     let start = std::time::Instant::now();
@@ -219,19 +185,7 @@ async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
         if app.state::<Launcher>().is_playing() || app.state::<Launcher>().records.get(&game_id).pending_sync.is_none() {
             return;
         }
-        let running = match &contained {
-            Some(package) => {
-                let (app, package) = (app.clone(), package.clone());
-                tauri::async_runtime::spawn_blocking(move || crate::platform::container::running(&app, &package)).await.ok().flatten()
-            }
-            None => None,
-        };
-        // Still running in the container: Romora is in front, so the app sits in the
-        // background (Android apps stay alive there until the system or the player closes
-        // them). Its saves sync once its save folder has been quiet for a while, as for apps
-        // outside the container, rather than waiting for a close that may never come.
         let closed = std::mem::take(&mut closed_now)
-            || running == Some(false)
             || match &handoff {
                 Some((found, _)) => found.closed(&app).await,
                 None => false,

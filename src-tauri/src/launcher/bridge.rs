@@ -15,6 +15,7 @@ use crate::save_files::{self, ARCHIVE};
 pub(super) const SAVE_EXTENSIONS: &[&str] = &["sav", "srm", "eep", "fla", "sra", "mpk", "dsv", "mcd", "mcr", "rtc", "nv", "ram", "eeprom", "flash"];
 
 /// Folder values for `[[saves]]` paths.
+#[derive(Clone, Copy)]
 pub struct Where<'a> {
     pub install: &'a Path,
     /// The folder of the program Romora starts (its working folder).
@@ -26,9 +27,18 @@ pub struct Where<'a> {
     pub shared: Option<&'a Path>,
     /// Android: Romora's private copy of the app's shared folder, for `{provider}`.
     pub provider: Option<&'a Path>,
-    /// Android: the app's own folders, for `{app_files}` and `{app_data}`; known only for
-    /// apps in Romora's app container.
-    pub app_files: Option<&'a crate::platform::container::AppFolders>,
+    /// Android: the app's own folders, for `{app_files}` and `{app_data}`; known only where
+    /// Romora can read them (its copy of a patched app's, see `app_folders`).
+    pub app_files: Option<&'a AppFolders>,
+}
+
+/// Where the folders an Android app keeps to itself can be read.
+#[derive(Debug, Clone)]
+pub struct AppFolders {
+    /// `Android/data/<package>/files` (`{app_files}`).
+    pub files: PathBuf,
+    /// `/data/data/<package>`, the app's private folder (`{app_data}`).
+    pub data: PathBuf,
 }
 
 /// Where an emulator keeps this game's saves, and how to tell them apart.
@@ -52,28 +62,23 @@ pub fn location<'l>(locations: &'l [SaveLocation], platform: &str, system: &str)
         .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(system)).min_by_key(|l| l.systems.is_empty()))
 }
 
-/// The save location to use here: for an app in Romora's app container, its own files folder
-/// (`{app_files}`) wins when the entry gives one; elsewhere that folder is locked, so such
-/// locations are left out.
-///
-/// On Android a location is only usable where Romora can reach it: in shared storage, through
-/// the app's shared folder (`{provider}`), or in the app's own folders for an app in the
-/// container. One rule for before and after the game, so both use the same folder.
-pub fn reachable<'l>(locations: &'l [SaveLocation], platform: &str, at: &Where) -> Option<&'l SaveLocation> {
-    let android = platform == "android";
-    let usable = |l: &SaveLocation, own: bool| match own {
+/// The save location for this platform and console, among those in the app's own folders
+/// (`own`) or among the others. On Android only locations Romora can reach count: shared
+/// storage, or the app's shared folder (`{provider}`).
+pub fn pick<'l>(locations: &'l [SaveLocation], platform: &str, system: &str, own: bool) -> Option<&'l SaveLocation> {
+    let usable = |l: &SaveLocation| match own {
         true => l.in_app_files(),
-        false => !l.in_app_files() && (!android || l.in_shared_storage() || l.provider.is_some()),
+        false => !l.in_app_files() && (platform != "android" || l.in_shared_storage() || l.provider.is_some()),
     };
-    let pick = |own: bool| {
-        crate::catalog::platform_ids(platform)
-            .chain(["*"])
-            .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(at.system) && usable(l, own)).min_by_key(|l| l.systems.is_empty()))
-    };
-    match at.app_files {
-        Some(_) => pick(true).or_else(|| pick(false)),
-        None => pick(false),
-    }
+    crate::catalog::platform_ids(platform)
+        .chain(["*"])
+        .find_map(|p| locations.iter().filter(|l| l.platform == p && l.covers(system) && usable(l)).min_by_key(|l| l.systems.is_empty()))
+}
+
+/// The save location to use here: the app's own folders win where Romora can read them;
+/// elsewhere they are locked, so such locations are left out.
+fn reachable<'l>(locations: &'l [SaveLocation], platform: &str, at: &Where) -> Option<&'l SaveLocation> {
+    at.app_files.and_then(|_| pick(locations, platform, at.system, true)).or_else(|| pick(locations, platform, at.system, false))
 }
 
 /// `path` with the folder placeholders filled in, or None when one is unknown here.
@@ -201,14 +206,25 @@ fn find_picked(find: &SaveFind, at: &Where) -> Option<PathBuf> {
 
 /// The emulator's save folder for this platform, or None when the entry has no usable one
 /// (or the player hasn't picked the folder in the program yet: see `unpicked`).
+///
+/// An app that lets the player choose (PPSSPP) may keep nothing in its own folder because its
+/// saves are in the one they picked: then that one is it.
 pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<Bridge> {
-    let loc = reachable(locations, platform, at)?;
+    let own = resolve(reachable(locations, platform, at)?, at);
+    if at.app_files.is_some() && own.as_ref().is_none_or(|b| crate::library::dir_size(&b.dir) == 0) {
+        let picked = pick(locations, platform, at.system, false).filter(|l| l.find.is_some()).and_then(|l| resolve(l, at));
+        return picked.or(own);
+    }
+    own
+}
+
+/// The folder a location stands for on this device.
+fn resolve(loc: &SaveLocation, at: &Where) -> Option<Bridge> {
     let path = match loc.path.contains("{found}") {
         true => loc.path.replace("{found}", &find_picked(loc.find.as_ref()?, at)?.to_string_lossy()),
         false => loc.path.clone(),
     };
-    let path = fill(&path, at)?;
-    let dir = expand(&path)?;
+    let dir = expand(&fill(&path, at)?)?;
     // Named after the layout, or the location as the entry gives it, so every device (and
     // every entry with the same layout) finds the same archive.
     Some(Bridge { dir, matching: loc.matching, archive: archive_name(loc) })
@@ -310,6 +326,14 @@ fn placed(save_dir: &Path) -> Placed {
 
 fn note_placed(save_dir: &Path, placed: &Placed) -> Result<(), String> {
     save_files::write(&save_dir.join(PLACED), &serde_json::to_vec(placed).map_err(|e| e.to_string())?)
+}
+
+/// Forgets what was put in `dir`, when it didn't reach the program after all, so the next start
+/// puts it in again instead of taking the program's older save for progress.
+pub fn forget_placed(save_dir: &Path, dir: &Path) -> Result<(), String> {
+    let mut known = placed(save_dir);
+    known.retain(|path, _| !Path::new(path).starts_with(dir));
+    note_placed(save_dir, &known)
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -493,25 +517,60 @@ mod tests {
     }
 
     #[test]
-    fn container_app_files_are_known_only_for_container_apps() {
-        let own = crate::platform::container::AppFolders {
-            files: PathBuf::from("/c/storage/emulated/0/Android/data/com.sky.SkyEmu/files"),
-            data: PathBuf::from("/c/data/user/0/com.sky.SkyEmu"),
-        };
-        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Golden Sun.gba"), system: "gba", shared: None, provider: None, app_files: Some(&own) };
-        let loc = SaveLocation { platform: "android".into(), path: "{app_files}".into(), ..Default::default() };
-        let b = folder(std::slice::from_ref(&loc), "android", &at).unwrap();
-        assert_eq!((b.dir, b.matching), (own.files.clone(), SaveMatching::Rom));
-        let private = SaveLocation { platform: "android".into(), path: "{app_data}/files/saves".into(), ..Default::default() };
-        assert_eq!(folder(&[private], "android", &at).unwrap().dir, PathBuf::from("/c/data/user/0/com.sky.SkyEmu/files/saves"));
-        // An app installed in Android itself: its own folder is locked, so nothing is guessed.
-        assert_eq!(folder(std::slice::from_ref(&loc), "android", &Where { app_files: None, ..at }), None);
-        // Beside a location for the app installed in Android, the container's own folder wins
-        // in the container, and the other one is used outside it.
-        let picked = SaveLocation { platform: "android".into(), path: "{storage}/Emu".into(), ..Default::default() };
-        let both = [picked.clone(), loc.clone()];
-        assert_eq!(reachable(&both, "android", &at).map(|l| l.path.as_str()), Some("{app_files}"));
-        assert_eq!(reachable(&both, "android", &Where { app_files: None, ..at }).map(|l| l.path.as_str()), Some("{storage}/Emu"));
+    fn an_apps_own_folders_are_used_only_where_romora_reads_them() {
+        let own = AppFolders { files: PathBuf::from("/copy/files"), data: PathBuf::from("/copy/data") };
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Golden Sun.gba"), system: "gba", shared: Some(Path::new("/s/Romora")), provider: None, app_files: Some(&own) };
+        let locked = Where { app_files: None, ..at };
+        let files = loc("android", "{app_files}/saves");
+        let dir = |locs: &[SaveLocation], at: &Where| folder(locs, "android", at).map(|b| b.dir);
+        assert_eq!(dir(&[files.clone()], &at), Some("/copy/files/saves".into()));
+        assert_eq!(dir(&[loc("android", "{app_data}/files/saves")], &at), Some("/copy/data/files/saves".into()));
+        // An app from elsewhere: its own folder is locked, so nothing is guessed.
+        assert_eq!(dir(&[files.clone()], &locked), None);
+        // Beside a shared location, its own folder wins where it can be read.
+        let both = [loc("android", "{storage}/Emu"), files.clone()];
+        assert_eq!(dir(&both, &at), Some("/copy/files/saves".into()));
+        assert_eq!(dir(&both, &locked), Some("/s/Emu".into()));
+        // A location for the game's console wins over the general one.
+        let psp = SaveLocation { systems: vec!["psp".into()], ..loc("android", "{app_data}/psp") };
+        assert_eq!(dir(&[files.clone(), psp.clone()], &Where { system: "psp", ..at }), Some("/copy/data/psp".into()));
+        assert_eq!(dir(&[files, psp], &at), Some("/copy/files/saves".into()));
+    }
+
+    #[test]
+    fn a_folder_picked_in_the_app_is_used_when_its_own_holds_nothing() {
+        let root = tmp("own-or-picked");
+        let (storage, own) = (root.join("storage"), AppFolders { files: root.join("own/files"), data: root.join("own/data") });
+        let shared = storage.join("Romora");
+        let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared), provider: None, app_files: Some(&own) };
+        let picked = SaveLocation { find: Some(SaveFind { marker: "SYSTEM/ppsspp.ini".into(), pick: "{storage}/PSP".into(), search: None }), ..loc("android", "{found}/SAVEDATA") };
+        let locs = [picked, loc("android", "{app_files}/PSP/SAVEDATA")];
+        let dir = || folder(&locs, "android", &at).unwrap().dir;
+        std::fs::create_dir_all(own.files.join("PSP/SAVEDATA")).unwrap();
+        assert_eq!(dir(), own.files.join("PSP/SAVEDATA"), "no folder picked");
+        std::fs::create_dir_all(storage.join("PSP/SYSTEM")).unwrap();
+        std::fs::write(storage.join("PSP/SYSTEM/ppsspp.ini"), b"").unwrap();
+        assert_eq!(dir(), storage.join("PSP/SAVEDATA"));
+        std::fs::create_dir_all(own.files.join("PSP/SAVEDATA/ULUS1")).unwrap();
+        std::fs::write(own.files.join("PSP/SAVEDATA/ULUS1/DATA.BIN"), b"save").unwrap();
+        assert_eq!(dir(), own.files.join("PSP/SAVEDATA"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn a_save_that_did_not_reach_the_app_goes_in_again() {
+        let (saves, copy) = (tmp("forget-saves"), tmp("forget-copy"));
+        let rom = Path::new("/games/gba/Pokemon.gba");
+        let bridge = Bridge { dir: copy.clone(), matching: SaveMatching::Rom, archive: None };
+        std::fs::write(saves.join("Pokemon.sav"), b"synced").unwrap();
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        // Copying it into the app failed, and the next pull brings the app's older save back.
+        forget_placed(&saves, &copy).unwrap();
+        std::fs::write(copy.join("Pokemon.sav"), b"older").unwrap();
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap(), 1);
+        assert_eq!(std::fs::read(copy.join("Pokemon.sav")).unwrap(), b"synced");
+        std::fs::remove_dir_all(saves).ok();
+        std::fs::remove_dir_all(copy).ok();
     }
 
     #[test]
