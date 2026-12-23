@@ -56,6 +56,10 @@ pub struct Job {
     /// Unix seconds.
     pub added: i64,
     pub finished: Option<i64>,
+    /// Someone pressed Play and waits for it: it starts right away, beside the others. Until it
+    /// has started; paused and resumed it takes its turn.
+    #[serde(skip)]
+    pub awaited: bool,
 }
 
 impl Job {
@@ -76,6 +80,7 @@ impl Job {
             validator: None,
             added: now,
             finished: None,
+            awaited: false,
         }
     }
 

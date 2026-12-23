@@ -230,10 +230,13 @@ fn wanted(app: &AppHandle, u: &AppUpdate) -> bool {
     app.state::<Library>().settings().auto_update_apps && !u.declined && FAILED.locked().get(&u.id) != Some(&u.latest)
 }
 
-/// Installs an update through Downloads and waits for it.
-async fn install(app: &AppHandle, u: &AppUpdate) -> Result<(), String> {
+/// Installs an update through Downloads and waits for it. `playing`: Play waits for it too.
+async fn install(app: &AppHandle, u: &AppUpdate, playing: bool) -> Result<(), String> {
     // Refused before it starts (Android: a copy Romora can't replace): said once, not at every Play.
     let job = downloads::queue_app_version(app, &u.id, Some(u.latest.clone())).inspect_err(|_| drop(FAILED.locked().insert(u.id.clone(), u.latest.clone())))?;
+    if playing {
+        app.state::<Downloads>().hurry(&job);
+    }
     let result = until_installed(app, &job).await;
     if let Err(e) = &result {
         log::warn!("{} was not updated to {}: {e}", u.id, u.latest);
@@ -279,6 +282,7 @@ pub async fn before_launch(app: &AppHandle, m: &Manifest, game_id: &str) -> Opti
     let job = format!("app:{}", m.id);
     match app.state::<Downloads>().find(&job).map(|j| j.status) {
         Some(Status::Queued | Status::Running) => {
+            app.state::<Downloads>().hurry(&job);
             let e = until_installed(app, &job).await.err()?;
             return Some(format!("{} was not updated: {e}", m.name));
         }
@@ -309,7 +313,7 @@ pub async fn before_launch(app: &AppHandle, m: &Manifest, game_id: &str) -> Opti
     if matches!(crate::launcher::collect_waiting_saves(app, game_id).await, Err(_) | Ok(crate::launcher::Waiting::StillOpen)) {
         return None;
     }
-    let e = install(app, &update).await.err()?;
+    let e = install(app, &update, true).await.err()?;
     Some(format!("{} was not updated to {}: {e}", m.name, update.latest))
 }
 
@@ -364,7 +368,7 @@ async fn run(app: &AppHandle) {
             return;
         }
         // Each notes its own failure; the next one goes on.
-        let _ = install(app, &u).await;
+        let _ = install(app, &u, false).await;
     }
 }
 
