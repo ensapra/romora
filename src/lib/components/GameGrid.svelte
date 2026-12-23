@@ -1,10 +1,16 @@
 <script lang="ts">
-  import type { Section } from "$lib/utils/libraryGroups";
+  import type { GameSection } from "$lib/utils/libraryGroups";
   import type { Game } from "$lib/api/api";
   import GameCard from "./GameCard.svelte";
-  import { askDownload, cardJob, installStage, jobFor, lib, playOrShow, removeGame, toggleDownload } from "$lib/state/state.svelte";
-  import { coverHeight, prefs } from "$lib/state/prefs.svelte";
+  import { jobFor, toggleDownload } from "$lib/state/downloads.svelte";
+  import { askDownload, cardJob, installStage } from "$lib/state/installs.svelte";
+  import { playOrShow } from "$lib/state/play.svelte";
+  import { removeGame } from "$lib/state/removal.svelte";
+  import { lib } from "$lib/state/state.svelte";
+  import { coverHeight } from "$lib/state/prefs.svelte";
   import { byRecentPlay } from "$lib/utils/order";
+  import Section from "$lib/ui/Section.svelte";
+  import EmptyState from "$lib/ui/EmptyState.svelte";
 
   let {
     games,
@@ -17,7 +23,7 @@
     games: Game[];
     query: string;
     /** Titled sections, already filtered and ordered; without them, one grid of `games`. */
-    groups?: Section[];
+    groups?: GameSection[];
     onInfo: (g: Game, cover: string | null) => void;
     home?: boolean;
     focusId?: string;
@@ -32,18 +38,17 @@
     return s.kind === "emulator" ? "Emu" : "Port";
   }
   const style = $derived(
-    `--art-ratio: ${prefs.homeArtShape === "square" ? "1 / 1" : "3 / 4"}; --cover-height: ${coverHeight()}`,
+    `--cover-height: ${coverHeight()}`,
   );
 
   const shown = $derived(
     byRecentPlay(games.filter((g) => g.name.toLowerCase().includes(query.trim().toLowerCase()))),
   );
   const empty = $derived(groups ? groups.every((g) => g.list.length === 0) : shown.length === 0);
-  const sectionId = (id: string) => `group-${id}`;
 </script>
 
 {#if empty && query}
-  <p class="muted none">Nothing matches “{query}”.</p>
+  <EmptyState text="Nothing matches “{query}”." />
 {/if}
 
 {#snippet grid(list: Game[])}
@@ -52,7 +57,6 @@
       <div class="home-card" data-home-card data-game-id={g.id} class:selected={focusId === g.id}>
       <GameCard
         game={g}
-        {home}
         hideActions={!!focusId}
         stage={installStage(g.id)}
         onDownload={() => askDownload(g)}
@@ -71,10 +75,7 @@
 
 {#if groups}
   {#each groups as s (s.id)}
-    <section class="group" id={sectionId(s.id)} aria-label={s.title}>
-      <h3 class="section section-title focus-hide">{s.title} <span class="count">{s.list.length}</span></h3>
-      {@render grid(s.list)}
-    </section>
+    <Section title={s.title} count={s.list.length} class="group" id="group-{s.id}">{@render grid(s.list)}</Section>
   {/each}
 {:else}
   {@render grid(shown)}
@@ -90,7 +91,8 @@
   }
   .home-card { min-width: 0; }
   /* Options open: every grid joins one column, so the gaps between them match the gaps inside. */
-  :global(.home-focused) .group + .group { margin-top: 14px; }
+  :global(.home-focused .group) { margin-bottom: 14px; }
+  :global(.home-focused .group > .head) { display: none; }
   /* The rail's column is a card plus the selected card's extra width. Other cards sit on its right
      edge, next to the panel; the selected one fills it. */
   /* Shared with AppRail (ports and emulators), so it sets its own display: a rail's own scoped
@@ -147,7 +149,7 @@
     }
     :global(.home-focused .home-collection[data-more-left]) { --fade-left: 48px; }
     :global(.home-focused .home-collection[data-more-right]) { --fade-right: 48px; }
-    :global(.home-focused) .group { display: contents; }
+    :global(.home-focused .group) { display: contents; }
     :global(.home-focused .home-grid) { display: flex; align-items: flex-end; gap: 10px; width: auto; margin: 0 !important; }
     :global(.home-focused .home-card) { flex: none; width: 92px; }
     :global(.home-focused .home-card.selected) { width: 108px; }
@@ -161,22 +163,5 @@
     .grid {
       gap: 16px 12px;
     }
-  }
-  .section {
-    margin: 8px 0 14px;
-  }
-  /* Jumps and controller moves stop below the sticky console bar, not under it. */
-  .group {
-    scroll-margin-top: calc(var(--titlebar, 0px) + 64px);
-  }
-  .group .grid :global(button) {
-    scroll-margin-top: calc(var(--titlebar, 0px) + 72px);
-  }
-  .group + .group {
-    margin-top: 30px;
-  }
-  .none {
-    padding: 40px 0;
-    text-align: center;
   }
 </style>

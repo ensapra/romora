@@ -7,6 +7,7 @@
   // Lay tiles out in a `.tile-grid` (or `.tile-grid.square` for emulators) or a ScrollRow.
   import type { StoreItem } from "$lib/api/api";
   import { updateFor } from "$lib/state/appUpdates.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import StoreArt from "./StoreArt.svelte";
 
   let {
@@ -52,17 +53,18 @@
   class:stacked={stack > 1}
   data-card
   data-item={item.id}
+  data-hint={stack > 1 ? "Open" : railed ? "Show" : "Details"}
   data-home-card={railed ? undefined : ""}
   data-game-id={railed ? undefined : item.id}
   role={onclick ? undefined : "group"}
   aria-label={onclick ? undefined : name}
   {onclick}
 >
-  <span class="art"><StoreArt {item} console={inConsole} ribbon={false} tall={port} /></span>
+  <span class="art"><StoreArt {item} console={inConsole} tall={port} /></span>
   {#if badge}
     <!-- Two overlapping squares (a copy, not the original) and what kind of port it is. -->
     <span class="badge" class:count={stack > 1} aria-label={badge} title={stack > 1 ? `${stack} ports of ${name}` : `${badge}: a native PC version, not the original game`}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16" /></svg>
+      <span class="mark"><Icon name="port" size="13px" /></span>
       {#if stack > 1}{stack}{/if}
     </span>
   {/if}
@@ -94,8 +96,9 @@
   button.app-tile:hover,
   button.app-tile:focus-visible {
     transform: translateY(-2px);
+  }
+  button.app-tile:hover:not(:focus-visible) {
     border-color: var(--accent);
-    outline: none;
   }
   .art {
     position: absolute;
@@ -109,7 +112,7 @@
     display: flex;
     flex-direction: column;
     padding: 16px 10px 8px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--scrim) 0%, transparent), color-mix(in srgb, var(--scrim) 70%, transparent) 14px, color-mix(in srgb, var(--scrim) 90%, transparent) 100%);
+    background: var(--cover-foot);
     color: var(--media-white);
   }
   .name {
@@ -118,7 +121,7 @@
   }
   .sub {
     font-size: var(--font-xs);
-    color: #d3d7df;
+    color: var(--media-muted);
   }
   .name,
   .sub {
@@ -146,13 +149,7 @@
     backdrop-filter: blur(4px);
   }
   .badge.count { padding: 3px 7px 3px 5px; }
-  .badge svg {
-    width: 13px;
-    height: 13px;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 2;
-  }
+  .badge .mark { color: var(--accent); }
   /* A stack: the tiles behind peek out at the top. */
   .stacked {
     overflow: visible;
@@ -213,8 +210,7 @@
   .square .details {
     background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--scrim) 55%, transparent) 14px, color-mix(in srgb, var(--scrim) 80%, transparent));
   }
-  button.square:hover,
-  button.square:focus-visible {
+  button.square:hover:not(:focus-visible) {
     border-color: var(--accent);
   }
   .square .tag {

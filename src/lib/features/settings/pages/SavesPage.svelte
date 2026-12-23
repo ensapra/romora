@@ -5,6 +5,7 @@
   import SettingRow from "$lib/ui/SettingRow.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import { api, type SaveChoice, type SetupState } from "$lib/api/api";
+  import { formatBytes, plural } from "$lib/utils/format";
 
   let { setup }: { setup: SetupState } = $props();
 
@@ -21,12 +22,7 @@
   let clearing = $state(false);
   let clearNote = $state("");
 
-  function size(n: number) {
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
-    if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
-    return `${Math.max(1, Math.round(n / 1e3))} KB`;
-  }
-  const backupsText = (t: { files: number; bytes: number }) => `${t.files} ${t.files === 1 ? "backup" : "backups"} · ${size(t.bytes)}`;
+  const backupsText = (t: { files: number; bytes: number }) => `${plural(t.files, "backup")} · ${formatBytes(t.bytes)}`;
   const count = () => api.clearSaveBackups(false).then((t) => (kept = t)).catch(() => {});
 
   /** Deletes every save backup on this device, after the button's confirmation. */

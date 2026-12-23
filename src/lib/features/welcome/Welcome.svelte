@@ -4,9 +4,9 @@
   import { api, type ServerInfo } from "$lib/api/api";
   import { platform } from "$lib/platform/platform.svelte";
 
-  import { onMount } from "svelte";
-  import { focusFirst, onAction } from "$lib/state/gamepad.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
+  import { onMount, tick } from "svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusSoon } from "$lib/input/focus";
 
   let { canPickFolder = true, onDone }: { canPickFolder?: boolean; onDone: () => void } = $props();
 
@@ -33,7 +33,7 @@
     error = "";
     history = [...history, step];
     step = next;
-    queueMicrotask(() => focusFirst());
+    start();
   }
 
   function back() {
@@ -41,18 +41,12 @@
     error = "";
     step = history[history.length - 1];
     history = history.slice(0, -1);
-    queueMicrotask(() => focusFirst());
+    start();
   }
 
-  onMount(() => {
-    focusFirst();
-    return onAction((a) => {
-      if (a !== "back" || busy || !history.length) return;
-      if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-      back();
-      return true;
-    });
-  });
+  /** Each step starts on what it asks: the answer picked, the first field, or the way on. */
+  const start = () => void tick().then(() => focusSoon('.choice[aria-pressed="true"], form input, .actions .primary'));
+  onMount(start);
 
   async function run(task: () => Promise<void>) {
     busy = true;
@@ -101,7 +95,7 @@
 
 </script>
 
-<div class="welcome">
+<div class="welcome" use:controls={{ anywhere: true, back: history.length > 0 && !busy && { label: "Back", run: back } }}>
   <div class="panel">
     <Logo full class="logo" />
 
@@ -180,8 +174,6 @@
   </div>
 </div>
 
-<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Back" }]} />
-
 <style>
   .welcome {
     min-height: calc(100vh - var(--titlebar, 0px));
@@ -235,10 +227,8 @@
     gap: 8px;
     transition: border-color 0.15s, background 0.15s;
   }
-  .choice:hover:not(:disabled),
-  .choice:focus-visible {
+  .choice:hover:not(:disabled) {
     border-color: var(--accent);
-    outline: none;
   }
   .label {
     font-weight: 600;

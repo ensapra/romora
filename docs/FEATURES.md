@@ -27,7 +27,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Load games from RomM (paged) | ✅ | live | |
 | Multiple game sources (RomM servers and local folders) | ✅ | unit (ID routing, removal, token keys, redaction) | The first source keeps its game ids and is the one RomM save sync uses; added sources get their own ids, keychain entry, download folder and saves folder. One unavailable source does not hide the others. Removing a source keeps all its files |
 | Artwork from RomM, cached | ✅ | — | |
-| Artwork source order, per-game provider choice, custom cover and refresh | ✅ | unit (source order, cache IDs, URLs) | Settings › Appearance. Provider caches are isolated; online artwork is on by default. Custom PNG, JPEG or WebP images (up to 8 MB) are copied into Romora's cache |
+| Artwork source order | ✅ | unit (source order, cache IDs, URLs) | Settings › Appearance. Provider caches are isolated; online artwork is on by default. |
 | Artwork at the size each view needs, live refresh, clear artwork cache | ✅ | unit (cache clearing), ui (clear button) | Cards and lists ask RomM for its small thumbnail, the info panel for the large cover. Changing any artwork setting, a game's artwork or clearing the cache updates open views at once. Every web picture (Store icons, banners, screenshots, badges) is kept in the same cache through the `picture` scheme. Settings › Library › "Clear artwork cache" empties Romora's own cache only; covers you picked yourself stay |
 | Artwork for folder games: a picture next to the game (same name, or `cover.png` in a game folder) | ✅ | unit | Copied into Romora's cache |
 | Artwork for folder games from libretro-thumbnails | ✅ | unit (URLs) | On by default (switched on once for installs that had it off): the libretro thumbnails switch in Settings › Addons; its place among cover sources is in Settings › Appearance. Matched by console and file name, so No-Intro / Redump names work best. Misses are remembered |
@@ -97,12 +97,14 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Controller-first navigation (spatial focus, LB/RB tabs) | ✅ | ui (fake gamepad, keyboard) | Keyboard works too (arrows, Esc, I, PageUp/PageDown). Rows stay rows, focus never falls off the page, panels and Settings sections take focus and give it back, Left/Right flip the Store banner |
-| Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | ui | Switch swaps confirm/back |
-| Button glyphs shown when a controller is connected | ✅ | ui | |
-| Back from any tab returns to Play; hint bar shows it | ✅ | ui | |
+| Everything works with the controller alone: spatial focus that keeps its row and column, LB/RB tabs, LT/RT jumps, held directions speed up | ✅ | unit (moves, pads), ui (pad-only run from welcome to play, every control on every screen reached) | Keyboard does the same (arrows, Enter, Esc, I, X, PageUp/PageDown, Shift + PageUp/PageDown, Home/End) |
+| Focus comes back where it was: per tab, after a dialog or a game's info, when a list changes | ✅ | ui | Never lost to the page; dialogs keep it inside |
+| Button layout setting: Auto, Xbox, PlayStation, Switch | ✅ | unit, ui | Switch swaps confirm/back |
+| Hints at the foot say what each button does on the focused item, in the glyphs of the pad in use | ✅ | ui | Keys for the keyboard; hidden with mouse or touch. Switches as soon as another input is used |
+| X refreshes the tab and reconnects RomM (F5 or Ctrl+R on a keyboard) | ✅ | unit, ui | Same as the header's Refresh |
 | Right stick scrolls long text and lists | ✅ | preview | |
-| Several controllers: the last one used drives the UI | ✅ | preview | |
+| Controller vibration on a press and at the end of a list | 🟡 | — | Settings › Appearance, off by default. Needs a device check |
+| Several controllers: the last one used drives the UI; plugged in or out at any time | ✅ | ui | |
 | Input ignored while another window (a running game) is in front | ✅ | ui | |
 | Android: back gesture and controller B stay in Romora; d-pad and A key copies ignored | 🟡 | ui (key copies), device | Needs a device check |
 

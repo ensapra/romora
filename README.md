@@ -89,7 +89,7 @@ capability contract and the distinction between automated evidence and real-devi
   games and saves: when off, removing a game only removes its port, or its emulator if no
   other game uses it.
 - **Artwork** from next to your games, RomM, libretro-thumbnails or Wikipedia (both on by
-  default, so games have covers without RomM, new releases too), in the order you choose, plus custom covers. Every picture is kept in the
+  default, so games have covers without RomM, new releases too), in the order you choose. Every picture is kept in the
   app's cache folder, which Settings › Library empties.
 - **Save sync** with RomM, both ways, on every platform including Android. You always have the final word: when RomM can't be reached,
   both copies changed, or a save is gone from RomM, Romora asks before the game starts. Saves are never overwritten: a replaced copy becomes a backup (the newest 10 kept), per save
@@ -189,8 +189,9 @@ src/                Svelte UI
   lib/ui/           Shared building blocks with no app data (toggles, rows, hint bar, skeletons)
   lib/components/   One shared component per kind (game card, app tile, rows, folder tiles, art)
   lib/features/     Screens, one folder each (shell, store, library, play, downloads, info, settings, welcome)
-  lib/state/        App state ($state stores: prefs, catalog, gamepad, updater…)
-  lib/api/          Backend API (`api.ts`) and the preview's mock backend (`mock.ts`)
+  lib/state/        App state ($state stores: prefs, catalog, updater…)
+  lib/input/        Controller and keyboard: moving, focus, button hints
+  lib/api/          Backend API (`api.ts`) and the preview's mock backend (`mock/`)
   lib/utils/        Pure helpers (search, saves, ordering, consoles…), unit tested
   lib/platform/     Platform services (window, pickers, lifecycle)
 src-tauri/          Rust core and Tauri app shell

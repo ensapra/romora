@@ -69,8 +69,7 @@
     cursor: pointer;
   }
   .shot:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    --focus-gap: -4px;
     border-radius: inherit;
   }
   .shot img {

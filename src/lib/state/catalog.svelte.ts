@@ -1,9 +1,9 @@
-import { morphFocus } from "./focus.svelte";
-import { focusItem } from "./gamepad.svelte";
+import { focusCardOf, focusPane, morphFocus } from "./focus.svelte";
 // The Store's catalog entries, loaded once by the shell and shared, so any list of ports or
 // emulators can show the same pictures as the Store. Also the one details window for an entry,
 // which any screen can open (Store tiles, Library tiles, a game's ways to play).
 import { api, type GameRef, type StoreItem, type Support } from "$lib/api/api";
+import { registerConsoleNames } from "$lib/utils/consoles";
 import { availableHere } from "$lib/utils/ports";
 
 // Raw state: thousands of entries that never change in place. A deep proxy over them made every
@@ -14,6 +14,8 @@ export const catalog = {
     return items;
   },
 };
+/** Whether the catalog was read yet, and what went wrong if it couldn't be. */
+export const catalogLoad = $state({ done: false, error: "" });
 
 let index = new Map<string, StoreItem>();
 let indexed: StoreItem[] | null = null;
@@ -27,14 +29,24 @@ export function catalogItem(id: string): StoreItem | undefined {
   return index.get(id);
 }
 
-export function setCatalog(list: StoreItem[]) {
-  items = list;
-  available.clear();
+let names: Promise<unknown> | undefined;
+/** Reads the catalog. Console names come first, so the Store's folders never show a bare slug. */
+export async function loadCatalog() {
+  names ??= api.consoleNames().then(registerConsoleNames).catch(() => (names = undefined));
+  try {
+    const [list] = await Promise.all([api.storeItems(), names]);
+    items = list;
+    available.clear();
+    catalogLoad.error = "";
+  } catch (e) {
+    catalogLoad.error = String(e);
+  }
+  catalogLoad.done = true;
 }
 
-/** The entry whose details window is open, anywhere in the app. `item` stands in for one the
- * catalog no longer lists (an older install), so it can still be looked at and removed. */
-/** The open port or emulator, and the list it was opened from (shown beside it as a rail). */
+/** The port or emulator whose info is open, anywhere in the app, and the list it was opened from
+ * (shown beside it as a rail). `item` stands in for one the catalog no longer lists (an older
+ * install), so it can still be looked at and removed. */
 export const appSheet = $state({ id: null as string | null, item: null as StoreItem | null, rail: null as StoreItem[] | null });
 
 /** Shows a port's or emulator's info at once; `openApp` is the same with the transition. */
@@ -48,22 +60,23 @@ export function hideApp() {
   appSheet.item = null;
   appSheet.rail = null;
 }
+
 export async function openApp(id: string, item?: StoreItem, rail?: StoreItem[]) {
+  if (rail?.length && appSheet.id === id) return focusPane();
   // From a list: exactly an opened game's transition (the list fades into the rail).
   if (rail?.length && !appSheet.id) await morphFocus(() => showApp(id, item, rail), id);
   else showApp(id, item, rail);
 }
+
 /** Where a details window asks the shell to go: a game's info (by game id), or every port of
  * exactly one game in the Store (same console and game, see `sameGame`). */
 export const nav = $state({ game: null as string | null, store: null as GameRef | null, storeConsole: null as string | null });
 
 export async function closeApp() {
   const id = appSheet.id;
-  if (appSheet.rail) await morphFocus(hideApp);
-  else hideApp();
-  // Back on the list: its tile has focus again, like a game's card after its info closes.
-  const tile = id && document.querySelector<HTMLElement>(`main [data-card][data-item="${CSS.escape(id)}"]`);
-  if (tile) focusItem(tile, { preventScroll: true });
+  // Without a rail the window covers the app, and gives focus back itself (input/layer.ts).
+  if (!appSheet.rail) return hideApp();
+  await morphFocus(hideApp, undefined, () => focusCardOf(id));
 }
 
 /** Whether an entry has a file for this device, asked once per entry per catalog. A listed

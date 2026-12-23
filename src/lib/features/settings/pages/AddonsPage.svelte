@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
@@ -111,7 +112,7 @@
         <span class="line-controls">
         {#if hasSettings(a)}
           <button class="btn ghost icon-btn" disabled={!a.enabled} onclick={() => openPage(`addon:${a.id}`)} aria-label="{a.name} settings" title="Settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
+            <Icon name="settings" weight={1.8} />
           </button>
         {/if}
         <ConfirmButton label="Remove" ariaLabel="Remove {a.name}" disabled={!!addons.busy} onConfirm={() => addonDo(a.id, async () => {
@@ -176,5 +177,4 @@
   .addon-line.off .addon-name { color: var(--muted); }
   .addon-line .issue { font-size: var(--font-small); }
   .icon-btn { padding: 6px; display: grid; place-items: center; }
-  .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 </style>

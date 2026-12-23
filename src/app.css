@@ -18,7 +18,6 @@
   --accent: #3ddc84;
   --accent-ink: #0e1015;
   --danger: #ff6b6b;
-  --caution: #f2b84b;
   --text-2: #c9cdd6;
   --faint: #4b5263;
   /* Shared sizing and rhythm. Specialized artwork/layout can use its own dimensions. */
@@ -35,7 +34,6 @@
   --font-body-sm: 0.9rem;
   --font-body: 1rem;
   --font-lg: 1.1rem;
-  --font-xl: 1.2rem;
   --font-title: 1.3rem;
   --radius-2xs: 3px;
   --radius-xs: 6px;
@@ -49,6 +47,9 @@
   --settings-group-gap: 24px;
   --settings-control-height: 36px;
   --duration-fast: 0.15s;
+  --focus-width: 2.5px;
+  --focus-gap: 3px;
+  --focus-glow: 0 0 20px 3px color-mix(in srgb, var(--accent) 32%, transparent);
   /* Same in both themes: a game's setup steps (ROM, emulator or port, saves and setup) and stars. */
   --step-rom: #ff5a5a;
   --step-app: #3ddc84;
@@ -60,6 +61,13 @@
   --media-black: #000;
   --scrim: #0a0c11;
   --scrim-ink: #0e1015;
+  --media-muted: #d3d7df;
+  /* Windows' own red for closing a window. */
+  --window-close: #e81123;
+  /* A button of the controller in the hints. */
+  --pad-key: #2a2f3a;
+  /* Behind a name over the foot of a picture. */
+  --cover-foot: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--scrim) 70%, transparent) 14px, color-mix(in srgb, var(--scrim) 90%, transparent));
   --radius: 14px;
   color-scheme: dark;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -79,7 +87,6 @@
   --accent: #1fa463;
   --accent-ink: #ffffff;
   --danger: #d93f3f;
-  --caution: #b7791f;
   --text-2: #3a404d;
   --faint: #a3a9b6;
   color-scheme: light;
@@ -189,9 +196,21 @@ textarea.field {
   border-color: var(--accent);
 }
 
+/* The one focus look: an accent ring that settles around the item, with a soft glow, off its edge so
+   it reads on any artwork. An item that fills a box that clips it sets --focus-gap below zero. */
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-gap);
+  animation: focus-ring 0.18s ease-out;
+}
+body.hints :focus-visible {
+  box-shadow: var(--focus-glow);
+}
+@keyframes focus-ring {
+  from { outline-offset: calc(var(--focus-gap) + 6px); outline-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :focus-visible { animation: none; }
 }
 
 .muted {
@@ -256,8 +275,8 @@ textarea.field {
   outline: none;
 }
 .choices > li:has(button.pick:focus-visible) {
-  outline-color: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-gap);
 }
 /* The favourite star: in a list's rows and beside an item's title. */
 .star {
@@ -288,13 +307,26 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
-/* Controller in use. Its focus moves count as visible focus (focusItem in gamepad.svelte.ts), so
-   every item shows the same highlight as under the mouse: each component styles :hover and
-   :focus-visible together. */
-body.pad :focus {
-  /* Keep the focused item clear of the header and the button hint bar when scrolling to it. */
-  scroll-margin: 24px 0 72px;
+/* The X that empties a search field. */
+.clear-field {
+  display: grid;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 8px;
 }
+.clear-field:hover {
+  background: var(--surface-2);
+}
+
+/* Moving with a controller or the arrows keeps the next row in sight, and the item clear of the
+   hints at the foot. */
+:focus-visible {
+  scroll-margin: 96px 64px 120px;
+}
+/* The button hints (ui/HintBar.svelte) over the foot of the screen, while they show. */
+:root { --hints-height: 52px; }
+body.hints .modal:not(.info-pane) { max-height: calc(100% - 48px - var(--hints-height)); }
 
 body.pad {
   cursor: none;
@@ -386,15 +418,6 @@ html::-webkit-scrollbar-track {
 .back-button:active {
   color: var(--text);
 }
-.back-button svg {
-  width: 28px;
-  height: 28px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .head-art {
   position: relative;
   width: 72px;
@@ -450,15 +473,13 @@ html::-webkit-scrollbar-track {
 
 /* Info windows (games, ports, emulators): the back arrow and the big round action. */
 .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
-.play-icon svg { width: 22px; height: 22px; fill: currentColor; }
-.play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Every dialog: a blurred scrim, then a centred panel over it. Components only add what differs
    (width, layout, padding, z-index). */
 .modal-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(6, 7, 10, 0.72);
+  background: color-mix(in srgb, var(--scrim) 72%, transparent);
   backdrop-filter: blur(6px);
   z-index: 20;
   animation: fade 0.15s ease-out;

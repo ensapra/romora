@@ -10,19 +10,17 @@
   // nothing found, a port keeps its drawn tile and an emulator a letter.
   import type { StoreItem } from "$lib/api/api";
   import RecompArt from "./RecompArt.svelte";
-  import { consoleName } from "$lib/utils/consoles";
   import { bannerUrls, boxartUrls } from "$lib/state/coverUrls.svelte";
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
+  import { hueOf } from "$lib/utils/hue";
 
   let {
     item,
     console: inConsole,
-    ribbon = true,
     tall = false,
   }: {
     item: StoreItem;
     console?: string;
-    ribbon?: boolean;
     /** A port's upright picture (its source's capsule, else the game's box art), for tiles. */
     tall?: boolean;
   } = $props();
@@ -48,7 +46,7 @@
   const banner = $derived(tries[attempt] ?? null);
 
   const icon = $derived(appIcon(item));
-  const hue = $derived([...item.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 17));
+  const hue = $derived(hueOf(item.name));
 
   function missed() {
     if (attempt + 1 < tries.length) attempt++;
@@ -65,12 +63,11 @@
     {:else}
       <span class="letter">{item.name.slice(0, 1)}</span>
     {/if}
-    {#if ribbon}<span class="ribbon emu-ribbon">Emulator</span>{/if}
   </div>
 {:else}
   <div class="store-art">
     {#if game && !loaded}
-      <RecompArt title={game.title} platform={game.platform} console={consoleName(game.platform)} label={ribbon ? "Port" : ""} bare />
+      <RecompArt title={game.title} platform={game.platform} />
     {/if}
     {#if banner}
       {#key banner}
@@ -90,7 +87,6 @@
           onerror={missed}
         />
       {/key}
-      {#if ribbon && loaded}<span class="ribbon">Port</span>{/if}
     {/if}
   </div>
 {/if}
@@ -163,30 +159,10 @@
     aspect-ratio: 1;
     display: grid;
     place-items: center;
-    border-radius: 22%;
+    border-radius: var(--radius-dialog);
     background: linear-gradient(150deg, hsl(var(--h) 30% 30%), hsl(calc(var(--h) + 40) 35% 16%));
     font-size: 2.4rem;
     font-weight: 800;
     color: color-mix(in srgb, var(--media-white) 90%, transparent);
-  }
-  .ribbon {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: var(--font-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 2px 8px;
-  }
-  .emu-ribbon {
-    background: color-mix(in srgb, var(--media-white) 90%, transparent);
-    color: #101217;
-  }
-  .store-art :global(.ribbon:empty) {
-    display: none;
   }
 </style>

@@ -39,8 +39,8 @@ test.describe("Xbox controller", () => {
   test("hint bar shows Xbox glyphs once the controller is used", async ({ page }) => {
     await press(page, B.DOWN);
     await expect(page.locator("body")).toHaveClass(/pad/);
-    await expect(page.locator(".bar").last()).toContainText("Select");
-    await expect(page.locator(".bar").last()).toContainText("Settings");
+    await expect(page.locator(".hint-bar")).toContainText("Play");
+    await expect(page.locator(".hint-bar")).toContainText("Settings");
   });
 
   test("d-pad moves focus, A opens the game, Y opens info, B closes", async ({ page }) => {
@@ -185,8 +185,8 @@ test.describe("navigation everywhere", () => {
 
   test("an Xbox Wireless Controller shows Xbox glyphs", async ({ page }) => {
     await press(page, B.DOWN);
-    await expect(page.locator(".bar").last()).toContainText("A");
-    await expect(page.locator(".bar").last()).not.toContainText("CREATE");
+    await expect(page.locator(".hint-bar")).toContainText("A");
+    await expect(page.locator(".hint-bar")).not.toContainText("CREATE");
   });
 
   test("the first press lands on the page, not the top bar; a row's end stays put", async ({ page }) => {

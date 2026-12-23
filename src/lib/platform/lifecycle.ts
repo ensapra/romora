@@ -1,4 +1,3 @@
-import { addPluginListener } from "@tauri-apps/api/core";
 import { isAndroid } from "./platform.svelte";
 
 export function onAndroidBack(callback: () => void): () => void {
@@ -15,18 +14,4 @@ export function onAndroidBack(callback: () => void): () => void {
     disposed = true;
     if (unregister) void unregister().catch(() => {});
   };
-}
-
-export function onAndroidCopyProgress(callback: (payload: { jobId: string; received: number; total: number }) => void): (() => void) | null {
-  if (!isAndroid()) return null;
-  let disposed = false;
-  let unregister: (() => void) | undefined;
-  void addPluginListener<{ jobId: string; received: number; total: number }>("android-storage", "copy-progress", (payload) => {
-    if (!disposed) callback(payload);
-  })
-    .then((listener) => {
-      if (disposed) void listener.unregister().catch(() => {});
-      else unregister = () => { void listener.unregister().catch(() => {}); };
-    }).catch(() => {});
-  return () => { disposed = true; unregister?.(); };
 }

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, onMoveProgress, pickFolder, type Folder, type Place } from "$lib/api/api";
+  import { formatBytes, plural } from "$lib/utils/format";
+  import ProgressBar from "$lib/ui/ProgressBar.svelte";
 
   let {
     canPick = true,
@@ -78,12 +80,7 @@
     });
   });
 
-  function size(n: number) {
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
-    if (n >= 1e6) return `${Math.round(n / 1e6)} MB`;
-    if (n > 0) return `${Math.max(1, Math.round(n / 1e3))} KB`;
-    return "Empty";
-  }
+  const size = (n: number) => (n > 0 ? formatBytes(n) : "Empty");
 
   async function change(r: Row) {
     error = "";
@@ -165,15 +162,13 @@
 
       {#if kept?.row === f.id}
         <p class="muted small note">
-          {kept.files.length} file{kept.files.length === 1 ? "" : "s"} stayed in the old folder because the new one already
+          {plural(kept.files.length, "file")} stayed in the old folder because the new one already
           had a file with the same name: {kept.files.slice(0, 3).join(", ")}{kept.files.length > 3 ? "…" : ""}
         </p>
       {/if}
 
       {#if moving?.row === f.id}
-        <div class="progress" role="progressbar" aria-label="Moving {f.name}">
-          <span style="width: {moving.total ? (moving.done / moving.total) * 100 : 8}%"></span>
-        </div>
+        <div class="wide"><ProgressBar label="Moving {f.name}" value={moving.total ? moving.done / moving.total : null} /></div>
         <span class="muted small">
           Moving{moving.total ? ` ${size(moving.done)} of ${size(moving.total)}` : "…"}
         </span>
@@ -232,25 +227,13 @@
   }
   .confirm,
   .note,
-  .progress,
+  .wide,
   .folder > .muted.small {
     grid-column: 1 / -1;
   }
   .confirm p {
     margin: 4px 0 8px;
     font-size: var(--font-small);
-  }
-  .progress {
-    height: 6px;
-    border-radius: var(--radius-2xs);
-    background: var(--line);
-    overflow: hidden;
-  }
-  .progress span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.2s;
   }
   p {
     margin: 0;
