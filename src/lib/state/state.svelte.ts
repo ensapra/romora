@@ -59,6 +59,8 @@ export const lib = $state({
   pullingSave: {} as Record<string, number>,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
+  /** Android: a copy from elsewhere to uninstall before `install` can run (ReinstallDialog). */
+  reinstall: null as { id: string; name: string; install: () => Promise<void> } | null,
   /** The game being prepared or played, and where it is. */
   playing: null as GameStatus | null,
   /** BIOS files a game needs before it can be played, shown in a dialog. */
@@ -557,7 +559,17 @@ function sendToStore(name: string, url: string) {
   setTimeout(() => void openStorePage(url).catch((e) => (lib.notice = `Could not open the store page for ${name}: ${e}`)), 1500);
 }
 
-export async function installApp(id: string, name: string) {
+/** Android: runs `install`, first asking the player to uninstall a copy from elsewhere, which
+ * Android won't let Romora replace (ReinstallDialog). Every install of an app goes through it. */
+export async function installOver(id: string, name: string, install: () => Promise<void>) {
+  // When this can't be told, the install itself says what is wrong.
+  if (await api.needsReinstall(id).catch(() => false)) lib.reinstall = { id, name, install };
+  else await install();
+}
+
+export const installApp = (id: string, name: string) => installOver(id, name, () => startInstall(id, name));
+
+async function startInstall(id: string, name: string) {
   if (inApp && !platform.info.capabilities.managed_app_installation) {
     lib.notice = `Installing ${name} is unavailable on this device.`;
     return;

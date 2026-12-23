@@ -3,6 +3,8 @@
   import { api, onSavesSynced, type Storage } from "$lib/api/api";
   import { lib } from "$lib/state/state.svelte";
   import { art } from "$lib/state/artwork.svelte";
+  import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
+  import SettingRow from "$lib/ui/SettingRow.svelte";
 
   /** How much room games, ports and emulators, saves and artwork take, against the free space. */
   let storage = $state<Storage | null>(null);
@@ -18,6 +20,24 @@
     void synced; // a sync brought saves down or set some aside
     api.storageUsage().then((s) => (storage = s)).catch(() => {});
   });
+
+  /** Android: what the app container of earlier betas left; Romora copied its saves to the backups. */
+  let container = $state({ size: 0, not_copied: 0 });
+  let clearing = $state(false);
+  let clearError = $state("");
+  const loadContainer = () => api.oldContainer().then((c) => (container = c)).catch(() => {});
+  onMount(loadContainer);
+  async function clearContainer() {
+    clearing = true;
+    clearError = "";
+    try {
+      await api.clearOldContainer();
+    } catch (e) {
+      clearError = String(e);
+    }
+    await loadContainer();
+    clearing = false;
+  }
 
   function size(n: number) {
     if (n >= 1e12) return `${(n / 1e12).toFixed(1)} TB`;
@@ -53,6 +73,19 @@
       </div>
     {/if}
   </section>
+{/if}
+{#if container.size}
+  <SettingRow>
+    {#snippet caption()}
+      <span>Old app container · {size(container.size)}<span class="muted sub">
+        Romora no longer keeps apps inside itself. {container.not_copied
+          ? `Saves of ${container.not_copied} ${container.not_copied === 1 ? "game" : "games"} aren't copied out of it yet; Romora tries again each time it starts`
+          : "The saves in it are in each game's backups"}
+      </span></span>
+    {/snippet}
+    <ConfirmButton label={clearing ? "Clearing…" : "Clear"} ariaLabel="Clear old app container" confirmLabel="Delete it for good?" disabled={clearing} onConfirm={clearContainer} />
+  </SettingRow>
+  {#if clearError}<p class="error small" role="alert">{clearError}</p>{/if}
 {/if}
 
 <style>

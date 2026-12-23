@@ -150,14 +150,10 @@ pub struct Settings {
     /// in their own channel either way; Romora never switches a channel by itself.
     #[serde(default)]
     pub prereleases: bool,
-    /// Android: Android apps Romora installs go into its own app container (WhiteBox), where
-    /// their saves sync (platform/container.rs). On by default since saves syncing is the
-    /// point (Pau, 2026-12-16); stored under a new name because the old opt-in
-    /// `android_container` almost always held the old default (off), so it is not read.
-    #[serde(default = "yes", rename = "app_container")]
-    pub android_container: bool,
-    /// Experimental: add a caller-authenticated save provider to downloaded Android APKs.
-    #[serde(default)]
+    /// Android: apps Romora installs get its save bridge, so their saves sync
+    /// (platform/patched.rs). Stored under a new name since it became the default: the old
+    /// `android_patching` almost always held the old default (off), so it is not read.
+    #[serde(default = "yes", rename = "patch_android_apps")]
     pub android_patching: bool,
     /// Whether Romora may delete game files and saves on this device. Unset follows RomM:
     /// on with RomM (its copies stay safe there), off with only local folders.
@@ -218,14 +214,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn app_container_is_on_unless_switched_off() {
-        assert!(Settings::default().android_container);
-        assert!(!Settings::default().android_patching);
-        // The old opt-in key held "off" for nearly everyone: it is not read.
-        let old: Settings = serde_json::from_str(r#"{"android_container": false}"#).unwrap();
-        assert!(old.android_container);
-        let off: Settings = serde_json::from_str(r#"{"app_container": false}"#).unwrap();
-        assert!(!off.android_container);
+    fn android_patching_is_on_unless_switched_off() {
+        assert!(Settings::default().android_patching);
+        // A settings file from the betas, where off was the default: it is not read.
+        let old: Settings = serde_json::from_str(r#"{"app_container": true, "android_patching": false}"#).unwrap();
+        assert!(old.android_patching);
+        let off = Settings { android_patching: false, ..Settings::default() };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert!(!back.android_patching, "switching it off lasts");
     }
 
     #[test]

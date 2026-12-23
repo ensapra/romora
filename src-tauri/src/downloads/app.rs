@@ -216,8 +216,8 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     if applications::is_apk(&src.file) {
         // Android: the emulator is an app of its own. Its install screen opens now and the
         // player confirms there; once it closes, Android says whether it really installed.
-        let (handle, apk) = (app.clone(), PathBuf::from(&info.path));
-        let installed = tauri::async_runtime::spawn_blocking(move || applications::open_installer(&handle, &apk))
+        let (handle, apk, name) = (app.clone(), PathBuf::from(&info.path), m.name.clone());
+        let installed = tauri::async_runtime::spawn_blocking(move || applications::open_installer(&handle, &apk, &name))
             .await
             .map_err(|e| Error::Source(e.to_string()))?
             .map_err(Error::Source)?;

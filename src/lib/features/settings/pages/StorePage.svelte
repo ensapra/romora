@@ -29,35 +29,22 @@
       prereleases = !prereleases;
     }
   }
-  // App container (Android only, on by default): the switch shows where the build has it.
-  let container = $state({ available: false, on: true });
-  let patching = $state({ available: false, on: false });
+  /** Android 8 and newer: whether apps are installed with Romora's save bridge. */
+  let patching = $state({ available: false, on: true });
   let patchError = $state("");
-  let patchBusy = $state(false);
   async function togglePatching() {
-    if (patchBusy) return;
-    patchBusy = true;
+    patching.on = !patching.on;
     patchError = "";
     try {
-      await api.setAppPatching(!patching.on);
+      await api.setAppPatching(patching.on);
+    } catch (e) {
       patching.on = !patching.on;
-      if (patching.on) container.on = false;
-    } catch (e) { patchError = String(e); }
-    finally { patchBusy = false; }
-  }
-  async function toggleContainer() {
-    container.on = !container.on;
-    try {
-      await api.setAppContainer(container.on);
-      if (container.on) patching.on = false;
-    } catch {
-      container.on = !container.on;
+      patchError = String(e);
     }
   }
   onMount(() => {
     api.prereleases().then((on) => (prereleases = on)).catch(() => {});
-    api.appContainer().then((c) => (container = c)).catch(() => {});
-    api.appPatching().then((c) => (patching = c)).catch(() => {});
+    api.appPatching().then((p) => (patching = p)).catch(() => {});
   });
 </script>
 
@@ -89,17 +76,12 @@
   </Toggle>
 </SettingGroup>
 
-{#if container.available}
+{#if patching.available}
   <SettingGroup heading="Android apps">
-    <Toggle checked={container.on} onclick={toggleContainer}>
-      <span>Install Android apps inside Romora<span class="muted sub">Emulators and ports run in Romora's own app container, so their saves sync. Apps installed outside it before need installing again. Romora restarts to apply it</span></span>
+    <Toggle checked={patching.on} onclick={togglePatching}>
+      <span>Sync saves of Android apps<span class="muted sub">Romora adds a save bridge to the ports and emulators it installs, so it can reach their saves. Off: new installs come as they are, and saves an app keeps to itself stay on this device</span></span>
     </Toggle>
-    {#if patching.available}
-      <Toggle checked={patching.on} onclick={togglePatching} disabled={patchBusy}>
-        <span>Patch Android apps for save sync (experimental)<span class="muted sub">Android 8 or later. Installs apps normally with a save bridge and turns off the container. Romora restarts when enabled. Back up saves before removing an official install. Keep Romora installed: reinstalling it loses the key needed to update patched apps</span></span>
-      </Toggle>
-      {#if patchError}<p class="muted" role="alert">{patchError}</p>{/if}
-    {/if}
+    {#if patchError}<p class="error small" role="alert">{patchError}</p>{/if}
   </SettingGroup>
 {/if}
 

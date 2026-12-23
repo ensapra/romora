@@ -162,6 +162,8 @@ pub fn run() {
             #[cfg(mobile)]
             let shortcut_game = None;
             play_window::start(app.handle(), shortcut_game);
+            // Before anything installs an app or reads the catalog.
+            platform::patched::remember(app.handle());
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
@@ -169,10 +171,11 @@ pub fn run() {
             app.manage(addons::Addons::new(app.handle()));
             addons::Addons::start(app.handle());
             app_updates::start(app.handle());
-            platform::container::remember(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
+            // Copies out saves the old app container left behind, before those games sync.
+            launcher::container_rescue::start(app.handle());
             // Syncs right away the saves a game left waiting: Android may have closed Romora during play.
             launcher::sync_waiting_saves(app.handle());
             app.manage(gist::GistSync::new(app.handle()));
@@ -194,7 +197,6 @@ pub fn run() {
         .plugin(system_insets::plugin())
         .plugin(platform::applications::plugin())
         .plugin(handoff::android::plugin())
-        .plugin(platform::container::plugin())
         .plugin(shortcuts::android::plugin())
         .plugin(platform::folders::plugin());
 
@@ -311,10 +313,12 @@ pub fn run() {
             apps::uninstall_app,
             apps::link_app,
             platform::applications::android_permissions,
-            platform::container::app_container,
-            platform::container::set_app_container,
             platform::patched::app_patching,
             platform::patched::set_app_patching,
+            platform::patched::needs_reinstall,
+            platform::patched::uninstall_for_reinstall,
+            launcher::container_rescue::old_container,
+            launcher::container_rescue::clear_old_container,
             platform::applications::open_android_permission,
             downloads::download_game,
             downloads::list_downloads,

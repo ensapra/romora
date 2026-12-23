@@ -4,6 +4,8 @@
 //! - `spec`: what to run (pure, tested)
 //! - `records`: chosen way to play and play time per game
 //! - `bridge`: saves between the emulator's folder and the game's save folder
+//! - `save_folder`: which folder that is, and (Android) how Romora reaches it
+//! - `app_folders`: Android folders reached through a document provider
 //! - `bundle`: the program inside a macOS `.app`
 //! - `install`: waits for the ROM and app downloads
 //! - `process`: starts the program or the Android intent
@@ -16,6 +18,7 @@ mod shared;
 #[cfg(target_os = "android")]
 mod android;
 mod bundle;
+pub mod container_rescue;
 mod handoff;
 pub(crate) mod install;
 #[cfg(target_os = "android")]
@@ -30,6 +33,7 @@ mod process;
 #[cfg(not(target_os = "android"))]
 mod recomp;
 pub mod records;
+mod save_folder;
 mod session;
 mod spec;
 mod tree_saves;
@@ -72,7 +76,6 @@ pub fn is_save_extension(ext: &str) -> bool {
 pub(crate) use bridge::archive_name;
 #[cfg(test)]
 pub use spec::arg_templates;
-pub(crate) use spec::Intent;
 
 /// A game being played right now. One at a time.
 struct Running {

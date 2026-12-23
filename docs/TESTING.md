@@ -58,6 +58,9 @@ These can't be checked in CI. Tick them off on each release candidate, newest fi
 - [ ] RomM sign-in, downloads and save sync as above.
 - [ ] Play hands the game to the emulator app (Azahar, Flycast…) and the emulator opens the right file. Returning clears the playing indicator. After closing the emulator, sync saves from Saves.
 - [ ] "Download" on an update opens Android's installer.
+- [ ] Save bridge: install melonDS or Dusklight from the Store, save in a game, come back: the save shows in the game's info and on RomM. Updating the app keeps its saves.
+- [ ] With an official copy of an emulator installed, Play still works; installing a version from its page asks to uninstall it first. Keeping it changes nothing; uninstalling carries on with the install.
+- [ ] Updating from a 0.1.2 beta with games played in the app container: each game's info lists the old save under its backups, and Settings › Library shows "Old app container" until it is cleared.
 
 Verify both a quick return and a regular session. The return signal leaves the external process
 state unconfirmed. Close the external game and use Saves to sync files Romora can access.

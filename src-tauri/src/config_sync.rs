@@ -69,8 +69,7 @@ fn targets(app: &AppHandle) -> Vec<Target> {
 /// folder. On Android only Romora's shared folder (`{shared}`) is reachable.
 fn folder_values(app: &AppHandle, m: &Manifest, i: &crate::apps::Installed, emulators: &Path) -> Option<(autosetup::Values, PathBuf, PathBuf)> {
     if cfg!(target_os = "android") {
-        let package = Some(i.package.clone()).filter(|p| !p.is_empty()).or_else(|| m.build_for("android")?.android.as_ref().map(|a| a.package.clone()))?;
-        let shared = crate::platform::applications::shared_root_for(app, &package)?;
+        let shared = crate::platform::applications::shared_root(app)?;
         let mut v = autosetup::Values::default();
         v.set("shared", &shared);
         return Some((v, shared.clone(), shared));

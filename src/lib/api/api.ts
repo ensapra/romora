@@ -595,11 +595,16 @@ export const api = {
   appUpdates: () => call<AppUpdate[]>("app_updates"),
   prereleases: () => call<boolean>("prereleases"),
   setPrereleases: (on: boolean) => call<void>("set_prereleases", { on }),
-  /** Experimental app container (Android container build only). */
-  appContainer: () => call<{ available: boolean; on: boolean }>("app_container"),
-  setAppContainer: (on: boolean) => call<void>("set_app_container", { on }),
+  /** Android: whether apps are installed with Romora's save bridge (`available`: this device can). */
   appPatching: () => call<{ available: boolean; on: boolean }>("app_patching"),
   setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
+  /** Android: whether the installed copy came from elsewhere, so Romora can't install over it. */
+  needsReinstall: (id: string) => call<boolean>("needs_reinstall", { id }),
+  /** Opens Android's uninstall screen for that copy. True once it is gone, false when kept. */
+  uninstallForReinstall: (id: string) => call<boolean>("uninstall_for_reinstall", { id }),
+  /** What the app container of the 0.1.2 betas left behind; size 0 when there is nothing. */
+  oldContainer: () => call<{ size: number; not_copied: number }>("old_container"),
+  clearOldContainer: () => call<void>("clear_old_container"),
   storageUsage: () => call<Storage>("storage_usage"),
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>

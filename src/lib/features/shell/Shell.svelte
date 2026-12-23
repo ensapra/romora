@@ -22,6 +22,7 @@
   import { followLaunchRequests } from "$lib/state/shortcuts.svelte";
   import BiosHelp from "./BiosHelp.svelte";
   import SaveConvertDialog from "$lib/features/play/SaveConvertDialog.svelte";
+  import ReinstallDialog from "$lib/features/info/ReinstallDialog.svelte";
   import SaveQuestionDialog from "$lib/features/play/SaveQuestionDialog.svelte";
   import {
     activeCount,
@@ -368,6 +369,8 @@
 {:else if lib.saveConvert}
   {@const ask = lib.saveConvert}
   <SaveConvertDialog game={ask.game} plan={ask.plan} onAnswer={ask.answer} />
+{:else if lib.reinstall}
+  {#key lib.reinstall}<ReinstallDialog {...lib.reinstall} onClose={() => (lib.reinstall = null)} />{/key}
 {:else if lib.biosHelp}
   {@const help = lib.biosHelp}
   <BiosHelp

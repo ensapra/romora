@@ -232,7 +232,8 @@ fn wanted(app: &AppHandle, u: &AppUpdate) -> bool {
 
 /// Installs an update through Downloads and waits for it.
 async fn install(app: &AppHandle, u: &AppUpdate) -> Result<(), String> {
-    let job = downloads::queue_app_version(app, &u.id, Some(u.latest.clone()))?;
+    // Refused before it starts (Android: a copy Romora can't replace): said once, not at every Play.
+    let job = downloads::queue_app_version(app, &u.id, Some(u.latest.clone())).inspect_err(|_| drop(FAILED.locked().insert(u.id.clone(), u.latest.clone())))?;
     let result = until_installed(app, &job).await;
     if let Err(e) = &result {
         log::warn!("{} was not updated to {}: {e}", u.id, u.latest);

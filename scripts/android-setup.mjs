@@ -10,6 +10,7 @@
 // Nothing is shared until Romora grants a link for one file to the app starting the game.
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { wirePatching } from "./android-patching.mjs";
 
 const res = join("src-tauri", "gen", "android", "app", "src", "main", "res");
 if (!existsSync(join(res, "xml"))) {
@@ -35,8 +36,19 @@ writeFileSync(
 );
 console.log("Android FileProvider paths written.");
 
-const { wirePatching } = await import("./android-patching.mjs");
+// The save bridge Romora adds to the apps it installs (docs/android-patching.md). Its build tasks
+// use the script around them, which Gradle's configuration cache doesn't allow.
 wirePatching(join("src-tauri", "gen", "android", "app"));
+const props = join("src-tauri", "gen", "android", "gradle.properties");
+writeFileSync(props, readFileSync(props, "utf8").replace("org.gradle.configuration-cache=true", "org.gradle.configuration-cache=false"));
+
+// Google's mirror of Maven Central first: Maven Central often answers CI runners with 429.
+const mirror = "https://maven-central.storage-download.googleapis.com/maven2/";
+const rootGradle = join("src-tauri", "gen", "android", "build.gradle.kts");
+const rootText = readFileSync(rootGradle, "utf8");
+if (!rootText.includes(mirror)) {
+  writeFileSync(rootGradle, rootText.replace(/allprojects\s*\{\s*repositories\s*\{/, (m) => `${m}\n        maven("${mirror}")`));
+}
 
 // Romora installs its own updates and the emulators its Addons list on Android: it downloads the APK
 // and opens Android's install screen (the player still confirms each install), and Remove opens

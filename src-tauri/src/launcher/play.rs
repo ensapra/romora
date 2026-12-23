@@ -1,6 +1,8 @@
 //! Shared preparation and play-session orchestration.
 
 use super::*;
+#[cfg(target_os = "android")]
+use super::save_folder::{locate, Located};
 
 pub(super) async fn run(
     app: &AppHandle,
@@ -199,7 +201,7 @@ pub(super) async fn run(
         let (_, started_unix) = start_session(app);
         let before = quiet_sync::mark_pending(app, id, started_unix);
         h.launch(app, &game, window).inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
-        watch_game(app, &game, h.package(), false, h.handoff.launch.close_notice, &mut notes);
+        watch_game(app, &game, h.package(), h.handoff.launch.close_notice, &mut notes);
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         let _ = (native_owns_saves, args, handoff_saves);
         return Ok(());
@@ -245,13 +247,9 @@ pub(super) async fn run(
             }
         }
         // Apps that open games by path, and their settings file, use Romora's shared folder.
-        // Saves in shared storage alone don't block Play: without "All files access" they
-        // just stay on this device.
         let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
-        let shared = if !needs_shared && m.saves.iter().any(|s| s.in_shared_storage()) {
-            crate::platform::applications::shared_root_for(app, &android.package)
-        } else if needs_shared {
-            let Some(shared) = crate::platform::applications::shared_root_for(app, &android.package) else {
+        let shared = if needs_shared {
+            let Some(shared) = crate::platform::applications::shared_root(app) else {
                 let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
                 return Err(format!(
                     "{} needs Romora's shared folder. Allow \"All files access\" for Romora, then press Play again.",
@@ -273,57 +271,18 @@ pub(super) async fn run(
             let filled: BTreeMap<String, String> = config.values.iter().map(|(k, v)| (k.clone(), values.fill(v))).collect();
             self::shared::write_config(&file, &filled)?;
         }
-        // Saves the app keeps in the shared folder go there before the game, and come back on return.
-        // Experimental: an app in Romora's app container keeps its own folder where Romora reads it.
-        let app_files = crate::platform::container::app_folders(app, &android.package);
-        let at = bridge::Where { install: Path::new(""), program_dir: Path::new(""), rom: &game.path, system: &game.platform, shared: shared.as_deref(), provider: None, app_files: app_files.as_ref() };
-        let app_saves = bridge::reachable(&m.saves, platform, &at).filter(|l| l.provider.is_some()).cloned();
-        if let Some((loc, folder)) = self::app_folders::patched(app, &m.saves, platform, &game.platform, &android.package, &game.id)? {
-            let at = bridge::Where { provider: Some(&folder.copy), ..at };
-            if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
-                let put = bridge::put_through(&game.save_dir, &bridge, &game.path, |put| if put.written > 0 || !put.removed.is_empty() { folder.push(app, &put.removed) } else { Ok(()) })?;
-                notes.extend(put.note(&m.name));
-            } else {
+        // The game's saves go where the app reads them, and come back from there on return.
+        match locate(app, &m, &game, true)? {
+            Located::At(folder) => notes.extend(folder.put_in_place(app, &game)?.note(&m.name)),
+            Located::NoFolderYet(note) => {
                 crate::left_saves::no_folder_yet(&game.save_dir)?;
+                notes.extend(note);
             }
-        } else if let Some(loc) = app_saves {
-            // Saves in the app's own folder, which it shares through Android's file picker:
-            // the first time, the player allows Romora to see it.
-            match self::app_folders::open(app, &loc, &android.package, true) {
-                Ok(Some(folder)) => {
-                    let at = bridge::Where { provider: Some(&folder.copy), ..at };
-                    if let Some(bridge) = bridge::folder(std::slice::from_ref(&loc), platform, &at) {
-                        let put = bridge::put_through(&game.save_dir, &bridge, &game.path, |put| folder.push(app, &put.removed))?;
-                        notes.extend(put.note(&m.name));
-                    } else {
-                        crate::left_saves::no_folder_yet(&game.save_dir)?;
-                    }
-                }
-                Ok(None) => {
-                    notes.push(format!("Saves from {} sync once you let Romora see its folder: press Play again and choose \"Use this folder\".", m.name));
-                    notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
-                }
-                // After changing playthrough the app would start with the other one's save.
-                Err(e) if crate::left_saves::unreachable_note(&game.save_dir, &m.name).is_some() => {
-                    return Err(format!("This playthrough's save could not be put in {}: {e}. Press Play again.", m.name).into());
-                }
-                Err(e) => notes.push(format!("Saves from {} could not be reached: {e}", m.name)),
+            Located::NotYet(note) => {
+                notes.push(note);
+                notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
             }
-        } else if let Some(bridge) = bridge::folder(&m.saves, platform, &at) {
-            notes.extend(bridge::put_in_place(&game.save_dir, &bridge, &game.path)?.note(&m.name));
-        } else if let Some(pick) = bridge::unpicked(&m.saves, platform, &at) {
-            // Its save folder is one the player picks in the app; until then saves stay there.
-            crate::left_saves::no_folder_yet(&game.save_dir)?;
-            notes.push(format!(
-                "Saves from {} sync once you choose \"{}\" as its folder when it asks (or in its settings).",
-                m.name,
-                bridge::pick_label(&pick, shared.as_deref())
-            ));
-        } else if bridge::reachable(&m.saves, platform, &at).is_some_and(|l| shared.is_some() || !l.in_shared_storage()) {
-            crate::left_saves::no_folder_yet(&game.save_dir)?;
-        } else {
-            // Its saves are out of Romora's reach on this device.
-            notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
+            Located::Nowhere => notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name)),
         }
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds. Its
@@ -331,16 +290,13 @@ pub(super) async fn run(
         // syncs them.
         let (_, started_unix) = start_session(app);
         let before = quiet_sync::mark_pending(app, id, started_unix);
-        // Experimental: an app in Romora's app container starts there.
         let launch_plain = (!skip_to_game).then(|| spec::intent_without_game(android)).flatten();
         if launch_plain.is_some() && record.sessions == 0 {
             notes.push(launcher_note.clone());
         }
         let intent = spec::intent(launch_plain.as_ref().unwrap_or(android), &values);
-        let contained = crate::platform::container::has(app, &android.package);
-        let started = if contained { crate::platform::container::start(app, &intent) } else { self::android::start_intent(&intent) };
-        started.inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
-        watch_game(app, &game, &android.package, contained, false, &mut notes);
+        self::android::start_intent(&intent).inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
+        watch_game(app, &game, &android.package, false, &mut notes);
         emit(
             app,
             id,
@@ -526,7 +482,7 @@ pub(super) async fn run(
 /// `game_watch`). Only when they sync with RomM. The first time, says how Romora can see the
 /// game close while it is in the background.
 #[cfg(target_os = "android")]
-fn watch_game(app: &AppHandle, game: &GameFile, package: &str, contained: bool, close_notice: bool, notes: &mut Vec<String>) {
+fn watch_game(app: &AppHandle, game: &GameFile, package: &str, close_notice: bool, notes: &mut Vec<String>) {
     if !app.state::<Library>().saves_on_romm() {
         return;
     }
@@ -534,11 +490,10 @@ fn watch_game(app: &AppHandle, game: &GameFile, package: &str, contained: bool, 
         game_id: game.id.clone(),
         title: game.title.clone(),
         package: package.to_string(),
-        contained,
         close_notice,
     });
     let first = app.state::<Launcher>().records.get(&game.id).sessions == 0;
-    if first && !contained && !close_notice && !super::game_watch::usage_access() {
+    if first && !close_notice && !super::game_watch::usage_access() {
         notes.push("To sync saves as soon as you close a game, allow Romora \"Usage access\" in Android's settings (Apps › Special app access).".into());
     }
 }

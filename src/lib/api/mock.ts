@@ -426,6 +426,10 @@ const sampleRatings: Record<string, { score: number; count: number }> = {
 const ANDROID_BUILDS = new Set(["dusklight", "sonic3air", "mgba", "melonds", "ppsspp", "snes9x"]);
 // UI tests (webdriver) emulate phones but keep the full sample list.
 const onAndroid = typeof navigator !== "undefined" && !navigator.webdriver && /android/i.test(navigator.userAgent);
+const androidUa = () => typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
+let patchingOn = true;
+/** Bytes the old app container left on a phone that had one. */
+let oldContainer = androidUa() ? 640_000_000 : 0;
 // What sources say about some samples: AI use, ended projects, players' reports.
 const sampleFlags: Record<string, Partial<StoreItem>> = {
   heylisten: { ai: "generated", reports: { broken: 2, issues: 3 }, support: { install: true, launch: "direct", configure: true, saves: true, notes: [] } },
@@ -915,13 +919,24 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "set_prereleases":
       prereleases = args.on;
       return undefined as T;
-    case "app_container":
-      return { available: false, on: false } as T;
-    case "set_app_container":
-      return undefined as T;
     case "app_patching":
-      return { available: false, on: false } as T;
+      return { available: androidUa(), on: patchingOn } as T;
     case "set_app_patching":
+      patchingOn = args.on;
+      return undefined as T;
+    case "needs_reinstall":
+      // The samples were there before Romora ("latest"); what it installs has a version.
+      return (androidUa() && patchingOn && installedApps.get(args.id)?.version === "latest") as T;
+    case "uninstall_for_reinstall": {
+      // As in Android's own screen, the player says yes or keeps the app.
+      const gone = window.confirm(`Do you want to uninstall ${args.id}?`);
+      if (gone) installedApps.delete(args.id);
+      return gone as T;
+    }
+    case "old_container":
+      return { size: oldContainer, not_copied: 0 } as T;
+    case "clear_old_container":
+      oldContainer = 0;
       return undefined as T;
     case "app_support":
       return (storeItems.find((i) => i.id === args.id)?.support ?? null) as T;

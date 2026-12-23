@@ -8,7 +8,7 @@
   import { consoleName } from "$lib/utils/consoles";
   import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
-  import { installApp, lib, loadApps, prepareGame, uninstallApp } from "$lib/state/state.svelte";
+  import { installApp, installOver, lib, loadApps, prepareGame, uninstallApp } from "$lib/state/state.svelte";
   import { updateApp, updateFor, updating } from "$lib/state/appUpdates.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
   import { downloadable, nav } from "$lib/state/catalog.svelte";
@@ -114,11 +114,20 @@
     }
   }
 
+  async function installVersion(v: AppVersion) {
+    try {
+      await api.installAppVersion(item.id, v.version);
+      await refresh();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
   async function run(v: AppVersion, what: "install" | "use" | "remove") {
     busy = v.version;
     error = "";
     try {
-      if (what === "install") await api.installAppVersion(item.id, v.version);
+      if (what === "install") await installOver(item.id, item.name, () => installVersion(v));
       else if (what === "use") await api.useAppVersion(item.id, v.version);
       else await api.removeAppVersion(item.id, v.version);
       await refresh();
