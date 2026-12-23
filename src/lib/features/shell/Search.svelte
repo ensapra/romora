@@ -203,6 +203,7 @@
     border: 0;
     background: transparent;
     padding: 14px 0;
+    color: var(--text);
     font-size: var(--font-lg);
     outline: none;
   }
