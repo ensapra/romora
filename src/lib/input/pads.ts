@@ -1,4 +1,4 @@
-// What a controller's buttons and sticks mean. Pure: input/start.svelte.ts reads the real controllers
+// What a controller's buttons and sticks mean. Pure: input/start.ts reads the real controllers
 // and passes them through here, so all of this is tested without one (pads.test.ts).
 
 export type Family = "xbox" | "playstation" | "switch";
@@ -55,14 +55,18 @@ export function stickDirection(x: number, y: number, last: Direction | null): Di
   return Math.abs(x) > Math.abs(y) ? sideways : upright;
 }
 
-/** Everything held on one controller now. Nintendo's A and B sit the other way around. */
+/** Nintendo's A and B sit the other way around: which of the two an action is on, or the reverse. */
+export const swapFace = (action: Action, family: Family): Action =>
+  family !== "switch" ? action : action === "confirm" ? "back" : action === "back" ? "confirm" : action;
+
+/** Everything held on one controller now. */
 export function heldActions(pad: PadLike, family: Family, stick: Direction | null): Set<Action> {
   const held = new Set<Action>();
   for (const [index, action] of BUTTONS) {
     const b = pad.buttons[index];
     // Triggers report how far they are pulled, and not always `pressed`.
     if (!b?.pressed && !(b?.value > 0.5)) continue;
-    held.add(family !== "switch" ? action : action === "confirm" ? "back" : action === "back" ? "confirm" : action);
+    held.add(swapFace(action, family));
   }
   if (stick) held.add(stick);
   return held;

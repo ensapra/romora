@@ -23,7 +23,8 @@
   });
 </script>
 
-{#if (lib.loading && lib.games.length === 0) || lib.setupsLoading}
+<!-- Only while nothing is known yet: a refresh keeps the shelf, and the game picked on it. -->
+{#if (lib.loading && lib.games.length === 0) || !lib.setupsKnown}
   <GridSkeleton />
 {:else if ready.length === 0}
   <EmptyState title="No installed games" text="Install a game and its way to play to add it here.">

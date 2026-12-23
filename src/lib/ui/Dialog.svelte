@@ -4,6 +4,7 @@
   import type { Snippet } from "svelte";
   import { controls, type Controls } from "$lib/input/controls.svelte";
   import { layer } from "$lib/input/layer";
+  import { openLevel } from "$lib/input/layers";
 
   let {
     label,
@@ -14,7 +15,6 @@
     closeLabel = "Close",
     first,
     more,
-    level = 20,
     class: className = "",
     children,
     actions,
@@ -32,13 +32,13 @@
     first?: string | string[];
     /** Its own buttons besides Back. */
     more?: Controls;
-    /** Stacking: one that opens over another. */
-    level?: number;
     class?: string;
     children: Snippet;
     /** The buttons at its foot, the main one first. */
     actions?: Snippet;
   } = $props();
+
+  const level = openLevel();
 </script>
 
 <div class="modal-scrim" style:z-index={level} onclick={onClose} role="presentation"></div>
@@ -49,7 +49,7 @@
   aria-modal="true"
   aria-label={label}
   tabindex="-1"
-  use:layer={{ first }}
+  use:layer={{ first, level }}
   use:controls={{ back: { label: closeLabel, run: onClose }, anywhere: true, ...more }}
 >
   {#if kicker}<p class="kicker" class:danger-text={danger}>{kicker}</p>{/if}

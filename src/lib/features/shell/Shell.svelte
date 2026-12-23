@@ -161,17 +161,6 @@
     });
   });
 
-  $effect(() => {
-    // A game asks for its saves (e.g. Android returned to Romora mid game): its info holds them.
-    const id = lib.savesGameToSync;
-    if (!id) return;
-    untrack(() => {
-      lib.savesGameToSync = null;
-      const g = lib.games.find((x) => x.id === id);
-      if (g) void openInfo(g, null).then(() => tick()).then(() => document.querySelector(".game-saves")?.scrollIntoView({ block: "start", behavior: "smooth" }));
-    });
-  });
-
   onMount(() => {
     listen();
     loadGames().then(() => {
@@ -254,8 +243,8 @@
 {:else if lib.saveConvert}
   {@const ask = lib.saveConvert}
   <SaveConvertDialog game={ask.game} plan={ask.plan} onAnswer={ask.answer} />
-{:else if lib.reinstall}
-  {#key lib.reinstall}<ReinstallDialog {...lib.reinstall} onClose={() => (lib.reinstall = null)} />{/key}
+{:else if lib.reinstalls.length}
+  {#key lib.reinstalls[0]}<ReinstallDialog {...lib.reinstalls[0]} onClose={() => lib.reinstalls.shift()} />{/key}
 {:else if lib.biosHelp}
   {@const help = lib.biosHelp}
   <BiosHelp

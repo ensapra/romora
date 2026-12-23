@@ -1,12 +1,12 @@
 // Playing a game: its saves first, then the game, then what the core says about it.
-import { api, type Game, type GameStatus } from "$lib/api/api";
+import { api, type Game, type GameStatus, type SaveChoice } from "$lib/api/api";
 import { family } from "$lib/input/input.svelte";
 import { revealMainWindow } from "$lib/platform/windowControls";
 import { lib, loadSetups, patchGame } from "./state.svelte";
 import { askSaveConversion, settleSaves } from "./gameSaves.svelte";
 
 /** Fills the cover's blue while `work` (the save check before Play) runs; resolves with its
- * result once the blue is full, or at once when the player stopped (null), so Play works again. */
+ * result once the blue is full, or at once when the player stopped (null). */
 function pullSaveThenPlay<T>(id: string, work: Promise<T | null>): Promise<T | null> {
   lib.pullingSave[id] = 0;
   let done = false;
@@ -16,7 +16,7 @@ function pullSaveThenPlay<T>(id: string, work: Promise<T | null>): Promise<T | n
   if (document.hidden) return synced.finally(() => void delete lib.pullingSave[id]);
   return new Promise((resolve) => {
     let stopped = false;
-    synced.then((result) => {
+    void work.then((result) => {
       if (result !== null) return;
       stopped = true;
       delete lib.pullingSave[id];
@@ -59,41 +59,41 @@ export async function playOrShow(g: Game, onInfo: (g: Game, cover: string | null
   }
 }
 
-/** A Play whose saves are still being checked: pressing Play again then changes nothing. A
- * second launch would be refused once the first game runs, and that refusal would read as if
- * no game were running. */
-let starting = false;
+/** The game whose saves are being checked before it starts: a second press must not start it twice,
+ * or have its error clear the first one's `lib.playing`. */
+let starting: Game | null = null;
 
 export async function playGame(g: Game) {
-  if (starting) return;
-  starting = true;
-  try {
-    await checkThenPlay(g);
-  } finally {
-    starting = false;
+  if (starting) {
+    if (starting.id !== g.id) lib.notice = `${starting.name} is already starting.`;
+    return;
   }
-}
-
-async function checkThenPlay(g: Game) {
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";
     return;
   }
-  // The cover's blue fills while a game with a save issue catches up.
-  const checking = settleSaves(g.id, g.name);
-  const saves = lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined ? await pullSaveThenPlay(g.id, checking) : await checking;
-  if (!saves) return; // stopped
-  const saveChoice = await askSaveConversion(g);
-  if (saveChoice === undefined) return; // cancelled
+  starting = g;
+  const ready = await savesReady(g).finally(() => (starting = null));
+  if (!ready) return;
   lib.playing = { id: g.id, stage: "preparing", with: null, message: null, minutes: null };
   patchGame(g.id, { last_played: Math.floor(Date.now() / 1000) }); // most recent goes first
   try {
-    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", saveChoice, saves.offline);
+    await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", ready.convert, ready.offline);
   } catch (e) {
     lib.playing = null;
     lib.notice = `Could not play ${g.name}: ${e}`;
     revealMainWindow();
   }
+}
+
+/** Settles the game's saves with the player. Null: they stopped. */
+async function savesReady(g: Game): Promise<{ offline: boolean; convert: SaveChoice | null } | null> {
+  // The cover's blue fills while a game with a save issue catches up.
+  const checking = settleSaves(g.id, g.name);
+  const saves = lib.saveIssues[g.id] && lib.pullingSave[g.id] === undefined ? await pullSaveThenPlay(g.id, checking) : await checking;
+  if (!saves) return null;
+  const convert = await askSaveConversion(g);
+  return convert === undefined ? null : { offline: saves.offline, convert };
 }
 
 export function onStatus(s: GameStatus) {

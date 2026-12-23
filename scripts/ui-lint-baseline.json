@@ -1,9 +1,1 @@
-{
-  "src/lib/features/info/GameSaves.svelte": {
-    "svgs": 1
-  },
-  "src/lib/features/settings/StorageUsage.svelte": {
-    "colours": 1,
-    "formats": 3
-  }
-}
+{}

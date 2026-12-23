@@ -6,9 +6,10 @@
 //   3. what the element does by itself: a button is pressed, a field typed in, a slider moved.
 import type { Action as SvelteAction } from "svelte/action";
 import { recover } from "./memory";
-import { focusItem, inBar, jump, move, scope } from "./focus";
+import { focusItem, inBar, jump, move, scope, usable } from "./focus";
 import { feel } from "./haptics";
 import { typing } from "./input.svelte";
+import { frontLayer } from "./layers";
 import { isDirection, type Action } from "./pads";
 
 export interface Control {
@@ -42,6 +43,9 @@ const depth = (el: Element) => {
 // Text a controller types with the on-screen keyboard.
 const TEXT = 'input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="password"], input[type="number"], textarea';
 export const isTextField = (el: unknown): el is HTMLInputElement | HTMLTextAreaElement => el instanceof Element && el.matches(TEXT);
+
+/** The layer in front has text to type, so a letter there is never a shortcut. */
+export const takesText = () => [...(frontLayer()?.querySelectorAll(TEXT) ?? [])].some(usable);
 
 function changeSelect(el: HTMLSelectElement, by: number, wrap = false) {
   const usable = [...el.options].filter((o) => !o.disabled);
