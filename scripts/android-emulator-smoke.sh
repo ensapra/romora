@@ -14,7 +14,7 @@ if ! adb shell pidof "$app" >/dev/null; then
   echo "::error::Romora is not running 45 s after start."
   fail=1
 fi
-if grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodError|UnsatisfiedLinkError" logcat.txt; then
+if grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodError|AbstractMethodError|UnsatisfiedLinkError" logcat.txt; then
   echo "::error::Romora logged a crash or a missing class (see the logcat artifact)."
   fail=1
 fi
