@@ -87,18 +87,23 @@ impl Downloads {
         views(&self.lock())
     }
 
+    pub fn find(&self, id: &str) -> Option<View> {
+        self.lock().jobs.iter().find(|j| j.id == id).map(|j| j.view(0, None))
+    }
+
     /// True while any job is actively running (not queued or paused).
     pub fn any_running(&self) -> bool {
         !self.lock().live.is_empty()
     }
 
-    /// Adds a job, or wakes up the existing one with the same id.
+    /// Adds a job, or wakes up the existing one with the same id. One left over from another
+    /// release starts anew: it would install that release, not the one asked for.
     pub fn enqueue(&self, job: Job) {
         {
             let mut inner = self.lock();
             match inner.jobs.iter_mut().find(|j| j.id == job.id) {
                 Some(j) if matches!(j.status, Status::Queued | Status::Running) => return,
-                Some(j) if matches!(j.status, Status::Paused | Status::Failed) => {
+                Some(j) if matches!(j.status, Status::Paused | Status::Failed) && j.spec.same_file(&job.spec) => {
                     j.status = Status::Queued;
                     j.error = None;
                 }

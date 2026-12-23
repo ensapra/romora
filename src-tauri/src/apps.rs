@@ -49,9 +49,25 @@ pub struct Installed {
     /// and only this record lives in Romora's. Nothing of theirs is ever moved, updated or removed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub linked: bool,
+    /// Android: how the installed app names the release Romora last saw installed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_device: Option<OnDevice>,
+    /// Android: the release Romora last downloaded, which may never have been installed, while
+    /// `version` is what Android reports. Filled in when listed, never saved.
+    #[serde(skip)]
+    pub downloaded: String,
     /// Android: the app's own icon as Android shows it (a PNG data URL). Read live, never saved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+}
+
+/// An Android app's version name is its developer's to choose and may say nothing about the
+/// release it came from (or never change), so Romora notes which release it was given for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OnDevice {
+    pub release: String,
+    /// The version name Android reported right after installing it.
+    pub reported: String,
 }
 
 impl Installed {
@@ -67,6 +83,8 @@ impl Installed {
             channel: Channel::Stable,
             files: Vec::new(),
             linked: false,
+            on_device: None,
+            downloaded: String::new(),
             icon: None,
         }
     }
@@ -121,6 +139,16 @@ pub fn unstash(dir: &Path, version: &str) -> Result<Installed, String> {
     info.path = rebase(&info.path, &from, dir);
     std::fs::remove_dir_all(&from).map_err(|e| e.to_string())?;
     Ok(info)
+}
+
+/// Puts back what `stash` moved out, all of it or as far as it got.
+pub fn undo_stash(dir: &Path, info: &Installed) {
+    let from = version_dir(dir, &info.version);
+    if let Err(e) = move_files(&from, dir, &info.files) {
+        log::error!("{}: version {} could not be put back: {e}", info.id, info.version);
+        return;
+    }
+    let _ = std::fs::remove_dir_all(&from);
 }
 
 /// Drops kept versions past the newest `keep`.
@@ -308,7 +336,12 @@ fn on_android(recorded: Vec<Installed>, catalog: &[(String, Option<String>)], in
             let app = candidates.into_iter().find_map(|p| installed.iter().find(|a| a.package == p))?;
             Some(match record {
                 Some(r) => Installed {
-                    version: if app.version.is_empty() { r.version.clone() } else { app.version.clone() },
+                    version: match &r.on_device {
+                        _ if !app.version.is_empty() => app.version.clone(),
+                        Some(seen) if seen.reported.is_empty() => seen.release.clone(),
+                        _ => r.version.clone(),
+                    },
+                    downloaded: r.version.clone(),
                     package: app.package.clone(),
                     icon: app.icon.clone(),
                     ..r.clone()
@@ -476,9 +509,9 @@ pub async fn app_versions(app: AppHandle, id: String) -> Result<Vec<AppVersion>,
     let platform = crate::catalog::current_platform();
     // The player's own copy has no version Romora knows of.
     let local = install_of(&app, &id).filter(|(_, i)| !i.linked);
-    let current = local.as_ref().map(|(_, i)| i.clone());
+    let mut current = local.as_ref().map(|(_, i)| i.clone());
     let kept = local.as_ref().map(|(dir, _)| kept_versions(dir)).unwrap_or_default();
-    let mut out: Vec<AppVersion> = match crate::addons::releases::list(&crate::addons::releases::for_platform(&m, platform)).await {
+    let mut out: Vec<AppVersion> = match crate::app_updates::releases_of(&m, crate::app_updates::RECENT).await {
         Ok(list) => list
             .iter()
             .map(|r| AppVersion {
@@ -495,6 +528,14 @@ pub async fn app_versions(app: AppHandle, id: String) -> Result<Vec<AppVersion>,
             Vec::new()
         }
     };
+    // Android says which release really is installed; the last download may not be.
+    if cfg!(target_os = "android") {
+        let (app, id) = (app.clone(), id.clone());
+        current = tauri::async_runtime::spawn_blocking(move || crate::launcher::install::installed(&app, &id)).await.map_err(|e| e.to_string())?;
+        if let (Some(i), Ok(list)) = (&mut current, crate::app_updates::releases_of(&m, crate::app_updates::RECENT).await) {
+            i.version = crate::app_updates::release_name(i, &list);
+        }
+    }
     for local in current.iter().chain(kept.iter()) {
         let is_current = current.as_ref().is_some_and(|c| c.version == local.version);
         match out.iter_mut().find(|v| v.version == local.version) {
@@ -511,7 +552,9 @@ pub async fn app_versions(app: AppHandle, id: String) -> Result<Vec<AppVersion>,
 /// Installs release `version` of `id` beside the others; it becomes the one in use.
 #[tauri::command]
 pub fn install_app_version(app: AppHandle, id: String, version: String) -> Result<(), String> {
-    if let Some((dir, info)) = install_of(&app, &id) {
+    crate::app_updates::picked(&app, &id, &version);
+    // On Android the record is of the last download, which the player may not have installed.
+    if let Some((dir, info)) = install_of(&app, &id).filter(|_| !cfg!(target_os = "android")) {
         if info.version == version {
             return Ok(());
         }
@@ -527,6 +570,7 @@ pub fn install_app_version(app: AppHandle, id: String, version: String) -> Resul
 #[tauri::command]
 pub fn use_app_version(app: AppHandle, id: String, version: String) -> Result<(), String> {
     let (dir, info) = install_of(&app, &id).ok_or_else(|| format!("{id} is not installed"))?;
+    crate::app_updates::picked(&app, &id, &version);
     if info.version == version {
         return Ok(());
     }
@@ -553,100 +597,6 @@ pub fn remove_app_version(app: AppHandle, id: String, version: String) -> Result
         return Err("That version is in use; pick another one first, or uninstall".into());
     }
     drop_version(&dir, &version)
-}
-
-/// A newer release in the channel an install follows.
-#[derive(Debug, Clone, Serialize)]
-pub struct AppUpdate {
-    pub id: String,
-    pub current: String,
-    pub latest: String,
-    pub channel: Channel,
-}
-
-/// Installed ports and emulators with a newer release in their channel. A stable install
-/// also gets prereleases when the player turned that on in Settings; nothing else ever
-/// moves an install to another channel.
-#[tauri::command]
-pub async fn app_updates(app: AppHandle) -> Result<Vec<AppUpdate>, String> {
-    let prereleases = app.state::<Library>().settings().prereleases;
-    let platform = crate::catalog::current_platform();
-    // A copy the player installed themselves is theirs to update.
-    let installed: Vec<Installed> = installed_in(&app_dirs(&app.state::<Library>())).into_iter().map(|(_, i)| i).filter(|i| !i.linked).collect();
-    let checks = installed.into_iter().filter_map(|i| Some((crate::catalog::find(&i.id)?, i))).map(|(m, i)| async move {
-        let list = crate::addons::releases::list(&crate::addons::releases::for_platform(&m, platform)).await.ok()?;
-        let newest = newest_for(&list, i.channel, prereleases)?;
-        let installed_at = list.iter().find(|r| r.version == i.version).and_then(|r| r.published);
-        let newer = newest.version != i.version && (installed_at.is_none() || newest.published > installed_at);
-        let usable = crate::addons::releases::pick(&m, newest, platform).is_ok() || m.build_for(platform).is_some_and(|b| b.url.is_some());
-        (newer && usable).then(|| AppUpdate { id: i.id.clone(), current: i.version.clone(), latest: newest.version.clone(), channel: newest.channel })
-    });
-    Ok(futures_util::future::join_all(checks).await.into_iter().flatten().collect())
-}
-
-/// The newest release an install on `channel` may update to.
-fn newest_for(list: &[crate::addons::releases::Release], channel: Channel, prereleases: bool) -> Option<&crate::addons::releases::Release> {
-    list.iter().find(|r| r.channel == channel || (prereleases && channel == Channel::Stable && r.channel == Channel::Prerelease))
-}
-
-/// Ports and emulators updating themselves (Settings › Downloads › "Update ports and
-/// emulators"): on launch and every 6 hours, each install with a newer release in its channel
-/// is queued in Downloads. Never while a game is open, so its files don't change under it;
-/// the next look after it closes picks them up.
-pub mod auto_update {
-    use std::sync::atomic::{AtomicI64, Ordering};
-    use std::time::Duration;
-
-    use tauri::{AppHandle, Manager};
-
-    use crate::library::Library;
-
-    const EVERY: i64 = 6 * 3600;
-    /// How often to look whether a run is due (or was held off by an open game).
-    const TICK: Duration = Duration::from_secs(10 * 60);
-    /// Unix seconds of the last run; 0 = not yet since launch.
-    static LAST: AtomicI64 = AtomicI64::new(0);
-
-    pub fn start(app: &AppHandle) {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            // Let the Addons read their catalogs first.
-            tokio::time::sleep(Duration::from_secs(90)).await;
-            loop {
-                if crate::romm::now() - LAST.load(Ordering::Relaxed) >= EVERY {
-                    run(&app).await;
-                }
-                tokio::time::sleep(TICK).await;
-            }
-        });
-    }
-
-    /// Runs now (the switch was just turned on).
-    pub fn run_now(app: &AppHandle) {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move { run(&app).await });
-    }
-
-    async fn run(app: &AppHandle) {
-        // Android asks the player to confirm each install, so updates there stay a tap away.
-        if cfg!(target_os = "android") || !app.state::<Library>().settings().auto_update_apps {
-            return;
-        }
-        if app.try_state::<crate::launcher::Launcher>().is_some_and(|l| l.is_playing()) {
-            return;
-        }
-        LAST.store(crate::romm::now(), Ordering::Relaxed);
-        match super::app_updates(app.clone()).await {
-            Ok(updates) => {
-                for u in updates {
-                    if let Err(e) = crate::downloads::queue_app_version(app, &u.id, Some(u.latest.clone())) {
-                        log::warn!("Could not queue the update of {} to {}: {e}", u.id, u.latest);
-                    }
-                }
-            }
-            Err(e) => log::warn!("Could not look for port and emulator updates: {e}"),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -754,5 +704,25 @@ mod tests {
         ids.sort();
         assert_eq!(ids, ["old", "zelda64recomp"]);
         std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn an_update_that_cannot_be_put_in_place_leaves_the_old_version() {
+        let dir = std::env::temp_dir().join(format!("romora-undo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("lib")).unwrap();
+        for (rel, body) in [("emu.exe", "old"), ("lib/a.dll", "old"), ("game.sav", "mine")] {
+            std::fs::write(dir.join(rel), body).unwrap();
+        }
+        let info = Installed { files: vec!["emu.exe".into(), "lib/a.dll".into()], ..Installed::new("emu", "1.0") };
+        stash(&dir, &info).unwrap();
+        // Half of the new version made it.
+        std::fs::write(dir.join("emu.exe"), "new").unwrap();
+        undo_stash(&dir, &info);
+        assert_eq!(std::fs::read(dir.join("emu.exe")).unwrap(), b"old");
+        assert_eq!(std::fs::read(dir.join("lib/a.dll")).unwrap(), b"old");
+        assert_eq!(std::fs::read(dir.join("game.sav")).unwrap(), b"mine");
+        assert!(kept_versions(&dir).is_empty());
+        std::fs::remove_dir_all(dir).ok();
     }
 }

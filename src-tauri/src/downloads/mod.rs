@@ -25,7 +25,7 @@ mod verify;
 /// Where `m` is (or would be) installed in Romora's folders.
 pub(crate) use app::target_dir as install_folder;
 pub use direct::download_verified;
-pub use job::{Step, View};
+pub use job::{Status, Step, View};
 pub use manager::Downloads;
 pub use verify::Digest;
 
@@ -159,7 +159,7 @@ pub fn set_download_settings(app: AppHandle, settings: DownloadSettings) -> Resu
     // More room may let waiting downloads start now.
     app.state::<Downloads>().pump();
     if turned_on {
-        crate::apps::auto_update::run_now(&app);
+        crate::app_updates::run_now(&app);
     }
     Ok(download_settings(lib))
 }

@@ -18,6 +18,7 @@ use super::verify::Digest;
 use crate::apps::{self, Installed};
 use crate::addons::releases::{self, Channel};
 use crate::catalog::{self, Manifest};
+use crate::launcher::Launcher;
 use crate::library::{Library, sanitize};
 use crate::platform::applications;
 use crate::storage::Place;
@@ -140,15 +141,22 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     steps.step(Step::Install);
     let relative = path.strip_prefix(&staging).unwrap_or(&path).to_path_buf();
     let files = apps::list_files(&staging);
-    let previous = apps::installed_in(&apps::app_dirs(&app.state::<Library>())).into_iter().find(|(_, i)| i.id == m.id).map(|(_, i)| i);
+    let previous: Option<Installed> = apps::installed_in(&apps::app_dirs(&app.state::<Library>())).into_iter().find(|(_, i)| i.id == m.id).map(|(_, i)| i);
     let (from, to) = (staging.clone(), dir.clone());
     let android = applications::is_apk(&src.file);
+    // How the app on the device names its release stays known until this one is installed.
+    let on_device = previous.as_ref().and_then(|i| i.on_device.clone());
+    // Its files can't be replaced under a running game.
+    while !android && app.try_state::<Launcher>().is_some_and(|l| l.is_playing_with(id)) {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
     tauri::async_runtime::spawn_blocking(move || {
         // The version in use is kept (except on Android, where the app is one version).
-        if let Some(old) = previous.filter(|_| !android) {
-            apps::stash(&to, &old)?;
-        }
-        crate::storage::overlay(&from, &to)
+        let Some(old) = previous.filter(|_| !android) else { return crate::storage::overlay(&from, &to) };
+        // An update that can't be put in place leaves the version that was there.
+        apps::stash(&to, &old)
+            .and_then(|()| crate::storage::overlay(&from, &to))
+            .inspect_err(|_| apps::undo_stash(&to, &old))
     })
     .await
     .map_err(|e| Error::Source(e.to_string()))?
@@ -186,7 +194,8 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     } else {
         String::new()
     };
-    let info = Installed {
+    let mut info = Installed {
+        on_device,
         file: src.file.clone(),
         path: path.to_string_lossy().into_owned(),
         package,
@@ -214,6 +223,12 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
             .map_err(Error::Source)?;
         if !installed {
             return Err(Error::Source(format!("{} wasn't installed: Android's install screen was closed without installing it. Try again to install it.", m.name)));
+        }
+        let (handle, package) = (app.clone(), info.package.clone());
+        let found = tauri::async_runtime::spawn_blocking(move || applications::installed_packages(&handle, &[package])).await.unwrap_or_default();
+        if let Some(found) = found.into_iter().next() {
+            info.on_device = Some(apps::OnDevice { release: info.version.clone(), reported: found.version });
+            apps::write_installed(&dir, &info).await?;
         }
     }
     Ok(())

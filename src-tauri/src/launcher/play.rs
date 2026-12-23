@@ -21,6 +21,8 @@ pub(super) async fn run(
         .ok_or_else(|| format!("{} has no build for this device", m.name))?;
 
     emit(app, id, Stage::Preparing, name, None, None);
+    // A newer release goes in first; the game starts either way.
+    let update_note = crate::app_updates::before_launch(app, &m, id).await;
     let install_path = install::ensure_app(app, &m.id).await?;
     // An Android emulator is its own app, started by intent; Romora's copy of its APK is not it.
     let install_path = if cfg!(target_os = "android") { Default::default() } else { install_path };
@@ -95,6 +97,7 @@ pub(super) async fn run(
         session::before_play(saves::sync_game(app, id).await, false)?
     };
     notes.extend(waiting);
+    notes.extend(update_note);
     // Handoff: the files it needs, then the latest synced saves, before it starts.
     let handoff_saves = handoff.as_ref().and_then(|h| h.game_saves(&m, &game));
     if let Some(h) = &handoff {

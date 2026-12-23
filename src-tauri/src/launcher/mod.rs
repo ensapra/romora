@@ -93,6 +93,12 @@ impl Launcher {
         self.running().is_some()
     }
 
+    /// A game played with port or emulator `app_id` is open now.
+    pub fn is_playing_with(&self, app_id: &str) -> bool {
+        let game = self.running().as_ref().filter(|r| r.session_started).map(|r| r.game_id.clone());
+        game.is_some_and(|id| self.records.get(&id).choice.as_deref() == Some(app_id))
+    }
+
     pub fn new(app: &AppHandle) -> Self {
         let data_dir = app.path().app_data_dir().expect("data dir");
         Self { records: Records::load(&data_dir), running: Mutex::new(None) }
