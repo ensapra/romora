@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import { consoleName } from "$lib/utils/consoles";
 import type { PlatformInfo } from "$lib/platform/platform.svelte";
-import { pickAddon, pickImage, pickSave, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
+import { pickAddon, pickSave, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -89,7 +89,7 @@ export type SaveConflict = {
 
 /** One playthrough of a game: a RomM channel with its own saves and versions. */
 export type ChannelSave = { id: number; file_name: string; size: number; updated_at: string; current: boolean };
-export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean; saves: ChannelSave[] };
+export type Playthrough = { id: string; label: string; saved_at: number | null; versions: number; active: boolean; saves: ChannelSave[]; /** Why its history on RomM couldn't be read. */ problem?: string | null };
 
 /** The player's answer about one save: this device's copy, RomM's, or kept on this device only. */
 export type SaveKeep = "device" | "romm" | "here";
@@ -276,12 +276,16 @@ export type AppVersion = {
   current: boolean;
 };
 /** A newer release in the channel an install follows. */
-export type AppUpdate = { id: string; current: string; latest: string; channel: AppVersion["channel"] };
+export type AppUpdate = { id: string; current: string; latest: string; channel: AppVersion["channel"]; /** The player turned it down: only installed when they ask. */ declined: boolean };
 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
 export type PortArt = { path: string; kind: "cover" | "logo" };
 /** How a game is set up to play: its picked port or emulator, and whether that is here yet. */
-export type RemovedGame = { rom: boolean; app: string | null };
+/** How asking to uninstall went. `would_lose`: still installed, because saves in it can't be brought
+ * back first and would be deleted with it; only `anyway` goes on. */
+export type Uninstalled = { state: "gone" } | { state: "kept" } | { state: "would_lose"; why: string };
+/** `would_lose`: its port or emulator is still here for that reason. */
+export type RemovedGame = { rom: boolean; app: string | null; would_lose: { app: string; why: string } | null };
 export type GameSetup = { option: string; kind: "port" | "emulator"; installed: boolean };
 
 export type SaveTarget = "folder" | "romm";
@@ -292,8 +296,6 @@ export type Folder = { place: Place; path: string; default_path: string; is_defa
 export type FolderChange = { folders: Folder[]; kept: string[] };
 export type MoveProgress = { place: Place; done: number; total: number };
 export type Storage = { roms: number; apps: number; saves: number; covers: number; free: number | null; total: number | null };
-export type AndroidPermission = "install_apps" | "all_files" | "usage_access";
-export type AndroidPermissions = Record<AndroidPermission, boolean>;
 export type Installed = {
   id: string;
   version: string;
@@ -418,22 +420,8 @@ export type ReportSent = { number: number; url: string };
 export type ReportFallback = { url: string; file: string };
 
 export type ServerInfo = { url: string; version: string | null; insecure: boolean };
-export type SourceInfo = {
-  id: string;
-  name: string;
-  kind: "folder" | "romm";
-  connected: boolean;
-  error: string | null;
-  path: string | null;
-  url: string | null;
-};
-export type SourceFieldInfo = { id: string; label: string; kind: "text" | "password" | "directory"; required: boolean };
-export type SourceTypeInfo = { id: string; label: string; fields: SourceFieldInfo[] };
 export type AndroidTreeSelection = { kind: "saf-tree"; uri: string; label: string };
-export type AndroidFileSelection = { kind: "saf-file"; uri: string; name: string; mimeType?: string | null; size?: number | null };
-export type ArtworkSource = "local" | "romm" | "online";
 export type ArtSize = "small" | "large";
-export type ArtworkOption = { source: ArtworkSource | "custom"; label: string; path: string | null; selected: boolean };
 export type FolderScan = { platforms: number; games: number };
 /** `upload` is a save going to RomM; a save coming from RomM uses `download`. */
 export type Step = "download" | "verify" | "extract" | "install" | "upload";
@@ -502,25 +490,12 @@ const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
 
 export const api = {
   setupState: () => call<SetupState>("setup_state"),
-  listSources: () => call<SourceInfo[]>("list_sources"),
-  listSourceTypes: () => call<SourceTypeInfo[]>("list_source_types"),
-  addSource: (typeId: string, values: Record<string, unknown>) => call<SourceInfo>("add_source", { typeId, values }),
-  addFolderSource: (path: string, name: string | null = null) => call<SourceInfo>("add_folder_source", { path, name }),
-  addRommSource: (name: string | null, url: string, username: string, password: string) =>
-    call<SourceInfo>("add_romm_source", { name, url, username, password }),
-  removeSource: (id: string) => call<void>("remove_source", { id }),
-  artworkOptions: (id: string) => call<ArtworkOption[]>("artwork_options", { id }),
-  chooseArtwork: (id: string, source: string) => call<void>("choose_artwork", { id, source }),
-  setCustomArtwork: (id: string, sourcePath: string) => call<void>("set_custom_artwork", { id, sourcePath }),
-  clearCustomArtwork: (id: string) => call<void>("clear_custom_artwork", { id }),
-  refreshArtwork: (id: string) => call<void>("refresh_artwork", { id }),
   /** Empties the artwork cache (player-picked covers stay) and returns the bytes freed. */
   clearArtworkCache: () => call<number>("clear_artwork_cache"),
   rommProbe: (url: string) => call<ServerInfo>("romm_probe", { url }),
   rommLogin: (url: string, username: string, password: string) =>
     call<void>("romm_login", { url, username, password }),
   setLocalFolder: (path: string | AndroidTreeSelection) => call<FolderScan>("set_local_folder", { path }),
-  resetSetup: () => call<void>("reset_setup"),
   /** Games with the same console names the Store shows (see `consoleName`). */
   listGames: async (refresh = false) =>
     (await call<Game[]>("list_games", { refresh })).map((g) => ({ ...g, platform_name: consoleName(g.platform, g.platform_name) })),
@@ -531,10 +506,8 @@ export const api = {
   /** One of `Details.screenshots` kept on the game's server, as a `data:` address (never stored). */
   gamePicture: (id: string, path: string) => call<string | null>("game_picture", { id, path }),
   listSaves: (id?: string) => call<SaveEntry[]>("list_saves", { id }),
-  /** RomM ID for a local game sharing the server copy's saves. */
   /** The port or emulator each save file belongs to (file name -> its name), where it can be told. */
   savePrograms: (id: string, files: string[]) => call<Record<string, string>>("save_programs", { id, files }),
-  rommGameId: (id: string) => call<string | null>("romm_game_id", { id }),
   syncGameSaves: (id: string) => call<SyncReport>("sync_game_saves", { id }),
   /** A game's playthroughs (RomM channels), or null when its saves can't use them. */
   playthroughs: (id: string) => call<Playthrough[] | null>("playthroughs", { id }),
@@ -573,20 +546,15 @@ export const api = {
   checkAddon: (id: string) => call<{ ok: boolean; message: string }>("addon_check", { id }),
   addonOrder: (kind: AddonKind) => call<OrderItem[]>("addon_order", { kind }),
   moveAddonIn: (kind: AddonKind, id: string, up: boolean) => call<OrderItem[]>("addon_order_move", { kind, id, up }),
-  refreshAddons: () => call<AddonView[]>("addons_refresh"),
   /** `from`: a repository (`owner/repo` or its URL), an addon.json URL, or a file or folder on this device. */
   previewAddon: (from: string) => call<AddonPreview>("addon_preview", { from }),
   installAddon: (from: string) => call<AddonView>("addon_install", { from }),
-  /** Installed ports and emulators only this Addon lists: they stay, but can't be updated. */
-  addonRemovalImpact: (id: string) => call<string[]>("addon_removal_impact", { id }),
   removeAddon: (id: string) => call<AddonView[]>("addon_remove", { id }),
   /** For each query, picture addresses to try, best first (empty with no covers Addon on). */
   addonWallpapers: (query: WallpaperQuery) => call<string[]>("addon_wallpapers", { query }),
   addonCovers: (queries: CoverQuery[]) => call<string[][]>("addon_covers", { queries }),
   addonDirectory: () => call<AddonListing[]>("addon_directory"),
   setAddonField: (id: string, field: string, value: string) => call<AddonView>("addon_set_field", { id, field, value }),
-  /** Which Addon a project installs from, when several list it. */
-  setSourceChoice: (id: string, addon: string) => call<void>("set_source_choice", { id, addon }),
   appVersions: (id: string) => call<AppVersion[]>("app_versions", { id }),
   appSupport: (id: string) => call<Support>("app_support", { id }),
   installAppVersion: (id: string, version: string) => call<void>("install_app_version", { id, version }),
@@ -600,8 +568,8 @@ export const api = {
   setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
   /** Android: whether the installed copy came from elsewhere, so Romora can't install over it. */
   needsReinstall: (id: string) => call<boolean>("needs_reinstall", { id }),
-  /** Opens Android's uninstall screen for that copy. True once it is gone, false when kept. */
-  uninstallForReinstall: (id: string) => call<boolean>("uninstall_for_reinstall", { id }),
+  /** Opens Android's uninstall screen for that copy. `anyway`: see `uninstallApp`. */
+  uninstallForReinstall: (id: string, anyway = false) => call<Uninstalled>("uninstall_for_reinstall", { id, anyway }),
   /** What the app container of the 0.1.2 betas left behind; size 0 when there is nothing. */
   oldContainer: () => call<{ size: number; not_copied: number }>("old_container"),
   clearOldContainer: () => call<void>("clear_old_container"),
@@ -609,8 +577,6 @@ export const api = {
   storageFolders: () => call<Folder[]>("storage_folders"),
   setStorageFolder: (place: Place, path: string | null, moveFiles: boolean) =>
     call<FolderChange>("set_storage_folder", { place, path, moveFiles }),
-  rommLoginSaves: (url: string, username: string, password: string) =>
-    call<void>("romm_login_saves", { url, username, password }),
   setSaveTarget: (target: SaveTarget) => call<void>("set_save_target", { target }),
   installedApps: () => call<Installed[]>("installed_apps"),
   /** Android: icons read from downloaded APKs whose app isn't installed, by catalog id. */
@@ -623,13 +589,10 @@ export const api = {
   pauseAllDownloads: () => call<void>("pause_all_downloads"),
   resumeAllDownloads: () => call<void>("resume_all_downloads"),
   clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
-  uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
+  /** `anyway`: the player was told which saves go with it (`would_lose`) and still wants it gone. */
+  uninstallApp: (id: string, anyway = false) => call<Uninstalled>("uninstall_app", { id, anyway }),
   /** Uses a copy the player installed themselves in `folder`, without moving or changing it. */
   linkApp: (id: string, folder: string) => call<void>("link_app", { id, folder }),
-  /** Android's "Install unknown apps" and "All files access"; both true off Android. */
-  androidPermissions: () => call<AndroidPermissions>("android_permissions"),
-  openAndroidPermission: (kind: AndroidPermission) => call<void>("open_android_permission", { kind }),
-  download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   /** Removes the game's port, or its emulator if no other game uses it, and its downloaded
    * file only when deleting local files is allowed. Saves always stay. */
@@ -765,10 +728,6 @@ export async function pickLibraryFolder(title = "Choose your games folder"): Pro
 }
 
 
-export async function pickImageFile(): Promise<string | null> {
-  return pickImage(call, () => mock.pickImageFile());
-}
-
 /** Picks a save file to import into a game. */
 export async function pickSaveFile(): Promise<string | null> {
   return pickSave(() => mock.pickSaveFile());
@@ -802,6 +761,13 @@ export function onGamesChanged(cb: () => void): () => void {
 export function onDownloadsChanged(cb: (jobs: DownloadJob[]) => void): () => void {
   if (!inApp) return mock.on("downloads-changed", cb);
   const un = listen<DownloadJob[]>("downloads-changed", (e) => cb(e.payload));
+  return () => void un.then((f) => f());
+}
+
+/** What is known about newer releases of ports and emulators changed. */
+export function onAppUpdates(cb: (updates: AppUpdate[]) => void): () => void {
+  if (!inApp) return mock.on("app-updates-changed", cb);
+  const un = listen<AppUpdate[]>("app-updates-changed", (e) => cb(e.payload));
   return () => void un.then((f) => f());
 }
 

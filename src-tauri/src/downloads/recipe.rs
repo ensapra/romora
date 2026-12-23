@@ -31,6 +31,16 @@ pub enum Spec {
     Save { game_id: String },
 }
 
+impl Spec {
+    /// Whether a job with this spec can carry on where one with `other` stopped.
+    pub fn same_file(&self, other: &Spec) -> bool {
+        match (self, other) {
+            (Spec::App { version: a, .. }, Spec::App { version: b, .. }) => a == b,
+            _ => true,
+        }
+    }
+}
+
 /// Where to fetch from, resolved fresh each time a job starts (tokens and release links expire).
 #[derive(Debug, Clone)]
 pub struct Source {

@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import { api, openUrl, type GameAchievements, picture } from "$lib/api/api";
   import { prefs } from "$lib/state/prefs.svelte";
+  import { formatDate } from "$lib/utils/format";
+  import ProgressBar from "$lib/ui/ProgressBar.svelte";
+  import Badge from "$lib/ui/Badge.svelte";
 
   let { gameId, compact = false }: { gameId: string; compact?: boolean } = $props();
 
@@ -22,10 +25,6 @@
     "beaten-softcore": "Beaten",
   };
 
-  function day(iso: string | null) {
-    if (!iso) return "";
-    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  }
 </script>
 
 <!-- Only games that have achievements get this section. Signed out, a short note says so
@@ -39,7 +38,7 @@
   <section class="ra" class:compact aria-label="Achievements">
     <h3 class="section-title">
       Achievements
-      {#if progress?.award}<span class="award">{awards[progress.award] ?? progress.award}</span>{/if}
+      {#if progress?.award}<Badge tone="solid">{awards[progress.award] ?? progress.award}</Badge>{/if}
     </h3>
     <div class="card">
       {#if error}
@@ -54,16 +53,14 @@
             <strong>{progress.earned} / {progress.total}</strong>
             <span class="muted">{progress.points_earned} / {progress.points} points</span>
           </div>
-          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax={progress.total} aria-valuenow={progress.earned}>
-            <span style="width: {(progress.earned / progress.total) * 100}%"></span>
-          </div>
+          <ProgressBar label="{progress.earned} of {progress.total} achievements" value={progress.earned / progress.total} />
 
           {#if !all && recent.length}
             <ul class="list">
               {#each recent as a (a.id)}
                 <li>
                   <img src={picture(a.badge)} alt="" loading="lazy" />
-                  <div><strong>{a.title}</strong><span class="muted">{day(a.unlocked)}{a.hardcore ? " · Hardcore" : ""}</span></div>
+                  <div><strong>{a.title}</strong><span class="muted">{formatDate(a.unlocked)}{a.hardcore ? " · Hardcore" : ""}</span></div>
                 </li>
               {/each}
             </ul>
@@ -84,9 +81,9 @@
         {/if}
         <div class="links">
           {#if progress.total > 0}
-            <button class="more" onclick={() => (all = !all)}>{all ? "Show recent" : `Show all ${progress.total}`}</button>
+            <button class="linkish" onclick={() => (all = !all)}>{all ? "Show recent" : `Show all ${progress.total}`}</button>
           {/if}
-          <button class="more" onclick={() => openUrl(progress.url)}>Open on RetroAchievements</button>
+          <button class="linkish" onclick={() => openUrl(progress.url)}>Open on RetroAchievements</button>
           {#if ra?.status === "found" && ra.matched_by === "title"}<span class="muted small">Matched by title</span>{/if}
         </div>
       {/if}
@@ -102,8 +99,7 @@
   .compact li { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
   .compact li img { width: 28px; height: 28px; border-radius: var(--radius-xs); }
   .compact .list { max-height: 180px; }
-  .compact .links { gap: 8px; }
-  .compact .more { font-size: var(--font-caption); }
+  .compact .links { gap: 8px; font-size: var(--font-caption); }
 
   h3 {
     margin: 0 0 8px;
@@ -116,33 +112,11 @@
     border-radius: var(--radius-card);
     padding: 14px;
   }
-  .award {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: var(--font-xs);
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-  }
   .summary {
     display: flex;
     justify-content: space-between;
     gap: 12px;
     font-size: var(--font-body-sm);
-  }
-  .bar {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--line);
-    overflow: hidden;
-  }
-  .bar span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    border-radius: inherit;
   }
   .list {
     list-style: none;
@@ -193,14 +167,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 14px;
-  }
-  .more {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font-weight: 600;
     font-size: var(--font-small);
+  }
+  .links .linkish {
+    font-weight: 600;
   }
   .small {
     font-size: var(--font-caption);

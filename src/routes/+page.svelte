@@ -1,14 +1,20 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import { fly } from "svelte/transition";
   import { api, inApp, type SetupState } from "$lib/api/api";
   import { download, restart, startUpdateChecks, updates } from "$lib/state/updater.svelte";
+  import { startAppUpdateChecks } from "$lib/state/appUpdates.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import Welcome from "$lib/features/welcome/Welcome.svelte";
   import TitleBar from "$lib/features/shell/TitleBar.svelte";
   import Shell from "$lib/features/shell/Shell.svelte";
   import Settings from "$lib/features/settings/Settings.svelte";
-  import { startInput, typing } from "$lib/state/gamepad.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { typing } from "$lib/input/input.svelte";
+  import { leaveNotices } from "$lib/input/memory";
+  import { startInput } from "$lib/input/start";
+  import HintBar from "$lib/ui/HintBar.svelte";
   import TextEntry from "$lib/ui/TextEntry.svelte";
   import Toast from "$lib/ui/Toast.svelte";
   import PlayStatus from "$lib/components/PlayStatus.svelte";
@@ -17,11 +23,11 @@
   import { applyTheme } from "$lib/state/prefs.svelte";
   import { lib, loadGames } from "$lib/state/state.svelte";
   import { followSystemInsets } from "$lib/utils/insets";
+  import { settingsWindow } from "$lib/state/settingsWindow.svelte";
   import { checkRomm, startRommWatch } from "$lib/state/rommStatus.svelte";
+  import ProgressBar from "$lib/ui/ProgressBar.svelte";
 
   let setup = $state<SetupState | null>(null);
-  let settingsOpen = $state(false);
-  let settingsPage = $state<string | undefined>(undefined);
   let dismissed = $state("");
   let showNotice = $state(false);
   let showPlaying = $state(false);
@@ -57,12 +63,14 @@
     const stopInput = startInput();
     void refreshSetup().catch(() => {});
     const stopUpdateChecks = startUpdateChecks();
+    const stopAppUpdateChecks = startAppUpdateChecks();
     const stopRommWatch = startRommWatch();
     return () => {
       stopRommWatch();
       stopInsets();
       stopInput();
       stopUpdateChecks();
+      stopAppUpdateChecks();
     };
   });
 </script>
@@ -79,12 +87,12 @@
 {#if setup && !setup.source}
   <Welcome canPickFolder={setup.can_pick_folder} onDone={refreshSetup} />
 {:else if setup}
-  <Shell {setup} onOpenSettings={(page) => { settingsPage = page; settingsOpen = true; }} />
-  {#if settingsOpen}
+  <Shell {setup} />
+  {#if settingsWindow.open}
     <Settings
       {setup}
-      initialPage={settingsPage}
-      onClose={() => (settingsOpen = false)}
+      initialPage={settingsWindow.page}
+      onClose={() => (settingsWindow.open = false)}
       {onConnectionChanged}
     />
   {/if}
@@ -99,11 +107,13 @@
   {#key phase}<span class="timer" class:hold aria-hidden="true" onanimationend={onDone}></span>{/key}
 {/snippet}
 
-<div class="notification-stack" role="region" aria-label="Notifications">
+<HintBar />
+
+<div class="notification-stack" role="region" aria-label="Notifications" data-nav-notices use:controls={{ back: { label: "Back", run: leaveNotices }, notice: { run: leaveNotices } }}>
   {#if showUpdate && updates.available && dismissed !== updates.available}
     <div in:fly={{ x: 40, duration: 260 }} out:fly={{ x: 40, duration: 220 }}>
       <Toast onClose={() => (showUpdate = false)}>
-        {#snippet badge()}<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>{/snippet}
+        {#snippet badge()}<Icon name="download" size="19px" />{/snippet}
         {#snippet footer()}{@render timer(() => (showUpdate = false), updates.status === "downloading", updatePhase)}{/snippet}
         {#if updates.status === "ready"}
           <strong>Update ready</strong>
@@ -119,7 +129,7 @@
         {:else if updates.status === "downloading"}
           <strong>Updating Romora</strong>
           <span class="text">Downloading {updates.available}… {Math.round(updates.progress * 100)}%</span>
-          <span class="bar"><span style:width="{Math.round(updates.progress * 100)}%"></span></span>
+          <ProgressBar value={updates.progress} />
         {:else}
           <strong>Update available</strong>
           <span class="text">Romora {updates.available} is out.</span>
@@ -145,11 +155,7 @@
     <div in:fly={{ x: 40, duration: 260 }} out:fly={{ x: 40, duration: 220 }}>
       <Toast tone={noticeIsError ? "danger" : "accent"} role="status" live="polite" closeLabel="Dismiss" onClose={() => ((lib.notice = ""), (lib.noticeAction = null))}>
         {#snippet badge()}
-          {#if noticeIsError}
-            <svg viewBox="0 0 24 24"><path d="M12 7.5v6M12 16.8v.2" /><circle cx="12" cy="12" r="9" /></svg>
-          {:else}
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.2" /></svg>
-          {/if}
+          <Icon name={noticeIsError ? "alert" : "info"} size="19px" />
         {/snippet}
         {#snippet footer()}{@render timer(() => (showNotice = false), noticeIsError, noticePhase)}{/snippet}
         <span class="text">{lib.notice}</span>
@@ -192,8 +198,6 @@
   }
   .notification-stack > :global(*) { pointer-events: auto; }
   .notification-stack > :global(:nth-last-child(n + 4)) { display: none; }
-  .bar { display: block; height: 4px; margin-top: 8px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--tone); border-radius: inherit; transition: width 0.3s; }
   /* The time left before it goes: a thin line along the bottom; hovering holds it. */
   .timer {
     position: absolute;

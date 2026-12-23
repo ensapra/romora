@@ -149,6 +149,38 @@ fn native_save_tree_round_trips_through_one_archive_without_losing_paths() {
 }
 
 #[test]
+fn a_ports_save_from_the_playthrough_left_is_backed_up_and_never_collected() {
+    let f = Fixture::new();
+    let mut value = profile(); value["saves"] = serde_json::json!(["{data}/saves"]);
+    let mut setup = f.load(value).unwrap(); setup.configure(&mut FakeHost::default()).unwrap();
+    let save_dir = f.0.join("synced");
+    let native = f.0.join("install/recompdata/saves/slot.sav");
+    std::fs::create_dir_all(native.parent().unwrap()).unwrap();
+    std::fs::write(&native, b"first playthrough").unwrap();
+    let saves = setup.save_bridge(&save_dir, "port").unwrap();
+    saves.collect().unwrap();
+    let archive = save_dir.join("port.romora-saves.zip");
+    // The game switches to an empty playthrough: its archive goes, the port's folder is as it was.
+    crate::left_saves::note(&save_dir).unwrap();
+    std::fs::remove_file(&archive).unwrap();
+    saves.collect().unwrap();
+    assert!(!archive.exists(), "the save left behind is not the new playthrough's");
+    saves.restore().unwrap();
+    assert!(!native.exists());
+    // A folder per save file, one copy in it.
+    let only = |dir: std::path::PathBuf| std::fs::read_dir(dir).unwrap().flatten().next().expect("a backup").path();
+    let backup = only(only(save_dir.join(".romora-backups")));
+    assert_eq!(crate::save_files::read(&backup).unwrap().files.into_iter().map(|(_, b)| b).collect::<Vec<_>>(), [b"first playthrough".to_vec()]);
+    // What is played now is.
+    std::fs::create_dir_all(native.parent().unwrap()).unwrap();
+    std::fs::write(&native, b"second playthrough").unwrap();
+    saves.collect().unwrap();
+    assert!(archive.exists());
+    saves.restore().unwrap();
+    assert_eq!(std::fs::read(&native).unwrap(), b"second playthrough");
+}
+
+#[test]
 fn changed_or_user_restored_archive_is_not_overwritten_by_prelaunch_collection() {
     let f = Fixture::new();
     let mut value = profile(); value["saves"] = serde_json::json!(["{data}"]);

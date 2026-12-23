@@ -117,6 +117,13 @@ pub async fn rom_file_id(auth: &RommAuth, rom: &romm::Rom) -> Result<Option<i64>
     Ok(d.files.iter().find(|f| f.file_name == rom.fs_name).or(d.files.first()).map(|f| f.id))
 }
 
+impl Channel {
+    /// Nothing was ever saved in it.
+    pub fn is_empty(&self) -> bool {
+        self.current.is_none() && self.current_snapshot_id.is_none() && self.snapshot_count == 0
+    }
+}
+
 /// The account's channels on a ROM file. None when the server has no channels (before 5.5).
 pub async fn list(auth: &RommAuth, rom_file_id: i64) -> Result<Option<Vec<Channel>>, String> {
     let url = romm::api_url(auth, &format!("/api/channels?rom_file_id={rom_file_id}"))?;
@@ -124,7 +131,7 @@ pub async fn list(auth: &RommAuth, rom_file_id: i64) -> Result<Option<Vec<Channe
     match r.status() {
         s if s.is_success() => {
             let all: Vec<Channel> = r.json().await.map_err(|e| format!("RomM answered the channel list oddly: {e}"))?;
-            Ok(Some(all))
+            Ok(Some(all.into_iter().filter(|c| c.is_own).collect()))
         }
         StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED => Ok(None),
         StatusCode::UNAUTHORIZED => Err(SIGN_IN_EXPIRED.into()),
@@ -162,6 +169,7 @@ pub async fn create(auth: &RommAuth, rom_file_id: i64, label: &str) -> Result<Ch
         .map_err(|e| format!("RomM can't be reached: {e}"))?;
     match r.status() {
         s if s.is_success() => r.json().await.map_err(|e| format!("RomM answered oddly: {e}")),
+        StatusCode::CONFLICT => Err(format!("RomM already has a playthrough called “{label}” for this game")),
         StatusCode::UNAUTHORIZED => Err(SIGN_IN_EXPIRED.into()),
         s => Err(format!("RomM refused the new playthrough ({s})")),
     }

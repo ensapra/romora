@@ -2,7 +2,7 @@
   // A row that scrolls sideways: horizontal wheel/trackpad (the vertical wheel keeps scrolling the page), drag, touch, arrow buttons at the edges, and the
   // focused item (keyboard or controller) always scrolled into view.
   import type { Snippet } from "svelte";
-  import Chevron from "./Chevron.svelte";
+  import Icon from "./Icon.svelte";
 
   let { children, label, class: className = "" }: { children: Snippet; label: string; class?: string } = $props();
 
@@ -70,7 +70,7 @@
 <div class="wrap {className}" class:fade-start={!atStart} class:fade-end={!atEnd}>
   {#if !atStart}
     <button class="arrow start" tabindex="-1" aria-label="Scroll left" onclick={() => page(-1)}>
-      <Chevron dir="left" />
+      <Icon name="left" size="1.25em" weight={2.2} />
     </button>
   {/if}
   <nav
@@ -89,7 +89,7 @@
   </nav>
   {#if !atEnd}
     <button class="arrow end" tabindex="-1" aria-label="Scroll right" onclick={() => page(1)}>
-      <Chevron dir="right" />
+      <Icon name="right" size="1.25em" weight={2.2} />
     </button>
   {/if}
 </div>
@@ -103,7 +103,9 @@
     display: flex;
     gap: 8px;
     overflow-x: auto;
-    padding: 2px 2px 6px;
+    /* Room for an item's focus ring inside the box that clips it; the row still starts at the edge. */
+    padding: 8px 8px 12px;
+    margin: -6px -6px -6px;
     scrollbar-width: none;
     scroll-behavior: smooth;
     /* A chip reached by controller or keyboard stops clear of the faded edge and its arrow. */

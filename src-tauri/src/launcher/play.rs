@@ -3,6 +3,7 @@
 use super::*;
 #[cfg(target_os = "android")]
 use super::save_folder::{locate, Located};
+use crate::handoff::saves::Restored;
 
 pub(super) async fn run(
     app: &AppHandle,
@@ -23,6 +24,8 @@ pub(super) async fn run(
         .ok_or_else(|| format!("{} has no build for this device", m.name))?;
 
     emit(app, id, Stage::Preparing, name, None, None);
+    // A newer release goes in first; the game starts either way.
+    let update_note = crate::app_updates::before_launch(app, &m, id).await;
     let install_path = install::ensure_app(app, &m.id).await?;
     // An Android emulator is its own app, started by intent; Romora's copy of its APK is not it.
     let install_path = if cfg!(target_os = "android") { Default::default() } else { install_path };
@@ -79,12 +82,22 @@ pub(super) async fn run(
     emit(app, id, Stage::Syncing, name, None, None);
     // Saves the last session left waiting (Android) come back first, from the emulator
     // they were played with, before the choice changes.
+    let mut unseen = false;
     let waiting = match super::quiet_sync::settle(app, id).await {
         Ok(super::quiet_sync::Settled::StillOpen) => Some(format!("{} is still open from last time, so its saves sync once it closes.", m.name)),
         // Anything it left undecided is in the sync below, which stops the launch for it.
         Ok(super::quiet_sync::Settled::Synced(_)) => None,
+        // Where the saves go below says what to do about it.
+        Ok(super::quiet_sync::Settled::OutOfReach(_)) => {
+            unseen = true;
+            None
+        }
         Err(e) => Some(format!("Saves from last time were not synced: {e}")),
     };
+    #[cfg(not(target_os = "android"))]
+    let _ = unseen;
+    // Another game's saves still in the same app come back before this one writes beside them.
+    let neighbours = super::quiet_sync::make_way(app, &m, id).await?;
     app.state::<Launcher>()
         .records
         .update(id, |r| r.choice = Some(m.id.clone()))?;
@@ -97,13 +110,27 @@ pub(super) async fn run(
         session::before_play(saves::sync_game(app, id).await, false)?
     };
     notes.extend(waiting);
+    notes.extend(neighbours);
+    notes.extend(update_note);
     // Handoff: the files it needs, then the latest synced saves, before it starts.
     let handoff_saves = handoff.as_ref().and_then(|h| h.game_saves(&m, &game));
     if let Some(h) = &handoff {
         notes.extend(h.set_up(app, &m, &game).await?);
         if let Some(s) = &handoff_saves {
             std::fs::create_dir_all(&game.save_dir).map_err(|e| format!("Could not create the save folder: {e}"))?;
-            h.restore(s).await?;
+            let restored = {
+                let held = saves::SYNC_LOCK.lock().await;
+                h.restore(app, &held, &game, s).await?
+            };
+            match restored {
+                // Two saves without a common past now: the sync finds that and stops the launch for it.
+                Restored::Asks => notes.extend(session::before_play(saves::sync_game(app, id).await, offline)?),
+                Restored::ImportedOverUnseen => notes.push(unplaced::kept_aside(&game.title)),
+                Restored::NotNeeded | Restored::Imported => {}
+            }
+            if s.starts_from_another_playthrough()? {
+                notes.push(format!("{} still has the save of the playthrough you left, and gives Romora no way to clear it. Start a new game in it for this one.", m.name));
+            }
         }
     }
     #[cfg(not(target_os = "android"))]
@@ -196,6 +223,7 @@ pub(super) async fn run(
         let before = quiet_sync::mark_pending(app, id, started_unix);
         h.launch(app, &game, window).inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
         watch_game(app, &game, h.package(), h.handoff.launch.close_notice, &mut notes);
+        notes.extend(app.state::<Launcher>().news(id));
         emit(app, id, Stage::Running, name, (!notes.is_empty()).then(|| notes.join("\n")), None);
         let _ = (native_owns_saves, args, handoff_saves);
         return Ok(());
@@ -266,10 +294,28 @@ pub(super) async fn run(
             self::shared::write_config(&file, &filled)?;
         }
         // The game's saves go where the app reads them, and come back from there on return.
-        match locate(app, &m, &game, true)? {
-            Located::At(folder) => folder.put_in_place(app, &game)?,
-            Located::NotYet(note) => notes.push(note),
-            Located::Nowhere => {}
+        let located = locate(app, &m, &game, true)?;
+        if unseen && matches!(located, Located::At(_)) {
+            // The player just let Romora see what earlier sessions saved there: that comes back
+            // before anything is put over it.
+            match quiet_sync::settle(app, id).await {
+                Ok(quiet_sync::Settled::Synced(report) | quiet_sync::Settled::OutOfReach(report)) => notes.extend(session::before_play(Ok(report), offline)?),
+                Ok(quiet_sync::Settled::StillOpen) => {}
+                Err(e) => notes.extend(session::before_play(Err(e), offline)?),
+            }
+        }
+        match located {
+            Located::At(folder) => notes.extend(folder.put_in_place(app, &game, &m.name)?),
+            Located::NoFolderYet(note) => {
+                crate::left_saves::no_folder_yet(&game.save_dir)?;
+                notes.extend(unplaced::note(&game.save_dir, &m.name, lib.saves_on_romm()));
+                notes.extend(note);
+            }
+            Located::NotYet(note) | Located::Foreign(note) => {
+                notes.push(note);
+                notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
+            }
+            Located::Nowhere => notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name)),
         }
         // Mark the accepted launch before handing off: the return can happen in a few
         // seconds, and the window focus event may arrive while this command unwinds. Its
@@ -284,6 +330,7 @@ pub(super) async fn run(
         let intent = spec::intent(launch_plain.as_ref().unwrap_or(android), &values);
         self::android::start_intent(&intent).inspect_err(|_| quiet_sync::restore_pending(app, id, before))?;
         watch_game(app, &game, &android.package, false, &mut notes);
+        notes.extend(app.state::<Launcher>().news(id));
         emit(
             app,
             id,
@@ -364,7 +411,12 @@ pub(super) async fn run(
             )
         };
         if let Some(bridge) = &emulator_saves {
-            bridge::put_in_place(&game.save_dir, bridge, &game.path)?;
+            notes.extend(bridge::put_in_place(&game.save_dir, bridge, &game.path)?.note(&m.name));
+        } else {
+            crate::left_saves::no_folder_yet(&game.save_dir)?;
+            if !native_owns_saves && handoff_saves.is_none() && bridge::location(&m.saves, platform, &game.platform).is_some() {
+                notes.extend(unplaced::note(&game.save_dir, &m.name, false));
+            }
         }
         let mut cmd = match native_command {
             Some(mut cmd) => {
@@ -385,6 +437,7 @@ pub(super) async fn run(
         }
         // BIOS downloads and configuration are preparation, not time spent playing.
         let (started, started_unix) = start_session(app);
+        notes.extend(app.state::<Launcher>().news(id));
         emit(
             app,
             id,
@@ -433,8 +486,15 @@ pub(super) async fn run(
                 return Err(format!("The port's saves were not collected or synced: {e}").into());
             }
         }
-        let failure = match (&handoff, &handoff_saves) {
-            (Some(h), Some(s)) => match h.collect(s).await {
+        let collected = match (&handoff, &handoff_saves) {
+            (Some(h), Some(s)) => {
+                let held = saves::SYNC_LOCK.lock().await;
+                Some(h.collect(app, &held, &game, s).await)
+            }
+            _ => None,
+        };
+        let failure = match collected {
+            Some(collected) => match collected {
                 // Another copy is still running (it started a second process): the next
                 // session's export picks these saves up.
                 Ok(crate::handoff::saves::Collected::Busy) => {
@@ -444,7 +504,7 @@ pub(super) async fn run(
                 Ok(_) => failure,
                 Err(e) => Some(failure.map_or_else(|| format!("Saves were not collected: {e}"), |f| format!("{f}\nSaves were not collected: {e}"))),
             },
-            _ => failure,
+            None => failure,
         };
         // Even a short failed session may have written a save: collect it before reporting
         // the failure, without counting the attempt as play time.

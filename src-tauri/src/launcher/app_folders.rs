@@ -4,7 +4,8 @@
 //! installs (platform/patched.rs), for `{app_files}` and `{app_data}`. Romora keeps a private
 //! copy of the save part of the folder in step: pulled before the game's saves are put in place
 //! and after the game, pushed back after they are put in place. The save bridge works on that
-//! copy like on any folder.
+//! copy like on any folder. Nothing is deleted in the app's folder, except the exact files of a
+//! playthrough the game left, once they are in the backups (`left_saves`).
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +14,7 @@ use tauri::AppHandle;
 use crate::android_storage::{self, Mirror};
 use crate::catalog::{Manifest, SaveLocation};
 
-use super::bridge::{self, AppFolders};
+use super::bridge::{self, AppFolders, Put};
 
 /// One app's shared folder, as Romora reaches it for a game.
 pub struct AppFolder {
@@ -106,14 +107,20 @@ impl AppFolder {
         AppFolders { files, data }
     }
 
-    /// Writes saves back into the app's folder after `placed` of them were put in Romora's
-    /// copy. A copy that is exactly what the app has needs nothing when none were.
-    pub fn push(&self, app: &AppHandle, placed: usize) -> Result<(), String> {
-        if placed == 0 && self.bridged {
+    /// Carries what was `put` in Romora's copy into the app's folder, after deleting there what
+    /// was removed from the copy on purpose. A copy that is exactly what the app has needs
+    /// nothing when nothing changed.
+    pub fn push(&self, app: &AppHandle, put: &Put) -> Result<(), String> {
+        if self.bridged && put.written == 0 && put.removed.is_empty() {
             return Ok(());
         }
-        self.sync(app, Mirror::Push).map(drop)
+        self.sync(app, Mirror::Push { remove: gone(&self.copy.join(&self.subpath), &put.removed) }).map(drop)
     }
+}
+
+/// The paths below `local` of what was removed there and not put back since, in that order.
+fn gone(local: &Path, removed: &[PathBuf]) -> Vec<String> {
+    removed.iter().filter(|p| !p.exists()).filter_map(|p| Some(p.strip_prefix(local).ok()?.to_string_lossy().replace('\\', "/"))).filter(|p| !p.is_empty()).collect()
 }
 
 #[cfg(test)]
@@ -133,6 +140,16 @@ mod tests {
         }
         let retroarch = entries.iter().find(|m| m.id == "retroarch").unwrap();
         assert!(retroarch.saves.iter().any(|s| s.platform == "android" && s.path.starts_with("{shared}/retroarch/saves")));
+    }
+
+    #[test]
+    fn only_what_is_gone_from_the_copy_is_deleted_in_the_app() {
+        let copy = std::env::temp_dir().join(format!("romora-gone-{}", std::process::id()));
+        std::fs::create_dir_all(copy.join("saves/A")).unwrap();
+        std::fs::write(copy.join("saves/A/back"), b"the new playthrough's").unwrap();
+        let removed = ["saves/A/old", "saves/A/back", "saves/B/x", "saves/B", "saves", "elsewhere"].map(|p| copy.join(p));
+        assert_eq!(gone(&copy.join("saves"), &removed), ["A/old", "B/x", "B"]);
+        std::fs::remove_dir_all(copy).ok();
     }
 
     #[test]

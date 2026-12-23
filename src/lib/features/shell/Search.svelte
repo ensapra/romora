@@ -2,15 +2,20 @@
   // Search everything from any tab: library games, recomps and emulators in one list.
   // Works with a mouse, a keyboard, a touch screen (soft keyboard) or a controller (on-screen keyboard).
   import { onMount, tick } from "svelte";
-  import { api, type Game, type StoreItem } from "$lib/api/api";
-  import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { focusFirst, openPanel, pad } from "$lib/state/gamepad.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
+  import { type Game, type StoreItem } from "$lib/api/api";
+  import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusSoon } from "$lib/input/focus";
+  import { input as using } from "$lib/input/input.svelte";
+  import { layer } from "$lib/input/layer";
+  import { openLevel } from "$lib/input/layers";
   import { search, type Result, type ResultKind } from "$lib/utils/search";
   import AppRow from "$lib/components/AppRow.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
   import { inStore } from "$lib/utils/ports";
   import { prefs } from "$lib/state/prefs.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
+  import Badge from "$lib/ui/Badge.svelte";
   import OnScreenKeyboard from "$lib/ui/OnScreenKeyboard.svelte";
 
   let {
@@ -32,8 +37,9 @@
     onClose: () => void;
   } = $props();
 
+  const level = openLevel();
   /** The on-screen keyboard: on when search was opened with a controller. */
-  const keyboard = pad.active;
+  const keyboard = using.mode === "pad";
   // Typing starts from the filter already applied (selected, so typing replaces it);
   // with a controller it starts empty, since deleting letter by letter is slow.
   // svelte-ignore state_referenced_locally
@@ -54,26 +60,10 @@
   );
   const first = $derived(groups[0]?.list[0]);
 
-  // Box art next to the games shown, fetched once each (the same cached covers the library uses).
-  let covers = $state<Record<string, string | null>>({});
-  let asked = new Set<string>();
-  let coversVersion = art.version;
-  $effect(() => {
-    // Artwork settings or the cache changed: look up the shown covers again.
-    if (art.version !== coversVersion) {
-      coversVersion = art.version;
-      asked = new Set();
-      covers = {};
-    }
-    for (const r of found.games.slice(0, LIMIT.game)) {
-      if (asked.has(r.id)) continue;
-      asked.add(r.id);
-      const g = games.find((x) => x.id === r.id);
-      if (g?.cover) covers[r.id] = coverSrc(g.cover);
-      if (g && !g.cover && g.has_cover)
-        api.gameCover(g.id, "small").then((c) => (covers[g.id] = coverSrc(c))).catch(() => {});
-    }
-  });
+  // Box art next to the games shown.
+  const shownGames = $derived(new Map(found.games.slice(0, LIMIT.game).flatMap((r) => games.find((g) => g.id === r.id) ?? []).map((g) => [g.id, g])));
+  $effect(() => wantCovers([...shownGames.values()]));
+  const coverOf = (r: Result) => (shownGames.has(r.id) ? gameCover(shownGames.get(r.id)!) : null);
   const typed = $derived(query.trim());
 
   function type(ch: string) {
@@ -84,28 +74,11 @@
   }
   async function toResults() {
     await tick();
-    focusFirst("[data-result]");
+    focusSoon("[data-result]");
   }
 
   onMount(() => {
     if (!keyboard) queueMicrotask(() => (input?.focus(), input?.select()));
-    return openPanel({
-      first: keyboard ? "[data-osk]" : "input",
-      onAction: (a) => {
-        if (a === "back" || a === "search") {
-          onClose();
-          return true;
-        }
-        if (a === "options") {
-          backspace();
-          return true;
-        }
-        if (a === "menu") {
-          toResults();
-          return true;
-        }
-      },
-    });
   });
 
   /** Typing on a physical keyboard while a result has focus goes into the search field. */
@@ -125,11 +98,20 @@
   }
 </script>
 
-<div class="modal-scrim" onclick={onClose} aria-hidden="true"></div>
+<div class="modal-scrim" style:z-index={level} onclick={onClose} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="panel modal" class:with-keyboard={keyboard} data-nav-scope role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}>
+<div class="panel modal" style:z-index={level + 1} class:with-keyboard={keyboard} role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}
+  use:layer={{ level, first: keyboard ? "[data-osk]" : "input" }}
+  use:controls={{
+    anywhere: true,
+    back: { label: "Close", run: onClose },
+    search: { run: onClose },
+    options: { label: "Delete", run: backspace },
+    secondary: keyboard && { label: "Space", run: () => type(" ") },
+    menu: keyboard && first && { label: "Results", run: toResults },
+  }}>
   <form class="bar" onsubmit={submit} role="search">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+    <Icon name="search" size="20px" weight={1.8} />
     <input
       bind:this={input}
       bind:value={query}
@@ -143,8 +125,8 @@
       inputmode={keyboard ? "none" : "search"}
     />
     {#if query}
-      <button type="button" class="clear" aria-label="Clear" onclick={() => ((query = ""), keyboard || input?.focus())}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+      <button type="button" class="clear-field" aria-label="Clear" onclick={() => ((query = ""), keyboard || input?.focus())}>
+        <Icon name="close" weight={1.8} />
       </button>
     {/if}
   </form>
@@ -165,17 +147,17 @@
             <h3 class="section-title">
               <span>{g.label} <span class="count">{g.list.length}</span></span>
               {#if g.list.length > LIMIT[g.kind]}
-                <button type="button" class="all" onclick={() => onShowAll(g.kind, typed)}>Show all</button>
+                <button type="button" class="linkish" onclick={() => onShowAll(g.kind, typed)}>Show all</button>
               {/if}
             </h3>
             <ul>
               {#each g.list.slice(0, LIMIT[g.kind]) as r (r.id)}
                 <li>
-                  <button type="button" class="result" data-result onclick={() => onPick(r)}>
-                    <AppRow item={r.kind === "game" ? undefined : catalogItem(r.id)} cover={covers[r.id]} title={r.title}>
+                  <button type="button" class="result" data-result data-hint={r.kind === "game" ? "Open" : "Show in the Store"} onclick={() => onPick(r)}>
+                    <AppRow item={r.kind === "game" ? undefined : catalogItem(r.id)} cover={coverOf(r)} title={r.title}>
                       {#snippet detail()}{r.detail}{/snippet}
                       {#if r.ready}
-                        <span class="ready">{r.kind === "game" ? "Ready" : "Installed"}</span>
+                        <Badge tone="accent">{r.kind === "game" ? "Ready" : "Installed"}</Badge>
                       {/if}
                     </AppRow>
                   </button>
@@ -188,15 +170,6 @@
     </div>
   </div>
 </div>
-
-<HintBar
-  hints={[
-    { action: "confirm", label: "Select" },
-    { action: "options", label: "Delete" },
-    { action: "menu", label: "Results" },
-    { action: "back", label: "Close" },
-  ]}
-/>
 
 <style>
   .panel {
@@ -224,16 +197,6 @@
     gap: 10px;
     padding: 6px 10px 6px 18px;
     border-bottom: 1px solid var(--line);
-  }
-  .bar > svg,
-  .clear svg {
-    width: 20px;
-    height: 20px;
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
     color: var(--muted);
   }
   input {
@@ -242,21 +205,12 @@
     border: 0;
     background: transparent;
     padding: 14px 0;
+    color: var(--text);
     font-size: var(--font-lg);
     outline: none;
   }
   input::-webkit-search-cancel-button {
     display: none;
-  }
-  .clear {
-    border: 0;
-    background: transparent;
-    padding: 8px;
-    border-radius: var(--radius-sm);
-    display: grid;
-  }
-  .clear:hover {
-    background: var(--surface-2);
   }
   .body {
     display: flex;
@@ -289,20 +243,6 @@
   .count {
     margin-left: 4px;
   }
-  .all {
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font-size: var(--font-caption);
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
-  }
-  .all:hover {
-    background: var(--surface-2);
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -325,15 +265,7 @@
   .result:focus-visible {
     background: var(--surface-2);
   }
-  .result:focus-visible {
-    outline-offset: -2px;
-  }
-  .ready {
-    flex: none;
-    font-size: var(--font-xs);
-    font-weight: 600;
-    color: var(--accent);
-  }
+  .result { --focus-gap: -3px; }
   @media (max-width: 760px) {
     .body {
       flex-direction: column;

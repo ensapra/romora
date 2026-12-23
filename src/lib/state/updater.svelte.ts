@@ -138,17 +138,12 @@ export async function restart(): Promise<void> {
 /** Foreground checks closer together than this are skipped (focus can flap, and each check asks GitHub). */
 const FOREGROUND_GAP = 60 * 1000;
 
-/** Checks at start, every six hours and whenever Romora comes back to the front, while the setting is on. */
-export function startUpdateChecks(): () => void {
-  if (!inApp) return () => {};
-  import("@tauri-apps/api/app").then(async (m) => (updates.current ||= await m.getVersion())).catch(() => {});
+/** Calls `check` now, every six hours and whenever Romora comes back to the front. */
+export function keepChecking(check: () => void): () => void {
   let lastForeground = 0;
-  const check = () => { if (prefs.autoCheck) void checkNow().catch(() => {}); };
   // Brought to the front: shown again (Android resume, desktop restore) or the window takes focus.
-  // A downloaded update is kept: checking again would drop it and download it once more.
   const onFront = () => {
-    if (document.visibilityState !== "visible" || updates.status === "ready") return;
-    if (Date.now() - lastForeground < FOREGROUND_GAP) return;
+    if (document.visibilityState !== "visible" || Date.now() - lastForeground < FOREGROUND_GAP) return;
     lastForeground = Date.now();
     check();
   };
@@ -162,4 +157,12 @@ export function startUpdateChecks(): () => void {
     document.removeEventListener("visibilitychange", onFront);
     window.removeEventListener("focus", onFront);
   };
+}
+
+/** Looks for a newer Romora for as long as it runs, while the setting is on. */
+export function startUpdateChecks(): () => void {
+  if (!inApp) return () => {};
+  import("@tauri-apps/api/app").then(async (m) => (updates.current ||= await m.getVersion())).catch(() => {});
+  // A downloaded update is kept: checking again would drop it and download it once more.
+  return keepChecking(() => { if (prefs.autoCheck && updates.status !== "ready") void checkNow().catch(() => {}); });
 }

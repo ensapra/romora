@@ -3,7 +3,7 @@
   let { heading, children }: { heading?: string; children: Snippet } = $props();
 </script>
 
-<section class="setting-group">
+<section data-nav-section class="setting-group">
   {#if heading}<h3 class="section-title">{heading}</h3>{/if}
   {@render children()}
 </section>

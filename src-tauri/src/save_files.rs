@@ -82,6 +82,14 @@ pub fn read_from(from: impl Read + std::io::Seek) -> Result<Contents, String> {
     Ok(out)
 }
 
+/// The top folders an archive holds; none when it can't be read.
+pub fn top_folders(archive: &Path) -> BTreeSet<String> {
+    let Some(mut zip) = std::fs::File::open(archive).ok().and_then(|f| zip::ZipArchive::new(f).ok()) else { return BTreeSet::new() };
+    (0..zip.len())
+        .filter_map(|i| zip.by_index_raw(i).ok()?.name().ok()?.split_once('/').map(|(top, _)| top.to_string()))
+        .collect()
+}
+
 /// Packs `files` (path in the ZIP -> file) into `archive` unless it already holds exactly
 /// them. Returns whether it wrote. No files never replaces an archive (a fresh device).
 pub fn pack(files: &BTreeMap<String, PathBuf>, archive: &Path) -> Result<bool, String> {
@@ -129,7 +137,7 @@ pub fn wrap(files: &[(&str, &[u8])]) -> Vec<u8> {
 
 /// Files that reached a game's save folder under their own name (uploaded to RomM by hand, or
 /// imported) and that Romora already used: name -> SHA-256.
-const USED: &str = ".romora-used.json";
+pub const USED: &str = ".romora-used.json";
 type Used = BTreeMap<String, String>;
 
 /// Every file in the save folder that isn't a Romora archive, a backup or a temporary file.
@@ -230,6 +238,14 @@ pub fn hide_tagged(path: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Forgets which files were used: the save folder holds another playthrough's save now.
+pub fn forget_used(dir: &Path) -> Result<(), String> {
+    match std::fs::remove_file(dir.join(USED)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("Could not reset {USED}: {e}")),
+        _ => Ok(()),
+    }
 }
 
 /// Notes that everything in the save folder has been used.

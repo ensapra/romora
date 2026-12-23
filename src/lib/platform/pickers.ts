@@ -1,4 +1,4 @@
-import type { AndroidFileSelection, AndroidTreeSelection } from "$lib/api/api";
+import type { AndroidTreeSelection } from "$lib/api/api";
 import { isAndroid, platform, platformReady } from "./platform.svelte";
 
 type Bridge = <T>(command: string) => Promise<T>;
@@ -46,25 +46,6 @@ export async function pickLibraryFolder(call: Bridge, fallback: () => Promise<st
   if (!platform.info.capabilities.library_folder_selection) throw new Error("Choosing a library folder is unavailable on this device.");
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, multiple: false, title });
-  return typeof picked === "string" ? picked : null;
-}
-
-export async function pickImage(call: Bridge, fallback: () => Promise<string | null>): Promise<string | null> {
-  await platformReady();
-  if (!inApp()) return fallback();
-  if (isAndroid()) {
-    const selected = await call<AndroidFileSelection | null>("android_pick_image");
-    if (!selected) return null;
-    const supported = new Set(["image/png", "image/jpeg", "image/webp"]);
-    const extension = selected.name.split(".").at(-1)?.toLowerCase();
-    if (selected.mimeType ? !supported.has(selected.mimeType.toLowerCase()) : !["png", "jpg", "jpeg", "webp"].includes(extension ?? "")) {
-      throw new Error("Choose a PNG, JPEG or WebP image.");
-    }
-    if (selected.size != null && selected.size > 8 * 1024 * 1024) throw new Error("Artwork must be smaller than 8 MB.");
-    return selected.uri;
-  }
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: false, multiple: false, title: "Choose artwork", filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] });
   return typeof picked === "string" ? picked : null;
 }
 

@@ -3,6 +3,7 @@ mod addons;
 mod apk_update;
 mod desktop_update;
 mod system_insets;
+mod app_updates;
 mod apps;
 mod archive;
 mod autosetup;
@@ -16,6 +17,7 @@ mod github;
 mod handoff;
 mod http;
 mod launcher;
+mod left_saves;
 mod library;
 mod locks;
 mod imports;
@@ -168,7 +170,7 @@ pub fn run() {
             // Each Addon's last good catalog straight away, then due refreshes in the background.
             app.manage(addons::Addons::new(app.handle()));
             addons::Addons::start(app.handle());
-            apps::auto_update::start(app.handle());
+            app_updates::start(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
             app.manage(favourites::Favourites::new(app.handle(), secrets));
             app.manage(launcher::Launcher::new(app.handle()));
@@ -235,7 +237,7 @@ pub fn run() {
             addons::set_source_choice,
             list_catalog,
             list_releases,
-            apps::app_updates,
+            app_updates::app_updates,
             apps::app_versions,
             apps::app_support,
             apps::install_app_version,

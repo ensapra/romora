@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use super::bridge::{self, AppFolders, Where};
+use super::bridge::{self, AppFolders, Bridge, Where};
 use super::Launcher;
 use crate::catalog::{self, SaveLocation, SaveMatching};
 use crate::library::{dir_size, GameFile, Library};
@@ -103,7 +103,14 @@ impl Old {
             provider: None,
             app_files: Some(&own),
         };
-        let Some(bridge) = bridge::folder(locations, "android", &at) else { return Ok(0) };
+        let mut n = 0;
+        for bridge in bridge::folders(locations, "android", &at) {
+            n += self.rescue_from(&bridge, job, game)?;
+        }
+        Ok(n)
+    }
+
+    fn rescue_from(&self, bridge: &Bridge, job: &Job, game: &GameFile) -> Result<usize, String> {
         // Where all games share one folder, this game's saves are the ones it has already plus
         // what it wrote in a session nobody collected. With neither, everything there may be its.
         let shares = matches!(bridge.matching, SaveMatching::Changed | SaveMatching::GameFolders);
@@ -123,7 +130,7 @@ impl Old {
             std::fs::copy(game.save_dir.join(archive), gathered.join(archive)).map_err(|e| e.to_string())?;
         }
         let from = if bridge.matching == SaveMatching::Changed { UNIX_EPOCH } else { since };
-        let copied = bridge::collect(&bridge, &gathered, &game.path, from).and_then(|_| {
+        let copied = bridge::collect(bridge, &gathered, &game.path, from).and_then(|_| {
             let mut n = 0;
             for (name, path) in saves::local_files(&gathered) {
                 let now = game.save_dir.join(&name);

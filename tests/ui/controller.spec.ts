@@ -39,8 +39,8 @@ test.describe("Xbox controller", () => {
   test("hint bar shows Xbox glyphs once the controller is used", async ({ page }) => {
     await press(page, B.DOWN);
     await expect(page.locator("body")).toHaveClass(/pad/);
-    await expect(page.locator(".bar").last()).toContainText("Select");
-    await expect(page.locator(".bar").last()).toContainText("Settings");
+    await expect(page.locator(".hint-bar")).toContainText("Play");
+    await expect(page.locator(".hint-bar")).toContainText("Settings");
   });
 
   test("d-pad moves focus, A opens the game, Y opens info, B closes", async ({ page }) => {
@@ -102,16 +102,16 @@ test.describe("Xbox controller", () => {
   test("the d-pad's Android key copies don't act twice", async ({ page }) => {
     await tab(page, "Library").click();
     await page.locator("main [data-card]").first().focus();
-    // Android sends a d-pad press as both a gamepad button and an arrow key.
-    const reads = await page.evaluate(() => {
+    // Android sends a d-pad press as both a gamepad button and an arrow key. All in the page, so a
+    // slow machine doesn't hold the button long enough to repeat.
+    await page.evaluate(async () => {
       const w = window as any;
+      const reads = w.__padReads;
       w.__pad.buttons[15] = { pressed: true, touched: true, value: 1 };
-      w.__pad.timestamp = performance.now();
-      return w.__padReads as number;
+      while (w.__padReads === reads) await new Promise((r) => requestAnimationFrame(r)); // Romora saw the button first
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+      w.__pad.buttons[15] = { pressed: false, touched: false, value: 0 };
     });
-    await page.waitForFunction((n) => (window as any).__padReads > n, reads); // Romora saw the button first
-    await page.keyboard.press("ArrowRight");
-    await page.evaluate(() => ((window as any).__pad.buttons[15] = { pressed: false, touched: false, value: 0 }));
     const cards = page.locator("main [data-card]");
     // One step right: the second card, not the third.
     await expect(cards.nth(1)).toBeFocused();
@@ -185,8 +185,8 @@ test.describe("navigation everywhere", () => {
 
   test("an Xbox Wireless Controller shows Xbox glyphs", async ({ page }) => {
     await press(page, B.DOWN);
-    await expect(page.locator(".bar").last()).toContainText("A");
-    await expect(page.locator(".bar").last()).not.toContainText("CREATE");
+    await expect(page.locator(".hint-bar")).toContainText("A");
+    await expect(page.locator(".hint-bar")).not.toContainText("CREATE");
   });
 
   test("the first press lands on the page, not the top bar; a row's end stays put", async ({ page }) => {

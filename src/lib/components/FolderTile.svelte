@@ -13,7 +13,7 @@
   }: { id: string; name: string; sub: string; off?: boolean; onclick: () => void; art: Snippet } = $props();
 </script>
 
-<button class="folder" class:off data-card data-id={id} {onclick}>
+<button class="folder" class:off data-card data-hint="Open" data-id={id} {onclick}>
   <span class="art">{@render art()}</span>
   <span class="cname">{name}</span>
   <span class="muted sub">{sub}</span>
@@ -41,11 +41,11 @@
   .folder:hover .art,
   .folder:focus-visible .art {
     transform: translateY(-2px);
+  }
+  .folder:hover:not(:focus-visible) .art {
     border-color: var(--accent);
   }
-  .folder:focus-visible {
-    outline: none;
-  }
+  .folder { border-radius: var(--radius); --focus-gap: 5px; }
   /* Same as a game that isn't downloaded: grey until something in it is on this device. */
   .folder.off .art {
     filter: grayscale(1) brightness(0.6);

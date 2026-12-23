@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import Icon from "./Icon.svelte";
 
   // One pop-up card: a tinted badge, a body and an optional close button. Used by the
   // notification stack and the small play window, so both look the same.
@@ -32,7 +33,7 @@
   <span class="badge" aria-hidden="true">{@render badge()}</span>
   <div class="body">{@render children()}</div>
   {#if onClose}
-    <button class="close" aria-label={closeLabel} onclick={onClose}><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+    <button class="close" aria-label={closeLabel} onclick={onClose}><Icon name="close" size="15px" /></button>
   {/if}
   {@render footer?.()}
 </div>
@@ -66,8 +67,6 @@
     color: var(--tone);
     background: color-mix(in srgb, var(--tone) 16%, transparent);
   }
-  .badge :global(svg) { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .badge :global(.fillpath) { fill: currentColor; stroke: none; }
   .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
   .body :global(strong) { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .body :global(.text) { color: color-mix(in srgb, var(--text) 72%, transparent); overflow-wrap: anywhere; }
@@ -89,5 +88,4 @@
     cursor: pointer;
   }
   .close:hover, .close:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
-  .close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 </style>

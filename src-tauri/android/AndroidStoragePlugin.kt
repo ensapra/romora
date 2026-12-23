@@ -3,6 +3,7 @@ package dev.romora.app
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
@@ -55,6 +56,8 @@ class MirrorArgs {
   lateinit var subpath: String
   lateinit var local: String
   lateinit var direction: String
+  /** Push only: paths below `subpath` to delete in the app first, files before their folders. */
+  var remove: Array<String> = arrayOf()
 }
 
 @TauriPlugin
@@ -330,7 +333,8 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(JSObject().put("files", 0)); return@execute
           }
         }
-        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count, patched) else pullTree(tree, docId, local, 0, count, patched)
+        if (args.direction == "push") for (path in args.remove) removeInApp(tree, docId, path)
+        val files = if (args.direction == "push") pushTree(tree, docId, local, 0, count, patched, patched && canSwap(tree)) else pullTree(tree, docId, local, 0, count, patched)
         invoke.resolve(JSObject().put("files", files))
       } catch (e: Exception) {
         invoke.reject(accessError(e))
@@ -386,7 +390,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     return copied
   }
 
-  private fun pushTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray, force: Boolean = false): Int {
+  private fun pushTree(tree: Uri, docId: String, local: File, depth: Int, count: IntArray, force: Boolean, swap: Boolean): Int {
     if (depth > maxDepth) throw IOException("The folder is nested too deeply")
     val there = children(tree, docId, count).associateBy { it.name }
     var written = 0
@@ -398,9 +402,16 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         val dirId = existing?.takeIf { it.dir }?.id ?: DocumentsContract.createDocument(activity.contentResolver,
           DocumentsContract.buildDocumentUriUsingTree(tree, docId), DocumentsContract.Document.MIME_TYPE_DIR, name)
           ?.let { DocumentsContract.getDocumentId(it) } ?: throw IOException("Could not create $name")
-        written += pushTree(tree, dirId, file, depth + 1, count, force)
+        written += pushTree(tree, dirId, file, depth + 1, count, force, swap)
       } else if (file.isFile && (force || existing == null || file.lastModified() > existing.modified)) {
         if (existing?.dir == true) continue
+        // Each file whole or not at all, also when Android ends Romora halfway. Where the app
+        // can't swap one file for another it is written straight over the old one.
+        if (swap) {
+          swapIn(tree, docId, file)
+          written++
+          continue
+        }
         val uri = existing?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it.id) }
           ?: DocumentsContract.createDocument(activity.contentResolver,
             DocumentsContract.buildDocumentUriUsingTree(tree, docId), "application/octet-stream", name)
@@ -411,6 +422,58 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
       }
     }
     return written
+  }
+
+  /** Whether the app's save bridge can swap one file for another (since 0.1.2). It refuses the empty name; an older one doesn't know the call. */
+  private fun canSwap(tree: Uri): Boolean =
+    try {
+      DocumentsContract.renameDocument(activity.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, "files"), "")
+      false
+    } catch (e: SecurityException) {
+      true
+    } catch (e: Exception) {
+      false
+    }
+
+  /** Writes `file` beside its place in the app's folder, then renames it into place. */
+  private fun swapIn(tree: Uri, docId: String, file: File) {
+    val resolver = activity.contentResolver
+    val temporary = DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, docId),
+      "application/octet-stream", ".${file.name}.romora-tmp") ?: throw IOException("Could not create ${file.name}")
+    try {
+      val target = resolver.openFileDescriptor(temporary, "rwt") ?: throw IOException("Could not write ${file.name}")
+      ParcelFileDescriptor.AutoCloseOutputStream(target).use { out ->
+        file.inputStream().use { it.copyTo(out) }
+        out.fd.sync()
+      }
+      if (metadata(temporary).third != file.length()) throw IOException("Could not write all of ${file.name}")
+      DocumentsContract.renameDocument(resolver, temporary, file.name) ?: throw IOException("Could not replace ${file.name}")
+    } catch (e: Exception) {
+      runCatching { DocumentsContract.deleteDocument(resolver, temporary) }
+      throw e
+    }
+  }
+
+  /**
+   * Deletes one file Romora removed from its copy on purpose (it has a backup), or a folder that
+   * is empty by now. Anything else stays; a file already gone is fine.
+   */
+  private fun removeInApp(tree: Uri, rootId: String, path: String) {
+    val parts = path.split('/')
+    if (parts.any { it.isEmpty() || it == "." || it == ".." || it.contains('\\') }) throw SecurityException("Unsafe save path")
+    var child: Child? = null
+    for (part in parts) {
+      if (child?.dir == false) return
+      child = children(tree, child?.id ?: rootId, intArrayOf(0)).firstOrNull { it.name == part } ?: return
+    }
+    val found = child ?: return
+    if (found.dir && children(tree, found.id, intArrayOf(0)).isNotEmpty()) return
+    val deleted = try {
+      DocumentsContract.deleteDocument(activity.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, found.id))
+    } catch (e: UnsupportedOperationException) {
+      throw IOException("this app can't take another playthrough's save yet. Install it again from Romora, then press Play")
+    }
+    if (!deleted) throw IOException("the save of the playthrough you left could not be removed from the app")
   }
 
   private fun validateDocumentUnderTree(treeUri: Uri, documentUri: Uri) {

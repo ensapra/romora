@@ -60,7 +60,7 @@
 {:else}
   <p class="muted small">
     See your achievements in each game's info, and have emulators signed in for you. Your web API key is in your
-    <button class="link" onclick={() => openUrl("https://retroachievements.org/settings")}>RetroAchievements settings</button>.
+    <button class="linkish" onclick={() => openUrl("https://retroachievements.org/settings")}>RetroAchievements settings</button>.
   </p>
   <form onsubmit={(e) => (e.preventDefault(), signIn())}>
     <SettingRow controlId="ra-user-name">
@@ -89,12 +89,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--settings-row-gap);
-  }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font: inherit;
   }
 </style>

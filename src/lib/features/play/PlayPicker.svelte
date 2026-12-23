@@ -5,8 +5,8 @@
   // The recommended one is preselected, so confirming right away is always fine.
   import { onMount } from "svelte";
   import { api, type Game, type PlayOption, type SaveCompatReport } from "$lib/api/api";
-  import { focusFirst, openPanel } from "$lib/state/gamepad.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
+  import { focusSoon } from "$lib/input/focus";
+  import Dialog from "$lib/ui/Dialog.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { withFiles } from "$lib/state/catalog.svelte";
   import { firstOptions, recommendForSave } from "$lib/utils/playOptions";
@@ -44,17 +44,13 @@
         const o = recommendForSave(found, compat);
         options = o;
         chosen = (saved && o.some((x) => x.id === saved) ? saved : o[0]?.id) ?? null;
-        queueMicrotask(() => focusFirst("[data-chosen]"));
+        queueMicrotask(() => focusSoon("[data-chosen]"));
       })
       .catch((e) => {
         error = String(e);
         options = [];
-        queueMicrotask(() => focusFirst("[data-primary]"));
+        queueMicrotask(() => focusSoon("[data-primary]"));
       });
-    return openPanel({
-      first: ["[data-chosen]", "[data-primary]"],
-      onBack: onClose,
-    });
   });
 
   function pick(id: string) {
@@ -64,10 +60,7 @@
   }
 </script>
 
-<div class="modal-scrim" onclick={onClose} role="presentation"></div>
-<div class="panel modal" data-nav-scope role="dialog" aria-label="How to play {game.name}">
-  <p class="platform">{game.platform_name}</p>
-  <h2>How do you want to play {game.name}?</h2>
+<Dialog label="How to play {game.name}" kicker={game.platform_name} title="How do you want to play {game.name}?" closeLabel="Cancel" {onClose} first={["[data-chosen]", "[data-primary]"]}>
   <p class="muted lead">{summary}</p>
 
   {#if options === null}
@@ -83,6 +76,7 @@
             aria-checked={chosen === o.id}
             class:on={chosen === o.id}
             data-chosen={chosen === o.id ? "" : undefined}
+            data-hint={chosen === o.id ? "Download" : "Choose"}
             onclick={() => pick(o.id)}
           >
             <PlayOptionRow option={o} installed={installed(o.id)} compat={compat?.options[o.id]} saveFile={compat?.file}>
@@ -97,37 +91,15 @@
     {/if}
   {/if}
 
-  <div class="actions">
+  {#snippet actions()}
     <button class="btn primary" data-primary disabled={options === null} onclick={() => onConfirm(chosen, options?.find((o) => o.id === chosen)?.name ?? null)}>
       {action}
     </button>
     <button class="btn ghost" onclick={onClose}>Cancel</button>
-  </div>
-</div>
-
-<HintBar hints={[{ action: "confirm", label: "Choose" }, { action: "back", label: "Cancel" }]} />
+  {/snippet}
+</Dialog>
 
 <style>
-  .panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 26px;
-  }
-  .platform {
-    margin: 0;
-    color: var(--muted);
-    font-size: var(--font-small);
-  }
-  h2 {
-    margin: -6px 0 0;
-    font-size: var(--font-title);
-    line-height: 1.2;
-  }
-  .lead {
-    margin: 0;
-    font-size: var(--font-body-sm);
-  }
   ul {
     list-style: none;
     margin: 4px 0 0;
@@ -153,10 +125,6 @@
   li button.on {
     border-color: var(--accent);
   }
-  li button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .dot {
     width: 16px;
     height: 16px;
@@ -167,13 +135,5 @@
   .on .dot {
     border-color: var(--accent);
     background: radial-gradient(var(--accent) 45%, transparent 50%);
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 6px;
-  }
-  .actions .ghost {
-    margin-left: auto;
   }
 </style>

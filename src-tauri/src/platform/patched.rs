@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager};
 
 use super::applications;
+use crate::apps::Uninstalled;
 use crate::library::Library;
 
 /// The first Android version the save bridge runs on (Android 8).
@@ -104,11 +105,23 @@ pub fn needs_reinstall(app: AppHandle, id: String) -> Result<bool, String> {
     crate::apps::android_package(&app, &id).map_or(Ok(false), |package| is_foreign(&app, &package))
 }
 
-/// Opens Android's uninstall screen for a copy `needs_reinstall` found. True once it is gone;
-/// false when the player kept it.
-#[tauri::command(async)]
-pub fn uninstall_for_reinstall(app: AppHandle, id: String) -> Result<bool, String> {
-    crate::apps::android_package(&app, &id).map_or(Ok(true), |package| applications::open_uninstaller(&app, &package))
+/// Opens Android's uninstall screen for a copy `needs_reinstall` found. What its games saved where Romora can reach it comes back
+/// first (`anyway`: see `apps::uninstall_app`); the dialog has said that the rest goes.
+#[tauri::command]
+pub async fn uninstall_for_reinstall(app: AppHandle, id: String, anyway: bool) -> Result<Uninstalled, String> {
+    let games = match crate::launcher::collect_before_uninstall(&app, &id, false, anyway).await {
+        Ok(games) => games,
+        Err(why) => return Ok(Uninstalled::WouldLose { why }),
+    };
+    let handle = app.clone();
+    let gone = tauri::async_runtime::spawn_blocking(move || crate::apps::android_package(&handle, &id).map_or(Ok(true), |package| applications::open_uninstaller(&handle, &package)))
+        .await
+        .map_err(|e| e.to_string())??;
+    if !gone {
+        return Ok(Uninstalled::Kept);
+    }
+    crate::launcher::after_uninstall(&app, games);
+    Ok(Uninstalled::Gone)
 }
 
 #[cfg(test)]

@@ -12,8 +12,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+mod switch;
+
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, State};
 
 use crate::config::RommAuth;
 use crate::library::Library;
@@ -22,6 +24,7 @@ use crate::romm::{self, RemoteSave, Rom};
 use crate::romm_channels::{self as channels, Channel, Pushed, Target, DEFAULT_LABEL};
 use crate::saves::{self, Remote, Romm};
 use crate::storage::Place;
+use switch::To;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Entry {
@@ -259,6 +262,8 @@ pub struct PlaythroughView {
     pub versions: u64,
     pub active: bool,
     pub saves: Vec<ChannelSaveView>,
+    /// Why its older versions can't be listed right now; the playthrough itself can be used.
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -292,12 +297,24 @@ async fn target(lib: &Library, id: &str) -> Result<Option<(RommAuth, PathBuf, Ro
 #[tauri::command]
 pub async fn playthroughs(lib: State<'_, Library>, id: String) -> Result<Option<Vec<PlaythroughView>>, String> {
     let Some((auth, root, rom, file_id)) = target(&lib, &id).await? else { return Ok(None) };
-    let Some(list) = channels::list(&auth, file_id).await? else { return Ok(None) };
     let picked = load(&root).get(&rom.id).and_then(|e| e.channel.clone());
+    views(&auth, file_id, picked).await
+}
+
+async fn views(auth: &RommAuth, file_id: i64, picked: Option<String>) -> Result<Option<Vec<PlaythroughView>>, String> {
+    let Some(list) = channels::list(auth, file_id).await? else { return Ok(None) };
     let active = chosen(&list, picked.as_deref()).map(|c| c.id.clone());
     let mut views = Vec::new();
-    for c in &list {
-        let mut history = channels::history(&auth, &c.id).await?;
+    let histories = futures_util::future::join_all(list.iter().map(|c| channels::history(auth, &c.id))).await;
+    for (c, history) in list.iter().zip(histories) {
+        // One history RomM can't give must not hide the playthroughs: its current save shows.
+        let (mut history, problem) = match history {
+            Ok(history) => (history, None),
+            Err(e) => {
+                log::warn!("history of playthrough {}: {e}", c.label);
+                (Vec::new(), Some(e))
+            }
+        };
         if let Some(current) = &c.current {
             if !history.iter().any(|s| s.id == current.id) { history.insert(0, current.clone()); }
         }
@@ -305,75 +322,22 @@ pub async fn playthroughs(lib: State<'_, Library>, id: String) -> Result<Option<
             id: c.id.clone(), label: c.label.clone(),
             saved_at: c.current.as_ref().and_then(|s| romm::parse_time(&s.created_at)),
             versions: c.snapshot_count,
+            problem,
             active: active.as_deref() == Some(c.id.as_str()),
             saves: history.iter().filter_map(|s| save_view(s, c.current_snapshot_id.or_else(|| c.current.as_ref().map(|s| s.id)))).collect(),
         });
     }
     // Before its first save RomM may have no "default" channel yet: it is still the one in use.
     if !list.iter().any(|c| c.label == DEFAULT_LABEL) {
-        views.insert(0, PlaythroughView { id: String::new(), label: DEFAULT_LABEL.into(), saved_at: None, versions: 0, active: picked.is_none(), saves: Vec::new() });
+        views.insert(0, PlaythroughView { id: String::new(), label: DEFAULT_LABEL.into(), saved_at: None, versions: 0, active: picked.is_none(), saves: Vec::new(), problem: None });
     }
     Ok(Some(views))
-}
-
-/// Switches a game to another playthrough: this device's save is synced into the current one
-/// first, then set aside into the backups, and the other playthrough's save comes down (none
-/// for a new one: the game starts fresh).
-async fn switch(app: &AppHandle, lib: &Library, id: &str, channel: Option<String>) -> Result<saves::Report, String> {
-    let _guard = saves::SYNC_LOCK.lock().await;
-    let launcher = app.state::<crate::launcher::Launcher>();
-    if launcher.is_playing() || launcher.records.get(id).pending_sync.is_some() {
-        return Err("Finish playing and let the current save sync before changing channels.".into());
-    }
-    let Some((auth, root, rom, file_id)) = target(lib, id).await? else { return Err("This game's saves don't use channels".into()) };
-    let list = channels::list(&auth, file_id).await?.ok_or("This RomM server doesn't support channels")?;
-    if channel.as_ref().is_some_and(|id| !list.iter().any(|c| &c.id == id)) {
-        return Err("That channel is no longer available".into());
-    }
-    let entries_before = load(&root);
-    let previous = entries_before.get(&rom.id).and_then(|e| e.channel.as_deref());
-    // If a server channel was deleted, preserve its local copy in backups and let the
-    // player explicitly choose another. Never upload that copy into a fallback channel.
-    if previous.is_none_or(|id| list.iter().any(|c| c.id == id)) {
-        let before = saves::sync_games_locked(lib, vec![rom.clone()], Default::default()).await?;
-        if let Some(e) = before.errors.first() { return Err(format!("This channel's save could not sync first: {e}")); }
-        if !before.conflicts.is_empty() || !before.gone_from_romm.is_empty() {
-            return Err("Choose what happens to this channel's save first (Play asks), then switch.".into());
-        }
-    }
-    if lib.moving.load(std::sync::atomic::Ordering::SeqCst) { return Err("A storage folder is being moved. Try again when it is done.".into()); }
-    let records_before = saves::load_records(&root);
-    let mut copies = Vec::new();
-    for (name, path) in saves::local_files(&saves::game_dir(&root, &rom)) {
-        copies.push((name, std::fs::read(path).map_err(|e| e.to_string())?));
-    }
-    let result = async {
-        saves::set_aside(&root, &rom)?;
-        saves::forget_records(&root, rom.id)?;
-        let mut entries = entries_before.clone();
-        entries.entry(rom.id).or_default().channel = channel;
-        store(&root, &entries)?;
-        let report = saves::sync_games_locked(lib, vec![rom.clone()], Default::default()).await?;
-        if let Some(error) = report.errors.first() { return Err(error.clone()); }
-        Ok(report)
-    }.await;
-    match result {
-        Ok(report) => { let _ = app.emit("saves-synced", &report); Ok(report) }
-        Err(error) => {
-            // A failed download or metadata write leaves the previous channel playable.
-            saves::set_aside(&root, &rom)?;
-            for (name, bytes) in copies { saves::write_atomic(&saves::game_dir(&root, &rom).join(name), &bytes)?; }
-            store(&root, &entries_before)?;
-            saves::save_records(&root, &records_before)?;
-            Err(error)
-        }
-    }
 }
 
 /// Plays a game's saves from another of its playthroughs from now on.
 #[tauri::command]
 pub async fn use_playthrough(app: AppHandle, lib: State<'_, Library>, id: String, channel: String) -> Result<saves::Report, String> {
-    switch(&app, &lib, &id, (!channel.is_empty()).then_some(channel)).await
+    switch::switch(&app, &lib, &id, if channel.is_empty() { To::Default } else { To::Channel(channel) }).await
 }
 
 /// Starts a new, empty playthrough of a game and switches to it.
@@ -383,140 +347,8 @@ pub async fn new_playthrough(app: AppHandle, lib: State<'_, Library>, id: String
     if label.is_empty() || label.chars().count() > 50 {
         return Err("Give the playthrough a name of up to 50 characters".into());
     }
-    let Some((auth, _, _, file_id)) = target(&lib, &id).await? else { return Err("This game's saves don't use playthroughs".into()) };
-    let made = channels::create(&auth, file_id, label).await?;
-    switch(&app, &lib, &id, Some(made.id)).await
+    switch::switch(&app, &lib, &id, To::New(label.into())).await
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn channel(id: &str, label: &str) -> Channel {
-        Channel { id: id.into(), label: label.into(), current_snapshot_id: None, current: None, snapshot_count: 0, is_own: true }
-    }
-
-    fn save(name: &str) -> RemoteSave {
-        serde_json::from_value(serde_json::json!({ "id": 1, "rom_id": 7, "file_name": name, "file_size_bytes": 1, "updated_at": "2026-12-21T19:18:00Z" })).unwrap()
-    }
-
-    fn remote(current: Option<&str>, archive: Option<&str>) -> ChannelRemote {
-        let current = current.map(|n| serde_json::from_value(serde_json::json!({ "id": 3, "created_at": "2026-12-21T19:18:00Z", "save": { "id": 4, "file_name": n } })).unwrap());
-        let auth = serde_json::from_value(serde_json::json!({ "url": "http://127.0.0.1:9", "username": "", "access_expires_at": 0 })).unwrap();
-        ChannelRemote { auth, file_id: 1, plain_until_first_push: current.is_none(), channel: Mutex::new(Some(Channel { current, ..channel("b", DEFAULT_LABEL) })), archive: archive.map(String::from), implicit: true }
-    }
-
-    const CARD: &str = "dusklight-card-a.romora-saves.zip";
-    const RAW: &str = "01-GZ2E-gczelda2.gci";
-
-    #[test]
-    fn a_channel_is_for_the_archive_whatever_lies_beside_it() {
-        let of = |local: &[&str], current: Option<&str>| {
-            let local: Vec<String> = local.iter().map(|n| n.to_string()).collect();
-            archive_of(local.iter(), current.map(String::from).as_ref())
-        };
-        assert_eq!(of(&[RAW, "01-GZ2E-gczelda2 [2026-12-15_22-16-30-182].gci", CARD], None).as_deref(), Some(CARD));
-        assert_eq!(of(&[RAW], Some(CARD)).as_deref(), Some(CARD), "a device that doesn't have it yet");
-        assert_eq!(of(&["Mario.eep", "Mario.mpk"], None), None);
-        assert_eq!(of(&["other.romora-saves.zip", CARD], None), None, "two ports");
-
-        let names = |v: Vec<RemoteSave>| v.into_iter().map(|s| s.file_name).collect::<Vec<_>>();
-        let plain = || vec![save(CARD), save(RAW)];
-        assert_eq!(names(beside(None, plain(), Some(CARD))), [CARD, RAW], "saves from before channels");
-        assert_eq!(beside(Some(save(CARD)), plain(), Some(CARD)).len(), 2, "the channel's, not the plain copy too");
-        assert_eq!(names(beside(Some(save("Game.sav")), vec![save("Game.srm")], None)), ["Game.sav"]);
-    }
-
-    #[test]
-    fn an_empty_default_channel_wants_the_save_and_a_replaced_file_is_not_gone() {
-        let empty = remote(None, Some(CARD));
-        assert!(empty.wants(7, CARD) && !empty.wants(7, RAW));
-        assert!(empty.can_be_gone(7, CARD));
-        let full = remote(Some(CARD), Some(CARD));
-        assert!(!full.wants(7, CARD) && !full.can_be_gone(7, RAW));
-        // The raw file was the channel's save until the game packed its own.
-        assert!(!remote(Some(RAW), Some(CARD)).can_be_gone(7, CARD));
-        assert!(remote(Some("Game.sav"), None).can_be_gone(7, "Game.sav"));
-    }
-
-    /// A RomM with one empty default channel; notes what is uploaded where.
-    fn server() -> (String, std::sync::Arc<Mutex<Vec<String>>>) {
-        use std::io::{Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        let log = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
-        let seen = log.clone();
-        std::thread::spawn(move || {
-            let mut current = serde_json::Value::Null;
-            for (n, stream) in listener.incoming().enumerate() {
-                let mut stream = stream.unwrap();
-                let (mut data, mut buf) = (Vec::new(), [0u8; 4096]);
-                let text = loop {
-                    let n = stream.read(&mut buf).unwrap();
-                    data.extend_from_slice(&buf[..n]);
-                    let text = String::from_utf8_lossy(&data).into_owned();
-                    let Some(head) = text.find("\r\n\r\n") else { assert!(n > 0); continue };
-                    let size: usize = text[..head].lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap())).unwrap_or(0);
-                    let start = data.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
-                    if data.len() >= start + size || n == 0 { break text; }
-                };
-                let line = text.lines().next().unwrap_or_default().to_string();
-                let file = text.split("filename=\"").nth(1).and_then(|t| t.split('"').next()).unwrap_or_default().to_string();
-                let at = format!("2026-12-21T19:18:{:02}Z", n % 60);
-                let body = if line.starts_with("GET /api/roms/") {
-                    serde_json::json!({ "files": [{ "id": 5, "file_name": "x" }] })
-                } else if line.starts_with("GET /api/channels") {
-                    serde_json::json!([{ "id": "c", "label": "default", "current": current, "current_snapshot_id": current["id"] }])
-                } else if line.starts_with("POST /api/snapshots") {
-                    seen.locked().push(format!("channel {file}"));
-                    current = serde_json::json!({ "id": n, "created_at": at, "save": { "id": n, "file_name": file } });
-                    current.clone()
-                } else if line.starts_with("POST /api/saves") {
-                    seen.locked().push(format!("plain {file}"));
-                    serde_json::json!({ "id": n, "rom_id": 7, "file_name": file, "updated_at": at })
-                } else {
-                    serde_json::json!([])
-                };
-                let body = body.to_string();
-                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
-            }
-        });
-        (url, log)
-    }
-
-    #[test]
-    fn the_games_archive_reaches_its_channel_with_raw_files_beside_it() {
-        let root = std::env::temp_dir().join(format!("romora-channel-archive-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let rom: Rom = serde_json::from_value(serde_json::json!({ "id": 7, "name": "Zelda", "fs_name": "Zelda.iso", "platform_slug": "ngc" })).unwrap();
-        let dir = saves::game_dir(&root, &rom);
-        std::fs::create_dir_all(&dir).unwrap();
-        for name in [RAW, "01-GZ2E-gczelda2 [2026-12-15_22-16-30-182].gci", CARD] { std::fs::write(dir.join(name), name).unwrap(); }
-        let (url, log) = server();
-        let auth: RommAuth = serde_json::from_value(serde_json::json!({ "url": url, "username": "", "access_token": "t", "access_expires_at": i64::MAX })).unwrap();
-        let sync = || tauri::async_runtime::block_on(async {
-            let remote = remote_for(&auth, &root, &rom).await.unwrap();
-            saves::sync_rom(&remote, &root, &rom, &Default::default()).await.unwrap()
-        });
-        sync();
-        let sent = log.locked().clone();
-        assert_eq!(sent.iter().filter(|s| s.starts_with("channel ")).collect::<Vec<_>>(), [&format!("channel {CARD}")]);
-        assert_eq!(sent.len(), 3);
-        // Played: only the new archive goes up, and nothing is asked.
-        std::fs::write(dir.join(CARD), b"more progress").unwrap();
-        let r = sync();
-        assert!(r.gone_from_romm.is_empty() && r.conflicts.is_empty() && r.errors.is_empty());
-        assert_eq!(log.locked()[3..], [format!("channel {CARD}")]);
-        std::fs::remove_dir_all(root).ok();
-    }
-
-    #[test]
-    fn the_picked_playthrough_else_default() {
-        let list = [channel("a", "100%"), channel("b", DEFAULT_LABEL)];
-        assert_eq!(chosen(&list, Some("a")).unwrap().id, "a");
-        assert_eq!(chosen(&list, None).unwrap().id, "b");
-        // A deleted channel must never redirect uploads to default.
-        assert!(chosen(&list, Some("gone")).is_none());
-        assert!(chosen(&[channel("a", "100%")], None).is_none());
-    }
-}
+mod tests;

@@ -1,6 +1,6 @@
 // One line about how well a way to play does, shared by Ways to play and the download picker.
 import type { PlayOption, SaveCompat, SaveCompatReport } from "$lib/api/api";
-import { compatNote, saveWarningDetail } from "./saves";
+import { compatNote, saveWarning } from "./saves";
 
 const TIERS = { S: "Definitive", A: "Complete", B: "Playable", C: "Rough", D: "Experimental" } as const;
 
@@ -62,7 +62,7 @@ export function playStatus(o: PlayOption, compat?: SaveCompat | null, saveFile?:
   if (s?.launch === "program") issues.push({ kind: "program", text: "Play opens the program; pick your game there" });
   if (compat === "new") issues.push({ kind: "save", text: `${compatNote(compat)}${file}` });
   if (compat === "unknown") issues.push({ kind: "unknown", text: `${compatNote(compat)}${file}` });
-  const notSynced = saveWarningDetail(o) ?? (!o.saves && s && !s.saves ? "Saves stay on this device, not synced with RomM" : null);
+  const notSynced = saveWarning(o) ?? (!o.saves && s && !s.saves ? "Saves stay on this device, not synced with RomM" : null);
   if (notSynced) issues.push({ kind: "local", text: notSynced });
   const notes = [...(compat === "converts" ? [`${compatNote(compat)}${file}`] : []), ...(s?.notes ?? [])];
   if (!issues.length) return { kind: "ok", lines: ["Works here: installs, starts the game and syncs saves", ...notes] };

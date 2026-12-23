@@ -4,9 +4,10 @@
   // swipes it. Left and Right on a controller change slides; the arrows and dots are for the mouse.
   // Each slide puts `data-slide-focus` on what the controller focuses.
   import type { Snippet } from "svelte";
-  import { onMount, tick } from "svelte";
-  import Chevron from "./Chevron.svelte";
-  import { focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { tick } from "svelte";
+  import Icon from "./Icon.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusItem } from "$lib/input/focus";
 
   let {
     items,
@@ -43,7 +44,7 @@
     if (focus) {
       current = i;
       target = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) === i ? null : i;
-      void tick().then(() => focusItem(track?.querySelectorAll<HTMLElement>(":scope > .slide")[i]?.querySelector<HTMLElement>("[data-slide-focus]"), { preventScroll: true, visible: true }));
+      void tick().then(() => focusItem(track?.querySelectorAll<HTMLElement>(":scope > .slide")[i]?.querySelector<HTMLElement>("[data-slide-focus]"), { scroll: false }));
     }
     track.scrollTo({ left: i * track.clientWidth, behavior: reduced ? "auto" : "smooth" });
   }
@@ -61,13 +62,7 @@
     if (current >= items.length && items.length) go(items.length - 1);
   });
 
-  onMount(() =>
-    onAction((a) => {
-      if ((a !== "left" && a !== "right") || items.length < 2 || !track?.contains(document.activeElement)) return;
-      go(current + (a === "left" ? -1 : 1), true);
-      return true;
-    }),
-  );
+  const slideBy = (by: number) => (items.length > 1 ? { label: "Slides", run: () => go(current + by, true) } : null);
 
   $effect(() => {
     if (items.length < 2 || held || reduced) return;
@@ -83,6 +78,8 @@
 
 <section
   class="carousel"
+  data-nav-box
+  use:controls={{ left: slideBy(-1), right: slideBy(1) }}
   aria-roledescription="carousel"
   aria-label={label}
   onmouseenter={() => (held = true)}
@@ -101,13 +98,13 @@
   </div>
   {#if items.length > 1}
     <div class="nav">
-      <button class="arrow" tabindex="-1" aria-label="Previous" onclick={() => go(current - 1)}><Chevron dir="left" /></button>
+      <button class="arrow" tabindex="-1" aria-label="Previous" onclick={() => go(current - 1)}><Icon name="left" size="1.25em" weight={2.2} /></button>
       <div class="dots">
         {#each items as item, n (key(item))}
           <button class="dot" tabindex="-1" class:on={n === current} aria-label="Show {slideLabel(item, n)}" aria-current={n === current} onclick={() => go(n)}></button>
         {/each}
       </div>
-      <button class="arrow" tabindex="-1" aria-label="Next" onclick={() => go(current + 1)}><Chevron dir="right" /></button>
+      <button class="arrow" tabindex="-1" aria-label="Next" onclick={() => go(current + 1)}><Icon name="right" size="1.25em" weight={2.2} /></button>
     </div>
   {/if}
 </section>

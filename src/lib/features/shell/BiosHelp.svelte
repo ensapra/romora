@@ -1,10 +1,8 @@
 <script lang="ts">
   // Shown when a game can't be set up or played because BIOS files are missing:
   // which files, where they go, and a way to try again once they are there.
-  import { onMount } from "svelte";
   import { api, type MissingBios } from "$lib/api/api";
-  import { openPanel } from "$lib/state/gamepad.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
+  import Dialog from "$lib/ui/Dialog.svelte";
 
   let {
     game,
@@ -18,13 +16,6 @@
   let password = $state("");
   let current = $state<MissingBios | null>(null);
   const m = $derived(current ?? missing);
-
-  onMount(() =>
-    openPanel({
-      first: "[data-primary]",
-      onBack: onClose,
-    }),
-  );
 
   async function retry() {
     busy = true;
@@ -46,10 +37,7 @@
   }
 </script>
 
-<div class="modal-scrim" onclick={onClose} role="presentation"></div>
-<div class="panel modal dialog-content" data-nav-scope role="dialog" aria-label="BIOS needed for {game}">
-  <p class="kicker danger-text">BIOS needed</p>
-  <h2>{game} needs a BIOS to play with {m.emulator}</h2>
+<Dialog label="BIOS needed for {game}" kicker="BIOS needed" danger title="{game} needs a BIOS to play with {m.emulator}" {onClose} first="[data-primary]">
   <p class="muted lead">{m.message}</p>
 
   <ul>
@@ -78,16 +66,14 @@
 
   {#if error}<p class="error">{error}</p>{/if}
 
-  <div class="dialog-actions">
+  {#snippet actions()}
     <button class="btn primary" data-primary onclick={retry} disabled={busy}>
       {busy ? "Checking…" : m.sign_in ? "Sign in and check" : "Check again"}
     </button>
     <button class="btn" onclick={() => api.openBiosFolder(m.system).catch((e) => (error = String(e)))}>Open BIOS folder</button>
     <button class="btn ghost" onclick={onClose}>Close</button>
-  </div>
-</div>
-
-<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
+  {/snippet}
+</Dialog>
 
 <style>
   ul {

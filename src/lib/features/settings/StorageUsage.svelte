@@ -4,6 +4,7 @@
   import { lib } from "$lib/state/state.svelte";
   import { art } from "$lib/state/artwork.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
+  import { formatBytes, plural } from "$lib/utils/format";
   import SettingRow from "$lib/ui/SettingRow.svelte";
 
   /** How much room games, ports and emulators, saves and artwork take, against the free space. */
@@ -39,13 +40,6 @@
     clearing = false;
   }
 
-  function size(n: number) {
-    if (n >= 1e12) return `${(n / 1e12).toFixed(1)} TB`;
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
-    if (n >= 1e6) return `${Math.round(n / 1e6)} MB`;
-    return `${Math.max(0, Math.round(n / 1e3))} KB`;
-  }
-
   const pct = (n: number) => (storage?.total ? `${Math.max(0.5, (n / storage.total) * 100)}%` : "0%");
   const other = $derived(
     storage?.total && storage.free != null ? Math.max(0, storage.total - storage.free - storage.roms - storage.apps - storage.saves - storage.covers) : 0,
@@ -55,12 +49,12 @@
 {#if storage}
   <section class="storage" aria-label="Storage">
     <div class="legend">
-      <span><i class="dot roms"></i>Games <strong>{size(storage.roms)}</strong></span>
-      <span><i class="dot apps"></i>Ports and emulators <strong>{size(storage.apps)}</strong></span>
-      <span><i class="dot saves"></i>Saves <strong>{size(storage.saves)}</strong></span>
-      <span><i class="dot covers"></i>Artwork <strong>{size(storage.covers)}</strong></span>
+      <span><i class="dot roms"></i>Games <strong>{formatBytes(storage.roms)}</strong></span>
+      <span><i class="dot apps"></i>Ports and emulators <strong>{formatBytes(storage.apps)}</strong></span>
+      <span><i class="dot saves"></i>Saves <strong>{formatBytes(storage.saves)}</strong></span>
+      <span><i class="dot covers"></i>Artwork <strong>{formatBytes(storage.covers)}</strong></span>
       {#if storage.free != null}
-        <span class="free">{size(storage.free)} free{storage.total ? ` of ${size(storage.total)}` : ""}</span>
+        <span class="free">{formatBytes(storage.free)} free{storage.total ? ` of ${formatBytes(storage.total)}` : ""}</span>
       {/if}
     </div>
     {#if storage.total}
@@ -77,9 +71,9 @@
 {#if container.size}
   <SettingRow>
     {#snippet caption()}
-      <span>Old app container · {size(container.size)}<span class="muted sub">
+      <span>Old app container · {formatBytes(container.size)}<span class="muted sub">
         Romora no longer keeps apps inside itself. {container.not_copied
-          ? `Saves of ${container.not_copied} ${container.not_copied === 1 ? "game" : "games"} aren't copied out of it yet; Romora tries again each time it starts`
+          ? `Saves of ${plural(container.not_copied, "game")} aren't copied out of it yet; Romora tries again each time it starts`
           : "The saves in it are in each game's backups"}
       </span></span>
     {/snippet}
@@ -132,7 +126,7 @@
   }
   .apps.dot,
   .bar .apps {
-    background: #7aa7ff;
+    background: var(--step-setup);
   }
   .saves.dot,
   .bar .saves {

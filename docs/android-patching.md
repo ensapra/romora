@@ -28,6 +28,13 @@ configured save subtree is copied into a per-game snapshot. Romora pulls before 
 return, pushes restored saves before launch, and refreshes the snapshot while checking for stable
 files. Pulls prune removed files and copy changed sizes or timestamps (including older ones),
 so stability checks avoid recopying an unchanged save tree. Restores write even if their timestamps are older.
+After a change of playthrough, a push also names the files that belong to the one left: Romora has
+backed them up, and the provider deletes exactly those (a file, or a folder once empty; never a
+root). Apps patched by a Romora before 0.1.2 can't delete: Romora stops the launch and asks to
+update or reinstall the app instead of starting it with the wrong save.
+Each file is written under a temporary name, checked, then renamed over the old one, so a push
+that is cut short never leaves half a save. Apps patched before that existed can't rename: there
+the file is written in place, after what it held was backed up.
 Provider failures leave the game's sync pending. RetroArch retains its configured shared save
 folder and the existing shared-storage permission flow.
 
@@ -42,7 +49,11 @@ Android only updates an app with one signed by the same key, so a copy from anyw
 store, the project's own page, another Romora) has to go first. Romora checks before it downloads
 anything (`platform/patched.rs`) and asks: uninstalling deletes that app's data, so its saves have
 to be backed up first. Yes opens Android's own uninstall screen, and once the app is gone the
-install carries on. Nothing is ever uninstalled without that. Until then the copy stays as it is
+install carries on. Nothing is ever uninstalled without that. Saves still waiting in an app Romora
+can reach are collected before it is uninstalled; if that fails, Romora says
+which saves would be lost and only goes on when the player picks "Uninstall anyway". What Romora remembers
+having put in an app counts only for that install of it (Android's first install time), so an app
+uninstalled anywhere gets its saves again. Until then the copy stays as it is
 and Play works with it, but its own folders are out of reach, so saves in them don't sync.
 
 A non-exportable RSA signing key is generated in Android Keystore for each app on this Romora

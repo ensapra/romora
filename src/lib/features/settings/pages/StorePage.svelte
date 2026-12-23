@@ -3,6 +3,7 @@
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
   import { api } from "$lib/api/api";
+  import { checkAppUpdates } from "$lib/state/appUpdates.svelte";
   import { prefs, setPref, storeSectionInfo } from "$lib/state/prefs.svelte";
   import SourceOrder from "../SourceOrder.svelte";
 
@@ -23,6 +24,7 @@
     prereleases = !prereleases;
     try {
       await api.setPrereleases(prereleases);
+      void checkAppUpdates();
     } catch {
       prereleases = !prereleases;
     }

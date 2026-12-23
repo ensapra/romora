@@ -2,17 +2,25 @@
   // A game's saves in its info, the same for every game: a card per playthrough (a
   // RomM channel, or just this device when the game has none). Clicking a row uses it; its arrow
   // drops down its saves, and a branch from the playthrough's dot points at the save it plays. Conflicts are asked about at Play.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, onSavesSynced, pickSaveFile, type Game, type Playthrough, type SaveBackup, type SaveEntry } from "$lib/api/api";
-  import { saveKind, saveName, saveSize, savedWhen } from "$lib/utils/saves";
+  import { formatBytes as saveSize, timeAgo as savedWhen } from "$lib/utils/format";
+  import { saveKind, saveName } from "$lib/utils/saves";
+  import { controls } from "$lib/input/controls.svelte";
   import { isAndroid } from "$lib/platform/platform.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
 
   let { game }: { game: Game } = $props();
+  /** What everything here follows: the game itself is a new object after every reload of the library,
+   * which must not start the list, or a half-typed name, over. */
+  const gameId = $derived(game.id);
 
   let saves = $state<SaveEntry[]>([]);
   let backups = $state<SaveBackup[]>([]);
   /** Null: this game's saves don't use playthroughs (no RomM, or a server before 5.5). */
   let plays = $state<Playthrough[] | null>(null);
+  /** Why RomM's playthroughs couldn't be read last time; `plays` keeps the last good list. */
+  let playsProblem = $state("");
   /** The port or emulator behind each save file, for the names shown. */
   let programs = $state<Record<string, string>>({});
   /** The playthroughs dropped down, by row key. */
@@ -22,11 +30,33 @@
   let notice = $state("");
   let newName = $state("");
 
+  /** Counts the loads, so only the newest one counts: a slow answer from before a switch (or
+   * for the game shown before this one) must not put the old playthrough back. */
+  let asked = 0;
   async function load() {
-    const [s, b] = await Promise.all([api.listSaves(game.id), api.listSaveBackups(game.id)]);
-    saves = s.filter((x) => x.game_id === game.id);
-    backups = b.filter((x) => x.game_id === game.id);
-    plays = await api.playthroughs(game.id).catch(() => null);
+    const id = gameId;
+    const mine = ++asked;
+    const latest = () => mine === asked && id === gameId;
+    const listed = api.playthroughs(id).then((list) => ({ list, problem: "" }), (e) => ({ list: null, problem: String(e) }));
+    const [s, b] = await Promise.all([api.listSaves(id), api.listSaveBackups(id)]);
+    if (!latest()) return;
+    saves = s.filter((x) => x.game_id === id);
+    backups = b.filter((x) => x.game_id === id);
+    const got = await listed;
+    if (!latest()) return;
+    playsProblem = got.problem;
+    if (!got.problem) plays = got.list;
+  }
+  /** Another game's saves are never shown while this one's load. */
+  function clear() {
+    saves = [];
+    backups = [];
+    plays = null;
+    playsProblem = "";
+    open = {};
+    adding = false;
+    newName = "";
+    notice = "";
   }
 
   const named = (file: string, when: string | number) => saveName(programs[file], when);
@@ -58,7 +88,7 @@
         title: named(b.file_name, b.created),
         detail: [savedWhen(b.created), `Backup from ${b.origin === "device" ? "this device" : "RomM"}`, saveKind(b.file_name), saveSize(b.size)].filter(Boolean).join(" · "),
         at: b.created,
-        pick: () => api.restoreSaveBackup(b.id, game.id),
+        pick: () => api.restoreSaveBackup(b.id, gameId),
         done: `Restored ${named(b.file_name, b.created)}. The save you had is in the backups.`,
       });
     }
@@ -83,7 +113,7 @@
     }
   }
 
-  const switchPlay = (p: Playthrough) => !p.active && run(`play:${p.id}`, () => api.usePlaythrough(game.id, p.id), `Playing “${p.label}” now`);
+  const switchPlay = (p: Playthrough) => !p.active && run(`play:${p.id}`, () => api.usePlaythrough(gameId, p.id), `Playing “${p.label}” now`);
 
   type Row = { key: string; label: string; at: number | null; active: boolean; play: Playthrough | null; saves: Choice[] };
   /** One row per playthrough, the one played first. The played one lists this device's saves and
@@ -113,9 +143,13 @@
     return rows.sort((a, b) => Number(b.active) - Number(a.active));
   });
 
+  function stopAdding() {
+    adding = false;
+    newName = "";
+  }
   function startPlay() {
     const label = newName.trim();
-    if (label) void run("play:new", () => api.newPlaythrough(game.id, label), `Playing “${label}” now`).then((ok) => ok && ((newName = ""), (adding = false)));
+    if (label) void run("play:new", () => api.newPlaythrough(gameId, label), `Playing “${label}” now`).then((ok) => ok && stopAdding());
   }
 
   /** Importing reads a file by path, which Android's picker doesn't give. */
@@ -131,11 +165,11 @@
       notice = String(e);
       return;
     }
-    if (path) await run("import", () => api.importSave(game.id, path!), "Imported. The save you had is in the backups.");
+    if (path) await run("import", () => api.importSave(gameId, path!), "Imported. The save you had is in the backups.");
   }
 
   $effect(() => {
-    const id = game.id;
+    const id = gameId;
     const files = [...new Set([...saves, ...backups, ...(plays ?? []).flatMap((p) => p.saves)].map((x) => x.file_name))];
     if (!files.length) return;
     let current = true;
@@ -143,7 +177,8 @@
     return () => { current = false; };
   });
   $effect(() => {
-    void game.id;
+    void gameId;
+    untrack(clear);
     load().catch((e) => (notice = String(e)));
   });
   onMount(() => onSavesSynced(() => void load().catch(() => {})));
@@ -165,21 +200,21 @@
     refreshing = true;
     try {
       await api.refreshSaves(id);
-      if (id === game.id) await load();
+      if (id === gameId) await load();
     } catch {
       // RomM unreachable or signed out: the next look tries again; Play asks if it still fails.
     } finally {
       refreshing = false;
       const next = queued;
       queued = null;
-      if (next && next === game.id) void refresh(next);
+      if (next && next === gameId) void refresh(next);
     }
   }
   // Once when the info opens (or shows another game), then every REFRESH_MS while it is on
   // screen, and when Romora comes back to the front (after a game, or from another app).
   $effect(() => {
-    const id = game.id;
-    void refresh(id);
+    const id = gameId;
+    untrack(() => void refresh(id));
     const timer = setInterval(() => void refresh(id), REFRESH_MS);
     const back = () => !document.hidden && void refresh(id);
     document.addEventListener("visibilitychange", back);
@@ -211,8 +246,9 @@
             </span>
             <span class="state" class:on={r.active}>{r.play && busy === `play:${r.play.id}` ? "Switching…" : r.active ? "In use" : "Use"}</span>
           </button>
-          <button class="chevron" class:flip={shown} aria-expanded={shown} aria-label={shown ? `Hide saves of ${r.label}` : `Show saves of ${r.label}`} disabled={!r.saves.length} onclick={() => (open[r.key] = !shown)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+          <button class="chevron" class:flip={shown} aria-expanded={shown} aria-label={shown ? `Hide saves of ${r.label}` : `Show saves of ${r.label}`} disabled={!r.saves.length} onclick={() => (open[r.key] = !shown)}><Icon name="expand" size="16px" /></button>
         </div>
+        {#if r.play?.problem}<p class="problem muted small">Couldn't read its saves on RomM: {r.play.problem}</p>{/if}
         {#if shown}
           {@const at = r.saves.findIndex((o) => o.current)}
           <ul class="saves" class:muted-branch={!r.active} aria-label={`Saves of ${r.label}`}>
@@ -237,12 +273,13 @@
       </li>
     {/each}
   </ul>
+  {#if playsProblem}<p class="error small" role="alert">Couldn't read the playthroughs on RomM: {playsProblem}</p>{/if}
   {#if plays}
     <div class="foot">
       {#if adding}
-        <form class="new-play" onsubmit={(e) => (e.preventDefault(), startPlay())}>
+        <form class="new-play" use:controls={{ back: { label: "Cancel", run: stopAdding } }} onsubmit={(e) => (e.preventDefault(), startPlay())}>
           <!-- svelte-ignore a11y_autofocus -->
-          <input class="field" maxlength="50" placeholder="Name" aria-label="New playthrough name" autofocus bind:value={newName} onkeydown={(e) => e.key === "Escape" && ((adding = false), (newName = ""))} />
+          <input class="field" maxlength="50" placeholder="Name" aria-label="New playthrough name" autofocus bind:value={newName} />
           <button class="btn compact-btn" type="submit" disabled={!newName.trim() || busy !== null}>{busy === "play:new" ? "Creating…" : "Create"}</button>
         </form>
       {:else}
@@ -388,16 +425,10 @@
   .chevron:disabled {
     visibility: hidden;
   }
-  .chevron svg {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
+  .chevron > :global(.icon) {
     transition: transform var(--duration-fast);
   }
-  .chevron.flip svg {
+  .chevron.flip > :global(.icon) {
     transform: rotate(180deg);
   }
   .chevron:hover:not(:disabled),
@@ -409,6 +440,22 @@
   .saves li:hover:has(button.pick:not(:disabled)) {
     background: var(--surface);
     border-radius: var(--radius-sm);
+  }
+
+  .problem {
+    margin: 0 0 6px calc(var(--x) + 12px);
+  }
+  /* A finger needs more room than a mouse. */
+  @media (max-width: 600px), (pointer: coarse) {
+    .chevron {
+      width: 40px;
+      height: 40px;
+    }
+    .row,
+    .pick,
+    .new-play > * {
+      min-height: 40px;
+    }
   }
 
   /* The branch: out of the bottom of the playthrough's dot, down and into the save it plays.

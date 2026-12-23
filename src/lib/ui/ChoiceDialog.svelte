@@ -6,9 +6,8 @@
   // A question with a few answers, one picked at a time (the save dialogs before and after
   // Play). Controller first: the first answer has focus, picking the one already picked
   // confirms it (one press), Back answers null.
-  import { onMount, type Snippet } from "svelte";
-  import { openPanel } from "$lib/state/gamepad.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
+  import type { Snippet } from "svelte";
+  import Dialog from "./Dialog.svelte";
 
   let {
     kicker,
@@ -40,29 +39,19 @@
   // svelte-ignore state_referenced_locally
   let chosen = $state<Id | undefined>(initial);
 
-  onMount(() =>
-    openPanel({
-      first: "[data-chosen]",
-      onBack: () => onAnswer(null),
-    }),
-  );
-
   function pick(id: Id) {
     if (chosen === id) onAnswer(id);
     else chosen = id;
   }
 </script>
 
-<div class="modal-scrim" onclick={() => onAnswer(null)} role="presentation"></div>
-<div class="panel modal dialog-content" data-nav-scope role="dialog" aria-label={title}>
-  <p class="kicker">{kicker}</p>
-  <h2>{title}</h2>
+<Dialog label={title} {kicker} {title} closeLabel={cancel} onClose={() => onAnswer(null)} first="[data-chosen]">
   {#if lead}<div class="muted lead">{@render lead()}</div>{/if}
 
   <ul class="choices" role="radiogroup" aria-label={title}>
     {#each choices as c (c.id)}
       <li class:selected={chosen === c.id}>
-        <button class="pick" role="radio" aria-checked={chosen === c.id} data-chosen={chosen === c.id ? "" : undefined} onclick={() => pick(c.id)}>
+        <button class="pick" role="radio" aria-checked={chosen === c.id} data-chosen={chosen === c.id ? "" : undefined} data-hint={chosen === c.id ? confirm : "Choose"} onclick={() => pick(c.id)}>
           <span class="what">
             <strong>{c.label}</strong>
             <span class="muted">{c.hint}</span>
@@ -74,13 +63,11 @@
 
   {@render children?.()}
 
-  <div class="dialog-actions">
+  {#snippet actions()}
     <button class="btn primary" data-primary disabled={!chosen} onclick={() => chosen && onAnswer(chosen)}>{confirm}</button>
     <button class="btn ghost" onclick={() => onAnswer(null)}>{cancel}</button>
-  </div>
-</div>
-
-<HintBar hints={[{ action: "confirm", label: "Choose" }, { action: "back", label: cancel }]} />
+  {/snippet}
+</Dialog>
 
 <style>
   .choices > li {

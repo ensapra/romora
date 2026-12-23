@@ -1,21 +1,24 @@
 <script lang="ts">
-  import { picture } from "$lib/api/api";
   // The Store's banner: new and trending ports and emulators, one slide at a time (Carousel).
   import Carousel from "$lib/ui/Carousel.svelte";
-  import type { StoreItem } from "$lib/api/api";
+  import Icon from "$lib/ui/Icon.svelte";
+  import { picture, type StoreItem } from "$lib/api/api";
+  import { controls } from "$lib/input/controls.svelte";
   import StoreArt from "$lib/components/StoreArt.svelte";
   import { famousCovers } from "$lib/state/coverUrls.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { gameCover, wantCovers } from "$lib/state/gameCovers.svelte";
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
   import { consoleName } from "$lib/utils/consoles";
+  import { kindLabel } from "$lib/utils/ports";
+  import Badge from "$lib/ui/Badge.svelte";
+  import { plural } from "$lib/utils/format";
 
   /** The player's games an emulator plays, for its slide. */
   const yours = (i: StoreItem) => lib.games.filter((g) => i.systems.includes(g.platform));
   $effect(() => {
     wantCovers(slides.filter((s) => s.item.kind === "emulator").flatMap((s) => yours(s.item).slice(0, 6)));
   });
-  import { kindLabel } from "$lib/utils/ports";
 
   let {
     slides,
@@ -39,7 +42,7 @@
     <Carousel items={slides} key={(s) => s.item.id} label="New and trending" slideLabel={(s) => s.item.name}>
       {#snippet slide(s)}
         <!-- The whole slide opens the details; the download button installs straight away. -->
-        <button class="open" data-slide-focus data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
+        <button class="open" data-slide-focus data-hint="Details" use:controls={{ secondary: canInstall && !installed(s.item.id) && { label: "Download", run: () => onInstall(s.item) } }} data-item={s.item.id} aria-label="{s.item.name}: details" onclick={() => onOpen(s.item.id)}></button>
         {#if s.item.kind === "emulator"}
           <!-- An emulator: a fan of the player's games it plays (or the console's best-known games)
                beside its icon over a glow of its own colours, centred where a port's picture sits. -->
@@ -55,7 +58,7 @@
                 {/each}
               </span>
             {/if}
-            <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
+            <span class="icon-box"><StoreArt item={s.item} /></span>
           </div>
         {:else if s.item.pictures?.hero}
           <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
@@ -64,15 +67,15 @@
             <img class="logo" src={picture(s.item.pictures.logo)} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
           {/if}
         {:else}
-          <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
+          <div class="art"><StoreArt item={s.item} /></div>
         {/if}
         <div class="shade" class:emu={s.item.kind === "emulator"}></div>
         <div class="text">
-          <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
+          <Badge tone={s.tag === "New" ? "solid" : "plain"}>{s.tag}</Badge>
           <h2>{s.item.name}</h2>
           {#if s.item.kind === "emulator"}
             {@const n = yours(s.item).length}
-            <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
+            <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${plural(n, `${consoleName(yours(s.item)[0].platform)} game`)}` : ""}</p>
           {:else}
             <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
           {/if}
@@ -81,8 +84,8 @@
           {#if installed(s.item.id)}
             <span class="ok">Installed</span>
           {:else if canInstall}
-            <button class="get" aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+            <button class="btn primary get" data-nav-skip aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
+              <Icon name="download" size="20px" weight={2.2} />
               Download
             </button>
           {/if}
@@ -123,8 +126,7 @@
     cursor: pointer;
   }
   .open:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    --focus-gap: -4px;
     border-radius: inherit;
   }
   .art :global(.store-art) {
@@ -228,46 +230,6 @@
     pointer-events: auto;
     align-self: flex-start;
     margin-top: 6px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 18px 8px 14px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font: inherit;
-    font-weight: 600;
-  }
-  .get:hover,
-  .get:focus-visible {
-    filter: brightness(1.1);
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .get svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .tag {
-    align-self: flex-start;
-    font-size: var(--font-2xs);
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--media-white) 14%, transparent);
-    color: var(--media-white);
-  }
-  .tag.new {
-    background: var(--accent);
-    color: var(--accent-ink);
   }
   h2 {
     margin: 0;
@@ -345,7 +307,7 @@
       color: var(--media-white);
     }
     .for {
-      color: #c9ced8;
+      color: var(--media-muted);
     }
     .desc {
       display: none;

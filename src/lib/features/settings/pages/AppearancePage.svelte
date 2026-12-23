@@ -67,6 +67,7 @@
     {#snippet caption()}<span>Button icons</span>{/snippet}
     <ChoiceControl label="Button icons" options={layouts} value={prefs.buttonLayout} onchange={(value) => setPref("buttonLayout", value)} />
   </SettingRow>
+  <Toggle checked={prefs.controllerRumble} onclick={() => setPref("controllerRumble", !prefs.controllerRumble)}>Controller vibration</Toggle>
 </SettingGroup>
 <SettingGroup heading="Game grid">
   <SettingRow>

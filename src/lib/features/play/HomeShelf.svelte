@@ -3,10 +3,13 @@
   import { fade, fly } from "svelte/transition";
   import { api, onCatalogChanged, picture, type Details, type Game } from "$lib/api/api";
   import { art } from "$lib/state/artwork.svelte";
-  import { playOrShow } from "$lib/state/state.svelte";
+  import { playOrShow } from "$lib/state/play.svelte";
   import { byRecentPlay } from "$lib/utils/order";
   import { wallpaperUrls, wallpapersChanged } from "$lib/state/wallpapers.svelte";
   import HomeCover from "./HomeCover.svelte";
+  import { timeAgo } from "$lib/utils/format";
+  import Icon from "$lib/ui/Icon.svelte";
+  import EmptyState from "$lib/ui/EmptyState.svelte";
 
   let { games, query, onInfo, selectedId = $bindable() }: {
     games: Game[]; query: string; onInfo: (game: Game, cover: string | null) => void; selectedId?: string;
@@ -61,10 +64,6 @@
     }).catch(() => {});
     return () => { active = false; };
   });
-
-  function lastPlayed(seconds: number) {
-    return new Date(seconds * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  }
 </script>
 
 {#if selected}
@@ -81,7 +80,7 @@
       <h1>{selected.name}</h1>
       <dl>
         {#if details?.minutes_played != null}<div><dd>{new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(details.minutes_played / 60)} hours</dd><dt>Played</dt></div>{/if}
-        {#if selected.last_played}<div><dd>{lastPlayed(selected.last_played)}</dd><dt>Last played</dt></div>{/if}
+        {#if selected.last_played}<div><dd>{timeAgo(selected.last_played)}</dd><dt>Last played</dt></div>{/if}
       </dl>
     </div>
     {/key}
@@ -93,11 +92,12 @@
       {/each}
     </div>
     <div class="actions">
-      <button onclick={() => playOrShow(selected, onInfo, covers[selected.id] ?? null)}>▶ Play</button>
+      <!-- For the mouse and touch: with a controller, A on the cover plays it. -->
+      <button class="btn primary" data-nav-skip onclick={() => playOrShow(selected, onInfo, covers[selected.id] ?? null)}><Icon name="play" size="14px" />Play</button>
     </div>
   </section>
 {:else}
-  <p class="none muted">Nothing matches “{query}”.</p>
+  <EmptyState text="Nothing matches “{query}”." />
 {/if}
 
 <style>
@@ -115,9 +115,7 @@
   .home-collection { display: flex; flex: none; align-items: flex-end; gap: 22px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 24px 12px 12px; min-height: 0; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
   .home-collection::-webkit-scrollbar { display: none; }
   .actions { display: flex; flex: none; justify-content: flex-end; align-items: center; padding: 6px 12px 0; }
-  .actions button { border: 0; font-size: var(--font-small); transition: color 180ms, transform 180ms; padding: 10px 28px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-  .actions button:hover { transform: translateY(-2px); }
-  .none { text-align: center; padding: 80px 0; }
+  .actions .btn { padding: 10px 26px; border-radius: 999px; font-size: var(--font-small); }
   @media (max-width: 600px) {
     .details { padding: 12px 8px; }
     h1 { max-width: 95%; font-size: clamp(1.7rem, 7vw, 2.8rem); }
@@ -137,5 +135,4 @@
     .actions { padding-top: 0; }
   }
   @media (max-height: 450px) { dl { display: none; } }
-  @media (prefers-reduced-motion: reduce) { .actions button { transition: none; } }
 </style>
