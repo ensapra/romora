@@ -90,7 +90,7 @@
         {#if input.mode === "pad"}<Glyph action="search" />{:else if !query}<kbd>{mac ? "⌘" : "Ctrl"} K</kbd>{/if}
       </button>
       {#if query}
-        <button class="clear" onclick={onClear} aria-label="Clear search" title="Clear search">
+        <button class="clear clear-field" onclick={onClear} aria-label="Clear search" title="Clear search">
           <Icon name="close" weight={1.8} />
         </button>
       {/if}
@@ -283,14 +283,6 @@
     right: 4px;
     top: 50%;
     transform: translateY(-50%);
-    border: 0;
-    background: transparent;
-    padding: 7px;
-    border-radius: var(--radius-sm);
-    display: grid;
-  }
-  .clear:hover {
-    background: var(--surface-2);
   }
   kbd {
     font: inherit;

@@ -25,6 +25,7 @@
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import SetupSteps from "./SetupSteps.svelte";
   import InfoPane from "./InfoPane.svelte";
+  import Summary from "./Summary.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
   import { formatBytes, timeAgo } from "$lib/utils/format";
   import Badge from "$lib/ui/Badge.svelte";
@@ -81,7 +82,6 @@
 
   let details = $state<Details | null>(null);
   let error = $state("");
-  let expanded = $state(false);
   /** The panel shows the cover large, so it asks for the large one (RomM has a bigger file). */
   async function loadLargeCover(keepShown = false) {
     const path = await api.gameCover(game.id, "large").catch(() => null);
@@ -216,10 +216,7 @@
         <Loading />
       {:else}
         {#if details.summary}
-          <p class="pane-summary" class:clamped={!expanded}>{details.summary}</p>
-          {#if details.summary.length > 260}
-            <button class="pane-more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>
-          {/if}
+          <Summary text={details.summary} />
         {:else}
           <p class="muted">No description on RomM.</p>
         {/if}

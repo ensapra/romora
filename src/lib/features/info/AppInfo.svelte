@@ -16,6 +16,7 @@
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import AppVersions from "./AppVersions.svelte";
   import InfoPane from "./InfoPane.svelte";
+  import Summary from "./Summary.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
   import { formatBytes, formatDate } from "$lib/utils/format";
   import ProgressBar from "$lib/ui/ProgressBar.svelte";
@@ -42,7 +43,6 @@
   const consoles = $derived(port ? [...new Set(item.games.map((g) => g.platform))] : item.systems);
 
   /** The full description, after "More". */
-  let expanded = $state(false);
   let favourite = $state(false);
   /** Pictures from its project's README, asked for when it opens. */
   let readmeShots = $state<string[]>([]);
@@ -133,8 +133,7 @@
     {#if item.rating?.score}<Badge tone="accent" title="Players' rating{item.rating.count ? ` (${item.rating.count})` : ''}">★ {item.rating.score.toFixed(1)}</Badge>{/if}
       </span></h3>
       {#if item.description}
-        <p class="pane-summary" class:clamped={!expanded}>{item.description}</p>
-        {#if item.description.length > 260}<button class="pane-more" onclick={() => (expanded = !expanded)}>{expanded ? "Less" : "More"}</button>{/if}
+        <Summary text={item.description} />
       {:else}
         <p class="muted">No description from its source.</p>
       {/if}

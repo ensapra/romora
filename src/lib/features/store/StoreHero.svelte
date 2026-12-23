@@ -84,7 +84,7 @@
           {#if installed(s.item.id)}
             <span class="ok">Installed</span>
           {:else if canInstall}
-            <button class="get" data-nav-skip aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
+            <button class="btn primary get" data-nav-skip aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
               <Icon name="download" size="20px" weight={2.2} />
               Download
             </button>
@@ -230,20 +230,6 @@
     pointer-events: auto;
     align-self: flex-start;
     margin-top: 6px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 18px 8px 14px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font: inherit;
-    font-weight: 600;
-  }
-  .get:hover,
-  .get:focus-visible {
-    filter: brightness(1.1);
   }
   h2 {
     margin: 0;

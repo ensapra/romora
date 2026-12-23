@@ -81,9 +81,9 @@
         {/if}
         <div class="links">
           {#if progress.total > 0}
-            <button class="more" onclick={() => (all = !all)}>{all ? "Show recent" : `Show all ${progress.total}`}</button>
+            <button class="linkish" onclick={() => (all = !all)}>{all ? "Show recent" : `Show all ${progress.total}`}</button>
           {/if}
-          <button class="more" onclick={() => openUrl(progress.url)}>Open on RetroAchievements</button>
+          <button class="linkish" onclick={() => openUrl(progress.url)}>Open on RetroAchievements</button>
           {#if ra?.status === "found" && ra.matched_by === "title"}<span class="muted small">Matched by title</span>{/if}
         </div>
       {/if}
@@ -99,8 +99,7 @@
   .compact li { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
   .compact li img { width: 28px; height: 28px; border-radius: var(--radius-xs); }
   .compact .list { max-height: 180px; }
-  .compact .links { gap: 8px; }
-  .compact .more { font-size: var(--font-caption); }
+  .compact .links { gap: 8px; font-size: var(--font-caption); }
 
   h3 {
     margin: 0 0 8px;
@@ -168,14 +167,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 14px;
-  }
-  .more {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font-weight: 600;
     font-size: var(--font-small);
+  }
+  .links .linkish {
+    font-weight: 600;
   }
   .small {
     font-size: var(--font-caption);

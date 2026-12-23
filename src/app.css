@@ -307,6 +307,18 @@ body.hints :focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* The X that empties a search field. */
+.clear-field {
+  display: grid;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 8px;
+}
+.clear-field:hover {
+  background: var(--surface-2);
+}
+
 /* Moving with a controller or the arrows keeps the next row in sight, and the item clear of the
    hints at the foot. */
 :focus-visible {

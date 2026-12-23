@@ -123,7 +123,7 @@
       inputmode={keyboard ? "none" : "search"}
     />
     {#if query}
-      <button type="button" class="clear" aria-label="Clear" onclick={() => ((query = ""), keyboard || input?.focus())}>
+      <button type="button" class="clear-field" aria-label="Clear" onclick={() => ((query = ""), keyboard || input?.focus())}>
         <Icon name="close" weight={1.8} />
       </button>
     {/if}
@@ -208,16 +208,6 @@
   }
   input::-webkit-search-cancel-button {
     display: none;
-  }
-  .clear {
-    border: 0;
-    background: transparent;
-    padding: 8px;
-    border-radius: var(--radius-sm);
-    display: grid;
-  }
-  .clear:hover {
-    background: var(--surface-2);
   }
   .body {
     display: flex;
