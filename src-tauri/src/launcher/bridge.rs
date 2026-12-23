@@ -211,15 +211,22 @@ fn find_picked(find: &SaveFind, at: &Where) -> Option<PathBuf> {
 /// The emulator's save folder for this platform, or None when the entry has no usable one
 /// (or the player hasn't picked the folder in the program yet: see `unpicked`).
 ///
-/// An app that lets the player choose (PPSSPP) may keep nothing in its own folder because its
-/// saves are in the one they picked: then that one is it.
+/// The first of [`folders`].
 pub fn folder(locations: &[SaveLocation], platform: &str, at: &Where) -> Option<Bridge> {
-    let own = resolve(reachable(locations, platform, at)?, at);
-    if at.app_files.is_some() && own.as_ref().is_none_or(|b| crate::library::dir_size(&b.dir) == 0) {
-        let picked = pick(locations, platform, at.system, false).filter(|l| l.find.is_some()).and_then(|l| resolve(l, at));
-        return picked.or(own);
-    }
-    own
+    folders(locations, platform, at).into_iter().next()
+}
+
+/// Every folder the emulator may keep this game's saves in, the likeliest first. Mostly one: an
+/// app that lets the player choose (PPSSPP) uses the folder they picked once there is one. What
+/// it kept in its own folder before that may still be there, and a picked folder can also be left
+/// from an earlier install that this one doesn't use, so its own counts too when it holds
+/// anything: the save goes into both, and progress comes back from whichever has it.
+pub fn folders(locations: &[SaveLocation], platform: &str, at: &Where) -> Vec<Bridge> {
+    let Some(loc) = reachable(locations, platform, at) else { return Vec::new() };
+    let own = resolve(loc, at);
+    let picked = at.app_files.and_then(|_| pick(locations, platform, at.system, false)).filter(|l| l.find.is_some()).and_then(|l| resolve(l, at));
+    let own = own.filter(|b| picked.is_none() || crate::library::dir_size(&b.dir) > 0);
+    picked.into_iter().chain(own).collect()
 }
 
 /// The folder a location stands for on this device.
@@ -338,6 +345,25 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 
 fn key(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// Forgets what Romora put in the app folder `dir` when the app was installed anew since
+/// (`installed`: when Android first installed the copy there is now): uninstalling emptied it.
+/// Without this, a save the new copy starts by itself would pass for progress on the old one.
+pub fn forget_if_reinstalled(save_dir: &Path, dir: &Path, installed: i64) -> Result<(), String> {
+    let mut known = placed(save_dir);
+    let mark = format!("{} installed", key(dir));
+    let noted = known.get(&mark).and_then(|at| at.parse::<i64>().ok());
+    // An older Romora didn't note it: then what it noted last says whether that was before.
+    let noted_before = || modified(&save_dir.join(PLACED)).and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok()).is_some_and(|t| (t.as_millis() as i64) < installed);
+    if noted == Some(installed) {
+        return Ok(());
+    }
+    if noted.is_some() || noted_before() {
+        known.retain(|path, _| !Path::new(path).starts_with(dir));
+    }
+    known.insert(mark, installed.to_string());
+    note_placed(save_dir, &known)
 }
 
 /// This game's save files in the program's folder, by name, as far as they can be told from
@@ -645,23 +671,78 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_picked_in_the_app_is_used_when_its_own_holds_nothing() {
+    fn a_folder_picked_in_the_app_is_used_and_its_own_never_forgotten() {
         let root = tmp("own-or-picked");
         let (storage, own) = (root.join("storage"), AppFolders { files: root.join("own/files"), data: root.join("own/data") });
         let shared = storage.join("Romora");
         let at = Where { install: Path::new(""), program_dir: Path::new(""), rom: Path::new("/r/Game.iso"), system: "psp", shared: Some(&shared), provider: None, app_files: Some(&own) };
         let picked = SaveLocation { find: Some(SaveFind { marker: "SYSTEM/ppsspp.ini".into(), pick: "{storage}/PSP".into(), search: None }), ..loc("android", "{found}/SAVEDATA") };
         let locs = [picked, loc("android", "{app_files}/PSP/SAVEDATA")];
-        let dir = || folder(&locs, "android", &at).unwrap().dir;
+        let dirs = || folders(&locs, "android", &at).into_iter().map(|b| b.dir).collect::<Vec<_>>();
         std::fs::create_dir_all(own.files.join("PSP/SAVEDATA")).unwrap();
-        assert_eq!(dir(), own.files.join("PSP/SAVEDATA"), "no folder picked");
+        assert_eq!(dirs(), [own.files.join("PSP/SAVEDATA")], "no folder picked");
         std::fs::create_dir_all(storage.join("PSP/SYSTEM")).unwrap();
         std::fs::write(storage.join("PSP/SYSTEM/ppsspp.ini"), b"").unwrap();
-        assert_eq!(dir(), storage.join("PSP/SAVEDATA"));
+        assert_eq!(dirs(), [storage.join("PSP/SAVEDATA")]);
         std::fs::create_dir_all(own.files.join("PSP/SAVEDATA/ULUS1")).unwrap();
         std::fs::write(own.files.join("PSP/SAVEDATA/ULUS1/DATA.BIN"), b"save").unwrap();
-        assert_eq!(dir(), own.files.join("PSP/SAVEDATA"));
+        assert_eq!(dirs(), [storage.join("PSP/SAVEDATA"), own.files.join("PSP/SAVEDATA")], "saved there before the player picked");
         std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn progress_comes_back_from_whichever_folder_the_app_uses() {
+        let root = tmp("both-folders");
+        let archive = "psp-savedata.romora-saves.zip";
+        let place = |name: &str| Bridge { dir: root.join(name), matching: SaveMatching::GameFolders, archive: Some(archive.into()) };
+        let (picked, own, saves) = (place("picked"), place("own"), root.join("saves"));
+        let rom = Path::new("/r/Game.iso");
+        let write = |b: &Bridge, bytes: &[u8]| {
+            std::fs::create_dir_all(b.dir.join("ULUS1")).unwrap();
+            std::fs::write(b.dir.join("ULUS1/DATA.BIN"), bytes).unwrap();
+        };
+        let never = |_: &str, _: &[u8]| -> Result<bool, String> { panic!("nothing to ask") };
+        let back = || [&own, &picked].map(|b| collect_from(b, &saves, rom, &|_| true, &never).unwrap());
+        std::fs::create_dir_all(&saves).unwrap();
+        write(&own, b"first");
+        assert_eq!(back(), [1, 0]);
+        // The player picks a folder: the save goes on there.
+        let start = || [&picked, &own].map(|b| { put_in_place(&saves, b, rom).unwrap(); std::fs::read(b.dir.join("ULUS1/DATA.BIN")).unwrap() });
+        assert_eq!(start(), [b"first", b"first"]);
+        write(&picked, b"later");
+        assert_eq!(back(), [0, 1]);
+        assert_eq!(start(), [b"later", b"later"]);
+        // Or the picked folder is an old one, and the app still uses its own.
+        write(&own, b"latest");
+        assert_eq!(back(), [1, 0]);
+        assert_eq!(start(), [b"latest", b"latest"]);
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn a_save_made_after_reinstalling_the_app_is_not_progress() {
+        let (saves, app) = (tmp("again-saves"), tmp("again-app"));
+        let bridge = Bridge { dir: app.clone(), matching: SaveMatching::Rom, archive: None };
+        let rom = Path::new("/r/Game.gba");
+        std::fs::write(saves.join("Game.sav"), b"good").unwrap();
+        for installed in [1000, 1000, 2000, i64::MAX] {
+            forget_if_reinstalled(&saves, &app, installed).unwrap();
+            put_in_place(&saves, &bridge, rom).unwrap();
+            assert_eq!(std::fs::read(app.join("Game.sav")).unwrap(), b"good", "{installed}");
+            // The next copy starts a save of its own before Romora gets to it.
+            std::fs::write(app.join("Game.sav"), if installed == 1000 { &b"good"[..] } else { b"new game" }).unwrap();
+        }
+        // The same copy played on.
+        forget_if_reinstalled(&saves, &app, i64::MAX).unwrap();
+        assert_eq!(collect_from(&bridge, &saves, rom, &|_| true, &|_, _| Ok(false)).unwrap(), 1);
+        // Noted by an older Romora, which didn't say for which install.
+        let known = Placed::from([(key(&app.join("Game.sav")), "hash".to_string())]);
+        for (installed, kept) in [(1000, true), (i64::MAX, false)] {
+            note_placed(&saves, &known).unwrap();
+            forget_if_reinstalled(&saves, &app, installed).unwrap();
+            assert_eq!(placed(&saves).contains_key(&key(&app.join("Game.sav"))), kept);
+        }
+        for d in [saves, app] { std::fs::remove_dir_all(d).ok(); }
     }
 
     #[test]

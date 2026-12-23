@@ -156,9 +156,9 @@ pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<Wa
     match emulator_saves(app, &game)? {
         Located::At(folder) => {
             let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
-            super::collect_saves(app, &folder.bridge, &game, &|t| record.wrote(t))
-                .await
-                .map_err(|e| format!("Saves could not be collected: {e}"))?;
+            for place in folder.oldest_first() {
+                super::collect_saves(app, &place.bridge, &game, &|t| record.wrote(t)).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+            }
             crate::save_files::made(&game.save_dir, since)?;
         }
         Located::NotYet(why) => return Ok(Waiting::Locked(why)),
@@ -189,7 +189,7 @@ pub(super) async fn make_way(app: &AppHandle, m: &Manifest, game_id: &str) -> Re
         };
         app.state::<Launcher>().records.update(&id, |r| r.stop_waiting_from(crate::romm::now()))?;
         if collected != Waiting::StillOpen {
-            // Sent in the background, so this game doesn't wait for the other's upload.
+            // On its own: a question or a failure about the other game's saves doesn't stop this one.
             sync_collected(app, id, collected == Waiting::Collected);
         }
     }
@@ -313,7 +313,7 @@ async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
     let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
     let handoff = handoff_saves(&app, &game).await;
     let mut dirs: Vec<PathBuf> = match emulator_saves(&app, &game) {
-        Ok(Located::At(folder)) => vec![folder.bridge.dir],
+        Ok(Located::At(folder)) => folder.places.into_iter().map(|p| p.bridge.dir).collect(),
         Ok(_) => Vec::new(),
         Err(e) => return report(&app, &game_id, Err(e)),
     };

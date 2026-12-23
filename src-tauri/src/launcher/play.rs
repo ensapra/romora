@@ -293,7 +293,7 @@ pub(super) async fn run(
             }
         }
         match located {
-            Located::At(folder) => notes.extend(folder.put_in_place(app, &game)?.note(&m.name)),
+            Located::At(folder) => notes.extend(folder.put_in_place(app, &game, &m.name)?),
             Located::NoFolderYet(note) => {
                 crate::left_saves::no_folder_yet(&game.save_dir)?;
                 notes.extend(unplaced::note(&game.save_dir, &m.name, lib.saves_on_romm()));
