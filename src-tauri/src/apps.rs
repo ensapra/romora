@@ -366,6 +366,8 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
     if cfg!(target_os = "android") {
         // The player confirms on Android's own screen; keeping the app there changes nothing here.
         if let Some(package) = android_package(&app, &id) {
+            // Everything it holds goes with it, so what the last sessions saved comes out first.
+            let games = crate::launcher::collect_before_uninstall(&app, &id, true).await?;
             let handle = app.clone();
             let gone = tauri::async_runtime::spawn_blocking(move || applications::open_uninstaller(&handle, &package))
                 .await
@@ -373,6 +375,7 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
             if !gone {
                 return Ok(());
             }
+            crate::launcher::after_uninstall(&app, games);
         }
     }
     for (dir, info) in installed_in(&app_dirs(&app.state::<Library>())) {

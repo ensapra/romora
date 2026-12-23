@@ -175,7 +175,7 @@ pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<Wa
 pub(super) async fn make_way(app: &AppHandle, m: &Manifest, game_id: &str) -> Result<(), String> {
     for (id, game) in waiting_in(app, &m.id).await?.into_iter().filter(|(id, _)| id != game_id) {
         let collected = match game.map(|g| (g.title.clone(), g)) {
-            Some((title, game)) => match collect_waiting(app, &id).await {
+            Ok((title, game)) => match collect_waiting(app, &id).await {
                 Ok(waiting) => waiting,
                 // A game's own export never holds another's saves: it can wait.
                 Err(e) if handoff_saves(app, &game).await.is_some() => {
@@ -184,8 +184,8 @@ pub(super) async fn make_way(app: &AppHandle, m: &Manifest, game_id: &str) -> Re
                 }
                 Err(e) => return Err(format!("{title} was played in {} before, and its saves have to come back first. {e}", m.name)),
             },
-            // No longer in the library: there is nowhere to bring them back to.
-            None => Waiting::StillOpen,
+            // Not in the library (now): there is nowhere to bring them back to yet.
+            Err(_) => Waiting::StillOpen,
         };
         app.state::<Launcher>().records.update(&id, |r| r.stop_waiting_from(crate::romm::now()))?;
         if collected != Waiting::StillOpen {
@@ -202,7 +202,11 @@ pub(super) async fn make_way(app: &AppHandle, m: &Manifest, game_id: &str) -> Re
 pub(crate) async fn collect_before_uninstall(app: &AppHandle, id: &str, locked_too: bool) -> Result<Vec<String>, String> {
     let mut back = Vec::new();
     for (game, file) in waiting_in(app, id).await? {
-        let Some(title) = file.map(|f| f.title) else { continue };
+        let title = match file {
+            Ok(file) => file.title,
+            Err(e) if gone(&e) => continue,
+            Err(e) => return Err(format!("A game's last saves are still in it, and uninstalling would delete them. Romora can't look that game up now: {e}")),
+        };
         let lost = |why: &str| format!("{title}'s last saves are still in it, and uninstalling would delete them. {why}");
         match collect_waiting(app, &game).await.map_err(|e| lost(&e))? {
             Waiting::StillOpen => return Err(lost("Close the game, then try again.")),
@@ -237,8 +241,8 @@ fn sync_collected(app: &AppHandle, id: String, done: bool) {
 }
 
 /// The games with saves waiting in the app that catalog entry `id` plays with, each with its
-/// file (None: no longer in the library). Two entries can be the same Android app.
-async fn waiting_in(app: &AppHandle, id: &str) -> Result<Vec<(String, Option<GameFile>)>, String> {
+/// file (an error: see [`gone`]). Two entries can be the same Android app.
+async fn waiting_in(app: &AppHandle, id: &str) -> Result<Vec<(String, Result<GameFile, String>)>, String> {
     let waiting = app.state::<Launcher>().records.waiting();
     if waiting.is_empty() {
         return Ok(Vec::new());
@@ -247,10 +251,16 @@ async fn waiting_in(app: &AppHandle, id: &str) -> Result<Vec<(String, Option<Gam
     let apps = tauri::async_runtime::spawn_blocking(move || crate::apps::installed_apps(handle)).await.map_err(|e| e.to_string())??;
     let mut out = Vec::new();
     for (game, _) in waiting.into_iter().filter(|(_, choice)| same_app(&apps, choice, id)) {
-        let file = app.state::<Library>().game_file(&game).await.ok();
+        let file = app.state::<Library>().game_file(&game).await;
         out.push((game, file));
     }
     Ok(out)
+}
+
+/// Whether the library says a game isn't in it any more, rather than that it can't tell now
+/// (RomM out of reach before its list was ever saved).
+fn gone(error: &str) -> bool {
+    error.starts_with("unknown game")
 }
 
 /// Whether catalog entries `a` and `b` are the same installed app.
@@ -374,6 +384,12 @@ mod tests {
         let apps = [app("ppsspp", "org.ppsspp"), app("ppsspp-android", "org.ppsspp"), app("eden", "dev.eden"), app("a", ""), app("b", "")];
         assert!(same_app(&apps, "ppsspp", "ppsspp-android") && same_app(&apps, "gone", "gone"));
         assert!(!same_app(&apps, "ppsspp", "eden") && !same_app(&apps, "a", "b") && !same_app(&apps, "gone", "eden"));
+    }
+
+    #[test]
+    fn a_game_that_cannot_be_looked_up_now_is_not_gone() {
+        assert!(gone("unknown game romm:7"));
+        assert!(!gone("Could not reach https://romm.example: timed out"), "its saves would be uninstalled with the app");
     }
 
     #[test]

@@ -46,7 +46,8 @@ Android only updates an app with one signed by the same key, so a copy from anyw
 store, the project's own page, another Romora) has to go first. Romora checks before it downloads
 anything (`platform/patched.rs`) and asks: uninstalling deletes that app's data, so its saves have
 to be backed up first. Yes opens Android's own uninstall screen, and once the app is gone the
-install carries on. Nothing is ever uninstalled without that. Until then the copy stays as it is
+install carries on. Nothing is ever uninstalled without that. Saves still waiting in an app Romora
+can reach are collected before it is uninstalled; if that fails, it isn't. Until then the copy stays as it is
 and Play works with it, but its own folders are out of reach, so saves in them don't sync.
 
 A non-exportable RSA signing key is generated in Android Keystore for each app on this Romora
