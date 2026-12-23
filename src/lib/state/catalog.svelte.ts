@@ -1,5 +1,4 @@
-import { morphFocus } from "./focus.svelte";
-import { focusItem } from "./gamepad.svelte";
+import { focusCardOf, focusPane, morphFocus } from "./focus.svelte";
 // The Store's catalog entries, loaded once by the shell and shared, so any list of ports or
 // emulators can show the same pictures as the Store. Also the one details window for an entry,
 // which any screen can open (Store tiles, Library tiles, a game's ways to play).
@@ -44,6 +43,7 @@ export function hideApp() {
   appSheet.rail = null;
 }
 export async function openApp(id: string, item?: StoreItem, rail?: StoreItem[]) {
+  if (rail?.length && appSheet.id === id) return focusPane();
   // From a list: exactly an opened game's transition (the list fades into the rail).
   if (rail?.length && !appSheet.id) await morphFocus(() => showApp(id, item, rail), id);
   else showApp(id, item, rail);
@@ -54,11 +54,9 @@ export const nav = $state({ game: null as string | null, store: null as GameRef 
 
 export async function closeApp() {
   const id = appSheet.id;
-  if (appSheet.rail) await morphFocus(hideApp);
-  else hideApp();
-  // Back on the list: its tile has focus again, like a game's card after its info closes.
-  const tile = id && document.querySelector<HTMLElement>(`main [data-card][data-item="${CSS.escape(id)}"]`);
-  if (tile) focusItem(tile, { preventScroll: true });
+  // Without a rail the window covers the app, and gives focus back itself (input/layer.ts).
+  if (!appSheet.rail) return hideApp();
+  await morphFocus(hideApp, undefined, () => focusCardOf(id));
 }
 
 /** Whether an entry has a file for this device, asked once per entry per catalog. A listed

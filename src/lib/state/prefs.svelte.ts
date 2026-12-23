@@ -51,6 +51,8 @@ export type ArtFit = "crop" | "frame" | "adapt";
 type Prefs = {
   theme: Theme;
   buttonLayout: ButtonLayout;
+  /** A light tick from the controller on a press. */
+  controllerRumble: boolean;
   artShape: ArtShape;
   /** Cover height on a small-to-large scale, 1 to 10. */
   coverSize: number;
@@ -90,6 +92,7 @@ const platformDefaults: Partial<Prefs> = android ? { coverSize: 5 } : narrow ? {
 const defaults: Prefs = {
   theme: "dark",
   buttonLayout: "auto",
+  controllerRumble: true,
   artShape: "tall",
   coverSize: 8,
   showName: true,
@@ -132,7 +135,7 @@ function load(): Prefs {
     if (!libraryGroupIds.includes(p.libraryGroup)) p.libraryGroup = defaults.libraryGroup;
     for (const k of ["homeTitleMode", "homeConsoleMode", "homeTagMode", "homeActionsMode"] as const)
       if (!["never", "hover", "always"].includes(p[k])) p[k] = defaults[k];
-    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "includeBeta", "raSignedOutNote", "hideAi", "infoWallpaper"] as const)
+    for (const k of ["showName", "showPlatform", "autoCheck", "autoInstall", "includeBeta", "raSignedOutNote", "hideAi", "infoWallpaper", "controllerRumble"] as const)
       if (typeof p[k] !== "boolean") p[k] = defaults[k];
     return p;
   } catch {

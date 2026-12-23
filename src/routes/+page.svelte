@@ -8,7 +8,11 @@
   import TitleBar from "$lib/features/shell/TitleBar.svelte";
   import Shell from "$lib/features/shell/Shell.svelte";
   import Settings from "$lib/features/settings/Settings.svelte";
-  import { startInput, typing } from "$lib/state/gamepad.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { typing } from "$lib/input/input.svelte";
+  import { leaveNotices } from "$lib/input/memory";
+  import { startInput } from "$lib/input/start";
+  import HintBar from "$lib/ui/HintBar.svelte";
   import TextEntry from "$lib/ui/TextEntry.svelte";
   import Toast from "$lib/ui/Toast.svelte";
   import PlayStatus from "$lib/components/PlayStatus.svelte";
@@ -98,7 +102,9 @@
   {#key phase}<span class="timer" class:hold aria-hidden="true" onanimationend={onDone}></span>{/key}
 {/snippet}
 
-<div class="notification-stack" role="region" aria-label="Notifications">
+<HintBar />
+
+<div class="notification-stack" role="region" aria-label="Notifications" data-nav-notices use:controls={{ back: { label: "Back", run: leaveNotices }, notice: { run: leaveNotices } }}>
   {#if showUpdate && updates.available && dismissed !== updates.available}
     <div in:fly={{ x: 40, duration: 260 }} out:fly={{ x: 40, duration: 220 }}>
       <Toast onClose={() => (showUpdate = false)}>

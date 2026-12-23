@@ -93,7 +93,8 @@
       {/each}
     </div>
     <div class="actions">
-      <button onclick={() => playOrShow(selected, onInfo, covers[selected.id] ?? null)}>▶ Play</button>
+      <!-- For the mouse and touch: with a controller, A on the cover plays it. -->
+      <button data-nav-skip onclick={() => playOrShow(selected, onInfo, covers[selected.id] ?? null)}>▶ Play</button>
     </div>
   </section>
 {:else}

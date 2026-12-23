@@ -43,7 +43,7 @@ test("the top bar stays on one row at every width", async ({ library: page }) =>
   for (const width of [1400, 1050, 960, 901, 900, 760, 601]) {
     await page.setViewportSize({ width, height: 800 });
     const rows = await page.evaluate(() => {
-      const bar = document.querySelector("[data-nav-bar]")!;
+      const bar = document.querySelector("header:has(.tabs)")!;
       const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
       return Math.abs(mid(bar.querySelector(".tabs")!) - mid(bar.querySelector(".tools")!));
     });

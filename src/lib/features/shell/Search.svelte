@@ -4,13 +4,15 @@
   import { onMount, tick } from "svelte";
   import { api, type Game, type StoreItem } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
-  import { focusFirst, openPanel, pad } from "$lib/state/gamepad.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusSoon } from "$lib/input/focus";
+  import { input as using } from "$lib/input/input.svelte";
+  import { layer } from "$lib/input/layer";
   import { search, type Result, type ResultKind } from "$lib/utils/search";
   import AppRow from "$lib/components/AppRow.svelte";
   import { catalogItem } from "$lib/state/catalog.svelte";
   import { inStore } from "$lib/utils/ports";
   import { prefs } from "$lib/state/prefs.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
   import OnScreenKeyboard from "$lib/ui/OnScreenKeyboard.svelte";
 
   let {
@@ -33,7 +35,7 @@
   } = $props();
 
   /** The on-screen keyboard: on when search was opened with a controller. */
-  const keyboard = pad.active;
+  const keyboard = using.mode === "pad";
   // Typing starts from the filter already applied (selected, so typing replaces it);
   // with a controller it starts empty, since deleting letter by letter is slow.
   // svelte-ignore state_referenced_locally
@@ -84,28 +86,11 @@
   }
   async function toResults() {
     await tick();
-    focusFirst("[data-result]");
+    focusSoon("[data-result]");
   }
 
   onMount(() => {
     if (!keyboard) queueMicrotask(() => (input?.focus(), input?.select()));
-    return openPanel({
-      first: keyboard ? "[data-osk]" : "input",
-      onAction: (a) => {
-        if (a === "back" || a === "search") {
-          onClose();
-          return true;
-        }
-        if (a === "options") {
-          backspace();
-          return true;
-        }
-        if (a === "menu") {
-          toResults();
-          return true;
-        }
-      },
-    });
   });
 
   /** Typing on a physical keyboard while a result has focus goes into the search field. */
@@ -127,7 +112,16 @@
 
 <div class="modal-scrim" onclick={onClose} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="panel modal" class:with-keyboard={keyboard} data-nav-scope role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}>
+<div class="panel modal" class:with-keyboard={keyboard} role="dialog" aria-label="Search" tabindex="-1" onkeydown={redirectTyping}
+  use:layer={{ first: keyboard ? "[data-osk]" : "input" }}
+  use:controls={{
+    anywhere: true,
+    back: { label: "Close", run: onClose },
+    search: { run: onClose },
+    options: { label: "Delete", run: backspace },
+    secondary: keyboard && { label: "Space", run: () => type(" ") },
+    menu: keyboard && first && { label: "Results", run: toResults },
+  }}>
   <form class="bar" onsubmit={submit} role="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
     <input
@@ -171,7 +165,7 @@
             <ul>
               {#each g.list.slice(0, LIMIT[g.kind]) as r (r.id)}
                 <li>
-                  <button type="button" class="result" data-result onclick={() => onPick(r)}>
+                  <button type="button" class="result" data-result data-hint={r.kind === "game" ? "Open" : "Show in the Store"} onclick={() => onPick(r)}>
                     <AppRow item={r.kind === "game" ? undefined : catalogItem(r.id)} cover={covers[r.id]} title={r.title}>
                       {#snippet detail()}{r.detail}{/snippet}
                       {#if r.ready}
@@ -188,15 +182,6 @@
     </div>
   </div>
 </div>
-
-<HintBar
-  hints={[
-    { action: "confirm", label: "Select" },
-    { action: "options", label: "Delete" },
-    { action: "menu", label: "Results" },
-    { action: "back", label: "Close" },
-  ]}
-/>
 
 <style>
   .panel {
@@ -325,9 +310,7 @@
   .result:focus-visible {
     background: var(--surface-2);
   }
-  .result:focus-visible {
-    outline-offset: -2px;
-  }
+  .result { --focus-gap: -3px; }
   .ready {
     flex: none;
     font-size: var(--font-xs);

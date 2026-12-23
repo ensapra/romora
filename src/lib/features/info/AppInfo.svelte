@@ -6,7 +6,6 @@
   import { onMount } from "svelte";
   import { api, openUrl, pickFolder, type AppVersion, type StoreItem, type Support } from "$lib/api/api";
   import { consoleName } from "$lib/utils/consoles";
-  import { openPanel } from "$lib/state/gamepad.svelte";
   import { kindLabel, portGames, shortVersions } from "$lib/utils/ports";
   import { installApp, prepareGame } from "$lib/state/installs.svelte";
   import { uninstallApp } from "$lib/state/removal.svelte";
@@ -69,10 +68,6 @@
     if (item.support && (!item.support.configure || !item.support.saves || item.support.launch !== "direct")) api.appSupport(item.id).then((s) => (checkedSupport = s)).catch(() => {});
     api.appPictures(item.id).then((p) => (readmeShots = p)).catch(() => {});
     api.favouriteChoices().then((c) => (favourite = !!c[item.id]?.on)).catch(() => {});
-    return openPanel({
-      first: ["[data-primary]", ".info-pane .body button"],
-      onBack: onClose,
-    });
   });
   // A finished install shows up in the list.
   $effect(() => {
@@ -168,7 +163,7 @@
 </script>
 
 <!-- The same window as a game's info (InfoPane), filled with what a port or emulator has. -->
-<InfoPane title={item.name} backLabel="Back" {onClose} {rail} layer={rail ? 10 : 30} id={item.id} {wallpapers} {pictures}>
+<InfoPane title={item.name} backLabel="Back" {onClose} {rail} level={rail ? 10 : 30} id={item.id} {wallpapers} {pictures}>
   {#snippet actions()}
     <button class="star" class:on={favourite} aria-label="Favourite" aria-pressed={favourite} title="Favourite: always ranked first for you" onclick={toggleFavourite}>{favourite ? "★" : "☆"}</button>
     {#if progress !== undefined}

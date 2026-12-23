@@ -1,12 +1,14 @@
 <script lang="ts">
   import ScrollRow from "$lib/ui/ScrollRow.svelte";
-  import { onMount } from "svelte";
+  import { tick } from "svelte";
   import ConsoleArt from "$lib/components/ConsoleArt.svelte";
   import FolderTile from "$lib/components/FolderTile.svelte";
   import FolderHead from "$lib/components/FolderHead.svelte";
   import AppTile from "$lib/components/AppTile.svelte";
   import StoreHero from "./StoreHero.svelte";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusSoon } from "$lib/input/focus";
+  import { enterPlace } from "$lib/input/memory";
   import { prefs } from "$lib/state/prefs.svelte";
   import { api, inApp, type GameRef, type StoreItem } from "$lib/api/api";
   import { consoleName, consoleRank, inRomm } from "$lib/utils/consoles";
@@ -134,22 +136,20 @@
   function openFolder(id: string) {
     folder = id;
     stackKey = null;
-    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst("main [data-card]")));
+    void tick().then(() => (scrollTo({ top: 0 }), focusSoon("main [data-card]")));
   }
   function closeFolder() {
-    const id = folder;
     folder = null;
     stackKey = null;
-    queueMicrotask(() => focusItem(document.querySelector<HTMLElement>(`.folder[data-id="${CSS.escape(id ?? "")}"]`)));
+    void tick().then(() => enterPlace("store:consoles", "main [data-card]"));
   }
   function openStack(s: GameStack) {
     stackKey = s.key;
-    queueMicrotask(() => (scrollTo({ top: 0 }), focusFirst("main [data-card]")));
+    void tick().then(() => (scrollTo({ top: 0 }), focusSoon("main [data-card]")));
   }
   function closeStack() {
-    const first = shownStack?.ports[0]?.id;
     stackKey = null;
-    queueMicrotask(() => focusItem(document.querySelector<HTMLElement>(`[data-item="${CSS.escape(first ?? "")}"]`)));
+    void tick().then(() => enterPlace("store:console", "main [data-card]"));
   }
   // A new search or folder starts from the first page again.
   $effect(() => {
@@ -158,18 +158,13 @@
     shown = PAGE;
   });
 
-  onMount(() =>
-    onAction((a) => {
-      if (a !== "back") return;
-      if (stackKey) {
-        closeStack();
-        return true;
-      }
-      if (folder) {
-        closeFolder();
-        return true;
-      }
-    }),
+  /** What Back leaves, innermost first. */
+  const back = $derived(
+    appSheet.id ? null
+      : shownStack ? { label: name(shownFolder!.id), run: closeStack }
+      : shownFolder ? { label: "Store", run: closeFolder }
+      : onBack ? { label: "Back", run: onBack }
+      : null,
   );
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -206,7 +201,7 @@
 
 {#snippet row(title: string, list: { item: StoreItem; console?: string }[])}
   {#if list.length}
-    <section class="store-row" aria-label={title}>
+    <section class="store-row" data-nav-section aria-label={title}>
       <h2 class="section-title">{title} <span class="count">{list.length}</span></h2>
       <ScrollRow label={title}>
         {#each list as x (x.item.id)}{@render tile(x.item, x.console, list.map((y) => y.item))}{/each}
@@ -215,6 +210,7 @@
   {/if}
 {/snippet}
 
+<div data-nav-place={shownStack ? undefined : shownFolder ? "store:console" : q || game ? undefined : "store:consoles"} use:controls={{ anywhere: true, back }}>
 {#if appSheet.id && appSheet.rail}
   <AppRail />
 {:else if q || game}
@@ -272,7 +268,7 @@
     {:else if section.id === "new"}
       {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i })))}
     {:else if section.id === "consoles"}
-      <section class="store-row" aria-label="Consoles">
+      <section class="store-row" data-nav-section aria-label="Consoles">
         <h2 class="section-title">Consoles <span class="count">{consoles.length}</span></h2>
         <div class="folder-grid">
           {#each consoles as c (c.id)}
@@ -288,6 +284,7 @@
     <p class="muted none">Every Store section is hidden. Turn some on in Settings › Store.</p>
   {/if}
 {/if}
+</div>
 
 <style>
   .none {

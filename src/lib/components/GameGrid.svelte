@@ -75,7 +75,7 @@
 
 {#if groups}
   {#each groups as s (s.id)}
-    <section class="group" id={sectionId(s.id)} aria-label={s.title}>
+    <section class="group" data-nav-section id={sectionId(s.id)} aria-label={s.title}>
       <h3 class="section section-title focus-hide">{s.title} <span class="count">{s.list.length}</span></h3>
       {@render grid(s.list)}
     </section>

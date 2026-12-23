@@ -49,6 +49,7 @@
   class:stacked={stack > 1}
   data-card
   data-item={item.id}
+  data-hint={stack > 1 ? "Open" : railed ? "Show" : "Details"}
   data-home-card={railed ? undefined : ""}
   data-game-id={railed ? undefined : item.id}
   role={onclick ? undefined : "group"}
@@ -91,8 +92,9 @@
   button.app-tile:hover,
   button.app-tile:focus-visible {
     transform: translateY(-2px);
+  }
+  button.app-tile:hover:not(:focus-visible) {
     border-color: var(--accent);
-    outline: none;
   }
   .art {
     position: absolute;
@@ -210,8 +212,7 @@
   .square .details {
     background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--scrim) 55%, transparent) 14px, color-mix(in srgb, var(--scrim) 80%, transparent));
   }
-  button.square:hover,
-  button.square:focus-visible {
+  button.square:hover:not(:focus-visible) {
     border-color: var(--accent);
   }
   .square .tag {

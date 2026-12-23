@@ -54,9 +54,10 @@
   background: transparent;
 }
 .setting-control:has(.field:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-gap);
 }
+.setting-control .field:focus-visible { outline: none; box-shadow: none; }
 /* A slider sits centred in the control box, with the same side padding as text fields. */
 .setting-control .slider { align-self: center; width: auto; margin: 0 12px; accent-color: var(--accent); }
 /* A slider needs no box around it. */

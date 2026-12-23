@@ -15,8 +15,6 @@
   import { lib, loadSetups } from "$lib/state/state.svelte";
   import { desktopShortcuts, makeShortcuts, shortcutsAvailable } from "$lib/state/shortcuts.svelte";
   import { fillOf, watchFill } from "$lib/state/fill.svelte";
-  import { openPanel } from "$lib/state/gamepad.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
   import WaysToPlay from "./WaysToPlay.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
   import GameSaves from "./GameSaves.svelte";
@@ -36,7 +34,6 @@
     onCancelDownload,
     onPlay,
     onDelete,
-    homeFocus = false,
   }: {
     game: Game;
     cover: string | null;
@@ -46,7 +43,6 @@
     onCancelDownload: () => void;
     onPlay: () => void;
     onDelete: () => void;
-    homeFocus?: boolean;
   } = $props();
 
   const busy = $derived(lib.playing !== null);
@@ -123,18 +119,6 @@
     api.gameSkipToGame(game.id).then((s) => (skipToGame = s)).catch(() => {});
     api.playOptions(game.platform, game.name, game.id).then((o) => withFiles(o, (id) => lib.apps.some((a) => a.id === id))).then(async (o) => (options = recommendForSave(o, await api.saveCompat(game.id, o.map((x) => x.id)).catch(() => null)))).catch(() => {});
     api.nativeSetupAvailable(game.id).then((available) => (setupAvailable = available)).catch(() => {});
-    return openPanel({
-      first: ["[data-primary]", ".info-pane .body button"],
-      // Home manages focus as the selected game's card moves into and out of the rail.
-      // Restoring the original trigger here can steal focus from a newly selected card.
-      restore: !homeFocus,
-      onAction: (a) => {
-        if (a === "back" || a === "options") {
-          onClose();
-          return true;
-        }
-      },
-    });
   });
 
   /** Its source's screenshots (RomM's), those on the server fetched for the session. */
@@ -228,7 +212,7 @@
   </div>
 {/snippet}
 
-<InfoPane title={game.name} backLabel="Back to games" {onClose} rail={homeFocus} id={game.id} asideTitle="Activity" {pictures} wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
+<InfoPane title={game.name} backLabel="Back to games" {onClose} id={game.id} asideTitle="Activity" {pictures} wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
   {#snippet actions()}
         <!-- One big button, always top right: what the game needs next. Play; Download the game;
              install a changed way to play; or, while it installs, its progress and Cancel. -->
@@ -347,8 +331,6 @@
       <GameAchievements gameId={game.id} compact />
   {/snippet}
 </InfoPane>
-
-<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
   .save-only-note {

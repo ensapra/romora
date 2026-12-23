@@ -1,10 +1,10 @@
 <script lang="ts">
   // Typing into any text field with a controller: A on the field opens this on-screen keyboard
-  // over everything (gamepad.svelte.ts sets `typing.field`). It types straight into the field, so
+  // over everything (input/controls.svelte.ts sets `typing.field`). It types straight into the field, so
   // the page sees each change as normal input; Done or Back returns to the field.
-  import { onMount } from "svelte";
   import OnScreenKeyboard from "./OnScreenKeyboard.svelte";
-  import { openPanel, typing } from "$lib/state/gamepad.svelte";
+  import Dialog from "./Dialog.svelte";
+  import { typing } from "$lib/input/input.svelte";
 
   let { field }: { field: HTMLInputElement | HTMLTextAreaElement } = $props();
 
@@ -14,6 +14,8 @@
   const label = field.getAttribute("aria-label") || field.labels?.[0]?.textContent?.trim() || field.placeholder || "Text";
   // svelte-ignore state_referenced_locally
   const secret = field.type === "password";
+  // svelte-ignore state_referenced_locally
+  const numeric = field.type === "number" || field.inputMode === "numeric";
 
   function set(next: string) {
     value = next;
@@ -24,36 +26,27 @@
     field.dispatchEvent(new Event("change", { bubbles: true }));
     typing.field = null;
   }
-
-  onMount(() =>
-    openPanel({
-      first: "[data-osk]",
-      onAction: (a) => {
-        if (a === "back" || a === "menu") {
-          done();
-          return true;
-        }
-        if (a === "options") {
-          set(value.slice(0, -1));
-          return true;
-        }
-      },
-    }),
-  );
+  const erase = () => set(value.slice(0, -1));
 </script>
 
-<div class="modal-scrim text-entry-scrim" onclick={done} role="presentation"></div>
-<div class="panel modal dialog-content text-entry" data-nav-scope role="dialog" aria-label="Type: {label}">
-  <p class="kicker">{label}</p>
+<Dialog
+  class="text-entry"
+  label="Type: {label}"
+  kicker={label}
+  closeLabel="Done"
+  onClose={done}
+  first="[data-osk]"
+  level={40}
+  more={{ options: { label: "Delete", run: erase }, secondary: { label: "Space", run: () => set(value + " ") }, menu: { label: "Done", run: done } }}
+>
   <div class="field preview" aria-live="polite">
     <span class="text">{secret ? "•".repeat(value.length) : value}</span><span class="caret" aria-hidden="true"></span>
   </div>
-  <OnScreenKeyboard onKey={(ch) => set(value + ch)} onBackspace={() => set(value.slice(0, -1))} onDone={done} />
-</div>
+  <OnScreenKeyboard onKey={(ch) => set(value + ch)} onBackspace={erase} onDone={done} {numeric} />
+</Dialog>
 
 <style>
-  .text-entry-scrim { z-index: 40; }
-  .text-entry { z-index: 41; width: min(640px, calc(100% - 32px)); }
+  :global(.modal.text-entry) { width: min(640px, calc(100% - 32px)); }
   .preview {
     display: flex;
     align-items: center;

@@ -3,9 +3,11 @@
   import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { inApp, type SetupState } from "$lib/api/api";
-  import { focusableIn, focusFirst, focusItem, openPanel } from "$lib/state/gamepad.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusItem, focusSoon } from "$lib/input/focus";
+  import { input } from "$lib/input/input.svelte";
+  import { layer } from "$lib/input/layer";
   import { updates } from "$lib/state/updater.svelte";
-  import HintBar from "$lib/ui/HintBar.svelte";
   import { addons, hasSettings, watchAddons } from "./addons.svelte";
   import BugReport from "./BugReport.svelte";
   import AboutPage from "./pages/AboutPage.svelte";
@@ -62,15 +64,23 @@
     showingPage = true;
     // With a controller, choosing a section goes into it (the page beside the list, or the page
     // that replaces it on a phone); Back returns to the list.
-    if (document.body.classList.contains("pad")) void tick().then(() => focusFirst(focusableIn(".settings-page"), { fallback: false }));
+    if (input.mode !== "pointer") enterPage();
   }
+  let content = $state<HTMLElement>();
+  /** The first thing on the page has focus. */
+  const enterPage = () => void tick().then(() => focusSoon([], { within: content }));
   /** Back inside a page goes to its entry in the list first; Back in the list closes Settings. */
-  function backToList(): boolean {
-    const el = document.activeElement as HTMLElement | null;
-    if (!el?.closest(".settings .content")) return false;
-    if (phone) showingPage = false;
-    void tick().then(() => focusItem(document.querySelector<HTMLElement>(".settings .page.on")));
-    return true;
+  function backToList() {
+    showingPage = false;
+    void tick().then(() => focusItem(side?.querySelector<HTMLElement>(".page.on")));
+  }
+  /** The bumpers go through the sections from anywhere, and stay in the list or on the page. */
+  function step(by: 1 | -1) {
+    const next = pages[(pages.findIndex((p) => p.id === page) + by + pages.length) % pages.length];
+    const inside = !!content?.contains(document.activeElement);
+    page = next.id;
+    if (inside) enterPage();
+    else void tick().then(() => focusItem(side?.querySelector<HTMLElement>(".page.on")));
   }
   const version = $derived(updates.current || (inApp ? "…" : "preview"));
 
@@ -80,25 +90,9 @@
     const onPhoneChange = () => (phone = phoneQuery.matches);
     onPhoneChange();
     phoneQuery.addEventListener("change", onPhoneChange);
-    // Settings measures itself hidden first: the panel focuses its current section once it shows.
-    const closePanel = openPanel({
-      first: ".settings .page.on",
-      onAction: (a) => {
-        if (a === "back" && backToList()) return true;
-        if (a === "back" && phone && showingPage) {
-          showingPage = false;
-          return true;
-        }
-        if (a === "back" || a === "menu") {
-          onClose();
-          return true;
-        }
-      },
-    });
     return () => {
       phoneQuery.removeEventListener("change", onPhoneChange);
       offAddons();
-      closePanel();
     };
   });
 
@@ -132,17 +126,25 @@
 
 <!-- Wide screens: a window over the app, which blurs behind it. Narrow: its own full screen. -->
 {#if windowed}<div class="modal-scrim settings-scrim" onclick={onClose} role="presentation"></div>{/if}
-<div class="settings" class:windowed class:measuring={!ready} class:showing-page={showingPage} style:--settings-fit="{fit}px" aria-label="Settings" data-nav-scope>
+<div class="settings" class:windowed class:measuring={!ready} class:showing-page={showingPage} style:--settings-fit="{fit}px" role="dialog" aria-label="Settings"
+  use:layer={{ first: phone && showingPage ? ".settings-page *" : ".settings .page.on" }}
+  use:controls={{
+    anywhere: true,
+    back: { label: "Close", run: onClose },
+    menu: { run: onClose },
+    prev: { label: "Sections", run: () => step(-1) },
+    next: { run: () => step(1) },
+  }}>
   <nav class="side" data-nav-region bind:this={side} aria-label="Settings sections">
     <header class="side-header">
       <h2>Settings</h2>
-      <button class="btn ghost phone-only" onclick={onClose}>Done</button>
+      <button class="btn ghost phone-only" onclick={onClose} data-nav-skip>Done</button>
     </header>
     <div class="pages">
       {#each navGroups as group}
         <div class="group" role="group" aria-label={group}>
           {#each pages.filter((p) => p.group === group) as p (p.id)}
-          <button class="page" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => openPage(p.id)}>
+          <button class="page" data-hint="Open" class:on={page === p.id} aria-current={page === p.id ? "page" : undefined} onclick={() => openPage(p.id)}>
             {p.label}<span class="chevron phone-only" aria-hidden="true">›</span>
           </button>
           {/each}
@@ -152,11 +154,11 @@
     <span class="version muted">Romora {version}</span>
   </nav>
 
-  <div class="content">
+  <div class="content" bind:this={content} use:controls={{ back: { label: "Sections", run: backToList } }}>
     <header>
       <BackButton class="phone-only" label="All settings" onclick={() => (showingPage = false)} />
       <h2>{current?.label}</h2>
-      <button class="btn ghost" onclick={onClose}>Done</button>
+      <button class="btn ghost" data-nav-skip onclick={onClose}>Done</button>
     </header>
 
     {#key page}
@@ -179,8 +181,6 @@
   </div>
 </div>
 
-
-<HintBar hints={[{ action: "confirm", label: "Select" }, { action: "back", label: "Close" }]} />
 
 <style>
 

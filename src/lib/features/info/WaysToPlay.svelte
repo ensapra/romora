@@ -120,10 +120,6 @@
   .info:hover {
     color: var(--text);
   }
-  .star:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   @container (max-width: 420px) {
     li {
       --thumb-w: 40px;

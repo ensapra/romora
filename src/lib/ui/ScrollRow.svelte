@@ -103,7 +103,9 @@
     display: flex;
     gap: 8px;
     overflow-x: auto;
-    padding: 2px 2px 6px;
+    /* Room for an item's focus ring inside the box that clips it; the row still starts at the edge. */
+    padding: 8px 8px 12px;
+    margin: -6px -6px -6px;
     scrollbar-width: none;
     scroll-behavior: smooth;
     /* A chip reached by controller or keyboard stops clear of the faded edge and its arrow. */

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { controls } from "$lib/input/controls.svelte";
   import { api, picture, type Game } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { boxartUrls } from "$lib/state/coverUrls.svelte";
@@ -14,7 +15,6 @@
     onCover: (cover: string | null) => void;
   } = $props();
   let button: HTMLButtonElement;
-  let card: HTMLDivElement;
   let primary = $state<string | null>(null);
   let fetched = $state(false);
   let failed = $state<string[]>([]);
@@ -38,9 +38,7 @@
       if (entry.isIntersecting) { visible = true; observer.disconnect(); }
     }, { rootMargin: "300px" });
     observer.observe(button);
-    const options = () => onInfo(cover);
-    card.addEventListener("romora-options", options);
-    return () => { observer.disconnect(); card.removeEventListener("romora-options", options); };
+    return () => observer.disconnect();
   });
 
   $effect(() => {
@@ -66,9 +64,9 @@
   }
 </script>
 
-<div bind:this={card} class="home-card" class:selected data-home-card data-game-id={game.id}
+<div class="home-card" use:controls={{ options: { label: "Info", run: () => { onSelect(); onInfo(cover); } } }} class:selected data-home-card data-game-id={game.id}
   style:--cover-height={coverHeight()} style:--cover-ratio={coverRatio}>
-  <button bind:this={button} data-card class="cover" aria-label="Play {game.name} (right click for options)"
+  <button bind:this={button} data-card data-hint="Play" class="cover" aria-label="Play {game.name} (right click for options)"
     title={game.name} onfocus={select} onpointerenter={onSelect}
     onclick={() => { select(); onPlay(cover); }}
     oncontextmenu={(event) => { event.preventDefault(); onSelect(); onInfo(cover); }}>
@@ -83,7 +81,7 @@
   .home-card.selected { z-index: 1; transform: translateY(-6px); opacity: 1; }
   .home-card:hover, .home-card:focus-within { opacity: 1; }
   .cover { display: block; height: min(var(--cover-height), clamp(68px, 29dvh, 300px)); aspect-ratio: var(--cover-ratio); border: 0; padding: 0; border-radius: var(--radius); overflow: hidden; background: var(--surface); transition: box-shadow 280ms; }
-  .selected .cover, .cover:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .selected .cover { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-gap); box-shadow: var(--focus-glow); }
   img { width: 100%; height: 100%; object-fit: cover; display: block; animation: cover-in 350ms ease-out; }
   @keyframes cover-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
   .fallback { display: grid; place-items: center; height: 100%; padding: 10px; font-size: var(--font-small); background: linear-gradient(145deg, var(--surface-2), var(--surface)); }

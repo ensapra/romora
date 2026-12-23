@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { scale } from "svelte/transition";
+  import { controls } from "$lib/input/controls.svelte";
   import { api, type Game } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { coverHeight, prefs, type RevealMode } from "$lib/state/prefs.svelte";
@@ -111,15 +112,9 @@
   const stageDone = $derived(!!stage && stage.red >= 1 && stage.green >= 1 && stage.blue >= 0.999);
 
   // Load covers only when the card scrolls into view.
-  // The controller's options button (Triangle, Y, X) opens the info panel.
   onMount(() => {
-    const info = () => onInfo(cover);
-    el.addEventListener("romora-options", info);
     loadCover();
-    return () => {
-      el.removeEventListener("romora-options", info);
-      coverWatch?.disconnect();
-    };
+    return () => coverWatch?.disconnect();
   });
 
   // Artwork settings or the cache changed: show the cover the current settings pick, live.
@@ -163,15 +158,21 @@
     : stage?.problem ? "See which BIOS is missing" : downloading ? (paused ? "Resume download" : "Pause download") : game.downloaded ? `Play ${game.name} (right click for options)` : `Download ${game.name}`,
   );
 
+  /** What a press does, for the hints. */
+  const hint = $derived(
+    hideActions ? "Show" : game.save_only ? "See the save" : stage?.problem ? "What's missing" : downloading ? (paused ? "Resume" : "Pause") : game.downloaded ? (setupMissing ? "Choose how to play" : "Play") : "Download",
+  );
+
   function sizeLabel(bytes: number) {
     if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
     return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
   }
 </script>
 
-<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home style:--fx="0%" style:--fy="0%" style:--cover-height={coverHeight()} bind:this={el}>
+<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} class:home style:--fx="0%" style:--fy="0%" style:--cover-height={coverHeight()} bind:this={el} use:controls={{ options: hideActions ? null : { label: "Info", run: () => onInfo(cover) } }}>
   <button
     class="art"
+    data-hint={hint}
     style:--art-ratio={artRatio}
     data-card
     onclick={primary}
@@ -301,13 +302,10 @@
     pointer-events: none;
     transition: border-color 0.15s;
   }
-  .art:hover,
-  .art:focus-visible {
-    outline: none;
+  .art:hover {
     box-shadow: 0 10px 28px color-mix(in srgb, var(--media-black) 55%, transparent);
   }
-  .card:has(.art:hover)::after,
-  .card:has(.art:focus-visible)::after { border-color: var(--accent); }
+  .card:has(.art:hover:not(:focus-visible))::after { border-color: var(--accent); }
   /* The whole card lifts, so the info and delete buttons stay attached to the cover's corner. */
   .card { transition: transform 0.18s ease-out; }
   .card:has(.art:hover),
@@ -330,7 +328,7 @@
   /* "Keep layout": the whole art, centred in the usual card with no bars behind it, and the
      picture itself keeps the rounded corners. */
   .fit-frame .art { background: transparent; }
-  .fit-frame .art:hover, .fit-frame .art:focus-visible { box-shadow: none; }
+  .fit-frame .art:hover { box-shadow: none; }
   .fit-frame .cover, .fit-frame .install-art > span { display: flex; align-items: center; justify-content: center; }
   .fit-frame .install-art { background: transparent; }
   .fit-frame .art :global(img) { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radius); }
@@ -614,7 +612,6 @@
   .mini.delete { color: #ff7b86; background: rgba(72, 12, 24, 0.9); border-color: rgba(255, 123, 134, 0.5); }
   .mini:hover { background: rgba(36, 40, 50, 0.95); }
   .mini.delete:hover { color: var(--media-white); background: #bf354b; }
-  .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mini.icon svg {
     width: 18px;
     height: 18px;

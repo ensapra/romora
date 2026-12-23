@@ -189,7 +189,8 @@ src/                Svelte UI
   lib/ui/           Shared building blocks with no app data (toggles, rows, hint bar, skeletons)
   lib/components/   One shared component per kind (game card, app tile, rows, folder tiles, art)
   lib/features/     Screens, one folder each (shell, store, library, play, downloads, info, settings, welcome)
-  lib/state/        App state ($state stores: prefs, catalog, gamepad, updater…)
+  lib/state/        App state ($state stores: prefs, catalog, updater…)
+  lib/input/        Controller and keyboard: moving, focus, button hints
   lib/api/          Backend API (`api.ts`) and the preview's mock backend (`mock/`)
   lib/utils/        Pure helpers (search, saves, ordering, consoles…), unit tested
   lib/platform/     Platform services (window, pickers, lifecycle)

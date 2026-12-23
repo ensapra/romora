@@ -21,10 +21,10 @@ test("Refresh finds RomM again, and the library that failed without it @phone", 
 
   await fixRomm(page);
   await refresh(page).click();
-  await expect(refresh(page)).toBeDisabled();
+  await expect(refresh(page)).toHaveAttribute("aria-busy", "true");
   await expect(status(page)).toHaveAccessibleName(/^RomM connected/);
   await expect(page.locator("main .folder").first()).toBeVisible();
-  await expect(refresh(page)).toBeEnabled();
+  await expect(refresh(page)).toHaveAttribute("aria-busy", "false");
 });
 
 test("Refresh while RomM is down keeps the games, says why and leads to signing in", async ({ library: page }) => {

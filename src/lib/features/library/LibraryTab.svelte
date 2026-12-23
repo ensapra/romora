@@ -11,10 +11,12 @@
   import { lib } from "$lib/state/state.svelte";
   import { refresh, refreshAll } from "$lib/state/refresh.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
-  import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
+  import { controls } from "$lib/input/controls.svelte";
+  import { focusSoon } from "$lib/input/focus";
+  import { enterPlace } from "$lib/input/memory";
   import { edgeFade } from "$lib/utils/edgeFade";
   import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type Section } from "$lib/utils/libraryGroups";
-  import { onMount, tick } from "svelte";
+  import { tick } from "svelte";
   import { appSheet, catalogItem, nav, openApp } from "$lib/state/catalog.svelte";
   import AppRail from "$lib/components/AppRail.svelte";
 
@@ -80,21 +82,12 @@
 
   function openFolder(id: string) {
     view.console = id;
-    void tick().then(() => (scrollTo({ top: 0 }), focusFirst("main [data-card]")));
+    void tick().then(() => (scrollTo({ top: 0 }), focusSoon("main [data-card]")));
   }
   function closeFolder() {
-    const id = view.console;
     view.console = null;
-    void tick().then(() => focusItem(document.querySelector<HTMLElement>(`main .folder[data-id="${CSS.escape(id ?? "")}"]`)));
+    void tick().then(() => enterPlace("library:consoles", "main [data-card]"));
   }
-  onMount(() =>
-    onAction((a) => {
-      if (a === "back" && folder && !focusId) {
-        closeFolder();
-        return true;
-      }
-    }),
-  );
 
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   function folderLine(f: (typeof byConsole.folders)[number]) {
@@ -146,7 +139,7 @@
   ]}
   {#each kinds as k (k.id)}
     {#if k.list.length || !other}
-      <section class="apps focus-hide" aria-label={k.title}>
+      <section class="apps focus-hide" data-nav-section aria-label={k.title}>
         <div class="apps-head">
           <h3 class="section-title">{k.title} <span class="count">{k.list.length}</span></h3>
           <button class="btn ghost small" onclick={onStore}>Store</button>
@@ -161,6 +154,7 @@
   {/each}
 {/snippet}
 
+<div data-nav-place={folder ? undefined : "library:consoles"} use:controls={{ anywhere: true, back: folder && !focusId && !appSheet.id ? { label: "Consoles", run: closeFolder } : null }}>
 {#if appSheet.id && appSheet.rail}
   <AppRail />
 {:else if lib.error && !lib.games.length}
@@ -187,7 +181,7 @@
     />
   </div>
   {#if folder.ports.length || folder.morePorts}
-  <section class="apps focus-hide" aria-label="Ports">
+  <section class="apps focus-hide" data-nav-section aria-label="Ports">
     <div class="apps-head"><h3 class="section-title">Ports <span class="count">{folder.ports.length}</span></h3></div>
     {#if folder.ports.length}
       {@render appTiles(folder.ports.map((p) => ({ app: p.app, item: p.item, sub: p.title })))}
@@ -197,7 +191,7 @@
     {/if}
   </section>
   {/if}
-  <section class="apps focus-hide" aria-label="Emulators">
+  <section class="apps focus-hide" data-nav-section aria-label="Emulators">
     <div class="apps-head"><h3 class="section-title">Emulators <span class="count">{folder.emulators.length}</span></h3></div>
     {#if folder.emulators.length}
       {@render appTiles(folder.emulators.map((e) => ({ app: e.app, item: e.item, sub: e.app.version })))}
@@ -226,13 +220,13 @@
   {@const emulators = typedApps.filter((x) => x.item.kind === "emulator")}
   {@const ports = typedApps.filter((x) => x.item.kind !== "emulator")}
   {#if emulators.length}
-    <section class="apps focus-hide" aria-label="Emulators">
+    <section class="apps focus-hide" data-nav-section aria-label="Emulators">
       <div class="apps-head"><h3 class="section-title">Emulators <span class="count">{emulators.length}</span></h3></div>
       {@render appTiles(emulators)}
     </section>
   {/if}
   {#if ports.length}
-    <section class="apps focus-hide" aria-label="Ports">
+    <section class="apps focus-hide" data-nav-section aria-label="Ports">
       <div class="apps-head"><h3 class="section-title">Ports <span class="count">{ports.length}</span></h3></div>
       {@render appTiles(ports)}
     </section>
@@ -254,6 +248,7 @@
     {lib.games.length - savesOnly} games{source === "romm" ? ` · ${onDevice} on this device` : ""}{savesOnly ? ` · ${plural(savesOnly, "save")} of games not in your library` : ""}
   </footer>
 {/if}
+</div>
 
 <style>
   .apps {
@@ -297,7 +292,6 @@
   .more:focus-visible {
     color: var(--text);
     border-color: var(--accent);
-    outline: none;
   }
   .tile-grid + .more {
     margin-top: 12px;

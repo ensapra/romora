@@ -3,7 +3,7 @@
 The frontend uses Svelte components and plain CSS. Start with the shared definitions when adding or changing a control:
 
 - `src/app.css`: theme colors, spacing, radii, typography, global buttons and fields.
-- `src/lib/ui/controls.css`: settings rows, segmented choices, switches, compact buttons and dialog content. Imported once by `app.css`, including in the browser preview.
+- `src/lib/ui/controls.css`: settings rows, segmented choices, switches, compact buttons and dialogs. Imported once by `app.css`, including in the browser preview.
 - `src/lib/ui/`: shared rows, groups, adaptive choices and switches; callers own values and actions.
 - Other `.svelte` files: screen composition, behavior and styles unique to that component.
 
@@ -11,10 +11,11 @@ The frontend uses Svelte components and plain CSS. Start with the shared definit
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
-| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Glyph`, `Logo`, `OnScreenKeyboard`, `TextEntry`, `Toast` | `ui/`, plus `state/` for controller focus and prefs |
-| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, `PlayStatus`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `state/`, `api/`, `utils/` |
+| `lib/ui/` | Building blocks with no app data: `Toggle`, `SettingRow`, `ChoiceControl`, `HintBar`, `Loading`, `GridSkeleton`, `ScrollRow`, `Dialog`, `Glyph`, `Logo`, `OnScreenKeyboard`, `TextEntry`, `Toast` | `ui/`, `input/`, plus `state/` for prefs |
+| `lib/input/` | Controller and keyboard: moving, focus, hints (below) | `input/`, plus `state/` for prefs |
+| `lib/components/` | One shared component per kind: `GameCard`, `GameGrid`, `AppTile`, `AppRow`, `AppThumb`, `FolderTile`, `FolderHead`, `FolderList`, `PlayOptionRow`, `PlayStatus`, art (`StoreArt`, `RecompArt`, `ConsoleArt`) | `ui/`, `input/`, `state/`, `api/`, `utils/` |
 | `lib/features/<screen>/` | A screen and the parts only it uses: `shell`, `store`, `library`, `play`, `downloads`, `info`, `settings`, `welcome` | anything above, never another feature's internals |
-| `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, gamepad, updater, sync | `api/`, `utils/`, `platform/` |
+| `lib/state/` | `$state` stores (`*.svelte.ts`): app state, prefs, catalog, updater, sync | `api/`, `utils/`, `platform/` |
 | `lib/api/` | Backend commands and their types (`api.ts`) and the preview's mock (`mock/`, one file per part) | `utils/`, `platform/` |
 | `lib/utils/` | Pure functions with unit tests beside them | `utils/`, `api/` (mostly types) |
 | `lib/platform/` | Platform services (window controls, pickers, lifecycle) | `api/` |
@@ -109,15 +110,63 @@ Keyboard arrows and typing use the native select behavior. Controllers can focus
 
 Use `action-row` to group buttons with consistent wrapping and spacing; add `end` to align them to the end of a form.
 
-## Dialog content
+## Dialogs
 
-Use `modal-scrim` for the backdrop, `modal dialog-content` for the panel, `kicker` and `lead` for introductory text, and `dialog-actions` for wrapping footer buttons. A ghost action moves to the far edge. Start every panel's controller handling with `openPanel()` from `state/gamepad.svelte.ts` (in `onMount`, returning what it returns): it focuses the panel's preferred item once it shows, runs the panel's Back/menu handler before anything under it, and gives focus back when the panel closes. The panel's own dismissal behavior stays in the component.
+Every dialog is a `Dialog` (`lib/ui/Dialog.svelte`): the dimmed backdrop, the panel, its kicker and title, the row of buttons, focus and the controller are all in there. Pass `label`, `onClose` and the content; put the buttons in the `actions` snippet, the main one first (a ghost action moves to the far edge). `closeLabel` is what Back is called in the hints, `first` picks what gets focus, `more` gives the dialog buttons of its own.
 
-## Controller navigation
+```svelte
+<Dialog label="Remove app" title="Remove mGBA?" onClose={close} first="[data-primary]">
+  <p class="lead">Its games and saves stay.</p>
+  {#snippet actions()}
+    <button class="btn primary" data-primary onclick={remove}>Remove</button>
+    <button class="btn ghost" onclick={close}>Keep it</button>
+  {/snippet}
+</Dialog>
+```
 
-- Spatial moves (`gamepad.svelte.ts`) measure edge to edge: Left/Right stay in their row, Up/Down step to the nearest item of the next row, and the top bar is only reached going Up.
-- Focus that disappears (a list re-renders, Play becomes Install) comes back to the same spot on its own; a component never needs to work around a lost focus.
-- Mouse-only shortcuts (a card's corner buttons, carousel arrows and dots) take `tabindex="-1"` so the d-pad never stops on them; the same action must be reachable another way (Y for info, Left/Right on the banner).
-- A on any text field opens the shared on-screen keyboard (`TextEntry`), unless its panel has its own (Search).
+A full screen or a side panel that isn't a centred dialog (Settings, Search, a game's info) uses the same `use:layer` and `use:controls` directly.
+
+## Controller and keyboard
+
+Everything is in `lib/input/`. A pad and the keyboard end up as the same few actions (`confirm`, `back`, `options` Y, `secondary` X, the bumpers, triggers, Start, View), so a component never looks at a button.
+
+| File | What it does |
+| --- | --- |
+| `pads.ts` | Which pad it is, which actions its buttons and sticks mean, how fast a held direction repeats. Pure, unit tested |
+| `spatial.ts` | Which item a direction leads to, from rectangles alone. Pure, unit tested |
+| `focus.ts` | What can have focus on the page, moving it and scrolling it comfortably into view |
+| `memory.ts` | Where focus was: per tab, before a dialog, and when the focused item disappears |
+| `controls.svelte.ts` | `use:controls`: what the buttons do on a component |
+| `hints.svelte.ts` | The hints at the foot of the screen, read from the same place |
+| `layer.ts` | `use:layer`: a panel in front takes focus, keeps it and gives it back |
+| `input.svelte.ts` | Pointer, keyboard or pad: what was used last, and which pad |
+| `haptics.ts` | The short vibration on a press and at the end of a list (off by default) |
+| `start.ts` | Reads the pads and keys and calls the rest. Started once by the page |
+
+**Saying what a button does.** Name it where it belongs, once:
+
+```svelte
+<button onclick={play} data-hint="Play" use:controls={{ options: { label: "Info", run: openInfo } }}>
+```
+
+The press and the hint both come from that line, so the bar can't promise something else. The focused element is asked first, then whatever is around it, then anything in front that claims the button `anywhere`. Without a claim an element does what it is: a button is pressed, a field opens the keyboard (`TextEntry`), a slider, number or dropdown changes with Left/Right. `data-hint` names the press when the words on the button are too long or missing. A claim of `false` claims nothing, for a button that only sometimes applies.
+
+**Moving.** Left/Right stay in their row, Up/Down go to the nearest item of the next row and remember the column. Regions describe what the page looks like:
+
+| Attribute | On |
+| --- | --- |
+| `data-nav-region` | A part of the page that is left only when it has nothing more that way (a rail, a panel) |
+| `data-nav-bar` | The app's bar: entered going Up (Down on phones, where it is at the foot), never sideways, and never where focus starts or comes back to |
+| `data-nav-section` | A heading's part of a list: LT/RT jump between these |
+| `data-nav-place="name"` | A screen that remembers its focus when left (a tab, a console) |
+| `data-nav-box` | The box that counts for a move when the item itself slides or grows |
+| `data-nav-skip` | A mouse button the pad skips, because Back, X, Y or another item does the same |
+
+Rules:
+
+- Everything on screen can be reached with the pad alone. `tests/ui/reachable.spec.ts` walks every main screen and fails when a control can't be, so a `data-nav-skip` needs another way to do it.
+- Focus that disappears (a list re-renders, Play becomes Install) comes back to the same spot on its own; a component never works around a lost focus.
+- One focus ring for everything, from `--focus-width`, `--focus-gap` and `--focus-glow` in `app.css`. Components don't draw their own.
+- Buttons mean the same everywhere: A does it, B goes back, Y is info or options, X is the second action (Refresh on the tabs), LB/RB switch tabs or sections, LT/RT jump through a long list, Start opens Settings, View opens Search.
 
 Validate shared changes with `npm run check`, `npm run build`, and the relevant Playwright settings, dialog, controller and phone layout tests. Check both themes when changing colors.

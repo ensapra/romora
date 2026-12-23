@@ -94,7 +94,7 @@ export async function plugInPad(page: Page, id: string) {
     const w = window as any;
     w.__pad = state;
     w.__padReads = 0;
-    Object.defineProperty(navigator, "getGamepads", { value: () => (w.__padReads++, [state, null, null, null]) });
+    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => (w.__padReads++, [state, null, null, null]) });
   }, id);
 }
 

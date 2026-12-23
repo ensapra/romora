@@ -2,6 +2,7 @@
   // One status icon with its explanation in a bubble: on hover, on a long press (touch), and
   // while a controller has focus on the row it sits in. A long press never also presses the row.
   import { onMount } from "svelte";
+  import { input } from "$lib/input/input.svelte";
   import type { StatusKind } from "$lib/utils/playOptions";
 
   let { kind, lines }: { kind: StatusKind; /** The explanation, main point first. */ lines: string[] } = $props();
@@ -41,7 +42,7 @@
       pressed = false;
     };
     const menu = (e: Event) => e.preventDefault();
-    const focus = () => document.body.classList.contains("pad") && show();
+    const focus = () => input.mode !== "pointer" && show();
     const blur = () => queueMicrotask(hide); // Removing a focused row can blur during a render.
     el.addEventListener("pointerdown", press);
     el.addEventListener("pointerup", release);

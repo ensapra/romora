@@ -1,6 +1,6 @@
 // Playing a game: its saves first, then the game, then what the core says about it.
 import { api, type Game, type GameStatus } from "$lib/api/api";
-import { family } from "./gamepad.svelte";
+import { family } from "$lib/input/input.svelte";
 import { revealMainWindow } from "$lib/platform/windowControls";
 import { lib, loadSetups, patchGame } from "./state.svelte";
 import { askSaveConversion, settleSaves } from "./gameSaves.svelte";
