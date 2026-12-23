@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, openLibrary } from "./fixtures";
+import { test, expect, openLibrary, tab } from "./fixtures";
 
 // Refresh also reconnects to RomM: the preview's RomM can be made unreachable (src/lib/api/mock).
 
@@ -38,4 +38,21 @@ test("Refresh while RomM is down keeps the games, says why and leads to signing 
 
   await page.getByRole("button", { name: "Sign in again", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
+});
+
+test("a Store that can't be read says so and can be tried again", async ({ library: page }) => {
+  await page.evaluate(() => localStorage.setItem("romora-preview-store-down", "1"));
+  await page.reload();
+  await tab(page, "Store").click();
+  await expect(page.getByText("The catalog file is damaged")).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("romora-preview-store-down"));
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".store-row").first()).toBeVisible();
+});
+
+test("the Store fills in when its catalog arrives after it was opened", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("romora-preview-slow-store", "1"));
+  await openLibrary(page);
+  await tab(page, "Store").click();
+  await expect(page.locator("main .folder").first()).toBeVisible({ timeout: 10_000 });
 });

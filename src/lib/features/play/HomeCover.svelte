@@ -28,7 +28,7 @@
   }
 </script>
 
-<div class="home-card" use:controls={{ options: { label: "Info", run: () => { onSelect(); onInfo(cover.src); } } }} class:selected data-home-card data-game-id={game.id}
+<div class="home-card" onfocusin={onSelect} use:controls={{ options: { label: "Info", run: () => { onSelect(); onInfo(cover.src); } } }} class:selected data-home-card data-game-id={game.id}
   style:--cover-height={coverHeight()} style:--cover-ratio={cover.ratio}>
   <button bind:this={button} data-card data-hint="Play" class="cover" aria-label="Play {game.name} (right click for options)"
     title={game.name} onfocus={select} onpointerenter={onSelect}

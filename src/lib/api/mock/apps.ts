@@ -76,6 +76,9 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
         .filter((a) => a.version !== "v1.2.2" && a.version !== "latest")
         .map((a) => ({ id: a.id, current: a.version, latest: "v1.2.2", channel: "stable" })) as T;
     case "store_items":
+      // UI tests can make the catalog late or unreadable.
+      if (localStorage.getItem("romora-preview-slow-store") === "1") await sleep(2_000);
+      if (localStorage.getItem("romora-preview-store-down")) throw "The catalog file is damaged";
       return storeItems as T;
     case "resolve_download": {
       if (args.id === "oot-reloaded") throw "No file of release linux-v0.1.0-beta is for this device";
@@ -99,10 +102,6 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
       );
       return null as T;
     }
-    case "android_permissions":
-      return { install_apps: true, all_files: true, usage_access: true } as T;
-    case "open_android_permission":
-      return undefined as T;
     case "link_app":
       await sleep(400);
       installedApps.set(args.id, { id: args.id, version: "", file: "", path: args.folder, linked: true });

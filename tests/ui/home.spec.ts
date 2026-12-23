@@ -150,7 +150,7 @@ test("Home fills the viewport without vertical scrolling at every window size @p
     { width: 900, height: 500 }, { width: 393, height: 727 }, { width: 740, height: 360 },
   ]) {
     await page.setViewportSize(viewport);
-    await expect(page.getByRole("button", { name: "▶ Play", exact: true })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeInViewport();
     await expect.poll(() => page.evaluate(() => ({
       x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       y: document.documentElement.scrollHeight - document.documentElement.clientHeight,

@@ -6,21 +6,23 @@
   import FolderHead from "$lib/components/FolderHead.svelte";
   import AppTile from "$lib/components/AppTile.svelte";
   import StoreHero from "./StoreHero.svelte";
+  import { byConsole, consolesOf, forYou, newest, popular, usefulEmulators, type ConsoleShelf, type Shelved } from "./shelves";
   import { controls } from "$lib/input/controls.svelte";
   import { focusSoon } from "$lib/input/focus";
   import { enterPlace } from "$lib/input/memory";
   import { prefs } from "$lib/state/prefs.svelte";
   import { api, inApp, type GameRef, type StoreItem } from "$lib/api/api";
-  import { consoleName, consoleRank, inRomm } from "$lib/utils/consoles";
+  import { consoleName } from "$lib/utils/consoles";
   import { installApp } from "$lib/state/installs.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { platform } from "$lib/platform/platform.svelte";
-  import { appSheet, nav, openApp } from "$lib/state/catalog.svelte";
+  import { appSheet, catalogLoad, loadCatalog, nav, openApp } from "$lib/state/catalog.svelte";
   import AppRail from "$lib/components/AppRail.svelte";
   import { inStore, portsOf } from "$lib/utils/ports";
-  import { featured as pickFeatured, gameKey, owns, rank, stackByGame, type GameStack, type Mine } from "$lib/utils/storeRank";
+  import { featured as pickFeatured, gameKey, rank, stackByGame, type GameStack, type Mine } from "$lib/utils/storeRank";
   import { PAGE, revealMore } from "$lib/utils/reveal";
   import { plural } from "$lib/utils/format";
+  import GridSkeleton from "$lib/ui/GridSkeleton.svelte";
   import Section from "$lib/ui/Section.svelte";
   import EmptyState from "$lib/ui/EmptyState.svelte";
 
@@ -50,7 +52,6 @@
   /** Only what this device can have (a build Romora installs, or installed), minus hidden AI-built ones. */
   const items = $derived(all.filter((i) => inStore(i, installed.has(i.id), prefs.hideAi)));
 
-  const consolesOf = (i: StoreItem) => (i.kind !== "emulator" ? [...new Set(i.games.map((g) => g.platform))] : i.systems);
   const q = $derived(query.trim().toLowerCase());
   /** What each entry is searched by, worked out once per catalog rather than on every key press. */
   const haystacks = $derived(
@@ -70,51 +71,9 @@
   const byRelevance = $derived(ranked.map((r) => r.item));
   const results = $derived(q ? byRelevance.filter((i) => haystacks.get(i.id)?.includes(q)) : game ? portsOf(byRelevance, game) : []);
 
+  const have = (i: StoreItem) => installed.has(i.id);
   const featured = $derived(pickFeatured(ranked));
-  const addedAt = (i: StoreItem) => (i.added ? Date.parse(i.added) : 0);
-  const byPopularity = $derived([...items].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0)));
-  /** Newest first, but only the relevant half, so new entries nobody plays don't fill the row. */
-  const byNewest = $derived(ranked.slice(0, Math.ceil(ranked.length / 2)).map((r) => r.item).filter((i) => i.added).sort((a, b) => addedAt(b) - addedAt(a)));
-
-  /** Ports of games the player has, most relevant first; with none, the most relevant ports. */
-  const forYou = $derived.by(() => {
-    const out: { item: StoreItem; console?: string }[] = [];
-    for (const i of byRelevance) {
-      if (i.kind === "emulator" || installed.has(i.id) || i.support?.install === false) continue;
-      const g = i.games.find((g) => owns(mine, g));
-      if (g) out.push({ item: i, console: g.platform });
-    }
-    if (out.length) return out;
-    return byRelevance.filter((i) => i.kind !== "emulator" && !installed.has(i.id)).slice(0, 12).map((i) => ({ item: i }));
-  });
-
-  /** The best emulator for each console the player has games for (most games first), then
-   * other well-rated ones; installed ones stay, marked, so the row shows what's covered. */
-  const usefulEmulators = $derived.by(() => {
-    const emus = byRelevance.filter((i) => i.kind === "emulator" && i.support?.install !== false);
-    const consoles = [...mine.perConsole.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
-    const out: { item: StoreItem; console?: string }[] = [];
-    for (const c of consoles) {
-      const best = emus.find((e) => e.systems.includes(c) && !out.some((o) => o.item.id === e.id));
-      if (best) out.push({ item: best, console: c });
-    }
-    for (const e of emus) if (out.length < 12 && !out.some((o) => o.item.id === e.id)) out.push({ item: e });
-    return out;
-  });
-
-  /** Every console RomM presents (see `inRomm`) with its ports and emulators (most relevant first); an emulator for several consoles is in each. */
-  const consoles = $derived.by(() => {
-    const by = new Map<string, { id: string; ports: StoreItem[]; emulators: StoreItem[]; have: number }>();
-    const of = (id: string) => by.get(id) ?? by.set(id, { id, ports: [], emulators: [], have: 0 }).get(id)!;
-    for (const i of byRelevance) {
-      for (const c of consolesOf(i).filter(inRomm)) {
-        const f = of(c);
-        (i.kind === "emulator" ? f.emulators : f.ports).push(i);
-        if (installed.has(i.id)) f.have++;
-      }
-    }
-    return [...by.values()].sort((a, b) => consoleRank(a.id) - consoleRank(b.id) || name(a.id).localeCompare(name(b.id)));
-  });
+  const consoles = $derived(byConsole(byRelevance, have));
   const shownFolder = $derived(folder && !q ? consoles.find((c) => c.id === folder) : undefined);
   // A console's ports are listed A to Z by the name each tile shows (Pau, 2026-12-09): a port's
   // own name, or the game's for a stack of several ports of one game. Inside a stack too.
@@ -170,7 +129,7 @@
       : null,
   );
 
-  function folderLine(c: (typeof consoles)[number]) {
+  function folderLine(c: ConsoleShelf) {
     const parts = [];
     if (c.ports.length) parts.push(plural(c.ports.length, "port"));
     if (c.emulators.length) parts.push(plural(c.emulators.length, "emulator"));
@@ -201,7 +160,7 @@
   {#if total > shown}<div class="more-sentinel" use:revealMore={() => (shown += PAGE)} aria-hidden="true"></div>{/if}
 {/snippet}
 
-{#snippet row(title: string, list: { item: StoreItem; console?: string }[])}
+{#snippet row(title: string, list: Shelved[])}
   {#if list.length}
     <Section {title} count={list.length} level={2} class="store-row">
       <ScrollRow label={title}>
@@ -214,6 +173,12 @@
 <div data-nav-place={shownStack ? undefined : shownFolder ? "store:console" : q || game ? undefined : "store:consoles"} use:controls={{ anywhere: true, back }}>
 {#if appSheet.id && appSheet.rail}
   <AppRail />
+{:else if !all.length && !catalogLoad.done}
+  <GridSkeleton />
+{:else if !all.length && catalogLoad.error}
+  <EmptyState title="The Store couldn't be read" error={catalogLoad.error}>
+    <button class="btn" onclick={loadCatalog}>Try again</button>
+  </EmptyState>
 {:else if q || game}
   {#if game && !q && onBack}
     <FolderHead name={game.title} line={`${plural(results.length, "port")} · ${name(game.platform)}`} backLabel="Back" {onBack} />
@@ -265,13 +230,13 @@
     {#if section.id === "featured"}
       <StoreHero slides={featured} {forLine} installed={(id) => installed.has(id)} canInstall={!installUnavailable} onOpen={(id) => openApp(id, undefined, featured.map((f) => f.item))} onInstall={installFromBanner} />
     {:else if section.id === "forYou"}
-      {@render row("For you", forYou)}
+      {@render row("For you", forYou(byRelevance, mine, have))}
     {:else if section.id === "emulators"}
-      {@render row("Most useful emulators", usefulEmulators)}
+      {@render row("Most useful emulators", usefulEmulators(byRelevance, mine))}
     {:else if section.id === "popular"}
-      {@render row("Popular", byPopularity.slice(0, 12).map((i) => ({ item: i })))}
+      {@render row("Popular", popular(items))}
     {:else if section.id === "new"}
-      {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i })))}
+      {@render row("Recently added", newest(ranked))}
     {:else if section.id === "consoles"}
       <Section title="Consoles" count={consoles.length} level={2} class="store-row">
         <div class="folder-grid">

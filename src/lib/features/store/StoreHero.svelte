@@ -58,7 +58,7 @@
                 {/each}
               </span>
             {/if}
-            <span class="icon-box"><StoreArt item={s.item} ribbon={false} /></span>
+            <span class="icon-box"><StoreArt item={s.item} /></span>
           </div>
         {:else if s.item.pictures?.hero}
           <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
@@ -67,7 +67,7 @@
             <img class="logo" src={picture(s.item.pictures.logo)} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
           {/if}
         {:else}
-          <div class="art"><StoreArt item={s.item} ribbon={false} /></div>
+          <div class="art"><StoreArt item={s.item} /></div>
         {/if}
         <div class="shade" class:emu={s.item.kind === "emulator"}></div>
         <div class="text">
@@ -321,7 +321,7 @@
       color: var(--media-white);
     }
     .for {
-      color: #c9ced8;
+      color: var(--media-muted);
     }
     .desc {
       display: none;

@@ -5,7 +5,6 @@
   import { openSettings } from "$lib/state/settingsWindow.svelte";
   import { api, inApp, onCatalogChanged, type Game, type GameRef, type SetupState, type StoreItem } from "$lib/api/api";
   import { coverSrc } from "$lib/state/artwork.svelte";
-  import { registerConsoleNames } from "$lib/utils/consoles";
   import GameInfo from "$lib/features/info/GameInfo.svelte";
   import PlayPicker from "$lib/features/play/PlayPicker.svelte";
   import Header from "./Header.svelte";
@@ -34,7 +33,7 @@
   import LibraryTab from "$lib/features/library/LibraryTab.svelte";
   import StoreTab from "$lib/features/store/StoreTab.svelte";
   import DownloadsTab from "$lib/features/downloads/DownloadsTab.svelte";
-  import { appSheet, catalog, catalogItem, closeApp, hideApp, nav, setCatalog, showApp } from "$lib/state/catalog.svelte";
+  import { appSheet, catalog, catalogItem, closeApp, hideApp, loadCatalog, nav, showApp } from "$lib/state/catalog.svelte";
   import AppInfo from "$lib/features/info/AppInfo.svelte";
 
   let { setup }: { setup: SetupState } = $props();
@@ -179,15 +178,9 @@
     });
     loadApps();
     loadGithub(); // pulls synced settings when signed in
-    // Console names first, so the Store's folders never show a bare slug.
-    const names = api.consoleNames().then(registerConsoleNames).catch(() => {});
-    const loadStore = () =>
-      Promise.all([api.storeItems(), names])
-        .then(([s]) => setCatalog(s))
-        .catch(() => {});
-    loadStore();
+    void loadCatalog();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
-    const offCatalog = onCatalogChanged(loadStore);
+    const offCatalog = onCatalogChanged(loadCatalog);
     // A game shortcut (another front end, the desktop) opened Romora: play that game.
     const offShortcuts = followLaunchRequests(openInfo);
     return () => {
@@ -195,7 +188,6 @@
       offShortcuts();
     };
   });
-
 </script>
 
 <div
