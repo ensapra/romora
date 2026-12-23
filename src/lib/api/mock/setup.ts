@@ -1,10 +1,20 @@
 // Setup, sources and the RomM account.
-import type { SetupState, SourceInfo, SourceTypeInfo } from "../api";
+import type { SetupState } from "../api";
 import { sleep, NOT_MINE } from "./core";
 import { base, folders } from "./settings";
 
 const KEY = "romora-preview-setup";
 const SOURCES_KEY = "romora-preview-sources";
+/** A place games come from, as the preview remembers it. */
+type Source = {
+  id: string;
+  name: string;
+  kind: "folder" | "romm";
+  connected: boolean;
+  error: string | null;
+  path: string | null;
+  url: string | null;
+};
 let memory: any = null;
 export function store(value: any) {
   memory = value;
@@ -13,19 +23,7 @@ export function store(value: any) {
     else localStorage.removeItem(KEY);
   } catch {}
 }
-const sourceTypes: SourceTypeInfo[] = [
-  { id: "romm", label: "RomM server", fields: [
-    { id: "name", label: "Name (optional)", kind: "text", required: false },
-    { id: "url", label: "Server address", kind: "text", required: true },
-    { id: "username", label: "Username", kind: "text", required: true },
-    { id: "password", label: "Password", kind: "password", required: true },
-  ] },
-  { id: "folder", label: "Local folder", fields: [
-    { id: "name", label: "Name (optional)", kind: "text", required: false },
-    { id: "path", label: "Folder", kind: "directory", required: true },
-  ] },
-];
-function persistedSources(): SourceInfo[] {
+function persistedSources(): Source[] {
   try {
     const stored = JSON.parse(localStorage.getItem(SOURCES_KEY) ?? "null");
     if (Array.isArray(stored)) return stored;
@@ -38,7 +36,7 @@ function persistedSources(): SourceInfo[] {
     path: current.local_path, url: current.romm_url,
   }];
 }
-function saveSources(sources: SourceInfo[]) {
+function saveSources(sources: Source[]) {
   try { localStorage.setItem(SOURCES_KEY, JSON.stringify(sources)); } catch {}
 }
 export function savedSetup() {
@@ -91,52 +89,6 @@ export async function setupCommands<T>(cmd: string, args: any): Promise<T | type
   switch (cmd) {
     case "setup_state":
       return setup() as T;
-    case "list_source_types":
-      return sourceTypes.filter((s) => s.id !== "romm") as T;
-    case "list_sources": {
-      const stored = persistedSources();
-      saveSources(stored);
-      return stored as T;
-    }
-    case "add_source": {
-      const values = args.values ?? {};
-      if (args.typeId === "folder") return await setupCommands("add_folder_source", { path: values.path, name: values.name }) as T;
-      if (args.typeId === "romm") return await setupCommands("add_romm_source", { ...values }) as T;
-      throw `Preview does not support source type ${args.typeId}`;
-    }
-    case "add_folder_source": {
-      const sources = persistedSources();
-      const path = String(args.path);
-      const name = String(args.name ?? "").trim() || path.split(/[\\/]/).filter(Boolean).at(-1) || "Games folder";
-      const source = { id: `folder-${Date.now()}`, name, kind: "folder", connected: true, error: null, path, url: null } as SourceInfo;
-      const next = [...sources, source];
-      saveSources(next);
-      if (!sources.length) store({ source: "local", path });
-      return source as T;
-    }
-    case "add_romm_source": {
-      if (currentRommAccount()) throw "Romora uses one RomM connection. Change it in Settings › RomM.";
-      if (!String(args.password ?? "")) throw "Wrong username or password";
-      const sources = persistedSources();
-      const url = String(args.url).trim().replace(/\/$/, "");
-      const host = url.replace(/^https?:\/\//, "");
-      const name = String(args.name ?? "").trim() || host;
-      const source = { id: `romm-${Date.now()}`, name, kind: "romm", connected: true, error: null, path: null, url: url.startsWith("http") ? url : `https://${url}` } as SourceInfo;
-      if (!sources.length) {
-        saveSources([{ ...source, id: "legacy" }]);
-        store({ source: "romm", url: source.url, username: args.username });
-      } else {
-        store({ ...savedSetup(), savesAccount: { url: source.url, username: args.username } });
-      }
-      return source as T;
-    }
-    case "remove_source": {
-      const next = persistedSources().filter((s) => s.id !== args.id);
-      saveSources(next);
-      if (!next.length) store(null);
-      return undefined as T;
-    }
-    // The preview runs in a browser, never on Android: the system pickers return nothing.
     case "romm_probe": {
       const url = String(args.url).trim();
       if (!url.includes(".") && !url.includes("localhost")) throw "Could not reach that address";
@@ -150,9 +102,6 @@ export async function setupCommands<T>(cmd: string, args: any): Promise<T | type
     case "set_local_folder":
       store({ source: "local", path: args.path });
       return { platforms: 5, games: 12 } as T;
-    case "reset_setup":
-      store({}); // not null, so `?demo` doesn't sign straight back in
-      return undefined as T;
     case "romm_sign_in_again":
       await sleep(400);
       localStorage.removeItem("romora-preview-romm-down");
@@ -194,10 +143,6 @@ export async function setupCommands<T>(cmd: string, args: any): Promise<T | type
       if (down) return { ok: false, message: down } as T;
       return { ok: true, message: `Connected to ${rommAccount.url.replace(/^https?:\/\//, "")} · RomM 4.4, signed in as ${rommAccount.username}` } as T;
     }
-    case "romm_login_saves":
-      if (!args.password) throw "Wrong username or password";
-      store({ ...savedSetup(), savesAccount: { url: args.url, username: args.username }, saveTarget: "romm" });
-      return undefined as T;
     default:
       return NOT_MINE;
   }

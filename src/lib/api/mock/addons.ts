@@ -76,7 +76,6 @@ const addonView = (id: string) => addonViews().find((a) => a.id === id)!;
 export async function addonsCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
     case "addons_list":
-    case "addons_refresh":
       return addonViews() as T;
     case "addon_set_enabled":
       addons.find((a) => a.id === args.id)!.enabled = args.on;
@@ -114,8 +113,6 @@ export async function addonsCommands<T>(cmd: string, args: any): Promise<T | typ
         .map(({ id }) => wallpaperArt(id, args.query.title)) as T;
     case "addon_covers":
       return (args.queries as CoverQuery[]).map(previewCovers) as T;
-    case "addon_removal_impact":
-      return (args.id === "quiver" ? ["DuckStation"] : []) as T;
     case "addon_remove": {
       const i = addons.findIndex((a) => a.id === args.id);
       if (i >= 0) addons.splice(i, 1);
@@ -137,8 +134,6 @@ export async function addonsCommands<T>(cmd: string, args: any): Promise<T | typ
                 { id: "future-source", name: "Future source", description: "Needs a newer Romora.", version: "2.0.0", from: raw("future-source"), capabilities: ["catalog"], lists: true, problem: "Needs Romora 0.3.0 or newer" },
       ] as T;
     }
-    case "set_source_choice":
-      return undefined as T;
     default:
       return NOT_MINE;
   }

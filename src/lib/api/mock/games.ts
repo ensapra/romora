@@ -1,5 +1,5 @@
 // Games: the list, covers, artwork and details.
-import type { CoverQuery, ArtworkOption } from "../api";
+import type { CoverQuery } from "../api";
 import { emit, NOT_MINE } from "./core";
 import { palette, coverArt, boxArt, realArt, games, summaries, details } from "./sampleGames";
 import { storeItems } from "./sampleStore";
@@ -7,8 +7,6 @@ import { savedSetup, rommDown, currentRommAccount } from "./setup";
 import { addons } from "./addons";
 import { savesNotHere } from "./saves";
 
-const artworkChoices = new Map<string, string>();
-const customArtwork = new Map<string, string>();
 const covers = new Map<number, Promise<string>>();
 function cover(i: number): Promise<string> {
   const fallback = () => coverArt(games[i].name, i);
@@ -60,29 +58,6 @@ let listed = false;
 /** Answers `cmd`, or `NOT_MINE` when it belongs to another part. */
 export async function gamesCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
-    case "artwork_options": {
-      const chosen = artworkChoices.get(String(args.id)) ?? "local";
-      const opts: ArtworkOption[] = [
-        { source: "local", label: "Beside the game file", path: null, selected: false },
-        { source: "romm", label: "RomM artwork", path: null, selected: false },
-        { source: "online", label: "Found online", path: null, selected: false },
-      ];
-      if (customArtwork.has(String(args.id))) opts.unshift({ source: "custom", label: "Custom image", path: customArtwork.get(String(args.id))!, selected: false });
-      return opts.map((o) => ({ ...o, selected: o.source === chosen })) as T;
-    }
-    case "choose_artwork":
-      artworkChoices.set(String(args.id), String(args.source));
-      return undefined as T;
-    case "set_custom_artwork":
-      customArtwork.set(String(args.id), String(args.sourcePath));
-      artworkChoices.set(String(args.id), "custom");
-      return undefined as T;
-    case "clear_custom_artwork":
-      customArtwork.delete(String(args.id));
-      if (artworkChoices.get(String(args.id)) === "custom") artworkChoices.set(String(args.id), "local");
-      return undefined as T;
-    case "refresh_artwork":
-      return undefined as T;
     case "clear_artwork_cache":
       covers.clear();
       return 4_200_000 as T;
@@ -124,8 +99,6 @@ export async function gamesCommands<T>(cmd: string, args: any): Promise<T | type
         screenshots: [],
       } as T;
     }
-    case "romm_game_id":
-      return (String(args.id).startsWith("romm:") ? args.id : null) as T;
     case "console_names":
       return { "philips-cd-i": "Philips CD-i", mobile: "Legacy Mobile Device", win: "Windows", ps5: "PlayStation 5", arcade: "Arcade" } as T;
     case "port_art": {
