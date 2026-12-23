@@ -42,6 +42,27 @@ test("Update all starts every update", async ({ page }) => {
   await expect(page.locator("main .app-tile .tag", { hasText: "Update" })).toHaveCount(0, { timeout: 20_000 });
 });
 
+test("Update all asks about each copy from elsewhere in turn @phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Android only");
+  await page.addInitScript(() => localStorage.setItem("romora-preview-foreign-apps", "1"));
+  await openLibrary(page);
+  await tab(page, "Downloads").click();
+  const list = page.getByRole("list", { name: "Updates" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: "Update all" }).click();
+  const ask = page.getByRole("dialog", { name: /^Uninstall your copy of/ });
+  const first = (await ask.getAttribute("aria-label"))!;
+  await ask.getByRole("button", { name: "Keep my copy" }).click();
+  await expect(ask).not.toHaveAttribute("aria-label", first);
+  page.once("dialog", (d) => d.accept());
+  await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(ask).toHaveCount(0);
+  // The one kept can still be updated later; the other is Romora's now, at the new version.
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator("main").getByText("Emulator · v1.2.2").first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /could not/i })).toHaveCount(0);
+});
+
 test("the Store fills in when its catalog arrives after it was opened", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("romora-preview-slow-store", "1"));
   await openLibrary(page);

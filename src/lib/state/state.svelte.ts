@@ -20,8 +20,6 @@ export const lib = $state({
   /** A button shown with one notice (`notice` equal to `for`), e.g. to open the folder a
    * missing BIOS goes in. Any other notice hides it. */
   noticeAction: null as { for: string; label: string; run: () => void } | null,
-  /** Android returned to the app; open this game's save controls on request. */
-  savesGameToSync: null as string | null,
   /** Games whose saves are not in sync (a conflict, an error, or a sync Romora could not run),
    * by game id, with what went wrong. Their covers lose the blue channel until it is fixed. */
   saveIssues: {} as Record<string, string>,
@@ -33,8 +31,9 @@ export const lib = $state({
   pullingSave: {} as Record<string, number>,
   /** A game waiting for the player to pick how to play it before it downloads. */
   picking: null as Game | null,
-  /** Android: a copy from elsewhere to uninstall before `install` can run (ReinstallDialog). */
-  reinstall: null as { id: string; name: string; install: () => Promise<void> } | null,
+  /** Android: copies from elsewhere to uninstall before their `install` can run, asked about one at
+   * a time ("Update all" can find several; ReinstallDialog). */
+  reinstalls: [] as Reinstall[],
   /** The game being prepared or played, and where it is. */
   playing: null as GameStatus | null,
   /** BIOS files a game needs before it can be played, shown in a dialog. */
@@ -47,11 +46,14 @@ export const lib = $state({
   installs: {} as Record<string, Install>,
   /** Each game's picked way to play, by game id: what the "Port" or "Emu" tag on its card shows. */
   setups: {} as Record<string, GameSetup>,
-  setupsLoading: false,
+  /** They have been read once: until then nothing is known about what can be played. */
+  setupsKnown: false,
   /** Settings › Library › "Allow deleting local files": off, removing a game never deletes its
    * file (or saves), only its port or emulator. The core enforces it; this shapes the buttons. */
   allowDeleteLocal: false,
 });
+
+export type Reinstall = { id: string; name: string; install: () => Promise<void> };
 
 export type Install = {
   /** The recomp or emulator downloaded with the game, if it was missing. */
@@ -93,12 +95,8 @@ export async function loadApps() {
 
 /** Re-reads each game's way to play, e.g. after one is picked. */
 export async function loadSetups() {
-  lib.setupsLoading = true;
-  try {
-    lib.setups = await api.gameSetups().catch(() => lib.setups);
-  } finally {
-    lib.setupsLoading = false;
-  }
+  lib.setups = await api.gameSetups().catch(() => lib.setups);
+  lib.setupsKnown = true;
 }
 
 export function patchGame(id: string, change: Partial<Game>) {
