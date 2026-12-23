@@ -306,7 +306,7 @@ pub async fn before_launch(app: &AppHandle, m: &Manifest, game_id: &str) -> Opti
     }
     // Saves the last session left in it come out first. When they can't (it is still open),
     // the update waits for another time.
-    if !crate::launcher::collect_waiting_saves(app, game_id).await.unwrap_or(false) {
+    if matches!(crate::launcher::collect_waiting_saves(app, game_id).await, Err(_) | Ok(crate::launcher::Waiting::StillOpen)) {
         return None;
     }
     let e = install(app, &update).await.err()?;

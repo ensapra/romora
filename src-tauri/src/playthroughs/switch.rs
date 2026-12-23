@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::{chosen, load, remote_for, store, target};
 use crate::config::RommAuth;
-use crate::launcher::Launcher;
+use crate::launcher::{Launcher, Waiting};
 use crate::left_saves;
 use crate::library::Library;
 use crate::romm::Rom;
@@ -36,8 +36,11 @@ pub(super) async fn switch(app: &AppHandle, lib: &Library, id: &str, to: To) -> 
         return Err(PLAYING.into());
     }
     // Saves the last session left waiting (Android) belong to the playthrough being left.
-    if !crate::launcher::collect_waiting_saves(app, id).await.map_err(|e| format!("The last session's saves have to come back before changing playthrough. {e}"))? {
-        return Err("The game is still open. Close it, then change playthrough.".into());
+    match crate::launcher::collect_waiting_saves(app, id).await.map_err(|e| format!("The last session's saves have to come back before changing playthrough. {e}"))? {
+        Waiting::Collected | Waiting::NoFolder => {}
+        Waiting::StillOpen => return Err("The game is still open. Close it, then change playthrough.".into()),
+        // They would be taken for the other playthrough's once Romora can see them.
+        Waiting::Locked(why) => return Err(format!("The last session's saves have to come back before changing playthrough. {why}")),
     }
     let _guard = saves::SYNC_LOCK.lock().await;
     if launcher.is_playing() {
@@ -48,7 +51,7 @@ pub(super) async fn switch(app: &AppHandle, lib: &Library, id: &str, to: To) -> 
     let report = change(&auth, &root, &rom, file_id, to, &saves::InDownloads(&lib.app_handle)).await?;
     // They are in the playthrough that was left.
     if launcher.records.get(id).pending_sync.is_some() {
-        launcher.records.update(id, |r| r.pending_sync = None)?;
+        launcher.records.update(id, |r| r.saves_are_back())?;
     }
     let _ = app.emit("saves-synced", &report);
     Ok(report)

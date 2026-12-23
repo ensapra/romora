@@ -81,12 +81,22 @@ pub(super) async fn run(
     emit(app, id, Stage::Syncing, name, None, None);
     // Saves the last session left waiting (Android) come back first, from the emulator
     // they were played with, before the choice changes.
+    let mut unseen = false;
     let waiting = match super::quiet_sync::settle(app, id).await {
         Ok(super::quiet_sync::Settled::StillOpen) => Some(format!("{} is still open from last time, so its saves sync once it closes.", m.name)),
         // Anything it left undecided is in the sync below, which stops the launch for it.
         Ok(super::quiet_sync::Settled::Synced(_)) => None,
+        // Where the saves go below says what to do about it.
+        Ok(super::quiet_sync::Settled::OutOfReach(_)) => {
+            unseen = true;
+            None
+        }
         Err(e) => Some(format!("Saves from last time were not synced: {e}")),
     };
+    #[cfg(not(target_os = "android"))]
+    let _ = unseen;
+    // Another game's saves still in the same app come back before this one writes beside them.
+    super::quiet_sync::make_way(app, &m, id).await?;
     app.state::<Launcher>()
         .records
         .update(id, |r| r.choice = Some(m.id.clone()))?;
@@ -272,14 +282,24 @@ pub(super) async fn run(
             self::shared::write_config(&file, &filled)?;
         }
         // The game's saves go where the app reads them, and come back from there on return.
-        match locate(app, &m, &game, true)? {
+        let located = locate(app, &m, &game, true)?;
+        if unseen && matches!(located, Located::At(_)) {
+            // The player just let Romora see what earlier sessions saved there: that comes back
+            // before anything is put over it.
+            match quiet_sync::settle(app, id).await {
+                Ok(quiet_sync::Settled::Synced(report) | quiet_sync::Settled::OutOfReach(report)) => notes.extend(session::before_play(Ok(report), offline)?),
+                Ok(quiet_sync::Settled::StillOpen) => {}
+                Err(e) => notes.extend(session::before_play(Err(e), offline)?),
+            }
+        }
+        match located {
             Located::At(folder) => notes.extend(folder.put_in_place(app, &game)?.note(&m.name)),
             Located::NoFolderYet(note) => {
                 crate::left_saves::no_folder_yet(&game.save_dir)?;
                 notes.extend(unplaced::note(&game.save_dir, &m.name, lib.saves_on_romm()));
                 notes.extend(note);
             }
-            Located::NotYet(note) => {
+            Located::NotYet(note) | Located::Foreign(note) => {
                 notes.push(note);
                 notes.extend(crate::left_saves::unreachable_note(&game.save_dir, &m.name));
             }

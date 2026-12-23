@@ -28,7 +28,7 @@ mod lifecycle;
 mod play;
 mod quiet_sync;
 pub use quiet_sync::on_start as sync_waiting_saves;
-pub(crate) use quiet_sync::collect_waiting as collect_waiting_saves;
+pub(crate) use quiet_sync::{after_uninstall, collect_before_uninstall, collect_waiting as collect_waiting_saves, Waiting};
 #[cfg(not(target_os = "android"))]
 mod process;
 #[cfg(not(target_os = "android"))]
@@ -376,7 +376,7 @@ pub async fn refresh_saves(app: AppHandle, id: String) -> Result<saves::Report, 
     }
     if launcher.records.get(&id).pending_sync.is_some() {
         return match quiet_sync::settle(&app, &id).await? {
-            quiet_sync::Settled::Synced(report) => Ok(report),
+            quiet_sync::Settled::Synced(report) | quiet_sync::Settled::OutOfReach(report) => Ok(report),
             quiet_sync::Settled::StillOpen => Ok(saves::Report::default()),
         };
     }

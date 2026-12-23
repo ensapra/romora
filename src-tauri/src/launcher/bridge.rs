@@ -890,6 +890,33 @@ mod tests {
     }
 
     #[test]
+    fn a_waiting_game_never_takes_the_folder_of_the_one_played_after_it() {
+        let (emu, x, y) = (tmp("two-emu"), tmp("two-x"), tmp("two-y"));
+        let archive = "psp-savedata.romora-saves.zip";
+        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::GameFolders, archive: Some(archive.into()) };
+        let save = |folder: &str, at: u64| {
+            let file = emu.join(folder).join("DATA.BIN");
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, folder).unwrap();
+            std::fs::File::options().write(true).open(&file).unwrap().set_modified(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(at)).unwrap();
+        };
+        let mut waiting = super::super::records::Record::default();
+        waiting.wait_for_saves(1000);
+        save("ULUS1", 1500);
+        // Its saves couldn't come back before the next game started in the same emulator.
+        waiting.stop_waiting_from(2000);
+        save("NPJH2", 2500);
+        let rom = Path::new("/r/Game.iso");
+        assert_eq!(collect_from(&bridge, &x, rom, &|t| waiting.wrote(t), &|_, _| Ok(false)).unwrap(), 1);
+        assert_eq!(save_files::top_folders(&x.join(archive)), ["ULUS1".to_string()].into());
+        let mut next = super::super::records::Record::default();
+        next.wait_for_saves(2001);
+        collect_from(&bridge, &y, rom, &|t| next.wrote(t), &|_, _| Ok(false)).unwrap();
+        assert_eq!(save_files::top_folders(&y.join(archive)), ["NPJH2".to_string()].into());
+        for d in [emu, x, y] { std::fs::remove_dir_all(d).ok(); }
+    }
+
+    #[test]
     fn restoring_keeps_the_programs_older_copy() {
         let saves = tmp("keep-saves");
         let emu = tmp("keep-emu");

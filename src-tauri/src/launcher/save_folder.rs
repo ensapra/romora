@@ -23,6 +23,10 @@ pub(super) enum Located {
     /// Not reachable until the player does something, which this tells them.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     NotYet(String),
+    /// The app wasn't installed by Romora, so its own folders are locked, and reinstalling it
+    /// empties them: its saves never come within reach. This tells the player.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Foreign(String),
     /// The app hasn't made its save folder yet, so it holds no save either; with what the player
     /// has to do about it, if anything.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -97,7 +101,7 @@ pub(super) fn locate(app: &AppHandle, m: &Manifest, game: &GameFile, ask: bool) 
         ))));
     }
     if bridge::pick(&m.saves, platform, &game.platform, true).is_some() && patched::is_foreign(app, &package)? {
-        return Ok(Located::NotYet(format!(
+        return Ok(Located::Foreign(format!(
             "Saves from {} stay on this device: this copy wasn't installed by Romora. To sync them, back them up and reinstall it from its page in the Store.",
             m.name
         )));
