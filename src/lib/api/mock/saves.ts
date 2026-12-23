@@ -159,8 +159,6 @@ export async function savesCommands<T>(cmd: string, args: any): Promise<T | type
       emit("saves-synced", report);
       return report as T;
     }
-    case "game_save_dir":
-      return `/home/player/.local/share/romora/saves/${args.id}` as T;
     case "set_save_target":
       store({ ...savedSetup(), source: setup().source, url: setup().romm_url, username: setup().username, saveTarget: args.target });
       return undefined as T;

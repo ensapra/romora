@@ -18,9 +18,6 @@ export function pickSaveFile(): Promise<string | null> {
 export function pickAddonFile(): Promise<string | null> {
   return Promise.resolve("C:\\Users\\you\\Downloads\\my-addon.zip");
 }
-export function pickImageFile(): Promise<string | null> {
-  return Promise.resolve("C:\\Users\\you\\Pictures\\cover.webp");
-}
 export const base = "C:\\Users\\you\\AppData\\Roaming\\com.ensapra.romora";
 export const folders: Record<string, string | null> = { roms: null, saves: null, emulators: null, recomps: null, bios: null, shortcuts: null };
 function folderList() {
@@ -52,10 +49,7 @@ export async function settingsCommands<T>(cmd: string, args: any): Promise<T | t
       return { os, arch: "wasm32", catalog_id: "preview", capabilities: { window_controls: false, app_updates: "unavailable", storage_folder_selection: false, library_folder_selection: true, managed_app_installation: false, session_completion: "unavailable" } } as T;
     }
     case "android_pick_tree":
-    case "android_pick_image":
       return null as T;
-    case "android_pick_files":
-      return [] as T;
     case "download_apk_update":
     case "install_apk_update":
     case "check_app_update":

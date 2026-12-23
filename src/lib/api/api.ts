@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import { consoleName } from "$lib/utils/consoles";
 import type { PlatformInfo } from "$lib/platform/platform.svelte";
-import { pickAddon, pickImage, pickSave, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
+import { pickAddon, pickSave, pickLibraryFolder as platformPickLibraryFolder, pickStorageFolder } from "$lib/platform/pickers";
 
 export type SetupState = {
   source: "romm" | "local" | null;
@@ -417,7 +417,6 @@ export type ReportFallback = { url: string; file: string };
 
 export type ServerInfo = { url: string; version: string | null; insecure: boolean };
 export type AndroidTreeSelection = { kind: "saf-tree"; uri: string; label: string };
-export type AndroidFileSelection = { kind: "saf-file"; uri: string; name: string; mimeType?: string | null; size?: number | null };
 export type ArtSize = "small" | "large";
 export type FolderScan = { platforms: number; games: number };
 /** `upload` is a save going to RomM; a save coming from RomM uses `download`. */
@@ -584,7 +583,6 @@ export const api = {
   uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
   /** Uses a copy the player installed themselves in `folder`, without moving or changing it. */
   linkApp: (id: string, folder: string) => call<void>("link_app", { id, folder }),
-  download: (id: string) => call<void>("download_game", { id }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),
   /** Removes the game's port, or its emulator if no other game uses it, and its downloaded
    * file only when deleting local files is allowed. Saves always stay. */
@@ -719,10 +717,6 @@ export async function pickLibraryFolder(title = "Choose your games folder"): Pro
   return platformPickLibraryFolder(call, () => mock.pickFolder(), title);
 }
 
-
-export async function pickImageFile(): Promise<string | null> {
-  return pickImage(call, () => mock.pickImageFile());
-}
 
 /** Picks a save file to import into a game. */
 export async function pickSaveFile(): Promise<string | null> {

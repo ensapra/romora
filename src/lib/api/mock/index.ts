@@ -12,7 +12,7 @@ import { accountsCommands } from "./accounts";
 import { NOT_MINE, sleep } from "./core";
 
 export { on } from "./core";
-export { pickAddonFile, pickFolder, pickImageFile, pickSaveFile } from "./settings";
+export { pickAddonFile, pickFolder, pickSaveFile } from "./settings";
 
 const parts = [setupCommands, gamesCommands, addonsCommands, appsCommands, savesCommands, downloadsCommands, playCommands, settingsCommands, accountsCommands];
 
