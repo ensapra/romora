@@ -11,7 +11,7 @@
   // when its save couldn't go up or met a newer one. The copy not kept always goes to Backups.
   import { api, type SaveQuestion } from "$lib/api/api";
   import ChoiceDialog, { type Choice } from "$lib/ui/ChoiceDialog.svelte";
-  import { savedWhen } from "$lib/utils/saves";
+  import { timeAgo } from "$lib/utils/format";
 
   let { game, question: q, onAnswer }: { game: string; question: SaveQuestion; onAnswer: (a: SaveAnswer | null) => void } = $props();
 
@@ -55,8 +55,8 @@
         kicker: "Save changed in two places",
         title: `Which ${game} save do you keep?`,
         choices: [
-          { id: "device", label: "Keep this device's", hint: `Saved ${savedWhen(conflict.device_modified)}. RomM's copy goes to Backups.` },
-          { id: "romm", label: "Keep RomM's", hint: `Saved ${savedWhen(conflict.romm_modified)}. This device's copy goes to Backups.` },
+          { id: "device", label: "Keep this device's", hint: `Saved ${timeAgo(conflict.device_modified)}. RomM's copy goes to Backups.` },
+          { id: "romm", label: "Keep RomM's", hint: `Saved ${timeAgo(conflict.romm_modified)}. This device's copy goes to Backups.` },
         ],
         confirm: before ? "Keep and play" : "Keep",
         cancel: before ? "Stop" : "Decide later",

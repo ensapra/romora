@@ -20,6 +20,9 @@
   import { inStore, portsOf } from "$lib/utils/ports";
   import { featured as pickFeatured, gameKey, owns, rank, stackByGame, type GameStack, type Mine } from "$lib/utils/storeRank";
   import { PAGE, revealMore } from "$lib/utils/reveal";
+  import { plural } from "$lib/utils/format";
+  import Section from "$lib/ui/Section.svelte";
+  import EmptyState from "$lib/ui/EmptyState.svelte";
 
   let {
     query,
@@ -167,7 +170,6 @@
       : null,
   );
 
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   function folderLine(c: (typeof consoles)[number]) {
     const parts = [];
     if (c.ports.length) parts.push(plural(c.ports.length, "port"));
@@ -201,12 +203,11 @@
 
 {#snippet row(title: string, list: { item: StoreItem; console?: string }[])}
   {#if list.length}
-    <section class="store-row" data-nav-section aria-label={title}>
-      <h2 class="section-title">{title} <span class="count">{list.length}</span></h2>
+    <Section {title} count={list.length} level={2} class="store-row">
       <ScrollRow label={title}>
         {#each list as x (x.item.id)}{@render tile(x.item, x.console, list.map((y) => y.item))}{/each}
       </ScrollRow>
-    </section>
+    </Section>
   {/if}
 {/snippet}
 
@@ -221,16 +222,18 @@
     {@const ports = results.filter((i) => i.kind !== "emulator")}
     {@const emulators = results.filter((i) => i.kind === "emulator")}
     {#if ports.length}
-      <h2 class="section-title">Ports <span class="count">{ports.length}</span></h2>
+      <Section title="Ports" count={ports.length} level={2}>
       <div class="tile-grid">{#each ports.slice(0, shown) as i (i.id)}{@render tile(i, undefined, ports)}{/each}</div>
       {@render more(ports.length)}
+      </Section>
     {/if}
     {#if emulators.length}
-      <h2 class="section-title">Emulators <span class="count">{emulators.length}</span></h2>
+      <Section title="Emulators" count={emulators.length} level={2}>
       <div class="tile-grid square">{#each emulators as i (i.id)}{@render tile(i, undefined, emulators)}{/each}</div>
+      </Section>
     {/if}
   {:else}
-    <p class="muted none">Nothing matches “{query.trim()}”.</p>
+    <EmptyState text="Nothing matches “{query.trim()}”." />
   {/if}
 {:else if shownFolder && shownStack}
   <FolderHead id={shownFolder.id} name={shownStack.title} line={`${plural(shownStack.ports.length, "port")} · ${name(shownFolder.id)}`} backLabel={`Back to ${name(shownFolder.id)}`} onBack={closeStack} />
@@ -238,7 +241,7 @@
 {:else if shownFolder}
   <FolderHead id={shownFolder.id} name={name(shownFolder.id)} line={folderLine(shownFolder)} backLabel="Back to the Store" onBack={closeFolder} />
   {#if stacks.length}
-    <h3 class="section-title">Ports <span class="count">{shownFolder.ports.length}</span></h3>
+    <Section title="Ports" count={shownFolder.ports.length}>
     <div class="tile-grid">
       {#each stacks.slice(0, shown) as st (st.key)}
         {#if st.ports.length === 1}
@@ -250,10 +253,12 @@
       {/each}
     </div>
     {@render more(stacks.length)}
+    </Section>
   {/if}
   {#if shownFolder.emulators.length}
-    <h3 class="section-title">Emulators <span class="count">{shownFolder.emulators.length}</span></h3>
+    <Section title="Emulators" count={shownFolder.emulators.length}>
     <div class="tile-grid square">{#each shownFolder.emulators as i (i.id)}{@render tile(i, shownFolder.id, shownFolder.emulators)}{/each}</div>
+    </Section>
   {/if}
 {:else}
   {#each prefs.storeSections.filter((s) => s.on) as section (section.id)}
@@ -268,8 +273,7 @@
     {:else if section.id === "new"}
       {@render row("Recently added", byNewest.slice(0, 12).map((i) => ({ item: i })))}
     {:else if section.id === "consoles"}
-      <section class="store-row" data-nav-section aria-label="Consoles">
-        <h2 class="section-title">Consoles <span class="count">{consoles.length}</span></h2>
+      <Section title="Consoles" count={consoles.length} level={2} class="store-row">
         <div class="folder-grid">
           {#each consoles as c (c.id)}
             <FolderTile id={c.id} name={name(c.id)} sub={folderLine(c)} onclick={() => openFolder(c.id)}>
@@ -277,31 +281,15 @@
             </FolderTile>
           {/each}
         </div>
-      </section>
+      </Section>
     {/if}
   {/each}
   {#if !prefs.storeSections.some((s) => s.on)}
-    <p class="muted none">Every Store section is hidden. Turn some on in Settings › Store.</p>
+    <EmptyState text="Every Store section is hidden. Turn some on in Settings › Store." />
   {/if}
 {/if}
 </div>
 
 <style>
-  .none {
-    padding: 40px 0;
-    text-align: center;
-  }
-
-  /* Side-scrolling rows of small tiles. */
-  .store-row {
-    margin-bottom: 30px;
-  }
-  .tile-grid + .section-title,
-  .more-sentinel + .section-title {
-    margin-top: 26px;
-  }
-  .more-sentinel {
-    height: 1px;
-  }
-
+  .more-sentinel { height: 1px; }
 </style>

@@ -20,7 +20,7 @@ export const libraryGroups: { id: LibraryGroup; label: string; hint: string }[] 
 /** Ready: the ROM plus an installed way to play. Setup: the ROM, but no way to play yet. */
 export type GameState = "ready" | "setup" | "missing";
 
-export type Section = { id: string; title: string; list: Game[] };
+export type GameSection = { id: string; title: string; list: Game[] };
 
 export const matching = (games: Game[], query: string) => {
   const q = query.trim().toLowerCase();
@@ -33,7 +33,7 @@ const stateTitle: Record<GameState, string> = { ready: "Ready to play", setup: "
 /** Ready to play first, then the ones that need a way to play, then the rest, then games only
  * a save is known for (their ROM isn't in the library, so they can't be downloaded); each by
  * recent play. */
-export function byState(games: Game[], state: (g: Game) => GameState): Section[] {
+export function byState(games: Game[], state: (g: Game) => GameState): GameSection[] {
   const roms = games.filter((g) => !g.save_only);
   return [
     ...stateOrder.map((s) => ({ id: s, title: stateTitle[s], list: byRecentPlay(roms.filter((g) => state(g) === s)) })),
@@ -66,7 +66,7 @@ export function letterOf(name: string): string {
 }
 
 /** Sections "#", "A", "B"… holding the games that start with it, each in name order. */
-export function byLetter(games: Game[]): Section[] {
+export function byLetter(games: Game[]): GameSection[] {
   const groups = new Map<string, Game[]>();
   for (const g of [...games].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })))
     groups.set(letterOf(g.name), [...(groups.get(letterOf(g.name)) ?? []), g]);
@@ -75,7 +75,7 @@ export function byLetter(games: Game[]): Section[] {
 
 const DAY = 86_400;
 /** This week, this month, earlier, never: by the last play here or on another device. */
-export function byLastPlayed(games: Game[], now = Date.now() / 1000): Section[] {
+export function byLastPlayed(games: Game[], now = Date.now() / 1000): GameSection[] {
   const buckets: [string, string, (t: number | null) => boolean][] = [
     ["week", "This week", (t) => t !== null && now - t < 7 * DAY],
     ["month", "This month", (t) => t !== null && now - t >= 7 * DAY && now - t < 30 * DAY],

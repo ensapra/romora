@@ -1,5 +1,6 @@
 <script lang="ts">
   import MoreToggle from "$lib/ui/MoreToggle.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import Loading from "$lib/ui/Loading.svelte";
   // The info window for a port or an emulator, laid out like a game's: a header that stays put
   // (back, name, favourite, install), then what it is, its versions and where it comes from.
@@ -15,6 +16,10 @@
   import RemoveFromDevice from "$lib/components/RemoveFromDevice.svelte";
   import InfoPane from "./InfoPane.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
+  import { formatBytes, formatDate } from "$lib/utils/format";
+  import ProgressBar from "$lib/ui/ProgressBar.svelte";
+  import Badge from "$lib/ui/Badge.svelte";
+  import FavouriteButton from "$lib/components/FavouriteButton.svelte";
 
   let {
     item,
@@ -75,17 +80,6 @@
     refresh();
   });
 
-  async function toggleFavourite() {
-    favourite = !favourite;
-    try {
-      await api.setFavourite(item.id, favourite);
-      window.dispatchEvent(new Event("romora-prefs")); // settings sync picks it up
-    } catch (e) {
-      favourite = !favourite;
-      error = String(e);
-    }
-  }
-
   async function install() {
     // With the game in the player's library, both come together and are set up.
     if (withGame) await prepareGame(withGame, item.id, item.name);
@@ -124,9 +118,6 @@
     }
   }
 
-  const when = (secs: number | null) =>
-    secs ? new Date(secs * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
-  const mb = (n: number | null) => (n ? `${Math.max(1, Math.round(n / 1024 / 1024))} MB` : "");
   /** Its code repository, shown on its own row. */
   const repoLink = $derived.by(() => {
     const repo = item.source?.repo;
@@ -165,12 +156,12 @@
 <!-- The same window as a game's info (InfoPane), filled with what a port or emulator has. -->
 <InfoPane title={item.name} backLabel="Back" {onClose} {rail} level={rail ? 10 : 30} id={item.id} {wallpapers} {pictures}>
   {#snippet actions()}
-    <button class="star" class:on={favourite} aria-label="Favourite" aria-pressed={favourite} title="Favourite: always ranked first for you" onclick={toggleFavourite}>{favourite ? "★" : "☆"}</button>
+    <span class="fav"><FavouriteButton id={item.id} bind:on={favourite} onError={(e) => (error = e)} /></span>
     {#if progress !== undefined}
       <span class="pct" role="status">{Math.round(progress * 100)}%</span>
     {:else if !app && installable}
       <button class="btn primary play-icon" class:missing={noGame} data-primary onclick={install} aria-label={installTitle} title={installTitle}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+        <Icon name="download" size="22px" weight={2.4} />
       </button>
     {/if}
   {/snippet}
@@ -183,15 +174,15 @@
   {/snippet}
   {#snippet status()}
     {#if hasFile === false && support?.install !== false}<p class="muted small">Its newest release has no file for this device yet.</p>{/if}
-    {#if progress !== undefined}<div class="bar"><span style="width: {Math.round(progress * 100)}%"></span></div>{/if}
+    {#if progress !== undefined}<ProgressBar value={progress} />{/if}
   {/snippet}
   {#snippet primary()}
     <section class="pane-section" aria-label="About">
       <h3 class="section-title">About<span class="section-tags">
     <div class="pane-tags">
-      {#if app?.linked}<span class="pane-tag accent" title={app.path}>Your own copy</span>{:else if app}<span class="pane-tag accent">Installed · {app.version}</span>{/if}
+      {#if app?.linked}<Badge tone="accent" title={app.path}>Your own copy</Badge>{:else if app}<Badge tone="accent">Installed · {app.version}</Badge>{/if}
     </div>
-    {#if item.rating?.score}<span class="pane-tag accent" title="Players' rating{item.rating.count ? ` (${item.rating.count})` : ''}">★ {item.rating.score.toFixed(1)}</span>{/if}
+    {#if item.rating?.score}<Badge tone="accent" title="Players' rating{item.rating.count ? ` (${item.rating.count})` : ''}">★ {item.rating.score.toFixed(1)}</Badge>{/if}
       </span></h3>
       {#if item.description}
         <p class="pane-summary" class:clamped={!expanded}>{item.description}</p>
@@ -204,7 +195,7 @@
         <details class="small"><summary>Steps by hand after installing</summary><ol>{#each item.manual_steps as step (step)}<li>{step}</li>{/each}</ol></details>
       {/if}
       {#if !port && item.systems.length}
-        <div class="pane-tags">{#each item.systems as s (s)}<span class="pane-tag">{consoleName(s)}</span>{/each}</div>
+        <div class="pane-tags">{#each item.systems as s (s)}<Badge>{consoleName(s)}</Badge>{/each}</div>
       {/if}
     </section>
     <section class="pane-section" aria-label="Versions">
@@ -216,8 +207,8 @@
           {#each allVersions ? versions : shortVersions(versions) as v (v.version)}
             <li class:current={v.current}>
               <div class="v-name">
-                <span class="v-title"><strong>{v.version}</strong>{#if v.channel !== "stable"}<span class="channel">{v.channel === "nightly" ? "Nightly" : "Pre-release"}</span>{:else if v === versions[latestStable]}<span class="channel latest">Latest</span>{/if}</span>
-                <span class="muted small">{[when(v.published), mb(v.size)].filter(Boolean).join(" · ")}</span>
+                <span class="v-title"><strong>{v.version}</strong>{#if v.channel !== "stable"}<Badge>{v.channel === "nightly" ? "Nightly" : "Pre-release"}</Badge>{:else if v === versions[latestStable]}<Badge tone="accent">Latest</Badge>{/if}</span>
+                <span class="muted small">{[formatDate(v.published), v.size ? formatBytes(v.size) : ""].filter(Boolean).join(" · ")}</span>
               </div>
               {#if v.current}
                 <span class="ok small in-use">In use</span>
@@ -255,7 +246,7 @@
             { ok: support.saves, text: support.saves ? "Saves sync with RomM" : "Saves don't sync" },
           ] as line (line.text)}
             <li class:no={!line.ok}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">{#if line.ok}<path d="m4.5 12.5 5 5 10-11" />{:else}<path d="m6 6 12 12M18 6 6 18" />{/if}</svg>
+              <span class="mark"><Icon name={line.ok ? "check" : "close"} weight={2.6} /></span>
               <span>{line.text}</span>
             </li>
           {/each}
@@ -288,20 +279,18 @@
 <style>
   /* Only what a port or emulator adds; the window itself is InfoPane's. */
   /* Favourite and install sit together on the right, where a game's Play is. */
-  .star { margin-left: auto; }
-  .star + .play-icon, .star + .pct { margin-left: 0; }
+  .fav { margin-left: auto; }
+  .fav + .play-icon, .fav + .pct { margin-left: 0; }
   .pct { font-weight: 600; font-variant-numeric: tabular-nums; }
   .play-icon.missing { background: var(--star); border-color: var(--star); color: #1a1400; }
   .no-game { color: var(--star); font-weight: 600; }
   .game-link { border: 0; background: none; padding: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
   .game-link:hover, .game-link:focus-visible { color: var(--accent); text-decoration: underline; }
-  .bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
   .support li { justify-content: flex-start; align-items: center; gap: 10px; font-size: var(--font-body-sm); padding: 10px 0; }
-  .support svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  .support li span { flex: 1; }
+  .support .mark { color: var(--accent); }
+  .support li > :last-child { flex: 1; }
   .support li.no { color: var(--muted); }
-  .support li.no svg { stroke: var(--danger); }
+  .support li.no .mark { color: var(--danger); }
   .ok { color: var(--accent); font-weight: 600; font-size: var(--font-small); }
   .link-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   dd .linkish { text-align: right; }
@@ -309,8 +298,6 @@
   .v-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .v-name strong { font-size: var(--font-body-sm); overflow-wrap: anywhere; }
   .v-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .channel { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--surface); font-size: var(--font-2xs); font-weight: 600; }
-  .channel.latest { color: var(--accent); }
   /* Every row's action the same size and in the same place. */
   .compact-btn, .in-use { min-width: 78px; padding: 6px 12px; font-size: var(--font-small); justify-content: center; text-align: center; }
   .versions li > .compact-btn + .compact-btn { margin-left: -2px; }

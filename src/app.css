@@ -63,6 +63,9 @@
   --media-black: #000;
   --scrim: #0a0c11;
   --scrim-ink: #0e1015;
+  --media-muted: #d3d7df;
+  /* Behind a name over the foot of a picture. */
+  --cover-foot: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--scrim) 70%, transparent) 14px, color-mix(in srgb, var(--scrim) 90%, transparent));
   --radius: 14px;
   color-scheme: dark;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -402,15 +405,6 @@ html::-webkit-scrollbar-track {
 .back-button:active {
   color: var(--text);
 }
-.back-button svg {
-  width: 28px;
-  height: 28px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .head-art {
   position: relative;
   width: 72px;
@@ -466,8 +460,6 @@ html::-webkit-scrollbar-track {
 
 /* Info windows (games, ports, emulators): the back arrow and the big round action. */
 .play-icon { margin-left: auto; flex: none; width: 42px; height: 42px; padding: 10px; display: grid; place-items: center; }
-.play-icon svg { width: 22px; height: 22px; fill: currentColor; }
-.play-icon svg.stroke { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Every dialog: a blurred scrim, then a centred panel over it. Components only add what differs
    (width, layout, padding, z-index). */

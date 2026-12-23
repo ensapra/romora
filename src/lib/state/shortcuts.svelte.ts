@@ -1,6 +1,7 @@
 // Game shortcuts for other front ends (src-tauri/src/shortcuts.rs, docs/shortcuts.md): making
 // them, and playing the game one asks for when it opens Romora.
 import { api, onLaunchRequest, type Game } from "$lib/api/api";
+import { plural } from "$lib/utils/format";
 import { platform } from "$lib/platform/platform.svelte";
 import { revealMainWindow } from "$lib/platform/windowControls";
 import { playOrShow } from "./play.svelte";
@@ -19,8 +20,8 @@ export async function makeShortcuts(games: Game[], where: "folder" | "desktop" =
   if (!list.length) return "No games on this device to make shortcuts for yet.";
   try {
     const r = await (where === "desktop" ? api.createDesktopShortcuts(list) : api.createShortcuts(list));
-    const made = r.written === 1 && list.length === 1 ? `Shortcut for ${list[0].name} made` : `${r.written} shortcut${r.written === 1 ? "" : "s"} made`;
-    const kept = r.kept.length ? `; ${r.kept.length} file${r.kept.length === 1 ? "" : "s"} already there kept as they were` : "";
+    const made = r.written === 1 && list.length === 1 ? `Shortcut for ${list[0].name} made` : `${plural(r.written, "shortcut")} made`;
+    const kept = r.kept.length ? `; ${plural(r.kept.length, "file")} already there kept as they were` : "";
     return `${made} in ${r.folder}${kept}.`;
   } catch (e) {
     return `Couldn't make shortcuts: ${e}`;

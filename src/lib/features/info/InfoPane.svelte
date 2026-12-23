@@ -226,8 +226,6 @@
 
   /* Shared pieces the two fill in, styled once here. */
   .info-pane :global(.pane-tags) { display: flex; flex-wrap: wrap; gap: 6px; }
-  .info-pane :global(.pane-tag) { padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: var(--font-caption); color: var(--muted); }
-  .info-pane :global(.pane-tag.accent) { color: var(--accent); font-weight: 600; }
   .info-pane :global(.pane-section) { display: flex; flex-direction: column; gap: 10px; }
   .info-pane :global(.pane-section > .section-title) { margin: 0; }
   .info-pane :global(.pane-summary) { margin: 0; line-height: 1.55; color: var(--text-2); }

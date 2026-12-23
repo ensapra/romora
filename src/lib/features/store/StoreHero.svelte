@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Store's banner: new and trending ports and emulators, one slide at a time (Carousel).
   import Carousel from "$lib/ui/Carousel.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import { picture, type StoreItem } from "$lib/api/api";
   import { controls } from "$lib/input/controls.svelte";
   import StoreArt from "$lib/components/StoreArt.svelte";
@@ -10,6 +11,8 @@
   import { appIcon, appIconFailed } from "$lib/state/appIcons.svelte";
   import { consoleName } from "$lib/utils/consoles";
   import { kindLabel } from "$lib/utils/ports";
+  import Badge from "$lib/ui/Badge.svelte";
+  import { plural } from "$lib/utils/format";
 
   /** The player's games an emulator plays, for its slide. */
   const yours = (i: StoreItem) => lib.games.filter((g) => i.systems.includes(g.platform));
@@ -68,11 +71,11 @@
         {/if}
         <div class="shade" class:emu={s.item.kind === "emulator"}></div>
         <div class="text">
-          <span class="tag" class:new={s.tag === "New"}>{s.tag}</span>
+          <Badge tone={s.tag === "New" ? "solid" : "plain"}>{s.tag}</Badge>
           <h2>{s.item.name}</h2>
           {#if s.item.kind === "emulator"}
             {@const n = yours(s.item).length}
-            <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${n} ${consoleName(yours(s.item)[0].platform)} game${n === 1 ? "" : "s"}` : ""}</p>
+            <p class="for">{forLine(s.item).replaceAll(" · ", ", ")} emulator{n ? ` · plays your ${plural(n, `${consoleName(yours(s.item)[0].platform)} game`)}` : ""}</p>
           {:else}
             <p class="for">{kindLabel(s.item)} · {forLine(s.item)}</p>
           {/if}
@@ -82,7 +85,7 @@
             <span class="ok">Installed</span>
           {:else if canInstall}
             <button class="get" data-nav-skip aria-label="Install {s.item.name}" onclick={() => onInstall(s.item)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+              <Icon name="download" size="20px" weight={2.2} />
               Download
             </button>
           {/if}
@@ -241,30 +244,6 @@
   .get:hover,
   .get:focus-visible {
     filter: brightness(1.1);
-  }
-  .get svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .tag {
-    align-self: flex-start;
-    font-size: var(--font-2xs);
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--media-white) 14%, transparent);
-    color: var(--media-white);
-  }
-  .tag.new {
-    background: var(--accent);
-    color: var(--accent-ink);
   }
   h2 {
     margin: 0;

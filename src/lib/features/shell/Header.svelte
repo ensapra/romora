@@ -12,7 +12,7 @@
   import Glyph from "$lib/ui/Glyph.svelte";
   import Logo from "$lib/ui/Logo.svelte";
   import StatusDot from "$lib/ui/StatusDot.svelte";
-  import TabIcon from "$lib/ui/TabIcon.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import { TABS, type Tab } from "./tabs";
 
   let { tab, query, inert = false, onTab, onSearch, onClear }: {
@@ -75,7 +75,7 @@
         aria-label={t.id === "downloads" && activeCount() ? `Downloads, ${activeCount()} running` : t.label}
         onclick={() => onTab(t.id)}
       >
-        <TabIcon name={t.id} />
+        <Icon name={t.icon} weight={1.8} />
         <span class="label">{t.label}</span>
         {#if t.id === "downloads" && activeCount() > 0}<span class="count">{activeCount()}</span>{/if}
       </button>
@@ -85,13 +85,13 @@
   <div class="tools" data-nav-bar data-nav-region>
     <div class="search">
       <button class="field trigger" onclick={onSearch} aria-label="Search games, ports and emulators" title="Search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+        <Icon name="search" weight={1.8} />
         <span class="label" class:muted={!query}>{query || "Search"}</span>
         {#if input.mode === "pad"}<Glyph action="search" />{:else if !query}<kbd>{mac ? "⌘" : "Ctrl"} K</kbd>{/if}
       </button>
       {#if query}
         <button class="clear" onclick={onClear} aria-label="Clear search" title="Clear search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+          <Icon name="close" weight={1.8} />
         </button>
       {/if}
     </div>
@@ -103,10 +103,10 @@
       </button>
     {/if}
     <button class="btn ghost square" onclick={() => refreshAll()} title="Refresh the library and reconnect to RomM" aria-label="Refresh library" aria-busy={refresh.running}>
-      <svg viewBox="0 0 24 24" class:spin={refresh.running || lib.loading}><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
+      <Icon name="refresh" size="20px" weight={1.8} spin={refresh.running || lib.loading} />
     </button>
     <button class="btn ghost square" onclick={() => openSettings()} title="Settings" aria-label="Settings">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
+      <Icon name="settings" size="20px" weight={1.8} />
     </button>
   </div>
 </header>
@@ -254,10 +254,6 @@
       padding-right: 10px;
       border-color: var(--accent);
     }
-    .trigger svg {
-      width: 20px;
-      height: 20px;
-    }
   }
   .trigger {
     display: flex;
@@ -270,17 +266,8 @@
   .trigger:hover {
     border-color: var(--faint);
   }
-  .trigger svg,
-  .clear svg {
-    width: 18px;
-    height: 18px;
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    color: var(--muted);
-  }
+  .trigger, .clear { color: var(--muted); }
+  .trigger .label:not(.muted) { color: var(--text); }
   .trigger .label {
     flex: 1;
     min-width: 0;
@@ -316,24 +303,6 @@
   }
   .square {
     padding: 10px;
-  }
-  .square svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    display: block;
-  }
-  .spin {
-    animation: spin 0.9s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
   @media (max-width: 900px) {
     .tab .label { display: none; }

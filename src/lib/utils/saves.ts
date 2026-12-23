@@ -25,23 +25,6 @@ export function compatNote(c: SaveCompat | null | undefined): string | null {
   return null;
 }
 
-/** "12 min ago", "3 h ago", "2 days ago", then a date: when a save or backup was written.
- * Takes an ISO time or Unix seconds. */
-export function savedWhen(t: string | number): string {
-  const d = typeof t === "number" || /^\d+$/.test(t) ? new Date(Number(t) * 1000) : new Date(t);
-  const mins = Math.floor((Date.now() - d.getTime()) / 60_000);
-  if (mins < 60) return `${Math.max(1, mins)} min ago`;
-  if (mins < 60 * 24) return `${Math.floor(mins / 60)} h ago`;
-  const days = Math.floor(mins / 1440);
-  if (days < 30) return days === 1 ? "1 day ago" : `${days} days ago`;
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
-
-/** A save file's size: KB, or MB from 1 MB up. */
-export function saveSize(n: number): string {
-  return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
-}
-
 /** The name players see for a save: the port or emulator it belongs to and when it was written,
  * such as "dusklight_20261221_1918". The file keeps its own name: sync and games go by that. */
 export function saveName(program: string | null | undefined, t: string | number): string {

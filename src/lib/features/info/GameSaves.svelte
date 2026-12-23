@@ -4,7 +4,8 @@
   // drops down its saves, and a branch from the playthrough's dot points at the save it plays. Conflicts are asked about at Play.
   import { onMount } from "svelte";
   import { api, onSavesSynced, pickSaveFile, type Game, type Playthrough, type SaveBackup, type SaveEntry } from "$lib/api/api";
-  import { saveKind, saveName, saveSize, savedWhen } from "$lib/utils/saves";
+  import { formatBytes as saveSize, timeAgo as savedWhen } from "$lib/utils/format";
+  import { saveKind, saveName } from "$lib/utils/saves";
   import { isAndroid } from "$lib/platform/platform.svelte";
 
   let { game }: { game: Game } = $props();

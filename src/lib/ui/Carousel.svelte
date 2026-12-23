@@ -5,7 +5,7 @@
   // Each slide puts `data-slide-focus` on what the controller focuses.
   import type { Snippet } from "svelte";
   import { tick } from "svelte";
-  import Chevron from "./Chevron.svelte";
+  import Icon from "./Icon.svelte";
   import { controls } from "$lib/input/controls.svelte";
   import { focusItem } from "$lib/input/focus";
 
@@ -98,13 +98,13 @@
   </div>
   {#if items.length > 1}
     <div class="nav">
-      <button class="arrow" tabindex="-1" aria-label="Previous" onclick={() => go(current - 1)}><Chevron dir="left" /></button>
+      <button class="arrow" tabindex="-1" aria-label="Previous" onclick={() => go(current - 1)}><Icon name="left" size="1.25em" weight={2.2} /></button>
       <div class="dots">
         {#each items as item, n (key(item))}
           <button class="dot" tabindex="-1" class:on={n === current} aria-label="Show {slideLabel(item, n)}" aria-current={n === current} onclick={() => go(n)}></button>
         {/each}
       </div>
-      <button class="arrow" tabindex="-1" aria-label="Next" onclick={() => go(current + 1)}><Chevron dir="right" /></button>
+      <button class="arrow" tabindex="-1" aria-label="Next" onclick={() => go(current + 1)}><Icon name="right" size="1.25em" weight={2.2} /></button>
     </div>
   {/if}
 </section>

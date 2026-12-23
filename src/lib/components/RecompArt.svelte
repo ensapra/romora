@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from "$lib/ui/Icon.svelte";
   import { api, imageSrc, type PortArt, picture } from "$lib/api/api";
 
   /** One lookup per game for the whole session, shared by its tile and its sheet. */
@@ -64,7 +65,7 @@
   {#if art && !failed && art.kind === "logo"}
     <img class="logo" src={picture(art.src)} alt="" onerror={() => (failed = true)} />
   {:else if !art || failed}
-    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13.5 4l-3 16" /></svg>
+    <span class="mark"><Icon name="code" size="100%" /></span>
   {/if}
   {#if !bare}
     <span class="title">{title}</span>
@@ -147,11 +148,7 @@
     left: 12px;
     width: 24px;
     height: 24px;
-    fill: none;
-    stroke: color-mix(in srgb, var(--media-white) 85%, transparent);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    color: color-mix(in srgb, var(--media-white) 85%, transparent);
   }
   .title {
     font-weight: 700;

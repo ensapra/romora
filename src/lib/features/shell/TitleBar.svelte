@@ -4,6 +4,7 @@
   // macOS keeps its own traffic-light buttons over the strip (tauri.macos.conf.json), so only
   // the strip is drawn there.
   import { onMount } from "svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import { inApp } from "$lib/api/api";
   import { platform, platformReady } from "$lib/platform/platform.svelte";
   import { actOnWindow, observeMaximized } from "$lib/platform/windowControls";
@@ -44,19 +45,19 @@
   <div class="titlebar" data-tauri-drag-region>
     {#if !mac && controls}<div class="controls" class:native={windows}>
       <button aria-label="Minimise" tabindex="-1" onclick={() => void actOnWindow((w) => w.minimize()).catch(() => {})}>
-        {#if windows}<span class="glyph">&#xE921;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg>{/if}
+        {#if windows}<span class="glyph">&#xE921;</span>{:else}<Icon name="minimize" size="17px" weight={1.4} />{/if}
       </button>
       <button aria-label={maximized ? "Restore" : "Maximise"} tabindex="-1" onclick={() => void actOnWindow((w) => w.toggleMaximize()).catch(() => {})}>
         {#if windows}
           <span class="glyph">{maximized ? "" : ""}</span>
         {:else if maximized}
-          <svg viewBox="0 0 10 10"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /></svg>
+          <Icon name="restore" size="17px" weight={1.4} />
         {:else}
-          <svg viewBox="0 0 10 10"><path d="M.5 .5h9v9h-9z" /></svg>
+          <Icon name="maximize" size="17px" weight={1.4} />
         {/if}
       </button>
       <button class="close" aria-label="Close" tabindex="-1" onclick={() => void actOnWindow((w) => w.close()).catch(() => {})}>
-        {#if windows}<span class="glyph">&#xE8BB;</span>{:else}<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>{/if}
+        {#if windows}<span class="glyph">&#xE8BB;</span>{:else}<Icon name="close" size="17px" weight={1.4} />{/if}
       </button>
     </div>{/if}
   </div>
@@ -104,13 +105,5 @@
     font-size: 10px;
     line-height: 1;
     font-weight: 400;
-  }
-  svg {
-    width: 10px;
-    height: 10px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1;
-    overflow: visible;
   }
 </style>

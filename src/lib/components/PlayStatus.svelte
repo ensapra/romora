@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { GameStatus } from "$lib/api/api";
+  import Icon from "$lib/ui/Icon.svelte";
   import Toast from "$lib/ui/Toast.svelte";
 
   // Where a game is on its way to being played and back: the pop-up in the main window and
@@ -32,15 +33,7 @@
 
 <Toast tone={failed ? "danger" : "accent"} role="status" live="polite" {onClose} {footer} {fill}>
   {#snippet badge()}
-    {#if busy}
-      <span class="spin"></span>
-    {:else if failed}
-      <svg viewBox="0 0 24 24"><path d="M12 7.5v6M12 16.8v.2" /><circle cx="12" cy="12" r="9" /></svg>
-    {:else if stage === "finished"}
-      <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-    {:else}
-      <svg viewBox="0 0 24 24"><path class="fillpath" d="M8 5.5v13l10.5-6.5z" /></svg>
-    {/if}
+    <Icon name={busy ? "refresh" : failed ? "alert" : stage === "finished" ? "check" : "play"} size="19px" spin={busy} />
   {/snippet}
   <strong>{name}</strong>
   <span class="text">
@@ -53,9 +46,3 @@
   </span>
   {@render children?.()}
 </Toast>
-
-<style>
-  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--tone) 30%, transparent); border-top-color: var(--tone); animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
-</style>

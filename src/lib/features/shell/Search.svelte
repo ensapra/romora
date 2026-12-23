@@ -2,6 +2,7 @@
   // Search everything from any tab: library games, recomps and emulators in one list.
   // Works with a mouse, a keyboard, a touch screen (soft keyboard) or a controller (on-screen keyboard).
   import { onMount, tick } from "svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import { api, type Game, type StoreItem } from "$lib/api/api";
   import { art, coverSrc } from "$lib/state/artwork.svelte";
   import { controls } from "$lib/input/controls.svelte";
@@ -123,7 +124,7 @@
     menu: keyboard && first && { label: "Results", run: toResults },
   }}>
   <form class="bar" onsubmit={submit} role="search">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+    <Icon name="search" size="20px" weight={1.8} />
     <input
       bind:this={input}
       bind:value={query}
@@ -138,7 +139,7 @@
     />
     {#if query}
       <button type="button" class="clear" aria-label="Clear" onclick={() => ((query = ""), keyboard || input?.focus())}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        <Icon name="close" weight={1.8} />
       </button>
     {/if}
   </form>
@@ -209,16 +210,6 @@
     gap: 10px;
     padding: 6px 10px 6px 18px;
     border-bottom: 1px solid var(--line);
-  }
-  .bar > svg,
-  .clear svg {
-    width: 20px;
-    height: 20px;
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
     color: var(--muted);
   }
   input {

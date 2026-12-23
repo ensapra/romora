@@ -2,7 +2,7 @@
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
   import { api, openUrl } from "$lib/api/api";
-  import { whenAgo } from "$lib/utils/format";
+  import { timeAgo } from "$lib/utils/format";
   import { addonDo, addons } from "../addons.svelte";
 
   /** An Addon's own page: what it is, its settings, and a check that they work. */
@@ -29,7 +29,7 @@
   <p class="muted small addon-status">
     {a.description}
     {#if a.problem}<br /><span class="error">Can't load: {a.problem}</span>
-    {:else if a.report.refreshed_at}<br />{a.report.entries ? `${a.report.entries} entries · ` : ""}updated {whenAgo(a.report.refreshed_at)}{#if a.report.offline}{" · offline"}{/if}{/if}
+    {:else if a.report.refreshed_at}<br />{a.report.entries ? `${a.report.entries} entries · ` : ""}updated {timeAgo(a.report.refreshed_at)}{#if a.report.offline}{" · offline"}{/if}{/if}
     {#if a.report.error}<br /><span class="error">Refresh failed, using its last list</span>{/if}
   </p>
 </SettingGroup>

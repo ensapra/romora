@@ -4,6 +4,10 @@
   import { onMount } from "svelte";
   import { input } from "$lib/input/input.svelte";
   import type { StatusKind } from "$lib/utils/playOptions";
+  import Icon from "./Icon.svelte";
+  import type { IconName } from "./icons";
+
+  const DRAWN: Partial<Record<StatusKind, IconName>> = { ok: "check", install: "noInstall", launch: "noStart", program: "program", save: "noSaves", unknown: "question" };
 
   let { kind, lines }: { kind: StatusKind; /** The explanation, main point first. */ lines: string[] } = $props();
 
@@ -74,15 +78,7 @@
   onmouseenter={show}
   onmouseleave={hide}
 >
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    {#if kind === "ok"}<path d="m4.5 12.5 5 5 10-11" />
-    {:else if kind === "install"}<path d="M12 4v10m-4-4 4 4 4-4M5 19h14M4 4l16 16" />
-    {:else if kind === "launch"}<path d="M8 5.5v13l10-6.5zM4 4l16 16" />
-    {:else if kind === "program"}<path d="M4 5h16v14H4zM4 9h16M7 7h.01" />
-    {:else if kind === "save"}<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M9 14l6 5M15 14l-6 5" />
-    {:else if kind === "unknown"}<path d="M9 9a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.9M12 18v.01" />
-    {:else}<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18zM4 4l16 16" />{/if}
-  </svg>
+  <Icon name={DRAWN[kind] ?? "noSync"} size="20px" weight={2.6} />
 </span>
 {#if open}
   <span class="bubble" class:below={at.below} style:right="{at.x}px" style:top={at.below ? `${at.y}px` : undefined} style:bottom={at.below ? undefined : `${at.y}px`} role="tooltip">
@@ -92,7 +88,6 @@
 
 <style>
   .status { display: grid; place-items: center; flex: none; padding: 6px; margin: -6px; color: var(--c); cursor: help; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
-  .status svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .ok { --c: var(--step-app); }
   .install, .launch { --c: var(--danger); }
   .program, .save, .unknown, .local { --c: var(--star); }

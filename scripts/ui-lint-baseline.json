@@ -4,16 +4,6 @@
     "fontSizes": 1,
     "radii": 0
   },
-  "src/lib/components/AppTile.svelte": {
-    "colours": 1,
-    "fontSizes": 0,
-    "radii": 0
-  },
-  "src/lib/components/GameCard.svelte": {
-    "colours": 13,
-    "fontSizes": 0,
-    "radii": 1
-  },
   "src/lib/components/RecompArt.svelte": {
     "colours": 2,
     "fontSizes": 0,
@@ -50,7 +40,7 @@
     "radii": 0
   },
   "src/lib/ui/Glyph.svelte": {
-    "colours": 1,
+    "colours": 2,
     "fontSizes": 0,
     "radii": 0
   }

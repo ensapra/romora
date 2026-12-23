@@ -1,10 +1,12 @@
 <script lang="ts">
   import MoreToggle from "$lib/ui/MoreToggle.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import { api, type Game, type PlayOption, type SaveCompatReport } from "$lib/api/api";
   import PlayOptionRow from "$lib/components/PlayOptionRow.svelte";
   import { openApp, withFiles } from "$lib/state/catalog.svelte";
   import { lib } from "$lib/state/state.svelte";
   import { recommendForSave, firstOptions } from "$lib/utils/playOptions";
+  import FavouriteButton from "$lib/components/FavouriteButton.svelte";
 
   let {
     game,
@@ -42,18 +44,6 @@
       .catch((e) => (error = String(e)));
   });
 
-  /** Favourites are the only thing kept: always ranked first for you. */
-  async function toggleFavourite(o: PlayOption) {
-    const next = !favourites[o.id];
-    favourites[o.id] = next;
-    try {
-      await api.setFavourite(o.id, next);
-      window.dispatchEvent(new Event("romora-prefs")); // settings sync picks it up
-    } catch (e) {
-      favourites[o.id] = !next;
-      error = String(e);
-    }
-  }
 </script>
 
 {#if options && options.length}
@@ -72,16 +62,9 @@
           >
             <PlayOptionRow option={o} compat={compat?.options[o.id]} saveFile={compat?.file} />
           </svelte:element>
-          <button
-            class="star"
-            aria-label="Favourite"
-            aria-pressed={!!favourites[o.id]}
-            class:on={favourites[o.id]}
-            title="Favourite: always ranked first for you"
-            onclick={() => toggleFavourite(o)}>{favourites[o.id] ? "★" : "☆"}</button
-          >
+          <FavouriteButton id={o.id} bind:on={favourites[o.id]} onError={(e) => (error = e)} />
           <button class="star info" aria-label="About {o.name}" title="About {o.name}: versions, links and what it does" onclick={() => openApp(o.id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
+            <Icon name="info" size="19px" />
           </button>
         </li>
       {/each}
@@ -108,14 +91,6 @@
   .info {
     display: grid;
     place-items: center;
-  }
-  .info svg {
-    width: 19px;
-    height: 19px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
   }
   .info:hover {
     color: var(--text);

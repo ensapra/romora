@@ -1,5 +1,6 @@
 <script lang="ts">
   // A small keyboard for typing with a controller: move with the d-pad or stick, A types.
+  import Icon from "./Icon.svelte";
   let {
     onKey,
     onBackspace,
@@ -26,11 +27,11 @@
   <div class="row">
     {#if !numeric}
     <button type="button" class="key wide" class:on={shift} data-osk onclick={() => (shift = !shift)} aria-label="Shift" aria-pressed={shift}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4 12h4.5v7h7v-7H20z" /></svg>
+      <Icon name="shift" size="20px" weight={1.8} />
     </button>
     {/if}
     <button type="button" class="key wide" data-osk onclick={onBackspace} aria-label="Delete">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11v12H9l-5-6zM12.5 9.5l5 5M17.5 9.5l-5 5" /></svg>
+      <Icon name="backspace" size="20px" weight={1.8} />
     </button>
     {#if !numeric}<button type="button" class="key space" data-osk onclick={() => onKey(" ")} aria-label="Space">space</button>{/if}
     <button type="button" class="key wide done" data-osk onclick={onDone}>Done</button>
@@ -89,15 +90,5 @@
   .done:focus-visible {
     background: var(--accent);
     filter: brightness(1.1);
-  }
-  svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-    vertical-align: middle;
   }
 </style>

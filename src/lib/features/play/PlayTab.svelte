@@ -8,6 +8,7 @@
   import { lib } from "$lib/state/state.svelte";
   import { edgeFade } from "$lib/utils/edgeFade";
   import HomeShelf from "./HomeShelf.svelte";
+  import EmptyState from "$lib/ui/EmptyState.svelte";
 
   let { query, onInfo, onBrowse, focusId }: { query: string; onInfo: (g: Game, cover: string | null) => void; onBrowse: () => void; focusId?: string } =
     $props();
@@ -25,11 +26,9 @@
 {#if (lib.loading && lib.games.length === 0) || lib.setupsLoading}
   <GridSkeleton />
 {:else if ready.length === 0}
-  <div class="empty">
-    <h2>No installed games</h2>
-    <p class="muted">Install a game and its way to play to add it here.</p>
+  <EmptyState title="No installed games" text="Install a game and its way to play to add it here.">
     <button class="btn primary" onclick={onBrowse}>Open library</button>
-  </div>
+  </EmptyState>
 {:else if focusId}
   <div class="home-collection" use:edgeFade>
     <GameGrid games={ready} {query} {onInfo} {focusId} home />
@@ -39,20 +38,5 @@
 {/if}
 
 <style>
-  .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 90px 0;
-    text-align: center;
-  }
   .home-collection { min-height: 50vh; }
-  h2 {
-    margin: 0;
-    font-size: var(--font-title);
-  }
-  p {
-    margin: 0 0 8px;
-  }
 </style>

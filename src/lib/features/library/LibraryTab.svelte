@@ -15,10 +15,13 @@
   import { focusSoon } from "$lib/input/focus";
   import { enterPlace } from "$lib/input/memory";
   import { edgeFade } from "$lib/utils/edgeFade";
-  import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type Section } from "$lib/utils/libraryGroups";
+  import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type GameSection } from "$lib/utils/libraryGroups";
   import { tick } from "svelte";
   import { appSheet, catalogItem, nav, openApp } from "$lib/state/catalog.svelte";
   import AppRail from "$lib/components/AppRail.svelte";
+  import { plural } from "$lib/utils/format";
+  import Section from "$lib/ui/Section.svelte";
+  import EmptyState from "$lib/ui/EmptyState.svelte";
 
   let {
     query,
@@ -62,7 +65,7 @@
   const folder = $derived(prefs.libraryGroup === "console" ? byConsole.folders.find((f) => f.id === view.console) : undefined);
 
   /** Every grouping but Console: titled sections of the games matching the search. */
-  const sections = $derived.by((): Section[] | undefined => {
+  const sections = $derived.by((): GameSection[] | undefined => {
     switch (prefs.libraryGroup) {
       case "state":
         return byState(found, gameState);
@@ -89,7 +92,6 @@
     void tick().then(() => enterPlace("library:consoles", "main [data-card]"));
   }
 
-  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   function folderLine(f: (typeof byConsole.folders)[number]) {
     const ready = f.games.filter((g) => gameState(g) === "ready").length;
     const apps = f.ports.length + f.emulators.length;
@@ -139,17 +141,14 @@
   ]}
   {#each kinds as k (k.id)}
     {#if k.list.length || !other}
-      <section class="apps focus-hide" data-nav-section aria-label={k.title}>
-        <div class="apps-head">
-          <h3 class="section-title">{k.title} <span class="count">{k.list.length}</span></h3>
-          <button class="btn ghost small" onclick={onStore}>Store</button>
-        </div>
+      <Section title={k.title} count={k.list.length} class="focus-hide">
+        {#snippet actions()}<button class="btn ghost compact-btn" onclick={onStore}>Store</button>{/snippet}
         {#if k.list.length === 0}
-          <div class="apps-card"><p class="muted">{query.trim() ? `None match “${query}”.` : "None yet. Install them from the Store, or Romora will when a game needs one."}</p></div>
+          <p class="card muted">{query.trim() ? `None match “${query}”.` : "None yet. Install them from the Store, or Romora will when a game needs one."}</p>
         {:else}
           {@render appTiles(k.list)}
         {/if}
-      </section>
+      </Section>
     {/if}
   {/each}
 {/snippet}
@@ -158,17 +157,14 @@
 {#if appSheet.id && appSheet.rail}
   <AppRail />
 {:else if lib.error && !lib.games.length}
-  <div class="empty">
-    <p class="error">{lib.error}</p>
+  <EmptyState error={lib.error}>
     <button class="btn" onclick={() => refreshAll()} disabled={refresh.running}>Try again</button>
-  </div>
+  </EmptyState>
 {:else if lib.loading && lib.games.length === 0}
   <GridSkeleton />
 {:else if lib.games.length === 0}
   {@render installedList(lib.apps)}
-  <div class="empty">
-    <p class="muted">No games found{source === "romm" ? " on your RomM server" : " in your folder"}.</p>
-  </div>
+  <EmptyState text={`No games found${source === "romm" ? " on your RomM server" : " in your folder"}.`} />
 {:else if folder}
   <FolderHead class="focus-hide" id={folder.id} name={folder.name} line={folderLine(folder)} backLabel="Back to consoles" onBack={closeFolder} />
   <div class="home-collection library-collection" use:edgeFade>
@@ -181,18 +177,16 @@
     />
   </div>
   {#if folder.ports.length || folder.morePorts}
-  <section class="apps focus-hide" data-nav-section aria-label="Ports">
-    <div class="apps-head"><h3 class="section-title">Ports <span class="count">{folder.ports.length}</span></h3></div>
+  <Section title="Ports" count={folder.ports.length} class="focus-hide">
     {#if folder.ports.length}
       {@render appTiles(folder.ports.map((p) => ({ app: p.app, item: p.item, sub: p.title })))}
     {/if}
     {#if folder.morePorts}
       <button class="more" onclick={() => ((nav.storeConsole = folder!.id), onStore())}>{plural(folder.morePorts, "more port")} for {folder.name} in the Store</button>
     {/if}
-  </section>
+  </Section>
   {/if}
-  <section class="apps focus-hide" data-nav-section aria-label="Emulators">
-    <div class="apps-head"><h3 class="section-title">Emulators <span class="count">{folder.emulators.length}</span></h3></div>
+  <Section title="Emulators" count={folder.emulators.length} class="focus-hide">
     {#if folder.emulators.length}
       {@render appTiles(folder.emulators.map((e) => ({ app: e.app, item: e.item, sub: e.app.version })))}
     {:else}
@@ -200,7 +194,7 @@
       <!-- Say what the Store has, so "none installed" never reads as "none exists". -->
       <button class="more" onclick={() => ((nav.storeConsole = folder!.id), onStore())}>{more.length === 1 ? `${more[0].name} for ${folder.name} is in the Store, not installed yet. Romora gets it when a game needs it` : more.length ? `None installed yet. ${plural(more.length, "emulator")} for ${folder.name} in the Store; Romora gets one when a game needs it` : `No emulator for ${folder.name} in the Store yet`}</button>
     {/if}
-  </section>
+  </Section>
 {:else if prefs.libraryGroup === "console" && !query.trim()}
   <div class="folder-grid">
     {#each byConsole.folders as f (f.id)}
@@ -220,16 +214,14 @@
   {@const emulators = typedApps.filter((x) => x.item.kind === "emulator")}
   {@const ports = typedApps.filter((x) => x.item.kind !== "emulator")}
   {#if emulators.length}
-    <section class="apps focus-hide" data-nav-section aria-label="Emulators">
-      <div class="apps-head"><h3 class="section-title">Emulators <span class="count">{emulators.length}</span></h3></div>
+    <Section title="Emulators" count={emulators.length} class="focus-hide">
       {@render appTiles(emulators)}
-    </section>
+    </Section>
   {/if}
   {#if ports.length}
-    <section class="apps focus-hide" data-nav-section aria-label="Ports">
-      <div class="apps-head"><h3 class="section-title">Ports <span class="count">{ports.length}</span></h3></div>
+    <Section title="Ports" count={ports.length} class="focus-hide">
       {@render appTiles(ports)}
-    </section>
+    </Section>
   {/if}
   {#if typed.saves.length}
     <div class="home-collection library-collection saves-only" use:edgeFade>
@@ -251,31 +243,12 @@
 </div>
 
 <style>
-  .apps {
-    margin-top: 34px;
-  }
-  .apps-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    min-height: 34px;
-    margin-bottom: 8px;
-  }
-  h3 {
+  .card {
     margin: 0;
-  }
-  .apps-card {
+    font-size: var(--font-body-sm);
     background: var(--surface);
     border-radius: var(--radius);
     padding: 14px 16px;
-  }
-  .small {
-    padding: 6px 10px;
-    font-size: var(--font-small);
-  }
-  .apps p {
-    margin: 0;
-    font-size: var(--font-body-sm);
   }
   .more {
     margin-top: 10px;
@@ -295,13 +268,6 @@
   }
   .tile-grid + .more {
     margin-top: 12px;
-  }
-  .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-    padding: 80px 0;
   }
   footer {
     margin-top: 32px;
