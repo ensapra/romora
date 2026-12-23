@@ -37,6 +37,9 @@ pub(crate) const META_DIR: &str = ".romora";
 
 /// One sync at a time, so a game closing during a manual sync can't race it.
 pub(crate) static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// SYNC_LOCK, held. What changes the sync records outside a sync asks for it: a sync running
+/// beside it would write its own copy of them back over the change.
+pub(crate) type SyncHeld = tokio::sync::MutexGuard<'static, ()>;
 
 /// What both sides held after the last sync of one file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

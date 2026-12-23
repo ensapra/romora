@@ -404,12 +404,17 @@ pub struct Put {
     /// Files with a name this game used, but holding something Romora never saw it save: maybe
     /// another game's on a shared memory card. They stay.
     pub unsure: Vec<String>,
+    /// The program had a save there that Romora had never seen: it is only in the backups now.
+    pub aside: bool,
 }
 
 impl Put {
     /// What the player has to know before the game starts.
     pub fn note(&self, program: &str) -> Option<String> {
-        (!self.unsure.is_empty()).then(|| format!("{program} still has {} from before you changed playthrough. Romora left it there because other games may use it too.", self.unsure.join(", ")))
+        let unsure = (!self.unsure.is_empty()).then(|| format!("{program} still has {} from before you changed playthrough. Romora left it there because other games may use it too.", self.unsure.join(", ")));
+        let aside = self.aside.then(|| format!("{program} had a save Romora hadn't seen. It is in the game's backups; you play on with the one in Romora."));
+        let notes: Vec<String> = unsure.into_iter().chain(aside).collect();
+        (!notes.is_empty()).then(|| notes.join("\n"))
     }
 }
 
@@ -444,7 +449,9 @@ pub fn put_through(save_dir: &Path, bridge: &Bridge, rom: &Path, push: impl FnOn
         if from.exists() {
             let hash = save_files::sha256(&read(&from)?);
             let unchanged = known.get(&key(&bridge.dir)) == Some(&hash);
+            let unseen = !unchanged && holds_unseen(bridge, &from, known.get(&key(&bridge.dir)), &hash);
             n = keeping(save_dir, archive, &bridge.dir, !unchanged, || super::tree_saves::unpack(&from, &bridge.dir, unchanged))?;
+            put.aside |= unseen && n > 0;
             known.insert(key(&bridge.dir), hash);
         }
         // Saves that came under their own name, raw or zipped, go over it. A folder shared by
@@ -483,6 +490,7 @@ pub fn put_through(save_dir: &Path, bridge: &Bridge, rom: &Path, push: impl FnOn
                         continue;
                     }
                     crate::saves::back_up_beside(save_dir, &name.to_string_lossy(), &there)?;
+                    put.aside |= known.get(&key(&to)) != Some(&save_files::sha256(&there));
                 }
             }
             n += save_files::place(vec![(to.clone(), bytes)], false)?;
@@ -499,6 +507,26 @@ pub fn put_through(save_dir: &Path, bridge: &Bridge, rom: &Path, push: impl FnOn
     left_saves::made_right(save_dir, &key(&bridge.dir))?;
     log::info!("saves: {n} put in {}, {} of another playthrough moved to backups", bridge.dir.display(), put.removed.len());
     Ok(put)
+}
+
+/// Whether the program's folder holds saves of the game in `archive` that are neither what Romora
+/// last put there or brought back (`known`) nor what is about to go in (`new`).
+fn holds_unseen(bridge: &Bridge, archive: &Path, known: Option<&String>, new: &str) -> bool {
+    let files = match bridge.matching {
+        SaveMatching::GameFolders => super::tree_saves::game_folders(&bridge.dir, &save_files::top_folders(archive), &|_| false),
+        _ => super::tree_saves::files(&bridge.dir),
+    };
+    let packed = archive.with_file_name(format!(".{}.romora-seen", archive.file_name().unwrap_or_default().to_string_lossy()));
+    let _ = std::fs::remove_file(&packed);
+    let has = files.and_then(|files| Ok(save_files::pack(&files, &packed)?.then_some(save_files::sha256(&read(&packed)?))));
+    let _ = std::fs::remove_file(&packed);
+    match has {
+        Ok(has) => has.is_some_and(|has| Some(&has) != known && has != new),
+        Err(e) => {
+            log::warn!("could not tell what {} holds: {e}", bridge.dir.display());
+            false
+        }
+    }
 }
 
 /// Changes the program's folder with `change`. With `keep`, what the folder held is packed
@@ -521,6 +549,26 @@ fn keeping(save_dir: &Path, archive: &str, dir: &Path, keep: bool, change: impl 
         let _ = std::fs::remove_file(&before);
     }
     n
+}
+
+/// Whether the game saved in this folder: it has a file `wrote` says is changed that isn't just
+/// what Romora put there before the game started.
+pub fn played_in(bridge: &Bridge, save_dir: &Path, rom: &Path, wrote: &dyn Fn(SystemTime) -> bool) -> Result<bool, String> {
+    let recent = |path: &Path| modified(path).is_some_and(wrote);
+    if let Some(archive) = &bridge.archive {
+        let files = match bridge.matching {
+            SaveMatching::GameFolders => super::tree_saves::game_folders(&bridge.dir, &Default::default(), wrote)?,
+            _ => super::tree_saves::files(&bridge.dir)?,
+        };
+        let held: BTreeMap<String, Vec<u8>> = save_files::read(&save_dir.join(archive)).map(|held| held.files.into_iter().collect()).unwrap_or_default();
+        return Ok(files.iter().any(|(name, path)| recent(path) && !std::fs::read(path).is_ok_and(|bytes| held.get(name) == Some(&bytes))));
+    }
+    let known = placed(save_dir);
+    let files = match bridge.matching {
+        SaveMatching::Rom => game_saves(&bridge.dir, rom),
+        _ => all_saves(&bridge.dir),
+    };
+    Ok(files.iter().any(|path| recent(path) && !std::fs::read(path).is_ok_and(|bytes| known.get(&key(path)) == Some(&save_files::sha256(&bytes)))))
 }
 
 /// [`collect_from`] where nobody has to be asked: `save_dir` only gathers what the program has.
@@ -617,6 +665,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn a_save_the_program_made_unseen_is_told_about_when_another_goes_in() {
+        for archive in [None, Some("t.romora-saves.zip".to_string())] {
+            let (dir, saves) = (tmp("unseen-emu"), tmp("unseen-game"));
+            let rom = dir.join("Game.gba");
+            let matching = if archive.is_some() { SaveMatching::Tree } else { SaveMatching::Rom };
+            let b = Bridge { dir: dir.clone(), matching, archive: archive.clone() };
+            // Another device's save arrives.
+            let arrive = |bytes: &[u8]| {
+                let from = tmp("unseen-other");
+                std::fs::write(from.join("Game.sav"), bytes).unwrap();
+                match &archive {
+                    Some(a) => super::super::tree_saves::pack(&from, &saves.join(a)).map(|_| ()).unwrap(),
+                    None => std::fs::write(saves.join("Game.sav"), bytes).unwrap(),
+                }
+            };
+            arrive(b"one");
+            assert!(put_in_place(&saves, &b, &rom).unwrap().note("mGBA").is_none(), "nothing there yet");
+            arrive(b"two");
+            assert!(put_in_place(&saves, &b, &rom).unwrap().note("mGBA").is_none(), "only what Romora put there");
+            std::fs::write(dir.join("Game.sav"), b"never collected").unwrap();
+            arrive(b"three");
+            assert!(put_in_place(&saves, &b, &rom).unwrap().note("mGBA").unwrap().contains("backups"));
+            assert_eq!(std::fs::read(dir.join("Game.sav")).unwrap(), b"three");
+        }
     }
 
     fn loc(platform: &str, path: &str) -> SaveLocation {

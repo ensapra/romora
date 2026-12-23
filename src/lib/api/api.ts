@@ -281,7 +281,11 @@ export type AppUpdate = { id: string; current: string; latest: string; channel: 
 /** A picture for a ported game's Store tile: the game's own cover, or the port's icon. */
 export type PortArt = { path: string; kind: "cover" | "logo" };
 /** How a game is set up to play: its picked port or emulator, and whether that is here yet. */
-export type RemovedGame = { rom: boolean; app: string | null };
+/** How asking to uninstall went. `would_lose`: still installed, because saves in it can't be brought
+ * back first and would be deleted with it; only `anyway` goes on. */
+export type Uninstalled = { state: "gone" } | { state: "kept" } | { state: "would_lose"; why: string };
+/** `would_lose`: its port or emulator is still here for that reason. */
+export type RemovedGame = { rom: boolean; app: string | null; would_lose: { app: string; why: string } | null };
 export type GameSetup = { option: string; kind: "port" | "emulator"; installed: boolean };
 
 export type SaveTarget = "folder" | "romm";
@@ -564,8 +568,8 @@ export const api = {
   setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
   /** Android: whether the installed copy came from elsewhere, so Romora can't install over it. */
   needsReinstall: (id: string) => call<boolean>("needs_reinstall", { id }),
-  /** Opens Android's uninstall screen for that copy. True once it is gone, false when kept. */
-  uninstallForReinstall: (id: string) => call<boolean>("uninstall_for_reinstall", { id }),
+  /** Opens Android's uninstall screen for that copy. `anyway`: see `uninstallApp`. */
+  uninstallForReinstall: (id: string, anyway = false) => call<Uninstalled>("uninstall_for_reinstall", { id, anyway }),
   /** What the app container of the 0.1.2 betas left behind; size 0 when there is nothing. */
   oldContainer: () => call<{ size: number; not_copied: number }>("old_container"),
   clearOldContainer: () => call<void>("clear_old_container"),
@@ -585,7 +589,8 @@ export const api = {
   pauseAllDownloads: () => call<void>("pause_all_downloads"),
   resumeAllDownloads: () => call<void>("resume_all_downloads"),
   clearFinishedDownloads: () => call<void>("clear_finished_downloads"),
-  uninstallApp: (id: string) => call<void>("uninstall_app", { id }),
+  /** `anyway`: the player was told which saves go with it (`would_lose`) and still wants it gone. */
+  uninstallApp: (id: string, anyway = false) => call<Uninstalled>("uninstall_app", { id, anyway }),
   /** Uses a copy the player installed themselves in `folder`, without moving or changing it. */
   linkApp: (id: string, folder: string) => call<void>("link_app", { id, folder }),
   cancelDownload: (id: string) => call<void>("cancel_download", { id }),

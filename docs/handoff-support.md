@@ -48,7 +48,8 @@ by piece over what its Addon says:
   saves are exported to `.romora/handoff-backups/` (last 10 kept). After Play it exports again
   (skipped when `saves.info` says nothing changed); an export with the same files is not a new
   save. A game installed again gets its saves again. When it made new saves before Romora's archive
-  ever got in, both are kept and the player chooses. Without per-game `saves`, the Addon's save rules still apply.
+  ever got in, both are kept and the player chooses. On a computer saves can outlive an
+  uninstall, so there the game is asked first: only one that has none gets the archive straight away. Without per-game `saves`, the Addon's save rules still apply.
 - **Android.** Commands go to the app's `handoff.action.COMMAND` activity with
   `startActivityForResult`, one file shared per command (read for imports, write for exports),
   the game file as the `rom` extra (read only). The player allows Romora once in the game.

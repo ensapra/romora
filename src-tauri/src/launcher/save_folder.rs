@@ -134,18 +134,71 @@ impl SaveFolder {
     pub fn put_in_place(&self, app: &AppHandle, game: &GameFile, program: &str) -> Result<Vec<String>, String> {
         let mut notes = Vec::new();
         for place in &self.places {
-            let put: Put = bridge::put_through(&game.save_dir, &place.bridge, &game.path, |put| match &place.app_folder {
+            let mut put: Put = bridge::put_through(&game.save_dir, &place.bridge, &game.path, |put| match &place.app_folder {
                 Some(folder) => folder.push(app, put),
                 None => Ok(()),
             })?;
+            // Of two places, one can hold leftovers the game doesn't use.
+            put.aside &= self.places.len() == 1;
             notes.extend(put.note(program));
         }
         Ok(notes)
     }
 
-    /// The order to bring progress back in: an app moves on from its own folder to the picked
-    /// one, so what is in the latter goes last.
-    pub fn oldest_first(&self) -> impl Iterator<Item = &Place> {
-        self.places.iter().rev()
+    /// The places to bring progress back from, in that order: an app moves on from its own folder
+    /// to the picked one, so what is in the latter goes last. Of two, one the game didn't write to
+    /// (see [`bridge::played_in`]) only holds older saves, which would pass for the newer ones.
+    pub fn played_in(&self, game: &GameFile, wrote: &dyn Fn(std::time::SystemTime) -> bool) -> Result<Vec<&Place>, String> {
+        let mut places = Vec::new();
+        for place in self.places.iter().rev() {
+            if self.places.len() == 1 || bridge::played_in(&place.bridge, &game.save_dir, &game.path, wrote)? {
+                places.push(place);
+            }
+        }
+        Ok(places)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::SaveMatching;
+
+    #[test]
+    fn progress_in_the_picked_folder_wins_over_leftovers_in_the_apps_own() {
+        let root = std::env::temp_dir().join(format!("romora-two-places-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let write = |path: &str, bytes: &[u8], ago: u64| {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, bytes).unwrap();
+            let at = std::time::SystemTime::now() - std::time::Duration::from_secs(ago);
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(at).unwrap();
+        };
+        let place = |dir: &str| Place { bridge: Bridge { dir: root.join(dir), matching: SaveMatching::GameFolders, archive: Some("psp.romora-saves.zip".into()) }, app_folder: None };
+        let folder = SaveFolder { places: vec![place("picked"), place("own")] };
+        let game = GameFile { id: "romm:1".into(), title: "G".into(), path: root.join("g.iso"), save_dir: root.join("saves"), platform: "psp".into(), sha1: None, downloaded: true, ra_id: None, igdb: None };
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let wrote = |t| t >= since;
+        // The save goes into both just before the game starts; the own folder has a file of its own.
+        write("own/ULUS1/EXTRA.BIN", b"old", 9000);
+        write("own/ULUS1/DATA.BIN", b"level 1", 9000);
+        bridge::collect(&folder.places[1].bridge, &game.save_dir, &game.path, std::time::UNIX_EPOCH).unwrap();
+        std::fs::remove_file(root.join("own/ULUS1/EXTRA.BIN")).unwrap();
+        bridge::collect(&folder.places[1].bridge, &game.save_dir, &game.path, std::time::UNIX_EPOCH).unwrap();
+        write("own/ULUS1/EXTRA.BIN", b"old", 9000);
+        for p in &folder.places {
+            bridge::put_in_place(&game.save_dir, &p.bridge, &game.path).unwrap();
+        }
+        write("own/ULUS1/DATA.BIN", b"level 1", 0);
+        assert_eq!(folder.played_in(&game, &wrote).unwrap().len(), 0, "only what Romora wrote");
+        // The game writes to the picked folder.
+        write("picked/ULUS1/DATA.BIN", b"level 9", 0);
+        for p in folder.played_in(&game, &wrote).unwrap() {
+            bridge::collect_from(&p.bridge, &game.save_dir, &game.path, &wrote, &|_, _| panic!("it goes on from Romora's save")).unwrap();
+        }
+        let archive = crate::save_files::read(&game.save_dir.join("psp.romora-saves.zip")).unwrap();
+        assert_eq!(archive.files, [("ULUS1/DATA.BIN".to_string(), b"level 9".to_vec())]);
+        std::fs::remove_dir_all(root).ok();
     }
 }

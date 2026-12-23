@@ -39,6 +39,12 @@ export function versionsFor(id: string): AppVersion[] {
   return versions.get(id)!;
 }
 
+/** With `romora-preview-stuck-saves`, a game's last saves can't be brought back before an uninstall. */
+export const stuckSaves = (anyway: boolean) =>
+  !anyway && localStorage.getItem("romora-preview-stuck-saves") === "1"
+    ? { state: "would_lose", why: "Pokémon Emerald's last saves are still in it, and uninstalling deletes them. Emerald.sav makes the saves too large to sync" }
+    : null;
+
 /** Answers `cmd`, or `NOT_MINE` when it belongs to another part. */
 export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
@@ -55,10 +61,11 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
     case "needs_reinstall":
       return fromElsewhere(args.id) as T;
     case "uninstall_for_reinstall": {
+      if (stuckSaves(args.anyway)) return stuckSaves(args.anyway) as T;
       // As in Android's own screen, the player says yes or keeps the app.
       const gone = window.confirm(`Do you want to uninstall ${args.id}?`);
       if (gone) (installedApps.delete(args.id), versions.delete(args.id));
-      return gone as T;
+      return { state: gone ? "gone" : "kept" } as T;
     }
     case "old_container":
       return { size: oldContainer, not_copied: 0 } as T;
@@ -129,8 +136,9 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
       return undefined as T;
     case "uninstall_app":
       await sleep(900);
+      if (stuckSaves(args.anyway)) return stuckSaves(args.anyway) as T;
       installedApps.delete(args.id);
-      return undefined as T;
+      return { state: "gone" } as T;
     default:
       return NOT_MINE;
   }

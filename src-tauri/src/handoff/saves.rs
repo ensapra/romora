@@ -48,6 +48,19 @@ pub enum Collected {
     Busy,
 }
 
+/// What giving the game its saves before a session did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Restored {
+    /// It has them already, or there are none to give.
+    NotNeeded,
+    Imported,
+    /// They went in over saves Romora had never seen, which are in the backups now.
+    ImportedOverUnseen,
+    /// The game kept the newer saves it has, which are in the save folder now: the next sync asks
+    /// the player which to keep.
+    Asks,
+}
+
 /// One game's saves through Handoff.
 #[derive(Debug, Clone)]
 pub struct GameSaves {
@@ -62,6 +75,9 @@ pub struct GameSaves {
     pub label: String,
     /// When the game's present install began (unix milliseconds), where Romora can tell.
     pub install: Option<i64>,
+    /// The game may keep its saves outside its install, where uninstalling it leaves them (a
+    /// computer; Android deletes them): only the game itself can say whether they are gone.
+    pub outlive_install: bool,
 }
 
 /// The archive's file name for a catalog entry: one for every platform when the game says
@@ -171,19 +187,26 @@ impl GameSaves {
     }
 
     /// Before playing: gives the game the archive in its save folder (from RomM or another
-    /// session) unless it already has it. Returns whether it imported.
-    pub fn restore(&self, runner: &dyn Runner) -> Result<bool, String> {
+    /// session) unless it already has it. Saves the game made since that Romora never collected
+    /// are only replaced when the player isn't asked (`asks`, see `launcher::unplaced`).
+    pub fn restore(&self, runner: &dyn Runner, asks: Asks) -> Result<Restored, String> {
         let archive = self.archive();
         if !archive.is_file() {
-            return Ok(false);
+            return Ok(Restored::NotNeeded);
         }
         let digest = archive::check(&archive).map_err(|e| format!("The saves for {} were not restored: {e}", self.label))?;
         let mut state = self.state();
-        if state.digest.as_deref() == Some(digest.as_str()) && self.still_has_them(runner, &mut state)? {
-            crate::left_saves::made_right(&self.dir, &self.name)?;
-            return Ok(false);
+        if state.digest.as_deref() == Some(digest.as_str()) {
+            if self.outlive_install && self.started_over(&state) {
+                if let Some(done) = self.went_on(runner, &digest, &mut state, asks)? {
+                    return Ok(done);
+                }
+            } else if self.still_has_them(runner, &mut state)? {
+                crate::left_saves::made_right(&self.dir, &self.name)?;
+                return Ok(Restored::NotNeeded);
+            }
         }
-        self.backup(runner)?;
+        let unseen = self.backup(runner)?.is_some_and(|had| state.digest.as_ref() != Some(&had) && had != digest);
         match runner.run(&self.call(&self.saves.import, Some((&archive, Access::Read))))? {
             Outcome::Done(_) => {}
             other => return Err(self.explain("restore its saves", other)),
@@ -193,20 +216,51 @@ impl GameSaves {
         state.info = self.info(runner);
         self.save_state(&state)?;
         crate::left_saves::made_right(&self.dir, &self.name)?;
-        Ok(true)
+        Ok(if unseen { Restored::ImportedOverUnseen } else { Restored::Imported })
     }
 
-    /// Keeps the saves the game has now, before an import replaces them.
-    fn backup(&self, runner: &dyn Runner) -> Result<(), String> {
+    /// The game was installed anew where its saves may have stayed. None: it has none, or ones the
+    /// archive (`digest`) replaces. Else it has the archive's, or newer ones the player is asked about.
+    fn went_on(&self, runner: &dyn Runner, digest: &str, state: &mut State, asks: Asks) -> Result<Option<Restored>, String> {
+        let temp = self.temp("check");
+        let has = match self.export_to(runner, &temp)? {
+            Export::Nothing => return Ok(None),
+            Export::Busy => return Err(self.explain("restore its saves", Outcome::Busy)),
+            Export::Written => archive::check(&temp),
+        };
+        let result = has.map_err(|e| format!("{} exported saves Romora can't use: {e}", self.label)).and_then(|has| {
+            let newer = has != digest;
+            if newer {
+                let bytes = std::fs::read(&temp).map_err(|e| format!("Could not read the saves: {e}"))?;
+                if !unplaced::settle(&self.dir, &format!("{}.zip", self.name), &bytes, asks)? {
+                    return Ok(None);
+                }
+                std::fs::rename(&temp, self.archive()).map_err(|e| format!("Could not store the saves: {e}"))?;
+            }
+            state.digest = Some(has);
+            state.install = self.install;
+            state.info = self.info(runner);
+            self.save_state(state)?;
+            crate::left_saves::made_right(&self.dir, &self.name)?;
+            Ok(Some(if newer { Restored::Asks } else { Restored::NotNeeded }))
+        });
+        let _ = std::fs::remove_file(&temp);
+        result
+    }
+
+    /// Keeps the saves the game has now, before an import replaces them. Returns their
+    /// fingerprint, when it has any.
+    fn backup(&self, runner: &dyn Runner) -> Result<Option<String>, String> {
         let dir = self.dir.join(".romora").join("handoff-backups");
         std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
         let to = dir.join(format!("{}-{stamp}.zip", self.name));
         match self.export_to(runner, &to).map_err(|e| format!("{e} Romora keeps a copy before restoring, so nothing was changed."))? {
             Export::Written => {}
-            Export::Nothing => return Ok(()),
+            Export::Nothing => return Ok(None),
             Export::Busy => return Err(self.explain("restore its saves", Outcome::Busy)),
         }
+        let had = archive::check(&to).ok();
         let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)
             .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("{}-", self.name)))).collect())
             .unwrap_or_default();
@@ -214,7 +268,7 @@ impl GameSaves {
         while old.len() > BACKUPS_KEPT {
             let _ = std::fs::remove_file(old.remove(0));
         }
-        Ok(())
+        Ok(had)
     }
 
     fn info(&self, runner: &dyn Runner) -> Option<serde_json::Value> {
@@ -347,22 +401,22 @@ mod tests {
     fn saves_travel_out_and_back_without_repeating_work() {
         let dir = temp("round");
         let s = saves();
-        let g = GameSaves { name: archive_name("dusk light", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "Dusklight".into(), install: None };
+        let g = GameSaves { name: archive_name("dusk light", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "Dusklight".into(), install: None, outlive_install: false };
         assert_eq!(g.archive(), dir.join("dusk_light.handoff.zip"));
         let game = FakeGame::default();
         // No saves yet: nothing to collect, nothing to restore.
         assert_eq!(g.collect(&game, never()).unwrap(), Collected::Unchanged);
-        assert!(!g.restore(&game).unwrap());
+        assert_eq!(g.restore(&game, never()).unwrap(), Restored::NotNeeded);
         game.saves.borrow_mut().push(("0/slot.sav".into(), b"level 1".to_vec()));
         assert_eq!(g.collect(&game, never()).unwrap(), Collected::Changed);
         // Same saves again: no new archive, and the game already has this one.
         assert_eq!(g.collect(&game, never()).unwrap(), Collected::Unchanged);
-        assert!(!g.restore(&game).unwrap());
+        assert_eq!(g.restore(&game, never()).unwrap(), Restored::NotNeeded);
         // Another device's newer archive arrives through RomM: imported once, after a backup.
         write_zip(&g.archive(), &[("0/slot.sav", b"level 9")]);
-        assert!(g.restore(&game).unwrap());
+        assert_eq!(g.restore(&game, never()).unwrap(), Restored::Imported);
         assert_eq!(game.saves.borrow()[0].1, b"level 9");
-        assert!(!g.restore(&game).unwrap());
+        assert_eq!(g.restore(&game, never()).unwrap(), Restored::NotNeeded);
         let backups: Vec<_> = std::fs::read_dir(dir.join(".romora/handoff-backups")).unwrap().collect();
         assert_eq!(backups.len(), 1);
         // Hidden state and temporary files never sit where sync would upload them.
@@ -375,7 +429,7 @@ mod tests {
     fn the_save_of_a_playthrough_left_is_not_taken_for_the_new_one() {
         let dir = temp("left");
         let s = saves();
-        let g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: None };
+        let g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: None, outlive_install: false };
         let game = FakeGame::default();
         game.saves.borrow_mut().push(("a.sav".into(), b"first".to_vec()));
         assert_eq!(g.collect(&game, never()).unwrap(), Collected::Changed);
@@ -398,22 +452,22 @@ mod tests {
         for noted in ["install", "older", "older, copied"] {
             let dir = temp("again");
             let s = saves();
-            let mut g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: Some(1000) };
+            let mut g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: Some(1000), outlive_install: false };
             let game = FakeGame::default();
             game.saves.borrow_mut().push(("a.sav".into(), b"good".to_vec()));
             if noted != "install" { g.install = None; }
             assert_eq!(g.collect(&game, never()).unwrap(), Collected::Changed);
             g.install = Some(1000);
-            assert!(!g.restore(&game).unwrap(), "{noted}: the same install still has them");
+            assert_eq!(g.restore(&game, never()).unwrap(), Restored::NotNeeded, "{noted}: the same install still has them");
             if noted != "install" {
                 std::fs::write(g.state_path(), serde_json::to_vec(&State { install: None, ..g.state() }).unwrap()).unwrap();
             }
             // Uninstalled outside Romora and installed again: it has nothing.
             game.saves.borrow_mut().clear();
             g.install = Some(if noted == "older" { i64::MAX } else { 2000 });
-            assert!(g.restore(&game).unwrap(), "{noted}");
+            assert_eq!(g.restore(&game, never()).unwrap(), Restored::Imported, "{noted}");
             assert_eq!(game.saves.borrow()[0].1, b"good", "{noted}");
-            assert!(!g.restore(&game).unwrap(), "{noted}: once");
+            assert_eq!(g.restore(&game, never()).unwrap(), Restored::NotNeeded, "{noted}: once");
             std::fs::remove_dir_all(dir).ok();
         }
     }
@@ -422,7 +476,7 @@ mod tests {
     fn a_new_game_in_a_reinstalled_copy_never_replaces_the_archive() {
         let dir = temp("fresh");
         let s = saves();
-        let mut g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: Some(1000) };
+        let mut g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: Some(1000), outlive_install: false };
         let game = FakeGame::default();
         game.saves.borrow_mut().push(("a.sav".into(), b"good".to_vec()));
         g.collect(&game, never()).unwrap();
@@ -432,7 +486,7 @@ mod tests {
         assert_eq!(g.collect(&game, &|_, _| Ok(false)).unwrap(), Collected::Unchanged);
         assert_eq!(std::fs::read(g.archive()).unwrap(), good);
         // Before the next session the archive goes in; the new game is in the backups.
-        assert!(g.restore(&game).unwrap());
+        assert_eq!(g.restore(&game, never()).unwrap(), Restored::ImportedOverUnseen);
         assert_eq!(game.saves.borrow()[0].1, b"good");
         // An archive that came while the game was open isn't what it went on from either.
         write_zip(&g.archive(), &[("a.sav", b"another device")]);
@@ -444,10 +498,40 @@ mod tests {
     }
 
     #[test]
+    fn saves_that_outlived_an_uninstall_are_not_replaced_by_the_older_archive() {
+        for (now, asked) in [("good", None), ("progress", Some(true)), ("progress", Some(false)), ("", None)] {
+            let dir = temp("outlived");
+            let s = saves();
+            let mut g = GameSaves { name: archive_name("x", &s), saves: s, dir: dir.clone(), rom: None, game: None, label: "X".into(), install: Some(1000), outlive_install: true };
+            let game = FakeGame::default();
+            game.saves.borrow_mut().push(("a.sav".into(), b"good".to_vec()));
+            g.collect(&game, never()).unwrap();
+            // Played without Romora (or not collected), uninstalled in Romora and installed again.
+            g.install = Some(2000);
+            game.saves.borrow_mut().clear();
+            if !now.is_empty() { game.saves.borrow_mut().push(("a.sav".into(), now.as_bytes().to_vec())); }
+            let asks = |_: &str, _: &[u8]| Ok(asked.expect("nothing to ask"));
+            let restored = g.restore(&game, &asks).unwrap();
+            let has = game.saves.borrow()[0].1.clone();
+            match (now, asked) {
+                ("good", _) => assert_eq!(restored, Restored::NotNeeded),
+                ("", _) => assert_eq!((restored, has.as_slice()), (Restored::Imported, &b"good"[..])),
+                (_, Some(true)) => {
+                    assert_eq!((restored, has.as_slice()), (Restored::Asks, &b"progress"[..]), "the game keeps it until the player chose");
+                    assert_eq!(g.collect(&game, never()).unwrap(), Collected::Unchanged, "it is in the save folder");
+                }
+                _ => assert_eq!((restored, has.as_slice()), (Restored::ImportedOverUnseen, &b"good"[..]), "the player is told"),
+            }
+            assert_eq!(g.restore(&game, never()).unwrap(), Restored::NotNeeded, "once");
+            std::fs::remove_dir_all(dir).ok();
+        }
+    }
+
+    #[test]
     fn a_game_still_running_is_retried_later_and_nothing_changes() {
         let dir = temp("busy");
         let s = saves();
-        let g = GameSaves { saves: s, dir: dir.clone(), name: "x.handoff".into(), rom: None, game: None, label: "X".into(), install: None };
+        let g = GameSaves { saves: s, dir: dir.clone(), name: "x.handoff".into(), rom: None, game: None, label: "X".into(), install: None, outlive_install: false };
         let game = FakeGame::default();
         game.saves.borrow_mut().push(("a.sav".into(), b"1".to_vec()));
         game.running.set(true);
@@ -455,9 +539,9 @@ mod tests {
         assert!(!g.archive().exists());
         // A restore never goes ahead without its backup.
         write_zip(&g.archive(), &[("a.sav", b"2")]);
-        assert!(g.restore(&game).unwrap_err().contains("still open"));
+        assert!(g.restore(&game, never()).unwrap_err().contains("still open"));
         game.running.set(false);
-        assert!(g.restore(&game).unwrap());
+        assert_eq!(g.restore(&game, never()).unwrap(), Restored::ImportedOverUnseen);
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -465,10 +549,10 @@ mod tests {
     fn a_broken_archive_is_never_imported() {
         let dir = temp("broken");
         let s = saves();
-        let g = GameSaves { saves: s, dir: dir.clone(), name: "x.handoff".into(), rom: None, game: None, label: "X".into(), install: None };
+        let g = GameSaves { saves: s, dir: dir.clone(), name: "x.handoff".into(), rom: None, game: None, label: "X".into(), install: None, outlive_install: false };
         std::fs::write(g.archive(), b"not a zip").unwrap();
         let game = FakeGame::default();
-        assert!(g.restore(&game).is_err());
+        assert!(g.restore(&game, never()).is_err());
         assert!(game.calls.borrow().is_empty());
         std::fs::remove_dir_all(dir).ok();
     }

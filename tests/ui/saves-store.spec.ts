@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect, tab, storeEmulator, storeTile } from "./fixtures";
 
 // Settings › Saves and the Store tab (filters, install, remove). Saves themselves live in
@@ -60,6 +61,31 @@ test("Store: search finds a port by name and shows it in the Store", async ({ li
   await expect(storeTile(page, "PlayStation")).toBeVisible();
 });
 
+const LOSE = "Uninstall mGBA and lose saves?";
+const stuckSaves = (page: Page) => page.evaluate(() => localStorage.setItem("romora-preview-stuck-saves", "1"));
+
+test("saves that can't be brought back first are only uninstalled when the player says so @phone", async ({ library: page }) => {
+  await stuckSaves(page);
+  const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
+  const remove = async () => {
+    await mgba.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(mgba.getByRole("button", { name: "Keep" })).toBeVisible();
+    await mgba.getByRole("button", { name: "Remove", exact: true }).click();
+  };
+  const ask = page.getByRole("dialog", { name: LOSE });
+  await remove();
+  await expect(ask).toContainText("Pokémon Emerald's last saves are still in it");
+  await ask.getByRole("button", { name: "Keep it" }).click();
+  await expect(ask).toBeHidden();
+  await expect(mgba.getByRole("button", { name: "Remove", exact: true })).toBeEnabled();
+  await expect(mgba.getByRole("button", { name: "Install mGBA" })).toHaveCount(0);
+
+  await remove();
+  await ask.getByRole("button", { name: "Uninstall anyway" }).last().click();
+  await expect(ask).toBeHidden();
+  await expect(mgba.getByRole("button", { name: "Install mGBA" })).toBeVisible();
+});
+
 test("a copy from elsewhere has to be uninstalled before Romora installs its own @phone", async ({ library: page }, info) => {
   test.skip(info.project.name !== "phone", "Android only");
   const mgba = await storeEmulator(page, "Game Boy Advance", "mGBA");
@@ -79,6 +105,16 @@ test("a copy from elsewhere has to be uninstalled before Romora installs its own
   await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
   await expect(ask.getByRole("alert")).toContainText("mGBA is still installed");
   await expect(versions.locator("li.current")).toContainText("latest");
+
+  // Saves Romora can reach but not bring back: asked on top, and keeping it changes nothing.
+  await stuckSaves(page);
+  await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
+  const lose = page.getByRole("dialog", { name: LOSE });
+  await expect(lose).toBeVisible();
+  await lose.getByRole("button", { name: "Keep it" }).click();
+  await expect(lose).toBeHidden();
+  await expect(ask.getByRole("alert")).toContainText("mGBA is still installed");
+  await page.evaluate(() => localStorage.removeItem("romora-preview-stuck-saves"));
 
   // Once it is gone, the install it asked for goes on by itself.
   page.once("dialog", (d) => d.accept());

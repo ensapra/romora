@@ -20,10 +20,11 @@ use tauri::{AppHandle, Manager};
 use crate::catalog::{Build, Manifest};
 use crate::handoff::files::{self, Library as FileLibrary};
 use crate::handoff::manifest::{fill, FileType, Handoff, Values};
-use crate::handoff::saves::{archive_name, Collected, GameSaves};
+use crate::handoff::saves::{archive_name, Collected, GameSaves, Restored};
 use crate::handoff::Runner;
 use crate::library::{GameFile, Library};
 use crate::settings::WindowMode;
+use super::unplaced;
 
 /// An installed port or emulator's `handoff.json`, and how to reach it.
 #[derive(Clone)]
@@ -155,6 +156,7 @@ impl Found {
             dir: game.save_dir.clone(),
             label: self.handoff.name.clone(),
             install: self.install,
+            outlive_install: cfg!(not(target_os = "android")),
             saves,
         })
     }
@@ -228,9 +230,10 @@ impl Found {
     }
 
     /// Before playing: gives the game the latest synced saves.
-    pub async fn restore(&self, saves: &GameSaves) -> Result<bool, String> {
+    pub async fn restore(&self, app: &AppHandle, held: &crate::saves::SyncHeld, game: &GameFile, saves: &GameSaves) -> Result<Restored, String> {
+        let on_romm = unplaced::OnRomm::of(app, game, held).await;
         let (runner, saves) = (self.runner.clone(), saves.clone());
-        tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref())).await.map_err(|e| e.to_string())?
+        tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref(), &|file, held| on_romm.asks(file, held))).await.map_err(|e| e.to_string())?
     }
 
     /// Android: the app that runs it.
@@ -251,10 +254,20 @@ impl Found {
     }
 
     /// After playing: puts the game's saves in its save folder when they changed.
-    pub async fn collect(&self, app: &AppHandle, game: &GameFile, saves: &GameSaves) -> Result<Collected, String> {
-        let on_romm = super::unplaced::OnRomm::of(app, game).await;
+    pub async fn collect(&self, app: &AppHandle, held: &crate::saves::SyncHeld, game: &GameFile, saves: &GameSaves) -> Result<Collected, String> {
+        let on_romm = unplaced::OnRomm::of(app, game, held).await;
         let (runner, saves) = (self.runner.clone(), saves.clone());
-        tauri::async_runtime::spawn_blocking(move || saves.collect(runner.as_ref(), &|file, held| on_romm.asks(file, held))).await.map_err(|e| e.to_string())?
+        let (collected, aside) = tauri::async_runtime::spawn_blocking(move || {
+            let aside = std::sync::atomic::AtomicBool::new(false);
+            let collected = saves.collect(runner.as_ref(), &unplaced::noting(&|file, held| on_romm.asks(file, held), &aside));
+            (collected, aside.into_inner())
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        if aside {
+            app.state::<super::Launcher>().tell(&game.id, unplaced::kept_aside(&game.title));
+        }
+        collected
     }
 }
 

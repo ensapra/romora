@@ -34,6 +34,8 @@ export const lib = $state({
   /** Android: copies from elsewhere to uninstall before their `install` can run, asked about one at
    * a time ("Update all" can find several; ReinstallDialog). */
   reinstalls: [] as Reinstall[],
+  /** Uninstalling `name` would delete saves Romora can't bring back first: asked (UninstallAnywayDialog). */
+  uninstallAnyway: null as { name: string; why: string; answer: (yes: boolean) => void } | null,
   /** The game being prepared or played, and where it is. */
   playing: null as GameStatus | null,
   /** BIOS files a game needs before it can be played, shown in a dialog. */

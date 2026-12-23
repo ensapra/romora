@@ -91,6 +91,10 @@ struct Running {
 pub struct Launcher {
     pub records: Records,
     running: Mutex<Option<Running>>,
+    /// What happened to a game's saves that the player still has to hear about, by game. Saves
+    /// come back at moments that show nothing (before an update, or a change of playthrough), so
+    /// it waits for the game's next message.
+    news: Mutex<BTreeMap<String, String>>,
 }
 
 impl Launcher {
@@ -107,7 +111,17 @@ impl Launcher {
 
     pub fn new(app: &AppHandle) -> Self {
         let data_dir = app.path().app_data_dir().expect("data dir");
-        Self { records: Records::load(&data_dir), running: Mutex::new(None) }
+        Self { records: Records::load(&data_dir), running: Mutex::new(None), news: Mutex::default() }
+    }
+
+    /// See `news`.
+    fn tell(&self, game_id: &str, news: String) {
+        self.news.locked().insert(game_id.to_string(), news);
+    }
+
+    /// Takes what the player has to hear about the game's saves: the caller tells them.
+    fn news(&self, game_id: &str) -> Option<String> {
+        self.news.locked().remove(game_id)
     }
 
     fn running(&self) -> std::sync::MutexGuard<'_, Option<Running>> {
@@ -586,11 +600,14 @@ pub async fn open_game_folder(app: AppHandle, id: String, which: String) -> Resu
 
 /// Brings the emulator's (or port's) saves back to the game's save folder. A save a newer
 /// one replaces is kept first, as a new file in the game's backups: saves are never lost.
-/// The caller holds SYNC_LOCK.
-pub(super) async fn collect_saves(app: &AppHandle, b: &bridge::Bridge, game: &GameFile, wrote: &(dyn Fn(std::time::SystemTime) -> bool + Sync)) -> Result<usize, String> {
-    let on_romm = unplaced::OnRomm::of(app, game).await;
+pub(super) async fn collect_saves(app: &AppHandle, held: &saves::SyncHeld, b: &bridge::Bridge, game: &GameFile, wrote: &(dyn Fn(std::time::SystemTime) -> bool + Sync)) -> Result<usize, String> {
+    let on_romm = unplaced::OnRomm::of(app, game, held).await;
     let before = saves::LocalCopies::take(&game.save_dir);
-    let n = bridge::collect_from(b, &game.save_dir, &game.path, wrote, &|file, held| on_romm.asks(file, held))?;
+    let aside = std::sync::atomic::AtomicBool::new(false);
+    let n = bridge::collect_from(b, &game.save_dir, &game.path, wrote, &unplaced::noting(&|file, held| on_romm.asks(file, held), &aside))?;
+    if aside.into_inner() {
+        app.state::<Launcher>().tell(&game.id, unplaced::kept_aside(&game.title));
+    }
     before.back_up_replaced().map_err(|e| format!("the replaced save could not be backed up: {e}"))?;
     Ok(n)
 }
@@ -635,8 +652,8 @@ async fn finish(
     let since = std::time::UNIX_EPOCH + std::time::Duration::from_secs((ended - seconds as i64 - 2).max(0) as u64);
     let collected = match emulator_saves {
         Some(b) => {
-            let _guard = saves::SYNC_LOCK.lock().await;
-            collect_saves(app, b, game, &|t| t >= since).await
+            let held = saves::SYNC_LOCK.lock().await;
+            collect_saves(app, &held, b, game, &|t| t >= since).await
         }
         None => Ok(0),
     };
@@ -649,6 +666,7 @@ async fn finish(
         // Uploading the old copy after collection failed could replace the newer save.
         Err(e) => notes.push(format!("Saves were not synced because they could not be collected: {e}")),
     }
+    notes.extend(launcher.news(&game.id));
     if let Some(note) = crate::achievements::session_note(app, &game.id, ended - seconds as i64).await {
         notes.push(note);
     }

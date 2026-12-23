@@ -5,7 +5,7 @@ import { emit, now, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { installedApps } from "./sampleStore";
 import { choices } from "./play";
-import { versionsFor } from "./apps";
+import { stuckSaves, versionsFor } from "./apps";
 
 let downloadSettings = { max_downloads: 2, max_speed_mbps: 0, auto_update_apps: true };
 /** The version asked for of an app being installed, when not the newest. */
@@ -94,8 +94,10 @@ export async function downloadsCommands<T>(cmd: string, args: any): Promise<T | 
       if (rom) g.downloaded = false;
       const app = choices.get(args.id) ?? null;
       const shared = app !== null && [...choices].some(([game, other]) => game !== args.id && other === app);
+      const stuck = app && !shared ? stuckSaves(false) : null;
+      if (stuck) return { rom, app: null, would_lose: { app, why: stuck.why } } as T;
       if (app && !shared) installedApps.delete(app);
-      return { rom, app: app && !shared ? app : null } as T;
+      return { rom, app: app && !shared ? app : null, would_lose: null } as T;
     }
     case "allow_delete_local":
       return allowDelete as T;

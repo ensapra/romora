@@ -144,20 +144,20 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
 /// they stay marked as waiting.
 pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<Waiting, String> {
     // Never in the middle of a sync, or of a change of playthrough.
-    let _guard = saves::SYNC_LOCK.lock().await;
+    let held = saves::SYNC_LOCK.lock().await;
     let record = app.state::<Launcher>().records.get(game_id);
     let Some(since) = record.pending_sync else { return Ok(Waiting::Collected) };
     let game = app.state::<Library>().game_file(game_id).await?;
     // A game with Handoff saves exports them itself; else the emulator's folder is read.
     if let Some((found, saves)) = handoff_saves(app, &game).await {
-        let collected = found.collect(app, &game, &saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+        let collected = found.collect(app, &held, &game, &saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
         return Ok(if collected == Collected::Busy { Waiting::StillOpen } else { Waiting::Collected });
     }
     match emulator_saves(app, &game)? {
         Located::At(folder) => {
             let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
-            for place in folder.oldest_first() {
-                super::collect_saves(app, &place.bridge, &game, &|t| record.wrote(t)).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+            for place in folder.played_in(&game, &|t| record.wrote(t))? {
+                super::collect_saves(app, &held, &place.bridge, &game, &|t| record.wrote(t)).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
             }
             crate::save_files::made(&game.save_dir, since)?;
         }
@@ -169,55 +169,116 @@ pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<Wa
     Ok(Waiting::Collected)
 }
 
+/// The games with saves waiting in one app, and what can be done about them. A trait so the steps
+/// before a launch and before an uninstall can be tested without an app.
+#[allow(async_fn_in_trait)]
+trait Neighbours {
+    /// Each with its title (an error: see [`gone`]).
+    async fn waiting(&self) -> Result<Vec<(String, Result<String, String>)>, String>;
+    /// See [`collect_waiting`].
+    async fn collect(&self, game: &str) -> Result<Waiting, String>;
+    /// See [`Record::stop_waiting_from`].
+    fn stop_waiting(&self, game: &str) -> Result<(), String>;
+    /// See [`sync_collected`].
+    fn sync(&self, game: String, done: bool);
+}
+
+/// The games waiting in the app of catalog entry `id`.
+struct InApp<'a> {
+    app: &'a AppHandle,
+    id: &'a str,
+}
+
+impl Neighbours for InApp<'_> {
+    async fn waiting(&self) -> Result<Vec<(String, Result<String, String>)>, String> {
+        waiting_in(self.app, self.id).await
+    }
+
+    async fn collect(&self, game: &str) -> Result<Waiting, String> {
+        collect_waiting(self.app, game).await
+    }
+
+    fn stop_waiting(&self, game: &str) -> Result<(), String> {
+        self.app.state::<Launcher>().records.update(game, |r| r.stop_waiting_from(crate::romm::now()))
+    }
+
+    fn sync(&self, game: String, done: bool) {
+        sync_collected(self.app, game, done);
+    }
+}
+
 /// Before another game starts in the app the saves of `game_id`'s neighbours are still in: brings
-/// those back, so what is written from now on is only the new game's. An error means that
-/// didn't work, and starting could mix the saves of the two games up.
-pub(super) async fn make_way(app: &AppHandle, m: &Manifest, game_id: &str) -> Result<(), String> {
-    for (id, game) in waiting_in(app, &m.id).await?.into_iter().filter(|(id, _)| id != game_id) {
-        let collected = match game.map(|g| (g.title.clone(), g)) {
-            Ok((title, game)) => match collect_waiting(app, &id).await {
-                Ok(waiting) => waiting,
-                // A game's own export never holds another's saves: it can wait.
-                Err(e) if handoff_saves(app, &game).await.is_some() => {
-                    log::warn!("game {id}: its saves stay waiting: {e}");
-                    Waiting::StillOpen
-                }
-                Err(e) => return Err(format!("{title} was played in {} before, and its saves have to come back first. {e}", m.name)),
-            },
-            // Not in the library (now): there is nowhere to bring them back to yet.
-            Err(_) => Waiting::StillOpen,
+/// those back. What is written from now on is only the new game's. Returns what the player has
+/// to know.
+pub(super) async fn make_way(app: &AppHandle, m: &Manifest, game_id: &str) -> Result<Vec<String>, String> {
+    make_way_in(&InApp { app, id: &m.id }, &m.name, game_id).await
+}
+
+async fn make_way_in(app: &impl Neighbours, program: &str, game_id: &str) -> Result<Vec<String>, String> {
+    let mut notes = Vec::new();
+    for (id, title) in app.waiting().await?.into_iter().filter(|(id, _)| id != game_id) {
+        // Not in the library (now): there is nowhere to bring them back to yet.
+        let collected = match &title {
+            Ok(_) => app.collect(&id).await,
+            Err(_) => Ok(Waiting::StillOpen),
         };
-        app.state::<Launcher>().records.update(&id, |r| r.stop_waiting_from(crate::romm::now()))?;
-        if collected != Waiting::StillOpen {
+        // Also when they couldn't come back: they stay waiting, and its sessions end here.
+        app.stop_waiting(&id)?;
+        match collected {
+            Ok(Waiting::StillOpen) => {}
             // On its own: a question or a failure about the other game's saves doesn't stop this one.
-            sync_collected(app, id, collected == Waiting::Collected);
+            Ok(waiting) => app.sync(id, waiting == Waiting::Collected),
+            // One that can never be collected (too large) must not keep every other game from starting.
+            Err(e) => {
+                log::warn!("game {id}: its saves stay waiting: {e}");
+                notes.push(format!("{}'s last saves are still in {program} and not in Romora: {e}. Romora tries again later.", title.unwrap_or_default()));
+            }
         }
     }
-    Ok(())
+    Ok(notes)
 }
 
 /// Before the app of catalog entry `id` is uninstalled, with everything in it: brings back the
-/// saves its games left waiting. An error means some would be lost. `locked_too`: also when
-/// Romora can't see them. Returns the games whose saves came back, for [`after_uninstall`].
-pub(crate) async fn collect_before_uninstall(app: &AppHandle, id: &str, locked_too: bool) -> Result<Vec<String>, String> {
-    let mut back = Vec::new();
-    for (game, file) in waiting_in(app, id).await? {
-        let title = match file {
-            Ok(file) => file.title,
-            Err(e) if gone(&e) => continue,
-            Err(e) => return Err(format!("A game's last saves are still in it, and uninstalling would delete them. Romora can't look that game up now: {e}")),
-        };
-        let lost = |why: &str| format!("{title}'s last saves are still in it, and uninstalling would delete them. {why}");
-        match collect_waiting(app, &game).await.map_err(|e| lost(&e))? {
-            Waiting::StillOpen => return Err(lost("Close the game, then try again.")),
-            Waiting::Locked(why) if locked_too => return Err(lost(&why)),
-            Waiting::Collected | Waiting::Locked(_) | Waiting::NoFolder => back.push(game),
-        }
-    }
-    Ok(back)
+/// saves its games left waiting. An error says which would be lost. `locked_too`: also when
+/// Romora can't see them. `anyway`: the player accepted that, so what can't come back is left.
+/// Returns the games with nothing left to wait for once the app is gone, for [`after_uninstall`].
+pub(crate) async fn collect_before_uninstall(app: &AppHandle, id: &str, locked_too: bool, anyway: bool) -> Result<Vec<String>, String> {
+    before_uninstall(&InApp { app, id }, locked_too, anyway).await
 }
 
-/// The app is gone: what `games` saved in it is in their save folders, and only has to sync.
+async fn before_uninstall(app: &impl Neighbours, locked_too: bool, anyway: bool) -> Result<Vec<String>, String> {
+    let mut done = Vec::new();
+    let waiting = match app.waiting().await {
+        Err(e) if anyway => {
+            log::warn!("uninstalling without knowing whose saves are waiting: {e}");
+            return Ok(done);
+        }
+        waiting => waiting?,
+    };
+    for (game, title) in waiting {
+        let lost = match title {
+            Err(e) if gone(&e) => continue,
+            Err(e) => Some(format!("A game's last saves are still in it, and uninstalling deletes them. Romora can't look that game up now: {e}")),
+            Ok(title) => match app.collect(&game).await {
+                Ok(Waiting::StillOpen) => Some("Close the game, then try again.".to_string()),
+                Ok(Waiting::Locked(why)) if locked_too => Some(why),
+                Ok(_) => None,
+                Err(e) => Some(e),
+            }
+            .map(|why| format!("{title}'s last saves are still in it, and uninstalling deletes them. {why}")),
+        };
+        match lost {
+            Some(why) if !anyway => return Err(why),
+            Some(why) => log::warn!("game {game}: uninstalling anyway: {why}"),
+            None => {}
+        }
+        done.push(game);
+    }
+    Ok(done)
+}
+
+/// The app is gone: what `games` saved in it is in their save folders (or lost with it, as the
+/// player chose), and only has to sync.
 pub(crate) fn after_uninstall(app: &AppHandle, games: Vec<String>) {
     for id in games {
         sync_collected(app, id, true);
@@ -241,8 +302,8 @@ fn sync_collected(app: &AppHandle, id: String, done: bool) {
 }
 
 /// The games with saves waiting in the app that catalog entry `id` plays with, each with its
-/// file (an error: see [`gone`]). Two entries can be the same Android app.
-async fn waiting_in(app: &AppHandle, id: &str) -> Result<Vec<(String, Result<GameFile, String>)>, String> {
+/// title (an error: see [`gone`]). Two entries can be the same Android app.
+async fn waiting_in(app: &AppHandle, id: &str) -> Result<Vec<(String, Result<String, String>)>, String> {
     let waiting = app.state::<Launcher>().records.waiting();
     if waiting.is_empty() {
         return Ok(Vec::new());
@@ -251,8 +312,8 @@ async fn waiting_in(app: &AppHandle, id: &str) -> Result<Vec<(String, Result<Gam
     let apps = tauri::async_runtime::spawn_blocking(move || crate::apps::installed_apps(handle)).await.map_err(|e| e.to_string())??;
     let mut out = Vec::new();
     for (game, _) in waiting.into_iter().filter(|(_, choice)| same_app(&apps, choice, id)) {
-        let file = app.state::<Library>().game_file(&game).await;
-        out.push((game, file));
+        let title = app.state::<Library>().game_file(&game).await.map(|file| file.title);
+        out.push((game, title));
     }
     Ok(out)
 }
@@ -283,7 +344,10 @@ fn report(app: &AppHandle, game_id: &str, outcome: Result<Settled, String>) {
         Ok(Settled::Synced(report)) => {
             let undecided = !report.conflicts.is_empty() || !report.gone_from_romm.is_empty();
             session::after_play(app, game_id, Ok(report));
-            emit(app, game_id, if undecided { Stage::SavesNotSynced } else { Stage::SavesSynced }, None, None, None);
+            match undecided {
+                true => emit(app, game_id, Stage::SavesNotSynced, None, None, None),
+                false => emit(app, game_id, Stage::SavesSynced, None, app.state::<Launcher>().news(game_id), None),
+            }
         }
         Ok(Settled::StillOpen) => log::info!("game {game_id}: still open; saves sync later"),
         Ok(Settled::OutOfReach(report)) => {
@@ -377,6 +441,80 @@ pub fn on_start(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An app with waiting games: their real records, and what collecting each one says.
+    struct FakeApp {
+        records: super::super::records::Records,
+        collected: Vec<(&'static str, Result<Waiting, String>)>,
+        synced: std::cell::RefCell<Vec<(String, bool)>>,
+    }
+
+    impl FakeApp {
+        fn new(name: &str, collected: Vec<(&'static str, Result<Waiting, String>)>) -> Self {
+            let dir = std::env::temp_dir().join(format!("romora-neighbours-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let records = super::super::records::Records::load(&dir);
+            for (game, _) in &collected {
+                records.update(game, |r| r.wait_for_saves(1000)).unwrap();
+            }
+            Self { records, collected, synced: Default::default() }
+        }
+    }
+
+    impl Neighbours for FakeApp {
+        async fn waiting(&self) -> Result<Vec<(String, Result<String, String>)>, String> {
+            let title = |g: &str| if g == "gone" { Err(format!("unknown game {g}")) } else if g == "offline" { Err("Could not reach RomM".into()) } else { Ok(g.to_uppercase()) };
+            Ok(self.collected.iter().map(|(g, _)| (g.to_string(), title(g))).collect())
+        }
+
+        async fn collect(&self, game: &str) -> Result<Waiting, String> {
+            self.collected.iter().find(|(g, _)| *g == game).unwrap().1.clone()
+        }
+
+        fn stop_waiting(&self, game: &str) -> Result<(), String> {
+            self.records.update(game, |r| r.stop_waiting_from(2000))
+        }
+
+        fn sync(&self, game: String, done: bool) {
+            self.synced.borrow_mut().push((game, done));
+        }
+    }
+
+    fn block<T>(f: impl std::future::Future<Output = T>) -> T {
+        tauri::async_runtime::block_on(f)
+    }
+
+    #[test]
+    fn games_waiting_in_the_app_make_way_for_the_one_starting() {
+        let too_large = || Err("a.bin makes the saves too large to sync".to_string());
+        let app = FakeApp::new("way", vec![("big", too_large()), ("ok", Ok(Waiting::Collected)), ("locked", Ok(Waiting::Locked("why".into()))), ("open", Ok(Waiting::StillOpen)), ("me", too_large())]);
+        // One that can never be collected is told about; the game starts and the rest come back.
+        let notes = block(make_way_in(&app, "PPSSPP", "me")).unwrap();
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].contains("BIG") && notes[0].contains("too large"), "{notes:?}");
+        assert_eq!(*app.synced.borrow(), [("ok".to_string(), true), ("locked".to_string(), false)]);
+        let later = UNIX_EPOCH + Duration::from_secs(3000);
+        for game in ["big", "ok", "locked", "open"] {
+            let r = app.records.get(game);
+            assert!(r.pending_sync.is_some() && !r.wrote(later), "{game}: still waiting, without the next game's saves");
+        }
+        assert!(app.records.get("me").wrote(later), "the one starting goes on");
+    }
+
+    #[test]
+    fn an_app_goes_only_once_its_saves_are_back_or_the_player_gives_them_up() {
+        let left = |name: &str, collected, locked_too, anyway| block(before_uninstall(&FakeApp::new(name, collected), locked_too, anyway));
+        let failed = || Err("a.bin makes the saves too large to sync".to_string());
+        assert_eq!(left("u1", vec![("ok", Ok(Waiting::Collected)), ("none", Ok(Waiting::NoFolder)), ("gone", failed())], true, false).unwrap(), ["ok", "none"]);
+        for (n, (game, why)) in [("big", failed()), ("open", Ok(Waiting::StillOpen)), ("locked", Ok(Waiting::Locked("Allow it".into()))), ("offline", Ok(Waiting::Collected))].into_iter().enumerate() {
+            let all = || vec![(game, why.clone()), ("ok", Ok(Waiting::Collected))];
+            let said = left(&format!("u2{n}"), all(), true, false).unwrap_err();
+            assert!(said.contains("deletes them"), "{said}");
+            // Told so and still wanted: the others come back all the same.
+            assert_eq!(left(&format!("u3{n}"), all(), true, true).unwrap(), [game, "ok"]);
+        }
+        assert!(left("u4", vec![("locked", Ok(Waiting::Locked("why".into())))], false, false).is_ok(), "the reinstall question said so already");
+    }
 
     #[test]
     fn two_entries_can_be_one_app() {

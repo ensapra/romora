@@ -23,6 +23,7 @@
   import BiosHelp from "./BiosHelp.svelte";
   import SaveConvertDialog from "$lib/features/play/SaveConvertDialog.svelte";
   import ReinstallDialog from "$lib/features/info/ReinstallDialog.svelte";
+  import UninstallAnywayDialog from "$lib/features/info/UninstallAnywayDialog.svelte";
   import SaveQuestionDialog from "$lib/features/play/SaveQuestionDialog.svelte";
   import { cancelDownload } from "$lib/state/downloads.svelte";
   import { askDownload, dismissInstall, prepareGame } from "$lib/state/installs.svelte";
@@ -237,6 +238,11 @@
   {/if}
 </div>
 
+{#if lib.uninstallAnyway}
+  <!-- On its own: it can come up while the question below that led to it is still open. -->
+  {@const ask = lib.uninstallAnyway}
+  {#key ask}<UninstallAnywayDialog name={ask.name} why={ask.why} onAnswer={ask.answer} />{/key}
+{/if}
 {#if lib.saveQuestion}
   {@const ask = lib.saveQuestion}
   {#key ask}<SaveQuestionDialog game={ask.game} question={ask.question} onAnswer={ask.answer} />{/key}

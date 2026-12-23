@@ -47,7 +47,8 @@ pub struct OnRomm {
 }
 
 impl OnRomm {
-    pub async fn of(app: &AppHandle, game: &GameFile) -> Self {
+    /// `_held`: [`OnRomm::asks`] changes the sync records, so no sync may be running.
+    pub async fn of(app: &AppHandle, game: &GameFile, _held: &saves::SyncHeld) -> Self {
         let lib = app.state::<Library>();
         let id = match lib.rom(&game.id) {
             _ if !lib.saves_on_romm() => Ok(None),
@@ -83,9 +84,33 @@ pub fn note(save_dir: &Path, program: &str, on_romm: bool) -> Option<String> {
     saves::has_save(save_dir).then(|| format!("Your save isn't in {program} yet: it only makes its save folder when a game runs. Close it once it has started, then press Play again to continue your save. {then}."))
 }
 
+/// What the player has to know when a save of `title` only went to the backups (see [`settle`]).
+pub fn kept_aside(title: &str) -> String {
+    format!("{title} had a new save that didn't go on from the one in Romora. It is in the game's backups; the save in use stays as it was.")
+}
+
+/// `asks`, noting in `aside` when the answer leaves a new save in the backups only.
+pub fn noting<'a>(asks: Asks<'a>, aside: &'a std::sync::atomic::AtomicBool) -> impl Fn(&str, &[u8]) -> Result<bool, String> + 'a {
+    move |file, held| {
+        let asked = asks(file, held)?;
+        aside.fetch_or(!asked, std::sync::atomic::Ordering::Relaxed);
+        Ok(asked)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_save_kept_only_in_the_backups_is_never_kept_quiet() {
+        let aside = std::sync::atomic::AtomicBool::new(false);
+        assert!(noting(&|_, _| Ok(true), &aside)("a.sav", b"x").unwrap());
+        assert!(!aside.load(std::sync::atomic::Ordering::Relaxed), "the player is asked");
+        assert!(!noting(&|_, _| Ok(false), &aside)("a.sav", b"x").unwrap());
+        assert!(noting(&|_, _| Ok(true), &aside)("b.sav", b"x").unwrap());
+        assert!(aside.load(std::sync::atomic::Ordering::Relaxed));
+    }
 
     #[test]
     fn the_player_hears_of_a_save_that_is_not_in_the_program_yet() {
