@@ -17,11 +17,10 @@
   import { applyTheme } from "$lib/state/prefs.svelte";
   import { lib, loadGames } from "$lib/state/state.svelte";
   import { followSystemInsets } from "$lib/utils/insets";
+  import { settingsWindow } from "$lib/state/settingsWindow.svelte";
   import { checkRomm, startRommWatch } from "$lib/state/rommStatus.svelte";
 
   let setup = $state<SetupState | null>(null);
-  let settingsOpen = $state(false);
-  let settingsPage = $state<string | undefined>(undefined);
   let dismissed = $state("");
   let showNotice = $state(false);
   let showPlaying = $state(false);
@@ -79,12 +78,12 @@
 {#if setup && !setup.source}
   <Welcome canPickFolder={setup.can_pick_folder} onDone={refreshSetup} />
 {:else if setup}
-  <Shell {setup} onOpenSettings={(page) => { settingsPage = page; settingsOpen = true; }} />
-  {#if settingsOpen}
+  <Shell {setup} />
+  {#if settingsWindow.open}
     <Settings
       {setup}
-      initialPage={settingsPage}
-      onClose={() => (settingsOpen = false)}
+      initialPage={settingsWindow.page}
+      onClose={() => (settingsWindow.open = false)}
       {onConnectionChanged}
     />
   {/if}

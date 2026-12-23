@@ -335,6 +335,16 @@ function setup(): SetupState {
   };
 }
 
+/** RomM can be made unreachable (`localStorage["romora-preview-romm-down"]` holds what it says),
+ * to see and test how Romora behaves without it and once it is back. */
+const rommDown = () => {
+  try {
+    return localStorage.getItem("romora-preview-romm-down");
+  } catch {
+    return null;
+  }
+};
+
 function currentRommAccount(): { url: string; username: string } | null {
   const { romm_url: url, username } = setup();
   return url && username ? { url, username } : savedSetup()?.savesAccount ?? null;
@@ -571,6 +581,9 @@ const details: [string[], number][] = [
   [["Platformer"], 1992], [["Puzzle"], 1989], [["Action", "RPG"], 1997], [["Platformer", "Adventure"], 1998],
 ];
 
+/** RomM's game list has been read once, so it still shows while RomM is gone. */
+let listed = false;
+
 export async function call<T>(cmd: string, args: any = {}): Promise<T> {
   await sleep(cmd === "list_games" ? 500 : 250);
   switch (cmd) {
@@ -680,6 +693,9 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       store({}); // not null, so `?demo` doesn't sign straight back in
       return undefined as T;
     case "list_games":
+      // Like the app: without RomM, only a list seen before can still be shown.
+      if (rommDown() && currentRommAccount() && (args.refresh || !listed)) throw rommDown();
+      listed = true;
       if (!announcedSaves) {
         announcedSaves = true;
         setTimeout(() => emit("saves-synced", { uploaded: [], downloaded: [], conflicts: [], errors: [], not_downloaded: [...savesNotHere].map((game_id) => ({ game_id })) }), 400);
@@ -692,6 +708,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "romm_sign_in_again":
       await sleep(400);
+      localStorage.removeItem("romora-preview-romm-down");
       return undefined as T;
     case "native_setup_available":
       // No port in the preview ships a recomplauncher setup profile.
@@ -839,6 +856,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
       }
       const rommAccount = currentRommAccount();
       if (!rommAccount) return { ok: false, message: "RomM is not set up" } as T;
+      const down = rommDown();
+      if (down) return { ok: false, message: down } as T;
       return { ok: true, message: `Connected to ${rommAccount.url.replace(/^https?:\/\//, "")} · RomM 4.4, signed in as ${rommAccount.username}` } as T;
     }
     case "download_settings":
@@ -962,6 +981,7 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     case "refresh_saves":
     case "sync_game_saves": {
       await sleep(900);
+      if (rommDown()) throw rommDown();
       // Saves that were not here come down through Downloads, like the real sync.
       const pulled = savesNotHere.has(String(args.id)) ? [String(args.id)] : [];
       for (const id of pulled) {
@@ -1000,6 +1020,8 @@ export async function call<T>(cmd: string, args: any = {}): Promise<T> {
     }
     case "check_saves": {
       await sleep(300);
+      const gone = rommDown();
+      if (gone) return { game_id: args.id, when: "before_play", unreachable: gone, sign_in: /sign/i.test(gone), has_save: true, conflicts: [], gone_from_romm: [] } as T;
       const open = mockConflictOpen && args.id === mockConflict.game_id;
       return { game_id: args.id, when: "before_play", unreachable: null, sign_in: false, has_save: true, conflicts: open ? [mockConflict] : [], gone_from_romm: [] } as T;
     }

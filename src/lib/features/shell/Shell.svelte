@@ -2,6 +2,8 @@
   import { onMount, tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { romm } from "$lib/state/rommStatus.svelte";
+  import { refresh, refreshAll } from "$lib/state/refresh.svelte";
+  import { openSettings } from "$lib/state/settingsWindow.svelte";
   import StatusDot from "$lib/ui/StatusDot.svelte";
   import { api, inApp, onCatalogChanged, type Game, type GameRef, type SetupState, type StoreItem } from "$lib/api/api";
   import { coverSrc } from "$lib/state/artwork.svelte";
@@ -43,7 +45,7 @@
   import { appSheet, catalog, catalogItem, closeApp, hideApp, nav, setCatalog, showApp } from "$lib/state/catalog.svelte";
   import AppInfo from "$lib/features/info/AppInfo.svelte";
 
-  let { setup, onOpenSettings }: { setup: SetupState; onOpenSettings: (page?: string) => void } = $props();
+  let { setup }: { setup: SetupState } = $props();
   const rommLabel = $derived(
     romm.state === "ok" ? "RomM connected" : romm.state === "error" ? "RomM not connected" : "Checking RomM…",
   );
@@ -234,7 +236,7 @@
         return true;
       }
       if (a === "menu") {
-        onOpenSettings();
+        openSettings();
         return true;
       }
       if (a === "search") {
@@ -309,15 +311,15 @@
       </div>
       {#if romm.state !== "off"}
         <!-- Is RomM reachable and signed in? Opens Settings › RomM, which says more. -->
-        <button class="btn ghost romm-status" onclick={() => onOpenSettings("romm")} title={romm.message || rommLabel} aria-label={`${rommLabel}. ${romm.message}`}>
+        <button class="btn ghost romm-status" onclick={() => openSettings("romm")} title={romm.message || rommLabel} aria-label={`${rommLabel}. ${romm.message}`}>
           <StatusDot state={romm.state} />
           <span class="label">RomM</span>
         </button>
       {/if}
-      <button class="btn ghost square" onclick={() => loadGames(true)} title="Refresh library" aria-label="Refresh library" disabled={lib.loading}>
-        <svg viewBox="0 0 24 24" class:spin={lib.loading}><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
+      <button class="btn ghost square" onclick={() => refreshAll()} title="Refresh the library and reconnect to RomM" aria-label="Refresh library" disabled={refresh.running}>
+        <svg viewBox="0 0 24 24" class:spin={refresh.running || lib.loading}><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
       </button>
-      <button class="btn ghost square" onclick={() => onOpenSettings()} title="Settings" aria-label="Settings">
+      <button class="btn ghost square" onclick={() => openSettings()} title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="m9 3-.5 2-1.6.9-2-.6-3 5.2 1.5 1.5v2L2 15.5l3 5.2 2-.6 1.6.9.5 2h6l.5-2 1.6-.9 2 .6 3-5.2-1.5-1.5v-2L22 10.5l-3-5.2-2 .6-1.6-.9L15 3z" transform="translate(1 0) scale(.92)" /></svg>
       </button>
     </div>

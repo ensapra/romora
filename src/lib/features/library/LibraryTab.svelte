@@ -7,7 +7,8 @@
   import FolderHead from "$lib/components/FolderHead.svelte";
   import ConsoleArt from "$lib/components/ConsoleArt.svelte";
   import AppTile from "$lib/components/AppTile.svelte";
-  import { gameState, lib, loadGames } from "$lib/state/state.svelte";
+  import { gameState, lib } from "$lib/state/state.svelte";
+  import { refresh, refreshAll } from "$lib/state/refresh.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { focusFirst, focusItem, onAction } from "$lib/state/gamepad.svelte";
   import { edgeFade } from "$lib/utils/edgeFade";
@@ -161,10 +162,10 @@
 
 {#if appSheet.id && appSheet.rail}
   <AppRail />
-{:else if lib.error}
+{:else if lib.error && !lib.games.length}
   <div class="empty">
     <p class="error">{lib.error}</p>
-    <button class="btn" onclick={() => loadGames(true)}>Try again</button>
+    <button class="btn" onclick={() => refreshAll()} disabled={refresh.running}>Try again</button>
   </div>
 {:else if lib.loading && lib.games.length === 0}
   <GridSkeleton />

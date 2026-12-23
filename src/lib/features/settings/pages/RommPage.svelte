@@ -5,6 +5,7 @@
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import { api, type SetupState } from "$lib/api/api";
   import StatusDot from "$lib/ui/StatusDot.svelte";
+  import { refreshAll } from "$lib/state/refresh.svelte";
   import { checkRomm, reportRomm, romm } from "$lib/state/rommStatus.svelte";
 
   // RomM has its own section for now (Pau 2026-12-07); later it moves to an Addon SDK.
@@ -29,7 +30,7 @@
         rommSignedIn = true;
         await onConnectionChanged();
       } else {
-        await checkRomm();
+        await refreshAll({ quiet: true });
       }
     } catch (e) {
       rommNote = { ok: false, text: String(e) };
