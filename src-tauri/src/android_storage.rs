@@ -1,13 +1,13 @@
 //! Android Storage Access Framework bridge.
 //!
 //! SAF URIs are opaque document identifiers, never `PathBuf`s. Listing reads provider
-//! metadata; callers stage only the selected game directory or imported files into the
+//! metadata; callers stage only the selected game into the
 //! app's private storage before passing a normal filesystem path to the launcher.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Wry, plugin::{Builder, PluginApi, PluginHandle}, Manager};
+use tauri::{AppHandle, Wry, plugin::{Builder, PluginHandle}, Manager};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -15,16 +15,6 @@ pub struct SafTreeSelection {
     pub kind: String,
     pub uri: String,
     pub label: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct SafFileSelection {
-    pub kind: String,
-    pub uri: String,
-    pub name: String,
-    pub mime_type: Option<String>,
-    pub size: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -58,17 +48,12 @@ struct TreeRequest<'a> { tree_uri: &'a str }
 #[cfg(target_os = "android")]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CopyDocumentRequest<'a> { uri: &'a str, destination: String, job_id: Option<&'a str>, max_bytes: Option<u64> }
+struct CopyDocumentRequest<'a> { uri: &'a str, destination: String, max_bytes: Option<u64> }
 
 #[cfg(target_os = "android")]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CopyDirectoryRequest<'a> { tree_uri: &'a str, document_uri: &'a str, destination: String, job_id: Option<&'a str> }
-
-#[cfg(target_os = "android")]
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct CancelCopyRequest<'a> { job_id: &'a str }
+struct CopyDirectoryRequest<'a> { tree_uri: &'a str, document_uri: &'a str, destination: String }
 
 #[cfg(target_os = "android")]
 #[derive(Deserialize)]
@@ -77,10 +62,6 @@ struct EntriesResponse { entries: Vec<SafEntry> }
 #[cfg(target_os = "android")]
 #[derive(Deserialize)]
 struct PathResponse { path: PathBuf }
-
-#[cfg(target_os = "android")]
-#[derive(Deserialize)]
-struct FilesResponse { files: Vec<SafFileSelection> }
 
 #[cfg(target_os = "android")]
 pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
@@ -104,26 +85,6 @@ fn handle(app: &AppHandle<Wry>) -> Result<tauri::State<'_, AndroidStoragePlugin>
 pub async fn android_pick_tree(app: AppHandle<Wry>) -> Result<Option<SafTreeSelection>, String> {
     #[cfg(target_os = "android")]
     { return handle(&app)?.0.run_mobile_plugin("pickTree", ()).map_err(|e| e.to_string()); }
-    #[cfg(not(target_os = "android"))]
-    { let _ = app; Err("The Storage Access Framework is available on Android only.".into()) }
-}
-
-/// Open the system multi-file picker and persist read access for each selected document.
-#[tauri::command]
-pub async fn android_pick_files(app: AppHandle<Wry>) -> Result<Vec<SafFileSelection>, String> {
-    #[cfg(target_os = "android")]
-    {
-        let response: FilesResponse = handle(&app)?.0.run_mobile_plugin("pickFiles", ()).map_err(|e| e.to_string())?;
-        return Ok(response.files);
-    }
-    #[cfg(not(target_os = "android"))]
-    { let _ = app; Err("The Storage Access Framework is available on Android only.".into()) }
-}
-
-#[tauri::command]
-pub async fn android_pick_image(app: AppHandle<Wry>) -> Result<Option<SafFileSelection>, String> {
-    #[cfg(target_os = "android")]
-    { return handle(&app)?.0.run_mobile_plugin("pickImage", ()).map_err(|e| e.to_string()); }
     #[cfg(not(target_os = "android"))]
     { let _ = app; Err("The Storage Access Framework is available on Android only.".into()) }
 }
@@ -162,17 +123,11 @@ pub async fn list_tree(app: &AppHandle<Wry>, tree_uri: &str) -> Result<Vec<SafEn
 pub async fn copy_directory(
     app: &AppHandle<Wry>, tree_uri: &str, document_uri: &str, destination: &Path,
 ) -> Result<PathBuf, String> {
-    copy_directory_cancellable(app, tree_uri, document_uri, destination, None).await
-}
-
-pub async fn copy_directory_cancellable(
-    app: &AppHandle<Wry>, tree_uri: &str, document_uri: &str, destination: &Path, job_id: Option<&str>,
-) -> Result<PathBuf, String> {
     #[cfg(target_os = "android")]
     {
         let response: PathResponse = handle(app)?.0
             .run_mobile_plugin("copyDirectory", CopyDirectoryRequest {
-                tree_uri, document_uri, destination: destination.to_string_lossy().into_owned(), job_id,
+                tree_uri, document_uri, destination: destination.to_string_lossy().into_owned(),
             })
             .map_err(|e| e.to_string())?;
         return Ok(response.path);
@@ -181,38 +136,17 @@ pub async fn copy_directory_cancellable(
     { let _ = (app, tree_uri, document_uri, destination); Err("SAF staging is available on Android only.".into()) }
 }
 
-/// Stage one imported ROM or companion file into app-private storage.
-pub async fn copy_document(app: &AppHandle<Wry>, uri: &str, destination: &Path) -> Result<PathBuf, String> {
-    copy_document_cancellable_limited(app, uri, destination, None, None).await
-}
-
-pub async fn copy_document_cancellable(app: &AppHandle<Wry>, uri: &str, destination: &Path, job_id: Option<&str>) -> Result<PathBuf, String> {
-    copy_document_cancellable_limited(app, uri, destination, job_id, None).await
-}
-
-pub async fn copy_document_limited(app: &AppHandle<Wry>, uri: &str, destination: &Path, max_bytes: u64) -> Result<PathBuf, String> {
-    copy_document_cancellable_limited(app, uri, destination, None, Some(max_bytes)).await
-}
-
-pub async fn copy_document_cancellable_limited(app: &AppHandle<Wry>, uri: &str, destination: &Path, job_id: Option<&str>, max_bytes: Option<u64>) -> Result<PathBuf, String> {
+/// Stage one ROM or picture into app-private storage. `max_bytes` refuses a larger file.
+pub async fn copy_document(app: &AppHandle<Wry>, uri: &str, destination: &Path, max_bytes: Option<u64>) -> Result<PathBuf, String> {
     #[cfg(target_os = "android")]
     {
         let response: PathResponse = handle(app)?.0
-            .run_mobile_plugin("copyDocument", CopyDocumentRequest { uri, destination: destination.to_string_lossy().into_owned(), job_id, max_bytes })
+            .run_mobile_plugin("copyDocument", CopyDocumentRequest { uri, destination: destination.to_string_lossy().into_owned(), max_bytes })
             .map_err(|e| e.to_string())?;
         return Ok(response.path);
     }
     #[cfg(not(target_os = "android"))]
-    { let _ = (app, uri, destination); Err("SAF staging is available on Android only.".into()) }
-}
-
-pub fn cancel_copy(app: &AppHandle<Wry>, job_id: &str) {
-    #[cfg(target_os = "android")]
-    if let Ok(plugin) = handle(app) {
-        let _ = plugin.0.run_mobile_plugin::<serde_json::Value>("cancelCopy", CancelCopyRequest { job_id });
-    }
-    #[cfg(not(target_os = "android"))]
-    let _ = (app, job_id);
+    { let _ = (app, uri, destination, max_bytes); Err("SAF staging is available on Android only.".into()) }
 }
 
 /// Check persisted permission and volume availability. This deliberately returns a status

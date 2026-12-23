@@ -867,19 +867,6 @@ impl Addons {
         self.save_prefs(&p);
     }
 
-    /// The installed ports and emulators that only this Addon lists: they stay installed and
-    /// playable with what Romora already set up, but can't be updated or reinstalled.
-    pub fn removal_impact(&self, id: &str) -> Vec<String> {
-        let installed = crate::apps::installed_in(&crate::apps::app_dirs(&self.app.state::<crate::library::Library>()));
-        let all = entries();
-        installed
-            .into_iter()
-            .filter_map(|(_, i)| {
-                let m = all.iter().find(|m| m.id == i.id)?;
-                (m.sources.len() == 1 && m.sources[0].addon == id).then(|| m.name.clone())
-            })
-            .collect()
-    }
 }
 
 /// Whether a default Addon starts switched on when Romora first installs it: as the setting it
@@ -1129,14 +1116,6 @@ pub struct Check {
     pub message: String,
 }
 
-/// Refreshes every enabled Addon's catalog now.
-#[tauri::command]
-pub async fn addons_refresh(app: AppHandle) -> Result<Vec<View>, String> {
-    let addons = app.state::<Addons>();
-    addons.refresh_due(true).await;
-    Ok(all_views(&app))
-}
-
 /// What an Addon at an address or in a file is, before installing it.
 #[derive(Serialize)]
 pub struct Preview {
@@ -1185,11 +1164,6 @@ pub async fn addon_preview(app: AppHandle, from: String) -> Result<Preview, Stri
 pub async fn addon_install(app: AppHandle, from: String) -> Result<View, String> {
     let pkg = read_package(&from).await?;
     app.state::<Addons>().install(pkg).await
-}
-
-#[tauri::command]
-pub fn addon_removal_impact(addons: State<'_, Addons>, id: String) -> Vec<String> {
-    addons.removal_impact(&id)
 }
 
 #[tauri::command]
@@ -1270,17 +1244,6 @@ fn listing(from: &str, text: &str) -> Listing {
             Listing { name: id.clone(), id, description: String::new(), version: String::new(), from: from.to_string(), capabilities: Vec::new(), lists: false, problem: Some(e) }
         }
     }
-}
-
-/// Which Addon a project installs from.
-#[tauri::command]
-pub fn set_source_choice(app: AppHandle, id: String, addon: String) -> Result<(), String> {
-    let lib = app.state::<crate::library::Library>();
-    lib.update_config(|c| {
-        c.settings.source_choices.insert(id, addon);
-    })?;
-    app.state::<Addons>().publish();
-    Ok(())
 }
 
 #[cfg(test)]

@@ -117,11 +117,6 @@ impl Library {
         self.data_dir.join(place.default_name())
     }
 
-    /// Where Add ROMs copies games to. It becomes a folder source of its own.
-    pub(crate) fn imported_games_root(&self) -> PathBuf {
-        self.data_dir.join("imported-games")
-    }
-
     /// Where a kind of file lives now: the player's choice, or the default.
     pub fn folder(&self, place: Place) -> PathBuf {
         let cfg = self.config.locked();
@@ -334,15 +329,6 @@ impl Library {
         };
         self.source_roms.locked().insert(source_id.to_string(), roms.clone());
         Ok(roms)
-    }
-
-    pub(crate) fn forget_source_roms(&self, source_id: &str) {
-        if source_id == AppConfig::PRIMARY {
-            self.forget_roms();
-        } else {
-            self.source_roms.locked().remove(source_id);
-            let _ = std::fs::remove_file(self.cache_dir.join("source-catalogs").join(format!("{}.json", sanitize(source_id))));
-        }
     }
 
     pub(crate) fn source_config(&self, source_id: &str) -> Option<SourceConfig> {

@@ -51,6 +51,7 @@ pub(super) fn android_game_left(running: &mut Option<Running>, game_id: &str) ->
 
 #[derive(Clone, Copy)]
 pub(super) enum SessionCompletion {
+    #[cfg(not(target_os = "android"))]
     ProcessExited,
     /// Android: Romora came back to the front; the game may still be open behind it.
     ReturnedToApp,

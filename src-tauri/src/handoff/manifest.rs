@@ -36,6 +36,7 @@ pub struct Launch {
     pub rom_args: Vec<String>,
     #[serde(default)]
     pub options: BTreeMap<String, Vec<String>>,
+    #[cfg(not(target_os = "android"))]
     #[serde(default)]
     pub env: BTreeMap<String, String>,
     /// Android: the game sends the launcher's `handoff_closed` notice when it closes.
@@ -265,6 +266,7 @@ impl Handoff {
     }
 
     /// `launch.env` without anything that could change how the program itself is loaded.
+    #[cfg(not(target_os = "android"))]
     pub fn env(&self) -> Vec<(String, String)> {
         const BLOCKED: &[&str] = &["PATH", "HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "HANDOFF"];
         self.launch

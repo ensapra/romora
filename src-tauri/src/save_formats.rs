@@ -97,6 +97,7 @@ fn archive_id(id: &str) -> String {
 }
 
 /// The archive of a port whose setup profile says where its saves are.
+#[cfg(not(target_os = "android"))]
 pub fn port_archive(id: &str) -> String {
     format!("{}{PORT_ARCHIVE}", archive_id(id))
 }

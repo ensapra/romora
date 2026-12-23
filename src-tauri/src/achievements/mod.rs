@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
+#[cfg(not(target_os = "android"))]
 use crate::autosetup::achievements::Login;
 use crate::library::{GameFile, Library};
 
@@ -98,7 +99,8 @@ impl Achievements {
         Ok(())
     }
 
-    /// The sign-in emulators get, when the player signed in with their password.
+    /// Desktop: the sign-in emulators get, when the player signed in with their password.
+    #[cfg(not(target_os = "android"))]
     pub fn emulator_login(&self) -> Option<Login> {
         let a = self.account()?;
         Some(Login { user: a.user, token: a.token?, login_time: a.login_time })

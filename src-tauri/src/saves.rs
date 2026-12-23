@@ -660,12 +660,6 @@ pub async fn save_dir(lib: &Library, game_id: &str) -> Result<PathBuf, String> {
 
 // ---------- Commands ----------
 
-/// The RomM game ID whose saves are shared by this game, if any.
-#[tauri::command]
-pub async fn romm_game_id(lib: State<'_, Library>, id: String) -> Result<Option<String>, String> {
-    Ok(synced_rom(&lib, &id).await?.map(|rom| format!("romm:{}", rom.id)))
-}
-
 /// Syncs one game's saves now.
 #[tauri::command]
 pub async fn sync_game_saves(app: AppHandle, id: String) -> Result<Report, String> {
@@ -1100,12 +1094,6 @@ pub async fn import_save(app: AppHandle, lib: State<'_, Library>, id: String, pa
     let report = sync_games(&lib, vec![rom], files.into_iter().map(|(name, _)| (name, Keep::Device)).collect()).await?;
     let _ = app.emit("saves-synced", &report);
     Ok(report)
-}
-
-/// The folder for a game's saves on this device.
-#[tauri::command]
-pub async fn game_save_dir(lib: State<'_, Library>, id: String) -> Result<String, String> {
-    Ok(save_dir(&lib, &id).await?.to_string_lossy().into_owned())
 }
 
 #[derive(Serialize)]

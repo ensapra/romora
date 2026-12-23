@@ -45,6 +45,7 @@ pub enum Outcome {
 
 impl Outcome {
     /// A desktop exit code (None when the process was killed) and what it printed.
+    #[cfg(not(target_os = "android"))]
     pub fn from_exit(code: Option<i32>, stdout: &str, stderr: &str) -> Self {
         let message = || {
             let text = stderr.trim();
@@ -79,6 +80,7 @@ impl Outcome {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn missing_ids(stdout: &str) -> Vec<String> {
     serde_json::from_str::<serde_json::Value>(stdout.trim())
         .ok()

@@ -10,7 +10,6 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
-import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import org.json.JSONArray
@@ -18,8 +17,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InterruptedIOException
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 @InvokeArg
@@ -31,7 +28,6 @@ class TreeArgs {
 class CopyDocumentArgs {
   lateinit var uri: String
   lateinit var destination: String
-  var jobId: String? = null
   var maxBytes: Long? = null
 }
 
@@ -40,11 +36,7 @@ class CopyDirectoryArgs {
   lateinit var treeUri: String
   lateinit var documentUri: String
   lateinit var destination: String
-  var jobId: String? = null
 }
-
-@InvokeArg
-class CancelCopyArgs { lateinit var jobId: String }
 
 @InvokeArg
 class ProviderArgs { lateinit var authority: String }
@@ -64,14 +56,6 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
   private val maxDepth = 32
   private val maxEntries = 50_000
   private val io = Executors.newFixedThreadPool(2)
-  private val cancelledCopies = ConcurrentHashMap.newKeySet<String>()
-
-  @Command
-  fun cancelCopy(invoke: Invoke) {
-    val args = invoke.parseArgs(CancelCopyArgs::class.java)
-    cancelledCopies.add(args.jobId)
-    invoke.resolve()
-  }
 
   @Command
   fun pickTree(invoke: Invoke) {
@@ -94,57 +78,10 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     try {
       val uri = result.data?.data ?: throw IOException("The folder picker returned no folder")
       persistGrant(uri, result.data?.flags ?: 0)
-      val label = displayName(uri) ?: "Selected folder"
+      val label = displayName(uri)
       invoke.resolve(JSObject().put("kind", "saf-tree").put("uri", uri.toString()).put("label", label))
     } catch (e: Exception) {
       invoke.reject("Could not keep access to that folder. Choose it again: ${e.message ?: "permission was not granted"}")
-    }
-  }
-
-  @Command
-  fun pickFiles(invoke: Invoke) {
-    try {
-      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-        addCategory(Intent.CATEGORY_OPENABLE)
-        type = "*/*"
-        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-      }
-      startActivityForResult(invoke, intent, "pickFilesResult")
-    } catch (e: Exception) {
-      invoke.reject(e.message ?: "Could not open the file picker")
-    }
-  }
-
-  @Command
-  fun pickImage(invoke: Invoke) {
-    try {
-      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-        addCategory(Intent.CATEGORY_OPENABLE)
-        type = "image/*"
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-      }
-      startActivityForResult(invoke, intent, "pickImageResult")
-    } catch (e: Exception) {
-      invoke.reject(e.message ?: "Could not open the image picker")
-    }
-  }
-
-  @ActivityCallback
-  fun pickImageResult(invoke: Invoke, result: ActivityResult) {
-    if (result.resultCode != Activity.RESULT_OK) {
-      invoke.resolve()
-      return
-    }
-    try {
-      val data = result.data ?: throw IOException("The image picker returned no image")
-      val uri = data.data ?: throw IOException("The image picker returned no image")
-      persistGrant(uri, data.flags)
-      val (name, mime, size) = metadata(uri)
-      invoke.resolve(JSObject().put("kind", "saf-file").put("uri", uri.toString()).put("name", name)
-        .put("mimeType", mime).put("size", size))
-    } catch (e: Exception) {
-      invoke.reject("Could not keep access to the selected image: ${e.message ?: "permission was not granted"}")
     }
   }
 
@@ -156,32 +93,6 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
       invoke.resolve(JSObject().put("path", root.absolutePath))
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not access Romora's private storage")
-    }
-  }
-
-  @ActivityCallback
-  fun pickFilesResult(invoke: Invoke, result: ActivityResult) {
-    if (result.resultCode != Activity.RESULT_OK) {
-      invoke.resolve(JSObject().put("files", JSArray()))
-      return
-    }
-    try {
-      val data = result.data ?: throw IOException("The file picker returned no files")
-      val uris = mutableListOf<Uri>()
-      data.data?.let { uris.add(it) }
-      data.clipData?.let { clip ->
-        uris.clear()
-        for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add)
-      }
-      val files = uris.distinct().map { uri ->
-        persistGrant(uri, data.flags)
-        val (name, mime, size) = metadata(uri)
-        JSObject().put("kind", "saf-file").put("uri", uri.toString()).put("name", name)
-          .put("mimeType", mime).put("size", size)
-      }
-      invoke.resolve(JSObject().put("files", JSArray.from(files.toTypedArray())))
-    } catch (e: Exception) {
-      invoke.reject("Could not keep access to the selected files: ${e.message ?: "permission was not granted"}")
     }
   }
 
@@ -228,12 +139,10 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         val uri = Uri.parse(args.uri)
         requirePersisted(uri)
         val destination = safeDestination(args.destination)
-        copyUri(uri, destination, args.jobId, args.maxBytes)
-        args.jobId?.let(cancelledCopies::remove)
+        copyUri(uri, destination, args.maxBytes)
         invoke.resolve(JSObject().put("path", destination.absolutePath))
       } catch (e: Exception) {
-        invoke.reject(if (e.message == "cancelled") "cancelled" else accessError(e))
-        args.jobId?.let(cancelledCopies::remove)
+        invoke.reject(accessError(e))
       }
     }
   }
@@ -249,12 +158,10 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         validateDocumentUnderTree(treeUri, directoryUri)
         val destination = safeDestination(args.destination)
         if (!isDirectory(treeUri, directoryUri)) throw IOException("The selected game folder is no longer available")
-        copyDirectoryContents(treeUri, directoryUri, destination, 0, args.jobId)
-        args.jobId?.let(cancelledCopies::remove)
+        copyDirectoryContents(treeUri, directoryUri, destination, 0)
         invoke.resolve(JSObject().put("path", destination.absolutePath))
       } catch (e: Exception) {
-        invoke.reject(if (e.message == "cancelled") "cancelled" else accessError(e))
-        args.jobId?.let(cancelledCopies::remove)
+        invoke.reject(accessError(e))
       }
     }
   }
@@ -381,7 +288,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         if (refresh && !target.exists() && !target.mkdirs()) throw IOException("Could not create the save snapshot folder")
         copied += pullTree(tree, child.id, target, depth + 1, count, refresh)
       } else if (!target.exists() || (if (refresh) child.modified != target.lastModified() || child.size != target.length() else child.modified > target.lastModified())) {
-        copyUri(DocumentsContract.buildDocumentUriUsingTree(tree, child.id), target, null)
+        copyUri(DocumentsContract.buildDocumentUriUsingTree(tree, child.id), target)
         if (child.modified > 0) target.setLastModified(child.modified)
         copied++
       }
@@ -464,22 +371,10 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     if (!held) throw SecurityException("Folder access was revoked")
   }
 
-  private fun displayName(uri: Uri): String? {
-    val documentUri = if (DocumentsContract.isTreeUri(uri)) {
-      DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
-    } else uri
-    return metadata(documentUri).first
-  }
-
-  private fun metadata(uri: Uri): Triple<String, String?, Long?> {
-    activity.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-      DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c ->
-      if (c.moveToFirst()) {
-        val name = c.getString(0) ?: uri.lastPathSegment ?: "document"
-        val mime = c.getString(1)?.takeUnless { it == "vnd.android.document/directory" }
-        val size = if (c.isNull(2)) null else c.getLong(2)
-        return Triple(name, mime, size)
-      }
+  private fun displayName(treeUri: Uri): String {
+    val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+    activity.contentResolver.query(documentUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+      if (c.moveToFirst()) return c.getString(0) ?: documentUri.lastPathSegment ?: "Selected folder"
     }
     throw IOException("The document is missing or its provider is unavailable")
   }
@@ -516,9 +411,8 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     return mime == DocumentsContract.Document.MIME_TYPE_DIR
   }
 
-  private fun copyDirectoryContents(treeUri: Uri, directoryUri: Uri, destination: File, depth: Int, jobId: String?) {
+  private fun copyDirectoryContents(treeUri: Uri, directoryUri: Uri, destination: File, depth: Int) {
     if (depth > maxDepth) throw IOException("The selected game folder is nested too deeply")
-    checkCopy(jobId)
     destination.mkdirs()
     val docId = DocumentsContract.getDocumentId(directoryUri)
     val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
@@ -531,9 +425,9 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
         val target = safeDestination(File(destination, name).absolutePath)
         if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-          copyDirectoryContents(treeUri, childUri, target, depth + 1, jobId)
+          copyDirectoryContents(treeUri, childUri, target, depth + 1)
         } else {
-          copyUri(childUri, target, jobId)
+          copyUri(childUri, target)
         }
       }
     } ?: throw IOException("The selected game folder is no longer available")
@@ -549,29 +443,21 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
     return output
   }
 
-  private fun copyUri(uri: Uri, destination: File, jobId: String?, maxBytes: Long? = null) {
+  private fun copyUri(uri: Uri, destination: File, maxBytes: Long? = null) {
     val parent = destination.parentFile ?: throw IOException("Invalid destination")
     if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create the import folder")
     val temporary = File(destination.absolutePath + ".part")
-    val totalBytes = runCatching { metadata(uri).third ?: 0L }.getOrDefault(0L)
     var copiedBytes = 0L
-    var lastProgress = 0L
     val input = activity.contentResolver.openInputStream(uri) ?: throw IOException("The document was removed or access was revoked")
     try {
       input.use { source -> FileOutputStream(temporary).use { target ->
         val buffer = ByteArray(1024 * 1024)
         while (true) {
-          checkCopy(jobId)
           val count = source.read(buffer)
           if (count < 0) break
           if (maxBytes != null && copiedBytes + count > maxBytes) throw IOException("Artwork exceeds the 8 MB limit.")
           target.write(buffer, 0, count)
           copiedBytes += count
-          val now = System.currentTimeMillis()
-          if (jobId != null && (now - lastProgress >= 200 || (totalBytes > 0 && copiedBytes >= totalBytes))) {
-            lastProgress = now
-            trigger("copy-progress", JSObject().put("jobId", jobId).put("received", copiedBytes).put("total", totalBytes))
-          }
         }
         target.fd.sync()
       } }
@@ -581,10 +467,6 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
       temporary.delete()
       throw e
     }
-  }
-
-  private fun checkCopy(jobId: String?) {
-    if (jobId != null && cancelledCopies.contains(jobId)) throw InterruptedIOException("cancelled")
   }
 
   private fun accessError(e: Exception): String {

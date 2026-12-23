@@ -61,13 +61,6 @@ pub fn queue_app_version(app: &AppHandle, id: &str, version: Option<String>) -> 
     Ok(job_id)
 }
 
-/// Queues a RomM game for download. Progress arrives as `download-progress` events and the
-/// end as one `download-finished` event, both with id `romm:<id>`.
-#[tauri::command]
-pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
-    queue_game(&app, &id).map(drop)
-}
-
 /// Installs a catalog application through the download queue (on Android the queue ends by
 /// opening Android's install screen for the APK).
 /// An app the player installs from its store page instead answers with that page, for the

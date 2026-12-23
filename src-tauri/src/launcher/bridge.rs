@@ -387,6 +387,7 @@ impl Put {
 
 /// Before launch: puts the game's current save where the emulator reads it. A different copy
 /// there goes to the game's backups, and so does the save of a playthrough the game left.
+#[cfg(not(target_os = "android"))]
 pub fn put_in_place(save_dir: &Path, bridge: &Bridge, rom: &Path) -> Result<Put, String> {
     put_through(save_dir, bridge, rom, |_| Ok(()))
 }

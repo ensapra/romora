@@ -137,16 +137,6 @@ impl AppConfig {
         primary.into_iter().chain(self.sources.iter().cloned()).collect()
     }
 
-    /// Forgets a source. Its files, downloads and saves stay where they are.
-    pub fn remove_source(&mut self, id: &str) -> bool {
-        if id == Self::PRIMARY {
-            return self.source.take().is_some();
-        }
-        let before = self.sources.len();
-        self.sources.retain(|source| source.id != id);
-        before != self.sources.len()
-    }
-
     /// Consolidates older independent connections without deleting downloaded files.
     pub fn single_romm(&mut self, downloads: &Path) {
         if matches!(self.source, Some(LibrarySource::Romm(_))) {
@@ -270,14 +260,11 @@ mod tests {
     }
 
     #[test]
-    fn first_source_comes_first_and_can_be_removed() {
+    fn first_source_comes_first() {
         let mut cfg = AppConfig { source: Some(LibrarySource::Local { path: "/games".into() }), ..Default::default() };
         cfg.sources.push(SourceConfig { id: "src-b".into(), name: "B".into(), source: LibrarySource::Local { path: "/more".into() }, legacy_ids: false });
         let ids: Vec<_> = cfg.all_sources().into_iter().map(|s| s.id).collect();
         assert_eq!(ids, ["legacy", "src-b"]);
-        assert!(cfg.remove_source("legacy"));
-        assert!(cfg.source.is_none());
-        assert_eq!(cfg.all_sources().len(), 1);
     }
 
     #[test]
@@ -297,20 +284,6 @@ mod tests {
         cfg.source = Some(LibrarySource::Local { path: "/chosen".into() });
         cfg.disconnect_romm("/downloads".into());
         assert!(matches!(&cfg.source, Some(LibrarySource::Local { path }) if path == Path::new("/chosen")));
-    }
-
-    #[test]
-    fn removing_a_source_only_removes_its_registry_entry() {
-        let dir = std::env::temp_dir().join(format!("romora-source-remove-{}", std::process::id()));
-        let game = dir.join("roms/snes/game.sfc");
-        std::fs::create_dir_all(game.parent().unwrap()).unwrap();
-        std::fs::write(&game, b"owned by the player").unwrap();
-        let mut cfg = AppConfig::default();
-        cfg.sources.push(SourceConfig { id: "folder-a".into(), name: "A".into(), source: LibrarySource::Local { path: dir.clone() }, legacy_ids: false });
-        assert!(cfg.remove_source("folder-a"));
-        assert!(cfg.sources.is_empty());
-        assert_eq!(std::fs::read(&game).unwrap(), b"owned by the player");
-        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

@@ -20,7 +20,6 @@ mod launcher;
 mod left_saves;
 mod library;
 mod locks;
-mod imports;
 #[cfg(desktop)]
 mod migrate;
 mod logging;
@@ -55,12 +54,6 @@ mod web_pictures;
 mod wildcard;
 
 use tauri::Manager;
-
-/// Every entry the enabled Addons list, merged by project.
-#[tauri::command]
-fn list_catalog() -> Vec<catalog::Manifest> {
-    catalog::all().as_ref().clone()
-}
 
 /// Display names of every console Romora knows, by RomM slug ("philips-cd-i" -> "Philips CD-i").
 #[tauri::command]
@@ -107,13 +100,6 @@ fn store_items() -> Vec<serde_json::Value> {
 async fn resolve_download(id: String, channel: Option<addons::releases::Channel>, version: Option<String>) -> Result<addons::releases::Download, String> {
     let manifest = catalog::find(&id).ok_or_else(|| format!("{id} is no longer listed by any Addon"))?;
     addons::releases::resolve(&manifest, catalog::current_platform(), channel, version.as_deref()).await
-}
-
-/// Every release of an entry this device can install, newest first, for picking a version.
-#[tauri::command]
-async fn list_releases(id: String) -> Result<Vec<addons::releases::Release>, String> {
-    let manifest = catalog::find(&id).ok_or_else(|| format!("{id} is no longer listed by any Addon"))?;
-    addons::releases::list(&manifest).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -228,15 +214,10 @@ pub fn run() {
             library::romm_disconnect,
             downloads::download_settings,
             downloads::set_download_settings,
-            addons::addons_refresh,
             addons::addon_preview,
             addons::addon_install,
-            addons::addon_removal_impact,
             addons::addon_remove,
             addons::addon_directory,
-            addons::set_source_choice,
-            list_catalog,
-            list_releases,
             app_updates::app_updates,
             apps::app_versions,
             apps::app_support,
@@ -252,28 +233,13 @@ pub fn run() {
             apk_update::install_apk_update,
             desktop_update::check_app_update,
             android_storage::android_pick_tree,
-            android_storage::android_pick_files,
-            android_storage::android_pick_image,
             library::setup_state,
-            library::list_source_types,
-            library::list_sources,
-            library::add_source,
-            library::add_folder_source,
-            library::add_romm_source,
-            library::remove_source,
             library::romm_probe,
             library::romm_login,
-            library::romm_login_saves,
             library::set_save_target,
             library::set_local_folder,
-            library::reset_setup,
             library::list_games,
             library::game_cover,
-            library::artwork_options,
-            library::choose_artwork,
-            library::set_custom_artwork,
-            library::clear_custom_artwork,
-            library::refresh_artwork,
             library::clear_artwork_cache,
             library::game_details,
             library::cached_game_details,
@@ -284,7 +250,6 @@ pub fn run() {
             library::prereleases,
             library::set_prereleases,
             library::list_saves,
-            saves::romm_game_id,
             saves::sync_game_saves,
             save_formats::save_compat,
             saves::resolve_save_conflict,
@@ -292,7 +257,6 @@ pub fn run() {
             saves::restore_save_backup,
             saves::import_save,
             saves::use_save,
-            saves::game_save_dir,
             saves::sync_settings,
             saves::set_backups_per_save,
             saves::clear_save_backups,
@@ -312,15 +276,12 @@ pub fn run() {
             downloads::install_app,
             apps::uninstall_app,
             apps::link_app,
-            platform::applications::android_permissions,
             platform::patched::app_patching,
             platform::patched::set_app_patching,
             platform::patched::needs_reinstall,
             platform::patched::uninstall_for_reinstall,
             launcher::container_rescue::old_container,
             launcher::container_rescue::clear_old_container,
-            platform::applications::open_android_permission,
-            downloads::download_game,
             downloads::list_downloads,
             downloads::pause_download,
             downloads::resume_download,
@@ -328,8 +289,6 @@ pub fn run() {
             downloads::resume_all_downloads,
             downloads::cancel_download,
             downloads::clear_finished_downloads,
-            imports::import_roms,
-            imports::cancel_import,
             library::remove_game,
             library::allow_delete_local,
             library::set_allow_delete_local,
