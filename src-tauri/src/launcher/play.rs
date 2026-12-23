@@ -473,7 +473,7 @@ pub(super) async fn run(
             }
         }
         let failure = match (&handoff, &handoff_saves) {
-            (Some(h), Some(s)) => match h.collect(s).await {
+            (Some(h), Some(s)) => match h.collect(app, &game, s).await {
                 // Another copy is still running (it started a second process): the next
                 // session's export picks these saves up.
                 Ok(crate::handoff::saves::Collected::Busy) => {

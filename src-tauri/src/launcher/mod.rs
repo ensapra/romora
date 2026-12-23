@@ -21,6 +21,7 @@ mod android;
 mod bundle;
 pub mod container_rescue;
 mod handoff;
+pub(crate) use handoff::uninstalled as forget_uninstalled;
 pub(crate) mod install;
 #[cfg(target_os = "android")]
 mod game_watch;

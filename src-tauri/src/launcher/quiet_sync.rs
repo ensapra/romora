@@ -150,7 +150,7 @@ pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<Wa
     let game = app.state::<Library>().game_file(game_id).await?;
     // A game with Handoff saves exports them itself; else the emulator's folder is read.
     if let Some((found, saves)) = handoff_saves(app, &game).await {
-        let collected = found.collect(&saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+        let collected = found.collect(app, &game, &saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
         return Ok(if collected == Collected::Busy { Waiting::StillOpen } else { Waiting::Collected });
     }
     match emulator_saves(app, &game)? {

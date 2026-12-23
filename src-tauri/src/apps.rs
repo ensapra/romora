@@ -378,11 +378,14 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
             crate::launcher::after_uninstall(&app, games);
         }
     }
+    let mut nothing_left = false;
     for (dir, info) in installed_in(&app_dirs(&app.state::<Library>())) {
         if info.id != id {
             continue;
         }
-        if info.linked {
+        let folder = dir.clone();
+        let linked = info.linked;
+        if linked {
             // The player's own copy stays where it is: only Romora's record goes.
             forget(&dir).await?;
         } else if info.files.is_empty() {
@@ -392,6 +395,10 @@ pub async fn uninstall_app(app: AppHandle, id: String) -> Result<(), String> {
             // only the release goes, and the folder too once nothing else is left in it.
             tauri::async_runtime::spawn_blocking(move || remove_release(&dir, &info)).await.map_err(|e| e.to_string())??;
         }
+        nothing_left |= !linked && !folder.exists();
+    }
+    if nothing_left {
+        crate::launcher::forget_uninstalled(&app, &id);
     }
     Ok(())
 }
