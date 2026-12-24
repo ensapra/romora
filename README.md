@@ -140,7 +140,7 @@ capability contract and the distinction between automated evidence and real-devi
   each with its Windows and Linux counterparts. Romora asks for Android permissions only when a
   step needs them, and syncs saves when you leave a game. Romora adds a small
   save bridge to the emulators and ports it installs, so even saves in their private folders
-  sync ([details](docs/android-patching.md)).
+  sync ([how Android works](#how-romora-works-on-android)).
 - **Controller first** on every platform, with achievements built in.
 
 Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md); plans are in
@@ -165,6 +165,61 @@ Everything else, and how it's tested, is in [docs/FEATURES.md](docs/FEATURES.md)
   Azahar, melonDS and Vita3K).
 - **PC ports:** recomps and decomp ports from your Addons, on computers only. Not every port or
   emulator has a build for every platform.
+
+## How Romora works on Android
+
+On Android, Romora doesn't run games itself. It installs emulators and ports as normal Android apps,
+hands each game to the right app, and syncs that app's saves with RomM when you're done. In order:
+
+1. **Install Romora.** Download the `.apk` from [Releases](https://github.com/ensapra/romora/releases/latest)
+   and allow **Install unknown apps** for your browser or file manager. Romora isn't on Google
+   Play. Later versions download inside Romora (signature and SHA-256 checked) and install through
+   Android's own install screen.
+2. **First start.** The welcome asks for your RomM server (or none), then your games and saves
+   folders. A local games folder is picked with Android's folder picker, and Romora can only see
+   the folders you pick. **All files access** is asked once, for a shared `Romora` folder that apps
+   such as RetroArch open by path. Other permissions are asked only when a step needs them
+   ([full list](docs/PERMISSIONS.md#android-permissions)).
+3. **Getting a game ready.** Games from RomM download into Romora's folder. Games from a picked
+   folder are copied in before they start. Romora's folders show under "Romora" in Android's Files
+   app, so you can manage the files there.
+4. **Installing an emulator or port.** The Store lists only apps with an Android build for your
+   device (from the Obtainium Emulation Pack and your other Addons). The APK goes through Downloads, is checked
+   against its SHA-256, and then Android's install screen opens. You confirm every install.
+5. **The save bridge.** Android keeps each app's own folders private, so Romora adds a small save
+   provider to every app it installs and re-signs that app with a key kept only on this device. Only
+   your Romora can use it, and it adds no permission to the app. This is how saves in an app's
+   private folders sync. It needs Android 8 or newer, and you can turn it off in Settings › Store ›
+   **Sync saves of Android apps** ([how it works](docs/android-patching.md)).
+6. **Apps you installed elsewhere.** Android only updates an app with one signed by the same key.
+   So a copy from a store or the project's own page has to be uninstalled before Romora installs its
+   own. Romora tells you before downloading anything, backs up the saves it can reach, and opens
+   Android's uninstall screen. Nothing is uninstalled without your confirmation. Until you do it,
+   Play still works with your copy, but saves in its private folders don't sync.
+7. **Play.** Romora checks for an update to the app, puts the save in place (asking first if RomM
+   and the device disagree), then starts the app with the game. The ROM is shared as a
+   `content://` link to that one file, so games can stay in Romora's folders. Apps that ship a
+   [Handoff](docs/handoff-support.md) file get their files and saves through their own commands.
+8. **After play.** A "Playing …" notification keeps Romora running while the game is open. With
+   **Usage access** allowed, Romora sees the game close and syncs its saves straight away.
+   Without it, saves sync once you're back in Romora and the files stop changing. If Android
+   closed Romora during play, the sync happens on the next start or before the next Play. The copy
+   that gets replaced is always kept as a backup.
+9. **Other front ends.** iiSU, ES-DE and Daijishō can start games through Romora with `.romora`
+   shortcut files, so saves still sync ([setup](docs/shortcuts.md)).
+
+Things to know:
+
+- **Keep Romora installed.** The keys for patched apps live in Android Keystore. Uninstalling
+  Romora or clearing its data loses them, and the apps then need a save backup and a fresh
+  install. Another phone gets its own keys.
+- **Apps that check their own signature** may refuse to run after patching. Romora never changes
+  those checks.
+- Android keeps one version of each app (no side-by-side versions), and PC ports only run on
+  Android when they have an Android build (Dusklight, Peanuts Native, Banana Native).
+- **Coming from the 0.1.2 betas?** Their app container (WhiteBox) is gone. Install your apps
+  again from the Store. On first start Romora copies each game's container save to its backups,
+  and the old folders stay until you clear **Old app container** in Settings › Library.
 
 ## Tech stack
 
