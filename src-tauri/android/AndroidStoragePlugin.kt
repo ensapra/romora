@@ -324,6 +324,12 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
       false
     }
 
+  /** The size the app gives for a document; null when it doesn't say. */
+  private fun sizeOf(uri: Uri): Long? =
+    activity.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c ->
+      if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+    }
+
   /** Writes `file` beside its place in the app's folder, then renames it into place. */
   private fun swapIn(tree: Uri, docId: String, file: File) {
     val resolver = activity.contentResolver
@@ -335,7 +341,7 @@ class AndroidStoragePlugin(private val activity: Activity) : Plugin(activity) {
         file.inputStream().use { it.copyTo(out) }
         out.fd.sync()
       }
-      if (metadata(temporary).third != file.length()) throw IOException("Could not write all of ${file.name}")
+      if (sizeOf(temporary) != file.length()) throw IOException("Could not write all of ${file.name}")
       DocumentsContract.renameDocument(resolver, temporary, file.name) ?: throw IOException("Could not replace ${file.name}")
     } catch (e: Exception) {
       runCatching { DocumentsContract.deleteDocument(resolver, temporary) }
