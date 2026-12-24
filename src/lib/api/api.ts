@@ -69,6 +69,10 @@ export type SaveEntry = {
   in_use: boolean;
   /** How many copies of this save the game has in different emulator formats. */
   choices: number;
+  /** When the save was made (Unix seconds); picking it again keeps this time. One game's files only. */
+  saved_at?: number;
+  /** The save's sha1. One game's files only. */
+  content?: string;
 };
 
 /** How games open on a computer. */
@@ -133,6 +137,10 @@ export type SaveBackup = {
   origin: "device" | "romm";
   created: number;
   size: number;
+  /** When the save in it was made (Unix seconds). One game's backups only. */
+  saved_at?: number;
+  /** The save's sha1, so a backup of the save in use is shown once. One game's backups only. */
+  content?: string;
 };
 
 /** How a port was made: static recompilation, built from a decompilation, or a game-specific runtime. */
