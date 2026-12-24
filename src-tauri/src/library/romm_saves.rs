@@ -19,6 +19,13 @@ pub struct SaveEntry {
     in_use: bool,
     /// How many copies of this save the game has in different emulator formats.
     choices: usize,
+    /// When the save was made, which a later copy of the same save keeps (a file on this device
+    /// only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    saved_at: Option<i64>,
+    /// The save's sha1 (a file on this device only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<String>,
 }
 
 /// Every save on RomM for this account, newest first, with which copy of each save is in use.
@@ -36,9 +43,18 @@ pub async fn list_saves(app: tauri::AppHandle, lib: State<'_, Library>, id: Opti
         let mut saves: Vec<SaveEntry> = crate::saves::local_files(&dir).into_iter().filter_map(|(name, path)| {
             let meta = std::fs::metadata(path).ok()?;
             let seconds = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-            Some(SaveEntry { game_id: id.clone(), game: title.clone(), platform: platform.clone(), file_name: name, emulator: None, size: meta.len(), updated_at: seconds.to_string(), in_use: true, choices: 1 })
+            Some(SaveEntry { game_id: id.clone(), game: title.clone(), platform: platform.clone(), file_name: name, emulator: None, size: meta.len(), updated_at: seconds.to_string(), in_use: true, choices: 1, saved_at: None, content: None })
         }).collect();
         saves.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        let paths: Vec<std::path::PathBuf> = saves.iter().map(|s| dir.join(&s.file_name)).collect();
+        let files: Vec<(&std::path::Path, i64)> = saves.iter().zip(&paths).map(|(s, p)| (p.as_path(), s.updated_at.parse().unwrap_or(0))).collect();
+        let stamps = crate::saves::saved_at(&lib.folder(crate::storage::Place::Saves), &files);
+        for (s, stamp) in saves.iter_mut().zip(stamps) {
+            if let Some((sha1, at)) = stamp {
+                s.saved_at = Some(at);
+                s.content = Some(sha1);
+            }
+        }
         let Ok(game) = game else { return Ok(mark_choices(saves)) };
         let takes = crate::launcher::takes_saves(&app, &game).await;
         let archive = crate::launcher::save_archive(&app, &game).await;
@@ -74,6 +90,8 @@ pub async fn list_saves(app: tauri::AppHandle, lib: State<'_, Library>, id: Opti
                 updated_at: s.updated_at,
                 in_use: true,
                 choices: 1,
+                saved_at: None,
+                content: None,
             }
         })
         .collect();
@@ -120,6 +138,8 @@ mod tests {
             updated_at: String::new(),
             in_use: false,
             choices: 0,
+            saved_at: None,
+            content: None,
         }
     }
 

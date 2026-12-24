@@ -164,6 +164,13 @@ pub struct BackupEntry {
     /// Unix seconds.
     pub created: i64,
     pub size: u64,
+    /// When the save in it was made, which a later copy of the same save keeps; listed for one
+    /// game's backups only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved_at: Option<i64>,
+    /// The save's sha1, so a backup that holds the save in use is shown once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
 }
 
 pub(super) fn list_backup_entries(root: &Path, roms: &[Rom]) -> Vec<BackupEntry> {
@@ -189,6 +196,8 @@ pub(super) fn list_backup_entries(root: &Path, roms: &[Rom]) -> Vec<BackupEntry>
                     origin,
                     created,
                     size: std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0),
+                    saved_at: None,
+                    content: None,
                 });
             }
         }
@@ -223,15 +232,37 @@ pub async fn list_save_backups(lib: State<'_, Library>, id: Option<String>) -> R
                     for (created, origin, path) in backup_files(&file.path()) {
                         let rel = path.strip_prefix(&root).ok().map(|p| p.to_string_lossy().replace('\\', "/"));
                         if let Some(rel) = rel {
-                            entries.push(BackupEntry { id: format!("local:{rel}"), game_id: id.clone(), game: game.title.clone(), file_name: name.clone(), origin, created, size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) });
+                            entries.push(BackupEntry { id: format!("local:{rel}"), game_id: id.clone(), game: game.title.clone(), file_name: name.clone(), origin, created, size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0), saved_at: None, content: None });
                         }
                     }
                 }
             }
         }
+        if let Some(id) = &id {
+            stamp_saved_at(&root, entries.iter_mut().filter(|b| &b.game_id == id).collect());
+        }
         entries.sort_by(|a, b| b.created.cmp(&a.created));
         entries
     }).await.map_err(|e| e.to_string())
+}
+
+/// Fills in when one game's backups were saved, and what they hold.
+fn stamp_saved_at(root: &Path, entries: Vec<&mut BackupEntry>) {
+    let paths: Vec<Option<PathBuf>> = entries
+        .iter()
+        .map(|b| match b.id.strip_prefix("local:") {
+            Some(rel) => Some(root.join(rel)),
+            None => backup_path(root, &b.id).ok(),
+        })
+        .collect();
+    let files: Vec<(&Path, i64)> = entries.iter().zip(&paths).filter_map(|(b, p)| Some((p.as_deref()?, b.created))).collect();
+    let mut stamps = super::saved_at(root, &files).into_iter();
+    for (b, _) in entries.into_iter().zip(&paths).filter(|(_, p)| p.is_some()) {
+        if let Some((sha1, at)) = stamps.next().flatten() {
+            b.saved_at = Some(at);
+            b.content = Some(sha1);
+        }
+    }
 }
 
 /// Turns a backup id back into a path, refusing anything that leaves the backups folder.

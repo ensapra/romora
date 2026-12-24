@@ -62,37 +62,57 @@
   const named = (file: string, when: string | number) => saveName(programs[file], when);
   const secs = (t: string | number) => (typeof t === "number" ? t : Date.parse(t) / 1000);
 
+  /** When each save was made, by its content: the oldest copy's time. Picking a save copies it
+   * and backs up the one it replaced, which gives both copies a new time; this one never moves. */
+  const madeAt = $derived.by(() => {
+    const at = new Map<string, number>();
+    const seen = (content: string | undefined, t: number) => content && at.set(content, Math.min(at.get(content) ?? t, t));
+    for (const s of saves) seen(s.content, s.saved_at ?? secs(s.updated_at));
+    for (const b of backups) seen(b.content, b.saved_at ?? b.created);
+    return at;
+  });
+  const saveAt = (s: SaveEntry) => (s.content && madeAt.get(s.content)) || s.saved_at || secs(s.updated_at);
+  const backupAt = (b: SaveBackup) => (b.content && madeAt.get(b.content)) || b.saved_at || b.created;
+
   const inUse = $derived(saves.find((s) => s.in_use) ?? null);
   /** This device's last save, for a game without playthroughs. A playthrough shows its own. */
-  const lastSave = $derived(inUse ? secs(inUse.updated_at) : null);
+  const lastSave = $derived(inUse ? saveAt(inUse) : null);
 
   type Choice = { key: string; title: string; detail: string; at: number; current?: boolean; pick: () => Promise<unknown>; done: string };
-  /** The channel's saves to pick from, newest first: the one in use, this device's other saves
-   * and the backups. */
+  /** The channel's saves to pick from, newest made first: the one in use, this device's other
+   * saves and the backups. Picking one only moves the mark, never the order. A backup that holds
+   * the same save as a file here, or as a newer backup, is listed once. */
   const list = $derived.by<Choice[]>(() => {
     const list: Choice[] = [];
+    const shown = new Set<string>();
     for (const s of saves) {
+      if (s.content) shown.add(s.content);
+      const at = saveAt(s);
       list.push({
         current: s.in_use,
         key: `save:${s.file_name}`,
-        title: named(s.file_name, s.updated_at),
-        detail: [savedWhen(s.updated_at), "On this device", saveKind(s.file_name), saveSize(s.size)].filter(Boolean).join(" · "),
-        at: secs(s.updated_at),
+        title: named(s.file_name, at),
+        detail: [savedWhen(at), "On this device", saveKind(s.file_name), saveSize(s.size)].filter(Boolean).join(" · "),
+        at,
         pick: () => api.useSave(s.game_id, s.file_name),
-        done: `Now using ${named(s.file_name, s.updated_at)}`,
+        done: `Now using ${named(s.file_name, at)}`,
       });
     }
     for (const b of backups) {
+      if (b.content && shown.has(b.content)) continue;
+      if (b.content) shown.add(b.content);
+      const at = backupAt(b);
       list.push({
         key: `backup:${b.id}`,
-        title: named(b.file_name, b.created),
-        detail: [savedWhen(b.created), `Backup from ${b.origin === "device" ? "this device" : "RomM"}`, saveKind(b.file_name), saveSize(b.size)].filter(Boolean).join(" · "),
-        at: b.created,
+        title: named(b.file_name, at),
+        detail: [savedWhen(at), `Backup from ${b.origin === "device" ? "this device" : "RomM"}`, saveKind(b.file_name), saveSize(b.size)].filter(Boolean).join(" · "),
+        at,
         pick: () => api.restoreSaveBackup(b.id, gameId),
-        done: `Restored ${named(b.file_name, b.created)}. The save you had is in the backups.`,
+        done: `Restored ${named(b.file_name, at)}. The save you had is in the backups.`,
       });
     }
-    return list.sort((a, b) => b.at - a.at);
+    // Ties keep a fixed order, so nothing swaps places either.
+    return list.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key));
   });
 
   async function run(key: string, act: () => Promise<unknown>, done: string) {
@@ -116,11 +136,12 @@
   const switchPlay = (p: Playthrough) => !p.active && run(`play:${p.id}`, () => api.usePlaythrough(gameId, p.id), `Playing “${p.label}” now`);
 
   type Row = { key: string; label: string; at: number | null; active: boolean; play: Playthrough | null; saves: Choice[] };
-  /** One row per playthrough, the one played first. The played one lists this device's saves and
-   * backups; another lists its saves on RomM, which it starts from when picked. */
+  /** One row per playthrough, always in the same order: switching only moves the mark. The played
+   * one lists this device's saves and backups; another lists its saves on RomM, which it starts
+   * from when picked. */
   const rows = $derived.by<Row[]>(() => {
     if (!plays) return [{ key: "device", label: "This device", at: lastSave, active: true, play: null, saves: list }];
-    const rows = plays.map<Row>((p) => ({
+    return plays.map<Row>((p) => ({
       key: p.id || p.label,
       label: p.label,
       at: p.saved_at,
@@ -140,7 +161,6 @@
               done: "",
             })),
     }));
-    return rows.sort((a, b) => Number(b.active) - Number(a.active));
   });
 
   function stopAdding() {
