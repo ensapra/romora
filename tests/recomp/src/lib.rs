@@ -5,6 +5,8 @@ mod recomp;
 #[path = "../../../src-tauri/src/autosetup/ini.rs"]
 pub mod ini;
 pub mod autosetup { pub use crate::ini; }
+#[path = "../../../src-tauri/src/text.rs"]
+mod text;
 #[path = "../../../src-tauri/src/nintendo_disc.rs"]
 mod nintendo_disc;
 

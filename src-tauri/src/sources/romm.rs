@@ -13,11 +13,10 @@ pub const ID_PREFIX: &str = "romm:";
 pub struct RommSource {
     pub id: String,
     pub legacy_ids: bool,
-    auth: RommAuth,
 }
 
 impl RommSource {
-    pub fn new(id: String, legacy_ids: bool, auth: RommAuth) -> Self { Self { id, legacy_ids, auth } }
+    pub fn new(id: String, legacy_ids: bool) -> Self { Self { id, legacy_ids } }
 
     fn game_id(&self, rom: &Rom) -> String {
         if self.legacy_ids { format!("{ID_PREFIX}{}", rom.id) }
@@ -34,10 +33,6 @@ impl RommSource {
         let auth = self.fresh_auth(lib).await?;
         romm::picture_data_url(&auth, path).await
     }
-}
-
-pub fn game_id(rom: &Rom) -> String {
-    format!("{ID_PREFIX}{}", rom.id)
 }
 
 /// The game's name: RomM's (IGDB's when it matched the game), else its file name without the
@@ -151,9 +146,9 @@ mod tests {
 
     #[test]
     fn server_games_have_distinct_ids_while_legacy_ids_stay_stable() {
-        let a = RommSource::new("server-a".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None });
-        let b = RommSource::new("server-b".into(), false, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None });
-        let legacy = RommSource::new("legacy".into(), true, RommAuth { url: String::new(), username: String::new(), access_token: String::new(), refresh_token: String::new(), access_expires_at: 0, client_token_id: None, sign_in_token: None });
+        let a = RommSource::new("server-a".into(), false);
+        let b = RommSource::new("server-b".into(), false);
+        let legacy = RommSource::new("legacy".into(), true);
         assert_eq!(a.game_id(&rom()), "source:server-a:romm:7");
         assert_ne!(a.game_id(&rom()), b.game_id(&rom()));
         assert_eq!(legacy.game_id(&rom()), "romm:7");

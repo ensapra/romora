@@ -20,7 +20,7 @@ fn packages_related_base(toc: &[u8], count: usize, title_id: u64, base_id: u64) 
 }
 
 #[derive(Clone, Debug)]
-struct Package { title_id: u64, version: u32, kind: u8, exefs: u32 }
+struct Package { title_id: u64, version: u32, kind: u8 }
 
 /// Read package relationships from the checked TOC without decompressing any payloads.
 pub fn title_table(path: &Path) -> Result<(bool, usize), String> {
@@ -40,7 +40,7 @@ pub fn title_table(path: &Path) -> Result<(bool, usize), String> {
         let r = part(&toc, 0x30 + i * 0x40, 0x40)?;
         let kind = r[0x18];
         if kind > 4 { return Err("Unknown NUP package kind".into()); }
-        Ok(Package { title_id: u64le(r, 0)?, exefs: u32le(r, 0x0c)?, version: u32le(r, 0x14)?, kind })
+        Ok(Package { title_id: u64le(r, 0)?, version: u32le(r, 0x14)?, kind })
     }).collect::<Result<_, String>>()?;
     let bases: Vec<_> = packages.iter().filter(|p| p.kind == 0).collect();
     let mut update = false; let mut dlc = std::collections::BTreeSet::new();

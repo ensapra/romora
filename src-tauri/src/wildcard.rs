@@ -31,4 +31,14 @@ mod tests {
         assert!(wildcard("ULUS*", "ulus10041DATA") && !wildcard("ULUS*", "NPJH5") && wildcard("a*c", "abc"));
         assert!(wildcard("resolution_factor*", "resolution_factor\\default") && wildcard("*", "x") && !wildcard("Key", "Key2"));
     }
+
+    #[test]
+    fn matches_bios_file_names() {
+        assert!(wildcard("*.bin", "SCPH5501.BIN"));
+        assert!(wildcard("complex_4627*.bin", "Complex_4627v1.03.bin"));
+        assert!(wildcard("mcpx_1.0.bin", "MCPX_1.0.bin"));
+        assert!(!wildcard("*.bin", "scph5501.bin.txt"));
+        assert!(!wildcard("mcpx_1.0.bin", "mcpx_1.0.bin.bak"));
+        assert!(wildcard("*", ""));
+    }
 }

@@ -23,6 +23,7 @@ pub mod throttle;
 mod verify;
 
 /// Where `m` is (or would be) installed in Romora's folders.
+#[cfg(not(target_os = "android"))]
 pub(crate) use app::target_dir as install_folder;
 pub use direct::download_verified;
 pub use job::{Status, Step, View};
@@ -59,13 +60,6 @@ pub fn queue_app_version(app: &AppHandle, id: &str, version: Option<String>) -> 
     let job_id = job.id.clone();
     app.state::<Downloads>().enqueue(job);
     Ok(job_id)
-}
-
-/// Queues a RomM game for download. Progress arrives as `download-progress` events and the
-/// end as one `download-finished` event, both with id `romm:<id>`.
-#[tauri::command]
-pub fn download_game(app: AppHandle, id: String) -> Result<(), String> {
-    queue_game(&app, &id).map(drop)
 }
 
 /// Installs a catalog application through the download queue (on Android the queue ends by

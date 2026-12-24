@@ -24,7 +24,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
+use tauri::Emitter;
+use tauri::{AppHandle, Manager, State};
 
 use crate::library::{sanitize, Library};
 use crate::storage::Place;
@@ -51,15 +53,7 @@ pub struct ShortcutReport {
 
 /// The game's link: `romora://play/<id>`, with anything but plain characters percent-encoded.
 pub fn link(game_id: &str) -> String {
-    let mut out = String::from(SCHEME);
-    for b in game_id.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'~') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
+    format!("{SCHEME}{}", crate::text::percent_encode(game_id, b"-_.:~"))
 }
 
 /// The game id in a link, or in a text (a `.romora` file, a command line) that holds one.
@@ -316,6 +310,7 @@ pub struct LaunchRequests(Mutex<Option<String>>);
 
 impl LaunchRequests {
     /// Notes the game in `args` (a command line, or a file's text), if any, and tells the page.
+    #[cfg(desktop)]
     pub fn offer<'a>(app: &AppHandle, args: impl IntoIterator<Item = &'a str>) -> Option<String> {
         let id = args.into_iter().find_map(parse_link)?;
         log::info!("Shortcut asked to play {id}");

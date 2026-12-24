@@ -22,14 +22,14 @@ use crate::locks::MutexExt;
 use tokens::{attach_romm_tokens, changed_tokens, client_tokens, revocations, romm_tokens};
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 
-use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+use crate::json_file::write_json;
 use crate::config::{AppConfig, LibrarySource, RommAuth, SourceConfig};
 use crate::romm::{self, Rom};
 use crate::secrets::{self, SecretStore};
@@ -115,11 +115,6 @@ impl Library {
             }
         }
         self.data_dir.join(place.default_name())
-    }
-
-    /// Where Add ROMs copies games to. It becomes a folder source of its own.
-    pub(crate) fn imported_games_root(&self) -> PathBuf {
-        self.data_dir.join("imported-games")
     }
 
     /// Where a kind of file lives now: the player's choice, or the default.
@@ -210,7 +205,7 @@ impl Library {
         if !current.is_some_and(|a| a.url == auth.url && a.username == auth.username) {
             return Err("The RomM connection changed while loading games.".into());
         }
-        save_json(&self.roms_file(), &roms);
+        write_json(&self.roms_file(), &roms);
         *self.roms.locked() = roms.clone();
         Ok(roms)
     }
@@ -327,22 +322,13 @@ impl Library {
         };
         let roms = match fetched {
             Ok(roms) => {
-                save_json(&cache_file, &roms);
+                write_json(&cache_file, &roms);
                 roms
             }
             Err(e) => cached().ok_or(e)?,
         };
         self.source_roms.locked().insert(source_id.to_string(), roms.clone());
         Ok(roms)
-    }
-
-    pub(crate) fn forget_source_roms(&self, source_id: &str) {
-        if source_id == AppConfig::PRIMARY {
-            self.forget_roms();
-        } else {
-            self.source_roms.locked().remove(source_id);
-            let _ = std::fs::remove_file(self.cache_dir.join("source-catalogs").join(format!("{}.json", sanitize(source_id))));
-        }
     }
 
     pub(crate) fn source_config(&self, source_id: &str) -> Option<SourceConfig> {
@@ -491,20 +477,6 @@ pub(crate) fn sanitize(name: &str) -> String {
     if trimmed.is_empty() { "_".into() } else { trimmed.to_string() }
 }
 
-/// Writes JSON next to the file and renames it over, so a crash never leaves half a file.
-/// Best effort: a cache that can't be written only costs a slower start.
-fn save_json<T: Serialize + ?Sized>(path: &Path, value: &T) {
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Ok(bytes) = serde_json::to_vec(value) {
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, bytes).is_ok() {
-            let _ = std::fs::rename(&tmp, path);
-        }
-    }
-}
-
 /// Whether a RomM sign-in exists, as the game source or alongside folders.
 fn romm_set_up(cfg: &AppConfig) -> bool {
     matches!(cfg.source, Some(LibrarySource::Romm(_))) || cfg.romm.is_some()
@@ -513,17 +485,6 @@ fn romm_set_up(cfg: &AppConfig) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn saved_lists_read_back_and_leave_no_temp_file() {
-        let dir = std::env::temp_dir().join(format!("romora-save-json-{}", std::process::id()));
-        let file = dir.join("romm-games.json");
-        save_json(&file, &vec![1, 2, 3]);
-        let back: Vec<i32> = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        assert_eq!(back, vec![1, 2, 3]);
-        assert!(!file.with_extension("json.tmp").exists());
-        std::fs::remove_dir_all(dir).ok();
-    }
 
     #[test]
     fn game_ids_route_to_their_source() {

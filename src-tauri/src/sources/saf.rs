@@ -401,16 +401,10 @@ pub async fn stage_game(
     game: &SafGame,
     destination: &Path,
 ) -> Result<PathBuf, String> {
-    stage_game_cancellable(app, tree_uri, game, destination, None).await
-}
-
-pub async fn stage_game_cancellable(
-    app: &AppHandle<Wry>, tree_uri: &str, game: &SafGame, destination: &Path, job_id: Option<&str>,
-) -> Result<PathBuf, String> {
     if game.is_folder {
-        storage::copy_saf_tree_document(app, &SafUri::parse(tree_uri.to_string())?, &SafUri::parse(game.uri.clone())?, destination, job_id).await
+        storage::copy_saf_tree_document(app, &SafUri::parse(tree_uri.to_string())?, &SafUri::parse(game.uri.clone())?, destination).await
     } else {
-        storage::copy_saf_document(app, &SafUri::parse(game.uri.clone())?, destination, job_id).await
+        storage::copy_saf_document(app, &SafUri::parse(game.uri.clone())?, destination).await
     }
 }
 

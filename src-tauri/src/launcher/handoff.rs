@@ -56,6 +56,7 @@ pub(crate) fn uninstalled(app: &AppHandle, id: &str) {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn read(path: &Path) -> Option<Handoff> {
     let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() || meta.len() > crate::handoff::manifest::MAX_BYTES as u64 {

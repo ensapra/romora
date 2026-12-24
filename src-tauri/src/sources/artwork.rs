@@ -91,22 +91,6 @@ fn select_cover<T>(custom: Option<T>, order: &[ArtworkSource], mut cached: impl 
     custom.or_else(|| order.iter().copied().find_map(|source| cached(source)))
 }
 
-/// Resolve the first available provider according to the player's configured order.
-pub fn first_available_source(order: &[ArtworkSource], mut available: impl FnMut(ArtworkSource) -> bool) -> Option<ArtworkSource> {
-    order.iter().copied().find(|source| available(*source))
-}
-
-/// Remove automatic covers and failure markers so refresh retries all configured providers.
-/// Custom artwork lives in a separate `custom` cache and is deliberately kept.
-pub fn clear_automatic_cache(lib: &Library, id: &str) {
-    for source in [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online] {
-        for size in [ArtSize::Small, ArtSize::Large] {
-            let _ = std::fs::remove_file(sized_cache_file(lib, id, source, size));
-        }
-        let _ = std::fs::remove_file(miss_file(lib, id, source));
-    }
-}
-
 /// Empties Romora's artwork cache: every automatic cover and "nothing found" marker, so covers
 /// are fetched again with the current settings, plus cached port art. Player-picked covers
 /// (`custom-*`) stay, and only plain image/marker files inside Romora's own covers folder are
@@ -381,30 +365,13 @@ pub async fn romm_cover(lib: &Library, id: &str, source_id: &str, rom: &crate::r
     match fetched.await { Some(()) => Some(target), None => fallback }
 }
 
-/// Folder artwork for older callers: in the player's order, local art and online covers.
-pub async fn cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
-    let order = lib.settings().artwork().order;
-    for source in order {
-        let candidate = match source {
-            ArtworkSource::Local => local_cover(lib, entry).await?,
-            ArtworkSource::Online => online_cover(lib, entry).await?,
-            ArtworkSource::Romm => None,
-        };
-        if candidate.is_some() { return Ok(candidate); }
-    }
-    Ok(None)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::File;
 
     #[test]
     fn provider_order_falls_back_and_cache_keys_are_namespaced() {
         let order = [ArtworkSource::Romm, ArtworkSource::Local, ArtworkSource::Online];
-        assert_eq!(first_available_source(&order, |source| source == ArtworkSource::Local), Some(ArtworkSource::Local));
-        assert_eq!(first_available_source(&order, |_| false), None);
         assert_ne!(key("romm:library-a:42", ArtworkSource::Romm), key("romm:library-a:42", ArtworkSource::Online));
         assert_ne!(key("romm:server-a:42", ArtworkSource::Romm), key("romm:server-b:42", ArtworkSource::Romm));
         assert_ne!(key("romm:library-a:42", ArtworkSource::Local), custom_key("romm:library-a:42"));

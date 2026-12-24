@@ -4,18 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::catalog::Bios;
-
-/// `*` matches any run of characters, everything else must match ignoring case.
-pub fn matches(pattern: &str, name: &str) -> bool {
-    fn go(p: &[u8], n: &[u8]) -> bool {
-        match p.split_first() {
-            None => n.is_empty(),
-            Some((b'*', rest)) => (0..=n.len()).any(|i| go(rest, &n[i..])),
-            Some((c, rest)) => n.split_first().is_some_and(|(d, tail)| c.eq_ignore_ascii_case(d) && go(rest, tail)),
-        }
-    }
-    go(pattern.as_bytes(), name.as_bytes())
-}
+use crate::wildcard::wildcard;
 
 fn file_names(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
@@ -32,9 +21,9 @@ fn file_names(dir: &Path) -> Vec<String> {
 /// first pattern's match, then a known dump's name.
 pub fn find(entry: &Bios, dir: &Path) -> Option<PathBuf> {
     let names = file_names(dir);
-    let by_pattern = entry.files.iter().find_map(|pattern| names.iter().find(|n| matches(pattern, n)));
+    let by_pattern = entry.files.iter().find_map(|pattern| names.iter().find(|n| wildcard(pattern, n)));
     let by_name = || names.iter().find(|n| entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
-    let candidates = names.iter().filter(|n| entry.files.iter().any(|p| matches(p, n)) || entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
+    let candidates = names.iter().filter(|n| entry.files.iter().any(|p| wildcard(p, n)) || entry.known.iter().any(|k| k.name.eq_ignore_ascii_case(n)));
     let verified = candidates.into_iter().find(|n| is_known_dump(&entry.known, &dir.join(n)));
     if entry.verified {
         return verified.map(|n| dir.join(n));
@@ -96,6 +85,7 @@ pub fn sign_in_message(emulator: &str, missing: &[&Bios]) -> String {
 }
 
 /// Copies a BIOS file to where an emulator wants it, unless an identical copy is there.
+#[cfg(not(target_os = "android"))]
 pub fn place(file: &Path, dest: &Path) -> Result<(), String> {
     let same = match (std::fs::metadata(file), std::fs::metadata(dest)) {
         (Ok(a), Ok(b)) => a.len() == b.len() && a.modified().ok() <= b.modified().ok(),
@@ -150,16 +140,6 @@ mod tests {
         strict.known[0].md5 = Some(format!("{:x}", Md5::digest(b"another dump")));
         assert_eq!(find(&strict, &dir), None);
         std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn glob_matching() {
-        assert!(matches("*.bin", "SCPH5501.BIN"));
-        assert!(matches("complex_4627*.bin", "Complex_4627v1.03.bin"));
-        assert!(matches("mcpx_1.0.bin", "MCPX_1.0.bin"));
-        assert!(!matches("*.bin", "scph5501.bin.txt"));
-        assert!(!matches("mcpx_1.0.bin", "mcpx_1.0.bin.bak"));
-        assert!(matches("*", ""));
     }
 
     #[test]

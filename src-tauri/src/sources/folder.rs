@@ -111,6 +111,7 @@ impl FolderSource {
     }
 
     /// Every game in this folder.
+    #[cfg(test)]
     pub fn scan(&self) -> Vec<Entry> {
         scan_disk(&self.root, self.primary_downloads).into_iter().map(|mut e| { e.id = self.routed_id(&e.id); e }).collect()
     }

@@ -83,6 +83,7 @@ fn follow(app: &AppHandle, status: &Status) {
     on_status(app, &status.id, phase, status);
 }
 
+#[cfg(not(target_os = "android"))]
 pub(super) fn emit_setup_status(app: &AppHandle, id: &str, stage: Stage, message: Option<String>) {
     let status = Status {
         id: id.into(),

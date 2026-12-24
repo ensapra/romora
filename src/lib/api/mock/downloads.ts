@@ -52,6 +52,14 @@ let allowDelete = true;
 choices.set("romm:2", "mgba");
 choices.set("romm:6", "mgba");
 
+/** Queues a game's download, as `prepare_game` does for a game that isn't here yet. */
+export function downloadGame(g: Game) {
+  queue.add(
+    { id: g.id, title: g.name, subtitle: g.platform_name, kind: "game", steps: ["download", "install"], total: g.size },
+    2_000_000 + Math.random() * 8_000_000,
+  );
+}
+
 /** Answers `cmd`, or `NOT_MINE` when it belongs to another part. */
 export async function downloadsCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
@@ -60,14 +68,6 @@ export async function downloadsCommands<T>(cmd: string, args: any): Promise<T | 
     case "set_download_settings":
       downloadSettings = { ...args.settings };
       return { ...downloadSettings } as T;
-    case "download_game": {
-      const g = games.find((x) => x.id === args.id)!;
-      queue.add(
-        { id: g.id, title: g.name, subtitle: g.platform_name, kind: "game", steps: ["download", "install"], total: g.size },
-        2_000_000 + Math.random() * 8_000_000,
-      );
-      return undefined as T;
-    }
     case "list_downloads":
       return queue.list() as T;
     case "pause_download":

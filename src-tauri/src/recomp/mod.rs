@@ -145,6 +145,7 @@ impl Setup {
         self.choices.prepared_game = None;
     }
 
+    #[cfg(test)]
     pub fn load(install: &Path, game: &Path, repo: &str) -> Result<Option<Self>, String> {
         Self::load_from(install, install, game, repo).map_err(String::from)
     }

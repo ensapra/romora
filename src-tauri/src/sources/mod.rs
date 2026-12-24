@@ -6,7 +6,6 @@ pub mod artwork;
 pub mod folder;
 pub mod layout;
 pub mod romm;
-pub mod registry;
 pub mod saf;
 
 use std::path::PathBuf;
@@ -87,19 +86,11 @@ pub enum Source {
 impl Source {
     pub fn from_config(source: &SourceConfig) -> Self {
         match &source.source {
-            LibrarySource::Romm(auth) => Source::Romm(romm::RommSource::new(source.id.clone(), source.legacy_ids, auth.clone())),
+            LibrarySource::Romm(_) => Source::Romm(romm::RommSource::new(source.id.clone(), source.legacy_ids)),
             LibrarySource::Local { path } => Source::Folder(folder::FolderSource::new(path.clone(), source.id.clone(), source.legacy_ids)),
             LibrarySource::Downloaded { path } => Source::Folder(folder::FolderSource::downloaded(path.clone(), source.id.clone(), source.legacy_ids)),
             LibrarySource::SafFolder { uri, label } => Source::SafFolder(saf::SafFolderSource { id: source.id.clone(), uri: uri.clone(), label: label.clone(), legacy_ids: source.legacy_ids }),
         }
-    }
-
-    pub fn id(&self) -> &str {
-        match self { Source::Romm(s) => &s.id, Source::Folder(s) => &s.id, Source::SafFolder(s) => &s.id }
-    }
-
-    pub fn is_legacy(&self) -> bool {
-        match self { Source::Romm(s) => s.legacy_ids, Source::Folder(s) => s.legacy_ids, Source::SafFolder(s) => s.legacy_ids }
     }
 
     /// A picture the source keeps on its own server (a RomM screenshot from `Details`), as a

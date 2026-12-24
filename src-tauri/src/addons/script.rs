@@ -93,15 +93,7 @@ fn console_slug(name: &str) -> String {
 /// JavaScript's `encodeURIComponent` does: everything but letters, digits and `-_.!~*'()`
 /// becomes `%XX` (UTF-8). Servers such as libretro's expect `(` and `)` as they are.
 pub fn url_encode(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
+    crate::text::percent_encode(text, b"-_.!~*'()")
 }
 
 /// Latin letters without their accents ("Pokémon" -> "Pokemon"), as dump names write them.

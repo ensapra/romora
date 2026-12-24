@@ -6,7 +6,7 @@ pub mod device;
 mod identity;
 pub mod storage;
 
-pub use identity::{AppUpdates, Capabilities, HostOs, PlatformInfo, SessionCompletion, current, from_os_arch};
+pub use identity::{HostOs, PlatformInfo, current};
 
 /// Shows a folder in the file manager. On Android: in the Files app, Romora's own folders
 /// through its documents provider (FoldersPlugin.kt, RomoraDocumentsProvider.kt).

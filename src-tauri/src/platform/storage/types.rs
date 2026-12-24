@@ -30,7 +30,6 @@ impl LocalFolder {
         }
         Ok(Self(path))
     }
-    pub fn path(&self) -> &std::path::Path { &self.0 }
     pub fn into_path(self) -> PathBuf { self.0 }
 }
 

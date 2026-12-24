@@ -24,7 +24,9 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
+#[cfg(not(target_os = "android"))]
 use crate::autosetup::achievements::Login;
+use crate::json_file::{read_json, write_private};
 use crate::library::{GameFile, Library};
 
 pub use api::Progress;
@@ -98,7 +100,8 @@ impl Achievements {
         Ok(())
     }
 
-    /// The sign-in emulators get, when the player signed in with their password.
+    /// Desktop: the sign-in emulators get, when the player signed in with their password.
+    #[cfg(not(target_os = "android"))]
     pub fn emulator_login(&self) -> Option<Login> {
         let a = self.account()?;
         Some(Login { user: a.user, token: a.token?, login_time: a.login_time })
@@ -191,26 +194,6 @@ impl Achievements {
     }
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
-}
-
-/// Writes a file only this user can read (on Unix), through a temporary file.
-fn write_private(path: &Path, text: &str) -> Result<(), String> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    let tmp = path.with_extension("tmp");
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut f = options.open(&tmp).map_err(|e| e.to_string())?;
-    std::io::Write::write_all(&mut f, text.as_bytes()).map_err(|e| e.to_string())?;
-    drop(f);
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
-}
-
 fn file_stamp(path: &Path) -> String {
     match std::fs::metadata(path) {
         Ok(m) => {
@@ -221,26 +204,9 @@ fn file_stamp(path: &Path) -> String {
     }
 }
 
-/// Unix seconds of `2016-03-12T17:47:29Z`.
-fn unix(iso: &str) -> Option<i64> {
-    let (date, time) = iso.trim_end_matches('Z').split_once('T')?;
-    let mut d = date.split('-').map(|p| p.parse::<i64>());
-    let (y, m, day) = (d.next()?.ok()?, d.next()?.ok()?, d.next()?.ok()?);
-    let mut t = time.split(':').map(|p| p.parse::<i64>());
-    let (h, min, s) = (t.next()?.ok()?, t.next()?.ok()?, t.next().unwrap_or(Ok(0)).ok()?);
-    // Days from 1970-01-01 (Howard Hinnant's days_from_civil).
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146097 + doe - 719468;
-    Some(days * 86400 + h * 3600 + min * 60 + s)
-}
-
 /// Achievements unlocked at or after `since` (Unix seconds), newest first.
 fn unlocked_since(p: &Progress, since: i64) -> Vec<&api::Achievement> {
-    p.achievements.iter().filter(|a| a.unlocked.as_deref().and_then(unix).is_some_and(|t| t >= since)).collect()
+    p.achievements.iter().filter(|a| a.unlocked.as_deref().and_then(crate::romm::parse_time).is_some_and(|t| t >= since)).collect()
 }
 
 /// A line for the player after a game closes, naming what they unlocked while playing.
@@ -349,10 +315,10 @@ mod tests {
 
     #[test]
     fn reads_dates() {
-        assert_eq!(unix("1970-01-01T00:00:00Z"), Some(0));
-        assert_eq!(unix("2016-03-12T17:47:29Z"), Some(1457804849));
-        assert_eq!(unix("2024-02-29T12:00:00Z"), Some(1709208000));
-        assert_eq!(unix("nonsense"), None);
+        assert_eq!(crate::romm::parse_time("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(crate::romm::parse_time("2016-03-12T17:47:29Z"), Some(1457804849));
+        assert_eq!(crate::romm::parse_time("2024-02-29T12:00:00Z"), Some(1709208000));
+        assert_eq!(crate::romm::parse_time("nonsense"), None);
     }
 
     #[test]
@@ -369,17 +335,4 @@ mod tests {
         assert_eq!(new, ["New"]);
     }
 
-    #[test]
-    fn account_file_is_private() {
-        let dir = std::env::temp_dir().join(format!("romora-ra-account-{}", std::process::id()));
-        let path = dir.join(ACCOUNT_FILE);
-        write_private(&path, "{}").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-        }
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
-        std::fs::remove_dir_all(dir).ok();
-    }
 }

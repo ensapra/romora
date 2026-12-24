@@ -46,6 +46,7 @@ impl Placeholders {
 }
 
 /// A desktop program to start.
+#[cfg(not(target_os = "android"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Command {
     pub program: PathBuf,
@@ -55,7 +56,6 @@ pub struct Command {
     /// Extra environment, e.g. the emulator's own config folders from auto-setup.
     pub env: Vec<(String, String)>,
     /// Completion files written by an asynchronously spawned build helper.
-    #[cfg(not(target_os = "android"))]
     pub completion: Option<crate::recomp::Completion>,
 }
 
@@ -108,6 +108,7 @@ pub fn intent(android: &AndroidLaunch, values: &Placeholders) -> Intent {
 /// opens its own launcher. An argument holding the game's file name goes, and so does a
 /// flag right before it when the game was its value (`--dvd <game>`). None when no argument
 /// holds the game (nothing to skip).
+#[cfg(not(target_os = "android"))]
 pub fn without_game(args: &[String], game: &Path) -> Option<Vec<String>> {
     let name = game.file_name()?.to_string_lossy().into_owned();
     if name.is_empty() {
@@ -222,6 +223,7 @@ fn executable(path: &Path) -> bool {
 }
 
 /// Gives a program its execute bit back if unpacking lost it. Unix only; best effort.
+#[cfg(not(target_os = "android"))]
 pub fn ensure_executable(program: &Path) {
     #[cfg(unix)]
     {

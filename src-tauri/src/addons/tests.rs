@@ -209,7 +209,7 @@ fn es_de_gives_launch_details_by_repository() {
 
 #[test]
 fn retrobios_lists_known_dumps_and_verified_bios_places() {
-    let (entries, firmware, report) = super::read_catalog_full(&addon("retrobios"), serde_json::Map::new()).unwrap();
+    let (entries, firmware, report) = super::catalogs::read_catalog_full(&addon("retrobios"), serde_json::Map::new()).unwrap();
     assert!(report.problems.is_empty(), "{:?}", report.problems);
     assert!(!entries.is_empty());
     let psx = &firmware["psx"];
@@ -751,16 +751,16 @@ fn the_template_addon_works() {
 fn a_project_profile_is_read_from_its_own_repository() {
     let entries = recomplauncher();
     let mut m = find(&entries, "zelda64recomp").clone();
-    assert_eq!(super::repo_profile_url(&m).as_deref(), Some("https://raw.githubusercontent.com/Zelda64Recomp/Zelda64Recomp/HEAD/recomplauncher.json"));
+    assert_eq!(super::profiles::repo_profile_url(&m).as_deref(), Some("https://raw.githubusercontent.com/Zelda64Recomp/Zelda64Recomp/HEAD/recomplauncher.json"));
     m.source.repo = "../x/y".into();
-    assert_eq!(super::repo_profile_url(&m), None);
+    assert_eq!(super::profiles::repo_profile_url(&m), None);
     assert_eq!(
-        super::repo_profile_url(find(&entries, "rekarina")).as_deref(),
+        super::profiles::repo_profile_url(find(&entries, "rekarina")).as_deref(),
         Some("https://git.rekarina.dev/api/v1/repos/rekarina/rekarina/raw/recomplauncher.json"),
         "Forgejo and Gitea"
     );
     assert_eq!(
-        super::repo_profile_url(find(&entries, "engage-pc-recomp")).as_deref(),
+        super::profiles::repo_profile_url(find(&entries, "engage-pc-recomp")).as_deref(),
         Some("https://gitlab.com/api/v4/projects/engage-pc-recomp%2Fengage-pc-recomp/repository/files/recomplauncher.json/raw?ref=HEAD")
     );
 }

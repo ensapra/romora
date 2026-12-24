@@ -4,7 +4,9 @@
 
 use crate::catalog::ConfigFormat;
 
-use super::{ini, values::Values};
+use super::ini;
+#[cfg(not(target_os = "android"))]
+use super::values::Values;
 
 /// One setting: its path (section and key for INI, table path for TOML) and value.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +17,7 @@ pub struct Entry {
 
 /// Flattens nested catalog tables (`[setup.always.BIOS] SearchDirectory = "{bios}"`) into
 /// entries, filling placeholders in string values.
+#[cfg(not(target_os = "android"))]
 pub fn entries(table: &toml::Table, values: &Values) -> Result<Vec<Entry>, String> {
     fn walk(table: &toml::Table, prefix: &[String], values: &Values, out: &mut Vec<Entry>) -> Result<(), String> {
         for (k, v) in table {

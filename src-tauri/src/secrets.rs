@@ -105,32 +105,8 @@ impl FileStore {
     }
 
     fn write(&self, all: &BTreeMap<String, String>) -> Result<(), String> {
-        let dir = self.path.parent().ok_or("bad secrets path")?;
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let text = serde_json::to_string_pretty(all).map_err(|e| e.to_string())?;
-        let tmp = self.path.with_extension("json.tmp");
-        write_private(&tmp, text.as_bytes())?;
-        std::fs::rename(&tmp, &self.path).map_err(|e| e.to_string())
+        crate::json_file::write_private(&self.path, &serde_json::to_string_pretty(all).map_err(|e| e.to_string())?)
     }
-}
-
-#[cfg(unix)]
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|e| e.to_string())?;
-    f.write_all(bytes).map_err(|e| e.to_string())
-}
-
-#[cfg(not(unix))]
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    std::fs::write(path, bytes).map_err(|e| e.to_string())
 }
 
 impl SecretStore for FileStore {

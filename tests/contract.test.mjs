@@ -1,5 +1,6 @@
 // Checks that the UI and the Rust core agree on every command, without running either:
-//   - each command the UI calls (src/lib/api/api.ts) is registered in src-tauri/src/lib.rs,
+//   - each command the UI calls (src/lib/api/api.ts) is registered in src-tauri/src/lib.rs, and each
+//     registered command is called by the UI, so commands nothing uses don't pile up,
 //   - the argument names the UI sends match the Rust parameters (Tauri turns camelCase into snake_case),
 //   - the preview's mock backend (src/lib/api/mock/) answers it, so the UI tests cover it.
 // Run with `npm run test:contract`.
@@ -10,6 +11,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+/** The only files that call commands. */
+const callers = ["src/lib/api/api.ts", "src/lib/platform/pickers.ts"];
 const read = (p) => readFileSync(join(root, p), "utf8");
 
 function rustFiles(dir) {
@@ -62,11 +65,12 @@ function registered() {
   return new Set(block.split(",").map((s) => s.trim().split("::").pop()).filter(Boolean));
 }
 
-/** Every `call("cmd", { args })` in api.ts: command → argument names. */
+/** Every `call("cmd", { args })` of the UI: command → argument names. */
 function uiCalls() {
-  const src = read("src/lib/api/api.ts");
+  const src = callers.map(read).join("\n");
   const calls = new Map();
-  const re = /call<[^>]*>\(\s*"(\w+)"\s*(?:,\s*\{([^}]*)\})?/g;
+  // The type may hold others (`call<Record<string, string[]>>`), so it runs up to `>(`.
+  const re = /\bcall<[^(]*>\(\s*"(\w+)"\s*(?:,\s*\{([^}]*)\})?/g;
   for (let m; (m = re.exec(src)); ) {
     const keys = (m[2] ?? "")
       .split(",")
@@ -117,6 +121,11 @@ for (const [cmd, keys] of calls) {
 
 test("every registered command exists", () => {
   for (const h of handlers) assert.ok(commands.has(h), `${h} is registered but no #[tauri::command] fn has that name`);
+});
+
+test("every registered command is called by the UI", () => {
+  const unused = [...handlers].filter((h) => !calls.has(h));
+  assert.deepEqual(unused, [], `registered in src-tauri/src/lib.rs but nothing in ${callers.join(" or ")} calls them: remove the commands`);
 });
 
 test("each command is mocked once, and only if it exists", () => {

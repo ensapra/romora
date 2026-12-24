@@ -211,6 +211,57 @@ fn two_way_sync_with_a_real_server() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A play session as Play runs it, on two devices with their own emulator folders: the save comes
+/// down, goes into the emulator, the game writes a new one, that comes back and goes up, and the
+/// other device plays on with it.
+#[test]
+#[ignore]
+fn a_save_travels_from_romm_through_the_emulator_and_back() {
+    use crate::catalog::SaveMatching;
+    use crate::launcher::bridge::{self, Bridge};
+
+    let auth = sign_in();
+    let rom = game(&auth, "psx");
+    let remote = Romm(auth.clone());
+    let title = format!("Cycle {}", std::process::id());
+    let sav = format!("{title}.srm");
+    let on_romm = || {
+        let listed = block(romm::list_saves(&auth, Some(rom.id))).unwrap();
+        let save = listed.iter().find(|s| s.file_name == sav).expect("on RomM").clone();
+        block(romm::download_save(&auth, &save)).unwrap()
+    };
+    let devices = tmp("cycle");
+    // Syncs, starts the emulator, plays, syncs again. Returns the save the emulator started with.
+    let play = |device: &str, writes: &[u8]| {
+        let (root, emulator) = (devices.join(device).join("saves"), devices.join(device).join("emulator"));
+        let dir = saves::game_dir(&root, &rom);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&emulator).unwrap();
+        let game = emulator.join(format!("{title}.iso"));
+        let b = Bridge { dir: emulator.clone(), matching: SaveMatching::Rom, archive: None };
+        let sync = || {
+            let r = block(saves::sync_rom(&remote, &root, &rom, &HashMap::new())).unwrap();
+            assert!(r.errors.is_empty() && r.conflicts.is_empty(), "{device}: {r:?}");
+        };
+        sync();
+        bridge::put_through(&dir, &b, &game, |_| Ok(())).unwrap();
+        let started_with = std::fs::read(emulator.join(&sav)).ok();
+        // RomM and file systems tell times apart by the second at worst.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let since = std::time::SystemTime::now() - std::time::Duration::from_millis(500);
+        std::fs::write(emulator.join(&sav), writes).unwrap();
+        bridge::collect(&b, &dir, &game, since).unwrap();
+        sync();
+        assert_eq!(on_romm(), writes, "{device}: the session's save is on RomM");
+        started_with
+    };
+
+    assert_eq!(play("desktop", b"level 1"), None, "a first game starts without a save");
+    assert_eq!(play("phone", b"level 2").as_deref(), Some(&b"level 1"[..]));
+    assert_eq!(play("desktop", b"level 3").as_deref(), Some(&b"level 2"[..]));
+    let _ = std::fs::remove_dir_all(&devices);
+}
+
 /// A console's BIOS comes from RomM's firmware, checked against RomM's SHA-1, and only once.
 #[test]
 #[ignore]

@@ -3,7 +3,7 @@ import type { StoreItem } from "../api";
 import { emit, sleep, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { appsCommands } from "./apps";
-import { downloadsCommands } from "./downloads";
+import { downloadGame } from "./downloads";
 import { installedApps, storeItems } from "./sampleStore";
 import { base, folders } from "./settings";
 import { favourites, raUser, raNames } from "./accounts";
@@ -69,7 +69,7 @@ export async function playCommands<T>(cmd: string, args: any): Promise<T | typeo
     case "prepare_game": {
       if (args.option) choices.set(args.id, args.option);
       const g = games.find((x) => x.id === args.id)!;
-      if (!g.downloaded) void downloadsCommands("download_game", { id: args.id });
+      if (!g.downloaded) downloadGame(g);
       if (args.option && !installedApps.has(args.option)) void appsCommands("install_app", { id: args.option });
       return undefined as T;
     }

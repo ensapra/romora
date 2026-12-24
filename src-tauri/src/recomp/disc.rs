@@ -10,9 +10,6 @@ pub struct Track { pub path: std::path::PathBuf, pub offset: u64, pub stride: u6
 
 pub struct Cd { file: File, stride: u64, prefix: u64, start: u64, position: u64, size: u64 }
 impl Cd {
-    pub fn open(path: &Path) -> Result<Self, String> {
-        Self::open_track(&Track { path: path.to_path_buf(), offset: 0, stride: 0, prefix: 0 })
-    }
     pub fn open_track(track: &Track) -> Result<Self, String> {
         let path = &track.path;
         let mut file = File::open(path).map_err(|e| e.to_string())?;

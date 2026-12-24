@@ -7,10 +7,9 @@ use serde::Serialize;
 use tauri::State;
 
 use super::{sanitize, Library};
-use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget, SourceConfig};
+use crate::config::{AppConfig, LibrarySource, RommAuth, SaveTarget};
 use crate::romm;
 use crate::storage::Place;
-
 
 #[derive(Serialize)]
 pub struct SetupState {
@@ -73,21 +72,6 @@ pub async fn romm_login(
     let auth = romm::login(&url, username.trim(), &password).await?;
     lib.forget_roms();
     lib.update_config(|c| c.source = Some(LibrarySource::Romm(auth)))
-}
-
-/// Signs in to RomM for saves only, keeping games where they are.
-#[tauri::command]
-pub async fn romm_login_saves(lib: State<'_, Library>, url: String, username: String, password: String) -> Result<(), String> {
-    let url = romm::normalize_url(&url)?;
-    let auth = romm::login(&url, username.trim(), &password).await?;
-    lib.forget_roms();
-    lib.update_config(|c| {
-        if matches!(c.source, Some(LibrarySource::Romm(_))) {
-            c.source = Some(LibrarySource::Romm(auth));
-        } else {
-            c.romm = Some(auth);
-        }
-    })
 }
 
 #[tauri::command]
@@ -271,21 +255,6 @@ pub async fn set_local_folder(lib: State<'_, Library>, path: serde_json::Value) 
     }
 }
 
-#[tauri::command]
-pub fn reset_setup(lib: State<'_, Library>) -> Result<(), String> {
-    lib.forget_roms();
-    let added: Vec<String> = lib.config.locked().sources.iter().map(|s| s.id.clone()).collect();
-    for id in &added {
-        lib.forget_source_roms(id);
-    }
-    lib.update_config(|c| {
-        c.source = None;
-        c.sources.clear();
-        c.romm = None;
-        c.save_target = SaveTarget::default();
-    })
-}
-
 /// How games open on a computer: fullscreen, borderless or windowed.
 #[tauri::command]
 pub fn window_mode(lib: State<'_, Library>) -> crate::settings::WindowMode {
@@ -308,227 +277,13 @@ pub fn set_prereleases(lib: State<'_, Library>, on: bool) -> Result<(), String> 
     lib.update_config(|c| c.settings.prereleases = on)
 }
 
-
-// ---------- Sources ----------
-
-/// A readable place for an Android folder: `Internal storage / Roms / SNES`.
-/// One source as Settings and Welcome list it. Sign-in tokens are never included.
-#[derive(Serialize)]
-pub struct SourceInfo {
-    pub id: String,
-    pub name: String,
-    pub kind: &'static str,
-    pub path: Option<String>,
-    pub url: Option<String>,
-    pub connected: bool,
-    pub error: Option<String>,
-}
-
-fn new_source_id() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let tick = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
-    format!("src-{:x}-{:x}", tick, NEXT.fetch_add(1, Ordering::Relaxed))
-}
-
-fn source_info(source: &SourceConfig, connected: bool, error: Option<String>) -> SourceInfo {
-    let (kind, path, url) = match &source.source {
-        LibrarySource::Local { path } | LibrarySource::Downloaded { path } => ("folder", Some(path.to_string_lossy().into_owned()), None),
-        LibrarySource::Romm(auth) => ("romm", None, Some(auth.url.clone())),
-        LibrarySource::SafFolder { uri, .. } => ("folder", Some(crate::platform::storage::SafUri::parse(uri.clone()).map(|u| crate::platform::storage::display_tree(&u)).unwrap_or_else(|_| uri.clone())), None),
-    };
-    SourceInfo { id: source.id.clone(), name: source.name.clone(), kind, path, url, connected, error }
-}
-
-#[tauri::command]
-pub fn list_source_types() -> Vec<crate::sources::registry::SourceTypeInfo> {
-    crate::sources::registry::source_types().into_iter().filter(|s| s.id != "romm").collect()
-}
-
-/// Every source with whether it can be reached now.
-#[tauri::command]
-pub async fn list_sources(lib: State<'_, Library>) -> Result<Vec<SourceInfo>, String> {
-    let sources = lib.config.locked().all_sources();
-    let mut result = Vec::new();
-    for source in sources {
-        let (connected, error) = match &source.source {
-            LibrarySource::Local { path } | LibrarySource::Downloaded { path } => {
-                let folder = crate::platform::storage::LocalFolder::parse(path.clone())
-                    .map_err(|e| e.to_string());
-                match folder {
-                    Ok(folder) => { let status = crate::platform::storage::local_status(&folder); (status.available, status.message) },
-                    Err(error) => (false, Some(error)),
-                }
-            },
-            LibrarySource::SafFolder { uri, .. } => {
-                match crate::platform::storage::SafUri::parse(uri.clone()) {
-                    Ok(uri) => match crate::platform::storage::tree_status(&lib.app_handle, &uri).await { Ok(s) => (s.available, s.message), Err(e) => (false, Some(e)) },
-                    Err(e) => (false, Some(e)),
-                }
-            }
-            LibrarySource::Romm(_) => match lib.romm_auth_for_source(&source.id).await {
-                Ok(auth) => match romm::auth_probe(&auth).await {
-                    Ok(()) => (true, None),
-                    Err(e) => (false, Some(e)),
-                },
-                Err(e) => (false, Some(e)),
-            },
-        };
-        result.push(source_info(&source, connected, error));
-    }
-    Ok(result)
-}
-
-fn source_name(name: Option<String>, fallback: String) -> String {
-    let name = name.unwrap_or_default();
-    let name = name.trim();
-    if name.is_empty() { fallback } else { name.to_string() }
-}
-
-/// Adds a source. With none set up yet it becomes the first source (plain game ids, used
-/// for save sync); otherwise it is added next to the others.
-fn add_source_config(lib: &Library, source: LibrarySource, name: String) -> Result<SourceInfo, String> {
-    let first = lib.config.locked().source.is_none() && lib.config.locked().sources.is_empty();
-    if first {
-        lib.forget_roms();
-        lib.update_config(|c| c.source = Some(source))?;
-        let entry = lib.source_config(AppConfig::PRIMARY).ok_or("source was not saved")?;
-        return Ok(source_info(&entry, true, None));
-    }
-    let entry = SourceConfig { id: new_source_id(), name, source, legacy_ids: false };
-    let info = source_info(&entry, true, None);
-    lib.update_config(|cfg| cfg.sources.push(entry))?;
-    Ok(info)
-}
-
-/// The folder Add ROMs copies into, added as a source the first time it is used.
-pub(crate) fn register_imported_folder_source(lib: &Library, root: PathBuf, name: Option<String>) -> Result<SourceInfo, String> {
-    std::fs::create_dir_all(&root).map_err(|e| format!("Could not create the imported games folder: {e}"))?;
-    let existing = lib
-        .config
-        .locked()
-        .all_sources()
-        .into_iter()
-        .find(|entry| matches!(&entry.source, LibrarySource::Local { path } if path == &root));
-    if let Some(existing) = existing {
-        return Ok(source_info(&existing, true, None));
-    }
-    add_source_config(lib, LibrarySource::Local { path: root }, source_name(name, "Imported games".into()))
-}
-
-#[tauri::command]
-pub fn add_folder_source(lib: State<'_, Library>, path: String, name: Option<String>) -> Result<SourceInfo, String> {
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err(format!("{path} is not a folder"));
-    }
-    let fallback = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Games folder".into());
-    add_source_config(&lib, LibrarySource::Local { path: root }, source_name(name, fallback))
-}
-
-#[tauri::command]
-pub async fn add_romm_source(
-    lib: State<'_, Library>,
-    name: Option<String>,
-    url: String,
-    username: String,
-    password: String,
-) -> Result<SourceInfo, String> {
-    if super::romm_set_up(&lib.config()) {
-        return Err("Romora uses one RomM connection. Change it in Settings › RomM.".into());
-    }
-    let url = romm::normalize_url(&url)?;
-    let auth = romm::login(&url, username.trim(), &password).await?;
-    let _ = name;
-    lib.forget_roms();
-    lib.update_config(|cfg| {
-        if cfg.source.is_none() || matches!(cfg.source, Some(LibrarySource::Downloaded { .. })) {
-            cfg.source = Some(LibrarySource::Romm(auth));
-        } else {
-            cfg.romm = Some(auth);
-        }
-    })?;
-    let cfg = lib.config();
-    let source = SourceConfig { id: AppConfig::PRIMARY.into(), name: url, source: cfg.source.filter(|s| matches!(s, LibrarySource::Romm(_))).unwrap_or_else(|| LibrarySource::Romm(cfg.romm.unwrap())), legacy_ids: true };
-    Ok(source_info(&source, true, None))
-}
-
-/// Adds a source of a registered type from the form values the UI collected.
-#[tauri::command]
-pub async fn add_source(
-    lib: State<'_, Library>,
-    type_id: String,
-    values: std::collections::HashMap<String, serde_json::Value>,
-) -> Result<SourceInfo, String> {
-    if !crate::sources::registry::contains(&type_id) {
-        return Err(format!("Unknown source type {type_id}"));
-    }
-    let text = |key: &str| values.get(key).and_then(serde_json::Value::as_str).unwrap_or("").to_string();
-    let name = Some(text("name"));
-    match type_id.as_str() {
-        "folder" => {
-            let selection = values.get("path").ok_or("Choose a folder")?;
-            match crate::platform::storage::Selection::parse(selection)? {
-                crate::platform::storage::Selection::Local(folder) => {
-                    add_folder_source(lib, folder.path().to_string_lossy().into_owned(), name)
-                }
-                crate::platform::storage::Selection::SafTree { uri, label } => {
-                    let status = crate::platform::storage::tree_status(&lib.app_handle, &uri).await?;
-                    if !status.available {
-                        return Err(status.message.unwrap_or_else(|| "The selected storage folder is unavailable".into()));
-                    }
-                    let source = LibrarySource::SafFolder { uri: uri.as_str().to_string(), label: label.clone() };
-                    add_source_config(&lib, source, source_name(name, label))
-                }
-            }
-        }
-        "romm" => add_romm_source(lib, name, text("url"), text("username"), text("password")).await,
-        _ => Err(format!("Source type {type_id} has no add handler")),
-    }
-}
-
-/// Forgets a source. Its folder, downloads and saves are left untouched.
-#[tauri::command]
-pub fn remove_source(lib: State<'_, Library>, id: String) -> Result<(), String> {
-    if lib.source_config(&id).is_none() {
-        return Err(format!("unknown source {id}"));
-    }
-    lib.forget_source_roms(&id);
-    lib.update_config(|cfg| {
-        cfg.remove_source(&id);
-    })
-}
-
 #[cfg(test)]
-mod source_tests {
-    use super::*;
-
+mod tests {
     #[test]
     fn android_folders_show_a_readable_place() {
         let display = |uri: &str| crate::platform::storage::display_tree(&crate::platform::storage::SafUri::parse(uri).unwrap());
         assert_eq!(display("content://provider/tree/primary%3ARoms%2FSNES"), "Internal storage / Roms / SNES");
         assert_eq!(display("content://provider/tree/ABCD-1234%3ARoms"), "SD card ABCD-1234 / Roms");
         assert_eq!(display("content://provider/other"), "content://provider/other");
-    }
-
-    #[test]
-    fn source_info_leaves_tokens_out() {
-        let cfg = SourceConfig {
-            id: "source-a".into(),
-            name: "Main server".into(),
-            legacy_ids: false,
-            source: LibrarySource::Romm(RommAuth {
-                url: "https://romm.example".into(),
-                username: "player".into(),
-                access_token: "secret-access".into(),
-                refresh_token: "secret-refresh".into(),
-                access_expires_at: 99,
-                client_token_id: None,
-                sign_in_token: None,
-            }),
-        };
-        let json = serde_json::to_string(&source_info(&cfg, true, None)).unwrap();
-        assert!(json.contains("https://romm.example"));
-        assert!(!json.contains("secret-"));
     }
 }

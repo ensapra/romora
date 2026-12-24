@@ -16,6 +16,7 @@ use crate::catalog::{Kind, Manifest, SaveFormat};
 use crate::library::Library;
 use crate::platforms;
 use crate::save_files::ARCHIVE as PORT_ARCHIVE;
+use crate::text::id_file_name;
 
 /// The save file an emulator writes for this console, when its entry says.
 pub fn of<'a>(m: &'a Manifest, system: &str) -> Option<&'a SaveFormat> {
@@ -91,14 +92,10 @@ fn gba_save_size(rom: &[u8]) -> Option<usize> {
     }
 }
 
-/// The id a port's save archive is named after.
-fn archive_id(id: &str) -> String {
-    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
-}
-
 /// The archive of a port whose setup profile says where its saves are.
+#[cfg(not(target_os = "android"))]
 pub fn port_archive(id: &str) -> String {
-    format!("{}{PORT_ARCHIVE}", archive_id(id))
+    format!("{}{PORT_ARCHIVE}", id_file_name(id))
 }
 
 /// Whether the game's current save works with a way to play.
@@ -118,7 +115,7 @@ pub enum Compat {
 /// Can `m` use the save in `file` (a file name in the game's save folder)?
 pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> Compat {
     if let Some(port) = file.strip_suffix(PORT_ARCHIVE) {
-        let works = m.kind == Kind::Port && archive_id(&m.id) == port || m.saves.iter().filter_map(crate::launcher::archive_name).any(|name| name == file);
+        let works = m.kind == Kind::Port && id_file_name(&m.id) == port || m.saves.iter().filter_map(crate::launcher::archive_name).any(|name| name == file);
         return if works { Compat::Works } else { Compat::New };
     }
     if m.kind == Kind::Port {
@@ -146,7 +143,7 @@ pub fn program<'a>(catalog: &'a [Manifest], played: Option<&'a Manifest>, system
         if file.ends_with(PORT_ARCHIVE) {
             compat(catalog, m, system, file) == Compat::Works
         } else if let Some((id, _)) = file.strip_suffix(".handoff.zip").map(|f| f.split_once('.').unwrap_or((f, ""))) {
-            archive_id(&m.id) == id
+            id_file_name(&m.id) == id
         } else {
             of(m, system).is_some_and(|f| f.ext.eq_ignore_ascii_case(ext))
         }
@@ -351,7 +348,7 @@ mod tests {
         assert_eq!(c("mgba", "Game.xyz"), Compat::Unknown);
         assert_eq!(c("port", "Game.sav"), Compat::New);
         let port = by(&cat, "port");
-        let archive = format!("{}{PORT_ARCHIVE}", archive_id(&port.id));
+        let archive = format!("{}{PORT_ARCHIVE}", id_file_name(&port.id));
         assert_eq!(c("port", &archive), Compat::Works);
         assert_eq!(c("mgba", &archive), Compat::New);
     }

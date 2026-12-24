@@ -157,13 +157,8 @@ pub fn shared_root(app: &AppHandle) -> Option<std::path::PathBuf> {
     p.all_files.then(|| Path::new(&storage).join("Romora"))
 }
 
-#[tauri::command(async)]
-pub fn android_permissions(app: AppHandle) -> Result<Permissions, String> {
-    native::permissions(&app)
-}
-
 /// Opens Android's settings screen for `kind` (`install_apps`, `all_files` or `usage_access`).
-#[tauri::command(async)]
+#[cfg(target_os = "android")]
 pub fn open_android_permission(app: AppHandle, kind: String) -> Result<(), String> {
     if !matches!(kind.as_str(), "install_apps" | "all_files" | "usage_access") {
         return Err("Unknown permission".into());
@@ -346,10 +341,6 @@ mod native {
         Ok(super::Permissions { install_apps: true, all_files: true, usage_access: true, storage: None })
     }
 
-    pub fn open_permission(_app: &AppHandle, _kind: &str) -> Result<(), String> {
-        Err("These permissions are only for Android.".into())
-    }
-
     pub fn open_uninstaller(_app: &AppHandle, _package: &str) -> Result<bool, String> {
         Err("Uninstalling apps is only for Android.".into())
     }
@@ -377,7 +368,7 @@ mod tests {
             ("ios", "aarch64", Installation::Unavailable),
         ] {
             assert_eq!(
-                Installation::for_platform(&super::super::from_os_arch(os, arch)),
+                Installation::for_platform(&super::super::identity::from_os_arch(os, arch)),
                 expected
             );
         }
