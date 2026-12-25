@@ -59,7 +59,6 @@ impl<T> PerWindowMode<T> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ArtworkSource {
-    Local,
     Romm,
     /// Looked up online by the covers Addons in use (Settings › Addons), in their order.
     #[serde(alias = "libretro")]
@@ -67,11 +66,24 @@ pub enum ArtworkSource {
 }
 
 pub fn default_artwork_order() -> Vec<ArtworkSource> {
-    vec![ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online]
+    vec![ArtworkSource::Romm, ArtworkSource::Online]
+}
+
+/// Reads a saved order, leaving out sources Romora no longer has (`local`, pictures beside the
+/// game), so an older settings file still opens and the rest keeps its order.
+fn known_artwork_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<ArtworkSource>, D::Error> {
+    let saved = Vec::<serde_json::Value>::deserialize(d)?;
+    Ok(saved.into_iter().filter_map(|s| serde_json::from_value(s).ok()).collect())
+}
+
+/// Reads the per-game pins the same way: a game pinned to a source that is gone follows the order.
+pub(crate) fn known_artwork_choices<'de, D: serde::Deserializer<'de>>(d: D) -> Result<std::collections::BTreeMap<String, ArtworkSource>, D::Error> {
+    let saved = std::collections::BTreeMap::<String, serde_json::Value>::deserialize(d)?;
+    Ok(saved.into_iter().filter_map(|(id, s)| Some((id, serde_json::from_value(s).ok()?))).collect())
 }
 
 pub fn valid_artwork_order(order: &[ArtworkSource]) -> bool {
-    order.len() == 3 && default_artwork_order().iter().all(|s| order.contains(s))
+    order.len() == 2 && default_artwork_order().iter().all(|s| order.contains(s))
 }
 
 /// Where BIOS, firmware and key files come from. The BIOS folder is always used; the order
@@ -124,7 +136,7 @@ pub struct Settings {
     /// Desktop: fullscreen, borderless or windowed games.
     #[serde(default)]
     pub window_mode: WindowMode,
-    #[serde(default = "default_artwork_order")]
+    #[serde(default = "default_artwork_order", deserialize_with = "known_artwork_order")]
     pub artwork_order: Vec<ArtworkSource>,
     /// Which Addon each project installs from, by project id, when several list it.
     #[serde(default)]
@@ -258,11 +270,11 @@ mod tests {
     #[test]
     fn artwork_migrates_old_settings_and_rejects_duplicates() {
         let old: Settings = serde_json::from_str(r#"{"folder_artwork":true,"artwork_order":["libretro","local","romm"]}"#).unwrap();
-        assert_eq!(old.artwork().order, [ArtworkSource::Online, ArtworkSource::Local, ArtworkSource::Romm]);
-        assert!(!valid_artwork_order(&[ArtworkSource::Local; 3]));
+        assert_eq!(old.artwork().order, [ArtworkSource::Online, ArtworkSource::Romm], "beside the game is gone, the rest keeps its order");
+        assert!(!valid_artwork_order(&[ArtworkSource::Romm; 2]));
         assert!(!valid_artwork_order(&[]));
         let mut settings = Settings::default();
-        settings.artwork_order = vec![ArtworkSource::Online, ArtworkSource::Local, ArtworkSource::Romm];
+        settings.artwork_order = vec![ArtworkSource::Online, ArtworkSource::Romm];
         let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
         assert_eq!(restored.artwork().order, settings.artwork_order);
     }

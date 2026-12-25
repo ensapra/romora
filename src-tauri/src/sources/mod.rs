@@ -3,6 +3,7 @@
 //! the trait, so adding another source never touches them.
 
 pub mod artwork;
+pub mod disc_names;
 pub mod folder;
 pub mod layout;
 pub mod romm;

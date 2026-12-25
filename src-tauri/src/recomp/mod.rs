@@ -10,6 +10,7 @@ mod nup;
 mod managed;
 mod saves;
 pub use saves::Saves;
+pub use identity::{ids as disc_ids, serial as playstation_boot_code};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

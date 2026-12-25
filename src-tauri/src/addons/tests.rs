@@ -627,12 +627,22 @@ fn every_addon_in_the_repository_is_a_directory_line() {
 fn libretro_thumbnails_addon_points_at_box_art_and_title_screens() {
     let covers = super::pictures::load_for_test(&addon("libretro-thumbnails"), super::manifest::Capability::Covers);
     let urls = covers.run("covers", json!({ "console": "snes", "names": ["Chrono Trigger (USA)", "Tom & Jerry: Fists/Fury?"], "title": null, "kind": "boxart" }));
-    assert_eq!(urls, [
+    assert_eq!(urls[..4], [
         "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Chrono%20Trigger%20(USA).png",
         "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Chrono%20Trigger%20(USA).png",
         "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png",
         "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Tom%20_%20Jerry_%20Fists_Fury_.png",
     ]);
+    // Not libretro's exact name: the game's own region comes before the others.
+    let files = |name: &str| covers.run("covers", json!({ "console": "psx", "names": [name], "title": null, "kind": "boxart" })).into_iter()
+        .filter(|u| u.starts_with("https://thumbnails.")).map(|u| u.rsplit('/').next().unwrap().replace("%20", " ").replace("%2C", ",")).collect::<Vec<_>>();
+    assert_eq!(files("Ape Escape (Europe) (Rev 1)"), ["Ape Escape (Europe) (Rev 1).png", "Ape Escape (Europe).png", "Ape Escape (USA, Europe).png", "Ape Escape (Europe, Australia).png", "Ape Escape (World).png"]);
+    assert_eq!(files("Ape Escape (J) [!]")[1], "Ape Escape (Japan).png");
+    assert_eq!(files("Ape Escape (Germany)")[..2], ["Ape Escape (Germany).png", "Ape Escape (Europe).png"]);
+    assert_eq!(files("Ape Escape (En,Fr) (Europe)")[1], "Ape Escape (Europe).png", "a language tag is not a region");
+    assert_eq!(files("Ape Escape"), ["Ape Escape.png"], "no region to go by");
+    let vita = covers.run("covers", json!({ "console": "psvita", "names": ["1001 Spikes (USA)"], "title": null, "kind": "boxart" }));
+    assert!(vita[1].ends_with("/Sony_-_PlayStation_Vita/master/Named_Boxarts/1001%20Spikes%20(USA).png"), "{vita:?}");
     // A ported game known only by its title: dump names guessed, "The" moved to the end.
     let titles = covers.run("covers", json!({ "console": "n64", "names": [], "title": "The Legend of Zelda: Majora's Mask", "kind": "title" }));
     assert_eq!(titles.len(), 24, "two name forms, six regions, server and mirror");

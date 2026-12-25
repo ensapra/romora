@@ -2,7 +2,7 @@
 mod adapter;
 mod types;
 
-pub use adapter::{copy_saf_document, copy_saf_document_limited, copy_saf_tree_document, display_tree, list_saf_tree, managed_import_root};
+pub use adapter::{copy_saf_document, copy_saf_tree_document, display_tree, list_saf_tree, managed_import_root};
 pub use types::{SafUri, Selection};
 
 pub use crate::android_storage::SafEntry;

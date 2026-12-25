@@ -452,6 +452,11 @@ impl Library {
         let _ = std::fs::remove_file(self.roms_file());
     }
 
+    /// Lists naming disc games by their code (see `sources::disc_names`).
+    pub(crate) fn disc_names_dir(&self) -> PathBuf {
+        self.cache_dir.join("disc-names")
+    }
+
     pub(crate) fn covers_dir(&self) -> PathBuf {
         self.cache_dir.join("covers")
     }

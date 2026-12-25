@@ -150,7 +150,6 @@ impl FolderSource {
     fn to_game(&self, lib: &Library, entry: &Entry, artwork_on: bool) -> Game {
         let cached = lib.cached_artwork(&entry.id);
         let has_cover = cached.is_some()
-            || artwork::beside(entry).is_some()
             || (artwork_on && artwork::may_have_thumbnail(lib, entry));
         Game {
             id: entry.id.clone(),
@@ -218,7 +217,6 @@ impl RomSource for FolderSource {
         let order = lib.artwork_order(id);
         for provider in order {
             let file = match provider {
-                crate::settings::ArtworkSource::Local => artwork::local_cover(lib, &entry).await.ok().flatten(),
                 crate::settings::ArtworkSource::Online => artwork::online_cover(lib, &entry).await.ok().flatten(),
                 crate::settings::ArtworkSource::Romm => {
                     let cached = artwork::cached_from(lib, id, provider, size);

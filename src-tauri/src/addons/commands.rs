@@ -38,7 +38,7 @@ pub struct OrderItem {
 
 /// Who gives one kind of thing, in the order they're asked (first wins): ports and emulators
 /// from Addons, games from the library sources, BIOS from RomM or the BIOS folder, covers
-/// from beside the game, RomM or libretro thumbnails.
+/// from RomM or the covers Addons.
 #[tauri::command]
 pub fn addon_order(app: AppHandle, kind: String) -> Result<Vec<OrderItem>, String> {
     match kind.as_str() {

@@ -102,11 +102,6 @@ impl RomSource for RommSource {
         let order = lib.artwork_order(id);
         for provider in order {
             let found = match provider {
-                crate::settings::ArtworkSource::Local => {
-                    let path = lib.source_rom_local_path(&self.id, &rom);
-                    let entry = super::folder::Entry { id: id.to_string(), file_name: rom.fs_name.clone(), path, is_folder: false, platform: rom.platform_slug.clone() };
-                    super::artwork::local_cover(lib, &entry).await.ok().flatten()
-                }
                 crate::settings::ArtworkSource::Romm => {
                     let has_art = [&rom.path_cover_small, &rom.path_cover_large].iter().any(|p| p.as_deref().is_some_and(|p| !p.is_empty()));
                     if super::artwork::cached_from(lib, id, provider, size).is_none()
@@ -120,7 +115,7 @@ impl RomSource for RommSource {
                 }
                 crate::settings::ArtworkSource::Online => {
                     let names = artwork_names(&rom);
-                    super::artwork::online_cover_named(lib, id, &rom.platform_slug, &names).await.ok().flatten()
+                    super::artwork::online_cover_named(lib, id, &rom.platform_slug, &names, Some(&lib.source_rom_local_path(&self.id, &rom))).await.ok().flatten()
                 }
             };
             if found.is_some() { return Ok(found); }

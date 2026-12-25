@@ -228,7 +228,7 @@ Every kind of thing is asked for in an order the player sets, first wins:
 | Ports, emulators | Store | Addons that list them, switched on |
 | Games | Library | Game sources (folders, RomM). The same game (console and title) in two sources shows once, from the first |
 | BIOS | Library | RomM (when signed in) and the BIOS folder. RomM first: its copy replaces a different one in the folder. Folder first: RomM only fills in missing files |
-| Covers | Appearance | Beside the game file, RomM, and online covers from the `covers` Addons switched on (in Addon order) |
+| Covers | Appearance | RomM, and online covers from the `covers` Addons switched on (in Addon order), then SteamGridDB once its key is set |
 
 RomM has its own Settings section for now (server, Connect and verify, Sync saves
 automatically); it is not an Addon yet. The plan is to move it into an Addon SDK later.
@@ -245,8 +245,10 @@ automatically); it is not an Addon yet. The plan is to move it into an Addon SDK
 
 `covers(game, data)` gets `#{ console, console_name, names, title, kind }`: the console (RomM slug) and its full name (`Nintendo Switch 2`), the
 game's dump file names to try (best first; empty when only a title is known, as for the game a
-port plays), the title, and `kind`: `"boxart"`, `"title"` (a wide title screen) or `"snap"` (a
-picture of the game being played, for the info page's slideshow). `icons(app,
+port plays, or once the names found nothing), the title, and `kind`: `"boxart"`, `"title"` (a wide title screen) or `"snap"` (a
+picture of the game being played, for the info page's slideshow). PlayStation, PlayStation 2,
+GameCube and Wii games are also asked for by the name their disc's code has in libretro's
+database, when the file name finds nothing. `icons(app,
 data)` gets `#{ id, name, kind, repo, forge, android_package }`. `data` is the parsed JSON file
 named by `data`, or `()`. Both return an array of `https` addresses to try, best first; any not
 on the Addon's `hosts` is dropped. Romora fetches them when a picture is shown, keeps game
@@ -338,7 +340,7 @@ Set up each source in **Settings › Addons** (or its own settings page):
 
 | Source | Artwork | Required secret fields |
 | --- | --- | --- |
-| SteamGridDB | Static heroes | `api-key` ([get a key](https://www.steamgriddb.com/profile/preferences/api)) |
+| SteamGridDB | Static heroes; also upright covers for games no `covers` Addon has a picture for | `api-key` ([get a key](https://www.steamgriddb.com/profile/preferences/api)) |
 | IGDB | Landscape `artworks`, not `screenshots` | `client-id`, `client-secret` from a [Twitch application](https://api-docs.igdb.com/#account-creation) |
 | ScreenScraper | `fanart` | `dev-id`, `dev-password`, `username`, `password` ([developer API access](https://www.screenscraper.fr/webapi2.php)) |
 

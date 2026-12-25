@@ -60,7 +60,7 @@ fn wiiu_xml(bytes: &[u8]) -> Option<String> {
     (value.len() == 16 && value.bytes().all(|b| b.is_ascii_hexdigit())).then(|| value.to_ascii_uppercase())
 }
 
-fn serial(bytes: &[u8]) -> Option<String> {
+pub fn serial(bytes: &[u8]) -> Option<String> {
     // PlayStation BOOT/BOOT2 names have four letters, three digits, a dot and two digits.
     bytes.windows(11).find_map(|v| {
         if v[..4].iter().all(u8::is_ascii_alphabetic) && matches!(v[4], b'_' | b'-') && v[5..8].iter().all(u8::is_ascii_digit) && v[8] == b'.' && v[9..].iter().all(u8::is_ascii_digit) {

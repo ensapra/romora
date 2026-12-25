@@ -220,7 +220,7 @@ export type AddonReport = {
   error: string | null;
 };
 /** Kinds of thing asked for in an order (first wins): ports and emulators from Addons, games
- * from the library's sources, BIOS from RomM or the BIOS folder, covers from beside the game,
+ * from the library's sources, BIOS from RomM or the BIOS folder, covers from
  * RomM or the covers Addons. */
 export type AddonKind = "ports" | "emulators" | "roms" | "bios" | "artwork" | "covers" | "icons" | "wallpapers";
 /** One Addon or source in such an order. */

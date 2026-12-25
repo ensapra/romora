@@ -146,14 +146,14 @@ fn covers_addons() -> Vec<Arc<Pictures>> {
     ENABLED.read_locked().as_ref().map(|e| e.covers.clone()).unwrap_or_default()
 }
 
-/// Whether an enabled Addon looks covers up online.
+/// Whether covers are looked up online, by a covers Addon or SteamGridDB.
 pub fn covers_on() -> bool {
-    !covers_addons().is_empty()
+    !covers_addons().is_empty() || super::wallpapers::gives_covers()
 }
 
 /// The covers Addons in use, by id and name, in order.
 pub fn covers_names() -> Vec<(String, String)> {
-    covers_addons().iter().map(|p| (p.id.clone(), p.name.clone())).collect()
+    covers_addons().iter().map(|p| (p.id.clone(), p.name.clone())).chain(super::wallpapers::covers_name()).collect()
 }
 
 /// What a picture is wanted for: the box (`boxart`), a wide title screen (`title`), or a
@@ -196,6 +196,11 @@ pub fn cover_urls(q: &CoverQuery) -> Vec<(String, String)> {
             }
         }
     }
+    // SteamGridDB needs the player's key, which scripts never see, so it is asked by the app. Its
+    // art is made by players and not per console: it comes after the real boxes.
+    if let (CoverKind::Boxart, Some(title)) = (q.kind, &q.title) {
+        out.extend(super::wallpapers::cover_url(&q.console, title));
+    }
     out
 }
 
@@ -210,7 +215,7 @@ pub fn covers_known(console_name: &str) -> bool {
     if let Some(k) = KNOWS.locked().as_ref().and_then(|m| m.get(console).copied()) {
         return k;
     }
-    let probe = CoverQuery { console: console.clone(), names: vec!["x".into()], title: None, kind: CoverKind::Boxart };
+    let probe = CoverQuery { console: console.clone(), names: vec!["x".into()], title: Some("x".into()), kind: CoverKind::Boxart };
     let known = !cover_urls(&probe).is_empty();
     KNOWS.locked().get_or_insert_with(HashMap::new).insert(console.clone(), known);
     known

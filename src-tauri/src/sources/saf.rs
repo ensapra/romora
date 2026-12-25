@@ -81,7 +81,7 @@ impl RomSource for SafFolderSource {
             .map(|entry| {
                 let id = self.game_id(&entry);
                 let cached = lib.cached_artwork(&id);
-                let has_cover = cached.is_some() || has_local_cover(&metadata, &entry)
+                let has_cover = cached.is_some()
                     || (online && crate::addons::pictures::covers_known(&entry.platform))
                     || has_romm_source;
                 Game {
@@ -186,11 +186,10 @@ impl RomSource for SafFolderSource {
         if custom.is_file() { return Ok(Some(custom)); }
         for provider in lib.artwork_order(id) {
             let found = match provider {
-                ArtworkSource::Local => local_cover(lib, id, &self.uri, &game).await.ok().flatten(),
                 ArtworkSource::Romm => romm_cover(lib, id, &game, size).await.ok().flatten(),
                 ArtworkSource::Online => {
                     let names = artwork_names(&game);
-                    crate::sources::artwork::online_cover_named(lib, id, &game.platform, &names).await.ok().flatten()
+                    crate::sources::artwork::online_cover_named(lib, id, &game.platform, &names, None).await.ok().flatten()
                 }
             };
             if found.is_some() { return Ok(found); }
@@ -201,19 +200,6 @@ impl RomSource for SafFolderSource {
     async fn details(&self, _lib: &Library, _id: &str) -> Result<Details, String> {
         Ok(Details::default())
     }
-}
-
-fn has_local_cover(entries: &[SafEntry], game: &SafGame) -> bool {
-    const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp"];
-    let parent = if game.is_folder { game.relative_path.as_str() } else { parent_path(&game.relative_path) };
-    let stems = if game.is_folder {
-        vec!["cover".to_string(), "boxart".to_string(), "folder".to_string(), game.file_name.to_lowercase()]
-    } else {
-        vec![Path::new(&game.file_name).file_stem().unwrap_or_default().to_string_lossy().to_lowercase()]
-    };
-    entries.iter().any(|entry| !entry.is_dir && parent_path(&entry.relative_path) == parent
-        && IMAGE_EXTS.contains(&layout::ext_of(&entry.name).as_str())
-        && stems.iter().any(|stem| Path::new(&entry.name).file_stem().unwrap_or_default().to_string_lossy().eq_ignore_ascii_case(stem)))
 }
 
 fn artwork_names(game: &SafGame) -> Vec<String> {
@@ -227,40 +213,6 @@ fn artwork_names(game: &SafGame) -> Vec<String> {
     }
     names.dedup();
     names
-}
-
-async fn local_cover(lib: &Library, id: &str, tree_uri: &str, game: &SafGame) -> Result<Option<PathBuf>, String> {
-    const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp"];
-    let entries = storage::list_saf_tree(&lib.app_handle, &SafUri::parse(tree_uri.to_string())?).await?;
-    let folder = if game.is_folder { game.relative_path.clone() } else { parent_path(&game.relative_path).to_string() };
-    let mut wanted = if game.is_folder {
-        vec!["cover".to_string(), "boxart".to_string(), "folder".to_string(), game.file_name.to_lowercase()]
-    } else {
-        vec![Path::new(&game.file_name).file_stem().unwrap_or_default().to_string_lossy().to_lowercase()]
-    };
-    wanted.sort();
-    let candidate = entries.iter().find(|entry| {
-        !entry.is_dir && parent_path(&entry.relative_path) == folder
-            && IMAGE_EXTS.contains(&layout::ext_of(&entry.name).as_str())
-            && wanted.iter().any(|stem| Path::new(&entry.name).file_stem().unwrap_or_default().to_string_lossy().eq_ignore_ascii_case(stem))
-    });
-    let Some(candidate) = candidate else { return Ok(None); };
-    let fingerprint = sha1_smol::Sha1::from(format!("{}:{}:{}", candidate.uri, candidate.size.unwrap_or(0), candidate.modified_ms.unwrap_or(0)).as_str()).digest().to_string();
-    let target = crate::sources::artwork::cache_file(lib, id, ArtworkSource::Local);
-    let marker = target.with_extension("source");
-    if target.is_file() && std::fs::read_to_string(&marker).ok().as_deref() == Some(&fingerprint) {
-        return Ok(Some(target));
-    }
-    let root = storage::managed_import_root(&lib.app_handle).await?;
-    let temp = root.join(format!("artwork-{}.tmp", sha1_smol::Sha1::from(id).digest()));
-    let staged = storage::copy_saf_document_limited(&lib.app_handle, &SafUri::parse(candidate.uri.clone())?, &temp, 8 * 1024 * 1024).await?;
-    let bytes = tokio::fs::read(&staged).await.map_err(|e| e.to_string());
-    let _ = std::fs::remove_file(&staged);
-    let bytes = bytes?;
-    if !crate::sources::artwork::valid_image(&bytes) { return Ok(None); }
-    crate::sources::artwork::store(&target, &bytes).await?;
-    tokio::fs::write(marker, fingerprint).await.map_err(|e| e.to_string())?;
-    Ok(Some(target))
 }
 
 async fn romm_cover(lib: &Library, id: &str, game: &SafGame, size: crate::sources::artwork::ArtSize) -> Result<Option<PathBuf>, String> {
