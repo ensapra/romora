@@ -25,6 +25,8 @@ for (const [, en, name] of libretroPy.slice(start).matchAll(/UPS\.(\w+):\s*"([^"
   const slug = slugByEnum.get(en);
   if (slug && !systems.has(slug)) systems.set(slug, name);
 }
+// Systems libretro has box art for that RomM's table leaves out.
+for (const [slug, name] of [["psvita", "Sony - PlayStation Vita"]]) if (!systems.has(slug)) systems.set(slug, name);
 const sorted = Object.fromEntries([...systems].sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(new URL("../systems.json", import.meta.url), JSON.stringify(sorted, null, 1) + "\n");
 console.log(`${systems.size} libretro systems`);

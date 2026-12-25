@@ -8,15 +8,6 @@ pub async fn copy_saf_document(app: &AppHandle<Wry>, uri: &SafUri, destination: 
     crate::android_storage::copy_document(app, uri.as_str(), destination, None).await
 }
 
-pub async fn copy_saf_document_limited(
-    app: &AppHandle<Wry>,
-    uri: &SafUri,
-    destination: &std::path::Path,
-    max_bytes: u64,
-) -> Result<PathBuf, String> {
-    crate::android_storage::copy_document(app, uri.as_str(), destination, Some(max_bytes)).await
-}
-
 pub async fn copy_saf_tree_document(app: &AppHandle<Wry>, tree: &SafUri, document: &SafUri, destination: &std::path::Path) -> Result<PathBuf, String> {
     crate::android_storage::copy_directory(app, tree.as_str(), document.as_str(), destination).await
 }

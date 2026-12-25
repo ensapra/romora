@@ -106,7 +106,7 @@ pub struct AppConfig {
     #[serde(default)]
     pub settings: Settings,
     /// Per-game artwork provider pins, keyed by stable game id.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::settings::known_artwork_choices")]
     pub artwork_choices: BTreeMap<String, ArtworkSource>,
 }
 

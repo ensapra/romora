@@ -1,18 +1,17 @@
-//! Covers for folder games, without RomM:
+//! Covers found online for games RomM has none for, by the covers Addons in use (Settings ›
+//! Addons) and SteamGridDB once its key is set. Looked up by console and, in this order:
 //!
-//! 1. An image next to the game with the same name (`Chrono Trigger (USA).png`), or inside a
-//!    multi-file game's folder (`cover.png`, or named like the folder). Always used.
-//! 2. Box art looked up online by the covers Addons in use (Settings › Addons), by console and
-//!    file name (No-Intro / Redump names match best).
+//! 1. the file name (No-Intro / Redump names match best);
+//! 2. the name the disc's own code has ([`super::disc_names`]);
+//! 3. the game's title.
 //!
-//! Either way the image is copied into Romora's cache; the games folder is only read.
+//! The image is kept in Romora's cache; the games folder is only read.
 
 use std::{path::{Path, PathBuf}, sync::OnceLock, time::{Duration, SystemTime}};
 
 use super::folder::{main_file, Entry};
 use crate::{library::Library, settings::ArtworkSource};
 
-const IMAGES: &[&str] = &["png", "jpg", "jpeg", "webp"];
 /// Box art is small; anything bigger than this is not what we asked for.
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 /// A miss is retried after two weeks so newly added thumbnails can appear without a manual reset.
@@ -20,7 +19,7 @@ const MISS_TTL: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 static ONLINE_FETCHES: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
 
 fn source_name(source: ArtworkSource) -> &'static str {
-    match source { ArtworkSource::Local => "local", ArtworkSource::Romm => "romm", ArtworkSource::Online => "online" }
+    match source { ArtworkSource::Romm => "romm", ArtworkSource::Online => "online" }
 }
 
 fn key(id: &str, source: ArtworkSource) -> String {
@@ -67,9 +66,13 @@ pub fn custom_cache_file(lib: &Library, id: &str) -> PathBuf {
 }
 
 fn miss_file(lib: &Library, id: &str, source: ArtworkSource) -> PathBuf {
-    // Online misses from before lookups also tried the game's title (and skipped a server
-    // that didn't answer) don't count: those games are looked up again.
-    let round = if source == ArtworkSource::Online { "-2" } else { "" };
+    // Online misses from before lookups tried the disc's code and the game's region don't count:
+    // those games are looked up again. So are they once SteamGridDB is set up.
+    let round = match source {
+        ArtworkSource::Online if crate::addons::wallpapers::gives_covers() => "-3-steamgriddb",
+        ArtworkSource::Online => "-3",
+        ArtworkSource::Romm => "",
+    };
     lib.covers_dir().join(format!("{}{round}.none", key(id, source)))
 }
 
@@ -154,20 +157,6 @@ pub async fn read_image_response(response: reqwest::Response) -> Result<Vec<u8>,
     Ok(bytes)
 }
 
-fn image_named(dir: &Path, stem: &str) -> Option<PathBuf> {
-    IMAGES.iter().map(|ext| dir.join(format!("{stem}.{ext}"))).find(|p| p.is_file())
-}
-
-/// An image the player keeps next to the game.
-pub fn beside(entry: &Entry) -> Option<PathBuf> {
-    if entry.is_folder {
-        ["cover", "boxart", "folder", entry.file_name.as_str()].iter().find_map(|stem| image_named(&entry.path, stem))
-    } else {
-        let stem = Path::new(&entry.file_name).file_stem()?.to_string_lossy().into_owned();
-        image_named(entry.path.parent()?, &stem)
-    }
-}
-
 /// Whether an online lookup is worth trying: a covers Addon knows the console and has not
 /// already said it has nothing.
 pub fn may_have_thumbnail(lib: &Library, entry: &Entry) -> bool {
@@ -224,114 +213,132 @@ pub async fn fetch_image(client: &reqwest::Client, url: reqwest::Url) -> Result<
     Ok((!bytes.is_empty() && bytes.len() <= MAX_BYTES).then(|| bytes.to_vec()))
 }
 
-/// Where the covers Addons say to look: first by the dump names, then by the game's title
-/// (its names without region and other tags), which they turn into likely dump names, so
-/// files that aren't named exactly like No-Intro / Redump still find their box art.
-fn online_urls(platform: &str, names: &[String]) -> Vec<String> {
-    let query = |names: Vec<String>, title: Option<String>| crate::addons::pictures::CoverQuery { console: platform.to_string(), names, title, ..Default::default() };
-    let mut urls: Vec<String> = crate::addons::pictures::cover_urls(&query(names.to_vec(), None)).into_iter().map(|(_, u)| u).collect();
-    let mut titles: Vec<String> = names.iter().map(|n| super::layout::title_from_file(n, true)).collect();
-    titles.dedup();
-    for title in titles {
-        for (_, u) in crate::addons::pictures::cover_urls(&query(Vec::new(), Some(title))) {
-            if !urls.contains(&u) {
-                urls.push(u);
-            }
-        }
-    }
-    urls
+/// Where the covers Addons say to look for games named like dumps.
+fn dump_urls(platform: &str, names: &[String]) -> Vec<String> {
+    let q = crate::addons::pictures::CoverQuery { console: platform.to_string(), names: names.to_vec(), ..Default::default() };
+    crate::addons::pictures::cover_urls(&q).into_iter().map(|(_, u)| u).collect()
 }
 
-/// The first picture the covers Addons point at that is really there. A place that doesn't
-/// answer (a server that turns some players away, a timeout) is skipped for the next one,
-/// usually a mirror. `Err` only when no place answered at all, so a miss isn't remembered
-/// while offline.
-async fn fetch_online(platform: &str, names: &[String]) -> Result<Option<Vec<u8>>, String> {
-    let urls = online_urls(platform, names);
-    if urls.is_empty() {
-        return Ok(None);
+/// Where to look for a game by its title (its names without region and other tags), which the
+/// Addons turn into likely dump names or search for.
+fn title_urls(platform: &str, names: &[String]) -> Vec<String> {
+    let mut titles: Vec<String> = Vec::new();
+    for title in names.iter().map(|n| super::layout::title_from_file(n, true)) {
+        if !titles.contains(&title) {
+            titles.push(title);
+        }
     }
+    let query = |title| crate::addons::pictures::CoverQuery { console: platform.to_string(), title: Some(title), ..Default::default() };
+    titles.into_iter().flat_map(|t| crate::addons::pictures::cover_urls(&query(t))).map(|(_, u)| u).collect()
+}
+
+/// One game's online lookup, over the places it is tried in.
+struct Lookup {
+    client: reqwest::Client,
+    /// Some place answered, so finding nothing is an answer.
+    answered: bool,
+    /// A search failed (offline, a key turned down, too many requests): it may find the game later.
+    search_failed: bool,
+    last_error: String,
+    /// Hosts that didn't answer are not asked again for this game.
+    down: Vec<String>,
+    tried: std::collections::HashSet<String>,
+}
+
+impl Lookup {
+    fn new() -> Result<Self, String> {
+        let client = reqwest::Client::builder()
+            .user_agent(crate::http::USER_AGENT)
+            .connect_timeout(std::time::Duration::from_secs(6))
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self { client, answered: false, search_failed: false, last_error: String::new(), down: Vec::new(), tried: Default::default() })
+    }
+
+    /// The first picture at `urls` that is really there. A place that doesn't answer (a server
+    /// that turns some players away, a timeout) is skipped for the next one, usually a mirror.
+    async fn first(&mut self, urls: Vec<String>) -> Option<Vec<u8>> {
+        let mut urls: std::collections::VecDeque<String> = urls.into();
+        while let Some(url) = urls.pop_front() {
+            if !self.tried.insert(url.clone()) {
+                continue;
+            }
+            // A lookup in a searched source: the pictures it finds are tried next, in its place.
+            match crate::addons::pictures::found(&url).await {
+                Some(Ok(found)) => {
+                    self.answered = true;
+                    found.into_iter().rev().for_each(|u| urls.push_front(u));
+                    continue;
+                }
+                Some(Err(e)) => {
+                    log::debug!("Cover search failed: {e}");
+                    self.search_failed = true;
+                    self.last_error = e;
+                    continue;
+                }
+                None => {}
+            }
+            let Ok(url) = reqwest::Url::parse(&url) else { continue };
+            let host = url.host_str().unwrap_or_default().to_string();
+            if self.down.contains(&host) {
+                continue;
+            }
+            match fetch_image(&self.client, url).await {
+                Ok(Some(bytes)) if valid_image(&bytes) => return Some(bytes),
+                Ok(_) => self.answered = true,
+                Err(e) => {
+                    log::debug!("Cover lookup on {host} failed: {e}");
+                    self.last_error = e;
+                    self.down.push(host);
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether nothing found is worth remembering: every search worked and some place answered.
+    fn missed(self) -> Result<Option<Vec<u8>>, String> {
+        if self.search_failed || (!self.answered && !self.last_error.is_empty()) { Err(self.last_error) } else { Ok(None) }
+    }
+}
+
+/// Looks for a game's cover by its file names, then the name its disc's code has, then its
+/// title. `Err` when a source couldn't be asked, so a miss isn't remembered.
+async fn fetch_online(lib: &Library, platform: &str, names: &[String], path: Option<&Path>) -> Result<Option<Vec<u8>>, String> {
     let _permit = ONLINE_FETCHES.get_or_init(|| tokio::sync::Semaphore::new(4)).acquire().await.map_err(|e| e.to_string())?;
-    let client = reqwest::Client::builder()
-        .user_agent(crate::http::USER_AGENT)
-        .connect_timeout(std::time::Duration::from_secs(6))
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let mut answered = false;
-    let mut last_error = String::new();
-    // Hosts that didn't answer are not asked again for this game.
-    let mut down: Vec<String> = Vec::new();
-    let mut urls: std::collections::VecDeque<String> = urls.into();
-    while let Some(url) = urls.pop_front() {
-        // A covers Addon's lookup: its search's pictures are tried next, in its place.
-        match crate::addons::pictures::found(&url).await {
-            Some(Ok(found)) => {
-                answered = true;
-                found.into_iter().rev().for_each(|u| urls.push_front(u));
-                continue;
-            }
-            Some(Err(e)) => {
-                log::debug!("Cover search failed: {e}");
-                last_error = e;
-                continue;
-            }
-            None => {}
-        }
-        let Ok(url) = reqwest::Url::parse(&url) else { continue };
-        let host = url.host_str().unwrap_or_default().to_string();
-        if down.contains(&host) {
-            continue;
-        }
-        match fetch_image(&client, url).await {
-            Ok(Some(bytes)) if valid_image(&bytes) => return Ok(Some(bytes)),
-            Ok(_) => answered = true,
-            Err(e) => {
-                log::debug!("Cover lookup on {host} failed: {e}");
-                last_error = e;
-                down.push(host);
-            }
-        }
+    let mut lookup = Lookup::new()?;
+    if let Some(found) = lookup.first(dump_urls(platform, names)).await {
+        return Ok(Some(found));
     }
-    if answered { Ok(None) } else { Err(last_error) }
-}
-
-/// A folder-local image, put into its provider-specific cache when it changes.
-pub async fn local_cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
-    let file = cache_file(lib, &entry.id, ArtworkSource::Local);
-    if let Some(local) = beside(entry) {
-        // Re-copy when the player swapped the picture.
-        let newer = |a: &Path, b: &Path| match (a.metadata().and_then(|m| m.modified()), b.metadata().and_then(|m| m.modified())) {
-            (Ok(x), Ok(y)) => x > y,
-            _ => true,
-        };
-        if !file.is_file() || newer(&local, &file) {
-            let bytes = tokio::fs::read(&local).await.map_err(|e| e.to_string())?;
-            if !valid_image(&bytes) { return Ok(None); }
-            store(&file, &bytes).await?;
-        }
-        return Ok(Some(file));
+    let mut known = super::disc_names::of_game(lib, platform, names, path).await;
+    if let Some(found) = lookup.first(dump_urls(platform, &known)).await {
+        return Ok(Some(found));
     }
-    if file.is_file() {
-        return Ok(Some(file));
+    // A file named only by its code has no title of its own.
+    known.extend(names.iter().filter(|n| !super::disc_names::is_only_a_code(platform, n)).cloned());
+    if let Some(found) = lookup.first(title_urls(platform, &known)).await {
+        return Ok(Some(found));
     }
-    Ok(None)
+    lookup.missed()
 }
 
 /// A cover found online by the covers Addons, cached separately from local box art.
 pub async fn online_cover(lib: &Library, entry: &Entry) -> Result<Option<PathBuf>, String> {
     let names = candidate_names(entry);
-    online_cover_named(lib, &entry.id, &entry.platform, &names).await
+    let path = if entry.is_folder { main_file(&entry.path) } else { Some(entry.path.clone()) };
+    online_cover_named(lib, &entry.id, &entry.platform, &names, path.as_deref()).await
 }
 
-/// Look up and cache an online cover for a game from any source (including RomM games).
-pub async fn online_cover_named(lib: &Library, id: &str, platform: &str, names: &[String]) -> Result<Option<PathBuf>, String> {
+/// Look up and cache an online cover for a game from any source (including RomM games). `path` is
+/// the game's file, if it is on this device: a disc is named by the code on it.
+pub async fn online_cover_named(lib: &Library, id: &str, platform: &str, names: &[String], path: Option<&Path>) -> Result<Option<PathBuf>, String> {
     let file = cache_file(lib, id, ArtworkSource::Online);
     if file.is_file() { return Ok(Some(file)); }
     if !crate::addons::pictures::covers_known(platform) || provider_missed_recently(lib, id, ArtworkSource::Online) {
         return Ok(None);
     }
-    match fetch_online(platform, names).await? {
+    match fetch_online(lib, platform, names, path).await? {
         Some(bytes) => {
             store(&file, &bytes).await?;
             Ok(Some(file))
@@ -371,12 +378,12 @@ mod tests {
 
     #[test]
     fn provider_order_falls_back_and_cache_keys_are_namespaced() {
-        let order = [ArtworkSource::Romm, ArtworkSource::Local, ArtworkSource::Online];
+        let order = [ArtworkSource::Romm, ArtworkSource::Online];
         assert_ne!(key("romm:library-a:42", ArtworkSource::Romm), key("romm:library-a:42", ArtworkSource::Online));
         assert_ne!(key("romm:server-a:42", ArtworkSource::Romm), key("romm:server-b:42", ArtworkSource::Romm));
-        assert_ne!(key("romm:library-a:42", ArtworkSource::Local), custom_key("romm:library-a:42"));
+        assert_ne!(key("romm:library-a:42", ArtworkSource::Romm), custom_key("romm:library-a:42"));
         assert_eq!(select_cover(Some("player"), &order, |_| Some("automatic")), Some("player"));
-        assert_eq!(select_cover(None, &order, |source| (source == ArtworkSource::Local).then_some("local")), Some("local"));
+        assert_eq!(select_cover(None, &order, |source| (source == ArtworkSource::Online).then_some("online")), Some("online"));
     }
 
     #[test]
@@ -411,24 +418,8 @@ mod tests {
     }
 
     #[test]
-    fn finds_pictures_next_to_games() {
-        let dir = std::env::temp_dir().join(format!("romora-art-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("FF7")).unwrap();
-        for f in ["Zelda (USA).sfc", "Zelda (USA).jpg", "Mario.sfc", "FF7/FF7.cue", "FF7/cover.png"] {
-            std::fs::write(dir.join(f), b"x").unwrap();
-        }
-        let entry = |name: &str, is_folder| Entry {
-            id: String::new(),
-            path: dir.join(name),
-            file_name: name.into(),
-            is_folder,
-            platform: "snes".into(),
-        };
-        assert_eq!(beside(&entry("Zelda (USA).sfc", false)), Some(dir.join("Zelda (USA).jpg")));
-        assert_eq!(beside(&entry("Mario.sfc", false)), None);
-        assert_eq!(beside(&entry("FF7", true)), Some(dir.join("FF7/cover.png")));
-        assert_eq!(candidate_names(&entry("FF7", true)), ["FF7"]);
-        std::fs::remove_dir_all(dir).ok();
+    fn a_game_folder_is_looked_up_by_its_name() {
+        let entry = Entry { id: String::new(), path: "/missing/FF7".into(), file_name: "FF7".into(), is_folder: true, platform: "psx".into() };
+        assert_eq!(candidate_names(&entry), ["FF7"]);
     }
 }

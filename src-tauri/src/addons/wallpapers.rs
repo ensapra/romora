@@ -1,4 +1,4 @@
-//! Authenticated landscape artwork. The UI receives stable, credential-free lookup URLs;
+//! Authenticated landscape artwork, and SteamGridDB's covers for games other sources lack. The UI receives stable, credential-free lookup URLs;
 //! web_pictures resolves them lazily and keeps the resulting image in its offline cache.
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
@@ -18,7 +18,9 @@ static TOKEN: tokio::sync::Mutex<Option<Token>> = tokio::sync::Mutex::const_new(
 struct Token { client: String, secret: String, value: String, expires: Instant }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Query { pub console: String, pub title: String, #[serde(default)] pub igdb: Option<u64> }
+pub struct Query { pub console: String, pub title: String, #[serde(default)] pub igdb: Option<u64>,
+    /// An upright cover instead of a wallpaper (SteamGridDB only).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")] pub cover: bool }
 impl Query {
     fn valid(&self) -> bool { !self.title.trim().is_empty() && self.title.len() <= 512 && self.console.len() <= 100 }
 }
@@ -50,6 +52,18 @@ fn lookup(m: &Manifest, q: &Query) -> String {
 pub fn urls(q: &Query) -> Vec<String> {
     if !q.valid() { return Vec::new(); }
     ENABLED.read_locked().iter().filter(|m| configured(m, &super::fields_of(&m.id))).map(|m| lookup(m, q)).collect()
+}
+
+/// SteamGridDB, once it is switched on and has its key.
+fn covers_manifest() -> Option<Manifest> {
+    ENABLED.read_locked().iter().find(|m| provider(m) == WallpaperProvider::Steamgriddb && configured(m, &super::fields_of(&m.id))).cloned()
+}
+pub fn gives_covers() -> bool { covers_manifest().is_some() }
+pub fn covers_name() -> Option<(String, String)> { covers_manifest().map(|m| (m.id, m.name)) }
+/// The lookup address for a game's cover, with the source giving it.
+pub fn cover_url(console: &str, title: &str) -> Option<(String, String)> {
+    let q = Query { console: console.into(), title: title.into(), igdb: None, cover: true };
+    covers_manifest().filter(|_| q.valid()).map(|m| (m.id.clone(), lookup(&m, &q)))
 }
 
 pub async fn found(url: &str) -> Option<Result<Vec<String>, String>> {
@@ -91,9 +105,16 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str { v.get(key).and_then(Value::as_
 fn same_platform(name: &str, console: &str) -> bool {
     crate::platforms::canonical(name).is_some_and(|p| Some(p) == crate::platforms::canonical(console))
 }
-fn landscape(v: &Value) -> bool {
+fn size(v: &Value) -> (f64, f64) {
     let number = |key| v.get(key).and_then(|n| n.as_f64().or_else(|| n.as_str()?.parse().ok())).unwrap_or(0.0);
-    let (w, h) = (number("width"), number("height"));
+    (number("width"), number("height"))
+}
+fn upright(v: &Value) -> bool {
+    let (w, h) = size(v);
+    w >= 300.0 && h > w
+}
+fn landscape(v: &Value) -> bool {
+    let (w, h) = size(v);
     w >= 960.0 && h > 0.0 && w / h >= 1.4
 }
 fn safe_images(m: &Manifest, urls: Vec<String>) -> Vec<String> {
@@ -112,9 +133,12 @@ async fn resolve(m: &Manifest, f: &Map<String, Value>, q: &Query) -> Result<Vec<
             let url = format!("{}search/autocomplete/{}", endpoint(provider(m)), super::script::url_encode(&q.title));
             let games = json(http.get(m.allowed(&url)?).bearer_auth(field(f, "api-key"))).await?;
             let Some(id) = steam_game(&games, &q.title) else { return Ok(Vec::new()); };
-            let url = format!("{}heroes/game/{id}?types=static&nsfw=false&humor=false", endpoint(provider(m)));
-            let heroes = json(http.get(m.allowed(&url)?).bearer_auth(field(f, "api-key"))).await?;
-            steam_images(&heroes)
+            let kind = if q.cover { "grids" } else { "heroes" };
+            // Upright covers only: the site's own sizes for them.
+            let sizes = if q.cover { "&dimensions=600x900,342x482,660x930" } else { "" };
+            let url = format!("{}{kind}/game/{id}?types=static&nsfw=false&humor=false{sizes}", endpoint(provider(m)));
+            let images = json(http.get(m.allowed(&url)?).bearer_auth(field(f, "api-key"))).await?;
+            steam_images(&images, if q.cover { upright } else { landscape })
         }
         WallpaperProvider::Igdb => {
             let token = igdb_token(m, f).await?;
@@ -138,8 +162,8 @@ fn steam_game(answer: &Value, title: &str) -> Option<u64> {
     let matches: Vec<_> = array(&answer["data"]).iter().filter(|g| crate::titles::same(text(g, "name"), title)).collect();
     (matches.len() == 1).then(|| matches[0]["id"].as_u64()).flatten()
 }
-fn steam_images(answer: &Value) -> Vec<String> {
-    let mut images: Vec<_> = array(&answer["data"]).iter().filter(|v| landscape(v) && v["nsfw"] != true && v["humor"] != true).collect();
+fn steam_images(answer: &Value, shape: fn(&Value) -> bool) -> Vec<String> {
+    let mut images: Vec<_> = array(&answer["data"]).iter().filter(|v| shape(v) && v["nsfw"] != true && v["humor"] != true).collect();
     images.sort_by_key(|v| std::cmp::Reverse(v["score"].as_i64().unwrap_or(0)));
     images.into_iter().map(|v| text(v, "url").to_string()).collect()
 }
@@ -222,7 +246,7 @@ pub async fn check(id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
-    fn query() -> Query { Query { title: "The Legend of Zelda: The Minish Cap".into(), console: "gba".into(), igdb: None } }
+    fn query() -> Query { Query { title: "The Legend of Zelda: The Minish Cap".into(), console: "gba".into(), igdb: None, cover: false } }
     fn manifest(id: &str) -> Manifest {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let root = if root.ends_with("src-tauri") { root.join("..") } else { root.join("../..") };
@@ -253,7 +277,8 @@ mod tests {
             {"url":"wide-high","width":3840,"height":2160,"score":20},
             {"url":"tiny","width":320,"height":180}
         ]});
-        assert_eq!(steam_images(&answer), vec!["wide-high", "wide-low"]);
+        assert_eq!(steam_images(&answer, landscape), vec!["wide-high", "wide-low"]);
+        assert_eq!(steam_images(&answer, upright), vec!["cover"], "a cover lookup takes only upright art");
     }
     #[test]
     fn igdb_matches_platforms_or_known_ids_and_uses_artworks_only() {
@@ -288,7 +313,7 @@ mod tests {
         assert_eq!(safe_images(&m, vec!["https://evil.example/a.jpg".into(), "http://images.igdb.com/a.jpg".into(), "https://images.igdb.com/a.jpg".into()]), vec!["https://images.igdb.com/a.jpg"]);
         assert!(igdb_images(&json!({"error":"unauthorized"}), &query()).is_empty());
         assert!(screen_images(&json!(null), &query()).is_empty());
-        assert!(!Query { title: "".into(), console: "gba".into(), igdb: None }.valid());
+        assert!(!Query { title: "".into(), console: "gba".into(), igdb: None, cover: false }.valid());
     }
     #[tokio::test]
     async fn lookup_rejects_disabled_sources_and_forged_endpoints_without_requests() {

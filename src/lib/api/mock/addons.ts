@@ -43,7 +43,7 @@ const kindOrder: Record<string, string[]> = {};
 const builtinOrder: Record<string, { id: string; name: string }[]> = {
   roms: [{ id: "legacy", name: "romm.home.lan" }],
   bios: [{ id: "romm", name: "RomM" }, { id: "folder", name: "BIOS folder" }],
-  artwork: [{ id: "local", name: "Beside the game file" }, { id: "romm", name: "RomM" }, { id: "online", name: "Libretro Thumbnails" }],
+  artwork: [{ id: "romm", name: "RomM" }, { id: "online", name: "Libretro Thumbnails" }],
 };
 function orderFor(kind: Kind): { id: string; name: string }[] {
   if (builtinOrder[kind]) {

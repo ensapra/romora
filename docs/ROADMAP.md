@@ -98,7 +98,7 @@ Planned, not started.
 - [x] RomM sign-in, address check, token refresh
 - [x] Local games folder in RomM's layout, multi-file games, tag-free names; folder only ever read
 - [x] Changing a folder never deletes or replaces anything already there
-- [x] Library from RomM, offline from the last list, artwork from RomM, next to the game or libretro-thumbnails
+- [x] Library from RomM, offline from the last list, artwork from RomM or libretro-thumbnails
 - [x] Choose the way to play before downloading; game and port or emulator download together
 - [x] Play on desktop: launch the chosen port or emulator, play time and last played
 - [x] Unpack zip, 7z and tar downloads

@@ -18,7 +18,6 @@ fn romm_connected(cfg: &AppConfig) -> bool {
 
 fn artwork_id(s: ArtworkSource) -> &'static str {
     match s {
-        ArtworkSource::Local => "local",
         ArtworkSource::Romm => "romm",
         ArtworkSource::Online => "online",
     }
@@ -27,7 +26,6 @@ fn artwork_id(s: ArtworkSource) -> &'static str {
 /// How the order list names a cover source; online covers by the Addons giving them.
 fn artwork_name(s: ArtworkSource) -> String {
     match s {
-        ArtworkSource::Local => "Beside the game file".into(),
         ArtworkSource::Romm => "RomM".into(),
         ArtworkSource::Online => {
             let names: Vec<String> = crate::addons::pictures::covers_names().into_iter().map(|(_, n)| n).collect();
@@ -62,7 +60,6 @@ pub fn list(lib: &Library, kind: &str) -> Result<Vec<OrderItem>, String> {
         "artwork" => {
             let a = cfg.settings.artwork();
             let shown = |s: &ArtworkSource| match s {
-                ArtworkSource::Local => true,
                 ArtworkSource::Romm => romm || cfg.all_sources().iter().any(|x| matches!(x.source, LibrarySource::Romm(_))),
                 ArtworkSource::Online => a.online,
             };
@@ -104,7 +101,7 @@ pub fn move_in(lib: &Library, kind: &str, id: &str, up: bool) -> Result<(), Stri
             c.settings.bios_order = order;
         }),
         "artwork" => lib.update_config(|c| {
-            let all = [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online];
+            let all = [ArtworkSource::Romm, ArtworkSource::Online];
             let ids = |s: &[String]| s.iter().filter_map(|x| all.into_iter().find(|a| artwork_id(*a) == x)).collect::<Vec<_>>();
             let mut order = c.settings.artwork().order;
             let target = ids(&[id.to_string()])[0];
@@ -121,12 +118,12 @@ mod tests {
 
     #[test]
     fn moving_skips_hidden_items() {
-        let mut v = [ArtworkSource::Local, ArtworkSource::Romm, ArtworkSource::Online];
-        // RomM hidden: moving libretro up passes Local's neighbour, not RomM.
-        swap_shown(&mut v, &[ArtworkSource::Local, ArtworkSource::Online], ArtworkSource::Online, true);
-        assert_eq!(v, [ArtworkSource::Online, ArtworkSource::Romm, ArtworkSource::Local]);
+        let mut v = ["a", "hidden", "b"];
+        // Moving b up passes a, its neighbour in the list shown, not the hidden one.
+        swap_shown(&mut v, &["a", "b"], "b", true);
+        assert_eq!(v, ["b", "hidden", "a"]);
         // The first can't move up.
-        swap_shown(&mut v, &[ArtworkSource::Online, ArtworkSource::Local], ArtworkSource::Online, true);
-        assert_eq!(v[0], ArtworkSource::Online);
+        swap_shown(&mut v, &["b", "a"], "b", true);
+        assert_eq!(v[0], "b");
     }
 }
