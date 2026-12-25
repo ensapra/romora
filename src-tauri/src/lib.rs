@@ -27,7 +27,8 @@ mod logging;
 mod options;
 mod text;
 mod titles;
-#[cfg(not(target_os = "android"))]
+// Android only reads disc codes with it (sources/disc_names.rs); setups run on desktop.
+#[cfg_attr(target_os = "android", allow(dead_code, unused_imports))]
 mod recomp;
 mod platforms;
 mod nintendo_disc;
