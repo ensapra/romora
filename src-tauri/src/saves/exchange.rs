@@ -142,7 +142,24 @@ pub async fn sync_rom_reporting(
         };
         let mut action = decide(local_state.as_ref(), remote_state.as_ref(), last, local_only, keep);
         let unchanged = local_state.as_ref().is_some_and(|l| last == Some(l.sha1.as_str()));
-        if action == SyncAction::AskRemoved && !remote.can_be_gone(rom.id, name) {
+        let replaced = action == SyncAction::AskRemoved && !remote.can_be_gone(rom.id, name);
+        // An older version of a save that RomM keeps in the playthrough's history, brought here
+        // by an earlier sync under its tagged name: it goes to that save's backups (with the time
+        // RomM had it) instead of staying beside it as a save of its own.
+        let base = crate::save_files::untagged(name);
+        if replaced && base != *name && (local.contains_key(&base) || remote_saves.contains_key(&base)) {
+            if let (Some(path), Some(bytes)) = (local.get(name), &local_bytes) {
+                backup(saves_root, rom.id, &base, Origin::Romm, bytes)?;
+                if let Some(at) = record.as_ref().and_then(|r| romm::parse_time(&r.remote_updated_at)) {
+                    super::remember_saved_at(saves_root, &sha1_hex(bytes), at);
+                }
+                std::fs::remove_file(path).map_err(|e| format!("Could not move {} to backups: {e}", path.display()))?;
+            }
+            records.remove(&key);
+            save_records(saves_root, &records)?;
+            continue;
+        }
+        if replaced {
             action = if unchanged { SyncAction::Nothing } else { SyncAction::Upload };
         } else if action == SyncAction::Nothing && local_state.is_some() && remote_state.is_some() && remote.wants(rom.id, name) {
             action = SyncAction::Upload;
@@ -151,6 +168,11 @@ pub async fn sync_rom_reporting(
             SyncAction::Nothing => {
                 if let (Some(l), Some(r)) = (&local_state, r) {
                     records.insert(key, Record { sha1: l.sha1.clone(), remote_updated_at: r.updated_at.clone(), local_only: false });
+                }
+                if let (Some(l), Some(rs)) = (&local_state, &remote_state) {
+                    if l.sha1 == rs.sha1 {
+                        super::remember_saved_at(saves_root, &l.sha1, rs.modified);
+                    }
                 }
             }
             SyncAction::KeepHere => {
@@ -194,7 +216,10 @@ pub async fn sync_rom_reporting(
                 .await;
                 transfers.finished(&game_id, name, &done.as_ref().map(drop).map_err(Clone::clone));
                 let bytes = done?;
-                records.insert(key, Record { sha1: sha1_hex(&bytes), remote_updated_at: r.updated_at.clone(), local_only: false });
+                let sha1 = sha1_hex(&bytes);
+                // Shown as made when RomM got it, not when it arrived here.
+                super::remember_saved_at(saves_root, &sha1, romm::parse_time(&r.updated_at).unwrap_or(0));
+                records.insert(key, Record { sha1, remote_updated_at: r.updated_at.clone(), local_only: false });
                 report.downloaded.push(format!("{game}: {name}"));
             }
             SyncAction::AskPlayer => report.conflicts.push(asked(remote_state.as_ref().map(|s| s.modified).unwrap_or(0))),

@@ -97,10 +97,19 @@ fn archive_of<'a>(local: impl Iterator<Item = &'a String>, current: Option<&'a S
 }
 
 /// What RomM holds for a game: the channel's save, and the plain saves that are not its
-/// older copies.
+/// older copies. RomM keeps each version under the save's name with a time tag
+/// (`Card A [2026-12-16_14-39-12-000].zip`); those are the channel's history, not saves of
+/// their own. A tagged copy made after the channel's save (another device uploading without
+/// channels) still counts, so it reaches the archive like any other arrival.
 fn beside(current: Option<RemoteSave>, plain: Vec<RemoteSave>, archive: Option<&str>) -> Vec<RemoteSave> {
     let Some(current) = current else { return plain };
-    let others = plain.into_iter().filter(|s| archive.is_some_and(|a| s.file_name != a) && s.file_name != current.file_name);
+    // A version's save row can be written a moment after its snapshot.
+    let made = romm::parse_time(&current.updated_at).map_or(i64::MAX, |t| t.saturating_add(60));
+    let history = |s: &RemoteSave| {
+        let name = channels::untagged(&s.file_name);
+        name != s.file_name && (name == current.file_name || archive == Some(name.as_str())) && romm::parse_time(&s.updated_at).is_none_or(|t| t <= made)
+    };
+    let others = plain.into_iter().filter(|s| archive.is_some_and(|a| s.file_name != a) && s.file_name != current.file_name && !history(s));
     others.chain([current.clone()]).collect()
 }
 

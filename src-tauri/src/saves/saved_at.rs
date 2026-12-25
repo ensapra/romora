@@ -42,6 +42,22 @@ pub(crate) fn saved_at(saves_root: &Path, files: &[(&Path, i64)]) -> Vec<Option<
     out
 }
 
+/// Notes that a save with this content (sha1) existed at `at` (Unix seconds), such as when RomM
+/// got it: a copy downloaded now shows when it was made, not when it arrived.
+pub(crate) fn remember(saves_root: &Path, sha1: &str, at: i64) {
+    if at <= 0 {
+        return;
+    }
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let path = meta_dir(saves_root).join("saved-at.json");
+    let mut known: BTreeMap<String, i64> = crate::json_file::read_json(&path).unwrap_or_default();
+    if known.get(sha1).is_some_and(|&when| when <= at) {
+        return;
+    }
+    known.insert(sha1.to_string(), at);
+    crate::json_file::write_json(&path, &known);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,6 +77,11 @@ mod tests {
         assert_eq!(again[0], first[0]);
         // A file that can't be read has no time.
         assert_eq!(saved_at(&root, &[(&root.join("gone"), 5)]), vec![None]);
+        // Downloaded now, but RomM had it earlier: it shows RomM's time.
+        std::fs::write(&a, b"from romm").unwrap();
+        remember(&root, &sha1_hex(b"from romm"), 50);
+        remember(&root, &sha1_hex(b"from romm"), 70);
+        assert_eq!(saved_at(&root, &[(&a, 900)])[0].as_ref().unwrap().1, 50);
         std::fs::remove_dir_all(root).ok();
     }
 }
