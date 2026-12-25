@@ -33,6 +33,11 @@ fn a_channel_is_for_the_archive_whatever_lies_beside_it() {
     assert_eq!(names(beside(None, plain(), Some(CARD))), [CARD, RAW], "saves from before channels");
     assert_eq!(beside(Some(save(CARD)), plain(), Some(CARD)).len(), 2, "the channel's, not the plain copy too");
     assert_eq!(names(beside(Some(save("Game.sav")), vec![save("Game.srm")], None)), ["Game.sav"]);
+    // RomM's older versions of the channel's save are its history; a later one is an arrival.
+    let tagged = |at: &str| -> RemoteSave { serde_json::from_value(serde_json::json!({ "id": 2, "rom_id": 7, "file_name": "dusklight-card-a.romora-saves [2026-12-20_10-00-00-000].zip", "updated_at": at })).unwrap() };
+    let older = vec![tagged("2026-12-20T10:00:00Z"), tagged("2026-12-21T19:18:30Z"), save(RAW)];
+    assert_eq!(names(beside(Some(save(CARD)), older, Some(CARD))), [RAW, CARD]);
+    assert_eq!(beside(Some(save(CARD)), vec![tagged("2026-12-22T08:00:00Z")], Some(CARD)).len(), 2, "uploaded after it");
 }
 
 #[test]

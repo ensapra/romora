@@ -207,6 +207,9 @@
    * uploads, so Romora asks; each look only lists the saves, a download happens on a change. */
   const REFRESH_MS = 30_000;
   let refreshing = false;
+  /** The first look on RomM for the game shown is running, so an empty list isn't the answer yet. */
+  let looking = $state(false);
+  let lookedFor = "";
   /** A game whose look was asked for during another one; it runs next. */
   let queued: string | null = null;
   /** Syncs the game's saves with RomM, so a newer one from another device (or from this one
@@ -218,6 +221,7 @@
       return;
     }
     refreshing = true;
+    looking = id === gameId && lookedFor !== id;
     try {
       await api.refreshSaves(id);
       if (id === gameId) await load();
@@ -225,6 +229,8 @@
       // RomM unreachable or signed out: the next look tries again; Play asks if it still fails.
     } finally {
       refreshing = false;
+      looking = false;
+      lookedFor = id;
       const next = queued;
       queued = null;
       if (next && next === gameId) void refresh(next);
@@ -262,7 +268,7 @@
           <button class="row" aria-label={r.active ? `${r.label}, in use` : `Use ${r.label}`} aria-pressed={r.active} disabled={busy !== null || r.active} onclick={() => r.play && switchPlay(r.play)}>
             <span class="what">
               <strong>{r.label}</strong>
-              <span class="muted">{r.at ? `Last save ${savedWhen(r.at)}` : "No save yet"}</span>
+              <span class="muted">{r.at ? `Last save ${savedWhen(r.at)}` : looking ? "Looking on RomM…" : "No save yet"}</span>
             </span>
             <span class="state" class:on={r.active}>{r.play && busy === `play:${r.play.id}` ? "Switching…" : r.active ? "In use" : "Use"}</span>
           </button>

@@ -197,7 +197,8 @@ pub async fn save_programs(app: AppHandle, lib: State<'_, Library>, id: String, 
     Ok(files
         .into_iter()
         .filter_map(|file| {
-            let name = crate::save_formats::program(&catalog, played.as_ref(), &game.platform, &file)?.name.clone();
+            // A version RomM tagged with its time is the same program's save.
+            let name = crate::save_formats::program(&catalog, played.as_ref(), &game.platform, &crate::save_files::untagged(&file))?.name.clone();
             Some((file, name))
         })
         .collect())

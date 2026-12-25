@@ -351,6 +351,35 @@ fn each_transfer_shows_in_downloads() {
 }
 
 #[test]
+fn older_versions_from_a_playthroughs_history_become_backups() {
+    let root = tmp("history");
+    let dir = game_dir(&root, &rom());
+    let (card, old) = ("card.romora-saves.zip", "card.romora-saves [2026-12-02_09-00-00-000].zip");
+    let fake = Fake::default();
+    fake.put(7, old, b"v1");
+    fake.put(7, card, b"v2");
+    // An earlier sync brought RomM's older version too, under its tagged name.
+    assert_eq!(sync(&fake, &root).downloaded.len(), 2);
+    let made = |path: &Path| saved_at(&root, &[(path, i64::MAX)])[0].as_ref().unwrap().1;
+    assert_eq!(made(&dir.join(card)), romm::parse_time("2026-12-03T10:00:02Z").unwrap(), "when RomM got it, not when it arrived");
+    // The playthrough lists only its save: the old version is history, not a save of its own.
+    fake.saves.locked().retain(|(s, _)| s.file_name != old);
+    fake.replaced.locked().insert(old.into());
+    let r = sync(&fake, &root);
+    assert!(r.uploaded.is_empty() && r.gone_from_romm.is_empty() && r.conflicts.is_empty());
+    assert_eq!(local_files(&dir).keys().collect::<Vec<_>>(), [card]);
+    let kept = list_backup_entries(&root, &[rom()]);
+    assert_eq!(kept.iter().map(|b| (b.file_name.as_str(), b.origin)).collect::<Vec<_>>(), [(card, Origin::Romm)]);
+    let path = backup_path(&root, &kept[0].id).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), b"v1");
+    assert_eq!(made(&path), romm::parse_time("2026-12-03T10:00:01Z").unwrap());
+    // Nothing comes back on the next sync.
+    assert!(sync(&fake, &root).downloaded.is_empty());
+    assert_eq!(local_files(&dir).len(), 1);
+    std::fs::remove_dir_all(root).ok();
+}
+
+#[test]
 fn downloads_saves_missing_on_device() {
     let root = tmp("fresh");
     let fake = Fake::default();
