@@ -79,18 +79,10 @@
   </SettingRow>
   <SettingRow>
     {#snippet caption()}<span title="Older copies Romora kept when a save was replaced. Your saves stay, and RomM keeps its copies.">Backups on this device</span>{/snippet}
-    <span class="clear-backups">
-      {#if kept}<span class="muted small">{kept.files ? backupsText(kept) : "None"}</span>{/if}
+    <span class="setting-value">
+      <span class:muted={!kept?.files}>{kept ? (kept.files ? backupsText(kept) : "No backups") : ""}</span>
       <ConfirmButton label={clearing ? "Clearing…" : "Clear backups"} confirmLabel={kept?.files ? `Delete ${backupsText(kept)}?` : "Clear backups?"} disabled={clearing || kept?.files === 0} onConfirm={clearBackups} />
     </span>
   </SettingRow>
   {#if clearNote}<p class="muted small" role="status">{clearNote}</p>{/if}
 </SettingGroup>
-
-<style>
-  .clear-backups {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-  }
-</style>
