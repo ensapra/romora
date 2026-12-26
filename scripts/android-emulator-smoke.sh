@@ -8,12 +8,20 @@ apk="$1"
 app=com.ensapra.romora
 adb install -r "$apk" || exit 1
 adb logcat -c
-adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null
+start() { adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+start
+sleep 15
+# A just booted emulator can fail to make any process ("fork() failed"), before Romora's code runs.
+# Only that is tried again: a crash of Romora's own still fails below.
+if adb logcat -d | grep -q "ActivityManager: Failure starting process $app"; then
+  echo "::warning::The emulator could not start a process for Romora; trying once more."
+  start
+fi
 sleep 45
 adb logcat -d > logcat.txt
 fail=0
 if ! adb shell pidof "$app" >/dev/null; then
-  echo "::error::Romora is not running 45 s after start."
+  echo "::error::Romora is not running 45 s or more after start."
   fail=1
 fi
 if grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodError|AbstractMethodError|UnsatisfiedLinkError" logcat.txt; then
@@ -21,6 +29,7 @@ if grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodErro
   fail=1
 fi
 [ "$fail" = 0 ] && echo "Romora started and kept running on the emulator."
+[ "$fail" = 0 ] || exit 1
 
 # The display each activity is on: "<display> <activity>" lines.
 placed() {
