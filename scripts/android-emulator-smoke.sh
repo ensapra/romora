@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs Romora on a running emulator, starts it and checks it stays up without a crash or a
 # missing class. Then adds a second screen, as on the AYN Thor, and checks the game art takes the
-# main screen and Romora moves to the other without restarting. Used by .github/workflows/android-emulator.yml. Usage: android-emulator-smoke.sh <apk>
+# main screen and Romora moves to the other without restarting, where the keyboard still opens.
+# Used by .github/workflows/android-emulator.yml. Usage: android-emulator-smoke.sh <apk>
 set -u
 apk="$1"
 app=com.ensapra.romora
@@ -39,6 +40,24 @@ second=$(adb shell dumpsys SurfaceFlinger --display-id 2>/dev/null | tr -d '\r' 
 [ -n "$second" ] && adb exec-out screencap -p -d "$second" > two-screens-second.png
 if ! grep -q "^0 art$" <<<"$two" || ! grep -qE "^[1-9][0-9]* ui$" <<<"$two"; then
   echo "::error::With two screens, the art should be on the main one and Romora on the other."
+  fail=1
+fi
+# Typing on the second screen: the welcome's Continue, then taps down the page until one lands on
+# the server address and the keyboard opens.
+ui=$(awk '$2 == "ui" { print $1 }' <<<"$two" | tail -1)
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell input -d "$ui" tap 1100 914
+sleep 3
+keyboard=no
+for y in 300 370 440 510 580 650 720 790; do
+  adb shell input -d "$ui" tap 450 "$y"
+  sleep 2
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then keyboard=yes; break; fi
+done
+echo "Keyboard on the second screen: $keyboard"
+adb exec-out screencap -p > two-screens-keyboard.png || true
+if [ "$keyboard" = no ]; then
+  echo "::error::The keyboard didn't open for Romora on the second screen."
   fail=1
 fi
 adb shell settings delete global overlay_display_devices >/dev/null
