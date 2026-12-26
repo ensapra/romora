@@ -9,7 +9,7 @@
   "homepage": "https://github.com/ensapra/romora/tree/main/addons/romora",
   "license": "MIT",
   "requires": {
-    "romora": ">=0.1.0"
+    "romora": ">=0.1.3"
   },
   "capabilities": [
     "catalog",
