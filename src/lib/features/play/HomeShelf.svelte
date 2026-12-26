@@ -6,7 +6,7 @@
   import { playOrShow } from "$lib/state/play.svelte";
   import { byRecentPlay } from "$lib/utils/order";
   import { wallpaperUrls, wallpapersChanged } from "$lib/state/wallpapers.svelte";
-  import { artElsewhere } from "$lib/state/secondScreen.svelte";
+  import { artElsewhere, secondScreen } from "$lib/state/secondScreen.svelte";
   import { firstPicture, isWallpaper } from "$lib/utils/firstPicture";
   import HomeCover from "./HomeCover.svelte";
   import { timeAgo } from "$lib/utils/format";
@@ -32,6 +32,9 @@
     const stop = onCatalogChanged(wallpapersChanged);
     return () => { media.removeEventListener("change", update); stop(); };
   });
+
+  // The other screen shows the game in front here, also before anything is touched.
+  $effect(() => { if (selected) secondScreen.picked = selected.id; });
 
   $effect(() => {
     // The other screen has it (a handheld with two).

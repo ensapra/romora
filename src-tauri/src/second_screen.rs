@@ -90,6 +90,8 @@ pub async fn game_art_back(app: AppHandle) {
 
 #[cfg(target_os = "android")]
 mod native {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     use serde::Serialize;
     use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
     use tauri::{AppHandle, Manager, Wry};
@@ -141,7 +143,11 @@ mod native {
         cover: Option<String>,
     }
 
+    /// Counts what was asked, so a slow download never replaces the game picked after it.
+    static ASKED: AtomicU64 = AtomicU64::new(0);
+
     pub async fn show(app: &AppHandle, art: GameArt) -> Result<(), String> {
+        let asked = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
         let dir = app.state::<Library>().covers_dir();
         let web = async |url: Option<String>| web_pictures::file(&dir, &url?).await.map(|f| f.to_string_lossy().into_owned());
         let wallpaper = web(art.wallpaper).await;
@@ -152,6 +158,9 @@ mod native {
             let own = crate::library::game_cover(app.state::<Library>(), art.id, Some(crate::sources::artwork::ArtSize::Large)).await.ok().flatten();
             if own.is_some() { own } else { web(art.cover).await }
         };
+        if ASKED.load(Ordering::Relaxed) != asked {
+            return Ok(());
+        }
         run::<serde_json::Value>(app, "show", Picture { title: art.title, line: art.line, wallpaper, cover }).map(drop)
     }
 }

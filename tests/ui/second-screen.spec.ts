@@ -32,19 +32,20 @@ test("the other screen follows the game in focus, then the one that is open", as
 
 test("the player picks the screen for the art, or uses one screen", async ({ page }) => {
   await open(page, "&twoscreens");
+  await expect.poll(() => shown(page)).toBe("The Legend of Zelda: The Minish Cap");
   await appearance(page);
   await choose(page, "Game art and games on", "Off");
   await page.evaluate(() => delete (window as any).__gameArt);
   await page.getByRole("button", { name: "Done" }).click();
   await page.locator("main [data-home-card]").nth(1).locator("[data-card]").focus();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(800);
   expect(await shown(page)).toBeUndefined();
 });
 
 test("nothing changes on a device with one screen", async ({ page }) => {
   await open(page, "");
   await appearance(page);
-  await expect(page.getByText("Theme", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible();
   await expect(page.getByText("Two screens")).toHaveCount(0);
   expect(await shown(page)).toBeUndefined();
 });

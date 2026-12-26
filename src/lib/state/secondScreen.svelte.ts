@@ -77,19 +77,19 @@ export function followGameArt(open: () => string | null) {
   $effect(() => {
     if (!id) return;
     const [forId, forTitle, forLine, forCover, wallpapers, screenshots] = [id, title, line, cover, wide, snaps];
-    let stop = () => {};
+    const stops: (() => void)[] = [];
     const send = (wallpaper: string | null) =>
       void api.showGameArt({ id: forId, title: forTitle, line: forLine, wallpaper, cover: forCover }).catch(() => {});
     // A wallpaper, else a screenshot, else its cover. The wait lets quick scrolling pass by.
     const timer = setTimeout(() => {
-      stop = firstPicture(wallpapers, isWallpaper, (url) => {
+      stops.push(firstPicture(wallpapers, isWallpaper, (url) => {
         if (url) return send(url);
-        stop = firstPicture(screenshots, (i) => i.naturalWidth > i.naturalHeight, send, picture);
-      }, picture);
+        stops.push(firstPicture(screenshots, (i) => i.naturalWidth > i.naturalHeight, send, picture));
+      }, picture));
     }, 150);
     return () => {
       clearTimeout(timer);
-      stop();
+      for (const stop of stops) stop();
     };
   });
 }
