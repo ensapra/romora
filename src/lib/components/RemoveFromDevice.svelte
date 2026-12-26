@@ -21,7 +21,7 @@
     <button class="btn compact-btn remove-device" onclick={() => ((asking = false), onRemove())}>{verb}</button>
     <button class="btn compact-btn" onclick={() => (asking = false)}>Keep</button>
   {:else}
-    <button class="btn compact-btn remove-device" disabled={busy} onclick={() => (asking = true)} title="{verb} {name}">
+    <button class="btn ghost compact-btn ask" disabled={busy} onclick={() => (asking = true)} title="{verb} {name}">
       <Icon name="trash" size="15px" />
       {busy ? busyText : verb}
     </button>
@@ -32,6 +32,8 @@
   .remove-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; min-width: 0; }
   .small { font-size: var(--font-small); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .compact-btn { gap: 6px; padding: 6px 12px; font-size: var(--font-small); flex: none; }
+  /* Quiet until pressed; the question that follows has the loud one. */
+  .ask { color: var(--danger); }
   .remove-device { background: var(--danger); color: var(--media-white); border-color: var(--danger); }
   .remove-device:hover { filter: brightness(1.1); }
 </style>

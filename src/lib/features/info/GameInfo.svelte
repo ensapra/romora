@@ -26,9 +26,9 @@
   import InfoPane from "./InfoPane.svelte";
   import Summary from "./Summary.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
+  import { wallpaperUrls } from "$lib/state/wallpapers.svelte";
   import { formatBytes, timeAgo } from "$lib/utils/format";
-  import Badge from "$lib/ui/Badge.svelte";
-
+  
   let {
     game,
     cover,
@@ -136,6 +136,9 @@
   /** The slideshow: its source's screenshots, then an in-game picture and the title screen from the covers Addons. */
   const pictures = $derived([...serverShots, snapUrls(game.platform, game.name), bannerUrls(game.platform, game.name)]);
 
+  /** The same wide pictures as behind Home. */
+  const banners = $derived(wallpaperUrls({ console: game.platform, title: game.name, igdb: game.igdb }));
+
   function played(minutes: number | null | undefined) {
     if (minutes == null) return "—";
     if (minutes < 60) return minutes === 0 ? "Not yet" : `${minutes} min`;
@@ -153,33 +156,54 @@
 
 </script>
 
-<InfoPane title={game.name} backLabel="Back to games" {onClose} id={game.id} asideTitle="Activity" {pictures} wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
+<InfoPane title={game.name} backLabel="Back to games" {onClose} id={game.id} asideTitle="Files" {pictures} {banners} wallpapers={[...bannerUrls(game.platform, game.name), ...(shownCover ? [shownCover] : [])]}>
   {#snippet actions()}
-        <!-- One big button, always top right: what the game needs next. Play; Download the game;
-             install a changed way to play; or, while it installs, its progress and Cancel. -->
+        <!-- One big button, always at the banner's right: what the game needs next. Play; Download the game;
+             install a changed way to play; or, while it installs, its progress and Cancel. Once
+             there is nothing left to cancel, Play already waits there, so the place and its focus
+             stay (aria-disabled, because a disabled button can't keep focus). -->
+        <div class="act">
+        {#if game.downloaded || downloading || stage}
+        <div class="progress">
         {#if downloading || stage}
-          <span class="doing" role="status">{stage?.label ?? "Downloading"}{#if stage?.pct != null} {Math.floor(stage.pct * 100)}%{/if}</span>
-          {#if downloading}
-            <button class="btn play-icon" data-primary onclick={onCancelDownload} aria-label="Cancel download" title="Cancel download">
-              <Icon name="close" size="22px" weight={2.4} />
-            </button>
-          {/if}
+          <span class="doing" role="status">{stage?.label ?? "Downloading"}{#if stage?.pct != null}{" "}{Math.floor(stage.pct * 100)}%{/if}</span>
+        {/if}
+        <SetupSteps {game} wayName={toInstall?.name} {missingWay} />
+        </div>
+        {/if}
+        {#if downloading}
+          <button class="btn play-icon" data-primary onclick={onCancelDownload} aria-label="Cancel download" title="Cancel download">
+            <Icon name="close" size="20px" weight={2.4} />Cancel
+          </button>
         {:else if game.downloaded && missingWay && toInstall}
           <button class="btn primary play-icon" data-primary onclick={() => installWay(toInstall)} aria-label={`Install ${toInstall.name}`} title={`Install ${toInstall.name}`}>
-            <Icon name="download" size="22px" weight={2.4} />
+            <Icon name="download" size="20px" weight={2.4} />Install
           </button>
-        {:else if game.downloaded}
-          <button class="btn primary play-icon" data-primary disabled={busy} onclick={onPlay} aria-label={thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title="Play">
-            <Icon name="play" size="22px" />
+        {:else if game.downloaded || stage}
+          <button class="btn primary play-icon" data-primary aria-disabled={busy || !!stage} onclick={() => !busy && !stage && onPlay()} aria-label={stage ? stage.label : thisOne ? (lib.playing?.stage === "running" ? "Playing" : "Starting…") : "Play"} title={stage?.label ?? "Play"}>
+            <Icon name="play" size="20px" />Play
           </button>
         {:else if !game.save_only}
           <button class="btn primary play-icon" data-primary onclick={onDownload} aria-label="Download" title="Download the game and what it needs to play">
-            <Icon name="download" size="22px" weight={2.4} />
+            <Icon name="download" size="20px" weight={2.4} />Download
           </button>
         {/if}
+        </div>
   {/snippet}
-  {#snippet meta()}{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}{/snippet}
-  {#snippet primary()}
+  {#snippet meta()}{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}{#each details?.genres?.slice(0, 2) ?? [] as genre (genre)}{" · "}{genre}{/each}{#if details?.rating != null}{" · "}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}{/snippet}
+  {#snippet facts()}
+    {#if details}
+      <div><dt>Played</dt><dd>{played(details.minutes_played)}</dd></div>
+      <!-- Playing writes a save, so one line covers both; the save only shows when never played here. -->
+      {#if details.last_played || !details.latest_save}
+        <div><dt>Last played</dt><dd>{details.last_played ? timeAgo(details.last_played) : "—"}</dd></div>
+      {:else}
+        <div><dt>Latest save</dt><dd>{details.latest_save ? timeAgo(details.latest_save) : "—"}</dd></div>
+      {/if}
+    {/if}
+    {#if !game.save_only && game.size}<div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{formatBytes(game.size)}</dd></div>{/if}
+  {/snippet}
+  {#snippet pair()}
   {#if game.save_only}
     <!-- Only the save is known: RomM (or the saves folder) has it, the library has no ROM for it. -->
     <p class="save-only-note">
@@ -190,25 +214,25 @@
   <div class="ways">
     <WaysToPlay {game} {choice} onChoose={(id) => api.setGameChoice(game.id, id).then(async () => { choice = id; loadSetups(); setupAvailable = await api.nativeSetupAvailable(game.id); }).catch((e) => (error = String(e)))} />
   </div>
-  {#if toInstall?.kind === "port"}
+  {/if}
+  {/snippet}
+  {#snippet beside()}
+  <GameSaves {game} />
+  {#if toInstall?.kind === "port" && !game.save_only}
     <!-- Off by default: a port's own launcher can hold settings the player needs. -->
     <Toggle checked={skipToGame} onclick={toggleSkipToGame}>
       <span>Skip to game<span class="muted sub">Start {toInstall.name} straight in, past its own launcher</span></span>
     </Toggle>
   {/if}
-  {/if}
-  <GameSaves {game} />
-
+  {/snippet}
+  {#snippet primary()}
   {#if game.downloaded && !downloading && setupAvailable}
     <div class="actions">
       <button class="btn" disabled={setupBusy || busy} onclick={reopenPortSetup}>{setupBusy ? "Setting up…" : "Port setup"}</button>
     </div>
   {/if}
     <section class="pane-section" aria-label="About">
-      <h3 class="section-title">About<span class="section-tags">
-    <div class="pane-tags">{#each details?.genres?.slice(0, 3) ?? [] as genre}<Badge>{genre}</Badge>{/each}</div>
-    {#if details?.rating != null}<Badge tone="accent">★ {details.rating.toFixed(1)}</Badge>{/if}
-      </span></h3>
+      <h3 class="section-title">About</h3>
       {#if error}
         <p class="error">{error}</p>
       {:else if !details}
@@ -223,20 +247,7 @@
       {/if}
     </section>
   {/snippet}
-  {#snippet asideHead()}{#if game.downloaded || downloading || stage}<SetupSteps {game} wayName={toInstall?.name} {missingWay} />{/if}{/snippet}
   {#snippet aside()}
-      {#if details}
-        <dl class="pane-card">
-          <div><dt>Play time</dt><dd>{played(details.minutes_played)}</dd></div>
-          <!-- Playing writes a save, so one line covers both; the save only shows when never played here. -->
-          {#if details.last_played || !details.latest_save}
-            <div><dt>Last played</dt><dd>{details.last_played ? timeAgo(details.last_played) : "—"}</dd></div>
-          {:else}
-            <div><dt>Latest save</dt><dd>{details.latest_save ? timeAgo(details.latest_save) : "—"}</dd></div>
-          {/if}
-          {#if !game.save_only}<div><dt>{game.downloaded ? "Size on device" : "Download size"}</dt><dd>{game.size ? formatBytes(game.size) : "—"}</dd></div>{/if}
-        </dl>
-      {/if}
       <!-- Where the game's files are, in the file manager. -->
       <div class="folders">
         {#if game.downloaded}
@@ -283,10 +294,13 @@
   }
   .save-only-note .mark { color: var(--step-setup); }
 
-  .doing { margin-left: auto; font-size: var(--font-small); font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .play-icon { margin-left: auto; }
-  .doing + .play-icon { margin-left: 0; }
-  .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+  .rating { color: var(--accent); }
+  .doing { font-size: var(--font-small); font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* What is ready, or how far it is, over the button. */
+  .act { flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .progress { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+  .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; margin-left: -12px; }
+  .folders :global(.remove-row) { margin-left: 0; }
   .folders .compact-btn { gap: 6px; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

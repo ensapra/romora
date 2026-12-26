@@ -33,7 +33,6 @@
   const running = $derived(lib.jobs.filter((j) => j.status === "running"));
   const queued = $derived(lib.jobs.filter((j) => j.status === "queued"));
   const paused = $derived(lib.jobs.filter((j) => j.status === "paused"));
-  const waiting = $derived(queued.length + paused.length);
   const speed = $derived(running.reduce((n, j) => n + j.speed, 0));
   const left = $derived([...running, ...queued].reduce((n, j) => n + Math.max(0, j.total - j.received), 0));
   const eta = $derived(speed > 0 ? left / speed : null);
@@ -50,15 +49,14 @@
   <div class="rows">{#each jobs as j (j.id)}<DownloadRow job={j} />{/each}</div>
 {/snippet}
 
-<section class="now" aria-label="Downloading">
-  <SpeedStrip state={running.length ? "Downloading" : waiting ? "Paused" : "Idle"} active={running.length > 0} {speed} {left} {eta} />
-  {#if current}
+<!-- Only while something comes in: with nothing to show, what is done comes first. -->
+{#if current}
+  <section class="now" aria-label="Downloading">
+    <SpeedStrip state="Downloading" active {speed} {left} {eta} />
     <DownloadRow job={current} flat />
     {#if eta !== null}<p class="muted when">Done around {finishAt(eta)}</p>{/if}
-  {:else}
-    <p class="muted idle">{waiting ? `Nothing downloading · ${waiting} waiting or paused` : "Nothing downloading"}</p>
-  {/if}
-</section>
+  </section>
+{/if}
 
 {#if outdated.length}
   <Section title="Updates" count={outdated.length}>
@@ -101,7 +99,7 @@
 {#if finished.length}
   <Section title="Completed" count={finished.length}>
     {#snippet actions()}<button class="btn ghost compact-btn" onclick={() => api.clearFinishedDownloads()}>Clear</button>{/snippet}
-    {@render rows(finished)}
+    <ul class="done">{#each finished as j (j.id)}<li><DownloadRow job={j} /></li>{/each}</ul>
   </Section>
 {/if}
 
@@ -109,7 +107,9 @@
   .now { margin-bottom: 24px; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
   .now > :global(* + *) { border-top: 1px solid var(--line); }
   .now > .when { margin: 0; padding: 0 16px 12px; border: 0; font-size: var(--font-caption); }
-  .idle { margin: 0; padding: 14px 18px; font-size: var(--font-body-sm); }
   .rows { display: flex; flex-direction: column; gap: 6px; }
+  /* What is done: one quiet list, a line each. */
+  .done { list-style: none; margin: 0; padding: 0; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .done > li + li { border-top: 1px solid var(--line); }
   .buttons { display: flex; gap: 4px; }
 </style>

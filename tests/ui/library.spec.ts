@@ -100,6 +100,19 @@ test("a download half done when Romora closed resumes from its card", async ({ l
   await expect(card.getByTitle("Pause download")).toBeVisible();
 });
 
+test("a game that isn't here is dimmed in colour, and its colours rise over grey as it installs", async ({ library: page }) => {
+  await tab(page, "Library").click();
+  const look = (el: Element) => { const { filter, opacity } = getComputedStyle(el); return { filter, opacity: +opacity }; };
+  const missing = await page.locator("main .card.missing .cover > *").first().evaluate(look);
+  expect(missing.filter).not.toContain("grayscale");
+  expect(missing.opacity).toBeLessThan(0.7);
+  // While it installs: grey under, full colour over it, and neither dimmed.
+  const installing = page.locator("main .card.missing .install-art").first();
+  await expect(installing.locator("> .grayscale")).toHaveCSS("filter", "grayscale(1)");
+  // Once its picture has come in: until then it is swapped and fades.
+  await expect.poll(() => installing.locator("> span:not(.grayscale) > *").first().evaluate(look)).toEqual({ filter: "none", opacity: 1 });
+});
+
 test("a running download pauses from its card and is cancelled in Downloads", async ({ library: page }) => {
   await tab(page, "Library").click();
   await page.getByTitle("Download Castlevania: Symphony of the Night").click();
@@ -121,13 +134,42 @@ test("a running download pauses from its card and is cancelled in Downloads", as
   await expect(page.getByTitle("Download Castlevania: Symphony of the Night")).toBeVisible();
 });
 
+for (const [width, height, beside] of [[1280, 720, true], [960, 540, true], [620, 540, false]] as const) {
+  test(`game info fits: ways to play and saves under the banner, ${width}x${height}`, async ({ library: page }) => {
+    await page.setViewportSize({ width, height });
+    await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
+    const info = page.getByRole("dialog", { name: "Pokémon Emerald" });
+    const ways = info.getByRole("region", { name: "Ways to play" }), saves = info.getByRole("region", { name: "Saves" });
+    await expect(ways.getByText("mGBA")).toBeVisible();
+    await expect(saves.getByRole("list", { name: "Playthroughs" })).toBeVisible();
+    const box = async (l: typeof ways) => (await l.boundingBox())!;
+    const [w, s, play] = [await box(ways), await box(saves), await box(info.getByRole("button", { name: "Play", exact: true }))];
+    // The main action is in sight, over the first way to play.
+    expect(play.y).toBeGreaterThan(0);
+    expect(play.y + play.height).toBeLessThan(w.y);
+    expect(w.y).toBeLessThan(height - (beside ? 100 : 40));
+    if (beside) {
+      // Side by side, the same width, from the same line.
+      expect(Math.abs(w.y - s.y)).toBeLessThan(2);
+      expect(Math.abs(w.width - s.width)).toBeLessThan(2);
+      expect(s.x).toBeGreaterThan(w.x + w.width);
+    } else expect(s.y).toBeGreaterThan(w.y + w.height);
+    // The name isn't cut off, and nothing makes the page scroll sideways.
+    expect(await info.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    const name = info.locator(".bar .name");
+    await expect(name).toHaveCSS("opacity", "0");
+    await info.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(name).toHaveCSS("opacity", "1");
+  });
+}
+
 test("game info shows details and plays the game until it closes", async ({ library: page }) => {
   const game = gameCard(page, "Pokémon Emerald");
   await game.getByRole("button", { name: "Game info" }).click();
 
   const info = page.getByRole("dialog", { name: "Pokémon Emerald" });
   await expect(info).toBeVisible();
-  await expect(info.getByText("Play time", { exact: true })).toBeVisible();
+  await expect(info.getByText("Played", { exact: true })).toBeVisible();
   await expect(info.getByRole("region", { name: "Ways to play" }).getByText("mGBA")).toBeVisible();
   await info.getByRole("button", { name: "Play", exact: true }).click();
   await expect(info).toBeHidden();
@@ -140,7 +182,7 @@ test("game info shows details and plays the game until it closes", async ({ libr
   await expect(status).toBeHidden({ timeout: 15_000 });
 });
 
-test("remove from device asks first, then greys the game out", async ({ library: page }) => {
+test("remove from device asks first, then dims the game", async ({ library: page }) => {
   await tab(page, "Library").click();
   const game = page.locator("main .card").filter({ hasText: "The Legend of Zelda: The Minish Cap" });
   await game.getByRole("button", { name: "Remove from this device" }).click();

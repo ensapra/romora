@@ -147,10 +147,14 @@
       -webkit-mask-image: linear-gradient(to right, transparent 0, var(--media-black) var(--fade-left, 0px), var(--media-black) calc(100% - var(--fade-right, 0px)), transparent 100%);
       mask-image: linear-gradient(to right, transparent 0, var(--media-black) var(--fade-left, 0px), var(--media-black) calc(100% - var(--fade-right, 0px)), transparent 100%);
     }
+    /* Two lists (Library by type: ROMs, then saves) would be two strips: only the opened game's shows. */
+    :global(.home-focused .home-collection:has(~ .home-collection .selected)),
+    :global(.home-focused .home-collection:has(.selected) ~ .home-collection) { display: none; }
     :global(.home-focused .home-collection[data-more-left]) { --fade-left: 48px; }
     :global(.home-focused .home-collection[data-more-right]) { --fade-right: 48px; }
     :global(.home-focused .group) { display: contents; }
-    :global(.home-focused .home-grid) { display: flex; align-items: flex-end; gap: 10px; width: auto; margin: 0 !important; }
+    /* Never wraps, however many games: a second row would push the options off the screen. */
+    :global(.home-focused .home-grid) { display: flex; flex: none; flex-wrap: nowrap; align-items: flex-end; gap: 10px; width: auto; margin: 0 !important; }
     :global(.home-focused .home-card) { flex: none; width: 92px; }
     :global(.home-focused .home-card.selected) { width: 108px; }
   }

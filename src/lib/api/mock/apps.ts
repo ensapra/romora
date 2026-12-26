@@ -3,6 +3,7 @@ import type { AppVersion } from "../api";
 import { sleep, DAY, NOT_MINE } from "./core";
 import { installedApps, storeItems } from "./sampleStore";
 import { askedVersion, queue } from "./downloads";
+import { showcaseVersions } from "./showcase";
 
 // Versions per entry, kept while the page is open.
 const androidUa = () => typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
@@ -20,7 +21,7 @@ export function versionsFor(id: string): AppVersion[] {
   if (!versions.has(id)) {
     const have = installedApps.get(id);
     const now = Math.floor(Date.now() / 1000);
-    const list: AppVersion[] = [
+    const list: AppVersion[] = showcaseVersions(id) ?? [
       { version: "v1.3.0-nightly", channel: "nightly", published: now - DAY, size: 48_000_000, installed: false, current: false },
       { version: "v1.3.0-beta", channel: "prerelease", published: now - 4 * DAY, size: 48_000_000, installed: false, current: false },
       { version: "v1.2.2", channel: "stable", published: now - 9 * DAY, size: 48_000_000, installed: false, current: false },
@@ -38,6 +39,9 @@ export function versionsFor(id: string): AppVersion[] {
   }
   return versions.get(id)!;
 }
+
+/** An app's newest release. */
+export const newest = (id: string) => showcaseVersions(id)?.[0] ?? { version: "v1.2.2", size: 48_000_000 };
 
 /** With `romora-preview-stuck-saves`, a game's last saves can't be brought back before an uninstall. */
 export const stuckSaves = (anyway: boolean) =>
@@ -101,8 +105,8 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
     }
     case "app_updates":
       return [...installedApps.values()]
-        .filter((a) => a.version !== "v1.2.2" && a.version !== "latest" && !a.linked && storeItems.some((i) => i.id === a.id))
-        .map((a) => ({ id: a.id, current: a.version, latest: "v1.2.2", channel: "stable", declined: false })) as T;
+        .filter((a) => a.version !== newest(a.id).version && a.version !== "latest" && !a.linked && storeItems.some((i) => i.id === a.id))
+        .map((a) => ({ id: a.id, current: a.version, latest: newest(a.id).version, channel: "stable", declined: false })) as T;
     case "store_items":
       // UI tests can make the catalog late or unreadable.
       if (localStorage.getItem("romora-preview-slow-store") === "1") await sleep(2_000);
@@ -111,10 +115,10 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
     case "resolve_download": {
       if (args.id === "oot-reloaded") throw "No file of release linux-v0.1.0-beta is for this device";
       return {
-        version: "v1.2.2",
+        version: newest(args.id).version,
         file: `${args.id}-windows.zip`,
         url: "",
-        size: 48_000_000,
+        size: newest(args.id).size,
         digest: null,
       } as T;
     }
@@ -125,7 +129,7 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
     case "install_app": {
       const item = storeItems.find((i) => i.id === args.id)!;
       queue.add(
-        { id: `app:${item.id}`, title: item.name, subtitle: "v1.2.2", kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: 48_000_000 },
+        { id: `app:${item.id}`, title: item.name, subtitle: newest(item.id).version, kind: item.kind === "emulator" ? "emulator" : "recomp", steps: ["download", "verify", "extract", "install"], total: newest(item.id).size },
         9_000_000,
       );
       return null as T;

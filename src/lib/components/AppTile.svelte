@@ -72,7 +72,7 @@
     <span class="name">{name}</span>
     {#if line}<span class="sub">{line}</span>{/if}
   </span>
-  {#if update}<span class="tag" title="Version {update.latest} is out">Update</span>{:else if installed}<span class="tag">Installed</span>{/if}
+  {#if update}<span class="tag" title="Version {update.latest} is out">Update</span>{:else if installed}<span class="tag here" title="Installed"><Icon name="check" size="13px" weight={2.6} /><span class="sr-only">Installed</span></span>{/if}
 </svelte:element>
 
 <style>
@@ -195,6 +195,14 @@
     text-transform: uppercase;
     padding: 2px 7px;
   }
+  /* Installed is the usual state, so it is a quiet check the size of the port's mark; the accent is
+     left for an update. */
+  .tag.here {
+    padding: 4px;
+    background: color-mix(in srgb, var(--scrim) 78%, transparent);
+    color: var(--media-white);
+    backdrop-filter: blur(4px);
+  }
 
   /* Emulators: a square outline with the icon inside and the name on a faded foot, like a game
      card; nothing filled behind the icon. */
@@ -216,6 +224,12 @@
   .square .tag {
     top: 6px;
     right: 6px;
+  }
+  /* No artwork behind it here: the theme's own surface. */
+  .square .tag.here {
+    background: var(--surface-2);
+    color: var(--text-2);
+    backdrop-filter: none;
   }
 
   /* In a grid the tile takes the column's width. */

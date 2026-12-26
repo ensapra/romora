@@ -2,6 +2,7 @@
 import type { AddonView, CoverQuery } from "../api";
 import { emit, sleep, NOT_MINE } from "./core";
 import { previewCovers, wallpaperArt } from "./games";
+import { showcase, showcaseHero } from "./showcase";
 
 // Addons, as Settings > Addons shows them: covers and the Store's lists in one place.
 type Kind = AddonView["provides"][number];
@@ -21,7 +22,7 @@ const wallpaperAddons: AddonView[] = [
 ].map(([id, name, fields]) => ({
   ...sampleAddon(id as string, name as string, "Landscape artwork for Home. Set up your credentials to enable this wallpaper source.", ["wallpapers"], true, 0, ["wallpapers"]),
   refresh_hours: null,
-  fields: (fields as string[][]).map(([id, label]) => ({ id, label, kind: "secret" as const, value: "", set: false, required: true })),
+  fields: (fields as string[][]).map(([field, label]) => ({ id: field, label, kind: "secret" as const, value: "", set: showcase && id === "steamgriddb", required: true })),
 }));
 export const addons: AddonView[] = [
   ...wallpaperAddons,
@@ -31,7 +32,7 @@ export const addons: AddonView[] = [
   { ...sampleAddon("quiver", "Quiver", "Ports and emulators from Quiver's public catalog, with verified releases.", ["catalog", "releases"], true, 2_310), },
   {
     ...sampleAddon("recomplauncher", "RecompLauncher", "Recompilations and native ports from RecompLauncher's catalog, with their setup profiles.", ["catalog", "profiles"], true, 2_270, ["ports"]),
-    report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: true, error: "recomplauncher.com could not be reached" },
+    report: { entries: 2_270, skipped: 0, problems: [], refreshed_at: Math.floor(Date.now() / 1000) - 90_000, offline: !showcase, error: showcase ? null : "recomplauncher.com could not be reached" },
   },
   sampleAddon("retrobios", "RetroBIOS BIOS List", "Known good BIOS and firmware dumps per console and where emulators read them. Information only: it never downloads a BIOS.", ["profiles"], true, 130, []),
   sampleAddon("scoop-emulators", "Scoop Emulators", "Windows emulators, each with a checked download.", ["catalog", "releases"], true, 36, ["emulators"]),
@@ -110,7 +111,7 @@ export async function addonsCommands<T>(cmd: string, args: any): Promise<T | typ
     }
     case "addon_wallpapers":
       return orderFor("wallpapers").filter(({ id }) => addons.find((a) => a.id === id)!.fields.every((f) => f.set))
-        .map(({ id }) => wallpaperArt(id, args.query.title)) as T;
+        .map(({ id }) => (showcase && showcaseHero(args.query.title)) || wallpaperArt(id, args.query.title)) as T;
     case "addon_covers":
       return (args.queries as CoverQuery[]).map(previewCovers) as T;
     case "addon_remove": {

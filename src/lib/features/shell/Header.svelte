@@ -1,7 +1,8 @@
 <script lang="ts">
   // The bar at the top: the tabs, search, RomM's state, refresh and settings. On a phone the tabs
-  // move to the foot of the screen.
+  // move to the foot of the screen. The controller's buttons for them are in the hint bar only.
   import { tick } from "svelte";
+  import { slide } from "svelte/transition";
   import { input } from "$lib/input/input.svelte";
   import { platform } from "$lib/platform/platform.svelte";
   import { activeCount } from "$lib/state/downloads.svelte";
@@ -9,7 +10,6 @@
   import { romm } from "$lib/state/rommStatus.svelte";
   import { openSettings } from "$lib/state/settingsWindow.svelte";
   import { lib } from "$lib/state/state.svelte";
-  import Glyph from "$lib/ui/Glyph.svelte";
   import Logo from "$lib/ui/Logo.svelte";
   import StatusDot from "$lib/ui/StatusDot.svelte";
   import Icon from "$lib/ui/Icon.svelte";
@@ -28,6 +28,23 @@
   const rommLabel = $derived(
     romm.state === "ok" ? "RomM connected" : romm.state === "error" ? "RomM not connected" : "Checking RomM…",
   );
+
+  // On a console (a handheld, or a controller in use) RomM is only its dot, whose colour says it all.
+  // A press spells it out for a moment; another one then opens its settings.
+  let wide = $state(0);
+  const dotOnly = $derived(input.mode === "pad" || (platform.info.os === "android" && wide > 600));
+  /** A handheld's screen: search is only its magnifier too (View opens it), so the bar has air. */
+  const small = $derived(dotOnly && wide > 600 && wide <= 1000);
+  let spelled = $state(false);
+  $effect(() => {
+    if (!spelled) return;
+    const timer = setTimeout(() => (spelled = false), 4_000);
+    return () => clearTimeout(timer);
+  });
+  function pressRomm() {
+    if (dotOnly && !spelled) spelled = true;
+    else openSettings("romm");
+  }
 
   const mac = $derived(platform.info.os === "macos");
   let navEl = $state<HTMLElement>();
@@ -57,7 +74,9 @@
   });
 </script>
 
-<header data-tauri-drag-region {inert}>
+<svelte:window bind:innerWidth={wide} />
+
+<header data-tauri-drag-region {inert} class:small>
   <nav class="tabs" data-nav-bar data-nav-region aria-label="Sections" bind:this={navEl}>
     <span
       class="indicator"
@@ -65,7 +84,6 @@
       style="transform: translate({ind.x}px, {ind.y}px); width: {ind.w}px; height: {ind.h}px"
     ></span>
     <span class="brand" aria-hidden="true"><Logo class="mark" /></span>
-    {#if input.mode === "pad"}<Glyph action="prev" />{/if}
     {#each TABS as t (t.id)}
       <button
         class="tab"
@@ -80,14 +98,13 @@
         {#if t.id === "downloads" && activeCount() > 0}<span class="count">{activeCount()}</span>{/if}
       </button>
     {/each}
-    {#if input.mode === "pad"}<Glyph action="next" />{/if}
   </nav>
   <div class="tools" data-nav-bar data-nav-region>
     <div class="search">
       <button class="field trigger" onclick={onSearch} aria-label="Search games, ports and emulators" title="Search">
         <Icon name="search" weight={1.8} />
         <span class="label" class:muted={!query}>{query || "Search"}</span>
-        {#if input.mode === "pad"}<Glyph action="search" />{:else if !query}<kbd>{mac ? "⌘" : "Ctrl"} K</kbd>{/if}
+        {#if input.mode !== "pad" && !query}<kbd>{mac ? "⌘" : "Ctrl"} K</kbd>{/if}
       </button>
       {#if query}
         <button class="clear clear-field" onclick={onClear} aria-label="Clear search" title="Clear search">
@@ -97,9 +114,9 @@
     </div>
     {#if romm.state !== "off"}
       <!-- Is RomM reachable and signed in? Opens Settings › RomM, which says more. -->
-      <button class="btn ghost romm-status" onclick={() => openSettings("romm")} title={romm.message || rommLabel} aria-label={`${rommLabel}. ${romm.message}`}>
+      <button class="btn ghost romm-status" class:dot={dotOnly && !spelled} class:spelled onclick={pressRomm} title={romm.message || rommLabel} aria-label={`${rommLabel}. ${romm.message}`}>
         <StatusDot state={romm.state} />
-        <span class="label">RomM</span>
+        {#if !dotOnly}<span class="label">RomM</span>{:else if spelled}<span class="label" transition:slide={{ axis: "x", duration: 180 }}>{rommLabel}</span>{/if}
       </button>
     {/if}
     <button class="btn ghost square" onclick={() => refreshAll()} title="Refresh the library and reconnect to RomM" aria-label="Refresh library" aria-busy={refresh.running}>
@@ -121,6 +138,9 @@
     align-items: center;
     gap: 18px;
     margin-bottom: 26px;
+    /* On every tab where Home has it: out to the page's --side (Shell.svelte), scrollbar or not. */
+    margin-left: calc(var(--side) - var(--edge));
+    margin-right: calc(var(--side) + var(--edge) + 100% + var(--safe-left) + var(--safe-right) - 100vw);
   }
   /* Narrow screens: an open game or port takes the whole height. */
   @media (max-width: 800px) {
@@ -188,6 +208,10 @@
   .tab {
     white-space: nowrap;
   }
+  /* Over Home's wallpaper: full strength, so the picture needs little shade behind them. */
+  :global(.home-screen) .tab,
+  :global(.home-screen) .tools > .btn,
+  :global(.home-screen) .small .trigger { color: var(--text); }
   .count {
     display: inline-grid;
     place-items: center;
@@ -201,12 +225,6 @@
     font-size: var(--font-xs);
     font-weight: 700;
     vertical-align: 1px;
-  }
-  .tabs :global(.pill),
-  .tabs :global(.glyph) {
-    position: relative;
-    z-index: 1;
-    margin: 0 6px;
   }
   .tools {
     container: tools / inline-size;
@@ -227,8 +245,12 @@
     font-weight: 600;
     color: var(--muted);
   }
+  .romm-status .label { white-space: nowrap; }
+  /* Hardly more than the dot itself; a finger has the whole height of the bar, and some at the sides. */
+  .romm-status.dot { position: relative; width: 20px; padding: 0; justify-content: center; }
+  .romm-status.dot::after { content: ""; position: absolute; inset: 0 -6px; }
   @container tools (max-width: 300px) {
-    .romm-status .label { display: none; }
+    .romm-status:not(.spelled) .label { display: none; }
   }
   .search {
     position: relative;
@@ -246,7 +268,6 @@
     }
     .trigger .label,
     .trigger kbd,
-    .trigger :global(.glyph),
     .clear {
       display: none;
     }
@@ -255,6 +276,12 @@
       border-color: var(--accent);
     }
   }
+  .small .search { flex: none; }
+  .small .trigger { padding: 10px; border-color: transparent; background: transparent; cursor: pointer; }
+  .small .trigger .label, .small .clear { display: none; }
+  .small .search:has(.clear) .trigger { padding-right: 10px; border-color: var(--accent); }
+  .small .tools { gap: 10px; }
+  .small .tabs { gap: 8px; }
   .trigger {
     display: flex;
     align-items: center;
@@ -297,7 +324,7 @@
     padding: 10px;
   }
   @media (max-width: 900px) {
-    .tab .label { display: none; }
+    .tab:not(.on) .label { display: none; }
     .tab { padding: 10px 14px; }
   }
   @media (pointer: coarse) {
@@ -335,8 +362,7 @@
     :global(body:has(.settings)) .tabs {
       display: none;
     }
-    .tabs .brand,
-    .tabs :global(.pill) {
+    .tabs .brand {
       display: none;
     }
     .tab {

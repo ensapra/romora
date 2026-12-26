@@ -1,6 +1,6 @@
 <script lang="ts">
   // A game in a grid (Library, and Home while its options are open): its cover, which plays,
-  // downloads or shows it. A cover without colour isn't on this device yet.
+  // downloads or shows it. A dimmed cover isn't on this device yet.
   import { controls } from "$lib/input/controls.svelte";
   import type { Game } from "$lib/api/api";
   import { cardCover } from "$lib/state/cover.svelte";
@@ -69,7 +69,7 @@
   );
 </script>
 
-<div class:pop={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} style:--cover-height={coverHeight()} bind:this={el} use:controls={{ options: hideActions ? null : { label: "Info", run: () => onInfo(cover.src) } }}>
+<div class:ready={!!lib.justReady[game.id]} class="card reveal-container fit-{prefs.artFit}" class:missing={!game.downloaded} style:--cover-height={coverHeight()} bind:this={el} use:controls={{ options: hideActions ? null : { label: "Info", run: () => onInfo(cover.src) } }}>
   <button
     class="art"
     data-hint={hint}
@@ -140,17 +140,18 @@
   @media (prefers-reduced-motion: reduce) {
     .card:has(.art:hover), .card:has(.art:focus-visible), .card:has(.corner:hover) { transform: none; }
   }
-  /* Just became ready to play: a quick pop with a flash of the accent ring. */
-  .card.pop { animation: pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); z-index: 1; }
-  .card.pop .art { animation: glow 0.9s ease-out; }
-  @keyframes pop { 0% { transform: scale(0.94); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
-  @keyframes glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
-  @media (prefers-reduced-motion: reduce) { .card.pop, .card.pop .art { animation: none; } }
+  /* Just became ready to play: a soft light of the accent round it, that fades. */
+  .card.ready { z-index: 1; }
+  .card.ready .art { animation: ready 1.4s ease-out; }
+  @keyframes ready { 0% { box-shadow: 0 0 0 0 transparent; } 25% { box-shadow: 0 0 32px 4px color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 40px 8px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .card.ready .art { animation: none; } }
 
   .cover { position: absolute; inset: 0; overflow: hidden; }
   img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 0.25s, opacity 0.25s; }
   .placeholder { display: grid; place-items: center; height: 100%; font-size: 2.6rem; font-weight: 700; color: var(--muted); }
-  .missing img, .missing .placeholder { filter: grayscale(1); opacity: 0.4; }
+  /* Not on this device: the box in muted colours, dimmed into the card. Only the plain cover: while it
+     installs, InstallArt's colours rising over grey are its progress. */
+  .missing .cover img, .missing .cover .placeholder { filter: saturate(0.6); opacity: 0.45; }
   /* "Keep layout": the whole picture in the card, no bars behind it, with its own round corners. */
   .fit-frame .art { background: transparent; }
   .fit-frame .art:hover { box-shadow: none; }

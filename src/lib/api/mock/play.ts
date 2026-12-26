@@ -7,6 +7,7 @@ import { downloadGame } from "./downloads";
 import { installedApps, storeItems } from "./sampleStore";
 import { base, folders } from "./settings";
 import { favourites, raUser, raNames } from "./accounts";
+import { showcase } from "./showcase";
 
 /** Games whose port starts straight in (Skip to game). */
 const skipToGame = new Set<string>();
@@ -45,7 +46,7 @@ export async function playCommands<T>(cmd: string, args: any): Promise<T | typeo
       await sleep(1400);
       // The preview has no PlayStation BIOS, so setting up a PlayStation game stops there.
       const g = games.find((x) => x.id === args.id)!;
-      if (g.platform !== "psx") return null as T;
+      if (showcase || g.platform !== "psx") return null as T;
       return {
         emulator: "DuckStation",
         system: "psx",
@@ -108,7 +109,7 @@ export async function playCommands<T>(cmd: string, args: any): Promise<T | typeo
       const status = (stage: string, extra: object = {}) =>
         emit("game-status", { id: g.id, stage, with: using.name, message: null, minutes: null, ...extra });
       // The preview has no PlayStation BIOS, so those games show the setup prompt.
-      if (using.id === "duckstation") {
+      if (using.id === "duckstation" && !showcase) {
         status("preparing");
         setTimeout(
           () =>

@@ -83,7 +83,8 @@ function press(el: HTMLElement): Control {
 
 function byItself(el: HTMLElement | null, action: Action): Control | null {
   if (!el || el === document.body) return null;
-  if (action === "confirm") return press(el);
+  // Kept in place, and in focus, until it can be used: until then there is nothing to press.
+  if (action === "confirm") return el.getAttribute("aria-disabled") === "true" ? null : press(el);
   if (action !== "left" && action !== "right") return null;
   const by = action === "left" ? -1 : 1;
   if (el instanceof HTMLSelectElement) return { label: "Change", run: () => changeSelect(el, by) };

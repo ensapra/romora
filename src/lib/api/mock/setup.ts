@@ -56,7 +56,7 @@ export function setup(): SetupState {
     if (Array.isArray(parsed)) sourceState = parsed;
   } catch {}
   // `?demo` skips the welcome screen, for screenshots.
-  if (!saved && location.search.includes("demo") && sourceState?.length !== 0) saved = { source: "romm", url: "https://romm.home.lan", username: "pau" };
+  if (!saved && /[?&](demo|showcase)/.test(location.search) && sourceState?.length !== 0) saved = { source: "romm", url: "https://romm.home.lan", username: "pau" };
   return {
     source: saved?.source ?? null,
     romm_url: saved?.url ?? null,

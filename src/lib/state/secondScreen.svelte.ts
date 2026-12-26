@@ -1,13 +1,18 @@
 // Handhelds with two screens, such as the AYN Thor: Romora on one, the picked game's art on the
 // other (src-tauri/src/second_screen.rs). The game shown is the one open, else the last card the
 // controller, a key or a touch was on.
-import { api, picture, type ArtScreen, type Game, type SecondScreen } from "$lib/api/api";
+import { api, picture, type ArtScreen, type Game, type GameArt, type SecondScreen } from "$lib/api/api";
 import { platform } from "$lib/platform/platform.svelte";
 import { firstPicture, isWallpaper } from "$lib/utils/firstPicture";
 import { byRecentPlay } from "$lib/utils/order";
-import { boxartUrls, snapUrls } from "./coverUrls.svelte";
+import { boxartUrls, snapUrls, UNANSWERED } from "./coverUrls.svelte";
 import { lib } from "./state.svelte";
 import { wallpaperUrls } from "./wallpapers.svelte";
+
+/** Quick scrolling passes by games in less than this. */
+const SETTLE_MS = 150;
+/** The longest the game before stays on the art screen while the new one's pictures are looked for. */
+const LOOK_MS = 1_500;
 
 export const secondScreen = $state<SecondScreen & { picked: string | null }>({ available: false, art_on: "off", picked: null });
 
@@ -72,23 +77,59 @@ export function followGameArt(open: () => string | null) {
   const line = $derived(game?.platform_name ?? "");
   const wide = $derived(game ? wallpaperUrls({ console: game.platform, title: game.name, igdb: game.igdb }) : []);
   const snaps = $derived(game ? snapUrls(game.platform, game.name) : []);
-  const cover = $derived(game ? (boxartUrls(game.platform, game.name)[0] ?? null) : null);
+  const covers = $derived(game ? boxartUrls(game.platform, game.name) : []);
+
+  /** The games that were in view for SETTLE_MS and for LOOK_MS. */
+  let settled = $state<string | null>(null);
+  let late = $state<string | null>(null);
+  /** What the art screen has now. */
+  let sent: GameArt | null = null;
+
+  function send(art: GameArt) {
+    const same = sent?.id === art.id && sent.title === art.title && sent.line === art.line;
+    // Its cover came after its wallpaper: nothing to see, so don't fade the same picture in again.
+    if (same && art.wallpaper && sent?.wallpaper === art.wallpaper) return;
+    sent = art;
+    void api.showGameArt(art).catch(() => {
+      if (sent === art) sent = null;
+    });
+  }
 
   $effect(() => {
-    if (!id) return;
-    const [forId, forTitle, forLine, forCover, wallpapers, screenshots] = [id, title, line, cover, wide, snaps];
+    settled = late = null;
+    if (!id) {
+      sent = null;
+      return;
+    }
+    const forId = id;
+    const timers = [setTimeout(() => (settled = forId), SETTLE_MS), setTimeout(() => {
+      late = forId;
+      // Its pictures are slow to come: its name now, never under the game before's art.
+      if (sent?.id !== forId) send({ id: forId, title, line, wallpaper: null, cover: covers[0] ?? null });
+    }, LOOK_MS)];
+    return () => timers.forEach(clearTimeout);
+  });
+
+  $effect(() => {
+    if (!id || settled !== id) return;
+    const base = { id, title, line, cover: covers[0] ?? null };
+    const [wallpapers, screenshots] = [wide, snaps];
+    const asking = [wide, snaps, covers].includes(UNANSWERED);
+    // A lookup that fails never answers, so it is only waited for until `late`.
+    const wait = asking && late !== id;
+    if (wait && wide === UNANSWERED) return;
     const stops: (() => void)[] = [];
-    const send = (wallpaper: string | null) =>
-      void api.showGameArt({ id: forId, title: forTitle, line: forLine, wallpaper, cover: forCover }).catch(() => {});
-    // A wallpaper, else a screenshot, else its cover. The wait lets quick scrolling pass by.
-    const timer = setTimeout(() => {
-      stops.push(firstPicture(wallpapers, isWallpaper, (url) => {
-        if (url) return send(url);
-        stops.push(firstPicture(screenshots, (i) => i.naturalWidth > i.naturalHeight, send, picture));
+    // A wallpaper, else a screenshot, else its cover.
+    stops.push(firstPicture(wallpapers, isWallpaper, (url) => {
+      if (url) return send({ ...base, wallpaper: url });
+      if (wait) return;
+      stops.push(firstPicture(screenshots, (i) => i.naturalWidth > i.naturalHeight, (shot) => {
+        // Asked again (Addons changed): what this game shows stays until the answer.
+        if (asking && sent?.id === base.id && (sent.wallpaper || !(shot || base.cover))) return;
+        send({ ...base, wallpaper: shot });
       }, picture));
-    }, 150);
+    }, picture));
     return () => {
-      clearTimeout(timer);
       for (const stop of stops) stop();
     };
   });

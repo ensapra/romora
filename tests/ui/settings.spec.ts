@@ -167,6 +167,7 @@ test("Addons: one line each with a switch, its own settings page and Remove @pho
   // Wallpaper sources are bundled; their credentials live on their own settings page.
   const more = page.locator("section", { has: page.getByRole("heading", { name: "More Addons" }) });
   await expect(more.getByText("Can't add")).toBeVisible();
+  await expect(more.locator(".addon-name", { hasText: "Future source" })).toHaveText("Future source · Can't add");
   await openSettingsSection(page, "SteamGridDB");
   await expect(page.locator(".settings h2").last()).toHaveText("SteamGridDB");
   await page.getByRole("button", { name: "Check", exact: true }).click();

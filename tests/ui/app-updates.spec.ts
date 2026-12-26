@@ -18,6 +18,10 @@ test("an emulator with a newer release says so and updates from its info", async
   await expect(info).toContainText("Installed · v1.2.2", { timeout: 20_000 });
   await info.getByRole("button", { name: "Back" }).click();
   await expect(page.locator("main .app-tile").filter({ hasText: "DuckStation" }).locator(".tag")).toHaveText("Installed");
+  // To the eye it is a small check; its word is there for a screen reader and the mouse.
+  const tile = page.locator("main").getByRole("button", { name: /DuckStation.*Installed/ });
+  await expect(tile.getByTitle("Installed", { exact: true }).locator("svg")).toBeVisible();
+  expect((await tile.getByTitle("Installed", { exact: true }).boundingBox())!.width).toBeLessThan(28);
 });
 
 test("Downloads lists every update and starts them together @phone", async ({ page }) => {

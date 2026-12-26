@@ -271,6 +271,18 @@ test.describe("in the app", () => {
     await expect(hints(page)).not.toContainText("Enter");
   });
 
+  test("the fade behind the hints lets a press through to what is under it", async ({ page }) => {
+    await press(page, "RB");
+    await expect(hints(page)).toBeVisible();
+    await settled(page);
+    const under = await hints(page).evaluate((bar) => {
+      const { left, top, width, height } = bar.getBoundingClientRect();
+      const at = [0.02, 0.5, 0.98].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(left + width * x, top + height * y)));
+      return at.filter((el) => el && bar.contains(el)).length;
+    });
+    expect(under).toBe(0);
+  });
+
   test("a held direction keeps moving, a drifting stick doesn't", async ({ page }) => {
     await press(page, "RB");
     const at = () => page.locator("main .folder").evaluateAll((els) => els.indexOf(document.activeElement as HTMLElement));
@@ -292,6 +304,69 @@ test.describe("in the app", () => {
     await expect(hints(page)).toBeVisible();
   });
 });
+
+for (const screen of [
+  { name: "desktop", towards: "RIGHT", viewport: { width: 1280, height: 720 } },
+  { name: "handheld", towards: "DOWN", viewport: { width: 960, height: 540 }, userAgent: "Mozilla/5.0 (Linux; Android 15; Odin3) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36" },
+] as const)
+  test.describe(`a download from its page, ${screen.name}`, () => {
+    const { name: _, towards, ...use } = screen;
+    test.use({ ...use, colorScheme: "dark", group: "played" });
+
+    /** Opens the page of a game that is not here and starts its download, noting everything that gets focus. */
+    async function download(page: Page) {
+      await page.addInitScript(() => {
+        localStorage.setItem("romora-preview-speed", "250");
+        const w = window as any;
+        w.__focused = [];
+        addEventListener("focusin", (e) => {
+          const el = e.target as HTMLElement;
+          w.__focused.push(el.hasAttribute("data-primary") ? "main action" : (el.getAttribute("aria-label") ?? el.textContent)!.trim());
+        });
+      });
+      await plugInPad(page, XBOX);
+      await page.goto("/?showcase");
+      await expect(page.locator("main [data-card]").first()).toBeVisible();
+      await press(page, "RB");
+      await until(page, towards, /^Download /, 8);
+      await press(page, "Y");
+      const info = page.locator(".info-pane");
+      await expect(info.getByRole("button", { name: "Download", exact: true })).toBeFocused();
+      await press(page, "A");
+      await expect(page.getByRole("dialog", { name: /^How to play/ }).locator("[data-chosen]")).toBeFocused();
+      await press(page, "A");
+      await expect(info.getByRole("button", { name: "Cancel download" })).toBeFocused();
+      await page.evaluate(() => ((window as any).__focused = []));
+      return info;
+    }
+
+    test("focus stays on the main action until it is Play", async ({ page }) => {
+      const info = await download(page);
+      // Setting up: the main action waits in its place, and pressing it does nothing.
+      await expect(info.getByRole("button", { name: "Cancel download" })).toBeHidden();
+      const main = info.locator("[data-primary]");
+      await expect(main).toBeFocused();
+      await expect(main).toHaveAttribute("aria-disabled", "true");
+      await press(page, "A");
+      const play = info.getByRole("button", { name: "Play", exact: true });
+      await expect(play).toBeVisible({ timeout: 20_000 });
+      await expect(play).toBeFocused();
+      expect(await page.evaluate(() => [...new Set((window as any).__focused)])).toEqual(["main action"]);
+      await press(page, "A");
+      await expect(info).toBeHidden(); // it plays
+    });
+
+    test("focus the player moved meanwhile stays where they put it", async ({ page }) => {
+      const info = await download(page);
+      await expect(info.locator('[data-primary][aria-disabled="true"]')).toBeFocused();
+      await press(page, "DOWN");
+      await expect(info.locator("[data-primary]")).not.toBeFocused();
+      const moved = await label(page);
+      await expect(info.getByRole("button", { name: "Play", exact: true })).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(400); // longer than lost focus takes to come back
+      expect(await label(page)).toBe(moved);
+    });
+  });
 
 test("a second controller takes over, with its own buttons", async ({ page }) => {
   await plugInPad(page, XBOX);

@@ -1,10 +1,11 @@
 // The sample catalog of ports and emulators, and which of them are installed.
 import type { Installed, StoreItem } from "../api";
 import { day } from "./core";
+import { romoraOnly, showcase, showcaseChoices, showcaseStore } from "./showcase";
 
 /** Preview (when `romora-preview-old-apps` is set in localStorage): the emulators have an update. */
 const appVersion = typeof localStorage !== "undefined" && localStorage.getItem("romora-preview-old-apps") === "1" ? "v1.2.1" : "latest";
-export const installedApps = new Map<string, Installed>([
+export const installedApps = new Map<string, Installed>(showcase ? showcaseChoices.map(([, id]) => [id, { id, version: "latest", file: "", path: "" }]) : [
   ["duckstation", { id: "duckstation", version: appVersion, file: "", path: "" }],
   ["mgba", { id: "mgba", version: appVersion, file: "", path: "" }],
   // Installed before Addons, under the id the old catalog used: the Library still shows and removes it.
@@ -54,10 +55,10 @@ const sampleFlags: Record<string, Partial<StoreItem>> = {
   "perfect-dark": { ended: "The developer has stopped working on it. No more updates are planned.", support: { install: true, launch: "direct", configure: true, saves: true, notes: ["No longer updated: The developer has stopped working on it. No more updates are planned."] } },
 };
 // Every sample is listed by Quiver; ports by RecompLauncher too.
-export const storeItems: StoreItem[] = storeList.filter((i) => !onAndroid || ANDROID_BUILDS.has(i.id)).map((i) => {
-  const sources = [
+export const storeItems: StoreItem[] = (showcase ? showcaseStore : storeList.filter((i) => !onAndroid || ANDROID_BUILDS.has(i.id))).map((i) => {
+  const sources = romoraOnly.has(i.id) ? [{ addon: "romora", addon_name: "Romora", source_id: i.id, support: fullSupport }] : [
     { addon: "quiver", addon_name: "Quiver", source_id: i.id, support: fullSupport, page: `https://quiverlauncher.com/apps/${i.id}` },
     ...(i.kind === "port" ? [{ addon: "recomplauncher", addon_name: "RecompLauncher", source_id: i.id, support: fullSupport, page: `https://recomplauncher.com/game/${i.id}` }] : []),
   ];
-  return { ...i, addon: "quiver", sources, support: fullSupport, rating: sampleRatings[i.id] ?? null, ...sampleFlags[i.id] };
+  return { ...i, addon: sources[0].addon, sources, support: fullSupport, ...(!showcase && { rating: sampleRatings[i.id] ?? null, ...sampleFlags[i.id] }) };
 });

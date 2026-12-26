@@ -20,7 +20,7 @@
   const up = $derived(j.step === "upload");
 </script>
 
-<div class="row" class:flat class:waiting={j.status !== "running" && j.status !== "done"}>
+<div class="row" class:flat class:done={j.status === "done"} class:waiting={j.status !== "running" && j.status !== "done"}>
   <span class="thumb">
     <AppThumb {item} cover={game ? gameCover(game) : null} name={j.title} />
     {#if j.kind === "save"}<span class="save" title={up ? "Save sent to RomM" : "Save brought from RomM"}><Icon name="save" size="13px" /></span>{/if}
@@ -30,11 +30,15 @@
       <strong>{j.title}</strong>
       <span class="muted">{kindLine(j)}</span>
     </div>
-    <!-- A save on its way to RomM fills the other way in its own colour, so up and down never look alike. -->
-    <ProgressBar label="{j.title} progress" value={progressOf(j)} tone={j.status === "running" || j.status === "done" ? (up ? "up" : "accent") : "idle"} reverse={up} />
-    <span class="detail" class:error={j.status === "failed"}>{#if j.status === "done"}<span class="ok">{outcome(j)}</span>{" · "}{/if}{detail(j)}</span>
+    {#if j.status !== "done"}
+      <!-- A save on its way to RomM fills the other way in its own colour, so up and down never look alike. -->
+      <ProgressBar label="{j.title} progress" value={progressOf(j)} tone={j.status === "running" ? (up ? "up" : "accent") : "idle"} reverse={up} />
+      <span class="detail" class:error={j.status === "failed"}>{detail(j)}</span>
+    {/if}
   </div>
-  {#if j.status !== "done"}
+  {#if j.status === "done"}
+    <span class="result"><span class="ok"><Icon name="check" size="14px" weight={2.6} />{outcome(j)}</span><span class="muted">{detail(j)}</span></span>
+  {:else}
     <div class="buttons">
       {#if j.status === "failed"}
         <button class="btn compact-btn primary" onclick={() => resumeDownload(j.id)}>Retry</button>
@@ -66,10 +70,15 @@
   .head .muted, .detail { font-size: var(--font-caption); }
   .detail { color: var(--text-2); font-variant-numeric: tabular-nums; }
   .detail.error { color: var(--danger); }
-  .ok { color: var(--accent); font-weight: 600; }
+  .done { --thumb-w: 40px; padding: 10px 16px; background: transparent; border-radius: 0; }
+  .done .head { flex-direction: column; align-items: stretch; gap: 1px; }
+  .result { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: var(--font-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-weight: 600; }
+  .ok > :global(.icon) { color: var(--accent); }
   .buttons { display: flex; gap: 6px; }
   @media (max-width: 600px) {
     .row { --thumb-w: 48px; grid-template-columns: auto minmax(0, 1fr); }
+    .done { --thumb-w: 40px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
     .buttons { grid-column: 1 / -1; justify-content: flex-end; }
   }
 </style>

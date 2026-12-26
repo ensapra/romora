@@ -35,25 +35,18 @@
     if (tall) return [...own([item.pictures?.cover, game.cover]), ...boxartUrls(game.platform, game.title), ...own([item.banner])];
     return [...own([item.banner]), ...bannerUrls(game.platform, game.title)];
   });
-  let attempt = $state(0);
-  let loaded = $state(false);
-  $effect(() => {
-    void key;
-    void tries;
-    attempt = 0;
-    loaded = false;
-  });
+  /** How many of a list failed. Other addresses to try are another list, begun from its first. */
+  let failed = $state.raw<{ of: string[]; count: number }>({ of: [], count: 0 });
+  const attempt = $derived(failed.of === tries ? failed.count : 0);
   const banner = $derived(tries[attempt] ?? null);
+  /** The address that loaded: its <img> stays when `tries` changes around it, and won't load again. */
+  let shown = $state<string | null>(null);
+  const loaded = $derived(!!banner && shown === banner);
 
   const icon = $derived(appIcon(item));
   const hue = $derived(hueOf(item.name));
 
-  function missed() {
-    if (attempt + 1 < tries.length) attempt++;
-    else {
-      attempt = tries.length;
-    }
-  }
+  const missed = () => (failed = { of: tries, count: attempt + 1 });
 </script>
 
 {#if item.kind === "emulator"}
@@ -81,7 +74,7 @@
           loading="lazy"
           decoding="async"
           onload={() => {
-            loaded = true;
+            shown = banner;
             found.set(key, banner);
           }}
           onerror={missed}

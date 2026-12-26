@@ -16,6 +16,7 @@
   import { enterPlace } from "$lib/input/memory";
   import { edgeFade } from "$lib/utils/edgeFade";
   import { appsMatching, byLastPlayed, byLetter, byState, byType, consoleFolders, matching, readyFirst, type GameSection } from "$lib/utils/libraryGroups";
+  import { byRecentPlay } from "$lib/utils/order";
   import { tick } from "svelte";
   import { appSheet, catalogItem, nav, openApp } from "$lib/state/catalog.svelte";
   import AppRail from "$lib/components/AppRail.svelte";
@@ -166,7 +167,7 @@
   {@render installedList(lib.apps)}
   <EmptyState text={`No games found${source === "romm" ? " on your RomM server" : " in your folder"}.`} />
 {:else if folder}
-  <FolderHead class="focus-hide" id={folder.id} name={folder.name} line={folderLine(folder)} backLabel="Back to consoles" onBack={closeFolder} />
+  <FolderHead class="focus-hide" id={folder.id} game={byRecentPlay(folder.games)[0]} name={folder.name} line={folderLine(folder)} backLabel="Back to consoles" onBack={closeFolder} />
   <div class="home-collection library-collection" use:edgeFade>
     <GameGrid
       games={folder.games}
@@ -199,7 +200,7 @@
   <div class="folder-grid">
     {#each byConsole.folders as f (f.id)}
       <FolderTile id={f.id} name={f.name} sub={folderLine(f)} off={!inUse(f)} onclick={() => openFolder(f.id)}>
-        {#snippet art()}<ConsoleArt id={f.id} />{/snippet}
+        {#snippet art()}<ConsoleArt id={f.id} game={byRecentPlay(f.games)[0]} />{/snippet}
       </FolderTile>
     {/each}
   </div>

@@ -17,6 +17,10 @@ test("Home contains only installed games in latest-play order without a second l
 
 });
 
+test("Home spaces the separator between the console and its genres @phone", async ({ library: page }) => {
+  await expect(page.locator(".home-screen .platform")).toHaveText(/^Game Boy Advance · \S/);
+});
+
 test("Home selects games across one cover shelf and keeps the existing navigation @phone", async ({ library: page }) => {
   const first = homeCards(page).nth(0);
   const second = homeCards(page).nth(1);
@@ -126,10 +130,12 @@ test("controller opens and closes Home options @phone", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: /The Legend of Zelda: The Minish Cap/ });
   await expect(dialog).toBeVisible();
   await settled(page); // Let the collection settle into its controller rail.
-  await press(14); // Left exits the details panel into the game column.
+  // Left exits the details panel into the game column; on a phone the games are a strip over it, so Up does.
+  const narrow = (page.viewportSize()?.width ?? 1280) <= 800;
+  await press(narrow ? 12 : 14);
   await expect(homeCards(page).first().locator("[data-card]")).toBeFocused();
   // Down selects the next game in the column; on a phone the games run in a strip, so Right does.
-  await press((page.viewportSize()?.width ?? 1280) <= 800 ? 15 : 13);
+  await press(narrow ? 15 : 13);
   await expect(homeCards(page).nth(1).locator("[data-card]")).toBeFocused();
   await press(0); // A opens that game's details while the column stays visible.
   await expect(page.getByRole("dialog", { name: "Pokémon Emerald" })).toBeVisible();
@@ -176,3 +182,238 @@ test("Home selection respects reduced motion @phone", async ({ library: page }) 
     await settled(page);
   }
 });
+
+for (const screen of [
+  { name: "desktop", viewport: { width: 1280, height: 760 } },
+  { name: "handheld", viewport: { width: 960, height: 540 }, userAgent: "Mozilla/5.0 (Linux; Android 15; Odin3) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36" },
+  { name: "phone", viewport: { width: 412, height: 892 }, userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36" },
+]) {
+  test.describe(`the row of covers on a ${screen.name}`, () => {
+    test.use({ viewport: screen.viewport, ...(screen.userAgent ? { userAgent: screen.userAgent } : {}) });
+
+    test("starts at its start and shows each focused cover's whole ring", async ({ page }) => {
+      await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+      await page.goto("/?showcase");
+      const cards = homeCards(page);
+      await expect(cards.first()).toHaveClass(/selected/);
+      const rail = page.locator(".home-collection");
+
+      /** Waits for the row to come to rest, then measures it and the ring of the cover in front. */
+      const atRest = async () => {
+        await settled(page);
+        return rail.evaluate(async (el) => {
+          for (let last = NaN, still = 0; still < 15; last = el.scrollLeft) {
+            await new Promise(requestAnimationFrame);
+            still = el.scrollLeft === last ? still + 1 : 0;
+          }
+          const cover = el.querySelector(".selected [data-card]")!;
+          const style = getComputedStyle(cover);
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const r = el.getBoundingClientRect(), c = cover.getBoundingClientRect();
+          return { scroll: el.scrollLeft, left: c.left - ring - r.left, right: r.right - c.right - ring, x: c.left,
+            title: document.querySelector("main h1")!.getBoundingClientRect().left };
+        });
+      };
+      const expectStart = async () => {
+        const at = await atRest();
+        expect(at.scroll).toBe(0);
+        expect(at.x).toBeCloseTo(at.title, 0);
+        expect(at.left).toBeGreaterThanOrEqual(0);
+      };
+
+      await expectStart();
+      const steps = 6; // Far enough to scroll the row on every screen.
+      await cards.first().locator("[data-card]").focus();
+      await expectStart();
+      const right = Array.from({ length: steps }, (_, i) => [15, i + 1]);
+      const left = Array.from({ length: steps }, (_, i) => [14, steps - 1 - i]);
+      let furthest = 0;
+      for (const [button, index] of [...right, ...left]) {
+        await pressPad(page, button);
+        await expect(cards.nth(index).locator("[data-card]")).toBeFocused();
+        const at = await atRest();
+        furthest = Math.max(furthest, at.scroll);
+        expect(at.left, `left of the ring on cover ${index}`).toBeGreaterThanOrEqual(0);
+        expect(at.right, `right of the ring on cover ${index}`).toBeGreaterThanOrEqual(0);
+      }
+      expect(furthest).toBeGreaterThan(0);
+      await expectStart();
+    });
+  });
+}
+
+const android = "Mozilla/5.0 (Linux; Android 15; Odin3) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36";
+for (const screen of [
+  { name: "a desktop", url: "/?showcase", viewport: { width: 1280, height: 720 } },
+  { name: "a handheld", url: "/?showcase", viewport: { width: 960, height: 540 }, userAgent: android, hasTouch: true },
+  { name: "a handheld with two screens", url: "/?showcase&twoscreens", viewport: { width: 620, height: 540 }, userAgent: android, hasTouch: true },
+  { name: "a phone", url: "/?showcase", viewport: { width: 412, height: 892 }, userAgent: android, hasTouch: true },
+]) {
+  test.describe(`Home's Play button on ${screen.name}`, () => {
+    const { name: _, url, ...use } = screen;
+    test.use(use);
+
+    test("steps aside for a controller without moving anything", async ({ page }) => {
+      await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+      await page.goto(url);
+      const play = page.locator(".console-home .actions button");
+      const cards = homeCards(page);
+      const hintBar = page.locator(".hint-bar");
+      const focusedCover = (n: number) => expect(cards.nth(n).locator("[data-card]")).toBeFocused();
+      const places = async () => {
+        await settled(page);
+        return page.evaluate(() => [".console-home h1", ".home-card.selected [data-card]", ".home-collection", ".home-backdrop"].map((s) => {
+          const { x, y, width, height } = document.querySelector(s)!.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round);
+        }));
+      };
+      const usePointer = async () => {
+        if (screen.hasTouch) await page.touchscreen.tap(5, screen.viewport.height / 2);
+        else await page.mouse.move(5, screen.viewport.height / 2);
+        await expect(hintBar).toHaveCount(0);
+      };
+
+      await cards.first().locator("[data-card]").focus();
+      await expect(play).toBeVisible();
+      const before = await places();
+
+      await pressPad(page, 14); // Left: already on the first cover, so only the input changes.
+      await expect(hintBar).toContainText("Play");
+      await expect(play).toBeHidden();
+      await focusedCover(0);
+      expect(await places()).toEqual(before);
+      if (screen.viewport.width > 600) {
+        await pressPad(page, 13); // Down: nothing there to go to.
+        await focusedCover(0);
+      }
+
+      await usePointer();
+      await expect(play).toBeVisible();
+      expect(await places()).toEqual(before);
+
+      // Focus left on the button goes to the game it plays, not to the cover nearest to it.
+      await play.focus();
+      await pressPad(page, 14);
+      await expect(play).toBeHidden();
+      await focusedCover(0);
+
+      await page.keyboard.press("ArrowRight");
+      await focusedCover(1);
+      await expect(play).toBeVisible();
+      await page.keyboard.press("ArrowRight");
+      await focusedCover(2);
+
+      // A still plays: the game moves to the front of the row. (Left, as Right this soon after its key
+      // would pass for Android's copy of it: input/copies.ts.)
+      await pressPad(page, 14);
+      await focusedCover(1);
+      await expect(play).toBeHidden();
+      const id = await cards.nth(1).getAttribute("data-game-id");
+      await pressPad(page, 0);
+      await expect(cards.first()).toHaveAttribute("data-game-id", id!);
+      await focusedCover(0);
+    });
+  });
+}
+
+test.describe("playing a game from the row of covers", () => {
+  test.use({ viewport: { width: 960, height: 540 }, userAgent: "Mozilla/5.0 (Linux; Android 15; Odin3) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36" });
+
+  for (const position of [2, 4, 5, 7]) {
+    test(`brings game ${position} to the start of the row, in full view`, async ({ page }) => {
+      // Covers of mixed shapes, as in a real library: the row lays itself out again as they load.
+      await page.route(/^https?:\/\/(?!localhost[:/])/, (route) => {
+        const width = [200, 215, 300, 430][route.request().url().length % 4];
+        return route.fulfill({ contentType: "image/svg+xml", body:
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="300"><rect width="100%" height="100%" fill="teal"/></svg>` });
+      });
+      await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+      await page.goto("/?showcase");
+      const cards = homeCards(page);
+      await cards.first().locator("[data-card]").focus();
+      for (let i = 1; i < position; i++) {
+        await pressPad(page, 15);
+        await expect(cards.nth(i).locator("[data-card]")).toBeFocused();
+      }
+      const id = await cards.nth(position - 1).getAttribute("data-game-id");
+      await page.waitForTimeout(700); // The row has come to rest on the cover, as when a player picks one.
+      await pressPad(page, 0);
+      await expect(cards.first()).toHaveAttribute("data-game-id", id!);
+      await page.waitForTimeout(1000); // The row must stay at its start, not only pass it.
+      await expect(cards.first()).toHaveClass(/selected/);
+      await expect(cards.first().locator("[data-card]")).toBeFocused();
+      const at = await page.locator(".home-collection").evaluate((el) => ({
+        scroll: el.scrollLeft,
+        inset: Math.round(el.querySelector(".selected [data-card]")!.getBoundingClientRect().left - el.getBoundingClientRect().left - parseFloat(getComputedStyle(el).paddingLeft)) + 0, // Never -0.
+      }));
+      expect(at).toEqual({ scroll: 0, inset: 0 });
+    });
+  }
+});
+
+test("the games run to both edges of the screen @phone", async ({ page }) => {
+  await page.goto("/?showcase");
+  const row = (await page.locator(".home-collection").boundingBox())!;
+  expect(row.x).toBe(0);
+  expect(row.width).toBe(page.viewportSize()!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("the title sits right above the covers", async ({ page }) => {
+  await page.goto("/?showcase");
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 960, height: 540 }, { width: 620, height: 540 }]) {
+    await page.setViewportSize(viewport);
+    const facts = (await page.locator(".details dl").boundingBox())!;
+    const cover = (await page.locator(".home-collection [data-card]").first().boundingBox())!;
+    const gap = cover.y - (facts.y + facts.height);
+    expect(gap, `${viewport.width}px`).toBeGreaterThan(8);
+    expect(gap, `${viewport.width}px`).toBeLessThan(48);
+  }
+});
+
+// The worst case for each theme: a wallpaper as bright (or as dark) as it gets, right behind the words.
+// The title and its facts have a shadow of their own besides, which is not measured here.
+for (const [theme, wallpaper] of [["dark", "#fff"], ["light", "#000"]] as const) {
+  test(`header labels and the title stay readable over a ${wallpaper} wallpaper in the ${theme} theme @phone`, async ({ page }) => {
+    await page.route(/^https?:\/\/(?!localhost[:/])/, (route) => route.fulfill({
+      status: 200, contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="${wallpaper}"/></svg>`,
+    }));
+    await page.addInitScript((t) => localStorage.setItem("romora-prefs", JSON.stringify({ theme: t })), theme);
+    await page.goto("/?showcase");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const own = page.viewportSize()!;
+    for (const viewport of own.width > 600 ? [own, { width: 960, height: 540 }, { width: 620, height: 540 }] : [own]) {
+      await page.setViewportSize(viewport);
+      await expect(page.locator(".home-backdrop .wallpaper")).toBeVisible();
+      await settled(page);
+      // What is painted behind the labels: the same screen with only the labels and icons gone.
+      const shot = await page.screenshot({ scale: "css", style: "header .label, header svg, header kbd, .words > * { opacity: 0 !important; }" });
+      const contrasts = await page.evaluate(async (png) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+        canvas.drawImage(image, 0, 0);
+        const luminance = (rgb: ArrayLike<number>) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+          const c = rgb[i] / 255;
+          return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        }, 0);
+        return [...document.querySelectorAll("header .tab .label, header .tab svg, header .tools > .btn .label, header .tools > .btn svg, .details h1, .details .platform, .details dd, .details dt")].flatMap((el) => {
+          const words = document.createRange(); // The words themselves, not the row they are in.
+          words.selectNodeContents(el);
+          const box = el.closest(".details") ? words.getBoundingClientRect() : el.getBoundingClientRect();
+          if (!box.width) return [];
+          const ink = luminance(getComputedStyle(el).color.match(/[\d.]+/g)!.map(Number));
+          const { data } = canvas.getImageData(box.x, box.y, box.width, box.height);
+          let worst = Infinity;
+          for (let i = 0; i < data.length; i += 4) {
+            const behind = luminance(data.subarray(i, i + 3));
+            worst = Math.min(worst, (Math.max(ink, behind) + 0.05) / (Math.min(ink, behind) + 0.05));
+          }
+          return [{ label: el.closest("button")?.textContent!.trim() || el.closest("button")?.ariaLabel || el.textContent!, needs: el.closest(".details") ? 3 : 4.5, worst: Math.round(worst * 100) / 100 }];
+        });
+      }, shot.toString("base64"));
+      expect(contrasts.length).toBeGreaterThan(4);
+      expect(contrasts.filter(({ worst, needs }) => worst < needs), `contrast at ${viewport.width}x${viewport.height}`).toEqual([]);
+    }
+  });
+}

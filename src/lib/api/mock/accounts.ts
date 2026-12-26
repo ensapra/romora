@@ -2,11 +2,12 @@
 import type { Game } from "../api";
 import { NOT_MINE } from "./core";
 import { palette, games } from "./sampleGames";
+import { showcase } from "./showcase";
 
 // GitHub sign-in and favourites, kept in memory for the preview.
 export let githubLogin: string | null = null;
 let signInPolls = 0;
-export const favourites = new Set<string>();
+export const favourites = new Set<string>(showcase ? ["zeldawwhdrecomp"] : []);
 // RetroAchievements in the preview: signed in, with made-up sets for a few games.
 export let raUser: string | null = "preview-player";
 let raEmulators = true;
@@ -96,6 +97,8 @@ export async function accountsCommands<T>(cmd: string, args: any): Promise<T | t
     case "ra_game_progress": {
       if (!raUser) return { status: "signed_out" } as T;
       const g = games.find((x) => x.id === args.id)!;
+      // RetroAchievements has no sets for these consoles.
+      if (showcase && ["wiiu", "switch-2", "xbox360"].includes(g.platform)) return { status: "not_found" } as T;
       if (g.platform === "n64" && g.name.startsWith("Cloud")) return { status: "not_found" } as T;
       return { status: "found", matched_by: g.downloaded ? "hash" : "title", progress: raProgress(g) } as T;
     }

@@ -46,6 +46,61 @@ test("Store: banner, For you and console folders; install and remove @phone", as
   await expect(storeTile(page, "Game Boy Advance")).not.toContainText("installed");
 });
 
+test("Store: a banner picture that can't load gives way to the port's usual art @phone", async ({ page }) => {
+  // Not a picture, so it fails to load without a network error in the console.
+  await page.route(/dusklight-hero[^/]*\.jpg/, (route) => route.fulfill({ status: 200, contentType: "image/jpeg", body: "" }));
+  await page.goto("/?showcase");
+  await tab(page, "Store").click();
+  const banner = page.getByRole("region", { name: "New and trending" });
+  const slide = (id: string) => banner.locator(".slide").filter({ has: page.locator(`[data-item="${id}"]`) });
+  await expect(slide("dusklight").locator(".store-art")).toBeVisible();
+  await expect(slide("dusklight").locator(".hero-bg")).toHaveCount(0);
+  // Only the slide whose picture failed changes.
+  await expect(banner.locator(".hero-bg")).not.toHaveCount(0);
+});
+
+/** Opens the showcase's Store with the clock stopped, so the lookup of box art stays unanswered while
+ * pictures load. `answer` lets it answer and waits until that shows (Longshot has only its game's box). */
+async function storeBeforeLookup(page: Page) {
+  await page.clock.install();
+  await page.goto("/?showcase");
+  await expect(page.locator("main [data-home-card]").first()).toBeVisible();
+  await page.clock.runFor(2_000);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await tab(page, "Store").click();
+  const picture = (id: string) => page.getByRole("region", { name: "For you" }).locator(`[data-item="${id}"] .store-art`);
+  await expect(picture("dusklight")).toBeVisible();
+  await expect(picture("longshot").locator(".shot")).toHaveCount(0);
+  return {
+    picture,
+    answer: async () => {
+      await page.clock.runFor(1_000);
+      await expect(picture("longshot").locator(".shot")).toHaveCount(1);
+    },
+  };
+}
+
+test("Store: a port's own cover loaded before the box art is looked up stays", async ({ page }) => {
+  const { picture, answer } = await storeBeforeLookup(page);
+  const cover = picture("dusklight").locator('.shot.on[src*="dusklight-cover"]');
+  await expect(cover).toHaveCount(1);
+  await answer();
+  await expect(cover).toHaveCount(1);
+  await expect(picture("dusklight").locator(".recomp-art")).toHaveCount(0);
+});
+
+test("Store: a cover that failed is tried again once the box art is looked up", async ({ page }) => {
+  let asked = 0;
+  await page.route(/dusklight-cover[^/]*\.jpg/, (route) =>
+    asked++ ? route.fallback() : route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "cache-control": "no-store" }, body: "" }),
+  );
+  const { picture, answer } = await storeBeforeLookup(page);
+  await expect(picture("dusklight").locator(".shot")).toHaveCount(0);
+  await expect(picture("dusklight").locator(".recomp-art")).toBeVisible();
+  await answer();
+  await expect(picture("dusklight").locator('.shot.on[src*="dusklight-cover"]')).toHaveCount(1);
+});
+
 test("Store: search finds a port by name and shows it in the Store", async ({ library: page }) => {
   await page.getByRole("button", { name: "Search games, ports and emulators" }).click();
   const search = page.getByRole("dialog", { name: "Search" });
