@@ -4,9 +4,10 @@
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
   import Toggle from "$lib/ui/Toggle.svelte";
-  import { api, type WindowMode } from "$lib/api/api";
+  import { api, type ArtScreen, type WindowMode } from "$lib/api/api";
   import { platform } from "$lib/platform/platform.svelte";
   import { prefs, setPref, type ArtFit, type ButtonLayout, type HomeArtShape, type Theme } from "$lib/state/prefs.svelte";
+  import { secondScreen, setArtScreen } from "$lib/state/secondScreen.svelte";
   import RevealModeControl from "../RevealModeControl.svelte";
   import SourceOrder from "../SourceOrder.svelte";
 
@@ -41,6 +42,11 @@
     { id: "borderless", label: "Borderless", hint: "Games fill the screen in a window without borders, so switching apps is quick." },
     { id: "windowed", label: "Windowed", hint: "Games open in a normal window." },
   ];
+  const artScreens: { id: ArtScreen; label: string; hint: string }[] = [
+    { id: "main", label: "Main screen", hint: "The top one on the AYN Thor. Romora is on the other." },
+    { id: "second", label: "Second screen", hint: "The bottom one on the AYN Thor. Romora is on the other." },
+    { id: "off", label: "Off", hint: "Use one screen" },
+  ];
   let windowMode = $state<WindowMode>("fullscreen");
   async function setWindowMode(m: WindowMode) {
     const before = windowMode;
@@ -69,6 +75,14 @@
   </SettingRow>
   <Toggle checked={prefs.controllerRumble} onclick={() => setPref("controllerRumble", !prefs.controllerRumble)}>Controller vibration</Toggle>
 </SettingGroup>
+{#if secondScreen.available}
+<SettingGroup heading="Two screens">
+  <SettingRow>
+    {#snippet caption()}<span>Game art and games on<span class="muted sub">Romora is on the other screen</span></span>{/snippet}
+    <ChoiceControl label="Game art and games on" options={artScreens} value={secondScreen.art_on} onchange={setArtScreen} />
+  </SettingRow>
+</SettingGroup>
+{/if}
 <SettingGroup heading="Game grid">
   <SettingRow>
     {#snippet caption()}<span>Artwork shape</span>{/snippet}

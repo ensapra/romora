@@ -78,6 +78,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Settings as its own screen: side list of sections (Appearance, Library, RomM, Saves, Achievements, Store, Downloads, Addons, Sync, About, Report a bug), then each Addon's own page | ✅ | ui (incl. phone width) | One file per page (`features/settings/pages/`), every setting one card row. App version in the side list and About; on phones the list opens each page full screen |
 | Grid: artwork shape, games per row 2–10, show name, show console | ✅ | ui (show name, kept after restart), preview | Default per app: 2 on Android, 3 on narrow screens, 6 on computers. Games per row is kept per device (not synced) |
 | Android portrait and landscape | 🟡 | ui (phone width), device | Uses Tauri's default (rotates); needs a device check |
+| Two screens (AYN Thor and similar): the picked game's art on one, Romora on the other; games open over the art | 🟡 | ui (which game shows, setting), emulator (placement), device | On by itself when the second screen is built in, with the art on Android's main screen (the Thor's top). Settings › Appearance › Two screens swaps them or turns it off. Shows a wallpaper, else a screenshot, else the cover. The session ends when nothing covers the art any more, so touching Romora during a game doesn't end it. Android 10 and newer. Needs a device check |
 
 ## Downloads
 

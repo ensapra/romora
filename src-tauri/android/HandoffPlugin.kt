@@ -118,7 +118,7 @@ class HandoffPlugin(private val activity: Activity) : Plugin(activity) {
         intent.putExtra("handoff_closed", PendingIntent.getBroadcast(activity, a.packageName.hashCode(), notice,
           PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
       }
-      activity.startActivity(intent)
+      SecondScreen.startGame(activity, intent)
       invoke.resolve()
     } catch (e: Exception) {
       invoke.reject(e.message ?: "Could not open the game")

@@ -99,6 +99,14 @@ async fn picture(dir: &Path, url: &str) -> Option<(Vec<u8>, &'static str)> {
     }
 }
 
+/// The cached file of the picture at `url`, fetched first when needed. Only https.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub async fn file(dir: &Path, url: &str) -> Option<PathBuf> {
+    let url = reqwest::Url::parse(url).ok().filter(|u| u.scheme() == "https")?.to_string();
+    picture(dir, &url).await?;
+    Some(cache_files(dir, &url).0)
+}
+
 /// Writes through a file of its own, so two views asking at once don't mix their writes.
 async fn keep(dir: &Path, file: &Path, bytes: &[u8]) {
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

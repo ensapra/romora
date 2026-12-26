@@ -33,18 +33,24 @@ fn with_android<T>(
     outcome.map_err(|e| e.to_string())
 }
 
+/// One of Romora's own Kotlin classes: a native thread's default class loader doesn't see them.
+fn romora_class<'a>(env: &mut jni::JNIEnv<'a>, context: &jni::objects::JObject, name: &str) -> jni::errors::Result<jni::objects::JClass<'a>> {
+    use jni::objects::{JClass, JValue};
+
+    let loader = env.call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
+    let name = env.new_string(name)?;
+    Ok(JClass::from(env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::from(&name)])?.l()?))
+}
+
 /// Share a ROM through Romora's FileProvider so another app can read it (android/RomShare.kt).
 pub fn content_uri(path: &std::path::Path) -> Result<String, String> {
-    use jni::objects::{JClass, JString, JValue};
+    use jni::objects::{JString, JValue};
 
     with_android(|env, context| {
         let text = env.new_string(path.to_string_lossy())?;
-        // App classes are not visible to a native thread's default class loader.
-        let loader = env.call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-        let name = env.new_string("dev.romora.app.RomShare")?;
-        let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::from(&name)])?.l()?;
+        let class = romora_class(env, context, "dev.romora.app.RomShare")?;
         let uri = env.call_static_method(
-            &JClass::from(class), "contentUri",
+            &class, "contentUri",
             "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
             &[JValue::from(context), JValue::from(&text)],
         )?.l()?;
@@ -80,7 +86,9 @@ pub fn start_intent(intent: &Intent) -> Result<(), String> {
         // NEW_TASK, CLEAR_TASK and read/write access to the shared content URI.
         const FLAGS: i32 = 0x1000_0000 | 0x0000_8000 | 0x0000_0001 | 0x0000_0002;
         env.call_method(&i, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(FLAGS)])?;
-        env.call_method(context, "startActivity", "(Landroid/content/Intent;)V", &[JValue::from(&i)])?;
+        // Over the game art when a handheld's two screens are in use (android/SecondScreen.kt).
+        let class = romora_class(env, context, SECOND_SCREEN)?;
+        env.call_static_method(&class, "startGame", "(Landroid/content/Context;Landroid/content/Intent;)V", &[JValue::from(context), JValue::from(&i)])?;
         Ok(())
     }).map_err(|_| format!("Android could not open {}. Is it installed?", intent.package))
 }
@@ -88,19 +96,16 @@ pub fn start_intent(intent: &Intent) -> Result<(), String> {
 /// Calls a static method of one of Romora's own classes: the context, then `args`. It answers
 /// a string when `returns_string`, else nothing.
 fn call_romora_static(class: &str, method: &str, args: &[&str], returns_string: bool) -> Result<Option<String>, String> {
-    use jni::objects::{JClass, JObject, JString, JValue};
+    use jni::objects::{JObject, JString, JValue};
 
     with_android(|env, context| {
-        // App classes are not visible to a native thread's default class loader.
-        let loader = env.call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-        let name = env.new_string(class)?;
-        let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::from(&name)])?.l()?;
+        let class = romora_class(env, context, class)?;
         let strings = args.iter().map(|a| env.new_string(a)).collect::<Result<Vec<_>, _>>()?;
         let mut values = vec![JValue::from(context)];
         values.extend(strings.iter().map(|s| JValue::from(s)));
         let returns = if returns_string { "Ljava/lang/String;" } else { "V" };
         let sig = format!("(Landroid/content/Context;{}){returns}", "Ljava/lang/String;".repeat(args.len()));
-        let out = env.call_static_method(&JClass::from(class), method, sig, &values)?;
+        let out = env.call_static_method(&class, method, sig, &values)?;
         if !returns_string {
             return Ok(None);
         }
@@ -110,6 +115,14 @@ fn call_romora_static(class: &str, method: &str, args: &[&str], returns_string: 
         }
         Ok(Some(env.get_string(&JString::from(out))?.into()))
     })
+}
+
+const SECOND_SCREEN: &str = "dev.romora.app.SecondScreen";
+
+/// Whether the game (or another app) covers the art on the other screen, so Romora getting the
+/// focus doesn't mean the game closed. False when only one screen is in use.
+pub fn game_in_front() -> bool {
+    call_romora_static(SECOND_SCREEN, "gameInFront", &[], true).ok().flatten().is_some_and(|s| s == "true")
 }
 
 const GAME_WATCH: &str = "dev.romora.app.GameWatch";

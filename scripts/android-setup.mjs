@@ -109,6 +109,19 @@ if (!manifestText.includes('android:scheme="romora"')) {
   }
   manifestText = manifestText.replace(main[0], main[0].replace(/<\/activity>$/, `${filter}</activity>`));
 }
+// Two screens (SecondScreen.kt): the art's own activity, in a task of its own so it can sit on the
+// other screen. Romora moves between screens of different pixel densities, which would restart its
+// activity, and with it the whole app, unless it says it handles that itself.
+if (!manifestText.includes("GameArtActivity")) {
+  const art = `<activity android:name="dev.romora.app.GameArtActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="dev.romora.app.art" android:excludeFromRecents="true" android:resizeableActivity="true" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation" />`;
+  manifestText = manifestText.replace(/<\/application>/, `${art}</application>`);
+  const changes = /(<activity[^>]*android:configChanges=")([^"]*)("[^>]*\.MainActivity"|"[^>]*>)/;
+  if (!changes.test(manifestText)) {
+    console.error(`${manifest}: MainActivity's configChanges not found, cannot let it move between screens.`);
+    process.exit(1);
+  }
+  manifestText = manifestText.replace(changes, (_, before, list, after) => before + [...new Set([...list.split("|"), "density", "navigation", "touchscreen"])].join("|") + after);
+}
 // Romora's own folders (games, saves, BIOS) in the Files app, so players can copy and move
 // files there (RomoraDocumentsProvider.kt). Only the system's Files app and pickers may bind it.
 if (!manifestText.includes("RomoraDocumentsProvider")) {

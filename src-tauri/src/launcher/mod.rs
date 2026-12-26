@@ -682,6 +682,11 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
     if !cfg!(target_os = "android") {
         return;
     }
+    // With two screens, a touch on Romora beside the running game gives it the focus too.
+    #[cfg(target_os = "android")]
+    if focused && app.state::<Launcher>().is_playing() && android::game_in_front() {
+        return;
+    }
     let returned = {
         let launcher = app.state::<Launcher>();
         let Some(claim) = android_focus_changed(&mut launcher.running(), focused) else { return };

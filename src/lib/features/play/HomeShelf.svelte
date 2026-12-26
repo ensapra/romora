@@ -6,6 +6,8 @@
   import { playOrShow } from "$lib/state/play.svelte";
   import { byRecentPlay } from "$lib/utils/order";
   import { wallpaperUrls, wallpapersChanged } from "$lib/state/wallpapers.svelte";
+  import { artElsewhere, secondScreen } from "$lib/state/secondScreen.svelte";
+  import { firstPicture, isWallpaper } from "$lib/utils/firstPicture";
   import HomeCover from "./HomeCover.svelte";
   import { timeAgo } from "$lib/utils/format";
   import Icon from "$lib/ui/Icon.svelte";
@@ -31,26 +33,13 @@
     return () => { media.removeEventListener("change", update); stop(); };
   });
 
+  // The other screen shows the game in front here, also before anything is touched.
+  $effect(() => { if (selected) secondScreen.picked = selected.id; });
+
   $effect(() => {
-    const urls = candidates;
-    let active = true;
-    let image: HTMLImageElement | undefined;
-    let attempt = 0;
-    const next = () => {
-      if (!active) return;
-      const url = urls[attempt++];
-      if (!url) { wallpaper = null; return; }
-      image = new Image();
-      image.onload = () => {
-        if (!active) return;
-        if (image && image.naturalWidth >= 960 && image.naturalWidth / image.naturalHeight >= 1.4) wallpaper = picture(url);
-        else next();
-      };
-      image.onerror = next;
-      image.src = picture(url);
-    };
-    next();
-    return () => { active = false; if (image) image.onload = image.onerror = null; };
+    // The other screen has it (a handheld with two).
+    if (artElsewhere()) { wallpaper = null; return; }
+    return firstPicture(candidates, isWallpaper, (url) => { wallpaper = url && picture(url); }, picture);
   });
 
   $effect(() => {
