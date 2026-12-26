@@ -52,10 +52,10 @@ fn rejects_portable_folders_outside_the_install() {
     m.setup.as_mut().unwrap().env.insert("linux-x86_64".into(), [("BAD NAME".to_string(), "{program_dir}".to_string())].into());
     assert!(validate(&m).is_err());
     let mut m = duckstation();
-    m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: "{program_dir}/x".into(), to: "{program_dir}".into() }]);
+    m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: "{program_dir}/x".into(), to: "{program_dir}".into(), ..Default::default() }]);
     assert!(validate(&m).unwrap_err().contains("player's folders"));
     let mut m = duckstation();
-    m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: "{home}/x".into(), to: "{home}/y".into() }]);
+    m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: "{home}/x".into(), to: "{home}/y".into(), ..Default::default() }]);
     assert!(validate(&m).unwrap_err().contains("inside the install"));
 }
 
@@ -111,7 +111,7 @@ fn old_data_is_copied_in_once_without_replacing_anything() {
     std::fs::write(new.join("graphics.json"), b"new").unwrap();
     let mut values = Values::default();
     values.set("local_app_data", &root.join("appdata")).set("program_dir", &new);
-    let list = [catalog::Adopt { from: "{local_app_data}/Zelda64Recompiled".into(), to: "{program_dir}".into() }];
+    let list = [catalog::Adopt { from: "{local_app_data}/Zelda64Recompiled".into(), to: "{program_dir}".into(), ..Default::default() }];
     adopt(&list, &values);
     assert_eq!(std::fs::read(new.join("saves/file.bin")).unwrap(), b"old save");
     assert_eq!(std::fs::read(new.join("graphics.json")).unwrap(), b"new", "files already there win");
@@ -121,7 +121,86 @@ fn old_data_is_copied_in_once_without_replacing_anything() {
     adopt(&list, &values);
     assert!(!new.join("later.bin").exists());
     // A folder the system lacks is skipped.
-    adopt(&[catalog::Adopt { from: "{app_data}/X".into(), to: "{program_dir}".into() }], &values);
+    adopt(&[catalog::Adopt { from: "{app_data}/X".into(), to: "{program_dir}".into(), ..Default::default() }], &values);
+    std::fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn wind_waker_hd_brings_earlier_saves_into_one_place() {
+    let m = catalog::tests::profile("zeldawwhdrecomp");
+    let setup = m.setup.as_ref().unwrap();
+    for platform in ["windows-x86_64", "linux-x86_64", "linux-aarch64", "macos-aarch64"] {
+        // Where the program is told to keep everything, where its saves are synced from and
+        // where earlier ones go are one place, whatever release runs.
+        let build = m.build_for(platform).unwrap();
+        assert_eq!(build.args.as_deref().unwrap(), ["--data-dir", "{install}/data"], "{platform}");
+        let saves = &m.saves.iter().find(|s| s.platform == platform).unwrap().path;
+        assert_eq!(saves, "{install}/data/save");
+        assert!(setup.adopt_for(platform).iter().any(|a| &a.to == saves && a.if_empty), "{platform}");
+        assert!(setup.adopt_for(platform).iter().all(|a| &a.to != saves || a.if_empty), "{platform}");
+        assert!(!setup.needs_program_dir(platform), "{platform}: its AppImage would skip the setup");
+    }
+    // Ports that keep their data beside the program are left as they were in an AppImage.
+    let soh = catalog::tests::profile("shipwright");
+    assert!(soh.setup.unwrap().needs_program_dir("linux-x86_64"));
+
+    let root = tmp("wwhd");
+    let install = root.join("app");
+    let old = install.join("WindWakerHD-v0.6.1-windows-x86_64/data");
+    std::fs::create_dir_all(old.join("save/user")).unwrap();
+    std::fs::create_dir_all(old.join("user")).unwrap();
+    std::fs::write(old.join("save/user/cking.sav"), b"hours of play").unwrap();
+    std::fs::write(old.join("user/settings.ini"), b"[video]").unwrap();
+    let mut values = Values::default();
+    values.set("install", &install).set("local_app_data", &root.join("none")).set("app_data", &root.join("none"));
+    adopt(setup.adopt_for("windows-x86_64"), &values);
+    assert_eq!(std::fs::read(install.join("data/save/user/cking.sav")).unwrap(), b"hours of play");
+    assert!(install.join("data/user/settings.ini").is_file());
+    assert!(old.join("save/user/cking.sav").is_file());
+    std::fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn an_earlier_releases_folder_is_adopted_whole_or_not_at_all() {
+    let root = tmp("adopt-release");
+    let install = root.join("app");
+    let write = |path: &str, text: &str, age: u64| {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, text).unwrap();
+        let at = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(at).unwrap();
+    };
+    // The older release was played last; the newest was only unpacked.
+    write("app/Game-v2/data/save/user/slot", "old", 500);
+    write("app/Game-v1/data/save/user/slot", "played last", 10);
+    std::fs::create_dir_all(install.join("Game-v3")).unwrap();
+    write("home/game/save/user/slot", "another install", 1);
+    write("home/game/save/user/extra", "another install", 1);
+    let mut values = Values::default();
+    values.set("install", &install).set("home", &root.join("home"));
+    let list = [
+        catalog::Adopt { from: "{install}/Game-*/data/save".into(), to: "{install}/data/save".into(), if_empty: true },
+        catalog::Adopt { from: "{home}/game/save".into(), to: "{install}/data/save".into(), if_empty: true },
+    ];
+    adopt(&list, &values);
+    assert_eq!(std::fs::read(install.join("data/save/user/slot")).unwrap(), b"played last");
+    assert!(!install.join("data/save/user/extra").exists(), "two save folders never mix");
+    assert!(install.join("Game-v1/data/save/user/slot").is_file(), "the original stays");
+    // A save the player erased on purpose doesn't come back.
+    std::fs::remove_dir_all(install.join("data/save/user")).unwrap();
+    adopt(&list, &values);
+    assert!(!install.join("data/save/user").exists());
+
+    let mut m = duckstation();
+    let mut check = |from: &str| {
+        m.setup.as_mut().unwrap().adopt.insert("*".into(), vec![catalog::Adopt { from: from.into(), to: "{install}/data".into(), ..Default::default() }]);
+        validate(&m)
+    };
+    assert!(check("{install}/Game-*/data").is_ok());
+    for bad in ["{install}/data", "{install}/*/data", "{install}/Game-*/../x"] {
+        assert!(check(bad).is_err(), "{bad}");
+    }
     std::fs::remove_dir_all(root).ok();
 }
 

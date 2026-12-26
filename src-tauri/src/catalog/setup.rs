@@ -81,6 +81,14 @@ impl Setup {
         lookup(&self.env, platform)
     }
 
+    /// Whether this setup puts anything beside the program itself on a platform id.
+    #[cfg(not(target_os = "android"))]
+    pub fn needs_program_dir(&self, platform: &str) -> bool {
+        let env = self.env_for(platform).into_iter().flat_map(BTreeMap::values);
+        let adopted = self.adopt_for(platform).iter().map(|a| &a.to);
+        !self.portable.is_empty() || env.chain(adopted).chain(lookup(&self.config, platform)).any(|path| path.contains("{program_dir}"))
+    }
+
     /// The old data folders to bring into the install on a platform id.
     #[cfg(not(target_os = "android"))]
     pub fn adopt_for(&self, platform: &str) -> &[Adopt] {
@@ -89,11 +97,16 @@ impl Setup {
 }
 
 /// Data a program kept in one of the player's own folders (`from`, such as
-/// `{local_app_data}/Zelda64Recompiled`), brought into its portable place inside the install (`to`).
+/// `{local_app_data}/Zelda64Recompiled`), or in a folder of an earlier release in the install
+/// (`{install}/Game-*/data/save`), brought into its portable place inside the install (`to`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Adopt {
+    /// `*` in a folder name stands for any text; of several folders, the last one played wins.
     pub from: String,
     pub to: String,
+    /// Only while `to` has no files yet, so the save folders of two installs never mix.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub if_empty: bool,
 }
 
 /// One config file whose portable settings sync between the player's devices.

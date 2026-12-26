@@ -328,6 +328,7 @@ mod tests {
             data: Some(String::new()),
             extras: [("dusk_args".to_string(), "--dvd {rom_uri}".to_string()), ("mode".to_string(), "x".to_string())].into(),
             rom_path: false,
+            rom_pick: false,
             cores: Default::default(),
             config: None,
         };
@@ -400,6 +401,7 @@ mod tests {
             data: None,
             extras: Default::default(),
             rom_path: false,
+            rom_pick: false,
             cores: Default::default(),
             config: None,
         }

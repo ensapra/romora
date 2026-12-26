@@ -136,9 +136,9 @@ capability contract and the distinction between automated evidence and real-devi
   optional GitHub sign-in, including emulators' and ports' own graphics, enhancement and
   control settings, so a new device plays the way you set things up.
 - **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
-  melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight install and start from Romora,
-  each with its Windows and Linux counterparts. Romora asks for Android permissions only when a
-  step needs them, and syncs saves when you leave a game. Romora adds a small
+  melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight and Wind Waker HD Recomp
+  install and start from Romora, each with its Windows and Linux counterparts. Romora asks for
+  Android permissions only when a step needs them, and syncs saves when you leave a game. Romora adds a small
   save bridge to the emulators and ports it installs, so even saves in their private folders
   sync ([how Android works](#how-romora-works-on-android)).
 - **Controller first** on every platform, with achievements built in.
@@ -216,7 +216,8 @@ Things to know:
 - **Apps that check their own signature** may refuse to run after patching. Romora never changes
   those checks.
 - Android keeps one version of each app (no side-by-side versions), and PC ports only run on
-  Android when they have an Android build (Dusklight, Peanuts Native, Banana Native).
+  Android when they have an Android build (Dusklight, Wind Waker HD Recomp, Peanuts Native,
+  Banana Native).
 - **Coming from the 0.1.2 betas?** Their app container (WhiteBox) is gone. Install your apps
   again from the Store. On first start Romora copies each game's container save to its backups,
   and the old folders stay until you clear **Old app container** in Settings › Library.

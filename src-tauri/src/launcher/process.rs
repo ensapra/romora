@@ -8,6 +8,8 @@ mod setup;
 mod cpu;
 #[path = "native.rs"]
 mod native;
+#[path = "left_running.rs"]
+mod left_running;
 
 pub(super) use setup::run_setup;
 pub(super) use native::run_and_wait;

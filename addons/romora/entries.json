@@ -5141,7 +5141,7 @@
   "kind": "port",
   "method": "recomp",
   "description": "Native PC and Android port of The Legend of Zelda: The Wind Waker HD, by static recompilation.",
-  "requires": "Your own copy of the game.",
+  "requires": "Your own USA, European or Japanese copy, without its update: a .wua file, a .wux or .wud disc image with its keys, or an extracted folder.",
   "source": {
    "repo": "ZeldaWWHDRecomp/ZeldaWWHDRecomp"
   },
@@ -5154,33 +5154,69 @@
   "setup": {
    "env": {
     "linux-x86_64": {
-     "XDG_DATA_HOME": "{program_dir}/data/share",
-     "XDG_CONFIG_HOME": "{program_dir}/data/config"
+     "XDG_CONFIG_HOME": "{install}/data/config"
     },
     "linux-aarch64": {
-     "XDG_DATA_HOME": "{program_dir}/data/share",
-     "XDG_CONFIG_HOME": "{program_dir}/data/config"
+     "XDG_CONFIG_HOME": "{install}/data/config"
     }
    },
    "adopt": {
+    "windows-x86_64": [
+     {
+      "from": "{install}/WindWakerHD-*/data/save",
+      "to": "{install}/data/save",
+      "if_empty": true
+     },
+     {
+      "from": "{install}/WindWakerHD-*/data/user",
+      "to": "{install}/data/user"
+     },
+     {
+      "from": "{local_app_data}/WWHD/save",
+      "to": "{install}/data/save",
+      "if_empty": true
+     },
+     {
+      "from": "{app_data}/WWHD",
+      "to": "{install}/data/user"
+     }
+    ],
     "linux-x86_64": [
      {
-      "from": "{home}/.local/share/wwhd",
-      "to": "{program_dir}/data/share/wwhd"
+      "from": "{home}/.local/share/wwhd/save",
+      "to": "{install}/data/save",
+      "if_empty": true
      },
      {
       "from": "{home}/.config/wwhd",
-      "to": "{program_dir}/data/config/wwhd"
+      "to": "{install}/data/config/wwhd"
      }
     ],
     "linux-aarch64": [
      {
-      "from": "{home}/.local/share/wwhd",
-      "to": "{program_dir}/data/share/wwhd"
+      "from": "{home}/.local/share/wwhd/save",
+      "to": "{install}/data/save",
+      "if_empty": true
      },
      {
       "from": "{home}/.config/wwhd",
-      "to": "{program_dir}/data/config/wwhd"
+      "to": "{install}/data/config/wwhd"
+     }
+    ],
+    "macos-aarch64": [
+     {
+      "from": "{install}/WindWakerHD-*/data/save",
+      "to": "{install}/data/save",
+      "if_empty": true
+     },
+     {
+      "from": "{install}/WindWakerHD-*/data/user",
+      "to": "{install}/data/user"
+     },
+     {
+      "from": "{home}/Library/Application Support/wwhd/save",
+      "to": "{install}/data/save",
+      "if_empty": true
      }
     ]
    }
@@ -5188,19 +5224,40 @@
   "builds": [
    {
     "platform": "windows-x86_64",
-    "glob": "WindWakerHD-*-windows-x86_64.zip"
+    "glob": "WindWakerHD-*-windows-x86_64.zip",
+    "args": [
+     "--data-dir",
+     "{install}/data"
+    ],
+    "executable": "Wind Waker HD.exe",
+    "detaches": true
    },
    {
     "platform": "linux-x86_64",
-    "glob": "WindWakerHD-*-linux-x86_64.AppImage"
+    "glob": "WindWakerHD-*-linux-x86_64.AppImage",
+    "args": [
+     "--data-dir",
+     "{install}/data"
+    ],
+    "detaches": true
    },
    {
     "platform": "linux-aarch64",
-    "glob": "WindWakerHD-*-linux-aarch64.AppImage"
+    "glob": "WindWakerHD-*-linux-aarch64.AppImage",
+    "args": [
+     "--data-dir",
+     "{install}/data"
+    ],
+    "detaches": true
    },
    {
     "platform": "macos-aarch64",
-    "glob": "WindWakerHD-*-macos-arm64.zip"
+    "glob": "WindWakerHD-*-macos-arm64.zip",
+    "args": [
+     "--data-dir",
+     "{install}/data"
+    ],
+    "executable": "Wind Waker HD.app"
    },
    {
     "platform": "android",
@@ -5209,11 +5266,40 @@
      "arm64-v8a"
     ],
     "android": {
-     "package": "org.wwhdrecomp.wwhd"
-    }
+     "package": "org.wwhdrecomp.wwhd",
+     "activity": "org.wwhdrecomp.wwhd.SetupActivity",
+     "action": "android.intent.action.MAIN",
+     "data": "",
+     "rom_pick": true
+    },
+    "min_sdk": 33
    }
   ],
   "saves": [
+   {
+    "platform": "windows-x86_64",
+    "path": "{install}/data/save",
+    "matching": "tree",
+    "layout": "wwhd-save"
+   },
+   {
+    "platform": "linux-x86_64",
+    "path": "{install}/data/save",
+    "matching": "tree",
+    "layout": "wwhd-save"
+   },
+   {
+    "platform": "linux-aarch64",
+    "path": "{install}/data/save",
+    "matching": "tree",
+    "layout": "wwhd-save"
+   },
+   {
+    "platform": "macos-aarch64",
+    "path": "{install}/data/save",
+    "matching": "tree",
+    "layout": "wwhd-save"
+   },
    {
     "platform": "android",
     "path": "{app_files}/save",

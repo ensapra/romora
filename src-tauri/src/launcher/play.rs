@@ -206,6 +206,7 @@ pub(super) async fn run(
             .iter()
             .any(|a| a.contains(&*game.path.to_string_lossy()))
         && !build.rom_beside_executable
+        && !build.android.as_ref().is_some_and(|a| a.rom_pick)
     {
         notes.push(format!(
             "The first time, {} asks for your ROM. It is at {}",
@@ -243,6 +244,7 @@ pub(super) async fn run(
                 data: None,
                 extras: Default::default(),
                 rom_path: false,
+                rom_pick: false,
                 cores: Default::default(),
                 config: None,
             },
@@ -269,7 +271,9 @@ pub(super) async fn run(
             }
         }
         // Apps that open games by path, and their settings file, use Romora's shared folder.
-        let needs_shared = android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
+        let pick_dir = self::shared::games(&game.platform);
+        let must_copy = android.rom_pick && record.sessions == 0 && !self::shared::picker_reaches(&game.path);
+        let needs_shared = must_copy || android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
         let shared = if needs_shared {
             let Some(shared) = crate::platform::applications::shared_root(app) else {
                 let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
@@ -285,8 +289,20 @@ pub(super) async fn run(
             None
         };
         if let (true, Some(shared)) = (android.rom_path, &shared) {
-            let to = shared.join("games").join(crate::library::sanitize(&game.platform));
-            values.rom = self::shared::copy_game(&game.path, &to)?;
+            values.rom = self::shared::copy_game(&game.path, &shared.join(&pick_dir))?;
+        }
+        if must_copy {
+            if let Some(shared) = &shared {
+                self::shared::copy_game(&game.path, &shared.join(&pick_dir))?;
+                let file = game.path.file_name().unwrap_or_default().to_string_lossy();
+                notes.push(format!(
+                    "The first time, {} asks for your game. Pick {file} in Romora/{} on this device's storage. You can delete that copy once the game runs.",
+                    m.name,
+                    pick_dir.display()
+                ));
+            }
+        } else if android.rom_pick && record.sessions == 0 {
+            notes.push(format!("The first time, {} asks for your game. It is at {}", m.name, game.path.display()));
         }
         if let Some(config) = &android.config {
             let file = PathBuf::from(values.fill(&config.file));
@@ -387,8 +403,16 @@ pub(super) async fn run(
                 },
                 args,
             )
-        } else if let Some((_, env)) = image_fallback {
-            (env, args)
+        } else if let Some((_, mut env)) = image_fallback {
+            // The AppImage runs from a folder each release gets anew: a setup that keeps the
+            // program's data beside the program would lose it with every update.
+            if m.setup.as_ref().is_some_and(|s| !s.needs_program_dir(platform)) {
+                let (told, args) = set_up(app, &m, &game, &program, &install_dir, &spec::arg_templates(&build, m.kind, window)).await?;
+                env.extend(told);
+                (env, args)
+            } else {
+                (env, args)
+            }
         } else {
             set_up(
                 app,
@@ -447,8 +471,9 @@ pub(super) async fn run(
             None,
         );
         let native_saves = native.as_ref().map(|n| n.saves.clone());
+        let detached_in = build.detaches.then(|| install_dir.clone());
         let status = tauri::async_runtime::spawn_blocking(move || {
-            process::run_and_wait(&cmd, move || {
+            process::run_and_wait(&cmd, detached_in.as_deref(), move || {
                 if let Some(saves) = native_saves {
                     saves.allow_capture()?;
                 }

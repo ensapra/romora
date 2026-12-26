@@ -105,8 +105,10 @@ pub fn validate(m: &Manifest) -> Result<(), String> {
         in_install("adopt destination", &adopt.to)?;
         check_with(&adopt.from, false, true)?;
         let user_dir = values::names(&adopt.from).first().is_some_and(|n| values::USER_DIRS.contains(n));
-        if !adopt.from.starts_with('{') || !user_dir || adopt.from.contains("..") {
-            return Err(format!("adopt source `{}` must start with one of the player's folders such as {{local_app_data}}", adopt.from));
+        // Programs that kept their data in the folder of each release.
+        let old_release = adopt.from.strip_prefix("{install}/").is_some_and(|rest| rest.split('/').next().is_some_and(|dir| dir.contains('*') && dir != "*"));
+        if !adopt.from.starts_with('{') || !(user_dir || old_release) || adopt.from.contains("..") {
+            return Err(format!("adopt source `{}` must start with one of the player's folders such as {{local_app_data}}, or name earlier releases ({{install}}/Game-*/...)", adopt.from));
         }
     }
     fn strings<'a>(t: &'a toml::Table, out: &mut Vec<&'a str>) {

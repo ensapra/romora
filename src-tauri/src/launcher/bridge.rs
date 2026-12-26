@@ -886,6 +886,63 @@ mod tests {
         std::fs::remove_dir_all(emu).ok();
     }
 
+    /// Stop on a computer, carry on with the handheld, and back: RomM only moves the archive.
+    #[test]
+    fn wind_waker_hd_goes_from_computer_to_handheld_and_back() {
+        let m = crate::catalog::tests::profile("zeldawwhdrecomp");
+        let rom = Path::new("/games/wiiu/The Wind Waker HD.wua");
+        let archive = "wwhd-save.romora-saves.zip";
+        for desktop in ["windows-x86_64", "linux-x86_64", "linux-aarch64", "macos-aarch64"] {
+            let root = tmp(&format!("wwhd-{desktop}"));
+            let (pc, phone) = (root.join("pc-saves"), root.join("phone-saves"));
+            std::fs::create_dir_all(&pc).unwrap();
+            std::fs::create_dir_all(&phone).unwrap();
+            let install = root.join("app");
+            let own = AppFolders { files: root.join("app-files"), data: root.join("app-data") };
+            let at = Where { install: &install, program_dir: &install, rom, system: "wiiu", shared: None, provider: None, app_files: None };
+            let on_pc = folder(&m.saves, desktop, &at).expect(desktop);
+            let on_phone = folder(&m.saves, "android", &Where { app_files: Some(&own), ..at }).unwrap();
+            assert_eq!(on_pc.dir, install.join("data/save"));
+            assert_eq!(on_phone.dir, own.files.join("save"));
+            assert_eq!((on_pc.archive.as_deref(), on_phone.archive.as_deref()), (Some(archive), Some(archive)));
+            let sync = |from: &Path, to: &Path| std::fs::copy(from.join(archive), to.join(archive)).unwrap();
+            let play = |bridge: &Bridge, text: &str| {
+                std::fs::create_dir_all(bridge.dir.join("user")).unwrap();
+                std::fs::create_dir_all(bridge.dir.join("common")).unwrap();
+                std::fs::write(bridge.dir.join("user/cking.sav"), text).unwrap();
+                std::fs::write(bridge.dir.join("user/cking_playlog.sav"), text).unwrap();
+            };
+            let save = |bridge: &Bridge| std::fs::read_to_string(bridge.dir.join("user/cking.sav")).unwrap();
+
+            // A save made before Romora synced this port is taken along, not replaced.
+            play(&on_pc, "Outset Island");
+            assert_eq!(put_in_place(&pc, &on_pc, rom).unwrap().written, 0);
+            assert_eq!(save(&on_pc), "Outset Island");
+            assert_eq!(collect(&on_pc, &pc, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
+
+            sync(&pc, &phone);
+            put_in_place(&phone, &on_phone, rom).unwrap();
+            assert_eq!(save(&on_phone), "Outset Island");
+            play(&on_phone, "Windfall Island");
+            assert_eq!(collect(&on_phone, &phone, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
+
+            sync(&phone, &pc);
+            assert!(!put_in_place(&pc, &on_pc, rom).unwrap().aside, "the computer's save was the one the handheld went on from");
+            assert_eq!(save(&on_pc), "Windfall Island");
+            assert_eq!(std::fs::read_to_string(on_pc.dir.join("user/cking_playlog.sav")).unwrap(), "Windfall Island");
+
+            // Another save that reached RomM meanwhile wins only with this one kept in the backups.
+            play(&on_pc, "played outside Romora");
+            play(&on_phone, "Dragon Roost");
+            collect(&on_phone, &phone, rom, SystemTime::UNIX_EPOCH).unwrap();
+            sync(&phone, &pc);
+            assert!(put_in_place(&pc, &on_pc, rom).unwrap().aside);
+            assert_eq!(save(&on_pc), "Dragon Roost");
+            assert!(pc.join(crate::saves::LOCAL_BACKUPS).join(archive).is_dir());
+            std::fs::remove_dir_all(root).ok();
+        }
+    }
+
     #[test]
     fn a_raw_save_reaches_a_port_that_keeps_a_folder() {
         let (saves, root) = (tmp("raw-saves"), tmp("raw-port"));

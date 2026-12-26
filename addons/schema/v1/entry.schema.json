@@ -109,6 +109,7 @@
         "args": { "type": "array", "items": { "type": "string" }, "description": "Launch arguments; {rom} and other placeholders are filled in." },
         "window": { "$ref": "common.schema.json#/$defs/perWindowMode", "description": "Extra arguments per window mode." },
         "rom_beside_executable": { "type": "boolean" },
+        "detaches": { "type": "boolean", "description": "The program starts the game as a separate process and closes. Romora waits for every program of the install." },
         "android": { "$ref": "#/$defs/android" },
         "abis": { "type": "array", "items": { "type": "string" } },
         "min_sdk": { "type": "integer", "minimum": 1 },
@@ -126,6 +127,7 @@
         "data": { "type": "string" },
         "extras": { "$ref": "common.schema.json#/$defs/stringMap" },
         "rom_path": { "type": "boolean" },
+        "rom_pick": { "type": "boolean", "description": "The player picks the game in the app once; Romora puts it where Android's file picker reaches it." },
         "cores": { "$ref": "common.schema.json#/$defs/stringMap", "description": "Per console, the core a multi-core app starts." },
         "config": {
           "type": "object",
@@ -152,7 +154,7 @@
         "profile": { "type": "boolean", "description": "Linux: always start the program with its own config, data and cache folders (XDG) inside the install." },
         "adopt": {
           "type": "object",
-          "description": "Per platform: data the program kept in the player's folders (from), copied once into its portable place (to).",
+          "description": "Per platform: data the program kept in the player's folders or in an earlier release's folder (from), copied once into its portable place (to).",
           "propertyNames": { "$ref": "common.schema.json#/$defs/perPlatform/propertyNames" },
           "additionalProperties": {
             "type": "array",
@@ -160,7 +162,11 @@
               "type": "object",
               "required": ["from", "to"],
               "additionalProperties": false,
-              "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+              "properties": {
+                "from": { "type": "string" },
+                "to": { "type": "string" },
+                "if_empty": { "type": "boolean", "description": "Only while `to` has no files yet." }
+              }
             }
           }
         },

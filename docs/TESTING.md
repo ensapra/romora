@@ -59,6 +59,7 @@ These can't be checked in CI. Tick them off on each release candidate, newest fi
 - [ ] Play hands the game to the emulator app (Azahar, Flycast…) and the emulator opens the right file. Returning clears the playing indicator. After closing the emulator, sync saves from Saves.
 - [ ] "Download" on an update opens Android's installer.
 - [ ] Save bridge: install melonDS or Dusklight from the Store, save in a game, come back: the save shows in the game's info and on RomM. Updating the app keeps its saves.
+- [ ] Wind Waker HD Recomp: the first Play says where the game is, and picking it in the app builds the port. Save on a computer, close the game, press Play on the handheld: the same save is there. Then the other way round.
 - [ ] With an official copy of an emulator installed, Play still works; installing a version from its page asks to uninstall it first. Keeping it changes nothing; uninstalling carries on with the install.
 - [ ] Updating from a 0.1.2 beta with games played in the app container: each game's info lists the old save under its backups, and Settings › Library shows "Old app container" until it is cleared.
 
