@@ -389,6 +389,13 @@ class SecondScreenPlugin(private val activity: Activity) : Plugin(activity) {
     this.webView = webView
     SecondScreen.ui = activity
     SecondScreen.onArtBack = { tell("romora-art-back") }
+    val startedAt = density()
+    webView.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
+      if (right - left == oldRight - oldLeft && density() == startedAt) return@addOnLayoutChangeListener
+      // The page may only set its own scale (src/lib/utils/screenFit.ts) with this on.
+      if (density() != startedAt) (view as WebView).settings.useWideViewPort = true
+      view.post { tell("romora-screen-fit", fit()) }
+    }
     displays().registerDisplayListener(screens, Handler(Looper.getMainLooper()))
     webView.post { SecondScreen.place() }
   }
@@ -401,8 +408,19 @@ class SecondScreenPlugin(private val activity: Activity) : Plugin(activity) {
     tell("romora-screens")
   }
 
-  private fun tell(event: String) {
-    webView?.evaluateJavascript("window.dispatchEvent(new Event('$event'))", null)
+  private fun tell(event: String, detail: JSObject = JSObject()) {
+    webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('$event', { detail: $detail }))", null)
+  }
+
+  private fun density(): Float = activity.resources.displayMetrics.density
+
+  /**
+   * The page's width in pixels and the density of the screen it is on now. Android's WebView
+   * keeps drawing at the density of the screen it started on.
+   */
+  private fun fit() = JSObject().apply {
+    put("width", webView?.width ?: 0)
+    put("density", density().toDouble())
   }
 
   override fun onResume(activity: AppCompatActivity) {
@@ -425,6 +443,11 @@ class SecondScreenPlugin(private val activity: Activity) : Plugin(activity) {
       put("available", SecondScreen.second(activity) != null)
       put("art_on", SecondScreen.artOn(activity))
     })
+  }
+
+  @Command
+  fun screenFit(invoke: Invoke) {
+    activity.runOnUiThread { invoke.resolve(fit()) }
   }
 
   @Command

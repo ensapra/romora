@@ -252,6 +252,7 @@ pub fn run() {
             library::window_mode,
             system_insets::system_insets,
             second_screen::second_screen,
+            second_screen::screen_fit,
             second_screen::set_art_screen,
             second_screen::show_game_art,
             second_screen::raise_game_art,

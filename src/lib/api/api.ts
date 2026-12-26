@@ -491,6 +491,8 @@ export type SystemInsets = { top: number; right: number; bottom: number; left: n
  * neither: then Romora uses one screen. */
 export type ArtScreen = "main" | "second" | "off";
 export type SecondScreen = { available: boolean; art_on: ArtScreen };
+/** The page's width in pixels and its screen's density; zero where the page needs no help. */
+export type ScreenFit = { width: number; density: number };
 /** The game to show there; the pictures are web addresses. */
 export type GameArt = { id: string; title: string; line: string; wallpaper: string | null; cover: string | null };
 
@@ -550,6 +552,7 @@ export const api = {
   windowMode: () => call<WindowMode>("window_mode"),
   systemInsets: () => call<SystemInsets>("system_insets"),
   secondScreen: () => call<SecondScreen>("second_screen"),
+  screenFit: () => call<ScreenFit>("screen_fit"),
   setArtScreen: (screen: ArtScreen) => call<void>("set_art_screen", { screen }),
   showGameArt: (art: GameArt) => call<void>("show_game_art", { art }),
   /** Brings the art back over a game the player is done with. */

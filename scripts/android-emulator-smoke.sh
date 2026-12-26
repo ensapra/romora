@@ -51,14 +51,15 @@ if ! grep -q "^0 art$" <<<"$two" || ! grep -qE "^[1-9][0-9]* ui$" <<<"$two"; the
   echo "::error::With two screens, the art should be on the main one and Romora on the other."
   fail=1
 fi
-# Typing on the second screen: the welcome's Continue, then taps down the page until one lands on
-# the server address and the keyboard opens.
+# Typing on the second screen: past the welcome's two answers to Continue, then taps down the page
+# until one lands on the server address and the keyboard opens.
 ui=$(awk '$2 == "ui" { print $1 }' <<<"$two" | tail -1)
 adb shell settings put secure show_ime_with_hard_keyboard 1
-adb shell input -d "$ui" tap 1100 914
-sleep 3
+for key in TAB TAB ENTER; do adb shell input -d "$ui" keyevent "KEYCODE_$key"; sleep 1; done
+sleep 2
+adb exec-out screencap -p > two-screens-address.png || true
 keyboard=no
-for y in 300 370 440 510 580 650 720 790; do
+for y in $(seq 300 45 840); do
   adb shell input -d "$ui" tap 450 "$y"
   sleep 2
   if adb shell dumpsys input_method | grep -q "mInputShown=true"; then keyboard=yes; break; fi

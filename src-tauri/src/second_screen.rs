@@ -23,6 +23,13 @@ pub struct SecondScreen {
     pub art_on: ArtScreen,
 }
 
+/// The page's width in pixels and its screen's density. Zero where the page needs no help.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ScreenFit {
+    pub width: f64,
+    pub density: f64,
+}
+
 /// The game to show: web addresses for the pictures, `id` for the cover Romora keeps.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -44,6 +51,17 @@ pub async fn second_screen(app: AppHandle) -> SecondScreen {
     {
         let _ = app;
         SecondScreen::default()
+    }
+}
+
+#[tauri::command]
+pub async fn screen_fit(app: AppHandle) -> ScreenFit {
+    #[cfg(target_os = "android")]
+    return native::screen_fit(&app).unwrap_or_default();
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        ScreenFit::default()
     }
 }
 
@@ -96,7 +114,7 @@ mod native {
     use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
     use tauri::{AppHandle, Manager, Wry};
 
-    use super::{ArtScreen, GameArt, SecondScreen};
+    use super::{ArtScreen, GameArt, ScreenFit, SecondScreen};
     use crate::library::Library;
     use crate::web_pictures;
 
@@ -119,6 +137,10 @@ mod native {
 
     pub fn state(app: &AppHandle) -> Result<SecondScreen, String> {
         run(app, "state", ())
+    }
+
+    pub fn screen_fit(app: &AppHandle) -> Result<ScreenFit, String> {
+        run(app, "screenFit", ())
     }
 
     #[derive(Serialize)]

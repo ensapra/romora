@@ -63,6 +63,8 @@ export async function settingsCommands<T>(cmd: string, args: any): Promise<T | t
       const available = location.search.includes("twoscreens");
       return { available, art_on: available ? artOn : "off" } as T;
     }
+    case "screen_fit":
+      return { width: 0, density: 0 } as T;
     case "set_art_screen":
       artOn = args.screen;
       return undefined as T;

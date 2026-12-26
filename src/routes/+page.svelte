@@ -23,6 +23,7 @@
   import { applyTheme } from "$lib/state/prefs.svelte";
   import { lib, loadGames } from "$lib/state/state.svelte";
   import { followSystemInsets } from "$lib/utils/insets";
+  import { followScreenFit } from "$lib/utils/screenFit";
   import { settingsWindow } from "$lib/state/settingsWindow.svelte";
   import { checkRomm, startRommWatch } from "$lib/state/rommStatus.svelte";
   import ProgressBar from "$lib/ui/ProgressBar.svelte";
@@ -60,6 +61,7 @@
     applyTheme();
     if (isPlayWindow) return; // The small play window runs nothing else (PlayWindow.svelte).
     const stopInsets = followSystemInsets();
+    const stopFit = followScreenFit();
     const stopInput = startInput();
     void refreshSetup().catch(() => {});
     const stopUpdateChecks = startUpdateChecks();
@@ -68,6 +70,7 @@
     return () => {
       stopRommWatch();
       stopInsets();
+      stopFit();
       stopInput();
       stopUpdateChecks();
       stopAppUpdateChecks();
