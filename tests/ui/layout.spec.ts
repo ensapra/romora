@@ -73,6 +73,14 @@ test("pictures run up under the window's own strip", async ({ library: page }) =
   const strip = page.locator(".titlebar");
   await expect(strip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect((await page.locator(".home-backdrop").boundingBox())!.y).toBe(0);
+  // Settings as its own full screen starts under the strip: no slice of the picture over it.
+  await page.setViewportSize({ width: 880, height: 700 });
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator(".settings:not(.windowed)")).toBeVisible();
+  await expect(strip).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(strip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await tab(page, "Library").click();
   await expect(strip).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.locator("main .folder").first().click();
