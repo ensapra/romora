@@ -66,7 +66,9 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # Without Google Play services: they restart themselves on a fresh emulator, and Android
+          # then also stops any app using their fonts, Romora included.
+          target: default
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           script: bash scripts/android-emulator-smoke.sh romora.apk

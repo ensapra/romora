@@ -7,6 +7,9 @@ set -u
 apk="$1"
 app=com.ensapra.romora
 adb install -r "$apk" || exit 1
+# Offline, so this older build doesn't download its own update and put that over the page.
+adb shell svc wifi disable
+adb shell svc data disable
 adb logcat -c
 start() { adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 start
@@ -51,10 +54,12 @@ if ! grep -q "^0 art$" <<<"$two" || ! grep -qE "^[1-9][0-9]* ui$" <<<"$two"; the
   echo "::error::With two screens, the art should be on the main one and Romora on the other."
   fail=1
 fi
-# Typing on the second screen: past the welcome's two answers to Continue, then taps down the page
-# until one lands on the server address and the keyboard opens.
+# Typing on the second screen: tap the welcome's first answer, then past the second one to Continue,
+# then tap down the page until one lands on the server address and the keyboard opens.
 ui=$(awk '$2 == "ui" { print $1 }' <<<"$two" | tail -1)
 adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell input -d "$ui" tap 266 800
+sleep 1
 for key in TAB TAB ENTER; do adb shell input -d "$ui" keyevent "KEYCODE_$key"; sleep 1; done
 sleep 2
 adb exec-out screencap -p > two-screens-address.png || true
