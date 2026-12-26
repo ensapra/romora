@@ -3,6 +3,7 @@ import { api, type Game, type GameStatus, type SaveChoice } from "$lib/api/api";
 import { family } from "$lib/input/input.svelte";
 import { revealMainWindow } from "$lib/platform/windowControls";
 import { lib, loadSetups, patchGame } from "./state.svelte";
+import { artElsewhere } from "./secondScreen.svelte";
 import { askSaveConversion, settleSaves } from "./gameSaves.svelte";
 
 /** Fills the cover's blue while `work` (the save check before Play) runs; resolves with its
@@ -70,6 +71,8 @@ export async function playGame(g: Game) {
   }
   if (lib.playing && !["finished", "failed"].includes(lib.playing.stage)) {
     lib.notice = "A game is already running.";
+    // It can sit behind the home screen of the other screen, where Romora can't see it closed.
+    if (artElsewhere()) lib.noticeAction = { for: lib.notice, label: "I closed it", run: () => ((lib.notice = ""), void api.raiseGameArt()) };
     return;
   }
   starting = g;

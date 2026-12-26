@@ -487,6 +487,13 @@ export function onApkUpdateProgress(cb: (p: ApkUpdateProgress) => void): () => v
 /** CSS pixels the status bar, cutout and navigation bar cover on each side (Android). */
 export type SystemInsets = { top: number; right: number; bottom: number; left: number };
 
+/** A handheld's screen with the game art: Android's main one (the AYN Thor's top), the second, or
+ * neither: then Romora uses one screen. */
+export type ArtScreen = "main" | "second" | "off";
+export type SecondScreen = { available: boolean; art_on: ArtScreen };
+/** The game to show there; the pictures are web addresses. */
+export type GameArt = { id: string; title: string; line: string; wallpaper: string | null; cover: string | null };
+
 const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   inApp
     ? invoke<T>(cmd, args).catch((e) => {
@@ -542,6 +549,13 @@ export const api = {
   saveConversion: (id: string, option: string | null = null, synced = false) => call<SaveConversionPlan | null>("save_conversion", { id, option, synced }),
   windowMode: () => call<WindowMode>("window_mode"),
   systemInsets: () => call<SystemInsets>("system_insets"),
+  secondScreen: () => call<SecondScreen>("second_screen"),
+  setArtScreen: (screen: ArtScreen) => call<void>("set_art_screen", { screen }),
+  showGameArt: (art: GameArt) => call<void>("show_game_art", { art }),
+  /** Brings the art back over a game the player is done with. */
+  raiseGameArt: () => call<void>("raise_game_art"),
+  /** Nothing covers the art any more: the game closed. */
+  gameArtBack: () => call<void>("game_art_back"),
   setWindowMode: (mode: WindowMode) => call<void>("set_window_mode", { mode }),
   storeItems: () => call<StoreItem[]>("store_items"),
   /** Display names of every console Romora knows, by RomM slug. */

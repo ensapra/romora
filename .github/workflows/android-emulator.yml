@@ -74,5 +74,7 @@ jobs:
         if: always()
         with:
           name: android-emulator-logcat
-          path: logcat.txt
+          path: |
+            logcat*.txt
+            two-screens-*.png
           if-no-files-found: ignore

@@ -76,6 +76,9 @@ capability contract and the distinction between automated evidence and real-devi
 - **[Handoff](https://github.com/ensapra/handoff-spec) support.** Games and emulators that ship a
   `handoff.json` are started, given their files and BIOS, and have their saves synced with RomM
   through their own commands, on desktop and Android ([details](docs/handoff-support.md)).
+- **Two screens.** On handhelds such as the AYN Thor, the bottom screen has Romora and the top one
+  shows the art of the game you're on; games open on the top screen. Swap them or use one screen in
+  Settings › Appearance.
 - **Game shortcuts for other front ends.** Windows shortcuts, Linux desktop entries and Android
   shortcut files, one folder per console, so iiSU, ES-DE, Daijishō or Playnite start games
   through Romora and saves still sync ([setup](docs/shortcuts.md)). On computers a shortcut opens

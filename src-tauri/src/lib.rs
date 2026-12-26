@@ -47,6 +47,7 @@ mod save_formats;
 mod save_files;
 mod save_support;
 mod favourites;
+mod second_screen;
 mod secrets;
 mod settings;
 mod shortcuts;
@@ -184,6 +185,7 @@ pub fn run() {
         .plugin(android_storage::plugin())
         .plugin(apk_update::plugin())
         .plugin(system_insets::plugin())
+        .plugin(second_screen::plugin())
         .plugin(platform::applications::plugin())
         .plugin(handoff::android::plugin())
         .plugin(shortcuts::android::plugin())
@@ -249,6 +251,11 @@ pub fn run() {
             library::game_picture,
             library::window_mode,
             system_insets::system_insets,
+            second_screen::second_screen,
+            second_screen::set_art_screen,
+            second_screen::show_game_art,
+            second_screen::raise_game_art,
+            second_screen::game_art_back,
             library::set_window_mode,
             library::prereleases,
             library::set_prereleases,

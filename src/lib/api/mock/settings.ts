@@ -1,11 +1,13 @@
 // This device: folders, windows, updates, pickers and bug reports.
-import type { WindowMode } from "../api";
+import type { ArtScreen, WindowMode } from "../api";
 import { emit, sleep, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { installedApps, storeItems } from "./sampleStore";
 import { githubLogin } from "./accounts";
 
 let windowMode: WindowMode = "fullscreen";
+/** `?twoscreens` pretends to be a handheld with two screens. */
+let artOn: ArtScreen = "main";
 let prereleases = false;
 let picks = 0;
 export function pickFolder(): Promise<string | null> {
@@ -57,6 +59,20 @@ export async function settingsCommands<T>(cmd: string, args: any): Promise<T | t
       throw new Error("App updates are unavailable in the preview.");
     case "system_insets":
       return { top: 0, right: 0, bottom: 0, left: 0 } as T;
+    case "second_screen": {
+      const available = location.search.includes("twoscreens");
+      return { available, art_on: available ? artOn : "off" } as T;
+    }
+    case "set_art_screen":
+      artOn = args.screen;
+      return undefined as T;
+    case "show_game_art":
+      // For the UI tests: what the other screen would show.
+      (window as any).__gameArt = args.art;
+      return undefined as T;
+    case "raise_game_art":
+    case "game_art_back":
+      return undefined as T;
     case "prereleases":
       return prereleases as T;
     case "set_prereleases":

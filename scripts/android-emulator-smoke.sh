@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs Romora on a running emulator, starts it and checks it stays up without a crash or a
-# missing class. Used by .github/workflows/android-emulator.yml. Usage: android-emulator-smoke.sh <apk>
+# missing class. Then adds a second screen, as on the AYN Thor, and checks the game art takes the
+# main screen and Romora moves to the other without restarting. Used by .github/workflows/android-emulator.yml. Usage: android-emulator-smoke.sh <apk>
 set -u
 apk="$1"
 app=com.ensapra.romora
@@ -19,4 +20,42 @@ if grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodErro
   fail=1
 fi
 [ "$fail" = 0 ] && echo "Romora started and kept running on the emulator."
+
+# The display each activity is on: "<display> <activity>" lines.
+placed() {
+  adb shell dumpsys activity activities | tr -d '\r' | awk '
+    /^ *Display #[0-9]+/ { match($0, /#[0-9]+/); d = substr($0, RSTART + 1, RLENGTH - 1) }
+    /Hist +#[0-9]+: ActivityRecord/ && /GameArtActivity/ { print d, "art" }
+    /Hist +#[0-9]+: ActivityRecord/ && /MainActivity/ { print d, "ui" }' | sort -u
+}
+pid=$(adb shell pidof "$app")
+adb logcat -c
+adb shell settings put global overlay_display_devices 1240x1080/420
+sleep 15
+two=$(placed)
+echo "Two screens: $two"
+adb exec-out screencap -p > two-screens-main.png || true
+second=$(adb shell dumpsys SurfaceFlinger --display-id 2>/dev/null | tr -d '\r' | awk '/Overlay|Virtual/ { print $2; exit }')
+[ -n "$second" ] && adb exec-out screencap -p -d "$second" > two-screens-second.png
+if ! grep -q "^0 art$" <<<"$two" || ! grep -qE "^[1-9][0-9]* ui$" <<<"$two"; then
+  echo "::error::With two screens, the art should be on the main one and Romora on the other."
+  fail=1
+fi
+adb shell settings delete global overlay_display_devices >/dev/null
+sleep 8
+one=$(placed)
+echo "One screen again: $one"
+if [ "$one" != "0 ui" ]; then
+  echo "::error::Romora should be back alone on the main screen."
+  fail=1
+fi
+if [ "$(adb shell pidof "$app")" != "$pid" ]; then
+  echo "::error::Romora restarted while its screens changed."
+  fail=1
+fi
+adb logcat -d > logcat-two-screens.txt
+if grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|RomoraSecondScreen" logcat-two-screens.txt; then
+  echo "::error::Romora logged a problem while its screens changed."
+  fail=1
+fi
 exit "$fail"

@@ -28,6 +28,7 @@
   import { cancelDownload } from "$lib/state/downloads.svelte";
   import { askDownload, dismissInstall, prepareGame } from "$lib/state/installs.svelte";
   import { listen } from "$lib/state/listen.svelte";
+  import { followGameArt } from "$lib/state/secondScreen.svelte";
   import { playGame } from "$lib/state/play.svelte";
   import { removeGame } from "$lib/state/removal.svelte";
   import { lib, loadApps, loadGames } from "$lib/state/state.svelte";
@@ -47,6 +48,7 @@
   const storeItems = $derived(catalog.items);
 
   const infoGame = $derived(info ? lib.games.find((g) => g.id === info!.id) : undefined);
+  followGameArt(() => infoGame?.id ?? null);
   const storeNames = $derived(Object.fromEntries(storeItems.map((i) => [i.id, i.name])));
   const source = $derived(setup.source === "local" ? "local" : "romm");
 
