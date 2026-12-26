@@ -34,21 +34,32 @@ drops you back where you left off.
 > Romora is built largely with AI assistance; see the [disclaimer](#disclaimer).
 
 <p align="center">
-  <img src="docs/screenshots/store.webp" alt="Store: New and trending banner, ports for the games you have, emulators and a folder per console" width="100%">
+  <img src="docs/screenshots/home.webp" alt="Home: the games you played last, over the selected game's wallpaper" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/store.webp" alt="Store: a banner of new and trending ports, ports for the games you have, and emulators" width="100%">
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/game.webp" alt="Game info: ways to play, play time, achievements, over a blurred banner wallpaper"></td>
+    <td width="50%"><img src="docs/screenshots/game.webp" alt="Game info: ways to play, saves, play time and pictures"></td>
     <td width="50%"><img src="docs/screenshots/port.webp" alt="Port details: versions, what Romora does with it, and sources"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/library.webp" alt="Library: a folder per console with its games, ports and emulators"></td>
+    <td><img src="docs/screenshots/library.webp" alt="Library: every game with its box art, last played first"></td>
     <td><img src="docs/screenshots/downloads.webp" alt="Downloads: one queue for games, ports, emulators and save transfers"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/settings.webp" alt="Settings: where ports and emulators come from and which Store sections show"></td>
     <td><img src="docs/screenshots/search.webp" alt="One search across games, ports and emulators (Ctrl+K)"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="60%"><img src="docs/screenshots/handheld.webp" alt="Home on an Android handheld, with the controller's buttons along the bottom"></td>
+    <td width="40%"><img src="docs/screenshots/two-screens.webp" alt="A handheld with two screens: the selected game's art above, Romora below"></td>
   </tr>
 </table>
 
@@ -60,7 +71,7 @@ drops you back where you left off.
   <img src="docs/screenshots/phone-game.webp" alt="Romora on a phone: game info" width="30%">
 </p>
 
-<sub>Screenshots use the web preview's sample library: real games, with box art, banners and wallpapers linked from libretro-thumbnails at run time (as Romora looks them up), not shipped. Regenerate them with `npm run screenshots`.</sub>
+<sub>Screenshots use the web preview's sample library: real games, with box art, banners and wallpapers fetched when the pictures are taken, not shipped. Romora has no games: you bring your own. The upper screen of the two-screen handheld is drawn by Android, so its picture is laid out from what Romora sends it. Regenerate them with `npm run screenshots`.</sub>
 
 ## Features
 

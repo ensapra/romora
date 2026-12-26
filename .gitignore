@@ -30,3 +30,6 @@ vite.config.ts.timestamp-*
 *.jks
 *.pem
 *.key
+
+# The showcase film: recordings, renders and downloaded pictures (scripts/showcase)
+/build-showcase
