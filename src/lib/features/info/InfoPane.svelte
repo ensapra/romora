@@ -240,8 +240,8 @@
   .facts :global(dt) { color: var(--text-2); }
   .facts :global(dd) { margin: 0; font-weight: 650; }
   .actions { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-  /* The main action is a wide button that says what it does. */
-  .actions :global(.play-icon) { width: auto; height: 52px; min-width: 168px; padding: 0 28px 0 22px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 999px; font-size: var(--font-lg); font-weight: 700; }
+  /* The main action is a wide button that says what it does; as wide for every word, in any font. */
+  .actions :global(.play-icon) { width: auto; height: 52px; min-width: 168px; padding: 0 18px 0 14px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 999px; font-size: var(--font-lg); font-weight: 700; }
 
   .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; }
   .column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
