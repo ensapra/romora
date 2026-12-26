@@ -81,6 +81,7 @@ build picks the file.
 | `args` | no | Launch arguments: `{rom}`, `{saves}`, `{install}` and the `setup` placeholders, e.g. `{bios.<id>}`. Emulators get `["{rom}"]` when left out. A port's arguments that hand it the game (`--dvd {rom}`) are only passed when the player turns on "Skip to game" for that game; by default a port opens its own launcher |
 | `window` | no | `{fullscreen, borderless, windowed}` argument lists for the player's game window setting, see [Game window](#game-window) |
 | `rom_beside_executable` | no | `true` copies the ROM next to the program first |
+| `detaches` | no | Windows and Linux: `true` when the program starts the game as a separate process and closes. The session, and so the save sync, then waits until every program of the install has closed |
 | `android` | android only | How to hand a game to the app, below |
 | `abis` | no | Android: processor types the APK runs on (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`). Other devices don't see it in the Store |
 | `min_sdk` | no | Android: the oldest Android API level the APK runs on |
@@ -97,6 +98,7 @@ build picks the file.
 | `data` | no | Intent data. Default `{rom_uri}`; `""` for none |
 | `extras` | no | String extras, e.g. `{ ROM = "{rom}", LIBRETRO = "/data/data/{package}/cores/{core}_libretro_android.so" }` |
 | `rom_path` | no | `true` for apps that open the game by file path (`{rom}`): Romora copies it into its shared folder first, `<storage>/Romora/games/<console>/`. Needs "All files access" |
+| `rom_pick` | no | `true` for apps that take no game from outside, so the player picks it in the app once. Before the first session Romora copies it to `<storage>/Romora/games/<console>/` and says where it is; a game already in shared storage is not copied |
 | `cores` | no | For apps that cover many consoles: a value per console (RomM platform slug) for `{core}`, e.g. `gba = "mgba"`. A console left out can't be played with the app |
 | `config` | no | A `key = "value"` settings file the app is told to use (RetroArch's format): `file` (inside `{shared}/`) and `values`, set before every game. Other lines in the file stay as the app saved them |
 
@@ -204,7 +206,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `config` | no | Table of platform id → config file path. Must start with a folder placeholder. Platforms left out get no config written |
 | `portable` | no | Names created next to the program to turn on portable mode, an empty file (`portable.txt`) or, ending in `/`, a folder (`user/`). Created on Windows, and for ports on Linux too, so a port keeps everything in the Ports folder (never inside a macOS app bundle) |
 | `env` | no | Table of platform id → environment variables that tell the program where to keep its data, e.g. `SHIP_HOME = "{program_dir}"`. Each value is a folder inside the install (`{install}`, `{program_dir}`, or an own folder such as `{config_home}`), created before the game |
-| `adopt` | no | Table of platform id → list of `{ from, to }`: where the program kept its data before it ran portable (`{local_app_data}/Zelda64Recompiled`) and its portable place (`{program_dir}`). Copied once, before the first game; files already in `to` are never replaced and `from` is left alone. Done ones are listed in `.romora-adopted` inside `to` |
+| `adopt` | no | Table of platform id → list of `{ from, to }`: where the program kept its data before it ran portable (`{local_app_data}/Zelda64Recompiled`) and its portable place (`{program_dir}`; for an AppImage `{install}`, as its program folder changes with every release). Copied once, before the first game; files already in `to` are never replaced and `from` is left alone. Done ones are listed in `.romora-adopted` inside `to`. For a program that kept its data in the folder of each release, `from` may be `{install}/Game-*/data`: the folder played last is used. `if_empty = true` skips the source when `to` already has files; use it for save folders, so two installs' saves never mix |
 | `profile` | no | Linux: `true` starts the emulator with its own XDG folders (`{config_home}`, `{data_home}`, `{cache_home}`) inside its install even when no config path or BIOS place uses them: for emulators with no portable switch on Linux (RPCS3, PPSSPP, melonDS, Vita3K) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |

@@ -52,6 +52,10 @@ pub struct Build {
     /// it next to their executable).
     #[serde(default)]
     pub rom_beside_executable: bool,
+    /// The program starts the game as a process of its own and closes: the session lasts until
+    /// every program of this install has closed, not only the one Romora started.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub detaches: bool,
     /// Android: the emulator app to hand the game to.
     #[serde(default)]
     pub android: Option<AndroidLaunch>,
@@ -92,6 +96,10 @@ pub struct AndroidLaunch {
     /// first (needs "All files access").
     #[serde(default)]
     pub rom_path: bool,
+    /// The app takes no game from outside: the player picks it once in Android's file picker.
+    /// Romora first puts it in its shared folder, unless the picker reaches it where it is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rom_pick: bool,
     /// Core (or other per-console value) for `{core}`, by console, for multi-console apps.
     #[serde(default)]
     pub cores: BTreeMap<String, String>,

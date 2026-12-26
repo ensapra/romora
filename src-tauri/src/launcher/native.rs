@@ -1,10 +1,15 @@
 //! Starts and waits for desktop game processes.
 
-use super::spec;
+use std::path::Path;
 
+use super::{left_running, spec};
+
+/// `install`: for a program that starts the game as a process of its own and closes, its install
+/// folder; the session then lasts until every program in it has closed.
 #[cfg(not(target_os = "android"))]
 pub(crate) fn run_and_wait(
     cmd: &spec::Command,
+    install: Option<&Path>,
     on_spawn: impl FnOnce() -> Result<(), String>,
 ) -> Result<std::process::ExitStatus, String> {
     let name = cmd
@@ -23,6 +28,7 @@ pub(crate) fn run_and_wait(
     if cmd.env.iter().any(|(key, _)| key == "APPDIR") {
         process.env_remove("APPIMAGE");
     }
+    let left = install.map(left_running::Install::new);
     let mut child = process
         .spawn()
         .map_err(|e| format!("Could not start {name}: {e}"))?;
@@ -31,7 +37,11 @@ pub(crate) fn run_and_wait(
         let _ = child.wait();
         return Err(error);
     }
-    child
+    let status = child
         .wait()
-        .map_err(|e| format!("Lost track of {name}: {e}"))
+        .map_err(|e| format!("Lost track of {name}: {e}"))?;
+    if let Some(left) = left {
+        left.wait(std::time::Duration::from_secs(1));
+    }
+    Ok(status)
 }

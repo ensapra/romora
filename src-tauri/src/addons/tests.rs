@@ -37,6 +37,20 @@ fn quiver() -> Vec<Manifest> {
 }
 
 #[test]
+fn built_in_addons_run_in_the_app_they_ship_with() {
+    for p in package::bundled() {
+        assert_eq!(p.manifest.compatible(&super::app_version()), Ok(()), "{}", p.manifest.id);
+    }
+}
+
+/// Romora 0.1.2 can't read this entry's `adopt` sources. It keeps the Addon it has instead.
+#[test]
+fn romoras_own_list_waits_for_an_app_that_reads_it() {
+    let old = semver::Version::new(0, 1, 2);
+    assert!(addon("romora").manifest.compatible(&old).is_err());
+}
+
+#[test]
 fn recomplauncher_handles_a_large_catalog_and_keeps_first_duplicate() {
     let fixture: Value = serde_json::from_str(include_str!("testdata/recomplauncher.json")).unwrap();
     let apps: Vec<Value> = (0..3_000).map(|i| {

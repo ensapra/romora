@@ -249,6 +249,7 @@ fn fill_build(b: &mut Build, p: &Build) {
         b.window = p.window.clone();
     }
     b.rom_beside_executable |= p.rom_beside_executable;
+    b.detaches |= p.detaches;
     match (&mut b.android, &p.android) {
         (None, Some(a)) => b.android = Some(a.clone()),
         // A source that names only the app takes the whole intent from the profile.

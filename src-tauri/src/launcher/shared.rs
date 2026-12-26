@@ -38,6 +38,19 @@ fn quoted(line: &str) -> Option<&str> {
     Some(&line[start..end])
 }
 
+/// Where games go in the shared folder, by console.
+pub fn games(platform: &str) -> PathBuf {
+    Path::new("games").join(crate::library::sanitize(platform))
+}
+
+/// Whether Android's file picker shows this file: it does in shared storage and on SD cards,
+/// but not in any app's own folders, where Romora keeps games unless the player chose another.
+pub fn picker_reaches(file: &Path) -> bool {
+    let path = file.to_string_lossy();
+    let app_folder = ["/Android/data/", "/Android/obb/"].iter().any(|dir| path.contains(dir));
+    path.starts_with("/storage/") && !app_folder
+}
+
 /// Copies the game into `to` (its files keep their names and layout) unless the same files
 /// are already there, and returns where the game file is now.
 pub fn copy_game(rom: &Path, to: &Path) -> Result<PathBuf, String> {
@@ -124,6 +137,19 @@ mod tests {
         copy_game(&game.join("Crash.cue"), &shared).unwrap();
         assert_eq!(std::fs::read_to_string(shared.join("Crash (Track 1).bin")).unwrap(), "same");
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_picker_reaches_shared_storage_but_no_app_folder() {
+        for (path, reached) in [
+            ("/storage/emulated/0/Roms/wiiu/Zelda.wua", true),
+            ("/storage/1234-ABCD/wiiu/Zelda.wua", true),
+            ("/storage/emulated/0/Android/data/app.romora/files/roms/Zelda.wua", false),
+            ("/data/user/0/app.romora/roms/wiiu/Zelda.wua", false),
+        ] {
+            assert_eq!(picker_reaches(Path::new(path)), reached, "{path}");
+        }
+        assert_eq!(games("wiiu"), Path::new("games/wiiu"));
     }
 
     #[test]
