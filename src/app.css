@@ -133,7 +133,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.5;
 }
@@ -215,6 +216,16 @@ body.hints :focus-visible {
 
 .muted {
   color: var(--muted);
+}
+
+/* Words for a screen reader, where the eye has a mark. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Secondary text: notes, hints, statuses. */

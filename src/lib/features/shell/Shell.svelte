@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { fly } from "svelte/transition";
+  import { fade } from "svelte/transition";
   import { refreshAll } from "$lib/state/refresh.svelte";
   import { openSettings } from "$lib/state/settingsWindow.svelte";
   import { api, inApp, onCatalogChanged, type Game, type GameRef, type SetupState, type StoreItem } from "$lib/api/api";
@@ -41,7 +41,6 @@
 
   let { setup }: { setup: SetupState } = $props();
   let tab = $state<Tab>("play");
-  let dir = $state(1);
   let query = $state("");
   let info = $state<{ id: string; cover: string | null } | null>(null);
   // The Store's entries live in one shared place (catalog.svelte.ts), so every list shows the same pictures.
@@ -119,8 +118,6 @@
 
   function go(next: Tab) {
     if (next === tab) return;
-    const order = TABS.map((t) => t.id as Tab);
-    dir = order.indexOf(next) > order.indexOf(tab) ? 1 : -1;
     tab = next;
     returnTo = null; // a Back to an earlier list belongs to the tab it was made in
     storeGame = null;
@@ -205,7 +202,7 @@
 
   <main>
     {#key tab}
-    <div class="view" data-nav-place="tab:{tab}" in:fly={{ x: 28 * dir, duration: 260, opacity: 0 }}>
+    <div class="view" data-nav-place="tab:{tab}" in:fade={{ duration: 160 }}>
     {#if tab === "play"}
       <PlayTab {query} focusId={tab === "play" ? info?.id : undefined} onInfo={openInfo} onBrowse={() => go("library")} />
     {:else if tab === "library"}
@@ -282,28 +279,33 @@
 
 <style>
   .shell {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 8px 28px 40px;
+    /* The sides of every page, and of the top bar. The pages but Home stop at a readable width
+       (--edge); the bar stays where it is on all of them. */
+    --side: clamp(20px, 3.5vw, 72px);
+    --edge: max(var(--side), calc((100vw - 1264px) / 2));
+    padding: 12px var(--edge) 40px;
     /* Cards gliding between the grid and the options rail never make the page scroll sideways. */
     overflow-x: clip;
   }
   .shell.home-screen {
+    /* What the hints add at the foot. Home's Play button gives it back while a controller hides it (HomeShelf.svelte). */
+    --hints-room: calc(var(--hints-height) - 8px);
     position: relative;
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    max-width: none;
     height: calc(100dvh - var(--titlebar, 0px) - var(--previewbar, 0px) - var(--safe-top) - var(--safe-bottom));
-    padding: 12px clamp(20px, 3.5vw, 72px) 20px;
+    /* The row of games runs through its sides to the screen's edges (HomeShelf.svelte). */
+    --edge: var(--side);
+    padding: 12px var(--edge) 20px;
     overflow: clip;
   }
   .home-screen main { flex: 1; min-height: 0; padding-bottom: 0; }
   .home-screen .view { height: 100%; }
-  :global(body.hints) .home-screen { padding-bottom: calc(20px + var(--hints-height) - 8px); }
+  :global(body.hints) .home-screen { padding-bottom: calc(20px + var(--hints-room)); }
   @media (max-width: 600px) {
-    .shell.home-screen { padding: 12px 14px calc(88px + var(--safe-bottom)); }
-    :global(body.hints) .shell.home-screen { padding-bottom: calc(80px + 36px + var(--safe-bottom)); }
+    .shell.home-screen { --hints-room: 28px; padding: 12px var(--side) calc(88px + var(--safe-bottom)); }
+    :global(body.hints) .shell.home-screen { padding-bottom: calc(88px + var(--hints-room) + var(--safe-bottom)); }
   }
   .home-focused main { position: relative; z-index: 12; width: var(--home-card-width); min-height: 0; margin-left: 0; margin-right: 0; }
   .home-focused .view { width: 100%; }
@@ -316,7 +318,9 @@
   /* The last row scrolls clear of the hints. */
   :global(body.hints) .shell:not(.home-screen) { padding-bottom: calc(40px + var(--hints-height)); }
   @media (max-width: 600px) {
-    .shell { padding: 12px 14px calc(84px + var(--safe-bottom)); }
+    .shell { --side: 14px; padding: 12px var(--edge) calc(84px + var(--safe-bottom)); }
     :global(body.hints) .shell:not(.home-screen) { padding-bottom: calc(124px + var(--safe-bottom)); }
   }
+  /* An open game's page runs to the foot of the screen, under the hints; it keeps its own end clear of them. */
+  @media (max-width: 800px) { :global(body.hints) .shell.home-focused.home-focused { padding-bottom: 0; } }
 </style>

@@ -1,6 +1,7 @@
 // The sample library and its made-up covers.
 import type { Game } from "../api";
 import { DAY } from "./core";
+import { showcase, showcaseBox, showcaseGames } from "./showcase";
 
 export const palette = [
   ["#3ddc84", "#0e8a43"],
@@ -44,14 +45,16 @@ const titles: [string, string, string, string, string][] = [
   ["Banjo-Kazooie", "n64", "Nintendo 64", N64, "Banjo-Kazooie (USA)"],
 ];
 export const boxArt = (i: number) =>
-  titles[i]
+  showcase
+    ? showcaseBox(i)
+    : titles[i]
     ? `https://raw.githubusercontent.com/libretro-thumbnails/${titles[i][3]}/master/Named_Boxarts/${encodeURIComponent(titles[i][4])}.png`
     : `https://raw.githubusercontent.com/libretro-thumbnails/${GBA}/master/Named_Boxarts/${encodeURIComponent("Pokemon - FireRed Version (USA, Europe)")}.png`;
 // `?plainart` keeps the drawn covers, so UI tests never wait on the network.
 export const realArt = typeof location !== "undefined" && !location.search.includes("plainart");
 /** Days since each sample game was last played; null = never. */
 const playedDaysAgo = [5, 4, 20, null, 9, 3, 1, 30, 40, 12, 25, 45];
-export const games: Game[] = titles.map(([name, platform, platform_name], i) => ({
+export const games: Game[] = showcase ? showcaseGames : titles.map(([name, platform, platform_name], i) => ({
   id: `romm:${i + 1}`,
   name,
   platform,
@@ -64,7 +67,7 @@ export const games: Game[] = titles.map(([name, platform, platform_name], i) => 
   last_played: playedDaysAgo[i] == null ? null : Math.floor(Date.now() / 1000 - playedDaysAgo[i]! * DAY),
 }));
 // A save on RomM whose game is not in the library: it shows in the library marked as a save.
-games.push({
+if (!showcase) games.push({
   id: "save:gba/Pokemon FireRed", name: "Pokémon FireRed", platform: "gba", platform_name: "Game Boy Advance",
   size: 0, cover: null, has_cover: true, downloaded: false, deletable: false,
   last_played: null, save_only: true,

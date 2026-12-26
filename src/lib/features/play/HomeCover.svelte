@@ -1,13 +1,16 @@
 <script lang="ts">
   // A game on Home's shelf: its cover, and the one in front says what the screen shows.
+  import { untrack } from "svelte";
   import { controls } from "$lib/input/controls.svelte";
   import type { Game } from "$lib/api/api";
   import CardActions from "$lib/components/CardActions.svelte";
   import { cardCover } from "$lib/state/cover.svelte";
   import { coverHeight, prefs } from "$lib/state/prefs.svelte";
 
-  let { game, selected, onSelect, onPlay, onInfo, onCover }: {
+  let { game, place, selected, onSelect, onPlay, onInfo, onCover }: {
     game: Game;
+    /** Where it stands on the shelf. */
+    place: number;
     selected: boolean;
     onSelect: () => void;
     onPlay: (cover: string | null) => void;
@@ -20,12 +23,26 @@
 
   function select() {
     onSelect();
+    show(matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+  }
+
+  /** Scrolls the shelf so the whole cover shows, with its ring. */
+  function show(behavior: ScrollBehavior) {
     const rail = button.closest(".home-collection");
     if (!rail) return;
     const b = button.getBoundingClientRect(), r = rail.getBoundingClientRect();
-    rail.scrollBy({ left: b.left < r.left + 20 ? b.left - r.left - 20 : b.right > r.right - 20 ? b.right - r.right + 20 : 0,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // The shelf runs to the screen's edges, but the picked cover stands in line with the title.
+    const edge = parseFloat(getComputedStyle(rail).scrollPaddingLeft) + 8;
+    rail.scrollBy({ left: b.left < r.left + edge ? b.left - r.left - edge : b.right > r.right - edge ? b.right - r.right + edge : 0, behavior });
   }
+
+  // Playing a game moves it to the front of the shelf: the shelf goes there with it.
+  let stood = untrack(() => place);
+  $effect(() => {
+    if (place === stood) return;
+    stood = place;
+    if (untrack(() => selected)) show("instant");
+  });
 </script>
 
 <div class="home-card" onfocusin={onSelect} use:controls={{ options: { label: "Info", run: () => { onSelect(); onInfo(cover.src); } } }} class:selected data-home-card data-game-id={game.id}

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, openLibrary, plugInPad, pressPad, tab } from "./fixtures";
+import { test, expect, openLibrary, plugInPad, pressPad, settled, tab } from "./fixtures";
 
 // Controller-first navigation with a fake gamepad (standard mapping), plus the keyboard equivalents.
 
@@ -41,6 +41,38 @@ test.describe("Xbox controller", () => {
     await expect(page.locator("body")).toHaveClass(/pad/);
     await expect(page.locator(".hint-bar")).toContainText("Play");
     await expect(page.locator(".hint-bar")).toContainText("Settings");
+  });
+
+  test("on a small screen the top bar has air, and leaves the buttons to the hint bar", async ({ page }) => {
+    for (const [width, height] of [[960, 540], [620, 540]]) {
+      await page.setViewportSize({ width, height });
+      await press(page, B.DOWN);
+      await expect(page.locator(".hint-bar")).toContainText("Tabs");
+      await expect(page.locator(".hint-bar")).toContainText("Search");
+      await expect(page.locator("header .pill")).toHaveCount(0);
+      // Search is its magnifier, the open tab has its name, and nothing touches between the two groups.
+      await expect(page.locator("header .search .label")).toBeHidden();
+      await expect(page.locator("header .tab.on .label")).toBeVisible();
+      const tabs = (await page.locator("header .tab").last().boundingBox())!;
+      const search = (await page.locator("header .search").boundingBox())!;
+      expect(search.x - (tabs.x + tabs.width), `${width}px`).toBeGreaterThan(40);
+      const hints = await page.locator(".hint-bar").evaluate((bar) => bar.scrollWidth <= bar.clientWidth);
+      expect(hints, `${width}px`).toBe(true);
+    }
+  });
+
+  test("RomM is only its dot; a press spells it out, another opens its settings", async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 540 });
+    const romm = page.locator("header .romm-status");
+    await expect(romm.locator(".label")).toHaveText("RomM"); // A mouse is in use: there is room, and no controller.
+    await press(page, B.DOWN);
+    await expect(romm.locator(".label")).toHaveCount(0);
+    await expect(romm.locator(".dot.ok")).toBeVisible();
+    await romm.dispatchEvent("click");
+    await expect(romm.locator(".label")).toHaveText("RomM connected");
+    await expect(romm.locator(".label")).toBeVisible();
+    await romm.dispatchEvent("click");
+    await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
   });
 
   test("d-pad moves focus, A opens the game, Y opens info, B closes", async ({ page }) => {
@@ -266,4 +298,49 @@ test.describe("navigation everywhere", () => {
     await expect(page.locator(".settings-page input").first()).toHaveValue(before + "1");
     await expect(page.locator(".settings-page input").first()).toBeFocused();
   });
+});
+
+test.describe("the download picker's status bubble", () => {
+  test.use({ group: "played" });
+
+  for (const [width, height] of [[1280, 720], [960, 540]]) {
+    test(`never covers the explanation or the focused row at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await plugIn(page, XBOX);
+      await openLibrary(page);
+      await press(page, B.RB);
+      await page.getByTitle("Download Mario Kart 64").focus();
+      await press(page, B.Y);
+      await expect(page.locator(".info-pane, [role=dialog]").getByRole("button", { name: "Download", exact: true })).toBeFocused();
+      await press(page, B.A);
+      const picker = page.getByRole("dialog", { name: "How to play Mario Kart 64" });
+      const row = picker.locator("[role=radio]:focus");
+      const bubble = page.getByRole("tooltip");
+
+      // The preselected one works fully: its tick says so, with its words for screen readers only.
+      await expect(row).toHaveAttribute("aria-checked", "true");
+      await expect(row.getByRole("img", { name: "Works here: installs, starts the game and syncs saves", exact: true })).toBeVisible();
+      // Looked at once, not until it is gone: before, it went away by itself after a while.
+      await settled(page);
+      expect(await bubble.count()).toBe(0);
+
+      // One with more to say explains itself, clear of the sentence and of its own row.
+      await press(page, B.DOWN);
+      await expect(row).toHaveAttribute("aria-checked", "false");
+      await expect(bubble).toBeVisible();
+      await settled(page);
+      const tip = (await bubble.boundingBox())!;
+      for (const text of [picker.locator(".lead"), row]) {
+        const box = (await text.boundingBox())!;
+        expect(tip.y >= box.y + box.height || tip.y + tip.height <= box.y).toBe(true);
+      }
+      expect(tip.y).toBeGreaterThanOrEqual(0);
+      expect(tip.y + tip.height).toBeLessThanOrEqual(height);
+
+      // The mouse still gets the tick's explanation.
+      const tick = (await picker.locator('[aria-checked="true"]').getByRole("img", { name: /^Works here/ }).boundingBox())!;
+      await page.mouse.move(tick.x + tick.width / 2, tick.y + tick.height / 2, { steps: 3 });
+      await expect(bubble.filter({ hasText: /^Works here: installs, starts the game and syncs saves$/ })).toBeVisible();
+    });
+  }
 });

@@ -6,6 +6,7 @@ import { storeItems } from "./sampleStore";
 import { savedSetup, rommDown, currentRommAccount } from "./setup";
 import { addons } from "./addons";
 import { savesNotHere } from "./saves";
+import { showcase, showcaseCover, showcaseDetails } from "./showcase";
 
 const covers = new Map<number, Promise<string>>();
 function cover(i: number): Promise<string> {
@@ -33,6 +34,8 @@ const PREVIEW_SYSTEMS: Record<string, string> = {
 };
 export function previewCovers(q: CoverQuery): string[] {
   if (!addons.some((a) => a.enabled && a.capabilities.includes("covers"))) return [];
+  const known = showcase && q.title && (!q.kind || q.kind === "boxart") ? showcaseCover(q.console, q.title) : null;
+  if (known) return [known];
   const system = PREVIEW_SYSTEMS[q.console];
   if (!system) return [];
   const folder = q.kind === "title" ? "Named_Titles" : q.kind === "snap" ? "Named_Snaps" : "Named_Boxarts";
@@ -85,6 +88,10 @@ export async function gamesCommands<T>(cmd: string, args: any): Promise<T | type
       const i = games.findIndex((g) => g.id === args.id);
       if (games[i]?.save_only)
         return { summary: "The third generation remake of the first Pokémon games, for the Game Boy Advance.", rating: 8.8, genres: ["RPG"], release_year: 2004, last_played: null, minutes_played: 1980, latest_save: new Date(Date.now() - 60 * 86_400_000).toISOString(), latest_save_name: "Pokemon FireRed.sav", screenshots: [] } as T;
+      if (showcase) {
+        const d = showcaseDetails(i), at = new Date(games[i].last_played! * 1000).toISOString();
+        return { ...d, last_played: at, latest_save: at, latest_save_name: null } as T;
+      }
       const played = [520, 754, 95, 0, 1312, 48, 610, 2210, 12, 35, 380, 64][i];
       const day = 86_400_000;
       return {

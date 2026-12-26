@@ -1,6 +1,7 @@
 <script lang="ts">
   // One status icon with its explanation in a bubble: on hover, on a long press (touch), and
-  // while a controller has focus on the row it sits in. A long press never also presses the row.
+  // while a controller has focus on the row it sits in, when there is more to say than the tick does.
+  // A long press never also presses the row.
   import { onMount } from "svelte";
   import { input } from "$lib/input/input.svelte";
   import type { StatusKind } from "$lib/utils/playOptions";
@@ -21,6 +22,14 @@
     const r = el.getBoundingClientRect();
     // Above the icon, right edges lined up; below it when there's no room above.
     at = { x: window.innerWidth - r.right, y: r.top < 120 ? r.bottom + 6 : window.innerHeight - r.top + 6, below: r.top < 120 };
+    open = true;
+  }
+  /** For the focused row: under it, so neither the row nor the text above it is covered; over it
+   * when there's no room under. */
+  function showFor(row: HTMLElement) {
+    const r = row.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom >= 120;
+    at = { x: window.innerWidth - el.getBoundingClientRect().right, y: below ? r.bottom + 8 : window.innerHeight - r.top + 8, below };
     open = true;
   }
   function hide() {
@@ -46,8 +55,11 @@
       pressed = false;
     };
     const menu = (e: Event) => e.preventDefault();
-    const focus = () => input.mode !== "pointer" && show();
+    // A plain tick speaks for itself.
+    const focus = () => row && input.mode !== "pointer" && (kind !== "ok" || lines.length > 1) && showFor(row);
     const blur = () => queueMicrotask(hide); // Removing a focused row can blur during a render.
+    // Only what moves the icon: a slideshow behind the dialog scrolls by itself.
+    const scroll = (e: Event) => (e.target as Node).contains(el) && hide();
     el.addEventListener("pointerdown", press);
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", hide);
@@ -55,7 +67,7 @@
     el.addEventListener("contextmenu", menu);
     row?.addEventListener("focus", focus);
     row?.addEventListener("blur", blur);
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("scroll", scroll, true);
     return () => {
       clearTimeout(timer);
       el.removeEventListener("pointerdown", press);
@@ -65,7 +77,7 @@
       el.removeEventListener("contextmenu", menu);
       row?.removeEventListener("focus", focus);
       row?.removeEventListener("blur", blur);
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", scroll, true);
     };
   });
 </script>

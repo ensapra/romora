@@ -81,7 +81,7 @@ export function advance(id: string) {
     delete lib.installs[id];
     patchGame(id, { downloaded: true });
     lib.justReady[id] = true;
-    setTimeout(() => delete lib.justReady[id], 1000);
+    setTimeout(() => delete lib.justReady[id], 1500);
   };
   // Each step eases towards 90% while its work runs, then fills the rest once it is done.
   const ease = (v: number, done: boolean, dt: number) =>

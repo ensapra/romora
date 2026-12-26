@@ -46,7 +46,7 @@
     border-color: var(--accent);
   }
   .folder { border-radius: var(--radius); --focus-gap: 5px; }
-  /* Same as a game that isn't downloaded: grey until something in it is on this device. */
+  /* Grey until something in it is on this device. */
   .folder.off .art {
     filter: grayscale(1) brightness(0.6);
   }

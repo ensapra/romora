@@ -75,7 +75,12 @@
     display: flex;
     justify-content: flex-end;
     background: var(--bg);
+    transition: background 0.16s;
   }
+  /* Home's wallpaper and an open game's banner run up under it; not while Settings covers them, from
+     the strip down. */
+  :global(body:has(.home-screen, .info-pane):not(:has(.settings:not(.windowed)))) .titlebar { background: transparent; }
+  :global(body:has(.home-screen, .info-pane):not(:has(.settings:not(.windowed)))) button:not(:hover) { color: var(--text); }
   .spacer {
     height: 32px;
   }

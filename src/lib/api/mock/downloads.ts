@@ -5,7 +5,8 @@ import { emit, now, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { installedApps } from "./sampleStore";
 import { choices } from "./play";
-import { stuckSaves, versionsFor } from "./apps";
+import { newest, stuckSaves, versionsFor } from "./apps";
+import { showcase, showcaseChoices } from "./showcase";
 
 let downloadSettings = { max_downloads: 2, max_speed_mbps: 0, auto_update_apps: true };
 /** The version asked for of an app being installed, when not the newest. */
@@ -16,7 +17,7 @@ export const queue = createQueue(emit, (id) => {
   else if (id.startsWith("save:")) return;
   else {
     const app = id.slice(4);
-    const version = askedVersion.get(app) ?? "v1.2.2";
+    const version = askedVersion.get(app) ?? newest(app).version;
     askedVersion.delete(app);
     for (const v of versionsFor(app)) {
       if (v.version === version) v.installed = true;
@@ -26,12 +27,12 @@ export const queue = createQueue(emit, (id) => {
   }
 });
 // As if Romora was closed half way through a download, plus one that finished earlier.
-queue.seed({
+if (!showcase) queue.seed({
   id: games[3].id, title: games[3].name, subtitle: games[3].platform_name, kind: "game", status: "paused",
   steps: ["download", "install"], step: "download", received: Math.round(games[3].size * 0.41), total: games[3].size,
   speed: 0, eta: null, error: null, added: now - 3_000, finished: null,
 });
-queue.seed({
+if (!showcase) queue.seed({
   id: "app:duckstation", title: "DuckStation", subtitle: "v0.1-9226", kind: "emulator", status: "done",
   steps: ["download", "verify", "extract", "install"], step: "install", received: 61_000_000, total: 61_000_000,
   speed: 0, eta: null, error: null, added: now - 7_400, finished: now - 7_200,
@@ -42,15 +43,19 @@ const saveJob = (g: Game, file: string, step: "upload" | "download", size: numbe
   steps: [step], step, received: error ? 0 : size, total: size, speed: 0, eta: null, error,
   added: now - ago - 5, finished: error ? null : now - ago,
 });
-queue.seed(saveJob(games[1], "Pokémon Emerald.sav", "upload", 32_768, 7_000));
-queue.seed(saveJob(games[4], "Chrono Trigger.srm", "download", 8_192, 9_000));
-queue.seed(saveJob(games[2], "Mario Kart 64.eep", "upload", 2_048, 600, "RomM did not answer in time. Your save is safe on this device."));
+if (!showcase) {
+  queue.seed(saveJob(games[1], "Pokémon Emerald.sav", "upload", 32_768, 7_000));
+  queue.seed(saveJob(games[4], "Chrono Trigger.srm", "download", 8_192, 9_000));
+  queue.seed(saveJob(games[2], "Mario Kart 64.eep", "upload", 2_048, 600, "RomM did not answer in time. Your save is safe on this device."));
+} else {
+  for (const [id, file, step, size, ago] of [["romm:3", "Breath of the Wild.zip", "upload", 1_482_000, 4_100], ["romm:8", "Majora's Mask.sav", "upload", 32_768, 8_800], ["romm:11", "Chrono Trigger.srm", "download", 8_192, 21_000]] as const)
+    queue.seed(saveJob(games.find((g) => g.id === id)!, file, step, size, ago));
+}
 /** Settings › Library › "Allow deleting local files"; the mock library is RomM, so on. */
 let allowDelete = true;
 // Keep the preview's Home collection representative: these two downloaded games have an installed
 // emulator selected, while the rest of the sample library still needs setup or a download.
-choices.set("romm:2", "mgba");
-choices.set("romm:6", "mgba");
+for (const [id, option] of showcase ? showcaseChoices : [["romm:2", "mgba"], ["romm:6", "mgba"]]) choices.set(id, option);
 
 /** Queues a game's download, as `prepare_game` does for a game that isn't here yet. */
 export function downloadGame(g: Game) {

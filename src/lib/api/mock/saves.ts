@@ -5,8 +5,9 @@ import { storeItems } from "./sampleStore";
 import { savedSetup, store, setup, rommDown } from "./setup";
 import { queue } from "./downloads";
 import { choices } from "./play";
+import { showcase } from "./showcase";
 
-const backups = [
+const backups = showcase ? [] : [
   { id: "2/a/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 7_200, size: 32_768 },
   { id: "2/b/1", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.SaveRAM", origin: "device", created: now - 86_400, size: 131_072 },
   { id: "2/a/3", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "romm", created: now - 86_400 * 5, size: 32_768 },
@@ -14,7 +15,7 @@ const backups = [
   { id: "2/a/2", game_id: "romm:2", game: "Pokémon Emerald", file_name: "Pokémon Emerald.sav", origin: "device", created: now - 86_400 * 3, size: 32_768 },
 ];
 /** Sample games whose latest save is on RomM but not on this device yet, until synced. */
-export const savesNotHere = new Set(["romm:2", "romm:7"]);
+export const savesNotHere = new Set(showcase ? [] : ["romm:2", "romm:7"]);
 let backupsPerSave = 10;
 let saveConversion = "ask";
 /** Preview: which copy of a game's save the player switched to. */
@@ -36,6 +37,7 @@ let mockConflictOpen = typeof localStorage !== "undefined" && localStorage.getIt
 export async function savesCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
     case "list_saves": {
+      if (showcase) return [] as T;
       const hour = 3_600_000;
       const list = games
         .map((g, i) => ({ g, i }))
@@ -172,6 +174,8 @@ export async function savesCommands<T>(cmd: string, args: any): Promise<T | type
       store({ ...savedSetup(), source: setup().source, url: setup().romm_url, username: setup().username, saveTarget: args.target });
       return undefined as T;
     case "save_compat": {
+      // The showcase's games have no save that another way to play couldn't use.
+      if (showcase) return { file: null, options: {} } as T;
       // Preview: every game has a battery save; the first emulator reads it, the others can
       // convert it, ports don't.
       const ids: string[] = args.options ?? [];

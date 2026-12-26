@@ -5,6 +5,9 @@ import { SvelteMap } from "svelte/reactivity";
 import { api, type CoverQuery } from "$lib/api/api";
 import { famousGames } from "$lib/utils/famousGames";
 
+/** The empty list handed out while a lookup has no answer (yet), to tell it from "no pictures". */
+export const UNANSWERED: string[] = [];
+
 const answers = new SvelteMap<string, string[]>();
 const pending = new Set<string>();
 let generation = 0;
@@ -41,7 +44,7 @@ export function coverUrls(q: CoverQuery): string[] {
     waiting.set(key, q);
     flushing ??= setTimeout(flush, 0);
   }
-  return [];
+  return UNANSWERED;
 }
 
 /** Covers Addons were switched or changed: ask them again. */

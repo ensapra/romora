@@ -16,6 +16,7 @@
   import InfoPane from "./InfoPane.svelte";
   import Summary from "./Summary.svelte";
   import { bannerUrls, snapUrls } from "$lib/state/coverUrls.svelte";
+  import { wallpaperUrls } from "$lib/state/wallpapers.svelte";
   import ProgressBar from "$lib/ui/ProgressBar.svelte";
   import Badge from "$lib/ui/Badge.svelte";
   import FavouriteButton from "$lib/components/FavouriteButton.svelte";
@@ -81,6 +82,8 @@
     const own = (u: string | null | undefined) => (u && /^https:\/\//.test(u) ? [u] : []);
     return [...own(item.pictures?.hero), ...own(item.banner), ...(g ? bannerUrls(g.platform, g.title) : []), ...own(item.pictures?.cover), ...own(g?.cover)];
   });
+  /** The large ones of those, or its game's, to show sharp. */
+  const banners = $derived(port ? [...wallpapers.slice(0, 2), ...(item.games[0] ? wallpaperUrls({ console: item.games[0].platform, title: item.games[0].title, igdb: item.games[0].igdb }) : [])] : []);
   /** The slideshow: its sources' screenshots, its README's, then for a port its banner and its game's in-game picture and title screen. */
   const pictures = $derived.by(() => {
     const own = (u: string | null | undefined) => (u && /^https:\/\//.test(u) ? [[u]] : []);
@@ -98,14 +101,14 @@
 </script>
 
 <!-- The same window as a game's info (InfoPane), filled with what a port or emulator has. -->
-<InfoPane title={item.name} backLabel="Back" {onClose} {rail} id={item.id} {wallpapers} {pictures}>
+<InfoPane title={item.name} backLabel="Back" {onClose} {rail} id={item.id} {banners} {wallpapers} {pictures}>
   {#snippet actions()}
     <span class="fav"><FavouriteButton id={item.id} bind:on={favourite} onError={(e) => (error = e)} /></span>
     {#if progress !== undefined}
       <span class="pct" role="status">{Math.round(progress * 100)}%</span>
     {:else if !app && installable}
       <button class="btn primary play-icon" class:missing={noGame} data-primary onclick={install} aria-label={installTitle} title={installTitle}>
-        <Icon name="download" size="22px" weight={2.4} />
+        <Icon name="download" size="20px" weight={2.4} />{withGame && !withGame.downloaded ? "Download" : "Install"}
       </button>
     {/if}
   {/snippet}
@@ -191,8 +194,6 @@
 <style>
   /* Only what a port or emulator adds; the window itself is InfoPane's. */
   /* Favourite and install sit together on the right, where a game's Play is. */
-  .fav { margin-left: auto; }
-  .fav + .play-icon, .fav + .pct { margin-left: 0; }
   .pct { font-weight: 600; font-variant-numeric: tabular-nums; }
   .play-icon.missing { background: var(--star); border-color: var(--star); color: var(--scrim); }
   .no-game { color: var(--star); font-weight: 600; }

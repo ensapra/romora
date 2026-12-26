@@ -35,6 +35,9 @@
     onOpen: (id: string) => void;
     onInstall: (item: StoreItem) => void;
   } = $props();
+
+  /** Hero pictures that didn't load, by address: their slides show the port's usual art instead. */
+  let failed = $state<Record<string, boolean>>({});
 </script>
 
 {#if slides.length}
@@ -60,9 +63,10 @@
             {/if}
             <span class="icon-box"><StoreArt item={s.item} /></span>
           </div>
-        {:else if s.item.pictures?.hero}
+        {:else if s.item.pictures?.hero && !failed[s.item.pictures.hero]}
+          {@const hero = s.item.pictures.hero}
           <!-- Its source's hero picture fills the slide, with the game's logo on the right. -->
-          <img class="art hero-bg" src={picture(s.item.pictures.hero)} alt="" aria-hidden="true" />
+          <img class="art hero-bg" src={picture(hero)} alt="" aria-hidden="true" onerror={() => (failed[hero] = true)} />
           {#if s.item.pictures.logo}
             <img class="logo" src={picture(s.item.pictures.logo)} alt="" aria-hidden="true" onerror={(e) => ((e.currentTarget as HTMLElement).style.display = "none")} />
           {/if}

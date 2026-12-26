@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { picture } from "$lib/api/api";
-  // The console's picture (RomM's icons, linked, not shipped) on a colour. Romora's own drawn
-  // device shape shows instead when there's no picture or it can't load (offline).
+  import { picture, type Game } from "$lib/api/api";
+  // The console's picture (RomM's icons, linked, not shipped) on a dark tile lit in the console's
+  // colour. Romora's own drawn device shape shows instead when there's no picture or it can't load
+  // (offline). With a `game`, its wide art lies behind, in that same colour.
   import { consoleIcon } from "$lib/utils/consoles";
   import { hueOf } from "$lib/utils/hue";
-  let { id }: { id: string } = $props();
+  import { wallpaperUrls } from "$lib/state/wallpapers.svelte";
+  import { tileArt } from "$lib/utils/tileArt";
+  let { id, game }: { id: string; game?: Game } = $props();
   const icon = $derived(consoleIcon(id));
   let failed = $state(false);
   let loaded = $state(false);
@@ -25,16 +28,28 @@
   };
   const shape = $derived(shapes[id] ?? "pad");
   const hue = $derived(hues[id] ?? hueOf(id));
+
+  const wide = $derived(game ? wallpaperUrls({ console: game.platform, title: game.name, igdb: game.igdb }) : []);
+  let canvas = $state<HTMLCanvasElement>();
+  let drawn = $state(false);
+  $effect(() => {
+    const to = canvas;
+    if (!to) return;
+    if (!wide.length) { drawn = false; return; }
+    return tileArt(wide, (art) => {
+      drawn = !!art;
+      if (!art) return;
+      to.width = art.width;
+      to.height = art.height;
+      to.getContext("2d")?.drawImage(art, 0, 0);
+    }, picture);
+  });
 </script>
 
-<svg class="art" viewBox="0 0 120 90" aria-hidden="true" style="--h: {hue}">
-  <defs>
-    <linearGradient id="g-{id}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl({hue} 55% 46%)" />
-      <stop offset="1" stop-color="hsl({(hue + 30) % 360} 60% 28%)" />
-    </linearGradient>
-  </defs>
-  <rect width="120" height="90" fill="url(#g-{id})" />
+<span class="ground" class:drawn aria-hidden="true" style="--h: {hue}">
+  {#if game}<canvas bind:this={canvas}></canvas>{/if}
+</span>
+<svg class="art" viewBox="0 0 120 90" aria-hidden="true">
   {#if !icon || failed}
   <g fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
     {#if shape === "pad"}
@@ -88,7 +103,51 @@
 {/if}
 
 <style>
+  /* Dark in both themes, so the console stands out and the pages stay calm. */
+  .ground {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: inherit;
+    background: hsl(var(--h) 18% 10%);
+  }
+  .ground canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Bright art and dark art come out alike: grey, with less between them, then darker. */
+    filter: grayscale(1) contrast(0.85) brightness(0.3);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .drawn { --light: 0.24; }
+  .drawn canvas { opacity: 1; }
+  /* The console's colour over the art. */
+  .ground::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: hsl(var(--h) 42% 45%);
+    mix-blend-mode: color;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .drawn::before { opacity: 1; }
+  /* A light in it behind the console, which a black one needs to be seen. */
+  .ground::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    background: radial-gradient(65% 70% at 50% 55%, hsl(var(--h) 55% 58% / var(--light, 0.36)), transparent 100%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--media-white) 7%, transparent);
+  }
   .art {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;

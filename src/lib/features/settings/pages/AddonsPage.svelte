@@ -143,7 +143,7 @@
     {#each directory.filter((d) => !addons.list?.some((a) => a.id === d.id)) as d (d.id)}
       <li class="addon-line">
         <span class="addon-text">
-          <span class="addon-name">{d.name}{#if d.problem}<span class="error issue"> · Can't add</span>{/if}</span>
+          <span class="addon-name">{d.name}{#if d.problem}<span class="error issue">{" · "}Can't add</span>{/if}</span>
           {#if d.problem || d.description}<span class="addon-sub" title={d.problem ?? d.description}>{d.problem ?? d.description}</span>{/if}
         </span>
         <span class="line-controls">{#if !d.problem}<button class="btn compact-btn" disabled={!!addons.busy} onclick={() => addFromDirectory(d.from)}>Add</button>{/if}</span>
