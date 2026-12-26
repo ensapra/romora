@@ -298,6 +298,11 @@
   .doing { font-size: var(--font-small); font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
   /* What is ready, or how far it is, over the button. */
   .act { flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  /* Beside the title: the words sit over the whole heading (InfoPane.svelte), so they never take
+     width from the title, which would wrap as an install starts and jump back as it ends. */
+  @container (min-width: 521px) {
+    .doing { position: absolute; right: 0; bottom: calc(100% + 10px); text-shadow: 0 0 3px var(--bg), 0 1px 12px var(--bg); }
+  }
   .progress { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
   .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; margin-left: -12px; }
   .folders :global(.remove-row) { margin-left: 0; }

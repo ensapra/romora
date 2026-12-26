@@ -1,4 +1,4 @@
-import { test, expect, tab, art, gameCard, storeEmulator, openLibrary } from "./fixtures";
+import { test, expect, tab, art, gameCard, storeEmulator, openLibrary, settled } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // Library, downloads with the way-to-play picker, game info and playing. These look at every game
@@ -399,4 +399,31 @@ test("a local save stays selectable when playthroughs are unavailable", async ({
   const others = saves.getByRole("list", { name: "Saves of This device" }).getByRole("listitem");
   await others.filter({ hasNotText: "Backup from" }).getByRole("button", { name: /^Use bizhawk_\d{8}_\d{4}$/ }).click();
   await expect(others.getByRole("button", { name: /^bizhawk_\d{8}_\d{4}, in use$/ })).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
+});
+
+test("an install starting and ending never moves the game's title or its button", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    localStorage.setItem("romora-prefs", JSON.stringify({ libraryGroup: "type" }));
+    localStorage.setItem("romora-preview-speed", "2400");
+  });
+  await page.goto("/?showcase&plainart");
+  await tab(page, "Library").click();
+  await page.locator("main").getByRole("button", { name: /^Download The Legend of Zelda: The Wind Waker HD/ }).first().click({ button: "right" });
+  const pane = page.locator(".info-pane");
+  await expect(pane).toBeVisible();
+  await settled(page);
+  const where = async () => Promise.all([pane.locator("h2"), pane.locator(".heading [data-primary]")].map(async (l) => {
+    const b = (await l.boundingBox())!;
+    return [b.x, b.y, b.width, b.height].map(Math.round);
+  }));
+  const before = await where();
+  await pane.locator("[data-primary]").click();
+  await page.locator("[data-chosen]").waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: /^Download/ }).last().click();
+  await expect(pane.locator(".doing")).toBeVisible();
+  await settled(page);
+  expect(await where()).toEqual(before);
+  await expect(pane.locator(".doing")).toHaveCount(0, { timeout: 25_000 });
+  expect(await where()).toEqual(before);
 });
