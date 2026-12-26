@@ -226,7 +226,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| GitHub release, run by hand, with notes; keeps the newest 3 releases | ✅ | ci | Run by hand from Actions > Release |
+| GitHub release, run by hand, with notes; every release is kept | ✅ | ci | Run by hand from Actions > Release |
 | One file per platform (setup .exe, AppImage, Apple silicon and Intel .dmg, APK) + SHA256SUMS.txt | ✅ | ci | Signatures live inside latest.json |
 | Port and emulator updates (`app_updates`): "Update" on the tile, "Update to X" in the info, the list with "Update all" in Downloads. With "Update automatically" on they install in the background (launch and every 6 h, desktop only, never while a game is open) and before a game starts, on Android through its install screen. Turned down or failed, the game starts with the version installed. An update asked for by Play doesn't wait behind other downloads. An update cancelled in Android's screen is never recorded as installed | ✅ | unit (release lists), ui | Compared by version however it is spelled, else by date; stays in the install's channel. Play waits up to 4 s for the answer; release lists are kept 5 min (Play) or 1 h. A version turned down stays listed but isn't installed by itself again. On Android Romora remembers which release it installed, for apps whose version name says nothing. A nightly that keeps one tag (`nightly`) is never seen as newer. Android's install screen needs a device check |
 | Update checks at start and every 6 hours (setting, on by default) + "Check for updates" button | ✅ | — | Settings › Downloads |
