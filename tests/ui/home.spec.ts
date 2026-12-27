@@ -440,3 +440,33 @@ test("the games beside an opened game are there at once, without gliding to it",
   expect(seen.at(-1)).toBeGreaterThan(0);
   expect(Math.max(...seen) - Math.min(...seen)).toBeLessThanOrEqual(2);
 });
+
+test("opening a game glides its cover from the list into the rail", async ({ page }) => {
+  await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+  await page.addInitScript(() => localStorage.setItem("romora-prefs", JSON.stringify({ libraryGroup: "type" })));
+  await page.goto("/?showcase");
+  await tab(page, "Library").click();
+  await homeCards(page).nth(4).locator("[data-card]").focus();
+  await settled(page);
+  const cover = page.locator("main .home-card").nth(4).locator("img").first(), from = (await cover.boundingBox())!;
+  // Where the gliding copy of the opened cover is on every frame.
+  await page.evaluate(([x, y]) => {
+    const seen: number[][] = ((window as unknown as { seen: number[][] }).seen = []);
+    let copy: Element | undefined;
+    const look = () => {
+      copy ??= [...document.querySelectorAll(".gliding img")].find((i) => { const b = i.getBoundingClientRect(); return Math.abs(b.x - x) < 2 && Math.abs(b.y - y) < 2; });
+      if (copy?.isConnected) { const b = copy.getBoundingClientRect(); seen.push([b.x, b.y]); }
+      requestAnimationFrame(look);
+    };
+    look();
+  }, [from.x, from.y]);
+  await pressPad(page, 3);
+  await expect(page.locator("main .home-card.selected")).toHaveCount(1);
+  await expect(page.locator(".gliding")).toHaveCount(0);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[][] }).seen);
+  const to = (await page.locator("main .home-card.selected img").first().boundingBox())!, [x, y] = seen.at(-1)!;
+  expect(Math.abs(to.x - from.x) + Math.abs(to.y - from.y)).toBeGreaterThan(50);
+  expect(Math.abs(x - to.x) + Math.abs(y - to.y)).toBeLessThanOrEqual(4);
+  // It was seen on its way, not only at both ends.
+  expect(seen.some(([a, b]) => Math.hypot(a - from.x, b - from.y) > 20 && Math.hypot(a - to.x, b - to.y) > 20)).toBe(true);
+});

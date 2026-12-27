@@ -1,6 +1,6 @@
 // The one transition between a list and an opened item's info, for games and for ports and
-// emulators alike: the list fades out and comes back as the rail beside the info (and back), and
-// the rail is as wide as the card that was opened. Shell (games) and catalog (ports, emulators)
+// emulators alike: the list's covers glide into the rail beside the info (and back), and the rail is
+// as wide as the card that was opened. Shell (games) and catalog (ports, emulators)
 // both use it. Switching between items already in the rail needs no transition.
 import { tick } from "svelte";
 import { focusItem, focusSoon } from "$lib/input/focus";
@@ -10,14 +10,71 @@ export const focusCard = $state({ width: 180 });
 
 const CARD = "[data-home-card]";
 
-/** Opens or closes an item's info with a fade. `id`, when opening from the list, measures that
- * card first so the rail matches it. `then` runs as soon as the change is on the page. */
+/** Opens or closes an item's info, its list's covers gliding to their new places. `id`, when opening
+ * from the list, measures that card first so the rail matches it. `then` runs as soon as the change
+ * is on the page. */
 export async function morphFocus(change: () => void, id?: string, then?: () => void): Promise<void> {
   if (id) {
     const w = document.querySelector<HTMLElement>(`${CARD}[data-game-id="${CSS.escape(id)}"]`)?.getBoundingClientRect().width;
     if (w) focusCard.width = w;
   }
-  await fadeSwap(change, then);
+  await glide(change, then);
+}
+
+const GLIDE = { duration: 420, easing: "cubic-bezier(.3,.7,.15,1)", fill: "both" } as const;
+
+/** The pictures of the cards that can be seen now, and where: by item, on the page and in the rail. */
+function pictures(): Map<string, { img: HTMLImageElement; box: DOMRect }> {
+  const seen = new Map<string, { img: HTMLImageElement; box: DOMRect }>();
+  for (const card of document.querySelectorAll<HTMLElement>(`main ${CARD}[data-game-id]`)) {
+    const img = [...card.querySelectorAll("img")].find((i) => i.complete && i.naturalWidth && i.offsetWidth);
+    if (!img || seen.has(card.dataset.gameId!)) continue;
+    const box = img.getBoundingClientRect(), rail = card.closest(".home-focused .home-collection")?.getBoundingClientRect();
+    const top = Math.max(0, rail?.top ?? 0), bottom = Math.min(innerHeight, rail?.bottom ?? innerHeight);
+    if (box.bottom > top && box.top < bottom && box.right > 0 && box.left < innerWidth) seen.set(card.dataset.gameId!, { img, box });
+  }
+  return seen;
+}
+
+/** Runs `change`, and moves every cover that is seen before and after it from the one place to the
+ * other. Copies move, over everything: the rail would cut off a cover on its way in. */
+async function glide(change: () => void, then?: () => void): Promise<void> {
+  const before = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : pictures();
+  if (!before?.size) return fadeSwap(change, then);
+  const layer = document.createElement("div");
+  layer.className = "gliding";
+  layer.setAttribute("aria-hidden", "true");
+  const copies = new Map([...before].map(([id, { img, box }]) => {
+    const copy = new Image(), look = getComputedStyle(img);
+    copy.src = img.currentSrc || img.src;
+    copy.alt = "";
+    Object.assign(copy.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, objectFit: look.objectFit, filter: look.filter, opacity: look.opacity });
+    layer.append(copy);
+    return [id, copy];
+  }));
+  const done = (a: Animation) => a.finished.catch(() => {});
+  document.body.append(layer);
+  try {
+    // An open info leaves first; the covers beside it wait in their places.
+    const leaving = [...document.querySelectorAll(".info-pane, .info-scrim, .info-wall")].map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" }));
+    await Promise.all(leaving.map(done));
+    change();
+    await tick();
+    then?.();
+    await tick(); // The rail has been put at the opened item (utils/focusMotion.ts).
+    const after = pictures(), view = document.querySelector("main .view");
+    const real = view?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { ...GLIDE, easing: "linear" });
+    const moves = [...copies].map(([id, copy]) => {
+      const from = before.get(id)!.box, to = after.get(id)?.box;
+      if (!to) return copy.animate([{ opacity: copy.style.opacity }, { opacity: 0 }], { duration: 180, fill: "both" });
+      return copy.animate([{ transform: "none" }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})` }], GLIDE);
+    });
+    await Promise.all([...moves, ...(real ? [real] : [])].map(done));
+    real?.cancel();
+    await done(layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: "forwards" }));
+  } finally {
+    layer.remove();
+  }
 }
 
 /** The card in the list of the item whose info just closed has focus again. */
