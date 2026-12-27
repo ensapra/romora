@@ -417,3 +417,26 @@ for (const [theme, wallpaper] of [["dark", "#fff"], ["light", "#000"]] as const)
     }
   });
 }
+
+test("the games beside an opened game are there at once, without gliding to it", async ({ page }) => {
+  await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+  // One long list, so the opened game is far down it.
+  await page.addInitScript(() => localStorage.setItem("romora-prefs", JSON.stringify({ libraryGroup: "type" })));
+  await page.goto("/?showcase");
+  await tab(page, "Library").click();
+  const card = homeCards(page).nth(20).locator("[data-card]");
+  await card.focus();
+  await settled(page);
+  // Where the list is on every frame, from before it opens.
+  await page.evaluate(() => {
+    const seen: number[] = ((window as unknown as { seen: number[] }).seen = []);
+    const look = () => { const el = document.querySelector(".home-collection:has(.selected)"); if (el) seen.push(Math.round(el.scrollTop)); requestAnimationFrame(look); };
+    look();
+  });
+  await pressPad(page, 3);
+  await expect(page.locator("main .home-card.selected")).toHaveCount(1);
+  await page.waitForTimeout(900);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(seen.at(-1)).toBeGreaterThan(0);
+  expect(Math.max(...seen) - Math.min(...seen)).toBeLessThanOrEqual(2);
+});
