@@ -232,7 +232,7 @@ mod tests {
         let dir = Path::new("/nand/user/save/0000000000000000/11112222333344445555666677778888");
         let at = |name: &str| {
             let files = vec![(name.to_string(), Vec::new()), ("nand/system/save/8000000000000010/su/x".into(), Vec::new())];
-            targets(save_files::Contents { files, packed: false }, dir).into_iter().map(|(p, _)| p.strip_prefix(dir).unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>()
+            targets(save_files::Contents { files, packed: false }, dir).into_iter().map(|(p, _)| p.strip_prefix(dir).unwrap().to_string_lossy().replace('\\', "/")).collect::<Vec<_>>()
         };
         for above in ["", "nand/user/save/0000000000000000/AAAABBBBCCCCDDDDEEEEFFFF00001111/", "AAAABBBBCCCCDDDDEEEEFFFF00001111/"] {
             assert_eq!(at(&format!("{above}01007EF00011E000/slot/a.sav")), ["01007EF00011E000/slot/a.sav"], "{above}");
