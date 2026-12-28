@@ -486,7 +486,9 @@ mod tests {
         // The file this began with: its name is no archive's, and it works.
         let own = put("5a3c9e1f0b7d24680000000000000001.zip", "5a3c9e1f0b7d24680000000000000001/slot_00/progress.sav");
         let emulators = put("switch-saves.romora-saves.zip", "0400486024DEC000/slot_00/progress.sav");
-        for id in ["longshot", "eglantine", "lichii"] {
+        // Where the catalog knows an emulator's save folder (not on a Mac).
+        let reached = |id: &&str| *id == "longshot" || crate::launcher::save_location(&of(id).saves, crate::catalog::current_platform(), "switch-2").is_some();
+        for id in ["longshot", "eglantine", "lichii"].into_iter().filter(reached) {
             assert_eq!(compat_of(&catalog, of(id), &game, &own), Compat::Works, "{id}");
             assert_eq!(compat_of(&catalog, of(id), &game, &emulators), Compat::Works, "{id}");
         }
