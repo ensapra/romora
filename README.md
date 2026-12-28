@@ -34,6 +34,11 @@ drops you back where you left off.
 > Romora is built largely with AI assistance; see the [disclaimer](#disclaimer).
 
 <p align="center">
+  <a href="docs/showcase/romora.mp4"><img src="docs/showcase/romora.webp" alt="Romora in 33 seconds: your games come in, one is set up and played, its save moves to a handheld, then the Store and every device" width="100%"></a>
+  <br><sub><a href="docs/showcase/romora.mp4">Watch it with sound</a>. Sample library; setup is sped up, and the game was recorded on a PC.</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/home.webp" alt="Home: the games you played last, over the selected game's wallpaper" width="100%">
 </p>
 
