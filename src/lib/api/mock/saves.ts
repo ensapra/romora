@@ -153,8 +153,19 @@ export async function savesCommands<T>(cmd: string, args: any): Promise<T | type
       emit("saves-synced", report);
       return report as T;
     }
+    case "settle_unused_saves":
+      localStorage.removeItem("romora-preview-unused-save");
+      return { uploaded: [], downloaded: [], conflicts: [], errors: [] } as T;
     case "check_saves": {
       await sleep(300);
+      // Preview: a save that isn't used yet, beside progress (`progress`), several (`several`)
+      // or one the program can't use (`unfit`).
+      const unusedSave = localStorage.getItem("romora-preview-unused-save");
+      if (unusedSave) {
+        const file = (file_name: string, ago: number, fits = "yes") => ({ file_name, saved_at: now - ago, fits });
+        const files = unusedSave === "several" ? [file("Switch save.zip", 3_600), file("old.zip", 864_000)] : [file("my save.zip", 86_400, unusedSave === "unfit" ? "no" : "yes")];
+        return { game_id: args.id, when: "before_play", unreachable: null, sign_in: false, has_save: true, conflicts: [], gone_from_romm: [], program: "Longshot", unused: { files, current_at: unusedSave === "progress" ? now - 7_200 : null } } as T;
+      }
       const gone = rommDown();
       if (gone) return { game_id: args.id, when: "before_play", unreachable: gone, sign_in: /sign/i.test(gone), has_save: true, conflicts: [], gone_from_romm: [] } as T;
       const open = mockConflictOpen && args.id === mockConflict.game_id;

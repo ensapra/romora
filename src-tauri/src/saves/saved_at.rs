@@ -42,6 +42,13 @@ pub(crate) fn saved_at(saves_root: &Path, files: &[(&Path, i64)]) -> Vec<Option<
     out
 }
 
+/// When each of `files` was made (Unix seconds), whatever its own file time says since.
+pub(crate) fn made_at(saves_root: &Path, files: &[std::path::PathBuf]) -> BTreeMap<std::path::PathBuf, i64> {
+    let timed: Vec<(&Path, i64)> = files.iter().filter_map(|p| Some((p.as_path(), super::files::mtime(&p.metadata().ok()?)))).collect();
+    let made = saved_at(saves_root, &timed);
+    timed.iter().zip(made).filter_map(|((p, _), at)| Some((p.to_path_buf(), at?.1))).collect()
+}
+
 /// Notes that a save with this content (sha1) existed at `at` (Unix seconds), such as when RomM
 /// got it: a copy downloaded now shows when it was made, not when it arrived.
 pub(crate) fn remember(saves_root: &Path, sha1: &str, at: i64) {

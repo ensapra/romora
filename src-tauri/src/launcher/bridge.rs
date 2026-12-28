@@ -235,10 +235,31 @@ fn resolve(loc: &SaveLocation, at: &Where) -> Option<Bridge> {
         true => loc.path.replace("{found}", &find_picked(loc.find.as_ref()?, at)?.to_string_lossy()),
         false => loc.path.clone(),
     };
-    let dir = expand(&fill(&path, at)?)?;
+    let path = fill(&path, at)?;
+    let dir = expand(&path).or_else(|| before_first_run(loc, &path, at))?;
     // Named after the layout, or the location as the entry gives it, so every device (and
     // every entry with the same layout) finds the same archive.
     Some(Bridge { dir, matching: loc.matching, archive: archive_name(loc) })
+}
+
+/// The save folder of a program that hasn't made it yet, when its name is known beforehand.
+fn before_first_run(loc: &SaveLocation, path: &str, at: &Where) -> Option<PathBuf> {
+    let mut names = match &loc.users {
+        Some(users) => vec![super::switch_users::first(Path::new(&fill(users, at)?))?],
+        None => loc.first.clone(),
+    }
+    .into_iter();
+    Path::new(path).components().map(|c| c.as_os_str().to_string_lossy().into_owned()).map(|part| if part == "*" { names.next() } else { (!is_pattern(&part)).then_some(part) }).collect()
+}
+
+/// Before a game's save goes in: makes the user an emulator would make on its first start, so
+/// its save folder is known and the save is there from that start on.
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub fn prepare_first_run(locations: &[SaveLocation], platform: &str, at: &Where) -> Result<(), String> {
+    let Some(loc) = reachable(locations, platform, at) else { return Ok(()) };
+    let Some(users) = loc.users.as_deref().and_then(|u| fill(u, at)) else { return Ok(()) };
+    let there = fill(&loc.path, at).and_then(|path| expand(&path)).and_then(|dir| Some(dir.file_name()?.to_string_lossy().into_owned()));
+    super::switch_users::make(Path::new(&users), there.as_deref())
 }
 
 /// The archive a location's saves travel in, when they are more than single files.
@@ -597,6 +618,7 @@ pub fn collect_from(bridge: &Bridge, save_dir: &Path, rom: &Path, wrote: &dyn Fn
         let had = known.get(&key(&bridge.dir)).cloned();
         let held = if to.exists() { Some(save_files::sha256(&read(&to)?)) } else { None };
         if held.is_none() || held == had {
+            if !files.is_empty() { save_files::before_first_archive(&to)?; }
             n += usize::from(save_files::pack(&files, &to)?);
             if n > 0 {
                 known.insert(key(&bridge.dir), save_files::sha256(&read(&to)?));
@@ -697,6 +719,49 @@ mod tests {
 
     fn loc(platform: &str, path: &str) -> SaveLocation {
         SaveLocation { platform: platform.into(), path: path.into(), ..Default::default() }
+    }
+
+    /// The shipped entry of an emulator, in a new folder on a computer where it never ran.
+    fn never_ran(id: &str, game: &str, zip: &[(&str, &[u8])]) -> (PathBuf, PathBuf) {
+        let entries: Vec<crate::catalog::Manifest> = serde_json::from_str(include_str!("../../../addons/romora/entries.json")).unwrap();
+        let m = entries.into_iter().find(|m| m.id == id).unwrap();
+        let (emu, saves) = (tmp(&format!("first-{id}")), tmp(&format!("first-{id}-saves")));
+        std::fs::write(saves.join("anything at all.zip"), save_files::wrap(zip)).unwrap();
+        let rom = PathBuf::from("/games/Game.nsp");
+        let at = Where { install: &emu, program_dir: &emu, rom: &rom, system: game, shared: None, provider: None, app_files: None };
+        prepare_first_run(&m.saves, "windows-x86_64", &at).unwrap();
+        let bridge = folder(&m.saves, "windows-x86_64", &at).unwrap_or_else(|| panic!("{id}: no folder before its first start"));
+        put_in_place(&saves, &bridge, &rom).unwrap();
+        // It is still the same folder once the program has run.
+        assert_eq!(folder(&m.saves, "windows-x86_64", &at).unwrap().dir, bridge.dir, "{id}");
+        assert!(saves.join(bridge.archive.unwrap()).exists(), "{id}: the save is Romora's from now on");
+        (emu, bridge.dir)
+    }
+
+    #[test]
+    fn a_save_is_there_at_an_emulators_very_first_start() {
+        for (id, system) in [("eden", "switch"), ("eglantine", "switch-2"), ("lichii", "switch-2"), ("lichii", "switch")] {
+            // Zipped on another device, so below another user's id.
+            let (emu, dir) = never_ran(id, system, &[("save/0000000000000000/AAAABBBBCCCCDDDDEEEEFFFF00001111/01007EF00011E000/slot/a.sav", b"mine")]);
+            assert_eq!(std::fs::read(dir.join("01007EF00011E000/slot/a.sav")).unwrap(), b"mine", "{id}");
+            // The user it was put under is the one the emulator will start with.
+            let user = super::super::switch_users::first(&emu.join("user/nand/system/save/8000000000000010/su/avators/profiles.dat")).unwrap();
+            assert_eq!(dir.file_name().unwrap().to_string_lossy(), user);
+        }
+        let (emu, _) = never_ran("azahar", "3ds", &[("title/00040000/00033500/data/00000001/save00.bin", b"mine")]);
+        let zeros = "0".repeat(32);
+        let file = emu.join(format!("user/sdmc/Nintendo 3DS/{zeros}/{zeros}/title/00040000/00033500/data/00000001/save00.bin"));
+        assert_eq!(std::fs::read(file).unwrap(), b"mine");
+    }
+
+    #[test]
+    fn the_user_an_emulator_has_is_the_one_used() {
+        let emu = tmp("own-user");
+        let mine = emu.join("user/nand/user/save/0000000000000000/0123456789ABCDEF0123456789ABCDEF");
+        std::fs::create_dir_all(&mine).unwrap();
+        let l = SaveLocation { users: Some("{program_dir}/profiles.dat".into()), ..loc("*", "{program_dir}/user/nand/user/save/0000000000000000/*") };
+        let at = Where { install: &emu, program_dir: &emu, rom: Path::new("/g.nsp"), system: "switch", shared: None, provider: None, app_files: None };
+        assert_eq!(folder(&[l], "linux-x86_64", &at).unwrap().dir, mine);
     }
 
     #[test]
@@ -962,11 +1027,14 @@ mod tests {
         let tagged = "zelda [2026-12-15_22-16-30-182].gci";
         std::fs::write(card.join(tagged), b"left over").unwrap();
         std::fs::write(saves.join(tagged), b"tagged").unwrap();
+        assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 0, "not over progress without the player's yes");
+        save_files::choose(&saves, tagged).unwrap();
         assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 1);
         assert_eq!(std::fs::read(card.join("zelda.gci")).unwrap(), b"tagged");
         assert!(!card.join(tagged).exists());
         // A new one does, and the progress it replaces is kept.
         std::fs::write(saves.join("zelda.gci"), b"another").unwrap();
+        save_files::choose(&saves, "zelda.gci").unwrap();
         assert_eq!(put_in_place(&saves, &bridge, rom).unwrap().written, 1);
         assert_eq!(std::fs::read(card.join("zelda.gci")).unwrap(), b"another");
         assert!(saves.join(crate::saves::LOCAL_BACKUPS).join("dusklight-card-a.romora-saves.zip").is_dir());

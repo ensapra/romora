@@ -304,11 +304,10 @@ pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String>
 
 /// The file name of a game's most recent save: in `dir` on this device, else on RomM.
 pub async fn latest_save(lib: &Library, game_id: &str, dir: &Path) -> Option<String> {
-    let local = local_files(dir)
-        .into_iter()
-        .filter_map(|(name, path)| Some((std::fs::metadata(&path).ok().map(|m| mtime(&m))?, name)))
-        .max()
-        .map(|(_, name)| name);
+    let files: Vec<std::path::PathBuf> = local_files(dir).into_values().collect();
+    // By when each save was made: a copied or downloaded file has a newer time of its own.
+    let made = super::made_at(&lib.folder(Place::Saves), &files);
+    let local = made.into_iter().max_by_key(|(_, at)| *at).and_then(|(path, _)| Some(path.file_name()?.to_string_lossy().into_owned()));
     if local.is_some() || !lib.saves_on_romm() {
         return local;
     }

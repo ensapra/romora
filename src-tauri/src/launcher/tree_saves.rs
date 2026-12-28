@@ -103,12 +103,27 @@ pub fn game_folders(dir: &Path, before: &BTreeSet<String>, wrote: &dyn Fn(System
     Ok(files)
 }
 
+fn is_hex(name: &str, len: usize) -> bool {
+    name.len() == len && name.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Which folder of a path is a Switch game's (its title id; `8...` are the system's own).
+fn switch_title(name: &str) -> Option<usize> {
+    let parts: Vec<&str> = name.split('/').collect();
+    parts[..parts.len() - 1].iter().position(|p| is_hex(p, 16) && p.starts_with('0') && p.bytes().any(|b| b != b'0'))
+}
+
 /// Which of a ZIP's files belong in `dir`, and where. One Romora packed is taken as it is. In
 /// another, the saves may sit below the folder's own name (`backup/USA/Card A/x.gci` for
 /// `.../USA/Card A`): then only what is below it counts.
 fn targets(contents: save_files::Contents, dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     if contents.packed {
         return contents.files.into_iter().map(|(name, bytes)| (dir.join(name), bytes)).collect();
+    }
+    let titles = || contents.files.iter().any(|(name, _)| switch_title(name).is_some());
+    if dir.file_name().is_some_and(|n| is_hex(&n.to_string_lossy(), 32)) && titles() {
+        // A Switch user's folder, whose name differs on every device: the game's is what counts.
+        return contents.files.into_iter().filter_map(|(name, bytes)| Some((dir.join(name.split('/').skip(switch_title(&name)?).collect::<PathBuf>()), bytes))).collect();
     }
     let own: Vec<String> = dir.components().rev().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect();
     // How many of the folder's last names an entry's path has in a row, and what follows them.
@@ -210,6 +225,18 @@ mod tests {
         assert_eq!(unpack(&archive, &other, true).unwrap(), 0);
         assert_eq!(unpack(&archive, &other, false).unwrap(), 1);
         assert_eq!(std::fs::read(other.join("save")).unwrap(), b"current");
+    }
+
+    #[test]
+    fn a_switch_save_of_another_user_lands_in_this_ones_folder() {
+        let dir = Path::new("/nand/user/save/0000000000000000/11112222333344445555666677778888");
+        let at = |name: &str| {
+            let files = vec![(name.to_string(), Vec::new()), ("nand/system/save/8000000000000010/su/x".into(), Vec::new())];
+            targets(save_files::Contents { files, packed: false }, dir).into_iter().map(|(p, _)| p.strip_prefix(dir).unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>()
+        };
+        for above in ["", "nand/user/save/0000000000000000/AAAABBBBCCCCDDDDEEEEFFFF00001111/", "AAAABBBBCCCCDDDDEEEEFFFF00001111/"] {
+            assert_eq!(at(&format!("{above}01007EF00011E000/slot/a.sav")), ["01007EF00011E000/slot/a.sav"], "{above}");
+        }
     }
 
     #[test]

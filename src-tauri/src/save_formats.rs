@@ -119,7 +119,9 @@ pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> C
         return if works { Compat::Works } else { Compat::New };
     }
     if m.kind == Kind::Port {
-        return Compat::New;
+        // A console's save file is no port's. Of anything else only the contents can tell.
+        let known = file.rsplit_once('.').is_some_and(|(_, ext)| format_of_ext(catalog, system, ext).is_some() || crate::launcher::is_save_extension(&ext.to_lowercase()));
+        return if known { Compat::New } else { Compat::Unknown };
     }
     let Some(target) = of(m, system) else { return Compat::Unknown };
     let Some((_, ext)) = file.rsplit_once('.') else { return Compat::Unknown };
@@ -131,6 +133,45 @@ pub fn compat(catalog: &[Manifest], m: &Manifest, system: &str, file: &str) -> C
         Some(f) if convertible(system, &f, &target.format) => Compat::Converts,
         Some(_) => Compat::New,
         None => Compat::Unknown,
+    }
+}
+
+/// Whether `m` can use a save file with this extension: its own type, the same layout under
+/// another one, or a layout Romora converts.
+pub fn reads(catalog: &[Manifest], m: &Manifest, system: &str, ext: &str) -> bool {
+    let Some(target) = of(m, system) else { return false };
+    ext.eq_ignore_ascii_case(&target.ext) || format_of_ext(catalog, system, ext).is_some_and(|f| f == target.format || convertible(system, &f, &target.format))
+}
+
+/// [`compat`], by what the file at `path` holds where its name can't tell.
+fn compat_of(catalog: &[Manifest], m: &Manifest, game: &crate::library::GameFile, path: &Path) -> Compat {
+    use crate::save_match::{self, Fits};
+    let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let system = &game.platform;
+    let by_name = compat(catalog, m, system, &file);
+    if by_name == Compat::Works || by_name == Compat::Converts || !path.is_file() {
+        return by_name;
+    }
+    let zip = crate::save_files::is_zip(path);
+    let own = crate::launcher::save_location(&m.saves, crate::catalog::current_platform(), system);
+    let archive = own.and_then(crate::launcher::archive_name).or_else(|| (m.kind == Kind::Port).then(|| format!("{}{PORT_ARCHIVE}", id_file_name(&m.id))));
+    let Some(archive) = archive else {
+        // One save in a ZIP, for an emulator that reads one file.
+        let fits = zip && !file.ends_with(PORT_ARCHIVE) && crate::saves::holds_save_for(path, &game.path, &|ext| reads(catalog, m, system, ext));
+        return if fits { Compat::Works } else { by_name };
+    };
+    let wants = save_match::wants(catalog, m, crate::catalog::current_platform(), &save_match::game_of(game));
+    if !zip && by_name == Compat::New {
+        return by_name;
+    }
+    if file.ends_with(PORT_ARCHIVE) && wants.is_none() {
+        return Compat::New;
+    }
+    let archive = path.with_file_name(archive);
+    match save_match::fits(path, Some(&archive).filter(|a| a.exists()).map(|a| a.as_path()), wants.as_ref(), &save_match::declared(m, own.map(|l| l.path.as_str()))) {
+        Fits::Yes => Compat::Works,
+        Fits::Unsure => Compat::Unknown,
+        Fits::No => Compat::New,
     }
 }
 
@@ -239,7 +280,7 @@ pub fn plan(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, r
 /// `<name>.<time>.bak`. Returns a note for the player.
 pub fn adopt(catalog: &[Manifest], m: &Manifest, system: &str, save_dir: &Path, rom: &Path, choice: SaveChoice) -> Result<Option<String>, String> {
     let Some(target) = of(m, system) else { return Ok(None) };
-    if crate::launcher::names_saves_after_game(m, system) && crate::saves::name_for_emulator(save_dir, rom, &target.ext)? {
+    if crate::launcher::names_saves_after_game(m, system) && crate::saves::name_for_emulator(save_dir, rom, &target.ext, &|ext| reads(catalog, m, system, ext))? {
         log::info!("saves: named a save in {} after its game", save_dir.display());
     }
     let Some(plan) = plan(catalog, m, system, save_dir, rom) else { return Ok(None) };
@@ -303,7 +344,7 @@ pub async fn save_compat(lib: State<'_, Library>, id: String, options: Vec<Strin
         .into_iter()
         .filter_map(|o| {
             let m = catalog.iter().find(|m| m.id == o)?;
-            Some((o, compat(&catalog, m, &game.platform, &file)))
+            Some((o, compat_of(&catalog, m, &game, &game.save_dir.join(&file))))
         })
         .collect();
     Ok(SaveCompat { file: Some(file), options })
@@ -425,6 +466,33 @@ mod tests {
         assert_eq!(convert("snes", "bizhawk-gba", "raw", vec![0; 4], &rom), None);
         assert_eq!(gba_save_size(b"..FLASH1M_V103.."), Some(0x20000));
         assert_eq!(gba_save_size(b"..EEPROM_V124.."), Some(0x2000));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_label_goes_by_what_a_save_holds() {
+        let catalog: Vec<Manifest> = serde_json::from_str(include_str!("../../addons/romora/entries.json")).unwrap();
+        let of = |id: &str| catalog.iter().find(|m| m.id == id).unwrap();
+        let dir = std::env::temp_dir().join(format!("romora-label-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let game = crate::library::GameFile {
+            id: "romm:1".into(), title: "The Legend of Zelda: Ocarina of Time".into(), platform: "switch-2".into(), sha1: None,
+            path: "/roms/oot.nsp".into(), downloaded: true, save_dir: dir.clone(), ra_id: None, igdb: None,
+        };
+        let put = |name: &str, inside: &str| {
+            std::fs::write(dir.join(name), crate::save_files::wrap(&[(inside, b"x")])).unwrap();
+            dir.join(name)
+        };
+        // The file this began with: its name is no archive's, and it works.
+        let own = put("5a3c9e1f0b7d24680000000000000001.zip", "5a3c9e1f0b7d24680000000000000001/slot_00/progress.sav");
+        let emulators = put("switch-saves.romora-saves.zip", "0400486024DEC000/slot_00/progress.sav");
+        for id in ["longshot", "eglantine", "lichii"] {
+            assert_eq!(compat_of(&catalog, of(id), &game, &own), Compat::Works, "{id}");
+            assert_eq!(compat_of(&catalog, of(id), &game, &emulators), Compat::Works, "{id}");
+        }
+        assert_eq!(compat_of(&catalog, of("longshot"), &game, &put("pictures.zip", "a/b.jpg")), Compat::New);
+        // Only on RomM so far: nobody has looked inside.
+        assert_eq!(compat_of(&catalog, of("longshot"), &game, &dir.join("elsewhere.zip")), Compat::Unknown);
         std::fs::remove_dir_all(dir).ok();
     }
 }

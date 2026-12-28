@@ -41,6 +41,8 @@ mod spec;
 mod tree_saves;
 pub(crate) mod unplaced;
 mod status;
+mod switch_users;
+mod unused_saves;
 
 use crate::locks::MutexExt;
 use std::collections::BTreeMap;
@@ -78,7 +80,7 @@ pub async fn check_program_in(folder: &Path, m: &Manifest) -> Result<(), String>
 pub fn is_save_extension(ext: &str) -> bool {
     bridge::SAVE_EXTENSIONS.contains(&ext)
 }
-pub(crate) use bridge::archive_name;
+pub(crate) use bridge::{archive_name, location as save_location};
 #[cfg(test)]
 pub use spec::arg_templates;
 
@@ -174,6 +176,10 @@ pub(crate) async fn takes_saves(app: &AppHandle, game: &GameFile) -> saves::Take
 /// The archive the way this game is played keeps its saves in, when it keeps a folder of them.
 pub(crate) async fn save_archive(app: &AppHandle, game: &GameFile) -> Option<String> {
     let m = choose(app, game, None).await.ok()?;
+    archive_for(app, game, &m).await
+}
+
+async fn archive_for(app: &AppHandle, game: &GameFile, m: &Manifest) -> Option<String> {
     let own = bridge::location(&m.saves, catalog::current_platform(), &game.platform);
     #[cfg(not(target_os = "android"))]
     if m.kind == Kind::Port {
@@ -185,6 +191,8 @@ pub(crate) async fn save_archive(app: &AppHandle, game: &GameFile) -> Option<Str
             return Some(crate::save_formats::port_archive(&m.id));
         }
     }
+    #[cfg(target_os = "android")]
+    let _ = app;
     own.and_then(archive_name)
 }
 
@@ -342,6 +350,7 @@ async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, rec
                 game.downloaded = true;
             }
             session::before_play(saves::sync_game(&app, &id).await, true)?;
+            unused_saves::bring_in(&app, &game, &m).await?;
             pending.saves.restore()?;
             let prepared = recomp::prepare(&app, pending, &game, &m, true).await?;
             prepared.saves.allow_capture()?;
@@ -365,21 +374,29 @@ pub fn running_game(launcher: State<'_, Launcher>) -> Option<String> {
 
 /// Before Play, or again after the player answered: syncs the game's saves (and saves an
 /// Android session left waiting) and returns what the player has to decide, if anything:
-/// RomM unreachable, both copies changed, or a save gone from RomM.
+/// RomM unreachable, both copies changed, a save gone from RomM, or a save that isn't used yet.
 #[tauri::command]
 pub async fn check_saves(app: AppHandle, id: String) -> Result<session::SaveQuestion, String> {
     let lib = app.state::<Library>();
-    if !lib.saves_on_romm() {
-        return Ok(session::SaveQuestion::default());
-    }
-    let game = lib.game_file(&id).await?;
-    let settled = quiet_sync::settle(&app, &id).await;
-    let result = match settled {
-        // Still open (Android): its saves sync once it closes; Play says so.
-        Ok(_) => saves::sync_game(&app, &id).await,
-        Err(e) => Err(e),
+    let game = match lib.game_file(&id).await {
+        Err(_) if !lib.saves_on_romm() => return Ok(session::SaveQuestion::default()),
+        game => game?,
     };
-    Ok(session::SaveQuestion::new(&id, session::When::BeforePlay, result, saves::has_save(&game.save_dir)))
+    let result = if !lib.saves_on_romm() {
+        Ok(saves::Report::default())
+    } else {
+        match quiet_sync::settle(&app, &id).await {
+            // Still open (Android): its saves sync once it closes; Play says so.
+            Ok(_) => saves::sync_game(&app, &id).await,
+            Err(e) => Err(e),
+        }
+    };
+    let mut question = session::SaveQuestion::new(&id, session::When::BeforePlay, result, saves::has_save(&game.save_dir));
+    if let Ok(m) = choose(&app, &game, None).await {
+        question.unused = unused_saves::question(&app, &game, &m, m.build_for(catalog::current_platform())).await;
+        question.program = m.name;
+    }
+    Ok(question)
 }
 
 /// A game's info is open: syncs its saves with RomM so a save uploaded from another device (or

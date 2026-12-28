@@ -127,6 +127,7 @@ impl Saves {
         let files = self.files()?;
         // No local files must not overwrite a downloaded archive on a fresh device.
         if files.is_empty() { return Ok(()); }
+        save_files::before_first_archive(&self.archive)?;
         save_files::pack(&files, &self.archive)?;
         self.set_baseline()
     }
@@ -172,10 +173,13 @@ impl Saves {
     }
 
     /// Puts the game's current save where the port reads it, whatever the file times say.
-    /// Replaced files are kept beside the new ones.
-    pub fn restore(&self) -> Result<(), String> {
-        if self.slots.is_empty() { return Ok(()); }
+    /// Replaced files are kept beside the new ones. Returns the files the player brought that
+    /// hold no save of this port.
+    pub fn restore(&self) -> Result<Vec<String>, String> {
+        if self.slots.is_empty() { return Ok(Vec::new()); }
         self.clear_left_behind()?;
+        let mut unfit = Vec::new();
+        let brought = save_files::next_in(&self.archive, true)?;
         let arrived = save_files::arrived(&self.archive, true)?;
         let contents = if self.archive.exists() { Some(save_files::read(&self.archive)?) } else { None };
         if let Some(contents) = contents {
@@ -193,10 +197,23 @@ impl Saves {
         if !arrived.is_empty() {
             // Into the archive right away, so a failed start can't lose it. A file that isn't
             // for this port changes nothing.
-            if self.put(arrived, false)? > 0 { self.pack()?; }
+            // The port's folders as they are say where a save from elsewhere goes.
+            let known: Vec<String> = self.files()?.into_keys().collect();
+            let arrived = match crate::save_match::learned(arrived.iter().map(|(n, _)| n.as_str()), &known) {
+                Some((from, to)) => crate::save_match::rebase(arrived, &from, &to),
+                None => arrived,
+            };
+            let held = std::fs::read(&self.archive).ok();
+            if self.put(arrived, false)? > 0 {
+                // The player chose this file over the progress there was.
+                if let Some(held) = held { crate::saves::back_up_beside(self.save_dir()?, &self.archive.file_name().unwrap_or_default().to_string_lossy(), &held)?; }
+                self.pack()?;
+            }
+            else { unfit.extend(brought.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned())); }
             save_files::took(self.save_dir()?)?;
         }
-        left_saves::made_right(self.save_dir()?, &self.place())
+        left_saves::made_right(self.save_dir()?, &self.place())?;
+        Ok(unfit)
     }
 
     /// Returns how many of the files are saves of this port.

@@ -148,6 +148,98 @@ fn native_save_tree_round_trips_through_one_archive_without_losing_paths() {
     assert_eq!(std::fs::read(data.join("slots/ignore.txt")).unwrap(), b"keep");
 }
 
+/// Any port, with nothing but the save folder its profile names.
+#[test]
+fn a_save_from_anywhere_is_there_at_a_ports_first_start() {
+    for (name, files) in [
+        ("my backup (3).ZIP", vec![("saves/slot1/game.dat", &b"mine"[..])]),
+        ("x.zip", vec![("PortName-win64/recompdata/saves/slot1/game.dat", &b"mine"[..]), ("PortName-win64/readme.txt", b"hi")]),
+        ("no folder.zip", vec![("slot1/game.dat", &b"mine"[..])]),
+    ] {
+        let f = Fixture::new();
+        let save_dir = f.0.join("synced");
+        std::fs::create_dir_all(&save_dir).unwrap();
+        zip(&save_dir.join(name), &files);
+        let mut value = profile(); value["saves"] = serde_json::json!(["{data}/saves"]);
+        let mut setup = f.load(value).unwrap(); setup.configure(&mut FakeHost::default()).unwrap();
+        let saves = setup.save_bridge(&save_dir, "port").unwrap();
+        saves.collect().unwrap();
+        assert!(saves.restore().unwrap().is_empty());
+        assert_eq!(std::fs::read(f.0.join("install/recompdata/saves/slot1/game.dat")).unwrap(), b"mine", "{name}");
+        // Packed as Romora's own right away, under the usual name.
+        assert!(save_dir.join("port.romora-saves.zip").exists() && save_dir.join(name).exists());
+    }
+}
+
+/// Longshot as the catalog has it: its save is below a user id its profile doesn't name.
+#[test]
+fn longshot_starts_with_any_ocarina_save() {
+    const USER: &str = "5a3c9e1f0b7d24680000000000000001";
+    let entries: Vec<crate::catalog::Manifest> = serde_json::from_str(include_str!("../../../addons/romora/entries.json")).unwrap();
+    let m = entries.iter().find(|m| m.id == "longshot").unwrap();
+    let game = crate::options::Game { platform: "switch-2".into(), title: "The Legend of Zelda: Ocarina of Time".into(), sha1: None, igdb: None };
+    let wants = crate::save_match::wants(&entries, m, "linux-x86_64", &game).unwrap();
+    let eden = format!("nand/user/save/0000000000000000/AAAABBBBCCCCDDDDEEEEFFFF00001111/0400486024DEC000");
+    for played in [false, true] {
+        for folder in ["", USER, &format!("save/{USER}"), "0400486024DEC000", &eden] {
+            let f = Fixture::new();
+            let save_dir = f.0.join("synced");
+            std::fs::create_dir_all(&save_dir).unwrap();
+            let mut value = profile(); value["saves"] = serde_json::json!(["{data}/save"]);
+            let mut setup = f.load(value).unwrap(); setup.configure(&mut FakeHost::default()).unwrap();
+            let saves = setup.save_bridge(&save_dir, "longshot").unwrap();
+            let progress = f.0.join(format!("install/recompdata/save/{USER}/slot_00/progress.sav"));
+            if played {
+                std::fs::create_dir_all(progress.parent().unwrap()).unwrap();
+                std::fs::write(&progress, b"played").unwrap();
+                saves.collect().unwrap();
+            }
+            let file = format!("{USER}.zip");
+            let name = |n: &str| if folder.is_empty() { n.to_string() } else { format!("{folder}/{n}") };
+            zip(&save_dir.join(&file), &[(&name("account.sav"), b"account"), (&name("slot_00/progress.sav"), b"mine")]);
+            if played {
+                // Its progress stays until the player says otherwise.
+                crate::save_match::bring_in(&f.0, &save_dir, &wants).unwrap();
+                saves.restore().unwrap();
+                assert_eq!(std::fs::read(&progress).unwrap(), b"played");
+                crate::save_files::choose(&save_dir, &file).unwrap();
+            }
+            crate::save_match::bring_in(&f.0, &save_dir, &wants).unwrap();
+            assert!(saves.restore().unwrap().is_empty());
+            assert_eq!(std::fs::read(&progress).unwrap(), b"mine", "{folder:?}, played: {played}");
+            assert_eq!(std::fs::read(progress.with_file_name("../account.sav")).unwrap(), b"account");
+        }
+    }
+}
+
+#[test]
+fn a_port_played_before_keeps_its_progress_until_the_player_chooses() {
+    let f = Fixture::new();
+    let save_dir = f.0.join("synced");
+    std::fs::create_dir_all(&save_dir).unwrap();
+    let mut value = profile(); value["saves"] = serde_json::json!(["{data}/saves"]);
+    let mut setup = f.load(value).unwrap(); setup.configure(&mut FakeHost::default()).unwrap();
+    let native = f.0.join("install/recompdata/saves/0123456789abcdef/slot_00/game.dat");
+    std::fs::create_dir_all(native.parent().unwrap()).unwrap();
+    std::fs::write(&native, b"progress").unwrap();
+    // Without the folders above it, and made for another user.
+    zip(&save_dir.join("old.zip"), &[("fedcba9876543210/slot_00/game.dat", b"mine")]);
+    let saves = setup.save_bridge(&save_dir, "port").unwrap();
+    saves.collect().unwrap();
+    saves.restore().unwrap();
+    assert_eq!(std::fs::read(&native).unwrap(), b"progress");
+    let archive = save_dir.join("port.romora-saves.zip");
+    let unused = crate::save_match::undecided(&f.0, &archive, true, None, &["{data}/saves".into()]).expect("it isn't forgotten");
+    assert_eq!(unused.files[0].file_name, "old.zip");
+    crate::save_files::choose(&save_dir, "old.zip").unwrap();
+    let progress = std::fs::read(&archive).unwrap();
+    saves.restore().unwrap();
+    assert!(crate::saves::backed_up_beside(&save_dir, "port.romora-saves.zip", &progress));
+    assert_eq!(std::fs::read(&native).unwrap(), b"mine", "where the port's own save was");
+    assert!(!f.0.join("install/recompdata/saves/fedcba9876543210").exists());
+    assert_eq!(crate::save_match::undecided(&f.0, &archive, true, None, &[]), None);
+}
+
 #[test]
 fn a_ports_save_from_the_playthrough_left_is_backed_up_and_never_collected() {
     let f = Fixture::new();

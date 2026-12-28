@@ -128,6 +128,8 @@ either, its saves stay where Romora never looks and are never synced.
 | `matching` | no | `rom` (default): files named `<ROM name>.<save extension>`. `changed`: for emulators that name saves their own way in a folder shared by every game (a title and hash, Gopher64): all of the game's synced files are put there before it starts, and the files written while it ran are brought back. `tree`: the folder, sub-folders included, is this game's alone (a port's own save folder); it syncs as one archive in the game's save folder. `game_folders`: each sub-folder is one game's saves (PSP `SAVEDATA`, 3DS and Wii title folders); the game's are the ones it wrote while it ran plus the ones it already had, synced as one archive per game |
 | `systems` | no | Only for these consoles (a multi-console emulator whose PSP core saves elsewhere). A location for the game's console wins over the general one |
 | `layout` | no | A name for the save folder's layout, e.g. `psp-savedata`. Entries with the same layout (an emulator and its libretro core, or one emulator on two systems) share the game's archive, so a save made in one is there in the other. Lowercase letters, digits and `-` |
+| `first` | no | What the `*` segments of `path` are called before the program has made them, in order, when they are the same on every device (Azahar's two folders of 32 zeros). The save is then in place at the first start |
+| `users` | no | Switch emulators of the yuzu family (Eden, Eglantine, Lichii): the path of their `profiles.dat`, whose first user names the `*` folder. On computers Romora makes the file with one user when the emulator has none, so the save is in place at the first start; one that is there is never changed |
 | `find` | no | The folder is one the player picks in the program itself (PPSSPP's memory stick, Azahar's user folder). `marker`: a file or folder inside it that proves it is the one (`SYSTEM/ppsspp.ini`); `pick`: the folder Romora suggests and creates (`{storage}/PSP`); `search`: where else to look, two folders deep (the suggested folder's parent when left out). Use `{found}` in `path` for the folder found. Until it is found, Play tells the player which folder to pick |
 
 | `provider` | no | Android: the app shares its own folder through Android's file picker (its document provider; Dolphin's is `{package}.user`). `path` then starts with `{provider}`, e.g. `{provider}/Wii/title/00010000`. The first time the game is played, Android's folder picker opens at that folder and the player taps "Use this folder"; Romora then keeps a private copy of that part of the folder in step (copied in before the game, back after it; nothing is deleted there) |
@@ -135,6 +137,19 @@ either, its saves stay where Romora never looks and are never synced.
 `path` may also hold `*` segments for folders whose names differ per device (3DS
 `Nintendo 3DS/*/*/title/00040000`): the folder there is used, the most recently changed one
 when there are several.
+
+### `[save_shape]`: a port's save inside its folder (optional, rarely needed)
+
+Romora recognises a save by the files in it, not by its name: a ZIP with missing, extra or
+other folders goes where the port's own files are, or below the save folder its setup profile
+names. Only a port that keeps its save below a folder nothing names needs this (Longshot's fixed
+user id).
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `files` | yes | Files that prove a folder holds the save (`slot_*/progress.sav`) |
+| `folder` | yes | Where they belong, starting with the name of the port's save folder (`save/5a3c…0001`) |
+| `same_as` | no | Programs that keep the very same files: `layout` is their `[[saves]]` layout, `folder` the game's folder there (a Switch title id). The newer save goes over to the other before it starts; the player is asked the first time when both have progress |
 
 ### Saves must be declared
 

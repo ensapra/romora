@@ -44,6 +44,7 @@ mod playthroughs;
 mod romm_live;
 mod saves;
 mod save_formats;
+mod save_match;
 mod save_files;
 mod save_support;
 mod favourites;
@@ -268,6 +269,7 @@ pub fn run() {
             saves::restore_save_backup,
             saves::import_save,
             saves::use_save,
+            saves::settle_unused_saves,
             saves::sync_settings,
             saves::set_backups_per_save,
             saves::clear_save_backups,

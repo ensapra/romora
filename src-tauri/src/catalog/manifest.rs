@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::build::{Build, Method};
-use super::saves::{SaveFormat, SaveLocation};
+use super::saves::{SaveFormat, SaveLocation, SaveShape};
 use super::setup::{Bios, Setup};
 use super::source::{Source, SourceRef, clean_id, forge_host_ok, id_for, id_ok};
 use super::{known_platform, platform_ids};
@@ -210,6 +210,9 @@ pub struct Manifest {
     /// whether their current save carries over.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub save_formats: Vec<SaveFormat>,
+    /// Ports: how the save looks inside the save folder, where the setup profile can't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub save_shape: Option<SaveShape>,
     /// Why Romora can't sync its saves (on the platforms where nothing points it at the save
     /// folder), shown to the player, e.g. "it keeps saves as folders per game.".
     #[serde(default)]
@@ -305,6 +308,9 @@ impl Manifest {
             if !word(&f.ext) || !word(&f.format) || f.systems.is_empty() {
                 return Err(format!("{who}: save_formats need systems, an ext like `sav` and a format like `raw`"));
             }
+        }
+        if self.save_shape.as_ref().is_some_and(|s| !s.is_valid()) {
+            return Err(format!("{who}: save_shape needs files and a folder, relative and without `..`"));
         }
         let parts: Vec<&str> = self.source.repo.split('/').collect();
         // An app off any forge (a download page, an app store) is known by its Android app id.

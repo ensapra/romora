@@ -88,10 +88,34 @@ pub async fn use_save(app: AppHandle, lib: State<'_, Library>, id: String, file_
     Ok(report)
 }
 
+/// The player answered which save to play with (`SaveQuestion::unused`): `keep` is one of
+/// `files`, or None for the progress there is. The others aren't asked about again, and stay.
+#[tauri::command]
+pub async fn settle_unused_saves(app: AppHandle, lib: State<'_, Library>, id: String, keep: Option<String>, files: Vec<String>) -> Result<Report, String> {
+    let game = lib.game_file(&id).await?;
+    let own = crate::launcher::save_archive(&app, &game).await;
+    {
+        let _guard = SYNC_LOCK.lock().await;
+        ready_to_change(&lib)?;
+        let held = local_files(&game.save_dir);
+        let others: Vec<String> = files.into_iter().filter(|f| Some(f) != keep.as_ref() && held.contains_key(f)).collect();
+        crate::save_files::skip(&game.save_dir, &others)?;
+        if let (Some(keep), Some(own)) = (keep.as_deref().filter(|k| k.ends_with(crate::save_files::ARCHIVE) && held.contains_key(*k)), &own) {
+            // Another program's save: it goes over this one's at the next start.
+            crate::save_files::join(&game.save_dir, &[own.as_str(), keep])?;
+            return Ok(Report::default());
+        }
+    }
+    match keep {
+        Some(keep) => use_save(app, lib, id, keep).await,
+        None => Ok(Report::default()),
+    }
+}
+
 /// Which of the save folder's files the next start uses, for the way the game is played.
 pub(crate) fn in_use(dir: &Path, names: &[String], rom: &Path, takes: &Takes, archive: Option<&str>) -> BTreeSet<String> {
     if let Some(archive) = archive {
-        let pending = crate::save_files::pending(&dir.join(archive), *takes != Takes::GameFolders).unwrap_or_default();
+        let pending = crate::save_files::next_in(&dir.join(archive), *takes != Takes::GameFolders).unwrap_or_default();
         let last = pending.last().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned());
         return last.into_iter().chain(pending.is_empty().then(|| archive.to_string())).filter(|n| names.contains(n)).collect();
     }
@@ -118,6 +142,11 @@ pub(super) fn use_local(saves_root: &Path, dir: &Path, name: &str, rom: &Path, t
     if let Some(archive) = archive {
         if name == archive {
             crate::save_files::took(dir)?;
+            // Nor does another program's newer save go over it.
+            let others: Vec<String> = local_files(dir).into_keys().filter(|n| n != archive && n.ends_with(crate::save_files::ARCHIVE)).collect();
+            if !others.is_empty() {
+                crate::save_files::skip(dir, &others)?;
+            }
         } else if name.ends_with(crate::save_files::ARCHIVE) {
             return Err("That save belongs to another way to play this game.".into());
         } else if *takes == Takes::GameFolders && !crate::save_files::is_zip(&path) {

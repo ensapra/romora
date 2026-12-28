@@ -57,7 +57,7 @@ pub struct PlayOption {
     pub addon: String,
 }
 
-fn plays(manifest: &Manifest, game: &Game) -> bool {
+pub(crate) fn plays(manifest: &Manifest, game: &Game) -> bool {
     match manifest.kind {
         Kind::Emulator => manifest.systems.iter().any(|s| platforms::same(s, &game.platform)),
         Kind::Port => manifest.games.iter().any(|g| {
