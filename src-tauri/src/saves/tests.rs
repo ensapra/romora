@@ -205,9 +205,9 @@ fn a_zipped_save_is_unpacked_for_an_emulator() {
     let dir = tmp("named");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("upload.zip"), &zip).unwrap();
-    assert!(name_for_emulator(&dir, rom, "sav").unwrap());
+    assert!(name_for_emulator(&dir, rom, "sav", &|e| e == "sav").unwrap());
     assert_eq!(std::fs::read(dir.join("Game.sav")).unwrap(), b"save");
-    assert!(!name_for_emulator(&dir, rom, "sav").unwrap(), "the game has its save now");
+    assert!(!name_for_emulator(&dir, rom, "sav", &|e| e == "sav").unwrap(), "the game has its save now");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

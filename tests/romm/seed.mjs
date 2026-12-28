@@ -77,7 +77,9 @@ const { access_token } = await api("/api/token", { method: "POST", body: form })
 const auth = { authorization: `Bearer ${access_token}` };
 
 // 4. Scan and wait until every game and the BIOS are in.
-await api("/api/tasks/scan", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: "{}" });
+// No sources: RomM would still ask libretro's cover list, where a name close to a test game's
+// stops that game's scan ("Tiny Test" and "Tiny Toon Adventures").
+await api("/api/tasks/scan", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ apis: [] }) });
 for (const end = Date.now() + 120_000; ; ) {
   const page = await api("/api/roms?limit=10", { headers: auth });
   const items = page.items ?? page;

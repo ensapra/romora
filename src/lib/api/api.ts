@@ -111,6 +111,17 @@ export type SaveQuestion = {
   has_save: boolean;
   conflicts: SaveConflict[];
   gone_from_romm: SaveConflict[];
+  /** Saves on this device the game wouldn't start with unless the player says so. */
+  unused?: UnusedSaves | null;
+  /** The port or emulator about to start. */
+  program?: string;
+};
+
+export type UnusedSaves = {
+  /** Newest first. `fits`: whether the program can use it, as far as its contents tell. */
+  files: { file_name: string; saved_at: number; fits: "yes" | "unsure" | "no" }[];
+  /** When the progress the program has now was saved (Unix seconds); null: it has none. */
+  current_at: number | null;
 };
 
 export type SyncReport = {
@@ -543,6 +554,8 @@ export const api = {
   /** Makes a save file the game's current save; what was there goes to the backups first. */
   importSave: (id: string, path: string) => call<SyncReport>("import_save", { id, path }),
   useSave: (id: string, fileName: string) => call<SyncReport>("use_save", { id, fileName }),
+  /** Answers `SaveQuestion.unused`: play with `keep`, or null for the progress there is. */
+  settleUnusedSaves: (id: string, keep: string | null, files: string[]) => call<SyncReport>("settle_unused_saves", { id, keep, files }),
   syncSettings: () => call<SyncSettings>("sync_settings"),
   /** How many save backups this device keeps (and their size); with `remove`, deletes them all. */
   clearSaveBackups: (remove: boolean) => call<{ files: number; bytes: number }>("clear_save_backups", { delete: remove }),

@@ -133,9 +133,12 @@ pub(super) async fn run(
             }
         }
     }
+    if handoff_saves.is_none() {
+        notes.extend(unused_saves::bring_in(app, &game, &m).await?);
+    }
     #[cfg(not(target_os = "android"))]
     let native = if let Some(pending) = native_begin.and_then(|begun| begun.pending) {
-        pending.saves.restore()?;
+        notes.extend(pending.saves.restore()?.iter().map(|file| unused_saves::no_use(file, &m.name)));
         let prepared = recomp::prepare(app, pending, &game, &m, false).await?;
         notes.extend(prepared.notes.clone());
         Some(prepared)
@@ -148,6 +151,9 @@ pub(super) async fn run(
     // the name this one reads.
     let choice = save_choice.unwrap_or(lib.settings().save_conversion);
     notes.extend(crate::save_formats::adopt(&crate::catalog::all(), &m, &game.platform, &game.save_dir, &game.path, choice)?);
+    if handoff_saves.is_none() {
+        notes.extend(unused_saves::seen(app, &game, &m).await?);
+    }
     let manifest_setup = {
         #[cfg(not(target_os = "android"))]
         {
@@ -428,11 +434,11 @@ pub(super) async fn run(
         let emulator_saves = if native_owns_saves || handoff_saves.is_some() {
             None
         } else {
-            bridge::folder(
-                &m.saves,
-                platform,
-                &bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None, provider: None, app_files: None },
-            )
+            let at = bridge::Where { install: &install_dir, program_dir: &cwd, rom: &game.path, system: &game.platform, shared: None, provider: None, app_files: None };
+            if saves::has_save(&game.save_dir) {
+                bridge::prepare_first_run(&m.saves, platform, &at)?;
+            }
+            bridge::folder(&m.saves, platform, &at)
         };
         if let Some(bridge) = &emulator_saves {
             notes.extend(bridge::put_in_place(&game.save_dir, bridge, &game.path)?.note(&m.name));

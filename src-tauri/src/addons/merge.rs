@@ -276,7 +276,7 @@ fn fill_gaps(into: &mut Manifest, other: &Manifest) {
     macro_rules! take {
         ($($f:ident),*) => { $( if into.$f.is_none() { into.$f = other.$f.clone(); } )* };
     }
-    take!(method, requires, description, tier, homepage, added, license, profile, setup, saves_note, updated, popularity, rating, ai, ended, reports);
+    take!(method, requires, description, tier, homepage, added, license, profile, setup, saves_note, save_shape, updated, popularity, rating, ai, ended, reports);
     macro_rules! take_art {
         ($($f:ident),*) => { $( if into.art.$f.is_none() { into.art.$f = other.art.$f.clone(); } )* };
     }

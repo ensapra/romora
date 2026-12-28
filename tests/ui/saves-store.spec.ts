@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, tab, storeEmulator, storeTile } from "./fixtures";
+import { test, expect, gameCard, openLibrary, tab, storeEmulator, storeTile } from "./fixtures";
 
 // Settings › Saves and the Store tab (filters, install, remove). Saves themselves live in
 // the game's info (library.spec.ts).
@@ -181,3 +181,26 @@ test("a copy from elsewhere has to be uninstalled before Romora installs its own
   await install.click();
   await expect(ask).toBeHidden();
 });
+
+for (const [kind, title, pick] of [
+  ["progress", /^Which Pokémon Emerald save do you play with/, "Use my save.zip"],
+  ["several", /^Which Pokémon Emerald save do you play with/, "Use old.zip"],
+  ["unfit", /^Play Pokémon Emerald without this save/, "Start without it"],
+] as const)
+  test(`a save that isn't used yet is asked about before Play (${kind})`, async ({ page }) => {
+    await page.addInitScript((k) => {
+      if (!sessionStorage.getItem("asked")) localStorage.setItem("romora-preview-unused-save", k);
+      sessionStorage.setItem("asked", "1");
+    }, kind);
+    await openLibrary(page);
+    await gameCard(page, "Pokémon Emerald").getByRole("button", { name: /^Play / }).evaluate((el: HTMLElement) => el.click());
+    const ask = page.getByRole("dialog", { name: title });
+    await expect(ask).toBeVisible();
+    if (kind === "progress") await expect(ask.getByRole("radio", { name: "Keep current progress" })).toBeChecked();
+    const answer = ask.getByRole("radio", { name: pick });
+    if (!(await answer.isChecked())) await answer.click();
+    await ask.screenshot({ path: test.info().outputPath("question.png") });
+    await ask.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(ask).toBeHidden();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("romora-preview-unused-save"))).toBeNull();
+  });

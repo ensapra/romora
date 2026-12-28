@@ -27,7 +27,7 @@ function askSaves(game: string, question: SaveQuestion): Promise<SaveAnswer | nu
   return turn;
 }
 
-const nothingToAsk = (q: SaveQuestion) => !q.unreachable && !q.conflicts.length && !q.gone_from_romm.length;
+const nothingToAsk = (q: SaveQuestion) => !q.unreachable && !q.conflicts.length && !q.gone_from_romm.length && !q.unused;
 
 /** Settles a game's saves with the player: before Play (`first` null: checks now) or after the
  * game closed (`first`: what the sync couldn't settle). Nothing is decided without them
@@ -41,21 +41,33 @@ export async function settleSaves(
   when: SaveQuestion["when"] = first?.when ?? "before_play",
 ): Promise<{ offline: boolean } | null> {
   let q = first;
+  let offline = false;
   for (let round = 0; round < 6; round++) {
     q ??= await api.checkSaves(gameId).catch((e): SaveQuestion => ({ game_id: gameId, when, unreachable: String(e), sign_in: false, has_save: true, conflicts: [], gone_from_romm: [] }));
-    q = { ...q, when };
+    // Playing without RomM: what needs RomM waits, which save to use on this device doesn't.
+    q = { ...q, when, ...(offline && { unreachable: null, conflicts: [], gone_from_romm: [] }) };
     if (nothingToAsk(q)) {
-      delete lib.saveIssues[gameId];
-      return { offline: false };
+      if (!offline) delete lib.saveIssues[gameId];
+      return { offline };
     }
     const a = await askSaves(game, q);
     if (a === null) {
-      lib.saveIssues[gameId] = q.unreachable ? "Saves not synced" : q.conflicts.length ? "Save conflict" : "Save gone from RomM";
+      lib.saveIssues[gameId] = q.unreachable ? "Saves not synced" : q.conflicts.length ? "Save conflict" : q.gone_from_romm.length ? "Save gone from RomM" : "Save not used yet";
       if (q.conflicts.length) absorbSaveReport({ uploaded: [], downloaded: [], conflicts: q.conflicts, errors: [] });
       return null;
     }
-    if (a === "offline") return { offline: true };
-    if (a !== "retry") {
+    if (a === "offline") {
+      offline = true;
+      continue;
+    }
+    if (typeof a === "object") {
+      try {
+        await api.settleUnusedSaves(gameId, a.keep, q.unused?.files.map((f) => f.file_name) ?? []);
+      } catch (e) {
+        lib.notice = `${game}'s save was not settled: ${e}`;
+        return null;
+      }
+    } else if (a !== "retry") {
       const files = (q.conflicts.length ? q.conflicts : q.gone_from_romm).map((c) => c.file_name);
       try {
         for (const f of files) await api.resolveSaveConflict(gameId, f, a);

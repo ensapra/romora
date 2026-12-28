@@ -32,6 +32,10 @@ pub struct SaveQuestion {
     pub conflicts: Vec<Conflict>,
     /// On RomM at the last sync, gone from it now.
     pub gone_from_romm: Vec<Conflict>,
+    /// Saves on this device the game wouldn't start with unless the player says so.
+    pub unused: Option<crate::save_match::Unused>,
+    /// The port or emulator about to start.
+    pub program: String,
 }
 
 impl SaveQuestion {
@@ -50,7 +54,7 @@ impl SaveQuestion {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.unreachable.is_none() && self.conflicts.is_empty() && self.gone_from_romm.is_empty()
+        self.unreachable.is_none() && self.conflicts.is_empty() && self.gone_from_romm.is_empty() && self.unused.is_none()
     }
 }
 

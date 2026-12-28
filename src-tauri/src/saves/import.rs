@@ -77,19 +77,37 @@ pub(super) fn imported(picked: &Path, bytes: Vec<u8>, rom: &Path, takes: &Takes)
     Ok(out)
 }
 
-/// A save that reached the folder under another name (uploaded to RomM by hand) becomes the
-/// game's own when an emulator that reads one file has none yet. Returns whether it did.
-pub(crate) fn name_for_emulator(dir: &Path, rom: &Path, reads: &str) -> Result<bool, String> {
+/// Whether `path` is the game's save by its name (`stem`: the game's, in lower case).
+pub(crate) fn is_games_own(path: &Path, stem: &str) -> bool {
+    path.file_stem().is_some_and(|s| s.to_string_lossy().to_lowercase() == stem) && !crate::save_files::is_zip(path)
+}
+
+/// Whether `path`, or the ZIP it is, holds one save with a type the emulator `reads`.
+pub(crate) fn holds_save_for(path: &Path, rom: &Path, reads: &dyn Fn(&str) -> bool) -> bool {
+    let names = match crate::save_files::is_zip(path) {
+        true => std::fs::read(path).ok().and_then(|bytes| imported(path, bytes, rom, &Takes::File(None)).ok()).unwrap_or_default().into_iter().map(|(n, _)| n).collect(),
+        false => vec![path.file_name().unwrap_or_default().to_string_lossy().into_owned()],
+    };
+    names.iter().any(|n| n.rsplit_once('.').is_some_and(|(_, ext)| reads(ext)))
+}
+
+/// A save that reached the folder under another name (uploaded to RomM by hand) is copied to
+/// the name the emulator reads, when the game has none there yet. Of several files, the only
+/// one with a type it `reads`. Returns whether it did.
+pub(crate) fn name_for_emulator(dir: &Path, rom: &Path, ext: &str, reads: &dyn Fn(&str) -> bool) -> Result<bool, String> {
     let stem = rom.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
-    let files = crate::save_files::others(dir);
-    let is_games = |p: &Path| p.file_stem().is_some_and(|s| s.to_string_lossy().to_lowercase() == stem) && !crate::save_files::is_zip(p);
-    // Several can't be told apart: the player imports the one they want.
-    let [only] = files.as_slice() else { return Ok(false) };
-    if stem.is_empty() || is_games(only) {
+    let mut files = crate::save_files::others(dir);
+    if stem.is_empty() || files.iter().any(|p| is_games_own(p, &stem)) {
         return Ok(false);
     }
+    files.retain(|p| !crate::save_files::is_skipped(p));
+    if files.len() > 1 {
+        files.retain(|p| holds_save_for(p, rom, reads));
+    }
+    // Several can't be told apart: the player is asked which one it is.
+    let [only] = files.as_slice() else { return Ok(false) };
     let bytes = std::fs::read(only).map_err(|e| format!("Could not read {}: {e}", only.display()))?;
-    for (name, bytes) in imported(only, bytes, rom, &Takes::File(Some(reads.into())))? {
+    for (name, bytes) in imported(only, bytes, rom, &Takes::File(Some(ext.into())))? {
         write_atomic(&dir.join(name), &bytes)?;
     }
     Ok(true)

@@ -47,6 +47,29 @@
     "bios": { "type": "array", "items": { "$ref": "#/$defs/bios" } },
     "saves": { "type": "array", "items": { "$ref": "#/$defs/saves" } },
     "no_saves": { "type": "boolean", "description": "It keeps no saves Romora could sync." },
+    "save_shape": {
+      "type": "object",
+      "required": ["files", "folder"],
+      "additionalProperties": false,
+      "description": "Ports only: how the save looks inside the save folder, when it is below a folder the setup profile doesn't name (Longshot's fixed user id). Most ports don't need it.",
+      "properties": {
+        "files": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Files that prove a folder holds the save, e.g. slot_*/progress.sav." },
+        "folder": { "type": "string", "minLength": 1, "description": "The folder they belong in, starting with the name of the port's save folder." },
+        "same_as": {
+          "type": "array",
+          "description": "Programs that keep the very same files, so one save moves between them.",
+          "items": {
+            "type": "object",
+            "required": ["layout", "folder"],
+            "additionalProperties": false,
+            "properties": {
+              "layout": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$", "description": "Their save folders' layout." },
+              "folder": { "type": "string", "minLength": 1, "description": "The game's folder there, e.g. its Switch title id." }
+            }
+          }
+        }
+      }
+    },
     "saves_note": { "type": "string", "description": "Why its saves can't sync, in words, when they can't." },
     "save_formats": {
       "type": "array",
@@ -235,6 +258,16 @@
           "type": "string",
           "pattern": "^[a-z0-9-]{1,40}$",
           "description": "Entries whose save folders share one layout (an emulator and its libretro core) name it the same, so their saves are one."
+        },
+        "first": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "What the * segments of path are called before the program has made them, in order, when they are the same everywhere (Azahar): the save is there at the first start."
+        },
+        "users": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Switch emulators of the yuzu family: their profiles.dat, whose first user names the * folder of path. Romora makes it when the emulator has none, so the save is there at the first start."
         },
         "find": {
           "type": "object",

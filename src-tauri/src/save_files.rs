@@ -124,6 +124,33 @@ pub fn pack(files: &BTreeMap<String, PathBuf>, archive: &Path) -> Result<bool, S
     Ok(true)
 }
 
+/// Writes `files` (path in the ZIP -> contents) as an archive Romora packed.
+pub fn pack_bytes(files: &BTreeMap<String, Vec<u8>>, archive: &Path) -> Result<(), String> {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.set_comment(PACKED).map_err(|e| e.to_string())?;
+    let options = zip::write::SimpleFileOptions::default().last_modified_time(zip::DateTime::default());
+    for (name, bytes) in files {
+        zip.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
+        std::io::copy(&mut bytes.as_slice(), &mut zip).map_err(|e| e.to_string())?;
+    }
+    write(archive, &zip.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
+/// The files a ZIP holds, by name, without unpacking them.
+pub fn names(path: &Path) -> Result<Vec<String>, String> {
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for i in 0..zip.len().min(MAX_FILES) {
+        let entry = zip.by_index_raw(i).map_err(|e| e.to_string())?;
+        let name = entry.name().map_err(|e| e.to_string())?.replace('\\', "/");
+        if !entry.is_dir() && !name.ends_with('/') && !junk(&name) {
+            out.push(name);
+        }
+    }
+    Ok(out)
+}
+
 /// A ZIP made elsewhere, for tests.
 #[cfg(test)]
 pub fn wrap(files: &[(&str, &[u8])]) -> Vec<u8> {
@@ -139,6 +166,13 @@ pub fn wrap(files: &[(&str, &[u8])]) -> Vec<u8> {
 /// imported) and that Romora already used: name -> SHA-256.
 pub const USED: &str = ".romora-used.json";
 type Used = BTreeMap<String, String>;
+/// Marks in [`USED`] beside the file names; no file can be called like them. The file the
+/// player chose:
+const CHOSEN: &str = "/chosen";
+/// A file the player said no to, with its content then.
+const SKIPPED: &str = "/skipped/";
+/// Archives of different programs that hold one save, brought from one to the other.
+const TOGETHER: &str = "/together/";
 
 /// Every file in the save folder that isn't a Romora archive, a backup or a temporary file.
 pub fn others(dir: &Path) -> Vec<PathBuf> {
@@ -157,7 +191,89 @@ pub fn others(dir: &Path) -> Vec<PathBuf> {
 }
 
 fn used(dir: &Path) -> Option<Used> {
-    serde_json::from_slice(&std::fs::read(dir.join(USED)).ok()?).ok()
+    let mut used: Used = serde_json::from_slice(&std::fs::read(dir.join(USED)).ok()?).ok()?;
+    // A chosen file that is gone chooses nothing.
+    if used.get(CHOSEN).is_some_and(|name| !dir.join(name).is_file()) {
+        used.remove(CHOSEN);
+    }
+    Some(used)
+}
+
+/// What is noted for `dir`, or what holds before anything was: beside an archive, every file
+/// is history.
+fn used_or_history(dir: &Path) -> Result<Used, String> {
+    let archived = || std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().ends_with(ARCHIVE));
+    match used(dir) {
+        Some(used) => Ok(used),
+        None if archived() => hashes(&others(dir)),
+        None => Ok(Used::new()),
+    }
+}
+
+/// The player's answers in `dir`, which outlive the files being used.
+fn answers(dir: &Path) -> Used {
+    used(dir).unwrap_or_default().into_iter().filter(|(k, _)| k.starts_with(SKIPPED) || k.starts_with(TOGETHER)).collect()
+}
+
+/// The player doesn't want these files used; the same content isn't asked about again.
+pub fn skip(dir: &Path, names: &[String]) -> Result<(), String> {
+    let mut used = used_or_history(dir)?;
+    for name in names {
+        let bytes = std::fs::read(dir.join(name)).map_err(|e| format!("Could not read {name}: {e}"))?;
+        let hash = sha256(&bytes);
+        if !name.ends_with(ARCHIVE) {
+            used.insert(name.clone(), hash.clone());
+        }
+        used.insert(format!("{SKIPPED}{name}"), hash);
+        if used.get(CHOSEN) == Some(name) {
+            used.remove(CHOSEN);
+        }
+    }
+    note_used(dir, &used)
+}
+
+/// Whether the player said no to this file as it is now.
+pub fn is_skipped(path: &Path) -> bool {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return false };
+    let Some(hash) = used(dir).and_then(|u| u.get(&format!("{SKIPPED}{}", name.to_string_lossy())).cloned()) else { return false };
+    std::fs::read(path).is_ok_and(|b| sha256(&b) == hash)
+}
+
+/// These archives hold one save: the newer goes over the older without asking.
+pub fn join(dir: &Path, archives: &[&str]) -> Result<(), String> {
+    if are_joined(dir, archives) {
+        return Ok(());
+    }
+    let mut used = used_or_history(dir)?;
+    for name in archives {
+        used.insert(format!("{TOGETHER}{name}"), String::new());
+        used.remove(&format!("{SKIPPED}{name}"));
+    }
+    note_used(dir, &used)
+}
+
+pub fn are_joined(dir: &Path, archives: &[&str]) -> bool {
+    used(dir).is_some_and(|u| archives.iter().all(|a| u.contains_key(&format!("{TOGETHER}{a}"))))
+}
+
+/// Whether the player chose a file for the next start.
+pub fn has_chosen(dir: &Path) -> bool {
+    used(dir).is_some_and(|u| u.contains_key(CHOSEN))
+}
+
+/// Files in `dir` that are new since the last note; None when nothing was noted yet.
+pub fn new_since(dir: &Path) -> Option<Vec<PathBuf>> {
+    let before = used(dir)?;
+    let files = others(dir);
+    let now = hashes(&files).ok()?;
+    Some(files.into_iter().filter(|p| { let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned(); before.get(&n) != now.get(&n) }).collect())
+}
+
+/// Notes just these files as used.
+pub fn note(dir: &Path, files: &[PathBuf]) -> Result<(), String> {
+    let mut used = used_or_history(dir)?;
+    used.extend(hashes(files)?);
+    note_used(dir, &used)
 }
 
 fn hashes(files: &[PathBuf]) -> Result<Used, String> {
@@ -198,19 +314,35 @@ pub fn pending(archive: &Path, loose: bool) -> Result<Vec<PathBuf>, String> {
         None if archive.exists() => return Ok(Vec::new()),
         None => Used::new(),
     };
+    let chosen = before.get(CHOSEN);
     let mut new: Vec<_> = files.into_iter().filter(|p| {
         let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        before.get(&name) != now.get(&name) && (loose || is_zip(p))
+        chosen.is_none_or(|c| *c == name) && before.get(&name) != now.get(&name) && (loose || is_zip(p))
     }).collect();
     // Of several that arrived together, the last changed goes over the others.
     new.sort_by_key(|p| p.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH));
     Ok(new)
 }
 
-/// What the `pending` files hold, as one set of save files. They go in after the archive.
+/// The `pending` files that go in at the next start. With progress in `archive`, only the one
+/// the player chose does: a save never takes another's place without being asked about.
+pub fn next_in(archive: &Path, loose: bool) -> Result<Vec<PathBuf>, String> {
+    let chosen = archive.parent().is_some_and(has_chosen);
+    if archive.exists() && !chosen { Ok(Vec::new()) } else { pending(archive, loose) }
+}
+
+/// Before the program's first archive is written in `dir`: saves lying there that it never got
+/// stay new, so the player is asked about them instead of them passing for history.
+pub fn before_first_archive(archive: &Path) -> Result<(), String> {
+    let Some(dir) = archive.parent() else { return Ok(()) };
+    if archive.exists() || used(dir).is_some() || others(dir).is_empty() { return Ok(()); }
+    note_used(dir, &Used::new())
+}
+
+/// What the `next_in` files hold, as one set of save files. They go in after the archive.
 /// Call `took` once they are in place.
 pub fn arrived(archive: &Path, loose: bool) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let new = pending(archive, loose)?;
+    let new = next_in(archive, loose)?;
     if let Some(dir) = archive.parent().filter(|dir| archive.exists() && used(dir).is_none()) {
         took(dir)?;
     }
@@ -250,7 +382,9 @@ pub fn forget_used(dir: &Path) -> Result<(), String> {
 
 /// Notes that everything in the save folder has been used.
 pub fn took(dir: &Path) -> Result<(), String> {
-    note_used(dir, &hashes(&others(dir))?)
+    let mut used = answers(dir);
+    used.extend(hashes(&others(dir))?);
+    note_used(dir, &used)
 }
 
 /// Notes files written since `since`, when a game ran: the game made them, nobody brought them.
@@ -260,21 +394,17 @@ pub fn made(dir: &Path, since: SystemTime) -> Result<(), String> {
     if written.is_empty() {
         return Ok(());
     }
-    let archived = std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().ends_with(ARCHIVE));
-    let mut used = match used(dir) {
-        Some(used) => used,
-        None if archived => hashes(&files)?,
-        None => Used::new(),
-    };
-    used.extend(hashes(&written)?);
-    note_used(dir, &used)
+    note(dir, &written)
 }
 
 /// The player chose this file as the save: it alone goes in at the next start, even when
 /// Romora used the same one before.
 pub fn choose(dir: &Path, name: &str) -> Result<(), String> {
-    let mut used = hashes(&others(dir))?;
+    let mut used = answers(dir);
+    used.extend(hashes(&others(dir))?);
     used.remove(name);
+    used.remove(&format!("{SKIPPED}{name}"));
+    used.insert(CHOSEN.into(), name.to_string());
     note_used(dir, &used)
 }
 
@@ -430,9 +560,9 @@ mod tests {
         choose(&d, "any.ext").unwrap();
         assert_eq!(names(), ["any.ext"], "imported again on purpose");
         std::fs::write(d.join("Game.srm"), b"an emulator's").unwrap();
-        assert_eq!(names(), ["Game.srm", "any.ext"]);
+        assert_eq!(names(), ["any.ext"], "the choice goes in alone");
         made(&d, SystemTime::now() + std::time::Duration::from_secs(60)).unwrap();
-        assert_eq!(names(), ["Game.srm", "any.ext"]);
+        assert_eq!(names(), ["any.ext"]);
         std::fs::File::options().write(true).open(d.join("any.ext")).unwrap().set_modified(UNIX_EPOCH).unwrap();
         made(&d, SystemTime::now() - std::time::Duration::from_secs(60)).unwrap();
         assert_eq!(names(), ["any.ext"], "what a game wrote didn't arrive");
@@ -441,6 +571,9 @@ mod tests {
         std::fs::write(&archive, b"zip").unwrap();
         assert!(names().is_empty());
         std::fs::write(d.join("later.sav"), b"x").unwrap();
+        assert!(names().is_empty(), "progress is not replaced without asking");
+        assert_eq!(pending(&archive, true).unwrap(), [d.join("later.sav")]);
+        choose(&d, "later.sav").unwrap();
         assert_eq!(names(), ["later.sav"]);
         std::fs::remove_dir_all(d).ok();
     }

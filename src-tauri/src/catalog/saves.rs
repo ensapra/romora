@@ -38,6 +38,47 @@ pub struct SaveLocation {
     /// player allows Romora to see it once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// What the `*` segments of `path` are called before the program has made them, in order,
+    /// for programs that always use the same names: the save is there at the first start.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<String>,
+    /// The `profiles.dat` of a Switch emulator of the yuzu family, whose user names the `*`
+    /// folder of `path`. Romora makes it when the emulator has none yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub users: Option<String>,
+}
+
+/// How a port's save looks inside its save folder, for ports that keep it below a folder their
+/// setup profile doesn't name (Longshot's fixed user id). Only for those: elsewhere the declared
+/// folders are enough.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveShape {
+    /// Files that prove a folder holds the save (`slot_*/progress.sav`).
+    pub files: Vec<String>,
+    /// The folder they belong in, starting with the name of the port's save folder.
+    pub folder: String,
+    /// Programs that keep the very same files, by their save `layout`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub same_as: Vec<SameSaves>,
+}
+
+/// Where programs sharing a save `layout` keep the files of a [`SaveShape`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SameSaves {
+    pub layout: String,
+    /// The game's folder there (a Switch title id).
+    pub folder: String,
+}
+
+/// A path inside a save folder: relative, and never out of it.
+fn inside(path: &str) -> bool {
+    !path.is_empty() && !path.contains(['\\', ':', '{']) && path.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
+}
+
+impl SaveShape {
+    pub fn is_valid(&self) -> bool {
+        !self.files.is_empty() && self.files.iter().all(|f| inside(f)) && inside(&self.folder) && self.same_as.iter().all(|s| inside(&s.folder) && !s.layout.is_empty())
+    }
 }
 
 /// A save folder the player chooses inside the program (its storage or user folder), which
