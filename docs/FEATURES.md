@@ -152,7 +152,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | One console name everywhere (Library folders, game cards, game info, search, Store): Romora's short curated names first, then RomM's; names RomM leaves blank are filled from its other metadata sources, never a bare slug | ✅ | preview | `consoleName()` in `utils/consoles.ts`; games are renamed once as they load (`api.listGames`) |
 | Ports labelled just "Port"; recomp or decomp is said in the description | ✅ | preview | |
 | Hide AI-generated ports and emulators (Settings › Store › What the Store shows) | ✅ | unit, ui | Uses what the source says ("Made with AI" in the details); ones you installed stay. Off by default, synced |
-| Game and port/emulator info in one shared window: sticky header, Back strip, the list beside it as a rail, optional blurred banner wallpaper (Settings › Appearance) | ✅ | ui, preview | `InfoPane.svelte`; a style change applies to both |
+| Game and port/emulator info in one shared window: sticky header, Back strip, the list beside it as a rail (its covers glide there from the list, and back), optional blurred banner wallpaper (Settings › Appearance) | ✅ | ui, preview | `InfoPane.svelte`; a style change applies to both |
 | Install fill rises like liquid (wavy surface, fully visible up to 100%) with the circular ring recoloured per step | ✅ | preview | |
 | Store Remove: one click, "Removing…" state, no double delete; clear message when Windows blocks it | ✅ | preview | |
 | Library opens from the last RomM list: installed games show and play offline; RomM refreshes in the background | ✅ | unit (atomic save), ci | PR #23 |

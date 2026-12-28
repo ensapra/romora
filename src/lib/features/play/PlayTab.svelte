@@ -17,9 +17,11 @@
   const ready = $derived(lib.games.filter((g) => g.downloaded && lib.setups[g.id]?.installed && (!installStage(g.id) || lib.pullingSave[g.id] !== undefined)));
   let selectedId = $state<string | undefined>();
 
+  let railOpen = false;
   $effect(() => {
-    if (!focusId) return;
-    void tick().then(centerSelected);
+    const opening = !railOpen;
+    railOpen = !!focusId;
+    if (focusId) void tick().then(() => centerSelected(opening));
   });
 </script>
 

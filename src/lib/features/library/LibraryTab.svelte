@@ -44,9 +44,11 @@
     focusId?: string;
   } = $props();
 
+  let railOpen = false;
   $effect(() => {
-    if (!focusId) return;
-    void tick().then(centerSelected);
+    const opening = !railOpen;
+    railOpen = !!focusId;
+    if (focusId) void tick().then(() => centerSelected(opening));
   });
   // A game's options opened from search, or from another tab, sit beside its console's games,
   // never beside the console list (which doesn't fit a single column).

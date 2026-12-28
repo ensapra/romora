@@ -9,9 +9,12 @@
   import { tick } from "svelte";
 
   // Like the games' rail (Library, Home): the opened one sits in the middle.
+  let opening = true;
   $effect(() => {
     void appSheet.id;
-    void tick().then(centerSelected);
+    const first = opening;
+    opening = false;
+    void tick().then(() => centerSelected(first));
   });
 </script>
 
