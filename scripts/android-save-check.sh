@@ -43,7 +43,11 @@ until_ok 60 adb shell "ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1" || fail "The emu
 
 # Signed in, and one game played through Romora before with RetroArch.
 cat > "$work/config.json" <<JSON
-{"source": {"kind": "romm", "url": "http://10.0.2.2:$port", "username": "test", "access_token": "rmm_test", "access_expires_at": 0}}
+{"source": {"kind": "romm", "url": "http://10.0.2.2:$port", "username": "test", "access_expires_at": 0}}
+JSON
+# The sign-in, where Romora keeps it on Android (src-tauri/src/secrets.rs).
+cat > "$work/secrets.json" <<'JSON'
+{"romm": "{\"access_token\": \"rmm_test\", \"refresh_token\": \"\"}"}
 JSON
 echo '{"romm:1": {"choice": "libretro--retroarch"}}' > "$work/play.json"
 echo '{}' > "$work/placed.json"
@@ -52,9 +56,10 @@ owner=$(adb shell stat -c %u "$data" | tr -d '\r')
 adb shell "mkdir -p '$game'"
 adb push "$work/config.json" "$data/config.json" >/dev/null
 adb push "$work/play.json" "$data/play.json" >/dev/null
+adb push "$work/secrets.json" "$data/secrets.json" >/dev/null
 adb push "$work/placed.json" "$data/placed.json" >/dev/null
 adb shell "mv '$data/placed.json' '$game/.romora-placed.json' && touch -d @\$((\$(date +%s) - 600)) '$game/.romora-placed.json'"
-adb shell "chown -R $owner:$owner $data/config.json $data/play.json $data/saves && restorecon -R $data"
+adb shell "chown -R $owner:$owner $data/config.json $data/secrets.json $data/play.json $data/saves && restorecon -R $data"
 
 # Opened once, so Android knows the check. Then Android closes Romora.
 adb logcat -c
