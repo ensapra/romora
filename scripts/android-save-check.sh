@@ -15,6 +15,10 @@ trap 'kill "$romm" 2>/dev/null' EXIT
 
 fail() {
   echo "::error::$1"
+  if [ "$(timeout 10 adb get-state 2>/dev/null)" != device ]; then
+    echo "::error::The emulator itself stopped, so this says nothing about Romora. Run the job again."
+    exit 1
+  fi
   adb shell "cat $data/logs/romora.log" | tail -60
   adb logcat -d > logcat-save-check.txt
   exit 1
@@ -29,8 +33,8 @@ until_ok() {
 log_has() { adb shell "cat $data/logs/romora.log 2>/dev/null" | grep -q "$1"; }
 start() { adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 
-adb root >/dev/null
-adb wait-for-device
+timeout 60 adb root >/dev/null
+timeout 60 adb wait-for-device || fail "The emulator is not there."
 adb shell pm clear "$app" >/dev/null
 adb shell appops set --uid "$app" MANAGE_EXTERNAL_STORAGE allow
 adb shell svc wifi enable
