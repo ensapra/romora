@@ -26,6 +26,7 @@ pub(crate) mod install;
 #[cfg(target_os = "android")]
 mod game_watch;
 mod lifecycle;
+mod outside_saves;
 mod play;
 mod quiet_sync;
 pub use quiet_sync::on_start as sync_waiting_saves;
@@ -706,8 +707,15 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
     }
     let returned = {
         let launcher = app.state::<Launcher>();
-        let Some(claim) = android_focus_changed(&mut launcher.running(), focused) else { return };
+        let claim = android_focus_changed(&mut launcher.running(), focused);
         claim
+    };
+    let Some(returned) = returned else {
+        // Not back from a game Romora started: one may have been played without it.
+        if focused {
+            outside_saves::check(app);
+        }
+        return;
     };
     session_ended(app, returned, SessionCompletion::ReturnedToApp);
 }

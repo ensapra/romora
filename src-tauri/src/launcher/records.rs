@@ -76,6 +76,11 @@ impl Record {
         }
     }
 
+    /// Whether what waits is only from sessions that are over: nothing is being played.
+    pub fn only_ended_sessions(&self) -> bool {
+        !self.pending_sessions.is_empty() && self.pending_sessions.iter().all(|(_, to)| to.is_some())
+    }
+
     /// Its saves came back.
     pub fn saves_are_back(&mut self) {
         self.pending_sync = None;
@@ -217,6 +222,9 @@ mod tests {
         r.wait_for_saves(401);
         assert!(r.wrote(at(150)) && !r.wrote(at(300)) && r.wrote(at(9000)));
         assert_eq!(r.pending_sessions, [(100, Some(200)), (400, None)]);
+        assert!(!r.only_ended_sessions(), "one is still open");
+        r.stop_waiting_from(500);
+        assert!(r.only_ended_sessions());
         r.saves_are_back();
         assert_eq!(r, Record::default());
         r.stop_waiting_from(500);
