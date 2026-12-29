@@ -11,6 +11,7 @@ on:
       - 'src-tauri/android-patch/**'
       - 'src-tauri/src/launcher/android.rs'
       - 'src-tauri/src/launcher/outside_saves.rs'
+      - 'src-tauri/src/launcher/quiet_sync.rs'
       - 'src-tauri/src/background.rs'
       - 'scripts/android-*'
       - '.github/workflows/android-emulator.yml'

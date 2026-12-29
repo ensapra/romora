@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the background save check (src-tauri/src/background.rs) on a running emulator that has
 # Romora installed: a save made while Romora is closed reaches RomM without its window, and the
-# window can then open in the same process. RomM is android-save-check.py on this computer.
+# window can then open in the same process. Then "Sync as soon as I close a game": closing the
+# app a game is played in, and locking the device in it, each send the save. RomM is android-save-check.py on this computer.
 # Used by .github/workflows/android-emulator.yml. Needs an emulator image that allows `adb root`.
 set -u
 app=com.ensapra.romora
@@ -67,11 +68,14 @@ adb shell "rm -f $data/logs/*"
 
 # RetroArch, opened on its own, saves two minutes ago.
 folder=/storage/emulated/0/Romora/retroarch/saves
-adb shell "mkdir -p $folder && printf 'level 2' > '$folder/Test Game.srm' && touch -d @\$((\$(date +%s) - 120)) '$folder/Test Game.srm'"
+adb shell "mkdir -p $folder"
+saves() { adb shell "printf '$1' > '$folder/Test Game.srm'"; }
+saves "level 2"
+adb shell "touch -d @\$((\$(date +%s) - 120)) '$folder/Test Game.srm'"
 
 adb shell cmd jobscheduler run -f "$app" 4201 || fail "Android has no background check to run."
-uploaded() { [ "$(cat "$work/Test Game.srm" 2>/dev/null)" = "level 2" ]; }
-until_ok 90 uploaded || fail "The save did not reach RomM."
+uploaded() { [ "$(cat "$work/Test Game.srm" 2>/dev/null)" = "$1" ]; }
+until_ok 90 uploaded "level 2" || fail "The save did not reach RomM."
 until_ok 60 log_has "Background save check done" || fail "The background check did not finish."
 log_has "started on" && fail "Romora's window opened during the background check."
 pid=$(adb shell pidof "$app")
@@ -86,3 +90,44 @@ adb exec-out screencap -p > save-check-opened.png || true
 adb logcat -d > logcat-save-check.txt
 grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodError|UnsatisfiedLinkError|The background save check failed" logcat-save-check.txt && fail "Romora logged a crash."
 echo "Romora then opened in the same process."
+
+# "Sync as soon as I close a game". Android's Settings app stands in for RetroArch.
+player=com.android.settings
+adb shell appops set "$app" android:get_usage_stats allow
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell "kill -9 \$(pidof $app)"
+sleep 2
+sed 's/"background_saves"/"instant_saves"/' "$work/config.json" > "$work/instant.json"
+adb push "$work/instant.json" "$data/config.json" >/dev/null
+echo '{"id": "retroarch", "version": "1", "file": "retroarch.apk", "path": "", "package": "'"$player"'"}' > "$work/romora.json"
+adb push "$work/romora.json" "$data/romora.json" >/dev/null
+adb shell "mkdir -p $data/emulators/retroarch && mv $data/romora.json $data/emulators/retroarch/ && chown -R $owner:$owner $data/emulators $data/config.json && restorecon -R $data"
+start
+watching() { adb shell pidof "$app" >/dev/null && adb shell dumpsys activity services "$app" | grep -q "SaveWatchService.*}" && adb shell dumpsys activity services "$app" | grep -q "isForeground=true"; }
+until_ok 60 watching || fail "Romora did not start waiting for games to close."
+sleep 5
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell "kill -9 \$(pidof $app)"
+adb shell "rm -f $data/logs/*"
+until_ok 90 watching || fail "Android did not start the wait for games again after ending Romora."
+
+adb shell am start -a android.settings.SETTINGS >/dev/null
+sleep 8
+saves "level 3"
+adb shell input keyevent KEYCODE_HOME
+until_ok 60 uploaded "level 3" || fail "Closing the game did not send its save."
+echo "Closing the game sent its save."
+sleep 5
+adb shell am start -a android.settings.SETTINGS >/dev/null
+sleep 8
+saves "level 4"
+adb shell input keyevent KEYCODE_SLEEP
+until_ok 60 uploaded "level 4" || fail "Locking the device did not send the save."
+adb shell input keyevent KEYCODE_WAKEUP
+log_has "started on" && fail "Romora's window opened by itself."
+echo "Locking the device sent the save. Neither opened Romora's window."
+adb logcat -d > logcat-save-check.txt
+grep -E "FATAL EXCEPTION.*romora|UnsatisfiedLinkError|The background save check failed" logcat-save-check.txt && fail "Romora logged a crash."
+exit 0

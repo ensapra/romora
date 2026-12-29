@@ -8,8 +8,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -159,6 +161,17 @@ object GameWatch {
  */
 class GameWatchService : Service() {
   private val handler = Handler(Looper.getMainLooper())
+  /** Locking the device with the game open: what it saved so far syncs then. */
+  private val locked = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+      if (GameWatch.attached) SaveCheck.now(context)
+    }
+  }
+
+  override fun onCreate() {
+    super.onCreate()
+    ContextCompat.registerReceiver(this, locked, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -212,6 +225,7 @@ class GameWatchService : Service() {
 
   override fun onDestroy() {
     handler.removeCallbacksAndMessages(null)
+    unregisterReceiver(locked)
     super.onDestroy()
   }
 

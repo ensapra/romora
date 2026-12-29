@@ -483,6 +483,21 @@ pub(super) async fn settle_later(core: &Core, game_id: &str) -> bool {
     false
 }
 
+/// Syncs what a game has saved so far, when the device is locked in it: the player may go on, so
+/// its saves stay waiting and anything to decide is asked once it closes.
+#[cfg(target_os = "android")]
+pub(super) async fn sync_while_open(core: &Core, game_id: &str) {
+    let synced = match collect_in(core, game_id).await {
+        Ok(Waiting::Collected) => saves::sync_game(&core.library, game_id).await,
+        Ok(waiting) => return log::info!("game {game_id}: not synced on lock: {waiting:?}"),
+        Err(e) => Err(e),
+    };
+    match synced {
+        Ok(report) => log::info!("game {game_id}: synced on lock: {report:?}"),
+        Err(e) => log::info!("game {game_id}: not synced on lock: {e}"),
+    }
+}
+
 /// Whether a sync left something only the player can decide.
 fn undecided(report: &saves::Report) -> bool {
     !report.conflicts.is_empty() || !report.gone_from_romm.is_empty()

@@ -156,6 +156,11 @@ pub(crate) fn schedule_save_check(on: bool) -> Result<(), String> {
     call_romora_static("dev.romora.app.SaveCheck", "schedule", &[if on { "true" } else { "false" }], false).map(drop)
 }
 
+/// Keeps Romora running to see games close (android/SaveWatchService.kt), or stops that.
+pub(crate) fn watch_saves(on: bool) -> Result<(), String> {
+    call_romora_static("dev.romora.app.SaveWatch", "set", &[if on { "true" } else { "false" }], false).map(drop)
+}
+
 const SECOND_SCREEN: &str = "dev.romora.app.SecondScreen";
 
 /// Whether the game (or another app) covers the art on the other screen, so Romora getting the

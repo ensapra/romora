@@ -24,6 +24,8 @@ import kotlin.concurrent.thread
 object SaveCheck {
   private const val TAG = "RomoraSaveCheck"
   private const val JOB = 4201
+  /** The check as soon as a game closed. */
+  const val NOW = 4203
   private const val EVERY_MS = 15 * 60 * 1000L
   private const val CHANNEL = "save_check"
   private const val NOTICE = 4202
@@ -45,17 +47,41 @@ object SaveCheck {
     if (jobs.schedule(job) != JobScheduler.RESULT_SUCCESS) throw IllegalStateException("Android did not accept the background check")
   }
 
+  /**
+   * A game left the screen, or the device was locked in it: checks right away. As a job, so Android
+   * keeps the device awake for it and waits for a connection when there is none.
+   */
+  fun now(context: Context) {
+    val jobs = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+    fun job(fast: Boolean) = JobInfo.Builder(NOW, ComponentName(context, SaveCheckJob::class.java))
+      .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+      .apply { if (fast && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setExpedited(true) }
+      .build()
+    // Android allows only so many of the fast ones a day.
+    if (jobs.schedule(job(true)) != JobScheduler.RESULT_SUCCESS) jobs.schedule(job(false))
+  }
+
+  /** The apps games are played in, by Android app id. Call it off the main thread. */
+  fun playedIn(context: Context): Set<String> {
+    System.loadLibrary("romora_lib")
+    val app = context.applicationContext
+    val apps = JSONArray(apps(app, app.applicationInfo.dataDir, app.cacheDir.absolutePath))
+    return (0 until apps.length()).map { apps.getString(it) }.toSet()
+  }
+
   /** Looks for new saves and syncs them; blocks until done. */
-  fun run(context: Context) {
+  fun run(context: Context, closed: Boolean) {
     System.loadLibrary("romora_lib")
     val app = context.applicationContext
     // Tauri's config and data folder on Android (its PathPlugin) is the app's data folder.
-    val asks = JSONArray(check(app, app.applicationInfo.dataDir, app.cacheDir.absolutePath))
+    val asks = JSONArray(check(app, app.applicationInfo.dataDir, app.cacheDir.absolutePath, closed))
     notify(app, (0 until asks.length()).map { asks.getString(it) })
   }
 
   /** The names of the games whose saves need the player's decision, as a JSON list. */
-  private external fun check(context: Context, dataDir: String, cacheDir: String): String
+  private external fun check(context: Context, dataDir: String, cacheDir: String, closed: Boolean): String
+
+  private external fun apps(context: Context, dataDir: String, cacheDir: String): String
 
   /** Tells the player which games need a decision: once for the same games, not at every check. */
   private fun notify(context: Context, games: List<String>) {
@@ -95,7 +121,7 @@ class SaveCheckJob : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
     thread(name = "romora-save-check") {
       try {
-        SaveCheck.run(this)
+        SaveCheck.run(this, closed = params.jobId == SaveCheck.NOW)
       } catch (e: Throwable) {
         SaveCheck.failed(e)
       }
@@ -105,6 +131,9 @@ class SaveCheckJob : JobService() {
     return true
   }
 
-  /** Android wants it to end (no connection any more, or it took too long): the next one carries on. */
-  override fun onStopJob(params: JobParameters): Boolean = false
+  /**
+   * Android wants it to end (no connection any more, or it took too long): the next one carries
+   * on, and one for a game that closed is tried again.
+   */
+  override fun onStopJob(params: JobParameters): Boolean = params.jobId == SaveCheck.NOW
 }

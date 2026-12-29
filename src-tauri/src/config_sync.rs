@@ -35,7 +35,7 @@ fn targets(app: &AppHandle) -> Vec<Target> {
     for i in installed {
         let Some(m) = catalog::find(&i.id) else { continue };
         let Some(setup) = m.setup.as_ref().filter(|s| !s.sync.is_empty()) else { continue };
-        let values = folder_values(app, &m, &i, &emulators);
+        let values = folder_values(&m, &i, &emulators);
         for file in &setup.sync {
             let Some((format, template)) = file.file_for(setup, platform) else { continue };
             let Some((values, program, install)) = &values else { continue };
@@ -67,7 +67,7 @@ fn targets(app: &AppHandle) -> Vec<Target> {
 
 /// The placeholders for an installed program's config paths, with its program and install
 /// folder. On Android only Romora's shared folder (`{shared}`) is reachable.
-fn folder_values(app: &AppHandle, m: &Manifest, i: &crate::apps::Installed, emulators: &Path) -> Option<(autosetup::Values, PathBuf, PathBuf)> {
+fn folder_values(m: &Manifest, i: &crate::apps::Installed, emulators: &Path) -> Option<(autosetup::Values, PathBuf, PathBuf)> {
     if cfg!(target_os = "android") {
         let shared = crate::platform::applications::shared_root()?;
         let mut v = autosetup::Values::default();
