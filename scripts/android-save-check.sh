@@ -41,7 +41,7 @@ until_ok 60 adb shell "ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1" || fail "The emu
 cat > "$work/config.json" <<JSON
 {"source": {"kind": "romm", "url": "http://10.0.2.2:$port", "username": "test", "access_token": "rmm_test", "access_expires_at": 0}}
 JSON
-echo '{"romm:1": {"choice": "retroarch"}}' > "$work/play.json"
+echo '{"romm:1": {"choice": "libretro--retroarch"}}' > "$work/play.json"
 echo '{}' > "$work/placed.json"
 game="$data/saves/gba/Test Game"
 owner=$(adb shell stat -c %u "$data" | tr -d '\r')
@@ -94,7 +94,7 @@ echo "Romora then opened in the same process."
 # As soon as a game closes. Android's Settings app stands in for RetroArch.
 player=com.android.settings
 adb shell appops set "$app" android:get_usage_stats allow
-echo '{"id": "retroarch", "version": "1", "file": "retroarch.apk", "path": "", "package": "'"$player"'"}' > "$work/romora.json"
+echo '{"id": "libretro--retroarch", "version": "1", "file": "retroarch.apk", "path": "", "package": "'"$player"'"}' > "$work/romora.json"
 adb push "$work/romora.json" "$data/romora.json" >/dev/null
 adb shell "mkdir -p $data/emulators/retroarch && mv $data/romora.json $data/emulators/retroarch/ && chown -R $owner:$owner $data/emulators && restorecon -R $data"
 watching() { adb shell pidof "$app" >/dev/null && adb shell dumpsys activity services "$app" | grep -q "SaveWatchService.*}" && adb shell dumpsys activity services "$app" | grep -q "isForeground=true"; }
