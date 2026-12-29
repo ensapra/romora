@@ -172,9 +172,7 @@ pub fn run() {
             launcher::container_rescue::start(app.handle());
             // Syncs right away the saves a game left waiting: Android may have closed Romora during play.
             launcher::sync_waiting_saves(app.handle());
-            if let Err(e) = background::apply(&library.settings()) {
-                log::warn!("The background save check could not be set up: {e}");
-            }
+            background::apply(&background::Core::of(app.handle()));
             app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
             #[cfg(target_os = "android")]
@@ -295,9 +293,6 @@ pub fn run() {
             downloads::install_app,
             apps::uninstall_app,
             apps::link_app,
-            background::background_saves,
-            background::set_background_saves,
-            background::set_instant_saves,
             platform::patched::app_patching,
             platform::patched::set_app_patching,
             platform::patched::needs_reinstall,

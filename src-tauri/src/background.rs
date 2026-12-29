@@ -12,7 +12,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::launcher::Launcher;
 use crate::library::Library;
-use crate::settings::Settings;
 
 /// Where Romora keeps its own files.
 #[derive(Clone)]
@@ -51,58 +50,20 @@ impl Core {
     }
 }
 
-/// The settings page: whether this device can check in the background, and whether it does.
-#[derive(serde::Serialize)]
-pub struct State {
-    available: bool,
-    on: bool,
-    /// As soon as a game closes (android/SaveWatchService.kt).
-    instant: bool,
-}
-
-#[tauri::command]
-pub fn background_saves(lib: tauri::State<'_, Library>) -> State {
-    let settings = lib.settings();
-    State { available: cfg!(target_os = "android"), on: settings.background_saves, instant: settings.instant_saves }
-}
-
-#[tauri::command]
-pub fn set_background_saves(lib: tauri::State<'_, Library>, on: bool) -> Result<(), String> {
-    save(&lib, |s| s.background_saves = on)
-}
-
-/// Seeing a game close takes "Usage access", so turning this on opens its settings screen when
-/// Romora doesn't have it yet.
-#[tauri::command]
-pub fn set_instant_saves(app: AppHandle, lib: tauri::State<'_, Library>, on: bool) -> Result<(), String> {
-    save(&lib, |s| s.instant_saves = on)?;
-    #[cfg(target_os = "android")]
-    if on && !crate::launcher::android::usage_access() {
-        crate::platform::applications::open_android_permission(app, "usage_access".into())?;
-    }
-    #[cfg(not(target_os = "android"))]
-    let _ = app;
-    Ok(())
-}
-
-fn save(lib: &Library, change: impl Fn(&mut Settings)) -> Result<(), String> {
-    let mut settings = lib.settings();
-    change(&mut settings);
-    apply(&settings)?;
-    lib.update_config(|c| change(&mut c.settings))
-}
-
-/// Asks Android to run the check now and then, and to keep Romora running to see games close; or
-/// to stop. The check also runs for the latter: it catches what was missed.
-pub fn apply(settings: &Settings) -> Result<(), String> {
+/// Has Android keep Romora running to see games close (android/SaveWatchService.kt) and check now
+/// and then for what that missed; or stop both while there is nothing to sync: no RomM, or no
+/// game played through Romora yet.
+pub fn apply(core: &Core) {
     #[cfg(target_os = "android")]
     {
-        crate::launcher::android::schedule_save_check(settings.background_saves || settings.instant_saves)?;
-        crate::launcher::android::watch_saves(settings.instant_saves)?;
+        use crate::launcher::android::{schedule_save_check, watch_saves};
+        let on = core.library.saves_on_romm() && !core.launcher.records.choices().is_empty();
+        if let Err(e) = schedule_save_check(on).and_then(|()| watch_saves(on)) {
+            log::warn!("The background save check could not be set up: {e}");
+        }
     }
     #[cfg(not(target_os = "android"))]
-    let _ = settings;
-    Ok(())
+    let _ = core;
 }
 
 /// [`Core`], ready to use with or without the window.
@@ -122,13 +83,7 @@ fn open(dirs: &Dirs) -> &'static Core {
 /// Returns the games whose saves the player has to decide about, by name.
 #[cfg(target_os = "android")]
 fn check(dirs: &Dirs, closed: bool) -> Vec<String> {
-    let core = open(dirs);
-    let settings = core.library.settings();
-    // Locking the device in a game Romora started always syncs it.
-    if !settings.background_saves && !settings.instant_saves && !(closed && core.launcher.is_playing()) {
-        return Vec::new();
-    }
-    tauri::async_runtime::block_on(crate::launcher::check_saves_now(core, closed))
+    tauri::async_runtime::block_on(crate::launcher::check_saves_now(open(dirs), closed))
 }
 
 /// The apps games are played in, by Android app id.

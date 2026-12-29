@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the background save check (src-tauri/src/background.rs) on a running emulator that has
 # Romora installed: a save made while Romora is closed reaches RomM without its window, and the
-# window can then open in the same process. Then "Sync as soon as I close a game": closing the
+# window can then open in the same process. Then, as soon as a game closes: closing the
 # app a game is played in, and locking the device in it, each send the save. RomM is android-save-check.py on this computer.
 # Used by .github/workflows/android-emulator.yml. Needs an emulator image that allows `adb root`.
 set -u
@@ -37,10 +37,9 @@ adb shell svc wifi enable
 adb shell svc data enable
 until_ok 60 adb shell "ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1" || fail "The emulator has no connection."
 
-# Signed in, with the setting on, and one game played through Romora before with RetroArch.
+# Signed in, and one game played through Romora before with RetroArch.
 cat > "$work/config.json" <<JSON
-{"source": {"kind": "romm", "url": "http://10.0.2.2:$port", "username": "test", "access_token": "rmm_test", "access_expires_at": 0},
- "settings": {"background_saves": true}}
+{"source": {"kind": "romm", "url": "http://10.0.2.2:$port", "username": "test", "access_token": "rmm_test", "access_expires_at": 0}}
 JSON
 echo '{"romm:1": {"choice": "retroarch"}}' > "$work/play.json"
 echo '{}' > "$work/placed.json"
@@ -91,19 +90,12 @@ adb logcat -d > logcat-save-check.txt
 grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodError|UnsatisfiedLinkError|The background save check failed" logcat-save-check.txt && fail "Romora logged a crash."
 echo "Romora then opened in the same process."
 
-# "Sync as soon as I close a game". Android's Settings app stands in for RetroArch.
+# As soon as a game closes. Android's Settings app stands in for RetroArch.
 player=com.android.settings
 adb shell appops set "$app" android:get_usage_stats allow
-adb shell input keyevent KEYCODE_HOME
-sleep 3
-adb shell "kill -9 \$(pidof $app)"
-sleep 2
-sed 's/"background_saves"/"instant_saves"/' "$work/config.json" > "$work/instant.json"
-adb push "$work/instant.json" "$data/config.json" >/dev/null
 echo '{"id": "retroarch", "version": "1", "file": "retroarch.apk", "path": "", "package": "'"$player"'"}' > "$work/romora.json"
 adb push "$work/romora.json" "$data/romora.json" >/dev/null
-adb shell "mkdir -p $data/emulators/retroarch && mv $data/romora.json $data/emulators/retroarch/ && chown -R $owner:$owner $data/emulators $data/config.json && restorecon -R $data"
-start
+adb shell "mkdir -p $data/emulators/retroarch && mv $data/romora.json $data/emulators/retroarch/ && chown -R $owner:$owner $data/emulators && restorecon -R $data"
 watching() { adb shell pidof "$app" >/dev/null && adb shell dumpsys activity services "$app" | grep -q "SaveWatchService.*}" && adb shell dumpsys activity services "$app" | grep -q "isForeground=true"; }
 until_ok 60 watching || fail "Romora did not start waiting for games to close."
 sleep 5

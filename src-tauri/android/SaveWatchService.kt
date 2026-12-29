@@ -17,21 +17,23 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
-/** "Sync as soon as I close a game" (Settings › Saves): turns [SaveWatchService] on and off. */
+/** Turns [SaveWatchService] on and off: on while saves sync with RomM (src/background.rs). */
 object SaveWatch {
   private const val TAG = "RomoraSaveWatch"
   private const val ON = "instant"
 
-  /** Called at each start of Romora too. */
+  /** Called whenever Romora opens or comes back to the front. */
   @JvmStatic
   fun set(context: Context, on: String) {
     val app = context.applicationContext
     prefs(app).edit().putBoolean(ON, on == "true").apply()
-    if (on == "true") start(app) else app.stopService(Intent(app, SaveWatchService::class.java))
+    if (on != "true") app.stopService(Intent(app, SaveWatchService::class.java))
+    else if (!SaveWatchService.running) start(app)
   }
 
   fun isOn(context: Context) = prefs(context).getBoolean(ON, false)
@@ -58,7 +60,7 @@ class SaveWatchStart : BroadcastReceiver() {
 /**
  * Keeps Romora running, with a notification, and has the saves checked ([SaveCheck.now]) when an
  * app games are played in leaves the screen or the device is locked in it. It sees that through
- * "Usage access"; without it, every lock checks. Looks only while the screen is on. Android
+ * "Usage access", which its notification asks for; without it, every lock checks. Looks only while the screen is on. Android
  * starts it again if it ended Romora.
  */
 class SaveWatchService : Service() {
@@ -68,6 +70,8 @@ class SaveWatchService : Service() {
   private var front: String? = null
   private var frontSince = 0L
   private var lookedAt = 0L
+  /** Whether the notification last said that Usage access is missing. */
+  private var asks: Boolean? = null
 
   private val tick = object : Runnable {
     override fun run() {
@@ -116,10 +120,12 @@ class SaveWatchService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    running = true
     return START_STICKY
   }
 
   override fun onDestroy() {
+    running = false
     unregisterReceiver(screen)
     thread.quitSafely()
     super.onDestroy()
@@ -127,7 +133,9 @@ class SaveWatchService : Service() {
 
   /** Follows which app is on screen since the last look, and checks the saves when a game's left it. */
   private fun look() {
-    if (!GameWatch.hasUsageAccess(this)) {
+    val access = GameWatch.hasUsageAccess(this)
+    if (asks != !access) getSystemService(NotificationManager::class.java)?.notify(NOTICE, notification())
+    if (!access) {
       front = null
       return
     }
@@ -167,12 +175,16 @@ class SaveWatchService : Service() {
         },
       )
     }
-    val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
+    val ask = !GameWatch.hasUsageAccess(this)
+    asks = ask
+    val screen = if (ask) Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS) else packageManager.getLaunchIntentForPackage(packageName)
+    val open = screen?.let {
       PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
     return NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(android.R.drawable.stat_notify_sync)
-      .setContentTitle("Saves sync when you close a game")
+      .setContentTitle(if (ask) "Saves sync when you lock the device" else "Saves sync when you close a game")
+      .setContentText(if (ask) "Tap to allow Usage access for Romora, so they also sync when you close a game." else null)
       .setContentIntent(open)
       .setOngoing(true)
       .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -181,6 +193,8 @@ class SaveWatchService : Service() {
   }
 
   companion object {
+    @Volatile
+    var running = false
     private const val TAG = "RomoraSaveWatch"
     private const val CHANNEL = "save_watch"
     private const val NOTICE = 4204

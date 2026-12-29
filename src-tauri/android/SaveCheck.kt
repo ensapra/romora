@@ -16,7 +16,7 @@ import org.json.JSONArray
 import kotlin.concurrent.thread
 
 /**
- * The background save check (Settings › Saves): Android starts [SaveCheckJob] now and then, also
+ * The background save check: Android starts [SaveCheckJob] now and then, also
  * after a restart of the device, and Rust (src/background.rs) looks for new saves and syncs them.
  * Romora's window isn't opened. Android decides the exact moment: at most every 15 minutes, less
  * often while the device sleeps, and only with a connection.

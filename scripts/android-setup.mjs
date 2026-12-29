@@ -105,10 +105,10 @@ if (!manifestText.includes("SaveCheckJob")) {
   const job = `<service android:name="dev.romora.app.SaveCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />`;
   manifestText = manifestText.replace(/<\/application>/, `${job}</application>`);
 }
-// "Sync as soon as I close a game" (SaveWatchService.kt): keeps Romora running, also from a
+// Saves sync as soon as a game closes (SaveWatchService.kt): keeps Romora running, also from a
 // restart of the device and after Romora updated itself.
 if (!manifestText.includes("SaveWatchService")) {
-  const service = `<service android:name="dev.romora.app.SaveWatchService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Romora running, when the player turned that on, so a game's saves sync to their RomM server as soon as it closes." /></service>`;
+  const service = `<service android:name="dev.romora.app.SaveWatchService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Romora running so a game's saves sync to their RomM server as soon as it closes." /></service>`;
   const starts = `<receiver android:name="dev.romora.app.SaveWatchStart" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>`;
   manifestText = manifestText.replace(/<\/application>/, `${service}${starts}</application>`);
 }

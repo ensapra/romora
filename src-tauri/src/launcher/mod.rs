@@ -713,6 +713,11 @@ pub fn on_focus_changed(app: &AppHandle, focused: bool) {
     if !cfg!(target_os = "android") {
         return;
     }
+    // The player may have signed in, or played a first game, since Romora started.
+    if focused {
+        let core = Core::of(app);
+        tauri::async_runtime::spawn_blocking(move || crate::background::apply(&core));
+    }
     // With two screens, a touch on Romora beside the running game gives it the focus too.
     #[cfg(target_os = "android")]
     if focused && app.state::<Launcher>().is_playing() && android::game_in_front() {

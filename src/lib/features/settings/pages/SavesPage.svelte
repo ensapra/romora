@@ -3,7 +3,6 @@
   import ChoiceControl from "$lib/ui/ChoiceControl.svelte";
   import SettingGroup from "$lib/ui/SettingGroup.svelte";
   import SettingRow from "$lib/ui/SettingRow.svelte";
-  import Toggle from "$lib/ui/Toggle.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import { api, type SaveChoice, type SetupState } from "$lib/api/api";
   import { formatBytes, plural } from "$lib/utils/format";
@@ -18,19 +17,6 @@
   ];
   let backupsPerSave = $state(10);
   let saveConversion = $state<SaveChoice>("ask");
-  /** Android: looking for new saves without Romora open. */
-  let background = $state({ available: false, on: false, instant: false });
-  let backgroundError = $state("");
-  async function toggle(which: "on" | "instant") {
-    background[which] = !background[which];
-    backgroundError = "";
-    try {
-      await (which === "on" ? api.setBackgroundSaves : api.setInstantSaves)(background[which]);
-    } catch (e) {
-      background[which] = !background[which];
-      backgroundError = String(e);
-    }
-  }
   /** The save backups on this device, null until counted. */
   let kept = $state<{ files: number; bytes: number } | null>(null);
   let clearing = $state(false);
@@ -75,24 +61,11 @@
         saveConversion = s.save_conversion;
       })
       .catch(() => {});
-    api.backgroundSaves().then((b) => (background = b)).catch(() => {});
     void count();
   });
 </script>
 
 <p class="muted small">Saves and backups are kept in the saves folder selected in Library settings. Sign in under RomM to also upload saves automatically.</p>
-
-{#if background.available}
-  <SettingGroup heading="In the background">
-    <Toggle checked={background.instant} onclick={() => toggle("instant")}>
-      <span>Sync as soon as I close a game<span class="muted sub">Also when you lock the device in it, and when you opened the emulator yourself. Keeps a small notification, and needs Android's "Usage access" to see the game close. Needs RomM</span></span>
-    </Toggle>
-    <Toggle checked={background.on} onclick={() => toggle("on")}>
-      <span>Check for new saves in the background<span class="muted sub">Uploads what you saved in an emulator without opening Romora, about every 15 minutes, less often while the device sleeps. Also after a restart. Needs RomM</span></span>
-    </Toggle>
-    {#if backgroundError}<p class="error small" role="alert">{backgroundError}</p>{/if}
-  </SettingGroup>
-{/if}
 
 <SettingGroup heading="Save behavior">
   <SettingRow controlId="settings-backups-per-save">

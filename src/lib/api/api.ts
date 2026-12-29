@@ -603,11 +603,6 @@ export const api = {
   /** Android: whether apps are installed with Romora's save bridge (`available`: this device can). */
   appPatching: () => call<{ available: boolean; on: boolean }>("app_patching"),
   setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
-  /** Android: whether Romora looks for new saves now and then without being open. */
-  backgroundSaves: () => call<{ available: boolean; on: boolean; instant: boolean }>("background_saves"),
-  setBackgroundSaves: (on: boolean) => call<void>("set_background_saves", { on }),
-  /** Android: as soon as a game closes; turning it on may open the "Usage access" settings. */
-  setInstantSaves: (on: boolean) => call<void>("set_instant_saves", { on }),
   /** Android: whether the installed copy came from elsewhere, so Romora can't install over it. */
   needsReinstall: (id: string) => call<boolean>("needs_reinstall", { id }),
   /** Opens Android's uninstall screen for that copy. `anyway`: see `uninstallApp`. */

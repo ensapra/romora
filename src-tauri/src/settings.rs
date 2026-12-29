@@ -167,13 +167,6 @@ pub struct Settings {
     /// `android_patching` almost always held the old default (off), so it is not read.
     #[serde(default = "yes", rename = "patch_android_apps")]
     pub android_patching: bool,
-    /// Android: looks for new saves now and then without Romora open (background.rs).
-    #[serde(default)]
-    pub background_saves: bool,
-    /// Android: keeps Romora running, with a notification, to sync a save as soon as its game
-    /// closes, however it was opened.
-    #[serde(default)]
-    pub instant_saves: bool,
     /// Whether Romora may delete game files and saves on this device. Unset follows RomM:
     /// on with RomM (its copies stay safe there), off with only local folders.
     #[serde(default)]
