@@ -74,10 +74,6 @@
   const saveAt = (s: SaveEntry) => (s.content && madeAt.get(s.content)) || s.saved_at || secs(s.updated_at);
   const backupAt = (b: SaveBackup) => (b.content && madeAt.get(b.content)) || b.saved_at || b.created;
 
-  const inUse = $derived(saves.find((s) => s.in_use) ?? null);
-  /** This device's last save, for a game without playthroughs. A playthrough shows its own. */
-  const lastSave = $derived(inUse ? saveAt(inUse) : null);
-
   type Choice = { key: string; title: string; detail: string; at: number; current?: boolean; pick: () => Promise<unknown>; done: string };
   /** The channel's saves to pick from, newest made first: the one in use, this device's other
    * saves and the backups. Picking one only moves the mark, never the order. A backup that holds
@@ -115,6 +111,10 @@
     return list.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key));
   });
 
+  /** When the save in use was made, as its own line says. RomM's time for the played playthrough
+   * is when it was uploaded, which can be hours later. */
+  const lastSave = $derived(list.find((o) => o.current)?.at ?? null);
+
   async function run(key: string, act: () => Promise<unknown>, done: string) {
     if (busy) return false;
     busy = key;
@@ -144,7 +144,7 @@
     return plays.map<Row>((p) => ({
       key: p.id || p.label,
       label: p.label,
-      at: p.saved_at,
+      at: (p.active ? lastSave : null) ?? p.saved_at,
       active: p.active,
       play: p,
       saves: p.active

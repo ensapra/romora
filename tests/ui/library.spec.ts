@@ -283,6 +283,10 @@ test("the game's info lists each playthrough, and one drops down its saves to pi
   await play.getByRole("button", { name: "Show saves of default" }).click();
   const others = saves.getByRole("list", { name: "Saves of default" }).getByRole("listitem");
   await expect(others.filter({ hasText: "Backup from" }).first()).toBeVisible();
+  // The playthrough tells when the save in use was made, not when RomM got it (an hour ago here).
+  const when = (await others.filter({ has: page.locator('[aria-pressed="true"]') }).locator(".muted").innerText()).split(" · ")[0];
+  expect(when).toMatch(/ago$/);
+  await expect(play.locator(".head")).toContainText(`Last save ${when}`);
   await others.filter({ hasNotText: "Backup from" }).getByRole("button", { name: /^Use bizhawk_\d{8}_\d{4}$/ }).click();
   await expect(others.getByRole("button", { name: /^bizhawk_\d{8}_\d{4}, in use$/ })).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
   await expect(others.getByRole("button", { name: /^Use mgba_\d{8}_\d{4}$/ }).first()).toBeVisible();
