@@ -25,8 +25,8 @@ const MIN_API: u32 = 26;
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
 /// Notes whether new installs are patched. Called at start and when the setting changes.
-pub fn remember(app: &AppHandle) {
-    let on = app.state::<Library>().settings().android_patching;
+pub fn remember(lib: &Library) {
+    let on = lib.settings().android_patching;
     ACTIVE.store(on && super::device::android_at_least(MIN_API), Ordering::Relaxed);
 }
 
@@ -37,11 +37,11 @@ pub fn is_active() -> bool {
 
 /// The document tree `package`'s saves are reached through, when Romora installed it with the
 /// save bridge.
-pub fn tree(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
+pub fn tree(package: &str) -> Result<Option<String>, String> {
     if package.is_empty() {
         return Ok(None);
     }
-    applications::patched_tree(app, package)
+    applications::patched_tree(package)
 }
 
 /// Whether an installed app has to be uninstalled before Romora can install or update it.
@@ -50,14 +50,14 @@ fn blocked(active: bool, installed: bool, patched: bool) -> bool {
 }
 
 /// Whether the installed copy of `package` came from somewhere else, so Romora can't replace it.
-pub fn is_foreign(app: &AppHandle, package: &str) -> Result<bool, String> {
-    let installed = !package.is_empty() && !applications::installed_packages(app, &[package.to_string()]).is_empty();
-    Ok(blocked(is_active(), installed, tree(app, package)?.is_some()))
+pub fn is_foreign(package: &str) -> Result<bool, String> {
+    let installed = !package.is_empty() && !applications::installed_packages(&[package.to_string()]).is_empty();
+    Ok(blocked(is_active(), installed, tree(package)?.is_some()))
 }
 
 /// Refuses to install `name` over a copy from somewhere else.
-pub fn check_replaceable(app: &AppHandle, package: &str, name: &str) -> Result<(), String> {
-    match is_foreign(app, package)? {
+pub fn check_replaceable(package: &str, name: &str) -> Result<(), String> {
+    match is_foreign(package)? {
         true => Err(format!(
             "The {name} on this device isn't Romora's own copy, so Android won't let Romora replace it. Back up its saves, uninstall it, then install it from Romora again."
         )),
@@ -70,8 +70,8 @@ pub fn check_entry(app: &AppHandle, id: &str, name: &str) -> Result<(), String> 
     if !is_active() {
         return Ok(());
     }
-    match crate::apps::android_package(app, id) {
-        Some(package) => check_replaceable(app, &package, name),
+    match crate::apps::android_package(&app.state::<Library>(), id) {
+        Some(package) => check_replaceable(&package, name),
         None => Ok(()),
     }
 }
@@ -91,7 +91,7 @@ pub fn app_patching(app: AppHandle) -> State {
 #[tauri::command]
 pub fn set_app_patching(app: AppHandle, on: bool) -> Result<(), String> {
     app.state::<Library>().update_config(|c| c.settings.android_patching = on)?;
-    remember(&app);
+    remember(&app.state::<Library>());
     Ok(())
 }
 
@@ -102,7 +102,7 @@ pub fn needs_reinstall(app: AppHandle, id: String) -> Result<bool, String> {
     if !is_active() {
         return Ok(false);
     }
-    crate::apps::android_package(&app, &id).map_or(Ok(false), |package| is_foreign(&app, &package))
+    crate::apps::android_package(&app.state::<Library>(), &id).map_or(Ok(false), |package| is_foreign(&package))
 }
 
 /// Opens Android's uninstall screen for a copy `needs_reinstall` found. What its games saved where Romora can reach it comes back
@@ -114,7 +114,7 @@ pub async fn uninstall_for_reinstall(app: AppHandle, id: String, anyway: bool) -
         Err(why) => return Ok(Uninstalled::WouldLose { why }),
     };
     let handle = app.clone();
-    let gone = tauri::async_runtime::spawn_blocking(move || crate::apps::android_package(&handle, &id).map_or(Ok(true), |package| applications::open_uninstaller(&handle, &package)))
+    let gone = tauri::async_runtime::spawn_blocking(move || crate::apps::android_package(&handle.state::<Library>(), &id).map_or(Ok(true), |package| applications::open_uninstaller(&handle, &package)))
         .await
         .map_err(|e| e.to_string())??;
     if !gone {

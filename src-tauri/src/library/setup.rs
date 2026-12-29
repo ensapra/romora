@@ -243,7 +243,7 @@ pub async fn set_local_folder(lib: State<'_, Library>, path: serde_json::Value) 
             Ok(FolderScan { platforms, games: games.len() })
         }
         crate::platform::storage::Selection::SafTree { uri, label } => {
-            let games = crate::sources::saf::scan_tree(&lib.app_handle, uri.as_str(), AppConfig::PRIMARY).await?;
+            let games = crate::sources::saf::scan_tree(lib.window()?, uri.as_str(), AppConfig::PRIMARY).await?;
             let platforms = games.iter().map(|game| &game.platform).collect::<std::collections::HashSet<_>>().len();
             let count = games.len();
             lib.update_config(|c| {

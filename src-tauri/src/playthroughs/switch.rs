@@ -48,7 +48,7 @@ pub(super) async fn switch(app: &AppHandle, lib: &Library, id: &str, to: To) -> 
     }
     saves::ready_to_change(lib)?;
     let Some((auth, root, rom, file_id)) = target(lib, id).await? else { return Err("This game's saves don't use playthroughs".into()) };
-    let report = change(&auth, &root, &rom, file_id, to, &saves::InDownloads(&lib.app_handle)).await?;
+    let report = change(&auth, &root, &rom, file_id, to, &saves::InDownloads(lib.app())).await?;
     // They are in the playthrough that was left.
     if launcher.records.get(id).pending_sync.is_some() {
         launcher.records.update(id, |r| r.saves_are_back())?;

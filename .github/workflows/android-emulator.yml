@@ -10,7 +10,9 @@ on:
       - 'src-tauri/android/**'
       - 'src-tauri/android-patch/**'
       - 'src-tauri/src/launcher/android.rs'
-      - 'scripts/android-*.mjs'
+      - 'src-tauri/src/launcher/outside_saves.rs'
+      - 'src-tauri/src/background.rs'
+      - 'scripts/android-*'
       - '.github/workflows/android-emulator.yml'
 
 concurrency:
@@ -71,7 +73,9 @@ jobs:
           target: default
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: bash scripts/android-emulator-smoke.sh romora.apk
+          script: |
+            bash scripts/android-emulator-smoke.sh romora.apk
+            bash scripts/android-save-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,4 +83,6 @@ jobs:
           path: |
             logcat*.txt
             two-screens-*.png
+            save-check-opened.png
+            romm-requests.txt
           if-no-files-found: ignore

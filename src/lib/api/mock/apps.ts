@@ -8,6 +8,7 @@ import { showcaseVersions } from "./showcase";
 // Versions per entry, kept while the page is open.
 const androidUa = () => typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
 let patchingOn = true;
+let backgroundSaves = false;
 /** Android: a copy Romora didn't install. The samples were there before it ("latest"), and with
  * `romora-preview-foreign-apps` in localStorage so were the old ones; what it installs is its own. */
 const fromElsewhere = (id: string) => {
@@ -61,6 +62,11 @@ export async function appsCommands<T>(cmd: string, args: any): Promise<T | typeo
       return { available: androidUa(), on: patchingOn } as T;
     case "set_app_patching":
       patchingOn = args.on;
+      return undefined as T;
+    case "background_saves":
+      return { available: androidUa(), on: backgroundSaves } as T;
+    case "set_background_saves":
+      backgroundSaves = args.on;
       return undefined as T;
     case "needs_reinstall":
       return fromElsewhere(args.id) as T;

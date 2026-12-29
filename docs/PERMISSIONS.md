@@ -19,6 +19,7 @@ when you sign in to something or choose to send a bug report.
 | `READ_` / `WRITE_EXTERNAL_STORAGE` | Files and media | The same shared folder on older Android versions only (up to Android 10 and 12). |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | (no prompt) | While a game Romora started is open (and its saves sync with RomM), a "Playing …" notification keeps Romora running, so the game's saves upload as soon as it closes instead of the next time you open Romora. It stops once they synced. |
 | `POST_NOTIFICATIONS` | Notifications | Shows that notification, and "Open Romora to sync …'s saves" if Android closed Romora during play. Without it Romora still runs and syncs; you just don't see the notification. |
+| `RECEIVE_BOOT_COMPLETED`, `ACCESS_NETWORK_STATE` | (no prompt) | Only used by "Check for new saves in the background" (Settings › Saves), off until you turn it on. Android then starts a short check now and then, also after a restart of the device, when there is a connection. Romora's window isn't opened. |
 | `PACKAGE_USAGE_STATS` | Usage access | Optional, allowed in Android's settings (Apps › Special app access › Usage access). Lets Romora see the game it started leave the screen (closed, or another app opened) so its saves sync straight away. Romora only looks at that game's app, only while it is open, and nothing leaves the device. Without it, saves sync when you're back in Romora. |
 
 Folders you pick as a game source go through Android's own folder picker (Storage Access

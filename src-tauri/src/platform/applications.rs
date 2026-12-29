@@ -46,15 +46,15 @@ pub struct AndroidApp {
 
 /// When Android first installed the copy of `package` it has now. None off Android, or when it
 /// isn't installed.
-pub fn installed_at(app: &AppHandle, package: &str) -> Option<i64> {
-    find_installed(app, package)?.installed_at
+pub fn installed_at(package: &str) -> Option<i64> {
+    find_installed(package)?.installed_at
 }
 
-fn find_installed(app: &AppHandle, package: &str) -> Option<AndroidApp> {
+fn find_installed(package: &str) -> Option<AndroidApp> {
     if package.is_empty() {
         return None;
     }
-    installed_packages(app, &[package.to_string()]).into_iter().next()
+    installed_packages(&[package.to_string()]).into_iter().next()
 }
 
 /// Whether a downloaded file is an Android app to hand to Android's installer.
@@ -68,8 +68,8 @@ pub fn apk_icon(app: &AppHandle, apk: &Path) -> Option<String> {
 }
 
 /// Which of `packages` Android has installed. Always empty off Android.
-pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Vec<AndroidApp> {
-    native::installed_packages(app, packages).unwrap_or_else(|e| {
+pub fn installed_packages(packages: &[String]) -> Vec<AndroidApp> {
+    native::installed_packages(packages).unwrap_or_else(|e| {
         log::warn!("Could not ask Android which apps are installed: {e}");
         Vec::new()
     })
@@ -94,8 +94,8 @@ pub fn apk_file(app: &AppHandle, apk: &Path) -> ApkFile {
 
 /// The document tree an app with Romora's save bridge gives its saves through (see
 /// `patched`). None for any other app.
-pub(crate) fn patched_tree(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
-    native::patch_tree(app, package)
+pub(crate) fn patched_tree(package: &str) -> Result<Option<String>, String> {
+    native::patch_tree(package)
 }
 
 /// Whether an APK signed by `signers` comes from the developer whose certificate is
@@ -112,12 +112,12 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
 /// installed copy has it. A failed patch is an error, never a plain install.
 pub fn open_installer(app: &AppHandle, apk: &Path, name: &str) -> Result<bool, String> {
     let package = apk_file(app, apk).package.unwrap_or_default();
-    let updated_at = || find_installed(app, &package).and_then(|a| a.updated_at);
+    let updated_at = || find_installed(&package).and_then(|a| a.updated_at);
     let before = updated_at();
-    let says = if !super::patched::is_active() && super::patched::tree(app, &package)?.is_none() {
+    let says = if !super::patched::is_active() && super::patched::tree(&package)?.is_none() {
         native::open_installer(app, apk)?
     } else {
-        super::patched::check_replaceable(app, &package, name)?;
+        super::patched::check_replaceable(&package, name)?;
         let patched = native::patch_apk(app, apk)?;
         let result = native::open_installer(app, &patched);
         let _ = std::fs::remove_file(patched);
@@ -151,10 +151,9 @@ pub struct Permissions {
 
 /// Romora's folder in shared storage (`Romora/`), which emulator apps open by path. `None`
 /// off Android or until the player allows "All files access".
-pub fn shared_root(app: &AppHandle) -> Option<std::path::PathBuf> {
-    let p = native::permissions(app).map_err(|e| log::warn!("Could not read Android's permissions: {e}")).ok()?;
-    let storage = p.storage.filter(|s| !s.is_empty())?;
-    p.all_files.then(|| Path::new(&storage).join("Romora"))
+pub fn shared_root() -> Option<std::path::PathBuf> {
+    let storage = native::shared_storage().map_err(|e| log::warn!("Could not read Android's permissions: {e}")).ok()??;
+    Some(Path::new(&storage).join("Romora"))
 }
 
 /// Opens Android's settings screen for `kind` (`install_apps`, `all_files` or `usage_access`).
@@ -180,7 +179,10 @@ mod native {
     use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
     use tauri::{AppHandle, Manager, Wry};
 
+    use serde_json::json;
+
     use super::AndroidApp;
+    use crate::launcher::android::call_saves as call;
 
     struct AndroidAppsPlugin(PluginHandle<Wry>);
 
@@ -201,16 +203,6 @@ mod native {
     }
 
     #[derive(Serialize)]
-    struct Packages<'a> {
-        packages: &'a [String],
-    }
-
-    #[derive(Deserialize)]
-    struct Installed {
-        installed: Vec<AndroidApp>,
-    }
-
-    #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Package<'a> {
         package_name: &'a str,
@@ -221,11 +213,8 @@ mod native {
         path: String,
     }
 
-    pub fn installed_packages(app: &AppHandle, packages: &[String]) -> Result<Vec<AndroidApp>, String> {
-        let found: Installed = handle(app)?
-            .run_mobile_plugin("installedPackages", Packages { packages })
-            .map_err(|e| e.to_string())?;
-        Ok(found.installed)
+    pub fn installed_packages(packages: &[String]) -> Result<Vec<AndroidApp>, String> {
+        call("installedPackages", json!({ "packages": packages }))
     }
 
     #[derive(Deserialize)]
@@ -254,11 +243,12 @@ mod native {
             .map(|r| r.path).map_err(|e| e.to_string())
     }
 
-    pub fn patch_tree(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
-        #[derive(Deserialize)]
-        struct Tree { uri: Option<String> }
-        handle(app)?.run_mobile_plugin::<Tree>("patchTree", Package { package_name: package })
-            .map(|r| r.uri).map_err(|e| e.to_string())
+    pub fn patch_tree(package: &str) -> Result<Option<String>, String> {
+        call("patchTree", json!({ "package": package }))
+    }
+
+    pub fn shared_storage() -> Result<Option<String>, String> {
+        call("sharedStorage", json!({}))
     }
 
     #[derive(Deserialize)]
@@ -323,13 +313,15 @@ mod native {
         Err("APK save patching is Android only".into())
     }
 
-    pub fn patch_tree(_app: &AppHandle, _package: &str) -> Result<Option<String>, String> { Ok(None) }
+    pub fn patch_tree(_package: &str) -> Result<Option<String>, String> { Ok(None) }
+
+    pub fn shared_storage() -> Result<Option<String>, String> { Ok(None) }
 
     pub fn apk_icon(_app: &AppHandle, _apk: &Path) -> Result<Option<String>, String> {
         Ok(None)
     }
 
-    pub fn installed_packages(_app: &AppHandle, _packages: &[String]) -> Result<Vec<AndroidApp>, String> {
+    pub fn installed_packages(_packages: &[String]) -> Result<Vec<AndroidApp>, String> {
         Ok(Vec::new())
     }
 

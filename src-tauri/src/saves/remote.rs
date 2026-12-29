@@ -50,15 +50,18 @@ impl Transfers for NoTransfers {
     fn finished(&self, _: &str, _: &str, _: &Result<(), String>) {}
 }
 
-/// Shows each transfer in Downloads (kind "save").
-pub(crate) struct InDownloads<'a>(pub(crate) &'a AppHandle);
+/// Shows each transfer in Downloads (kind "save"), while Romora's window is open.
+pub(crate) struct InDownloads<'a>(pub(crate) Option<&'a AppHandle>);
 
 impl Transfers for InDownloads<'_> {
     fn started(&self, game_id: &str, game: &str, file: &str, upload: bool, size: u64) {
+        let Some(app) = self.0 else { return };
         let step = if upload { crate::downloads::Step::Upload } else { crate::downloads::Step::Download };
-        self.0.state::<crate::downloads::Downloads>().save_started(game_id, game, file, step, size);
+        app.state::<crate::downloads::Downloads>().save_started(game_id, game, file, step, size);
     }
     fn finished(&self, game_id: &str, file: &str, result: &Result<(), String>) {
-        self.0.state::<crate::downloads::Downloads>().save_finished(game_id, file, result);
+        if let Some(app) = self.0 {
+            app.state::<crate::downloads::Downloads>().save_finished(game_id, file, result);
+        }
     }
 }

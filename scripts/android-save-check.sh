@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Checks the background save check (src-tauri/src/background.rs) on a running emulator that has
+# Romora installed: a save made while Romora is closed reaches RomM without its window, and the
+# window can then open in the same process. RomM is android-save-check.py on this computer.
+# Used by .github/workflows/android-emulator.yml. Needs an emulator image that allows `adb root`.
+set -u
+app=com.ensapra.romora
+port=8765
+data="/data/data/$app"
+work=$(mktemp -d)
+python3 "$(dirname "$0")/android-save-check.py" "$port" "$work" 2> romm-requests.txt &
+romm=$!
+trap 'kill "$romm" 2>/dev/null' EXIT
+
+fail() {
+  echo "::error::$1"
+  adb shell "cat $data/logs/romora.log" | tail -60
+  adb logcat -d > logcat-save-check.txt
+  exit 1
+}
+# Tries a command every second, up to $1 times.
+until_ok() {
+  local tries=$1
+  shift
+  for _ in $(seq "$tries"); do "$@" && return 0; sleep 1; done
+  return 1
+}
+log_has() { adb shell "cat $data/logs/romora.log 2>/dev/null" | grep -q "$1"; }
+start() { adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+
+adb root >/dev/null
+adb wait-for-device
+adb shell pm clear "$app" >/dev/null
+adb shell appops set --uid "$app" MANAGE_EXTERNAL_STORAGE allow
+adb shell svc wifi enable
+adb shell svc data enable
+until_ok 60 adb shell "ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1" || fail "The emulator has no connection."
+
+# Signed in, with the setting on, and one game played through Romora before with RetroArch.
+cat > "$work/config.json" <<JSON
+{"source": {"kind": "romm", "url": "http://10.0.2.2:$port", "username": "test", "access_token": "rmm_test", "access_expires_at": 0},
+ "settings": {"background_saves": true}}
+JSON
+echo '{"romm:1": {"choice": "retroarch"}}' > "$work/play.json"
+echo '{}' > "$work/placed.json"
+game="$data/saves/gba/Test Game"
+owner=$(adb shell stat -c %u "$data" | tr -d '\r')
+adb shell "mkdir -p '$game'"
+adb push "$work/config.json" "$data/config.json" >/dev/null
+adb push "$work/play.json" "$data/play.json" >/dev/null
+adb push "$work/placed.json" "$data/placed.json" >/dev/null
+adb shell "mv '$data/placed.json' '$game/.romora-placed.json' && touch -d @\$((\$(date +%s) - 600)) '$game/.romora-placed.json'"
+adb shell "chown -R $owner:$owner $data/config.json $data/play.json $data/saves && restorecon -R $data"
+
+# Opened once, so Android knows the check. Then Android closes Romora.
+adb logcat -c
+start
+until_ok 60 log_has "started on" || fail "Romora did not start."
+scheduled() { adb shell dumpsys jobscheduler "$app" | grep -q "dev.romora.app.SaveCheckJob"; }
+until_ok 30 scheduled || fail "Opening Romora did not set up the background check."
+sleep 5
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell "kill -9 \$(pidof $app)"
+sleep 3
+adb shell "rm -f $data/logs/*"
+
+# RetroArch, opened on its own, saves two minutes ago.
+folder=/storage/emulated/0/Romora/retroarch/saves
+adb shell "mkdir -p $folder && printf 'level 2' > '$folder/Test Game.srm' && touch -d @\$((\$(date +%s) - 120)) '$folder/Test Game.srm'"
+
+adb shell cmd jobscheduler run -f "$app" 4201 || fail "Android has no background check to run."
+uploaded() { [ "$(cat "$work/Test Game.srm" 2>/dev/null)" = "level 2" ]; }
+until_ok 90 uploaded || fail "The save did not reach RomM."
+until_ok 60 log_has "Background save check done" || fail "The background check did not finish."
+log_has "started on" && fail "Romora's window opened during the background check."
+pid=$(adb shell pidof "$app")
+[ -n "$pid" ] || fail "Romora's process ended during the background check."
+echo "The save reached RomM without Romora's window."
+
+start
+until_ok 60 log_has "started on" || fail "Romora did not open after a background check."
+sleep 15
+[ "$(adb shell pidof "$app")" = "$pid" ] || fail "Romora crashed or restarted when it opened after a background check."
+adb exec-out screencap -p > save-check-opened.png || true
+adb logcat -d > logcat-save-check.txt
+grep -E "FATAL EXCEPTION|ClassNotFoundException: dev\.romora|NoSuchMethodError|UnsatisfiedLinkError|The background save check failed" logcat-save-check.txt && fail "Romora logged a crash."
+echo "Romora then opened in the same process."

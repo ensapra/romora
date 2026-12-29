@@ -1,5 +1,6 @@
 //! Android: finds saves made while Romora wasn't the one that started the game (RetroArch opened
-//! on its own, say), each time Romora opens or comes back to the front.
+//! on its own, say), each time Romora opens or comes back to the front, and in the background
+//! check when that is on (`background`).
 //!
 //! Finding them reads file times only (`bridge::own_saves`). A game with a newer save is then
 //! marked as waiting, like after playing it, and the quiet sync does the rest: backups, upload,
@@ -8,11 +9,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use super::save_folder::{self, Located};
-use super::{bridge, manifest, quiet_sync, Launcher};
-use crate::library::Library;
+use super::{bridge, manifest, quiet_sync};
+use crate::background::Core;
 
 /// Coming back to Romora sooner than this after the last look doesn't look again.
 const AGAIN: Duration = Duration::from_secs(60);
@@ -33,35 +34,55 @@ struct Saves {
     saved: Option<SystemTime>,
 }
 
-/// Looks for new saves and syncs them, in the background.
+/// Looks for new saves and syncs them, while Romora's window is open.
 pub(super) fn check(app: &AppHandle) {
-    if !cfg!(target_os = "android") || !app.state::<Library>().saves_on_romm() {
+    let core = Core::of(app);
+    if !cfg!(target_os = "android") || !core.library.saves_on_romm() {
         return;
     }
-    let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let Ok(mut last) = LAST.try_lock() else { return };
         if last.is_some_and(|at| at.elapsed() < AGAIN) {
             return;
         }
-        for _ in 0..LOOKS {
-            if !look(&app).await {
-                break;
-            }
-            tokio::time::sleep(quiet_sync::STABLE).await;
-        }
+        look_until_written(&core).await;
         *last = Some(Instant::now());
     });
 }
 
+/// The background check: looks now. Returns the games whose saves need the player, by name.
+#[cfg(target_os = "android")]
+pub(crate) async fn check_now(core: &Core) -> Vec<String> {
+    if !core.library.saves_on_romm() {
+        return Vec::new();
+    }
+    let mut last = LAST.lock().await;
+    let asks = look_until_written(core).await;
+    *last = Some(Instant::now());
+    log::info!("Background save check done; {} games need the player", asks.len());
+    asks
+}
+
+/// Looks again after a while when some saves were still being written.
+async fn look_until_written(core: &Core) -> Vec<String> {
+    let mut asks = BTreeSet::new();
+    for _ in 0..LOOKS {
+        if !look(core, &mut asks).await {
+            break;
+        }
+        tokio::time::sleep(quiet_sync::STABLE).await;
+    }
+    asks.into_iter().collect()
+}
+
 /// One look at every game played through Romora. Returns whether some saves were still being
-/// written.
-async fn look(app: &AppHandle) -> bool {
-    let launcher = app.state::<Launcher>();
+/// written; `asks` gets the names of the games that need the player.
+async fn look(core: &Core, asks: &mut BTreeSet<String>) -> bool {
+    let launcher = &core.launcher;
     // Found before, but they couldn't sync then (RomM out of reach).
     for game in launcher.records.pending_syncs() {
         if launcher.records.get(&game).only_ended_sessions() && !launcher.is_playing() {
-            quiet_sync::settle_later(app, &game).await;
+            settle(core, &game, asks).await;
         }
     }
     let mut all = Vec::new();
@@ -70,7 +91,7 @@ async fn look(app: &AppHandle) -> bool {
         if launcher.is_playing() {
             return false;
         }
-        match own_saves(app, &game).await {
+        match own_saves(core, &game).await {
             Ok(own) => all.extend(own),
             Err(e) => log::info!("game {game}: could not look for new saves: {e}"),
         }
@@ -84,16 +105,11 @@ async fn look(app: &AppHandle) -> bool {
         if launcher.records.get(&game).pending_sync.is_some() {
             continue;
         }
-        // A session of its own that is over: nothing written later counts as this game's.
         let at = saved.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
-        let marked = launcher.records.update(&game, |r| {
-            r.wait_for_saves(at);
-            r.stop_waiting_from(at + 1);
-        });
-        match marked {
+        match launcher.records.update(&game, |r| r.wait_for_ended_session(at)) {
             Ok(()) => {
                 log::info!("game {game}: saved outside Romora; syncing");
-                quiet_sync::settle_later(app, &game).await;
+                settle(core, &game, asks).await;
             }
             Err(e) => log::warn!("game {game}: could not note its new saves: {e}"),
         }
@@ -101,13 +117,19 @@ async fn look(app: &AppHandle) -> bool {
     writing
 }
 
-async fn own_saves(app: &AppHandle, id: &str) -> Result<Option<Saves>, String> {
-    let Some(program) = app.state::<Launcher>().records.get(id).waiting_in() else { return Ok(None) };
-    let game = app.state::<Library>().game_file(id).await?;
+async fn settle(core: &Core, game: &str, asks: &mut BTreeSet<String>) {
+    if quiet_sync::settle_later(core, game).await {
+        asks.insert(core.library.game_file(game).await.map_or_else(|_| "A game".into(), |g| g.title));
+    }
+}
+
+async fn own_saves(core: &Core, id: &str) -> Result<Option<Saves>, String> {
+    let Some(program) = core.launcher.records.get(id).waiting_in() else { return Ok(None) };
+    let game = core.library.game_file(id).await?;
     if !bridge::has_noted(&game.save_dir) {
         return Ok(None);
     }
-    let Located::At(folder) = save_folder::locate(app, &manifest(&program)?, &game, false)? else { return Ok(None) };
+    let Located::At(folder) = save_folder::locate(&core.library, &manifest(&program)?, &game, None)? else { return Ok(None) };
     let mut saves = Saves { game: id.to_string(), program, files: Vec::new(), saved: None };
     for place in &folder.places {
         let own = bridge::own_saves(&place.bridge, &game.save_dir, &game.path)?;

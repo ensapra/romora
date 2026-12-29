@@ -16,8 +16,8 @@ pub async fn list_saf_tree(app: &AppHandle<Wry>, uri: &SafUri) -> Result<Vec<Saf
     crate::android_storage::list_tree(app, uri.as_str()).await
 }
 
-pub async fn managed_import_root(app: &AppHandle<Wry>) -> Result<PathBuf, String> {
-    crate::android_storage::managed_root(app).await
+pub fn managed_import_root() -> Result<PathBuf, String> {
+    crate::android_storage::managed_root()
 }
 
 /// Human-readable description for the settings UI. The URI remains opaque to the filesystem.

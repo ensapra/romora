@@ -94,6 +94,17 @@ if (!manifestText.includes("GameWatchService")) {
   const service = `<service android:name="dev.romora.app.GameWatchService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Romora running while a game it started is open, so the game's saves sync to the player's RomM server when it closes." /></service>`;
   manifestText = manifestText.replace(/<\/application>/, `${service}</application>`);
 }
+// The background save check (SaveCheck.kt): Android starts it now and then, also after a restart
+// of the device (RECEIVE_BOOT_COMPLETED), with a connection (ACCESS_NETWORK_STATE).
+for (const permission of ["RECEIVE_BOOT_COMPLETED", "ACCESS_NETWORK_STATE"]) {
+  if (!manifestText.includes(`android.permission.${permission}"`)) {
+    beforeApplication(`<uses-permission android:name="android.permission.${permission}" />`);
+  }
+}
+if (!manifestText.includes("SaveCheckJob")) {
+  const job = `<service android:name="dev.romora.app.SaveCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />`;
+  manifestText = manifestText.replace(/<\/application>/, `${job}</application>`);
+}
 const packages = profilePackages();
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);

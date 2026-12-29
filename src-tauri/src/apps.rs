@@ -277,7 +277,11 @@ pub async fn write_installed(dir: &Path, info: &Installed) -> std::io::Result<()
 /// Runs off the main thread: on Android it asks the system which apps are installed.
 #[tauri::command(async)]
 pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
-    let recorded = installed_in(&app_dirs(&app.state::<Library>()))
+    installed(&app.state::<Library>())
+}
+
+pub fn installed(lib: &Library) -> Result<Vec<Installed>, String> {
+    let recorded = installed_in(&app_dirs(lib))
         .into_iter()
         .map(|(_, info)| info)
         .fold(Vec::<Installed>::new(), |mut all, i| {
@@ -294,7 +298,7 @@ pub fn installed_apps(app: AppHandle) -> Result<Vec<Installed>, String> {
     packages.extend(recorded.iter().map(|r| r.package.clone()).filter(|p| !p.is_empty()));
     packages.sort();
     packages.dedup();
-    Ok(on_android(recorded, &catalog, &applications::installed_packages(&app, &packages)))
+    Ok(on_android(recorded, &catalog, &applications::installed_packages(&packages)))
 }
 
 /// Android: the launcher icon of each downloaded APK whose app isn't installed (Romora shows
@@ -354,8 +358,8 @@ fn on_android(recorded: Vec<Installed>, catalog: &[(String, Option<String>)], in
 
 /// The Android app id to start or remove for a catalog entry: the one Android reports as
 /// installed (read from Romora's download, else the catalog's).
-pub fn android_package(app: &AppHandle, id: &str) -> Option<String> {
-    installed_apps(app.clone()).ok()?.into_iter().find(|i| i.id == id).map(|i| i.package).filter(|p| !p.is_empty())
+pub fn android_package(lib: &Library, id: &str) -> Option<String> {
+    installed(lib).ok()?.into_iter().find(|i| i.id == id).map(|i| i.package).filter(|p| !p.is_empty())
 }
 
 /// How asking to uninstall a port or emulator went.
@@ -378,7 +382,7 @@ pub async fn uninstall_app(app: AppHandle, id: String, anyway: bool) -> Result<U
     }
     if cfg!(target_os = "android") {
         // The player confirms on Android's own screen; keeping the app there changes nothing here.
-        if let Some(package) = android_package(&app, &id) {
+        if let Some(package) = android_package(&app.state::<Library>(), &id) {
             // Everything it holds goes with it, so what the last sessions saved comes out first.
             let games = match crate::launcher::collect_before_uninstall(&app, &id, true, anyway).await {
                 Ok(games) => games,

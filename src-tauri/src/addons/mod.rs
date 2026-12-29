@@ -50,8 +50,10 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::background::Dirs;
 use crate::catalog::Manifest as Entry;
 use crate::json_file::{read_json, write_json};
+use crate::library::Library;
 use crate::romm::now;
 
 /// Tells the UI to load the Store again.
@@ -113,10 +115,6 @@ pub async fn addon_releases(m: &Entry) -> Option<Result<Vec<releases::Release>, 
     )
 }
 
-fn secrets(app: &AppHandle) -> Option<Arc<dyn crate::secrets::SecretStore>> {
-    app.try_state::<crate::library::Library>().map(|l| l.secrets())
-}
-
 struct Loaded {
     pkg: Package,
     default: bool,
@@ -128,7 +126,7 @@ struct Loaded {
 }
 
 pub struct Addons {
-    app: AppHandle,
+    library: Library,
     root: PathBuf,
     cache: PathBuf,
     inner: Mutex<(Vec<Loaded>, Prefs)>,
@@ -136,19 +134,18 @@ pub struct Addons {
 }
 
 impl Addons {
-    pub fn new(app: &AppHandle) -> Self {
-        let root = app.path().app_data_dir().expect("data dir").join("addons");
-        let cache = app.path().app_cache_dir().expect("cache dir").join("addons");
-        Self::open(app.clone(), root, cache)
-    }
-
-    fn open(app: AppHandle, root: PathBuf, cache: PathBuf) -> Self {
+    /// Loads the Addons and their last good catalogs. The window and a background check may do
+    /// so at the same time: one after the other.
+    pub fn open(library: Library, dirs: &Dirs) -> Self {
+        static OPENING: Mutex<()> = Mutex::new(());
+        let _one = OPENING.locked();
+        let (root, cache) = (dirs.data.join("addons"), dirs.cache.join("addons"));
         std::fs::create_dir_all(&root).ok();
         *ROOT.write_locked() = Some(root.clone());
         let mut prefs: Prefs = read_json(&root.join("prefs.json")).unwrap_or_default();
         let defaults = package::bundled();
         // Settings from before an Addon existed, for `legacy_switch`.
-        let settings = app.try_state::<crate::library::Library>().and_then(|l| serde_json::to_value(l.settings()).ok()).unwrap_or(Value::Null);
+        let settings = serde_json::to_value(library.settings()).unwrap_or(Value::Null);
         // Default Addons: installed once, and brought up to the built-in version when that is
         // newer than the copy on disk (an app update carries fixes for offline players too).
         // An upgraded one (or every one, after an app update) reads its catalog again at the
@@ -212,7 +209,7 @@ impl Addons {
         }
         prefs.order.retain(|id| loaded.iter().any(|l| l.pkg.manifest.id == *id));
         write_json(&root.join("prefs.json"), &prefs);
-        let host = Self { app, root, cache, inner: Mutex::new((loaded, prefs)), refreshing: tokio::sync::Mutex::new(()) };
+        let host = Self { library, root, cache, inner: Mutex::new((loaded, prefs)), refreshing: tokio::sync::Mutex::new(()) };
         host.publish();
         host
     }
@@ -242,7 +239,7 @@ impl Addons {
         let ids: Vec<String> = self.lock().0.iter().map(|l| l.pkg.manifest.id.clone()).collect();
         let values = ids.into_iter().map(|id| { let v = self.field_values(&id); (id, v) }).collect();
         *FIELD_VALUES.write_locked() = Some(values);
-        let choices = source_choices(&self.app);
+        let choices = self.library.settings().source_choices;
         let platform = crate::catalog::current_platform();
         let (merged, release_addons) = {
             let guard = self.lock();
@@ -270,7 +267,9 @@ impl Addons {
         };
         *RELEASE_ADDONS.write_locked() = Some(release_addons);
         *MERGED.write_locked() = Some(Arc::new(merged));
-        self.app.emit(CHANGED_EVENT, ()).ok();
+        if let Some(app) = self.library.app() {
+            app.emit(CHANGED_EVENT, ()).ok();
+        }
     }
 
     /// Refreshes every enabled Addon whose catalog is due (all of them with `force`). Each runs
@@ -415,13 +414,13 @@ impl Addons {
     }
 
     fn field_views(&self, m: &Manifest, prefs: &Prefs) -> Vec<FieldView> {
-        let store = secrets(&self.app);
+        let store = self.library.secrets();
         m.fields
             .iter()
             .map(|f| {
                 let secret = f.kind == manifest::FieldKind::Secret;
                 let value = if secret { String::new() } else { prefs.fields.get(&m.id).and_then(|v| v.get(&f.id)).cloned().unwrap_or_default() };
-                let set = if secret { store.as_ref().is_some_and(|s| s.get(&secret_key(&m.id, &f.id)).ok().flatten().is_some()) } else { !value.is_empty() };
+                let set = if secret { store.get(&secret_key(&m.id, &f.id)).ok().flatten().is_some() } else { !value.is_empty() };
                 FieldView { id: f.id.clone(), label: f.label.clone(), kind: f.kind, value, set, required: f.required }
             })
             .collect()
@@ -431,14 +430,14 @@ impl Addons {
     fn field_values(&self, id: &str) -> serde_json::Map<String, Value> {
         let guard = self.lock();
         let Some(l) = guard.0.iter().find(|l| l.pkg.manifest.id == id) else { return Default::default() };
-        let store = secrets(&self.app);
+        let store = self.library.secrets();
         l.pkg
             .manifest
             .fields
             .iter()
             .map(|f| {
                 let v = if f.kind == manifest::FieldKind::Secret {
-                    store.as_ref().and_then(|s| s.get(&secret_key(id, &f.id)).ok().flatten()).unwrap_or_default()
+                    store.get(&secret_key(id, &f.id)).ok().flatten().unwrap_or_default()
                 } else {
                     guard.1.fields.get(id).and_then(|v| v.get(&f.id)).cloned().unwrap_or_default()
                 };
@@ -458,7 +457,7 @@ impl Addons {
             return Err(format!("{} must start with https://", f.label));
         }
         if f.kind == manifest::FieldKind::Secret {
-            let store = secrets(&self.app).ok_or("The keychain isn't available")?;
+            let store = self.library.secrets();
             if value.is_empty() { store.delete(&secret_key(id, field))? } else { store.set(&secret_key(id, field), &value)? }
         } else {
             let map = prefs.fields.entry(id.to_string()).or_default();
@@ -534,7 +533,8 @@ impl Addons {
                 list.retain(|o| o != id);
             }
             prefs.fields.remove(id);
-            if let Some(store) = secrets(&self.app) {
+            {
+                let store = self.library.secrets();
                 for f in &loaded_fields {
                     store.delete(&secret_key(id, f)).ok();
                 }
@@ -604,7 +604,4 @@ impl Addons {
 
 }
 
-fn source_choices(app: &AppHandle) -> BTreeMap<String, String> {
-    app.try_state::<crate::library::Library>().map(|l| l.settings().source_choices).unwrap_or_default()
-}
 

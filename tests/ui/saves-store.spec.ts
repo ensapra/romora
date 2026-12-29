@@ -9,6 +9,23 @@ test("Settings › Saves: no conflict rule, Romora always asks", async ({ librar
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Saves", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "When a save changed in both places" })).toHaveCount(0);
   await expect(page.getByRole("spinbutton", { name: "Backups per save" })).toHaveValue("10");
+  await expect(page.getByText("Check for new saves in the background")).toHaveCount(0); // Android only
+});
+
+test.describe("on Android", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36" });
+
+  test("Settings › Saves: checking in the background is off until turned on", async ({ library: page }) => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    const sections = page.getByRole("navigation", { name: "Settings sections" });
+    await sections.getByRole("button", { name: "Saves", exact: true }).click();
+    const check = page.getByRole("switch", { name: /Check for new saves in the background/ });
+    await expect(check).toHaveAttribute("aria-checked", "false");
+    await check.click();
+    await sections.getByRole("button", { name: "Store", exact: true }).click();
+    await sections.getByRole("button", { name: "Saves", exact: true }).click();
+    await expect(check).toHaveAttribute("aria-checked", "true");
+  });
 });
 
 test("Store: banner, For you and console folders; install and remove @phone", async ({ library: page }) => {

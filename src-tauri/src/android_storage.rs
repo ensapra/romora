@@ -85,19 +85,11 @@ pub async fn android_pick_tree(app: AppHandle<Wry>) -> Result<Option<SafTreeSele
 }
 
 /// Private app-owned staging root. External SAF trees are never copied wholesale here.
-pub async fn managed_root(app: &AppHandle<Wry>) -> Result<PathBuf, String> {
-    managed_root_now(app)
-}
-
-/// `managed_root`, for callers that aren't async.
-pub fn managed_root_now(app: &AppHandle<Wry>) -> Result<PathBuf, String> {
+pub fn managed_root() -> Result<PathBuf, String> {
     #[cfg(target_os = "android")]
-    {
-        let response: PathResponse = handle(app)?.0.run_mobile_plugin("managedRoot", ()).map_err(|e| e.to_string())?;
-        return Ok(response.path);
-    }
+    { crate::launcher::android::call_saves("managedRoot", serde_json::json!({})) }
     #[cfg(not(target_os = "android"))]
-    { let _ = app; Err("Android managed storage is available on Android only.".into()) }
+    { Err("Android managed storage is available on Android only.".into()) }
 }
 
 /// List document metadata under a persisted tree grant. No file contents are read here.
@@ -149,28 +141,16 @@ pub async fn copy_document(app: &AppHandle<Wry>, uri: &str, destination: &Path, 
 struct ProviderRequest<'a> { authority: &'a str }
 
 #[cfg(target_os = "android")]
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct MirrorRequest<'a> { tree_uri: &'a str, subpath: &'a str, local: String, direction: &'a str, remove: Vec<String> }
-
-#[cfg(target_os = "android")]
 #[derive(Deserialize)]
 struct UriResponse { uri: Option<String> }
 
-#[cfg(target_os = "android")]
-#[derive(Deserialize)]
-struct FilesCount { files: usize }
-
 /// The folder grant Romora holds for another app's shared folder (`authority` is its
 /// DocumentsProvider), if the player allowed it.
-pub fn provider_access(app: &AppHandle<Wry>, authority: &str) -> Result<Option<String>, String> {
+pub fn provider_access(authority: &str) -> Result<Option<String>, String> {
     #[cfg(target_os = "android")]
-    {
-        let r: UriResponse = handle(app)?.0.run_mobile_plugin("providerAccess", ProviderRequest { authority }).map_err(|e| e.to_string())?;
-        return Ok(r.uri);
-    }
+    { crate::launcher::android::call_saves("providerAccess", serde_json::json!({ "authority": authority })) }
     #[cfg(not(target_os = "android"))]
-    { let _ = (app, authority); Ok(None) }
+    { let _ = authority; Ok(None) }
 }
 
 /// Opens the system folder picker at another app's shared folder; the grant, if allowed.
@@ -198,20 +178,18 @@ pub enum Mirror {
 /// Keeps `local` (inside Romora's private storage) in step with `subpath` of a granted app
 /// folder: newer or missing files are copied the given way. Nothing is deleted in the app but
 /// the exact files `Mirror::Push` names. Returns how many files it copied.
-pub fn mirror_provider(app: &AppHandle<Wry>, tree_uri: &str, subpath: &str, local: &Path, way: Mirror) -> Result<usize, String> {
+pub fn mirror_provider(tree_uri: &str, subpath: &str, local: &Path, way: Mirror) -> Result<usize, String> {
     #[cfg(target_os = "android")]
     {
         let (direction, remove) = match way {
             Mirror::Push { remove } => ("push", remove),
             Mirror::Pull => ("pull", Vec::new()),
         };
-        let r: FilesCount = handle(app)?.0
-            .run_mobile_plugin("mirrorProvider", MirrorRequest { tree_uri, subpath, local: local.to_string_lossy().into_owned(), direction, remove })
-            .map_err(|e| e.to_string())?;
-        return Ok(r.files);
+        let args = serde_json::json!({ "tree_uri": tree_uri, "subpath": subpath, "local": local.to_string_lossy(), "direction": direction, "remove": remove });
+        crate::launcher::android::call_saves("mirrorProvider", args)
     }
     #[cfg(not(target_os = "android"))]
-    { let _ = (app, tree_uri, subpath, local, way); Err("App folders are available on Android only.".into()) }
+    { let _ = (tree_uri, subpath, local, way); Err("App folders are available on Android only.".into()) }
 }
 
 #[cfg(test)]

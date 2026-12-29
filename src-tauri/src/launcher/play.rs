@@ -107,7 +107,7 @@ pub(super) async fn run(
     let mut notes = if offline {
         vec!["Playing with this device's save. It syncs with RomM after you play.".to_string()]
     } else {
-        session::before_play(saves::sync_game(app, id).await, false)?
+        session::before_play(saves::sync_game(&app.state::<Library>(), id).await, false)?
     };
     notes.extend(waiting);
     notes.extend(neighbours);
@@ -124,7 +124,7 @@ pub(super) async fn run(
             };
             match restored {
                 // Two saves without a common past now: the sync finds that and stops the launch for it.
-                Restored::Asks => notes.extend(session::before_play(saves::sync_game(app, id).await, offline)?),
+                Restored::Asks => notes.extend(session::before_play(saves::sync_game(&app.state::<Library>(), id).await, offline)?),
                 Restored::ImportedOverUnseen => notes.push(unplaced::kept_aside(&game.title)),
                 Restored::NotNeeded | Restored::Imported => {}
             }
@@ -239,7 +239,7 @@ pub(super) async fn run(
     #[cfg(target_os = "android")]
     {
         // The app Android has installed (its id read from Romora's download) is the one started.
-        let package = crate::apps::android_package(app, &m.id);
+        let package = crate::apps::android_package(&app.state::<Library>(), &m.id);
         let android = match (build.android.clone(), package) {
             (Some(launch), Some(package)) => catalog::AndroidLaunch { package, ..launch },
             (Some(launch), None) => launch,
@@ -281,7 +281,7 @@ pub(super) async fn run(
         let must_copy = android.rom_pick && record.sessions == 0 && !self::shared::picker_reaches(&game.path);
         let needs_shared = must_copy || android.rom_path || android.config.is_some() || m.saves.iter().any(|s| s.path.contains("{shared}"));
         let shared = if needs_shared {
-            let Some(shared) = crate::platform::applications::shared_root(app) else {
+            let Some(shared) = crate::platform::applications::shared_root() else {
                 let _ = crate::platform::applications::open_android_permission(app.clone(), "all_files".into());
                 return Err(format!(
                     "{} needs Romora's shared folder. Allow \"All files access\" for Romora, then press Play again.",
@@ -316,7 +316,7 @@ pub(super) async fn run(
             self::shared::write_config(&file, &filled)?;
         }
         // The game's saves go where the app reads them, and come back from there on return.
-        let located = locate(app, &m, &game, true)?;
+        let located = locate(&lib, &m, &game, Some(app))?;
         if unseen && matches!(located, Located::At(_)) {
             // The player just let Romora see what earlier sessions saved there: that comes back
             // before anything is put over it.
@@ -327,7 +327,7 @@ pub(super) async fn run(
             }
         }
         match located {
-            Located::At(folder) => notes.extend(folder.put_in_place(app, &game, &m.name)?),
+            Located::At(folder) => notes.extend(folder.put_in_place(&game, &m.name)?),
             Located::NoFolderYet(note) => {
                 crate::left_saves::no_folder_yet(&game.save_dir)?;
                 notes.extend(unplaced::note(&game.save_dir, &m.name, lib.saves_on_romm()));
