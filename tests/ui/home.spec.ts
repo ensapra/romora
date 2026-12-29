@@ -17,8 +17,8 @@ test("Home contains only installed games in latest-play order without a second l
 
 });
 
-test("Home spaces the separator between the console and its genres @phone", async ({ library: page }) => {
-  await expect(page.locator(".home-screen .platform")).toHaveText(/^Game Boy Advance · \S/);
+test("Home names the console over the title, and no genres @phone", async ({ library: page }) => {
+  await expect(page.locator(".home-screen .platform")).toHaveText("Game Boy Advance");
 });
 
 test("Home selects games across one cover shelf and keeps the existing navigation @phone", async ({ library: page }) => {
@@ -441,8 +441,67 @@ test("the games beside an opened game are there at once, without gliding to it",
   expect(Math.max(...seen) - Math.min(...seen)).toBeLessThanOrEqual(2);
 });
 
+/** Opens the info of a game on Home, its covers taking a moment to load again. */
+async function openFromHome(page: Page) {
+  await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+  await page.goto("/?showcase");
+  await homeCards(page).nth(1).locator("[data-card]").focus();
+  await settled(page);
+  await pressPad(page, 3);
+}
+
+test("Home's covers glide into the rail too, though they load anew there", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { ways: string[] };
+    w.ways = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (this.closest(".gliding") && this instanceof HTMLImageElement) w.ways.push(Object.keys((frames as Keyframe[])[0])[0]);
+      return animate.call(this, frames, options);
+    };
+    // As on a slow device: no picture drawn this moment counts as loaded.
+    const complete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "complete")!;
+    Object.defineProperty(HTMLImageElement.prototype, "complete", { get() { return !this.closest(".home-focused") && complete.get!.call(this); } });
+  });
+  await openFromHome(page);
+  await expect(page.locator("main .home-card.selected")).toHaveCount(1);
+  await expect(page.locator(".gliding")).toHaveCount(0);
+  const ways = await page.evaluate(() => (window as unknown as { ways: string[] }).ways);
+  expect(ways.filter((w) => w === "transform").length).toBeGreaterThan(1);
+});
+
+test("the bumpers go from game to game without the list showing through", async ({ page }) => {
+  await openFromHome(page);
+  const pane = page.locator(".info-pane");
+  await expect(pane).toBeVisible();
+  await expect(page.locator(".gliding")).toHaveCount(0);
+  await settled(page);
+  const first = await pane.getAttribute("data-game-id");
+  await page.evaluate(() => {
+    const seen: number[] = ((window as unknown as { seen: number[] }).seen = []);
+    const look = () => {
+      for (const s of [".info-pane", ".info-scrim"]) { const el = document.querySelector(s); seen.push(el ? Number(getComputedStyle(el).opacity) : 0); }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await pressPad(page, 5);
+  await expect(pane).not.toHaveAttribute("data-game-id", first!);
+  await page.waitForTimeout(400);
+  expect(Math.min(...(await page.evaluate(() => (window as unknown as { seen: number[] }).seen)))).toBe(1);
+});
+
 test("opening a game glides its cover from the list into the rail", async ({ page }) => {
   await plugInPad(page, "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)");
+  // Slowed down, so a busy computer draws some frames of it on the way.
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const a = animate.apply(this, args);
+      a.playbackRate = 0.25;
+      return a;
+    };
+  });
   await page.addInitScript(() => localStorage.setItem("romora-prefs", JSON.stringify({ libraryGroup: "type" })));
   await page.goto("/?showcase");
   await tab(page, "Library").click();
