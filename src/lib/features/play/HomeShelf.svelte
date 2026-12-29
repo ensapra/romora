@@ -66,7 +66,7 @@
     {#key selected.id}
     <div class="details" in:fly={{ y: reducedMotion ? 0 : 14, duration: reducedMotion ? 0 : 320 }}>
       <div class="words">
-        <p class="platform">{selected.platform_name}{#if details?.genres.length}{" · "}{details.genres.slice(0, 2).join(" · ")}{/if}</p>
+        <p class="platform">{selected.platform_name}</p>
         <h1>{selected.name}</h1>
         <dl>
           {#if details?.minutes_played != null}<div><dt>Played</dt><dd>{new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(details.minutes_played / 60)} hours</dd></div>{/if}

@@ -48,8 +48,9 @@ export function reveal(el: HTMLElement, how: "smooth" | "instant" = "smooth") {
   el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: calm() ? "instant" : how });
 }
 
-/** Focuses an element so it looks focused whenever a controller or the keyboard is in use, even
- * right after a click (browsers show focus only after a key). Every focus move goes through here. */
+/** Focuses an element. Every focus move goes through here. It shows whenever a controller or the
+ * keyboard is in use, even right after a click: the styles see to it (scripts/lib/focus-shown.mjs),
+ * and newer webviews are asked to agree. */
 export function focusItem(el: HTMLElement | null | undefined, opts: { scroll?: boolean } = {}) {
   el?.focus({ preventScroll: opts.scroll === false, focusVisible: input.mode !== "pointer" } as FocusOptions);
 }

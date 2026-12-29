@@ -107,6 +107,45 @@ test.describe("Xbox controller", () => {
     expect(await cards.nth(1).evaluate((el) => el.matches(":focus-visible"))).toBe(true);
   });
 
+  test.describe("in a webview that can't be asked to show focus", () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        const focus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function (o?: FocusOptions) { focus.call(this, { preventScroll: o?.preventScroll }); };
+      });
+      await openLibrary(page);
+    });
+    const ringed = (page: Page) => page.evaluate(() => {
+      const el = document.activeElement!;
+      // A tile draws the ring around its picture.
+      return [el, ...el.querySelectorAll("*")].some((x) => getComputedStyle(x).outlineStyle === "solid");
+    });
+
+    for (const name of ["Play", "Library", "Store", "Downloads"] as const)
+      test(`${name}: every item the controller goes to after a click shows it`, async ({ page }) => {
+        await tab(page, name).click();
+        for (const way of [B.UP, B.UP, B.DOWN, B.RIGHT, B.DOWN]) {
+          await press(page, way);
+          await settled(page);
+          expect(await ringed(page)).toBe(true);
+        }
+      });
+
+    test("a game's info too, and the mouse gets no ring", async ({ page }) => {
+      await tab(page, "Library").click();
+      await expect.poll(() => ringed(page)).toBe(false);
+      await page.locator("main [data-card]").first().click();
+      await page.locator("main [data-card]").first().click({ button: "right" });
+      await expect(page.locator(".info-pane")).toBeVisible();
+      for (const way of [B.DOWN, B.DOWN, B.UP]) {
+        await press(page, way);
+        await settled(page);
+        expect(await page.evaluate(() => !!document.activeElement?.closest(".info-pane"))).toBe(true);
+        expect(await ringed(page)).toBe(true);
+      }
+    });
+  });
+
   test("Up walks the page before it reaches the top bar", async ({ page }) => {
     const cards = page.locator("main [data-card]");
     await cards.last().focus();

@@ -1,9 +1,14 @@
 package dev.romora.app
 
 import android.app.Activity
+import android.os.Build
+import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -11,10 +16,11 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 
 /**
- * The space the status bar, display cutout and navigation bar take (see src/system_insets.rs).
- * Romora draws edge to edge, but Android's WebView reports env(safe-area-inset-*) as 0, so
+ * Romora has the whole screen: the status and navigation bars are hidden, and a swipe from the edge
+ * shows them for a moment. What still takes space is a display cutout, and the bars where Android
+ * keeps them, as in a split screen (see src/system_insets.rs). Romora draws edge to edge, but Android's WebView reports env(safe-area-inset-*) as 0, so
  * the UI asks for the real insets here and is told again whenever they change (rotation,
- * switching between gesture and button navigation). Values are CSS pixels.
+ * the bars going away). Values are CSS pixels.
  */
 @TauriPlugin
 class SystemInsetsPlugin(private val activity: Activity) : Plugin(activity) {
@@ -29,6 +35,29 @@ class SystemInsetsPlugin(private val activity: Activity) : Plugin(activity) {
       ViewCompat.onApplyWindowInsets(view, insets)
     }
     ViewCompat.requestApplyInsets(webView)
+    activity.runOnUiThread {
+      useCutout()
+      hideBars()
+      // Android brings the bars back with another window, such as a dialog or the keyboard.
+      webView.viewTreeObserver.addOnWindowFocusChangeListener(ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) hideBars() })
+    }
+  }
+
+  private fun hideBars() {
+    WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      hide(WindowInsetsCompat.Type.systemBars())
+    }
+  }
+
+  /** Without the bars, Android would leave the strip beside a camera hole black. */
+  private fun useCutout() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    activity.window.attributes = activity.window.attributes.apply {
+      layoutInDisplayCutoutMode =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
   }
 
   @Command
