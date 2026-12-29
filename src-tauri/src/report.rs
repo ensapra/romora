@@ -2,27 +2,22 @@
 //! a GitHub issue on Romora's repository.
 //!
 //! Everything that leaves the device goes through [`Scrubber`] first, and the player sees
-//! the exact title and text before anything is sent. Signed in with GitHub, the issue is
-//! filed with their account; otherwise the report is saved to a file and GitHub's new
-//! issue page opens with the text filled in.
+//! the exact title and text before anything is sent. The report is saved to a file and
+//! GitHub's new issue page opens with the text filled in.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use regex_lite::{Captures, Regex};
 use serde::Serialize;
-use serde_json::json;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 use crate::config::{LibrarySource, SaveTarget};
 use crate::library::Library;
-use crate::favourites::{OWNER, REPO, Favourites};
+use crate::favourites::{OWNER, REPO};
 use crate::storage::Place;
 
-/// Label put on every in-app report; also set by `.github/ISSUE_TEMPLATE/in-app-report.md`
-/// and by the `issue-labels` workflow for reports from accounts that can't set labels.
-pub const LABEL: &str = "in-app report";
-/// Hidden marker at the top of every report, so the workflow can find them.
+/// Hidden marker at the top of every report, so the `issue-labels` workflow can find them.
 pub const MARKER: &str = "<!-- romora-in-app-report -->";
 /// GitHub refuses issue bodies over 65,536 characters; stay well under.
 const MAX_BODY: usize = 60_000;
@@ -211,9 +206,6 @@ fn scrubber(app: &AppHandle) -> Scrubber {
         }
         if let Some(LibrarySource::Local { path } | LibrarySource::Downloaded { path }) = &cfg.source {
             s = s.folder(path, "<games folder>");
-        }
-        if let Some((_, token)) = app.state::<Favourites>().account().ok() {
-            s = s.known(&token, "<github token>");
         }
     }
     let lib = app.state::<Library>();
@@ -420,15 +412,12 @@ pub struct Preview {
     pub body: String,
     /// Lines of log included.
     pub log_lines: usize,
-    /// GitHub account the issue would be filed with; none means the browser is used.
-    pub login: Option<String>,
 }
 
 /// Builds the report the player is about to send, scrubbed, for them to read first.
 #[tauri::command]
 pub fn bug_report_preview(
     app: AppHandle,
-    scores: State<'_, Favourites>,
     title: String,
     description: String,
     steps: String,
@@ -451,52 +440,7 @@ pub fn bug_report_preview(
         .map(|d| s.scrub(&crate::logging::recent(&d, LOG_BYTES)));
     let (body, log_lines) = issue_body(&draft, &sys, logs.as_deref());
     let body = s.scrub(&body);
-    Ok(Preview { title, body, log_lines, login: scores.account().ok().map(|(login, _)| login) })
-}
-
-#[derive(Serialize)]
-pub struct Sent {
-    pub number: u64,
-    pub url: String,
-}
-
-/// Files the previewed report as an issue with the player's GitHub account. The text is
-/// scrubbed again, which leaves an already scrubbed preview unchanged.
-#[tauri::command]
-pub async fn bug_report_send(app: AppHandle, title: String, body: String) -> Result<Sent, String> {
-    let (_, token) = app.state::<Favourites>().account()?;
-    let s = scrubber(&app);
-    let (title, body) = (s.scrub(&title), s.scrub(&body));
-    let url = format!("https://api.github.com/repos/{OWNER}/{REPO}/issues");
-    let r = crate::romm::http()
-        .post(url)
-        .bearer_auth(token)
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .json(&json!({ "title": title, "body": body, "labels": [LABEL] }))
-        .send()
-        .await
-        .map_err(|e| {
-            log::warn!("bug report: could not reach GitHub: {e}");
-            format!("Could not reach GitHub: {e}")
-        })?;
-    let status = r.status();
-    if !status.is_success() {
-        log::warn!("bug report: GitHub answered {status}");
-        return Err(match status.as_u16() {
-            401 => "Your GitHub sign-in has expired. Sign in again in Settings › GitHub, or open the report in your browser.".into(),
-            403 | 404 => "Romora's GitHub app isn't allowed to file issues yet. Open the report in your browser instead.".into(),
-            410 => "Issues are turned off for Romora's repository.".into(),
-            _ => format!("GitHub refused the report ({status}). Open it in your browser instead."),
-        });
-    }
-    let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
-    let sent = Sent {
-        number: v["number"].as_u64().unwrap_or_default(),
-        url: v["html_url"].as_str().unwrap_or_default().to_string(),
-    };
-    log::info!("bug report: filed as issue #{}", sent.number);
-    Ok(sent)
+    Ok(Preview { title, body, log_lines })
 }
 
 #[derive(Serialize)]
@@ -507,8 +451,7 @@ pub struct Fallback {
     pub file: String,
 }
 
-/// Saves the whole report to a file and returns a filled-in new-issue link, for players
-/// not signed in with GitHub (or when sending failed).
+/// Saves the whole report to a file and returns a filled-in new-issue link.
 #[tauri::command]
 pub fn bug_report_fallback(app: AppHandle, title: String, body: String) -> Result<Fallback, String> {
     let s = scrubber(&app);

@@ -225,7 +225,7 @@ without the player opening its menus. Supporting a new emulator is only this tab
 | `profile` | no | Linux: `true` starts the emulator with its own XDG folders (`{config_home}`, `{data_home}`, `{cache_home}`) inside its install even when no config path or BIOS place uses them: for emulators with no portable switch on Linux (RPCS3, PPSSPP, melonDS, Vita3K) |
 | `always` | no | Values written before every game, even over the player's changes. Use it for folders Romora owns |
 | `defaults` | no | Values written only when the key is missing, so the player's own changes stay |
-| `sync` | no | Settings that follow the player between devices, see [below](#setupsync-settings-that-follow-the-player) |
+| `sync` | no | Settings that mean the same on every device (not used by Romora now), see [below](#setupsync-settings-that-follow-the-player) |
 | `window` | no | Values for the player's game window setting, written before every game like `always`: `[setup.window.fullscreen]`, `[setup.window.borderless]`, `[setup.window.windowed]`. `borderless` uses `fullscreen`'s when left out. See [Game window](#game-window) |
 
 `always` and `defaults` are nested tables: for INI files the table name is the section
@@ -254,8 +254,8 @@ Unknown placeholders make the entry fail its check. Write booleans and numbers a
 ### `[setup.sync]`: settings that follow the player
 
 A list of config files whose portable settings (graphics options, enhancements, button
-bindings) sync between the player's devices through their GitHub settings sync. Romora reads
-and writes only the keys listed here, and only in files the program has already made.
+bindings) mean the same on every device. The field is part of the format and is checked, but
+Romora has no settings sync now, so it neither reads nor writes these keys.
 
 | Field | Required | Description |
 | --- | --- | --- |

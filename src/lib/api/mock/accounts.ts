@@ -1,12 +1,10 @@
-// GitHub (and what it syncs) and RetroAchievements.
+// Favourites and RetroAchievements.
 import type { Game } from "../api";
 import { NOT_MINE } from "./core";
 import { palette, games } from "./sampleGames";
 import { showcase } from "./showcase";
 
-// GitHub sign-in and favourites, kept in memory for the preview.
-export let githubLogin: string | null = null;
-let signInPolls = 0;
+// Favourites, kept in memory for the preview.
 export const favourites = new Set<string>(showcase ? ["zeldawwhdrecomp"] : []);
 // RetroAchievements in the preview: signed in, with made-up sets for a few games.
 export let raUser: string | null = "preview-player";
@@ -54,33 +52,11 @@ function raProgress(g: Game) {
 /** Answers `cmd`, or `NOT_MINE` when it belongs to another part. */
 export async function accountsCommands<T>(cmd: string, args: any): Promise<T | typeof NOT_MINE> {
   switch (cmd) {
-    case "github_account":
-      return { sign_in_available: true, login: githubLogin } as T;
-    case "github_sign_in_start":
-      signInPolls = 0;
-      return { device_code: "mock", user_code: "R0M0-RA42", verification_uri: "https://github.com/login/device", interval: 2, expires_in: 900 } as T;
-    case "github_sign_in_poll":
-      if (++signInPolls < 3) return { status: "pending", interval: null } as T;
-      githubLogin = "preview-player";
-      return { status: "done", login: githubLogin } as T;
-    case "github_sign_out":
-      githubLogin = null;
-      return undefined as T;
-    case "settings_sync_pull":
-      return null as T;
-    case "settings_sync_push":
-      return undefined as T;
-    case "config_sync_read":
-      return {} as T;
-    case "config_sync_write":
-      return [] as T;
     case "set_favourite":
       if (args.favourite) favourites.add(args.id);
       else favourites.delete(args.id);
       return undefined as T;
     case "favourite_choices":
-      return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
-    case "merge_favourite_choices":
       return Object.fromEntries([...favourites].map((id) => [id, { on: true, at: 0 }])) as T;
     case "ra_account":
       return { user: raUser, emulators: raEmulators } as T;

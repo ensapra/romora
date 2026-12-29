@@ -57,30 +57,16 @@ Romora never deletes or overwrites existing files in the folders you choose.
 
 | Service | When | What is sent |
 | --- | --- | --- |
-| GitHub (github.com, api.github.com, raw.githubusercontent.com) | Browsing and installing ports and emulators, checking for updates, Addon sources | Ordinary download and API requests. Nothing about you unless you sign in. |
+| GitHub (github.com, api.github.com, raw.githubusercontent.com) | Browsing and installing ports and emulators, checking for updates, Addon sources | Ordinary download and API requests. Nothing about you. |
 | Other official download sites (for example buildbot.libretro.com, git.eden-emu.dev) | Installing a catalog entry hosted there | Ordinary download requests. |
 | Your RomM server | Only if you add one | Your RomM user name and password when you sign in, then requests for your games, artwork and saves. Romora warns before sending a password over plain `http`. |
 | libretro-thumbnails (thumbnails.libretro.com) | Looking up box art, if that artwork source is on | The game's name. |
 | App icons (apt.izzysoft.de, f-droid.org, github.com) | Showing an emulator icon its Addons don't give, while the App icons switch in Settings › Addons is on (default) | The app's Android id or GitHub owner, as part of the picture address. |
 | RetroAchievements (retroachievements.org) | Only if you sign in to RetroAchievements | Your user name and web API key, and game hashes to find achievement sets. |
-| Romora GitHub App | Only if you sign in with GitHub | See below. |
-
-## Optional GitHub sign-in
-
-Signing in with GitHub is optional. It uses GitHub's device flow (you enter a code on
-github.com) and gives Romora a token for the **Romora GitHub App**, which can only:
-
-- read and write Discussions on this repository (community score votes),
-- read your stars (to sync favourites),
-- read and write your gists (settings sync).
-
-It cannot touch your code or repositories. Settings sync keeps only harmless preferences, such as
-theme, layout options and favourites, in a **secret gist on your own account**, optionally encrypted with a
-passphrase. It never syncs passwords, tokens or folder paths. See [settings-sync.md](settings-sync.md).
 
 ## Where your sign-ins are stored
 
-RomM and GitHub tokens are kept in your operating system's credential store (Windows Credential
+RomM tokens are kept in your operating system's credential store (Windows Credential
 Manager, macOS Keychain, Linux Secret Service). Where there is none (Android, or Linux without a
 Secret Service), they go in a file in Romora's private app folder that only your user can read.
 The RetroAchievements sign-in is kept in its own file there, also readable only by your user.
@@ -95,5 +81,4 @@ servers keep their usual sign-in, which Romora renews quietly while you use it.
 
 Romora keeps a local log (up to about 3 MB) with tokens and passwords masked. Nothing is sent
 unless you use **Report a bug**: you see the exact text first, personal details are scrubbed,
-and it is filed as a GitHub issue on this repository (with your account if you are signed in,
-or by opening GitHub's new-issue page in your browser).
+and GitHub's new-issue page for this repository opens in your browser with it filled in.

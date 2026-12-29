@@ -146,9 +146,7 @@ capability contract and the distinction between automated evidence and real-devi
 - **One info window** for games, ports and emulators, over a blurred banner wallpaper, with a
   slideshow of pictures (RomM screenshots, in-game shots, the project's own README pictures).
 - **Settings in one place:** a page per section, RomM in its own section, the order of sources
-  per kind (ports, emulators, games, BIOS, covers), and favourites and settings synced through an
-  optional GitHub sign-in, including emulators' and ports' own graphics, enhancement and
-  control settings, so a new device plays the way you set things up.
+  per kind (ports, emulators, games, BIOS, covers).
 - **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
   melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight and Wind Waker HD Recomp
   install and start from Romora, each with its Windows and Linux counterparts. Romora asks for
@@ -312,8 +310,7 @@ Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
 
 No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
 sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (unless you switch its Addon off) and, if you sign
-in, RetroAchievements and the Romora GitHub App (favourites and settings sync in a secret
-gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
+in, RetroAchievements. Sign-ins stay on your device, in the system
 credential store where there is one.
 
 On Android, Romora asks for **Install unknown apps** (to install emulators and its own updates;

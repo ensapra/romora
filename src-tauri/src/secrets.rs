@@ -1,4 +1,4 @@
-//! Sign-in secrets (RomM and GitHub tokens), kept out of the plain config files.
+//! Sign-in secrets (RomM tokens), kept out of the plain config files.
 //!
 //! Desktop builds use the operating system's credential store (Windows Credential Manager,
 //! the Secret Service on Linux, the macOS Keychain). Where that is not available (Android,

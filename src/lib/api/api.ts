@@ -370,11 +370,8 @@ export type SaveSupport =
   | { state: "not_synced"; reason: string };
 /** RecompHaven's quality tiers, best first. */
 export type Tier = "S" | "A" | "B" | "C" | "D";
-/** A ★ choice and when it was made (ms since 1970); the newest wins when syncing. */
+/** A ★ choice and when it was made (ms since 1970). */
 export type Choice = { on: boolean; at: number };
-export type GithubAccount = { sign_in_available: boolean; login: string | null };
-export type DeviceCode = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
-export type SignIn = { status: "pending"; interval: number | null } | { status: "done"; login: string };
 
 export type GameStage = "preparing" | "syncing" | "running" | "finished" | "returned_to_app" | "failed" | "saves_synced" | "saves_not_synced";
 /** What the small play window shows (play_window.rs). */
@@ -433,8 +430,7 @@ export type GameAchievements =
   | { status: "signed_out" | "unsupported" | "not_found" }
   | { status: "found"; matched_by: "romm" | "hash" | "title"; progress: RaProgress };
 /** A bug report exactly as it would be sent, after secrets were removed. */
-export type ReportPreview = { title: string; body: string; log_lines: number; login: string | null };
-export type ReportSent = { number: number; url: string };
+export type ReportPreview = { title: string; body: string; log_lines: number };
 export type ReportFallback = { url: string; file: string };
 
 export type ServerInfo = { url: string; version: string | null; insecure: boolean };
@@ -646,20 +642,8 @@ export const api = {
   /** `gameId` lets the core match by the game's IGDB id too, not only its title. */
   playOptions: (platform: string, title: string, gameId?: string) => call<PlayOption[]>("play_options", { platform, title, sha1: null, gameId: gameId ?? null }),
   saveCompat: (id: string, options: string[]) => call<SaveCompatReport>("save_compat", { id, options }),
-  githubAccount: () => call<GithubAccount>("github_account"),
-  githubSignInStart: () => call<DeviceCode>("github_sign_in_start"),
-  githubSignInPoll: (deviceCode: string) => call<SignIn>("github_sign_in_poll", { deviceCode }),
-  githubSignOut: () => call<void>("github_sign_out"),
-  settingsSyncPull: () => call<string | null>("settings_sync_pull"),
-  settingsSyncPush: (content: string) => call<void>("settings_sync_push", { content }),
-  /** Installed emulators' and ports' portable settings (those their Addon entry declares), by name. */
-  configSyncRead: () => call<Record<string, unknown>>("config_sync_read"),
-  /** Writes synced settings into their config files; returns the names that took. */
-  configSyncWrite: (values: Record<string, unknown>) => call<string[]>("config_sync_write", { values }),
   setFavourite: (id: string, favourite: boolean) => call<void>("set_favourite", { id, favourite }),
   favouriteChoices: () => call<Record<string, Choice>>("favourite_choices"),
-  mergeFavouriteChoices: (choices: Record<string, Choice>) =>
-    call<Record<string, Choice>>("merge_favourite_choices", { choices }),
   /** Shortcuts other front ends open to play these games through Romora: side by side on the
    * Desktop, or one folder per console in any other Shortcuts folder. */
   createShortcuts: (games: Pick<Game, "id" | "name" | "platform">[]) => call<ShortcutReport>("create_shortcuts", { games: shortcutGames(games) }),
@@ -717,8 +701,6 @@ export const api = {
   log: (level: "info" | "warn" | "error", message: string) => call<void>("log_from_ui", { level, message }),
   bugReportPreview: (title: string, description: string, steps: string, includeLogs: boolean) =>
     call<ReportPreview>("bug_report_preview", { title, description, steps, includeLogs }),
-  /** Files the previewed report as a GitHub issue with the signed-in account. */
-  bugReportSend: (title: string, body: string) => call<ReportSent>("bug_report_send", { title, body }),
   /** Saves the report to a file and returns a filled-in GitHub new-issue link. */
   bugReportFallback: (title: string, body: string) => call<ReportFallback>("bug_report_fallback", { title, body }),
   openBugReportFolder: () => call<void>("open_bug_report_folder"),
