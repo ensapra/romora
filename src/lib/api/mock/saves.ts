@@ -68,7 +68,9 @@ export async function savesCommands<T>(cmd: string, args: any): Promise<T | type
       }
       const only = games.find((g) => g.save_only)!;
       list.push({ game_id: only.id, game: only.name, platform: only.platform_name, file_name: "Pokemon FireRed.sav", emulator: "mgba", size: 131_072, updated_at: new Date(Date.now() - 60 * 86_400_000).toISOString(), in_use: true, choices: 1 });
-      return (args.id ? list.filter((s) => s.game_id === args.id) : list) as T;
+      // A new playthrough starts empty, on this device too.
+      const empty = (id: string) => mockPlays[id]?.some((p) => p.active && !p.saved_at);
+      return list.filter((s) => (!args.id || s.game_id === args.id) && !empty(s.game_id)) as T;
     }
     case "use_save": {
       await sleep(600);
