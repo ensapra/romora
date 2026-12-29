@@ -17,6 +17,7 @@ use super::records::Record;
 use super::save_folder::{self, Located};
 use super::status::{emit, Stage};
 use super::{manifest, session, Launcher};
+use crate::background::Core;
 use crate::catalog::Manifest;
 use crate::handoff::saves::{Collected, GameSaves};
 use crate::library::{GameFile, Library};
@@ -65,9 +66,9 @@ fn fingerprint(dirs: &[&Path]) -> Fingerprint {
 
 /// Where the game's emulator keeps its saves on this device, as at launch. Saves in the app's
 /// own storage are pulled into Romora's copy first, so call it again to see newer ones.
-fn emulator_saves(app: &AppHandle, game: &GameFile) -> Result<Located, String> {
-    let Some(choice) = app.state::<Launcher>().records.get(&game.id).waiting_in() else { return Ok(Located::Nowhere) };
-    save_folder::locate(app, &manifest(&choice)?, game, false)
+fn emulator_saves(core: &Core, game: &GameFile) -> Result<Located, String> {
+    let Some(choice) = core.launcher.records.get(&game.id).waiting_in() else { return Ok(Located::Nowhere) };
+    save_folder::locate(&core.library, &manifest(&choice)?, game, None)
 }
 
 /// Marks a game's saves as waiting for a sync. `since`: unix seconds the session started.
@@ -121,15 +122,20 @@ pub(crate) enum Waiting {
 /// Clears the mark only when everything went through; an error means the saves are still
 /// waiting.
 pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, String> {
-    let launcher = app.state::<Launcher>();
+    settle_in(&Core::of(app), game_id).await
+}
+
+/// [`settle`], with or without Romora's window.
+async fn settle_in(core: &Core, game_id: &str) -> Result<Settled, String> {
+    let launcher = &core.launcher;
     if launcher.records.get(game_id).pending_sync.is_none() {
         return Ok(Settled::Synced(saves::Report::default()));
     }
-    let waiting = collect_waiting(app, game_id).await?;
+    let waiting = collect_in(core, game_id).await?;
     if waiting == Waiting::StillOpen {
         return Ok(Settled::StillOpen);
     }
-    let report = saves::sync_game(app, game_id).await?;
+    let report = saves::sync_game(&core.library, game_id).await?;
     if let Some(e) = report.errors.first() {
         return Err(e.clone());
     }
@@ -143,21 +149,37 @@ pub(super) async fn settle(app: &AppHandle, game_id: &str) -> Result<Settled, St
 /// Brings waiting saves from the emulator to the game's save folder, without syncing them:
 /// they stay marked as waiting.
 pub(crate) async fn collect_waiting(app: &AppHandle, game_id: &str) -> Result<Waiting, String> {
+    collect_in(&Core::of(app), game_id).await
+}
+
+async fn collect_in(core: &Core, game_id: &str) -> Result<Waiting, String> {
     // Never in the middle of a sync, or of a change of playthrough.
     let held = saves::SYNC_LOCK.lock().await;
-    let record = app.state::<Launcher>().records.get(game_id);
+    let record = core.launcher.records.get(game_id);
     let Some(since) = record.pending_sync else { return Ok(Waiting::Collected) };
-    let game = app.state::<Library>().game_file(game_id).await?;
+    let game = core.library.game_file(game_id).await?;
     // A game with Handoff saves exports them itself; else the emulator's folder is read.
+    let Some(app) = core.library.app() else {
+        // Asking such a game takes the window: its saves wait until Romora opens.
+        let program = record.waiting_in().map(|id| manifest(&id)).transpose()?;
+        if program.map_or(Ok(false), |m| super::handoff::keeps_saves(&core.library, &m))? {
+            return Ok(Waiting::StillOpen);
+        }
+        return collect_from_folder(core, &held, &game, &record, since).await;
+    };
     if let Some((found, saves)) = handoff_saves(app, &game).await {
         let collected = found.collect(app, &held, &game, &saves).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
         return Ok(if collected == Collected::Busy { Waiting::StillOpen } else { Waiting::Collected });
     }
-    match emulator_saves(app, &game)? {
+    collect_from_folder(core, &held, &game, &record, since).await
+}
+
+async fn collect_from_folder(core: &Core, held: &saves::SyncHeld, game: &GameFile, record: &Record, since: i64) -> Result<Waiting, String> {
+    match emulator_saves(core, game)? {
         Located::At(folder) => {
             let since = UNIX_EPOCH + Duration::from_secs((since - 2).max(0) as u64);
-            for place in folder.played_in(&game, &|t| record.wrote(t))? {
-                super::collect_saves(app, &held, &place.bridge, &game, &|t| record.wrote(t)).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
+            for place in folder.played_in(game, &|t| record.wrote(t))? {
+                super::collect_saves(core, held, &place.bridge, game, &|t| record.wrote(t)).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
             }
             crate::save_files::made(&game.save_dir, since)?;
         }
@@ -289,7 +311,7 @@ pub(crate) fn after_uninstall(app: &AppHandle, games: Vec<String>) {
 fn sync_collected(app: &AppHandle, id: String, done: bool) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let synced = match saves::sync_game(&app, &id).await {
+        let synced = match saves::sync_game(&app.state::<Library>(), &id).await {
             Ok(r) if !r.errors.is_empty() => Err(r.errors[0].clone()),
             Ok(r) => match app.state::<Launcher>().records.update(&id, |rec| if done { rec.saves_are_back() }) {
                 Ok(()) => Ok(if done { Settled::Synced(r) } else { Settled::OutOfReach(r) }),
@@ -342,7 +364,7 @@ async fn handoff_saves(app: &AppHandle, game: &GameFile) -> Option<(super::hando
 fn report(app: &AppHandle, game_id: &str, outcome: Result<Settled, String>) {
     match outcome {
         Ok(Settled::Synced(report)) => {
-            let undecided = !report.conflicts.is_empty() || !report.gone_from_romm.is_empty();
+            let undecided = undecided(&report);
             session::after_play(app, game_id, Ok(report));
             match undecided {
                 true => emit(app, game_id, Stage::SavesNotSynced, None, None, None),
@@ -376,7 +398,8 @@ pub(super) fn after_return(app: AppHandle, game_id: String, closed: bool) {
 async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
     let Ok(game) = app.state::<Library>().game_file(&game_id).await else { return };
     let handoff = handoff_saves(&app, &game).await;
-    let mut dirs: Vec<PathBuf> = match emulator_saves(&app, &game) {
+    let core = Core::of(&app);
+    let mut dirs: Vec<PathBuf> = match emulator_saves(&core, &game) {
         Ok(Located::At(folder)) => folder.places.into_iter().map(|p| p.bridge.dir).collect(),
         Ok(_) => Vec::new(),
         Err(e) => return report(&app, &game_id, Err(e)),
@@ -400,7 +423,7 @@ async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
             };
         // A provider snapshot must be refreshed before looking for stability; otherwise
         // changes made by the game in the background would be invisible here.
-        if let Err(e) = emulator_saves(&app, &game) {
+        if let Err(e) = emulator_saves(&core, &game) {
             return report(&app, &game_id, Err(e));
         }
         let now = look();
@@ -439,11 +462,45 @@ pub fn on_start(app: &AppHandle) {
 
 /// Syncs a game's waiting saves without the player having just played it: a failure (RomM out of
 /// reach) only shows on the game, and is tried again at the next look (`outside_saves`).
-pub(super) async fn settle_later(app: &AppHandle, game_id: &str) {
-    match settle(app, game_id).await {
-        Err(e) => emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None),
-        settled => report(app, game_id, settled),
+/// Returns whether the player has to decide something and there is no window to ask in; the
+/// saves then stay waiting, so Romora asks when it opens.
+pub(super) async fn settle_later(core: &Core, game_id: &str) -> bool {
+    let settled = settle_in(core, game_id).await;
+    match (core.library.app(), settled) {
+        (Some(app), Err(e)) => emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None),
+        (Some(app), settled) => report(app, game_id, settled),
+        (None, Err(e)) => log::info!("game {game_id}: its saves stay waiting: {e}"),
+        (None, Ok(Settled::Synced(r) | Settled::OutOfReach(r))) if undecided(&r) => {
+            let now = crate::romm::now();
+            let waiting = core.launcher.records.update(game_id, |r| r.wait_for_ended_session(now));
+            if let Err(e) = waiting {
+                log::warn!("game {game_id}: could not note that its saves need the player: {e}");
+            }
+            return true;
+        }
+        (None, Ok(settled)) => log::info!("game {game_id}: synced in the background: {settled:?}"),
     }
+    false
+}
+
+/// Syncs what a game has saved so far, when the device is locked in it: the player may go on, so
+/// its saves stay waiting and anything to decide is asked once it closes.
+#[cfg(target_os = "android")]
+pub(super) async fn sync_while_open(core: &Core, game_id: &str) {
+    let synced = match collect_in(core, game_id).await {
+        Ok(Waiting::Collected) => saves::sync_game(&core.library, game_id).await,
+        Ok(waiting) => return log::info!("game {game_id}: not synced on lock: {waiting:?}"),
+        Err(e) => Err(e),
+    };
+    match synced {
+        Ok(report) => log::info!("game {game_id}: synced on lock: {report:?}"),
+        Err(e) => log::info!("game {game_id}: not synced on lock: {e}"),
+    }
+}
+
+/// Whether a sync left something only the player can decide.
+fn undecided(report: &saves::Report) -> bool {
+    !report.conflicts.is_empty() || !report.gone_from_romm.is_empty()
 }
 
 #[cfg(test)]

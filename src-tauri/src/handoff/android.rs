@@ -34,16 +34,9 @@ struct PackageArgs<'a> {
     package_name: &'a str,
 }
 
-#[derive(Deserialize)]
-struct ManifestReply {
-    #[serde(default)]
-    json: Option<String>,
-}
-
 /// The app's `assets/handoff.json`, if it ships one.
-pub fn manifest(app: &AppHandle, package: &str) -> Result<Option<String>, String> {
-    let reply: ManifestReply = handle(app)?.run_mobile_plugin("manifest", PackageArgs { package_name: package }).map_err(|e| e.to_string())?;
-    Ok(reply.json)
+pub fn manifest(package: &str) -> Result<Option<String>, String> {
+    crate::launcher::android::call_saves("handoffManifest", serde_json::json!({ "package": package }))
 }
 
 #[derive(Serialize)]

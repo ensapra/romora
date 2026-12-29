@@ -127,9 +127,9 @@ pub(super) async fn locate(app: &AppHandle, m: &Manifest, build: &Build, install
     #[cfg(target_os = "android")]
     {
         let _ = install_dir;
-        let package = crate::apps::android_package(app, &m.id).or_else(|| build.android.as_ref().map(|a| a.package.clone()))?;
-        let (a, p) = (app.clone(), package.clone());
-        let (text, install) = tauri::async_runtime::spawn_blocking(move || Some((crate::handoff::android::manifest(&a, &p).ok()??, crate::platform::applications::installed_at(&a, &p)))).await.ok()??;
+        let package = crate::apps::android_package(&app.state::<Library>(), &m.id).or_else(|| build.android.as_ref().map(|a| a.package.clone()))?;
+        let p = package.clone();
+        let (text, install) = tauri::async_runtime::spawn_blocking(move || Some((crate::handoff::android::manifest(&p).ok()??, crate::platform::applications::installed_at(&p)))).await.ok()??;
         let handoff = Handoff::parse(&text).map_err(|e| log::warn!("{package}: {e}")).ok()?;
         handoff.program()?;
         let runner = Arc::new(crate::handoff::android::App { app: app.clone(), package: package.clone() });
@@ -232,7 +232,7 @@ impl Found {
 
     /// Before playing: gives the game the latest synced saves.
     pub async fn restore(&self, app: &AppHandle, held: &crate::saves::SyncHeld, game: &GameFile, saves: &GameSaves) -> Result<Restored, String> {
-        let on_romm = unplaced::OnRomm::of(app, game, held).await;
+        let on_romm = unplaced::OnRomm::of(&app.state::<Library>(), game, held).await;
         let (runner, saves) = (self.runner.clone(), saves.clone());
         tauri::async_runtime::spawn_blocking(move || saves.restore(runner.as_ref(), &|file, held| on_romm.asks(file, held))).await.map_err(|e| e.to_string())?
     }
@@ -256,7 +256,7 @@ impl Found {
 
     /// After playing: puts the game's saves in its save folder when they changed.
     pub async fn collect(&self, app: &AppHandle, held: &crate::saves::SyncHeld, game: &GameFile, saves: &GameSaves) -> Result<Collected, String> {
-        let on_romm = unplaced::OnRomm::of(app, game, held).await;
+        let on_romm = unplaced::OnRomm::of(&app.state::<Library>(), game, held).await;
         let (runner, saves) = (self.runner.clone(), saves.clone());
         let (collected, aside) = tauri::async_runtime::spawn_blocking(move || {
             let aside = std::sync::atomic::AtomicBool::new(false);
@@ -270,6 +270,17 @@ impl Found {
         }
         collected
     }
+}
+
+/// Whether the game's saves only come out through Handoff, which takes Romora's window.
+pub(super) fn keeps_saves(lib: &Library, m: &Manifest) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    if let Some(package) = super::app_folders::package(lib, m, "android") {
+        let text = crate::handoff::android::manifest(&package)?;
+        return Ok(text.and_then(|t| Handoff::parse(&t).ok()).is_some_and(|h| h.saves_per_game().is_some()));
+    }
+    let _ = (lib, m);
+    Ok(false)
 }
 
 /// The game's Handoff saves, for the way to play it was last played with (Android's quiet

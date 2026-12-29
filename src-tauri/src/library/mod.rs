@@ -24,11 +24,12 @@ use tokens::{attach_romm_tokens, changed_tokens, client_tokens, revocations, rom
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::AtomicBool;
 
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
+use crate::background::Dirs;
 use crate::json_file::write_json;
 use crate::config::{AppConfig, LibrarySource, RommAuth, SourceConfig};
 use crate::romm::{self, Rom};
@@ -36,9 +37,20 @@ use crate::secrets::{self, SecretStore};
 use crate::sources::{RomSource, Source};
 use crate::storage::Place;
 
-pub struct Library {
-    #[allow(dead_code)]
-    pub(crate) app_handle: AppHandle,
+/// One in the process (`background::Core`); a clone is the same library.
+#[derive(Clone)]
+pub struct Library(Arc<Inner>);
+
+impl std::ops::Deref for Library {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
+pub struct Inner {
+    /// Romora's window. None in a background check.
+    app: OnceLock<AppHandle>,
     config_dir: PathBuf,
     data_dir: PathBuf,
     cache_dir: PathBuf,
@@ -54,11 +66,8 @@ pub struct Library {
 }
 
 impl Library {
-    pub fn new(app: &AppHandle, secrets: Arc<dyn SecretStore>) -> Self {
-        let paths = app.path();
-        let config_dir = paths.app_config_dir().expect("config dir");
-        let data_dir = paths.app_data_dir().expect("data dir");
-        let cache_dir = paths.app_cache_dir().expect("cache dir");
+    pub fn new(dirs: &Dirs, secrets: Arc<dyn SecretStore>) -> Self {
+        let Dirs { config: config_dir, data: data_dir, cache: cache_dir } = dirs.clone();
         let mut config = AppConfig::load(&config_dir);
         if attach_romm_tokens(&mut config, &*secrets) {
             // The tokens are in the secret store now; rewrite config.json without them.
@@ -75,8 +84,8 @@ impl Library {
                 if value.is_none() { let _ = secrets.delete(&key); }
             }
         }
-        Self {
-            app_handle: app.clone(),
+        Self(Arc::new(Inner {
+            app: OnceLock::new(),
             config_dir,
             data_dir,
             cache_dir,
@@ -86,7 +95,22 @@ impl Library {
             source_roms: Mutex::new(HashMap::new()),
             moving: AtomicBool::new(false),
             romm_refresh: tokio::sync::Mutex::new(()),
-        }
+        }))
+    }
+
+    /// Romora's window opened.
+    pub fn attach(&self, app: &AppHandle) {
+        let _ = self.app.set(app.clone());
+    }
+
+    /// Romora's window, when it is open.
+    pub fn app(&self) -> Option<&AppHandle> {
+        self.app.get()
+    }
+
+    /// Romora's window, for what can't be done without it.
+    pub fn window(&self) -> Result<&AppHandle, String> {
+        self.app().ok_or_else(|| "Open Romora first".into())
     }
 
     pub fn default_folder(&self, place: Place) -> PathBuf {
@@ -95,7 +119,7 @@ impl Library {
             // folder on Android (once "All files access" is allowed), the Desktop itself on
             // desktops, where they sit side by side (shortcuts.rs).
             #[cfg(target_os = "android")]
-            if let Some(shared) = crate::platform::applications::shared_root(&self.app_handle) {
+            if let Some(shared) = crate::platform::applications::shared_root() {
                 return shared.join("Shortcuts");
             }
             #[cfg(desktop)]

@@ -83,21 +83,6 @@ class HandoffPlugin(private val activity: Activity) : Plugin(activity) {
   private fun uriOf(path: String): Uri =
     FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(path))
 
-  /** The app's handoff.json (at most 256 KiB), or nothing when it ships none. */
-  @Command
-  fun manifest(invoke: Invoke) {
-    val pkg = invoke.parseArgs(HandoffPackageArgs::class.java).packageName
-    val json = try {
-      activity.packageManager.getResourcesForApplication(pkg).assets.open("handoff.json").use { input ->
-        val bytes = input.readNBytesCompat(256 * 1024 + 1)
-        if (bytes.size > 256 * 1024) null else String(bytes, Charsets.UTF_8)
-      }
-    } catch (e: Exception) {
-      null
-    }
-    invoke.resolve(JSObject().apply { json?.let { put("json", it) } })
-  }
-
   /** Starts the game: with a game file, ACTION_VIEW on it (read access granted); else its launcher activity. */
   @Command
   fun launch(invoke: Invoke) {
@@ -161,16 +146,5 @@ class HandoffPlugin(private val activity: Activity) : Plugin(activity) {
       data?.getStringExtra("error")?.let { put("error", it) }
       put("missing", JSArray().apply { data?.getStringArrayExtra("missing")?.forEach { put(it) } })
     })
-  }
-
-  private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buf = ByteArray(16 * 1024)
-    while (out.size() < limit) {
-      val n = read(buf, 0, minOf(buf.size, limit - out.size()))
-      if (n < 0) break
-      out.write(buf, 0, n)
-    }
-    return out.toByteArray()
   }
 }

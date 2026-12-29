@@ -4,14 +4,10 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
-import android.util.Base64
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -21,13 +17,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
-import java.io.ByteArrayOutputStream
 import java.io.File
-
-@InvokeArg
-class PackagesArgs {
-  var packages: Array<String> = arrayOf()
-}
 
 @InvokeArg
 class PackageArgs {
@@ -54,24 +44,6 @@ class AppApkArgs {
 @TauriPlugin
 class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
 
-  /** The asked-for packages that are installed, each with its version name, install times and app icon. */
-  @Command
-  fun installedPackages(invoke: Invoke) {
-    val asked = invoke.parseArgs(PackagesArgs::class.java).packages
-    val found = JSArray()
-    for (name in asked) {
-      val info = installedInfo(name) ?: continue
-      found.put(JSObject().apply {
-        put("package", name)
-        put("version", info.versionName ?: "")
-        put("installed_at", info.firstInstallTime)
-        put("updated_at", info.lastUpdateTime)
-        iconOf(info)?.let { put("icon", it) }
-      })
-    }
-    invoke.resolve(JSObject().apply { put("installed", found) })
-  }
-
   /**
    * The launcher icon inside an APK Romora downloaded, for an emulator not installed yet
    * (or whose install the player declined). Null when the APK has none Android can read.
@@ -80,8 +52,8 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   fun apkIcon(invoke: Invoke) {
     try {
       val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
-      val url = cachedIcon("apk:" + apk.path, apk.lastModified()) {
-        val app = archiveInfo(apk, 0)?.applicationInfo ?: return@cachedIcon null
+      val url = AppIcons.cached("apk:" + apk.path, apk.lastModified()) {
+        val app = archiveInfo(apk, 0)?.applicationInfo ?: return@cached null
         // Android reads the icon from the file only when told where the file is.
         app.sourceDir = apk.path
         app.publicSourceDir = apk.path
@@ -93,32 +65,6 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  /** Icons already drawn, by package (or APK) and the time it was last changed. */
-  private val icons = HashMap<String, Pair<Long, String?>>()
-
-  /** The app's own launcher icon as a small PNG data URL, as Android shows it. */
-  private fun iconOf(info: PackageInfo): String? =
-    cachedIcon(info.packageName, info.lastUpdateTime) { activity.packageManager.getApplicationIcon(info.packageName) }
-
-  private fun cachedIcon(key: String, changed: Long, load: () -> Drawable?): String? {
-    icons[key]?.takeIf { it.first == changed }?.let { return it.second }
-    val url = try {
-      load()?.let { drawable ->
-        val size = 96
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(Canvas(bitmap))
-        val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-        bitmap.recycle()
-        "data:image/png;base64," + Base64.encodeToString(png, Base64.NO_WRAP)
-      }
-    } catch (e: Exception) {
-      null
-    }
-    icons[key] = changed to url
-    return url
-  }
-
   /**
    * The special permissions Romora asks for in its welcome flow: "Install unknown apps" (for
    * emulators and its own updates) and "All files access" (games and saves shared with emulators),
@@ -128,7 +74,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   fun permissions(invoke: Invoke) {
     invoke.resolve(JSObject().apply {
       put("install_apps", ApkInstall.mayInstall(activity))
-      put("all_files", allFiles())
+      put("all_files", AppSaves.allFiles(activity))
       put("usage_access", GameWatch.hasUsageAccess(activity))
       put("storage", Environment.getExternalStorageDirectory().absolutePath)
     })
@@ -155,13 +101,6 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
       invoke.reject(e.message ?: "Could not open Android's settings")
     }
   }
-
-  private fun allFiles(): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      Environment.isExternalStorageManager()
-    } else {
-      activity.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-    }
 
   /**
    * The app id inside an APK Romora downloaded, read from the file itself, and the SHA-256 of
@@ -202,7 +141,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     try {
       val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
       val archive = archiveInfo(apk, ApkInstall.signatureFlag())
-      val installed = archive?.let { installedInfo(it.packageName, ApkInstall.signatureFlag()) }
+      val installed = archive?.let { AppSaves.installedInfo(activity, it.packageName, ApkInstall.signatureFlag()) }
       val replaces = if (archive != null && installed != null) ApkInstall.signedLike(installed, archive) else null
       invoke.resolve(JSObject().apply { replaces?.let { put("replaces", it) } })
     } catch (e: Exception) {
@@ -221,14 +160,6 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.reject(e.message ?: "Could not patch the APK")
       }
     }.start()
-  }
-
-  @Command
-  fun patchTree(invoke: Invoke) {
-    try {
-      val tree = PatchedApps.tree(activity, invoke.parseArgs(PackageArgs::class.java).packageName)
-      invoke.resolve(JSObject().apply { tree?.let { put("uri", it.toString()) } })
-    } catch (e: Exception) { invoke.reject(e.message ?: "Could not reach patched saves") }
   }
 
   /**
@@ -272,7 +203,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     try {
       val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
       val archive = archiveInfo(apk, 0)
-      val have = archive?.packageName?.let { installedInfo(it) }
+      val have = archive?.packageName?.let { AppSaves.installedInfo(activity, it) }
       val patched = apk.name.startsWith("patched-")
       val installed = archive != null && have != null && versionCode(have) >= versionCode(archive) &&
         (!patched || PatchedApps.tree(activity, archive.packageName) != null)
@@ -305,7 +236,7 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   fun uninstallPackage(invoke: Invoke) {
     try {
       val name = invoke.parseArgs(PackageArgs::class.java).packageName
-      if (installedInfo(name) == null) {
+      if (AppSaves.installedInfo(activity, name) == null) {
         invoke.resolve(JSObject().apply { put("removed", true) })
         return
       }
@@ -321,21 +252,8 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
   @ActivityCallback
   fun uninstallResult(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
     val name = invoke.parseArgs(PackageArgs::class.java).packageName
-    invoke.resolve(JSObject().apply { put("removed", installedInfo(name) == null) })
+    invoke.resolve(JSObject().apply { put("removed", AppSaves.installedInfo(activity, name) == null) })
   }
-
-  @Suppress("DEPRECATION")
-  private fun installedInfo(name: String, flags: Int = 0): PackageInfo? =
-    try {
-      val pm = activity.packageManager
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(flags.toLong()))
-      } else {
-        pm.getPackageInfo(name, flags)
-      }
-    } catch (e: PackageManager.NameNotFoundException) {
-      null
-    }
 
   /** Only an APK inside Romora's own app storage, where its download queue puts them. */
   private fun ownApk(path: String): File {

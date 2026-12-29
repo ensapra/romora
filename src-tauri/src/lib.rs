@@ -7,6 +7,7 @@ mod app_updates;
 mod apps;
 mod archive;
 mod autosetup;
+mod background;
 mod android_storage;
 mod catalog;
 mod config;
@@ -137,9 +138,11 @@ pub fn run() {
                 os_info::get(),
                 std::env::consts::ARCH
             );
-            let config_dir = app.path().app_config_dir()?;
-            let secrets = secrets::open(&config_dir);
-            app.manage(library::Library::new(app.handle(), secrets.clone()));
+            // Shared with the background save check, which may be running already.
+            let dirs = background::Dirs::of(app.handle())?;
+            let background::Core { library, launcher } = background::Core::shared(&dirs).clone();
+            library.attach(app.handle());
+            app.manage(library.clone());
             app.manage(shortcuts::LaunchRequests::default());
             app.manage(play_window::PlayWindow::default());
             // The main window starts hidden; a game shortcut shows only the small play window.
@@ -152,22 +155,23 @@ pub fn run() {
             let shortcut_game = None;
             play_window::start(app.handle(), shortcut_game);
             // Before anything installs an app or reads the catalog.
-            platform::patched::remember(app.handle());
+            platform::patched::remember(&library);
             app.manage(downloads::Downloads::new(app.handle()));
             // Anything left unfinished last time carries on where it stopped.
             app.state::<downloads::Downloads>().pump();
             // Each Addon's last good catalog straight away, then due refreshes in the background.
-            app.manage(addons::Addons::new(app.handle()));
+            app.manage(addons::Addons::open(library.clone(), &dirs));
             addons::Addons::start(app.handle());
             app_updates::start(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
-            favourites::forget_github(&config_dir, &*secrets);
+            favourites::forget_github(&dirs.config, &*library.secrets());
             app.manage(favourites::Favourites::new(app.handle()));
-            app.manage(launcher::Launcher::new(app.handle()));
+            app.manage(launcher);
             // Copies out saves the old app container left behind, before those games sync.
             launcher::container_rescue::start(app.handle());
             // Syncs right away the saves a game left waiting: Android may have closed Romora during play.
             launcher::sync_waiting_saves(app.handle());
+            background::apply(&background::Core::of(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
             #[cfg(target_os = "android")]
             apk_update::clean_installed(app.handle());

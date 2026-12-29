@@ -8,8 +8,6 @@
 
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, Manager};
-
 use crate::library::{GameFile, Library};
 use crate::saves;
 
@@ -48,12 +46,11 @@ pub struct OnRomm {
 
 impl OnRomm {
     /// `_held`: [`OnRomm::asks`] changes the sync records, so no sync may be running.
-    pub async fn of(app: &AppHandle, game: &GameFile, _held: &saves::SyncHeld) -> Self {
-        let lib = app.state::<Library>();
+    pub async fn of(lib: &Library, game: &GameFile, _held: &saves::SyncHeld) -> Self {
         let id = match lib.rom(&game.id) {
             _ if !lib.saves_on_romm() => Ok(None),
             Ok(rom) => Ok(Some(rom.id)),
-            Err(_) => saves::synced_rom(&lib, &game.id).await.map(|rom| rom.map(|r| r.id)),
+            Err(_) => saves::synced_rom(lib, &game.id).await.map(|rom| rom.map(|r| r.id)),
         };
         Self { root: lib.folder(crate::storage::Place::Saves), game: id }
     }

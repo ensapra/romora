@@ -42,9 +42,16 @@ placed() {
     /Hist +#[0-9]+: ActivityRecord/ && /MainActivity/ { print d, "ui" }' | sort -u
 }
 pid=$(adb shell pidof "$app")
+# The emulator itself can crash; without this every step below would wait for it.
+alive() {
+  [ "$(timeout 10 adb get-state 2>/dev/null)" = device ] && return
+  echo "::error::The emulator itself stopped, so this says nothing about Romora. Run the job again."
+  exit 1
+}
 adb logcat -c
 adb shell settings put global overlay_display_devices 1240x1080/420
 sleep 15
+alive
 two=$(placed)
 echo "Two screens: $two"
 adb exec-out screencap -p > two-screens-main.png || true
@@ -63,6 +70,7 @@ sleep 1
 for key in TAB TAB ENTER; do adb shell input -d "$ui" keyevent "KEYCODE_$key"; sleep 1; done
 sleep 2
 adb exec-out screencap -p > two-screens-address.png || true
+alive
 keyboard=no
 for y in $(seq 300 45 840); do
   adb shell input -d "$ui" tap 450 "$y"

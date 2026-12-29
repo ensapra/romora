@@ -2,18 +2,37 @@
 
 use super::spec::Intent;
 
+/// The context a background check brought, where no window made one. Not handed to
+/// `ndk_context`: tao does that when the window opens, and it may only be done once.
+static BACKGROUND: std::sync::OnceLock<(jni::JavaVM, jni::objects::GlobalRef)> = std::sync::OnceLock::new();
+
+/// Lets everything here work without Romora's window. `context`: the application's.
+pub(crate) fn use_context(env: &mut jni::JNIEnv, context: &jni::objects::JObject) -> jni::errors::Result<()> {
+    if BACKGROUND.get().is_none() {
+        let _ = BACKGROUND.set((env.get_java_vm()?, env.new_global_ref(context)?));
+    }
+    Ok(())
+}
+
 fn with_android<T>(
     f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> jni::errors::Result<T>,
 ) -> Result<T, String> {
     use jni::objects::JObject;
     use jni::JavaVM;
 
-    let ctx = ndk_context::android_context();
-    // SAFETY: tao initialises the Android context before any Tauri command can run; both
-    // the JavaVM and application context live as long as this process.
-    let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+    let (vm, context) = match BACKGROUND.get() {
+        Some((vm, context)) => (vm.get_java_vm_pointer(), context.as_raw()),
+        None => {
+            let ctx = ndk_context::android_context();
+            (ctx.vm().cast(), ctx.context().cast())
+        }
+    };
+    // SAFETY: tao initialises the Android context before any Tauri command can run, and
+    // `use_context` keeps its own; both the JavaVM and application context live as long as this
+    // process.
+    let vm = unsafe { JavaVM::from_raw(vm) }.map_err(|e| e.to_string())?;
     let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-    let context = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let context = unsafe { JObject::from_raw(context) };
     let outcome = f(&mut env, &context);
     if env.exception_check().unwrap_or(false) {
         let thrown = env.exception_occurred().ok();
@@ -115,6 +134,31 @@ fn call_romora_static(class: &str, method: &str, args: &[&str], returns_string: 
         }
         Ok(Some(env.get_string(&JString::from(out))?.into()))
     })
+}
+
+/// Asks android/AppSaves.kt, which needs no window.
+pub(crate) fn call_saves<T: serde::de::DeserializeOwned>(name: &str, args: serde_json::Value) -> Result<T, String> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Reply {
+        Ok(serde_json::Value),
+        Error(String),
+    }
+    let reply = call_romora_static("dev.romora.app.AppSaves", "call", &[name, &args.to_string()], true)?.unwrap_or_default();
+    match serde_json::from_str(&reply).map_err(|e| format!("Android's answer to {name} could not be read: {e}"))? {
+        Reply::Ok(value) => serde_json::from_value(value).map_err(|e| format!("Android's answer to {name} could not be read: {e}")),
+        Reply::Error(e) => Err(e),
+    }
+}
+
+/// Has Android run the background save check now and then (android/SaveCheck.kt), or not.
+pub(crate) fn schedule_save_check(on: bool) -> Result<(), String> {
+    call_romora_static("dev.romora.app.SaveCheck", "schedule", &[if on { "true" } else { "false" }], false).map(drop)
+}
+
+/// Keeps Romora running to see games close (android/SaveWatchService.kt), or stops that.
+pub(crate) fn watch_saves(on: bool) -> Result<(), String> {
+    call_romora_static("dev.romora.app.SaveWatch", "set", &[if on { "true" } else { "false" }], false).map(drop)
 }
 
 const SECOND_SCREEN: &str = "dev.romora.app.SecondScreen";

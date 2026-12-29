@@ -272,7 +272,7 @@ fn write_all(target: &Target, format: Format, games: &[ShortcutGame]) -> Result<
 #[tauri::command]
 pub async fn create_shortcuts(app: AppHandle, lib: State<'_, Library>, games: Vec<ShortcutGame>) -> Result<ShortcutReport, String> {
     let format = format()?;
-    if cfg!(target_os = "android") && crate::platform::applications::shared_root(&app).is_none() {
+    if cfg!(target_os = "android") && crate::platform::applications::shared_root().is_none() {
         return Err("Front ends can only read shortcuts in shared storage: allow Romora \"All files access\" first.".into());
     }
     let root = lib.folder(Place::Shortcuts);

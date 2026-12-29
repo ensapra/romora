@@ -422,7 +422,7 @@ impl Downloads {
 fn retry_save(app: &AppHandle, game_id: String) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = crate::saves::sync_game(&app, &game_id).await {
+        if let Err(e) = crate::saves::sync_game(&app.state::<Library>(), &game_id).await {
             log::warn!("Retrying the saves of {game_id}: {e}");
         }
     });

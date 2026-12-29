@@ -237,8 +237,8 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
         if !installed {
             return Err(Error::Source(format!("{} wasn't installed: Android's install screen was closed without installing it. Try again to install it.", m.name)));
         }
-        let (handle, package) = (app.clone(), info.package.clone());
-        let found = tauri::async_runtime::spawn_blocking(move || applications::installed_packages(&handle, &[package])).await.unwrap_or_default();
+        let package = info.package.clone();
+        let found = tauri::async_runtime::spawn_blocking(move || applications::installed_packages(&[package])).await.unwrap_or_default();
         if let Some(found) = found.into_iter().next() {
             info.on_device = Some(apps::OnDevice { release: info.version.clone(), reported: found.version });
             apps::write_installed(&dir, &info).await?;

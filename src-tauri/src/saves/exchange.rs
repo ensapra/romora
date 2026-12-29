@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::library::{Library, sanitize};
 use crate::romm::{self, Rom};
@@ -249,7 +249,7 @@ pub(crate) async fn sync_games(lib: &Library, roms: Vec<Rom>, answers: HashMap<S
     for rom in roms {
         // The game's playthrough on servers with channels (RomM 5.5+), else plain saves.
         let synced = match crate::playthroughs::remote_for(&auth, &root, &rom).await {
-            Ok(remote) => sync_rom_reporting(&remote, &root, &rom, &answers, &InDownloads(&lib.app_handle)).await,
+            Ok(remote) => sync_rom_reporting(&remote, &root, &rom, &answers, &InDownloads(lib.app())).await,
             Err(e) => Err(e),
         };
         match synced {
@@ -285,20 +285,21 @@ pub(crate) async fn synced_rom(lib: &Library, game_id: &str) -> Result<Option<Ro
 /// Call when a game closes (and before it starts): syncs its saves and tells the UI
 /// with a `saves-synced` event. Nothing to do when saves stay in a folder, or for a folder
 /// game RomM doesn't have.
-pub async fn sync_game(app: &AppHandle, game_id: &str) -> Result<Report, String> {
-    let lib = app.state::<Library>();
+pub async fn sync_game(lib: &Library, game_id: &str) -> Result<Report, String> {
     {
         let _guard = SYNC_LOCK.lock().await;
-        ready_to_change(&lib)?;
+        ready_to_change(lib)?;
         // Save-only library entries have no playable file; normal games always do.
         if let Ok(game) = lib.game_file(game_id).await { checkpoint_local(&game.save_dir)?; }
     }
     if !lib.saves_on_romm() {
         return Ok(Report::default());
     }
-    let Some(rom) = synced_rom(&lib, game_id).await? else { return Ok(Report::default()) };
-    let report = sync_games(&lib, vec![rom], HashMap::new()).await?;
-    let _ = app.emit("saves-synced", &report);
+    let Some(rom) = synced_rom(lib, game_id).await? else { return Ok(Report::default()) };
+    let report = sync_games(lib, vec![rom], HashMap::new()).await?;
+    if let Some(app) = lib.app() {
+        let _ = app.emit("saves-synced", &report);
+    }
     Ok(report)
 }
 
@@ -320,8 +321,8 @@ pub async fn latest_save(lib: &Library, game_id: &str, dir: &Path) -> Option<Str
 
 /// Syncs one game's saves now.
 #[tauri::command]
-pub async fn sync_game_saves(app: AppHandle, id: String) -> Result<Report, String> {
-    sync_game(&app, &id).await
+pub async fn sync_game_saves(lib: State<'_, Library>, id: String) -> Result<Report, String> {
+    sync_game(&lib, &id).await
 }
 
 /// Settles a save the player was asked about (a conflict, or a save gone from RomM). The copy

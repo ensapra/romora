@@ -94,6 +94,24 @@ if (!manifestText.includes("GameWatchService")) {
   const service = `<service android:name="dev.romora.app.GameWatchService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Romora running while a game it started is open, so the game's saves sync to the player's RomM server when it closes." /></service>`;
   manifestText = manifestText.replace(/<\/application>/, `${service}</application>`);
 }
+// The background save check (SaveCheck.kt): Android starts it now and then, also after a restart
+// of the device (RECEIVE_BOOT_COMPLETED), with a connection (ACCESS_NETWORK_STATE).
+for (const permission of ["RECEIVE_BOOT_COMPLETED", "ACCESS_NETWORK_STATE"]) {
+  if (!manifestText.includes(`android.permission.${permission}"`)) {
+    beforeApplication(`<uses-permission android:name="android.permission.${permission}" />`);
+  }
+}
+if (!manifestText.includes("SaveCheckJob")) {
+  const job = `<service android:name="dev.romora.app.SaveCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />`;
+  manifestText = manifestText.replace(/<\/application>/, `${job}</application>`);
+}
+// Saves sync as soon as a game closes (SaveWatchService.kt): keeps Romora running, also from a
+// restart of the device and after Romora updated itself.
+if (!manifestText.includes("SaveWatchService")) {
+  const service = `<service android:name="dev.romora.app.SaveWatchService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Romora running so a game's saves sync to their RomM server as soon as it closes." /></service>`;
+  const starts = `<receiver android:name="dev.romora.app.SaveWatchStart" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>`;
+  manifestText = manifestText.replace(/<\/application>/, `${service}${starts}</application>`);
+}
 const packages = profilePackages();
 if (packages.length && !manifestText.includes("<queries>")) {
   beforeApplication(`<queries>${packages.map((p) => `<package android:name="${p}" />`).join("")}</queries>`);

@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
 
+use crate::library::Library;
+
 use crate::android_storage::{self, Mirror};
 use crate::catalog::{Manifest, SaveLocation};
 
@@ -49,38 +51,38 @@ fn target(loc: &SaveLocation, package: &str) -> Option<(String, String)> {
 
 /// The Android app id an entry is installed as: the one read from Romora's download, else the
 /// one its entry gives.
-pub fn package(app: &AppHandle, m: &Manifest, platform: &str) -> Option<String> {
-    crate::apps::android_package(app, &m.id).or_else(|| m.build_for(platform)?.android.as_ref().map(|a| a.package.clone())).filter(|p| !p.is_empty())
+pub fn package(lib: &Library, m: &Manifest, platform: &str) -> Option<String> {
+    crate::apps::android_package(lib, &m.id).or_else(|| m.build_for(platform)?.android.as_ref().map(|a| a.package.clone())).filter(|p| !p.is_empty())
 }
 
 /// Opens the app's shared folder for `loc` and pulls its save part into Romora's copy. Without
-/// a grant yet, `ask` opens the system picker at that folder. None when the player hasn't
+/// a grant yet, the system picker opens at that folder from the window `ask`. None when the player hasn't
 /// allowed it (or the app doesn't share it).
-pub fn open(app: &AppHandle, loc: &SaveLocation, package: &str, ask: bool) -> Result<Option<AppFolder>, String> {
+pub fn open(loc: &SaveLocation, package: &str, ask: Option<&AppHandle>) -> Result<Option<AppFolder>, String> {
     let Some((authority, _)) = target(loc, package) else { return Ok(None) };
-    let tree = match android_storage::provider_access(app, &authority)? {
-        Some(tree) => tree,
-        None if ask => match android_storage::pick_provider(app, &authority)? {
+    let tree = match (android_storage::provider_access(&authority)?, ask) {
+        (Some(tree), _) => tree,
+        (None, Some(app)) => match android_storage::pick_provider(app, &authority)? {
             Some(tree) => tree,
             None => return Ok(None),
         },
-        None => return Ok(None),
+        (None, None) => return Ok(None),
     };
-    open_tree(app, loc, package, tree, None).map(Some)
+    open_tree(loc, package, tree, None).map(Some)
 }
 
 /// The part of a patched app's own folders that holds this game's saves, pulled into a copy
 /// made for this game. None for an app without the save bridge, and for an entry whose saves
 /// aren't in the app's own folders (RetroArch's stay in shared storage).
-pub fn open_patched(app: &AppHandle, locations: &[SaveLocation], platform: &str, system: &str, package: &str, game_id: &str) -> Result<Option<AppFolder>, String> {
+pub fn open_patched(locations: &[SaveLocation], platform: &str, system: &str, package: &str, game_id: &str) -> Result<Option<AppFolder>, String> {
     let Some(loc) = bridge::pick(locations, platform, system, true) else { return Ok(None) };
-    let Some(tree) = crate::platform::patched::tree(app, package)? else { return Ok(None) };
-    open_tree(app, loc, package, tree, Some(game_id)).map(Some)
+    let Some(tree) = crate::platform::patched::tree(package)? else { return Ok(None) };
+    open_tree(loc, package, tree, Some(game_id)).map(Some)
 }
 
-fn open_tree(app: &AppHandle, loc: &SaveLocation, package: &str, tree: String, game_id: Option<&str>) -> Result<AppFolder, String> {
+fn open_tree(loc: &SaveLocation, package: &str, tree: String, game_id: Option<&str>) -> Result<AppFolder, String> {
     let (authority, subpath) = target(loc, package).ok_or("Invalid save provider path")?;
-    let mut copy = android_storage::managed_root_now(app)?
+    let mut copy = android_storage::managed_root()?
         .parent()
         .map(Path::to_path_buf)
         .ok_or("Romora's private storage is unavailable")?
@@ -90,15 +92,15 @@ fn open_tree(app: &AppHandle, loc: &SaveLocation, package: &str, tree: String, g
         copy = copy.join(crate::library::sanitize(id));
     }
     let folder = AppFolder { tree, subpath, copy, bridged: loc.in_app_files() };
-    folder.sync(app, Mirror::Pull)?;
+    folder.sync(Mirror::Pull)?;
     Ok(folder)
 }
 
 impl AppFolder {
-    fn sync(&self, app: &AppHandle, way: Mirror) -> Result<usize, String> {
+    fn sync(&self, way: Mirror) -> Result<usize, String> {
         let local = self.copy.join(&self.subpath);
         std::fs::create_dir_all(&local).map_err(|e| format!("Could not create {}: {e}", local.display()))?;
-        android_storage::mirror_provider(app, &self.tree, &self.subpath, &local, way)
+        android_storage::mirror_provider(&self.tree, &self.subpath, &local, way)
     }
 
     /// The app's own folders, as the save bridge gives them.
@@ -110,11 +112,11 @@ impl AppFolder {
     /// Carries what was `put` in Romora's copy into the app's folder, after deleting there what
     /// was removed from the copy on purpose. A copy that is exactly what the app has needs
     /// nothing when nothing changed.
-    pub fn push(&self, app: &AppHandle, put: &Put) -> Result<(), String> {
+    pub fn push(&self, put: &Put) -> Result<(), String> {
         if self.bridged && put.written == 0 && put.removed.is_empty() {
             return Ok(());
         }
-        self.sync(app, Mirror::Push { remove: gone(&self.copy.join(&self.subpath), &put.removed) }).map(drop)
+        self.sync(Mirror::Push { remove: gone(&self.copy.join(&self.subpath), &put.removed) }).map(drop)
     }
 }
 

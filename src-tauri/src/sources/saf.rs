@@ -56,7 +56,7 @@ impl SafFolderSource {
     }
 
     async fn game(&self, lib: &Library, id: &str) -> Result<SafGame, String> {
-        scan_tree(&lib.app_handle, &self.uri, &self.id)
+        scan_tree(lib.window()?, &self.uri, &self.id)
             .await?
             .into_iter()
             .find(|game| self.game_id(game) == id)
@@ -72,7 +72,7 @@ impl SafFolderSource {
 impl RomSource for SafFolderSource {
     async fn games(&self, lib: &Library, _refresh: bool) -> Result<Vec<Game>, String> {
         let uri = SafUri::parse(self.uri.clone())?;
-        let metadata = storage::list_saf_tree(&lib.app_handle, &uri).await?;
+        let metadata = storage::list_saf_tree(lib.window()?, &uri).await?;
         let entries = scan_entries(&self.id, &metadata);
         let online = lib.settings().artwork().online;
         let has_romm_source = lib.sources().iter().any(|source| matches!(source, super::Source::Romm(_)));
@@ -104,8 +104,7 @@ impl RomSource for SafFolderSource {
 
     async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String> {
         let entry = self.game(lib, id).await?;
-        let root = storage::managed_import_root(&lib.app_handle)
-            .await?
+        let root = storage::managed_import_root()?
             .join("staged");
         let key = entry.id.rsplit(':').next().unwrap_or("game");
         let source_root = root.join(crate::library::sanitize(&self.id));
@@ -124,7 +123,7 @@ impl RomSource for SafFolderSource {
                 let temp = source_root.join(format!(".staging-{key}"));
                 let _ = std::fs::remove_dir_all(&temp);
                 std::fs::create_dir_all(&source_root).map_err(|e| e.to_string())?;
-                if let Err(error) = stage_game(&lib.app_handle, &self.uri, &entry, &temp).await {
+                if let Err(error) = stage_game(lib.window()?, &self.uri, &entry, &temp).await {
                     let _ = std::fs::remove_dir_all(&temp);
                     return Err(error);
                 }
@@ -148,7 +147,7 @@ impl RomSource for SafFolderSource {
                 std::fs::create_dir_all(&file_root).map_err(|e| e.to_string())?;
                 let temp = file_root.join(".romora-copying");
                 let _ = std::fs::remove_file(&temp);
-                if let Err(error) = stage_game(&lib.app_handle, &self.uri, &entry, &temp).await {
+                if let Err(error) = stage_game(lib.window()?, &self.uri, &entry, &temp).await {
                     let _ = std::fs::remove_file(&temp);
                     return Err(error);
                 }

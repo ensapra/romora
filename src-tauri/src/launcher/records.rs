@@ -76,6 +76,13 @@ impl Record {
         }
     }
 
+    /// Saves of a session that is over already, which ended at `at`: nothing written after it
+    /// counts as this game's.
+    pub fn wait_for_ended_session(&mut self, at: i64) {
+        self.wait_for_saves(at);
+        self.stop_waiting_from(at + 1);
+    }
+
     /// Whether what waits is only from sessions that are over: nothing is being played.
     pub fn only_ended_sessions(&self) -> bool {
         !self.pending_sessions.is_empty() && self.pending_sessions.iter().all(|(_, to)| to.is_some())
@@ -225,6 +232,9 @@ mod tests {
         assert!(!r.only_ended_sessions(), "one is still open");
         r.stop_waiting_from(500);
         assert!(r.only_ended_sessions());
+        let mut r = Record::default();
+        r.wait_for_ended_session(700);
+        assert!(r.only_ended_sessions() && r.wrote(at(700)) && !r.wrote(at(702)));
         r.saves_are_back();
         assert_eq!(r, Record::default());
         r.stop_waiting_from(500);

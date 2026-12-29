@@ -17,7 +17,7 @@ pub(crate) mod bridge;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod shared;
 #[cfg(target_os = "android")]
-mod android;
+pub(crate) mod android;
 #[cfg(not(target_os = "android"))]
 mod bundle;
 pub mod container_rescue;
@@ -30,6 +30,8 @@ mod lifecycle;
 mod outside_saves;
 mod play;
 mod quiet_sync;
+#[cfg(target_os = "android")]
+pub(crate) use outside_saves::check_now as check_saves_now;
 pub use quiet_sync::on_start as sync_waiting_saves;
 pub(crate) use quiet_sync::{after_uninstall, collect_before_uninstall, collect_waiting as collect_waiting_saves, Waiting};
 #[cfg(not(target_os = "android"))]
@@ -46,6 +48,7 @@ mod status;
 mod switch_users;
 mod unused_saves;
 
+use crate::background::Core;
 use crate::locks::MutexExt;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -94,7 +97,18 @@ struct Running {
     finishing: bool,
     left_app: bool,
 }
-pub struct Launcher {
+/// One in the process (`background::Core`); a clone is the same one.
+#[derive(Clone)]
+pub struct Launcher(std::sync::Arc<Inner>);
+
+impl std::ops::Deref for Launcher {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
+pub struct Inner {
     pub records: Records,
     running: Mutex<Option<Running>>,
     /// What happened to a game's saves that the player still has to hear about, by game. Saves
@@ -115,9 +129,8 @@ impl Launcher {
         game.is_some_and(|id| self.records.get(&id).choice.as_deref() == Some(app_id))
     }
 
-    pub fn new(app: &AppHandle) -> Self {
-        let data_dir = app.path().app_data_dir().expect("data dir");
-        Self { records: Records::load(&data_dir), running: Mutex::new(None), news: Mutex::default() }
+    pub fn new(data_dir: &Path) -> Self {
+        Self(std::sync::Arc::new(Inner { records: Records::load(data_dir), running: Mutex::new(None), news: Mutex::default() }))
     }
 
     /// See `news`.
@@ -350,7 +363,7 @@ async fn native_setup_inner(app: AppHandle, id: String, pad: Option<String>, rec
                 install::ensure_rom(&app, &game).await?;
                 game.downloaded = true;
             }
-            session::before_play(saves::sync_game(&app, &id).await, true)?;
+            session::before_play(saves::sync_game(&app.state::<Library>(), &id).await, true)?;
             unused_saves::bring_in(&app, &game, &m).await?;
             pending.saves.restore()?;
             let prepared = recomp::prepare(&app, pending, &game, &m, true).await?;
@@ -388,7 +401,7 @@ pub async fn check_saves(app: AppHandle, id: String) -> Result<session::SaveQues
     } else {
         match quiet_sync::settle(&app, &id).await {
             // Still open (Android): its saves sync once it closes; Play says so.
-            Ok(_) => saves::sync_game(&app, &id).await,
+            Ok(_) => saves::sync_game(&app.state::<Library>(), &id).await,
             Err(e) => Err(e),
         }
     };
@@ -416,7 +429,7 @@ pub async fn refresh_saves(app: AppHandle, id: String) -> Result<saves::Report, 
             quiet_sync::Settled::StillOpen => Ok(saves::Report::default()),
         };
     }
-    saves::sync_game(&app, &id).await
+    saves::sync_game(&app.state::<Library>(), &id).await
 }
 
 /// Before Play: the save Romora would have to convert for the game's way to play, so the
@@ -431,7 +444,7 @@ pub async fn save_conversion(app: AppHandle, id: String, option: Option<String>,
     }
     // `check_saves` just synced them, unless the player chose to play offline.
     if !synced.unwrap_or(false) {
-        let _ = saves::sync_game(&app, &id).await;
+        let _ = saves::sync_game(&app.state::<Library>(), &id).await;
     }
     let plan = crate::save_formats::plan(&catalog::all(), &m, &game.platform, &game.save_dir, &game.path);
     Ok(plan.filter(|p| p.converts))
@@ -611,13 +624,13 @@ pub async fn open_game_folder(app: AppHandle, id: String, which: String) -> Resu
 
 /// Brings the emulator's (or port's) saves back to the game's save folder. A save a newer
 /// one replaces is kept first, as a new file in the game's backups: saves are never lost.
-pub(super) async fn collect_saves(app: &AppHandle, held: &saves::SyncHeld, b: &bridge::Bridge, game: &GameFile, wrote: &(dyn Fn(std::time::SystemTime) -> bool + Sync)) -> Result<usize, String> {
-    let on_romm = unplaced::OnRomm::of(app, game, held).await;
+pub(super) async fn collect_saves(core: &Core, held: &saves::SyncHeld, b: &bridge::Bridge, game: &GameFile, wrote: &(dyn Fn(std::time::SystemTime) -> bool + Sync)) -> Result<usize, String> {
+    let on_romm = unplaced::OnRomm::of(&core.library, game, held).await;
     let before = saves::LocalCopies::take(&game.save_dir);
     let aside = std::sync::atomic::AtomicBool::new(false);
     let n = bridge::collect_from(b, &game.save_dir, &game.path, wrote, &unplaced::noting(&|file, held| on_romm.asks(file, held), &aside))?;
     if aside.into_inner() {
-        app.state::<Launcher>().tell(&game.id, unplaced::kept_aside(&game.title));
+        core.launcher.tell(&game.id, unplaced::kept_aside(&game.title));
     }
     before.back_up_replaced().map_err(|e| format!("the replaced save could not be backed up: {e}"))?;
     Ok(n)
@@ -664,7 +677,7 @@ async fn finish(
     let collected = match emulator_saves {
         Some(b) => {
             let held = saves::SYNC_LOCK.lock().await;
-            collect_saves(app, &held, b, game, &|t| t >= since).await
+            collect_saves(&Core::of(app), &held, b, game, &|t| t >= since).await
         }
         None => Ok(0),
     };
@@ -673,7 +686,7 @@ async fn finish(
     }
     match collected {
         // Anything the sync couldn't settle is asked about (`save-question`).
-        Ok(_) => session::after_play(app, &game.id, saves::sync_game(app, &game.id).await),
+        Ok(_) => session::after_play(app, &game.id, saves::sync_game(&app.state::<Library>(), &game.id).await),
         // Uploading the old copy after collection failed could replace the newer save.
         Err(e) => notes.push(format!("Saves were not synced because they could not be collected: {e}")),
     }
@@ -689,6 +702,11 @@ async fn finish(
 pub fn on_focus_changed(app: &AppHandle, focused: bool) {
     if !cfg!(target_os = "android") {
         return;
+    }
+    // The player may have signed in, or played a first game, since Romora started.
+    if focused {
+        let core = Core::of(app);
+        tauri::async_runtime::spawn_blocking(move || crate::background::apply(&core));
     }
     // With two screens, a touch on Romora beside the running game gives it the focus too.
     #[cfg(target_os = "android")]
