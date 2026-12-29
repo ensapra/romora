@@ -55,7 +55,13 @@ export const lib = $state({
   allowDeleteLocal: false,
 });
 
-export type Reinstall = { id: string; name: string; install: () => Promise<void> };
+export type Reinstall = {
+  id: string;
+  name: string;
+  install: () => Promise<void>;
+  /** The download is here already, and its signature isn't the installed copy's. */
+  clash?: boolean;
+};
 
 export type Install = {
   /** The recomp or emulator downloaded with the game, if it was missing. */

@@ -101,13 +101,13 @@ object AppSaves {
   }
 
   @Suppress("DEPRECATION")
-  fun installedInfo(context: Context, name: String): PackageInfo? =
+  fun installedInfo(context: Context, name: String, flags: Int = 0): PackageInfo? =
     try {
       val pm = context.packageManager
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0))
+        pm.getPackageInfo(name, PackageManager.PackageInfoFlags.of(flags.toLong()))
       } else {
-        pm.getPackageInfo(name, 0)
+        pm.getPackageInfo(name, flags)
       }
     } catch (e: PackageManager.NameNotFoundException) {
       null

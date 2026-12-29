@@ -1,7 +1,9 @@
 //! What to run for a game: the program, its arguments and where it starts. Pure functions,
 //! so every rule here is covered by unit tests without launching anything.
 
-use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "android"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 use crate::catalog::{AndroidLaunch, Build, Kind};
 use crate::settings::WindowMode;
@@ -143,17 +145,20 @@ pub fn intent_without_game(android: &AndroidLaunch) -> Option<AndroidLaunch> {
 }
 
 /// Files that ship with emulators but are never the thing to run.
+#[cfg(not(target_os = "android"))]
 const NOT_THE_GAME: &[&str] = &[
     "unins", "uninstall", "update", "updater", "crash", "redist", "vc_redist", "setup", "install", "helper",
     "dxsetup", "elevate", "7z", "unzip",
 ];
 
 /// An uninstaller, updater or other helper by its name, never the thing to run.
+#[cfg(not(target_os = "android"))]
 pub fn not_the_game(path: &Path) -> bool {
     let n = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
     NOT_THE_GAME.iter().any(|bad| n.starts_with(bad)) || n.contains("uninstall") || n.contains("updater")
 }
 
+#[cfg(not(target_os = "android"))]
 fn is_program(path: &Path, windows: bool) -> bool {
     let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
     if windows {
@@ -163,6 +168,7 @@ fn is_program(path: &Path, windows: bool) -> bool {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn tokens(s: &str) -> Vec<String> {
     s.split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|t| t.len() >= 2)
@@ -175,6 +181,7 @@ fn tokens(s: &str) -> Vec<String> {
 /// `executables` lists every candidate (on Linux, files with an execute bit). The best one
 /// shares the most words with the catalog id and name, is not an uninstaller or updater,
 /// and sits closest to the top of the folder.
+#[cfg(not(target_os = "android"))]
 pub fn pick_executable(files: &[PathBuf], id: &str, name: &str, windows: bool) -> Option<PathBuf> {
     let wanted: Vec<String> = tokens(id).into_iter().chain(tokens(name)).collect();
     files
@@ -192,6 +199,7 @@ pub fn pick_executable(files: &[PathBuf], id: &str, name: &str, windows: bool) -
 }
 
 /// Every file under `root` (a few levels deep) that could be a program, relative to `root`.
+#[cfg(not(target_os = "android"))]
 pub fn list_programs(root: &Path) -> Vec<PathBuf> {
     fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -213,7 +221,7 @@ pub fn list_programs(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 fn executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     // Zips made on Windows, and some tarballs, lose the execute bit; these names are programs
@@ -246,6 +254,7 @@ fn executable(path: &Path) -> bool {
 
 /// The file `exe` names inside an install: a path, or a glob such as `Game-*.AppImage`
 /// matched against paths and file names a few levels deep.
+#[cfg(not(target_os = "android"))]
 fn named_program(installed: &Path, exe: &str) -> Option<PathBuf> {
     if !exe.contains(['*', '?']) {
         let path = installed.join(exe);
@@ -274,6 +283,7 @@ fn named_program(installed: &Path, exe: &str) -> Option<PathBuf> {
 
 /// The program for an installed recomp or emulator. `installed` is the install's recorded
 /// path: the unpacked folder, or the downloaded file itself (an AppImage or exe).
+#[cfg(not(target_os = "android"))]
 pub fn resolve_program(installed: &Path, build: &Build, id: &str, name: &str) -> Result<PathBuf, String> {
     if installed.is_file() {
         if !is_program(installed, cfg!(windows)) {

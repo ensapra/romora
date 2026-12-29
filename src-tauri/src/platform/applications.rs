@@ -104,6 +104,15 @@ pub fn signed_by(signers: &[String], expected: &str) -> Option<bool> {
     (!signers.is_empty()).then(|| signers.iter().any(|s| s.eq_ignore_ascii_case(expected)))
 }
 
+/// Whether Android would take `apk` over the copy of the app installed now, going by who signed
+/// them. None when it isn't installed, or when Android can't tell: its install screen decides then.
+pub(crate) fn replaces_installed(app: &AppHandle, apk: &Path) -> Option<bool> {
+    native::apk_replaces(app, apk).unwrap_or_else(|e| {
+        log::warn!("Could not compare the signature of {}: {e}", apk.display());
+        None
+    })
+}
+
 /// Opens Android's install screen for `name`'s APK, which the download queue fetched, and
 /// blocks until the player has closed it, so call it off the async runtime. True when Android
 /// now has the APK's version of the app; false when the player declined.
@@ -236,6 +245,13 @@ mod native {
             .map_err(|e| e.to_string())
     }
 
+    pub fn apk_replaces(app: &AppHandle, apk: &Path) -> Result<Option<bool>, String> {
+        #[derive(Deserialize)]
+        struct Fits { #[serde(default)] replaces: Option<bool> }
+        handle(app)?.run_mobile_plugin::<Fits>("apkReplaces", Apk { path: apk.to_string_lossy().into_owned() })
+            .map(|r| r.replaces).map_err(|e| e.to_string())
+    }
+
     pub fn patch_apk(app: &AppHandle, apk: &Path) -> Result<std::path::PathBuf, String> {
         #[derive(Deserialize)]
         struct Patched { path: std::path::PathBuf }
@@ -308,6 +324,8 @@ mod native {
     pub fn apk_file(_app: &AppHandle, _apk: &Path) -> Result<super::ApkFile, String> {
         Ok(super::ApkFile::default())
     }
+
+    pub fn apk_replaces(_app: &AppHandle, _apk: &Path) -> Result<Option<bool>, String> { Ok(None) }
 
     pub fn patch_apk(_app: &AppHandle, _apk: &Path) -> Result<std::path::PathBuf, String> {
         Err("APK save patching is Android only".into())

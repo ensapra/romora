@@ -33,10 +33,7 @@ on:
 permissions:
   contents: write
 
-# Optional override of the built-in GitHub App client id (for forks with their own app).
-# Settings > Secrets and variables > Actions > Variables. See docs/settings-sync.md.
 env:
-  ROMORA_GITHUB_CLIENT_ID: ${{ vars.ROMORA_GITHUB_CLIENT_ID }}
   # Release build speed: thin LTO with parallel codegen instead of Cargo.toml's fat LTO with one
   # codegen unit. The fat link step ran on a single core for ~6 min per target (twice on macOS).
   # Still fully optimised (opt-level 3, stripped); the binary is a few percent bigger at most.

@@ -132,6 +132,23 @@ class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /**
+   * Whether Android would take this APK over the copy of the app installed now, going by who
+   * signed them. Left out when the app isn't installed or a signature can't be read.
+   */
+  @Command
+  fun apkReplaces(invoke: Invoke) {
+    try {
+      val apk = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)
+      val archive = archiveInfo(apk, ApkInstall.signatureFlag())
+      val installed = archive?.let { AppSaves.installedInfo(activity, it.packageName, ApkInstall.signatureFlag()) }
+      val replaces = if (archive != null && installed != null) ApkInstall.signedLike(installed, archive) else null
+      invoke.resolve(JSObject().apply { replaces?.let { put("replaces", it) } })
+    } catch (e: Exception) {
+      invoke.reject(e.message ?: "Could not compare the APK's signature")
+    }
+  }
+
   @Command
   fun patchApk(invoke: Invoke) {
     val input = ownApk(invoke.parseArgs(AppApkArgs::class.java).path)

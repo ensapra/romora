@@ -1,7 +1,7 @@
 import { test, expect, choose } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-// Settings screen: sections, appearance, storage folders, GitHub sign-in, switching library.
+// Settings screen: sections, appearance, storage folders, switching library.
 
 async function openSettings(page: Page, section: string) {
   await page.getByRole("button", { name: "Settings" }).click();
@@ -87,15 +87,6 @@ test("moving the RomM downloads folder asks first, shows progress and lists file
   await expect(games.getByText(/stayed in the old folder/)).toBeVisible({ timeout: 5_000 });
   await expect(games).toContainText("D:\\Games\\ROMs");
   await expect(games.getByRole("button", { name: "Default" })).toBeVisible();
-});
-
-test("GitHub sign-in shows the device code, then the account, and signs out", async ({ library: page }) => {
-  await openSettings(page, "Sync");
-  await page.getByRole("button", { name: "Sign in with GitHub" }).click();
-  await expect(page.getByText("R0M0-RA42")).toBeVisible();
-  await expect(page.getByText("preview-player")).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Sign out of GitHub" }).click();
-  await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toBeVisible();
 });
 
 test("About shows the version; Downloads holds updates and the queue's limits", async ({ library: page }) => {

@@ -16,9 +16,7 @@
   import { focusSoon } from "$lib/input/focus";
   import { input } from "$lib/input/input.svelte";
   import { enterPlace } from "$lib/input/memory";
-  import { loadGithub } from "$lib/state/github.svelte";
   import { platform } from "$lib/platform/platform.svelte";
-  import "$lib/state/settingsSync.svelte";
   import { followLaunchRequests } from "$lib/state/shortcuts.svelte";
   import BiosHelp from "./BiosHelp.svelte";
   import SaveConvertDialog from "$lib/features/play/SaveConvertDialog.svelte";
@@ -167,7 +165,6 @@
       focusPage();
     });
     loadApps();
-    loadGithub(); // pulls synced settings when signed in
     void loadCatalog();
     // A newer catalog arrived in the background: new ports and emulators show up straight away.
     const offCatalog = onCatalogChanged(loadCatalog);

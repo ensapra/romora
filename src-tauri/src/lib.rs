@@ -11,9 +11,7 @@ mod background;
 mod android_storage;
 mod catalog;
 mod config;
-mod config_sync;
 mod downloads;
-mod gist;
 mod github;
 mod handoff;
 mod http;
@@ -166,14 +164,14 @@ pub fn run() {
             addons::Addons::start(app.handle());
             app_updates::start(app.handle());
             downloads::throttle::set_limit_mbps(app.state::<library::Library>().settings().max_speed_mbps);
-            app.manage(favourites::Favourites::new(app.handle(), library.secrets()));
+            favourites::forget_github(&dirs.config, &*library.secrets());
+            app.manage(favourites::Favourites::new(app.handle()));
             app.manage(launcher);
             // Copies out saves the old app container left behind, before those games sync.
             launcher::container_rescue::start(app.handle());
             // Syncs right away the saves a game left waiting: Android may have closed Romora during play.
             launcher::sync_waiting_saves(app.handle());
             background::apply(&background::Core::of(app.handle()));
-            app.manage(gist::GistSync::new(app.handle()));
             app.manage(achievements::Achievements::new(app.handle()));
             #[cfg(target_os = "android")]
             apk_update::clean_installed(app.handle());
@@ -309,13 +307,8 @@ pub fn run() {
             library::remove_game,
             library::allow_delete_local,
             library::set_allow_delete_local,
-            favourites::github_account,
-            favourites::github_sign_in_start,
-            favourites::github_sign_in_poll,
-            favourites::github_sign_out,
             favourites::set_favourite,
             favourites::favourite_choices,
-            favourites::merge_favourite_choices,
             launcher::play_game,
             launcher::prepare_game,
             launcher::setup_game,
@@ -333,17 +326,12 @@ pub fn run() {
             library::romm_account,
             launcher::native_setup,
             launcher::native_setup_available,
-            gist::settings_sync_pull,
-            gist::settings_sync_push,
-            config_sync::config_sync_read,
-            config_sync::config_sync_write,
             achievements::ra_account,
             achievements::ra_sign_in,
             achievements::ra_sign_out,
             achievements::ra_game_progress,
             logging::log_from_ui,
             report::bug_report_preview,
-            report::bug_report_send,
             report::bug_report_fallback,
             report::open_bug_report_folder,
         ])

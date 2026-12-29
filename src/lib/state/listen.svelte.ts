@@ -1,7 +1,7 @@
 // Follows what the core announces: downloads, installs, games starting and ending, synced saves.
 import { api, onDownloadsChanged, onFinished, onGamesChanged, onGameStatus, onProgress, onSavesSynced, onSaveQuestion } from "$lib/api/api";
 import { lib, loadApps, loadGames, patchGame } from "./state.svelte";
-import { advance } from "./installs.svelte";
+import { advance, askAboutClash } from "./installs.svelte";
 import { jobFor, loadDownloads, setJobs } from "./downloads.svelte";
 import { absorbSaveReport, settleSaves } from "./gameSaves.svelte";
 import { onStatus } from "./play.svelte";
@@ -38,7 +38,8 @@ export function listen() {
   }).catch(() => {});
   onFinished((f) => {
     delete lib.progress[f.id];
-    if (f.error) {
+    if (f.clash) askAboutClash(f.id);
+    else if (f.error) {
       lib.notice = `Download failed: ${f.error}`;
     }
     if (f.error || f.cancelled) {

@@ -4,7 +4,7 @@
 //! Events:
 //! - `downloads-changed`: every job (`View[]`) whenever one is added, changes status or step.
 //! - `download-progress`: `{ id, received, total, speed, eta, step }`, a few times a second.
-//! - `download-finished`: `{ id, error, cancelled }` once a job is done, failed or cancelled.
+//! - `download-finished`: `{ id, error, cancelled, clash }` once a job is done, failed or cancelled.
 
 use crate::locks::MutexExt;
 use std::collections::HashMap;
@@ -45,6 +45,9 @@ struct Finished<'a> {
     /// Null on success.
     error: Option<String>,
     cancelled: bool,
+    /// Android: a copy signed with another key is in the way (`Error::Clash`), and the UI asks
+    /// whether to uninstall it. Not when Play waits for the job: that says itself what happened.
+    clash: bool,
 }
 
 struct Live {
@@ -201,7 +204,7 @@ impl Downloads {
             }
             job.spec
         };
-        let _ = self.app.emit("download-finished", Finished { id, error: None, cancelled: true });
+        let _ = self.app.emit("download-finished", Finished { id, error: None, cancelled: true, clash: false });
         let app = self.app.clone();
         tauri::async_runtime::spawn(async move { spec.discard(&app).await });
     }
@@ -311,6 +314,7 @@ impl Downloads {
         if cancelled {
             spec.discard(&self.app).await;
         }
+        let clash = matches!(result, Err(Error::Clash(_)));
         let (event, waiters) = {
             let mut inner = self.lock();
             inner.live.remove(id);
@@ -350,7 +354,7 @@ impl Downloads {
         };
         if let Some(outcome) = event {
             let error = outcome.as_ref().err().filter(|_| !cancelled).cloned();
-            let _ = self.app.emit("download-finished", Finished { id, error, cancelled });
+            let _ = self.app.emit("download-finished", Finished { id, error, cancelled, clash: clash && !cancelled && waiters.is_empty() });
             for w in waiters {
                 let _ = w.send(outcome.clone());
             }

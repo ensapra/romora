@@ -8,7 +8,13 @@
 //! Android only updates an app with one signed by the same key, so a copy from anywhere else has
 //! to be uninstalled before Romora can install its own. Romora says so before downloading and
 //! never touches that copy by itself; playing with it keeps working.
+//!
+//! With the bridge off, apps install as their developers signed them. Whether that key is the
+//! installed copy's shows only in the downloaded APK, so `clashes` asks right before the install.
 
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Manager};
@@ -16,6 +22,7 @@ use tauri::{AppHandle, Manager};
 use super::applications;
 use crate::apps::Uninstalled;
 use crate::library::Library;
+use crate::locks::MutexExt;
 
 /// The first Android version the save bridge runs on (Android 8).
 const MIN_API: u32 = 26;
@@ -53,6 +60,30 @@ fn blocked(active: bool, installed: bool, patched: bool) -> bool {
 pub fn is_foreign(package: &str) -> Result<bool, String> {
     let installed = !package.is_empty() && !applications::installed_packages(&[package.to_string()]).is_empty();
     Ok(blocked(is_active(), installed, tree(package)?.is_some()))
+}
+
+/// The app id inside each downloaded APK that `clashes` stopped, by catalog id: the copy to
+/// uninstall, also when the catalog names another app id or none.
+static CLASHED: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// Whether Android would refuse `apk`, downloaded for catalog entry `id`, over the copy of
+/// `package` installed now.
+pub fn clashes(app: &AppHandle, id: &str, package: &str, apk: &Path) -> Result<bool, String> {
+    // Installed with the save bridge: Romora signs it with its own key.
+    let bridged = is_active() || tree(package)?.is_some();
+    let clash = if bridged { is_foreign(package)? } else { refused(applications::replaces_installed(app, apk)) };
+    let mut clashed = CLASHED.locked();
+    if clash {
+        clashed.insert(id.to_string(), package.to_string());
+    } else {
+        clashed.remove(id);
+    }
+    Ok(clash)
+}
+
+/// Only a signature that is known to differ stops an install.
+fn refused(replaces: Option<bool>) -> bool {
+    replaces == Some(false)
 }
 
 /// Refuses to install `name` over a copy from somewhere else.
@@ -105,7 +136,7 @@ pub fn needs_reinstall(app: AppHandle, id: String) -> Result<bool, String> {
     crate::apps::android_package(&app.state::<Library>(), &id).map_or(Ok(false), |package| is_foreign(&package))
 }
 
-/// Opens Android's uninstall screen for a copy `needs_reinstall` found. What its games saved where Romora can reach it comes back
+/// Opens Android's uninstall screen for a copy `needs_reinstall` or `clashes` found. What its games saved where Romora can reach it comes back
 /// first (`anyway`: see `apps::uninstall_app`); the dialog has said that the rest goes.
 #[tauri::command]
 pub async fn uninstall_for_reinstall(app: AppHandle, id: String, anyway: bool) -> Result<Uninstalled, String> {
@@ -114,7 +145,10 @@ pub async fn uninstall_for_reinstall(app: AppHandle, id: String, anyway: bool) -
         Err(why) => return Ok(Uninstalled::WouldLose { why }),
     };
     let handle = app.clone();
-    let gone = tauri::async_runtime::spawn_blocking(move || crate::apps::android_package(&handle.state::<Library>(), &id).map_or(Ok(true), |package| applications::open_uninstaller(&handle, &package)))
+    let clashed = CLASHED.locked().get(&id).cloned();
+    let gone = tauri::async_runtime::spawn_blocking(move || {
+        clashed.or_else(|| crate::apps::android_package(&handle.state::<Library>(), &id)).map_or(Ok(true), |package| applications::open_uninstaller(&handle, &package))
+    })
         .await
         .map_err(|e| e.to_string())??;
     if !gone {
@@ -126,7 +160,14 @@ pub async fn uninstall_for_reinstall(app: AppHandle, id: String, anyway: bool) -
 
 #[cfg(test)]
 mod tests {
-    use super::blocked;
+    use super::{blocked, refused};
+
+    #[test]
+    fn only_a_signature_known_to_differ_stops_an_install() {
+        assert!(refused(Some(false)));
+        assert!(!refused(Some(true)), "the same developer's update");
+        assert!(!refused(None), "not installed, or unreadable: Android's own screen decides");
+    }
 
     #[test]
     fn only_an_installed_copy_from_elsewhere_blocks_an_install() {

@@ -164,10 +164,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Settings: Library and saves on one page (source, saves sync, BIOS, all folders) | ✅ | preview | |
 | Preferred recomps vs emulators setting | 🟡 | unit | Ranking done; Settings toggle ⬜ |
 | Ways to play in the game info panel, with the sources' ratings | ✅ | ui | |
-| Favourites without an account; own picks rank first | ✅ | unit, ui | Signed in: ★ synced via gist, starred repos count |
-| Settings sync in a secret gist, optional passphrase encryption, per-key merge on sign-in | ✅ | unit, preview | Preferences only, never RomM sign-ins or paths ([docs/settings-sync.md](settings-sync.md)) |
-| Emulator and port settings synced between devices (graphics, enhancements, bindings) | ✅ | unit | Keys declared per Addon entry (`setup.sync`); never folders, Romora's own values or device paths. DuckStation, PCSX2, PPSSPP, xemu, RetroArch (also Android), Azahar, melonDS, Dolphin, Ship of Harkinian, 2Ship, Starship ([docs/settings-sync.md](settings-sync.md)) |
-| GitHub sign-in for favourites and settings sync (device flow) | 🟡 | ui (mock), device | Built; needs `ROMORA_GITHUB_CLIENT_ID` repo variable. Settings › Sync |
+| Favourites without an account; own picks rank first | ✅ | unit, ui | Kept on this device |
 
 ## Emulator auto-setup
 
@@ -190,7 +187,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 
 | Feature | Status | Tests | Notes |
 | --- | --- | --- | --- |
-| Optional RetroAchievements sign-in in Settings › Achievements (user name + web API key, checked against the profile) | ✅ | preview | Kept in its own file in the app's config folder (owner-only on Linux and Android), never in the synced settings or the gist. Sign out forgets it |
+| Optional RetroAchievements sign-in in Settings › Achievements (user name + web API key, checked against the profile) | ✅ | preview | Kept in its own file in the app's config folder (owner-only on Linux and Android). Sign out forgets it |
 | Emulators signed in for the player before each game (catalog `[setup.achievements]`) | 🟡 | unit | Needs the password once: it is swapped for RetroAchievements' login token and not kept. DuckStation (token sealed the way it stores it), PCSX2 and PPSSPP (Windows). Others in the catalog have no RetroAchievements support or no auto-setup yet. Needs a check on real hardware |
 | Game matched to its achievement set | ✅ | unit (hashes, titles, console list) | RomM's own match (`ra_id`) first, then the ROM's RetroAchievements hash (cartridge consoles: headers dropped, N64 byte order fixed, zips read), then the title. Disc consoles match by title for now. Console lists are cached for a week |
 | Progress and recent unlocks in the game info panel, full list on demand, link to the game's page | ✅ | unit (parsing), preview | Points, hardcore unlocks, Mastered/Beaten award |
@@ -226,8 +223,7 @@ Every feature asked for so far, where it stands, and how it is tested. Update th
 | Log file, rotated at 1 MiB, three files kept (`romora.log`, `.1`, `.2`) in the app's log folder | ✅ | unit | Romora's lines from info up, other crates' from warn; panics, game launches and failures, failed commands and uncaught UI errors. Tokens and passwords are masked as lines are written |
 | Settings › Report a bug: title, what happened, optional steps, include the log (on) | ✅ | preview | Also linked from About. Shows exactly what will be sent before anything leaves the device |
 | Report scrubbing: RomM addresses and user names, tokens, passwords, API keys, emails, IP addresses, home and chosen folders, any address that isn't GitHub or libretro | ✅ | unit | System info: app version, OS and version, CPU type, library kind, save mode, installed recomps and emulators with versions. Applied again on send |
-| Signed in with GitHub: filed as an issue on ensapra/romora with the `in-app report` label | 🟡 | unit (body, link) | The GitHub App needs **Issues: Read and write** and to be installed on the repo; until then Romora offers the browser. Labels from players without write access are added by the `issue-labels` workflow |
-| Not signed in (or sending failed): GitHub's new-issue page opens filled in; the full report is copied and saved to Downloads (app data on Android) | ✅ | unit (link), preview | Uses the `in-app-report.md` issue template, which sets the label |
+| GitHub's new-issue page opens filled in; the full report is copied and saved to Downloads (app data on Android) | ✅ | unit (link), preview | Uses the `in-app-report.md` issue template, which sets the label |
 
 ## Releases and updates
 

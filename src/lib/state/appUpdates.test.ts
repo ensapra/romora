@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ appUpdates: vi.fn(), needsReinstall: vi.fn(), installAppVersion: vi.fn(), installedApps: vi.fn(), downloadedAppIcons: vi.fn(), gameSetups: vi.fn() }));
+const mocks = vi.hoisted(() => ({ appUpdates: vi.fn(), needsReinstall: vi.fn(), installAppVersion: vi.fn(), installedApps: vi.fn(), downloadedAppIcons: vi.fn(), gameSetups: vi.fn(), resumeDownload: vi.fn() }));
 const announce = vi.hoisted(() => ({ updates: (_: unknown[]) => {} }));
 vi.mock("$lib/api/api", () => ({
   api: mocks,
@@ -12,6 +12,7 @@ vi.mock("./updater.svelte", () => ({ keepChecking: () => () => {} }));
 vi.mock("./catalog.svelte", () => ({ catalogItem: (id: string) => ({ name: id.toUpperCase() }) }));
 
 const { appUpdates, checkAppUpdates, startAppUpdateChecks, updateApp } = await import("./appUpdates.svelte");
+const { askAboutClash } = await import("./installs.svelte");
 const { lib } = await import("./state.svelte");
 
 const update = (id: string, latest: string) => ({ id, latest, current: "v1", channel: "stable" as const, declined: false });
@@ -66,5 +67,16 @@ describe("updateApp", () => {
     await updateApp(update("mgba", "v2"));
     expect(mocks.installAppVersion).toHaveBeenCalledWith("mgba", "v2");
     expect(lib.reinstalls).toEqual([]);
+  });
+});
+
+describe("askAboutClash", () => {
+  it("asks once about a copy the download can't replace, then goes on with that download", async () => {
+    askAboutClash("app:mgba");
+    askAboutClash("app:mgba");
+    expect(lib.reinstalls.map(({ id, name, clash }) => ({ id, name, clash }))).toEqual([{ id: "mgba", name: "MGBA", clash: true }]);
+    expect(mocks.resumeDownload).not.toHaveBeenCalled();
+    await lib.reinstalls[0].install();
+    expect(mocks.resumeDownload).toHaveBeenCalledExactlyOnceWith("app:mgba");
   });
 });

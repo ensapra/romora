@@ -2,6 +2,8 @@ package dev.romora.app
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -33,5 +35,28 @@ object ApkInstall {
 
   fun openInstaller(activity: Activity, apk: File) {
     activity.startActivity(installerIntent(activity, apk).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
+
+  @Suppress("DEPRECATION")
+  fun signatureFlag(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+
+  /**
+   * True when Android will accept `update` over `installed`: the installed signer is among the
+   * update's signers or their rotation history. Null when either signature can't be read.
+   */
+  @Suppress("DEPRECATION")
+  fun signedLike(installed: PackageInfo, update: PackageInfo): Boolean? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      val current = installed.signingInfo?.apkContentsSigners?.toSet() ?: return null
+      val info = update.signingInfo ?: return null
+      val accepted = (info.apkContentsSigners?.toList().orEmpty() + info.signingCertificateHistory?.toList().orEmpty()).toSet()
+      if (current.isEmpty() || accepted.isEmpty()) return null
+      return accepted.containsAll(current)
+    }
+    val current = installed.signatures?.toSet() ?: return null
+    val next = update.signatures?.toSet() ?: return null
+    if (current.isEmpty() || next.isEmpty()) return null
+    return current == next
   }
 }

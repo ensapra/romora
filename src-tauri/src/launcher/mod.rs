@@ -18,6 +18,7 @@ pub(crate) mod bridge;
 mod shared;
 #[cfg(target_os = "android")]
 pub(crate) mod android;
+#[cfg(not(target_os = "android"))]
 mod bundle;
 pub mod container_rescue;
 mod handoff;
@@ -156,8 +157,7 @@ async fn choose(app: &AppHandle, game: &GameFile, requested: Option<String>) -> 
     let ranked = favourites::ranked(
         &app.state::<favourites::Favourites>(),
         options::Game { platform: game.platform.clone(), title: game.title.clone(), sha1: game.sha1.clone(), igdb: game.igdb },
-    )
-    .await;
+    );
     let saved = app.state::<Launcher>().records.get(&game.id).choice;
     let id = [requested, saved]
         .into_iter()
@@ -544,16 +544,6 @@ fn configure_emulator(app: &AppHandle, m: &Manifest, game: &GameFile, program: &
         app_version: &version,
     };
     Ok((autosetup::configure(&l)?, autosetup::fill_args(&l, args)?))
-}
-
-/// The program Romora starts for an installed entry on this computer, and its install
-/// folder. None on Android, or when the program cannot be found.
-pub fn installed_program(m: &Manifest, installed: &crate::apps::Installed) -> Option<(PathBuf, PathBuf)> {
-    let build = m.build_for(catalog::current_platform())?;
-    let path = PathBuf::from(&installed.path);
-    let dir = if path.is_file() { path.parent()?.to_path_buf() } else { path.clone() };
-    let program = spec::resolve_program(&path, build, &m.id, &m.name).ok()?;
-    Some((program, dir))
 }
 
 /// Gets a game's way to play ready without starting it: BIOS, firmware and keys (from
