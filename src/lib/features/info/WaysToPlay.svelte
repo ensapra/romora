@@ -102,4 +102,9 @@
       padding: 8px 10px;
     }
   }
+  /* Beside the saves on a handheld: a long name takes two lines instead of losing its end. */
+  @container (max-width: 380px) {
+    li { gap: 4px; }
+    .choices li :global(.text strong) { white-space: normal; line-height: 1.2; }
+  }
 </style>

@@ -245,7 +245,8 @@
 
   .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; }
   .column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  @container (min-width: 640px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Side by side on every handheld held sideways, whatever Android's display size; stacked on a phone held upright. */
+  @container (min-width: 521px) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @container (max-width: 520px) {
     .heading { flex-direction: column; align-items: stretch; }
     .actions > :global(.play-icon) { flex: 1; }
@@ -255,7 +256,7 @@
   .info-pane :global(.section-tags:empty) { display: none; }
 
   .options-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  @container (min-width: 560px) {
+  @container (min-width: 521px) {
     .options-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
   }
   .options-primary, .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; align-self: start; }
