@@ -1040,7 +1040,10 @@ mod tests {
             let (saves, emu) = (tmp("own-mine"), tmp("own-shared"));
             let rom = Path::new("/games/psp/Game.iso");
             let bridge = Bridge { dir: emu.clone(), matching, archive };
+            // Earlier than Romora's note: the disk's clock can be a few ms behind `now()`.
             save_at(emu.join(mine), b"mine", 0);
+            let past = SystemTime::now() - std::time::Duration::from_secs(5);
+            std::fs::File::options().write(true).open(emu.join(mine)).unwrap().set_modified(past).unwrap();
             assert_eq!(collect(&bridge, &saves, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
             save_at(emu.join(other), b"new!", 10);
             assert!(own_saves(&bridge, &saves, rom).unwrap().saved.is_none(), "{matching:?}: another game's");
