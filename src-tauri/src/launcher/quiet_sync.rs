@@ -23,7 +23,7 @@ use crate::library::{GameFile, Library};
 use crate::saves;
 
 /// How long the save files must stay unchanged before Romora treats them as written.
-const STABLE: Duration = Duration::from_secs(45);
+pub(super) const STABLE: Duration = Duration::from_secs(45);
 const TICK: Duration = Duration::from_secs(10);
 /// How often a Handoff game that answered "busy" (still open) is asked again.
 const RETRY: Duration = Duration::from_secs(60);
@@ -424,18 +424,26 @@ async fn watch_saves(app: AppHandle, game_id: String, mut closed_now: bool) {
     }
 }
 
-/// On app start: syncs every game whose saves were left waiting last time.
+/// On app start: syncs every game whose saves were left waiting last time, then looks for saves
+/// made without Romora.
 pub fn on_start(app: &AppHandle) {
     let pending = app.state::<Launcher>().records.pending_syncs();
-    if pending.is_empty() {
-        return;
-    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         for id in pending {
             report(&app, &id, settle(&app, &id).await);
         }
+        super::outside_saves::check(&app);
     });
+}
+
+/// Syncs a game's waiting saves without the player having just played it: a failure (RomM out of
+/// reach) only shows on the game, and is tried again at the next look (`outside_saves`).
+pub(super) async fn settle_later(app: &AppHandle, game_id: &str) {
+    match settle(app, game_id).await {
+        Err(e) => emit(app, game_id, Stage::SavesNotSynced, None, Some(e), None),
+        settled => report(app, game_id, settled),
+    }
 }
 
 #[cfg(test)]
