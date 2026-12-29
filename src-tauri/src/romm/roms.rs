@@ -86,7 +86,6 @@ pub struct Details {
     pub summary: Option<String>,
     /// 0 to 10.
     pub rating: Option<f64>,
-    pub genres: Vec<String>,
     pub release_year: Option<i32>,
     /// ISO 8601.
     pub last_played: Option<String>,
@@ -118,11 +117,6 @@ pub async fn details(auth: &RommAuth, rom_id: i64) -> Result<Details, String> {
     };
     if let Some(m) = rom.get("metadatum") {
         d.rating = m.get("average_rating").and_then(|v| v.as_f64()).map(|r| if r > 10.0 { r / 10.0 } else { r });
-        d.genres = m
-            .get("genres")
-            .and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|g| g.as_str().map(str::to_string)).collect())
-            .unwrap_or_default();
         d.release_year = m
             .get("first_release_date")
             .and_then(|v| v.as_i64())

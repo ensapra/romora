@@ -194,7 +194,7 @@ Rules:
 - Everything on screen can be reached with the pad alone. `tests/ui/reachable.spec.ts` walks every main screen and fails when a control can't be, so a `data-nav-skip` needs another way to do it.
 - A letter is never a shortcut in a layer with a text field (Search): it is typed.
 - Focus that disappears (a list re-renders, Play becomes Install) comes back to the same spot on its own; a component never works around a lost focus.
-- One focus ring for everything, from `--focus-width`, `--focus-gap` and `--focus-glow` in `app.css`. Components don't draw their own.
+- One focus ring for everything, from `--focus-width`, `--focus-gap` and `--focus-glow` in `app.css`. Components don't draw their own. Write `:focus-visible` as usual: the build (`scripts/lib/focus-shown.mjs`) makes it also match while a controller or the keyboard is in use, which older webviews don't do by themselves after a tap or a click.
 - Buttons mean the same everywhere: A does it, B goes back, Y is info or options, X is the second action (Refresh on the tabs), LB/RB switch tabs or sections, LT/RT jump through a long list, Start opens Settings, View opens Search.
 
 Validate shared changes with `npm run check`, `npm run build`, and the relevant Playwright settings, dialog, controller and phone layout tests. Check both themes when changing colors.

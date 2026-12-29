@@ -8,6 +8,8 @@ import { prefs } from "./prefs.svelte";
 
 /** Covers fetched this session, so switching tabs never flashes the letter. */
 const fetched = new Map<string, string>();
+/** The shapes of those seen, so a card drawn anew has its size before its picture has loaded. */
+const shapes = new Map<string, number>();
 
 /** The cover of the card `el`. Call it while the card is set up. */
 export function cardCover(game: () => Game, el: () => HTMLElement) {
@@ -19,7 +21,7 @@ export function cardCover(game: () => Game, el: () => HTMLElement) {
   let asked = $state(false);
   let retries = $state(0);
   /** The picture's width / height, once loaded. */
-  let natural = $state<number | null>(null);
+  let natural = $state<number | null>(shapes.get(game().id) ?? null);
 
   const usable = (src: string | null) => !!src && !broken.includes(src);
   const own = $derived([found, coverSrc(game().cover)].find(usable) ?? null);
@@ -64,7 +66,7 @@ export function cardCover(game: () => Game, el: () => HTMLElement) {
     },
     onload(e: Event) {
       const img = e.currentTarget as HTMLImageElement;
-      if (img.naturalWidth && img.naturalHeight) natural = img.naturalWidth / img.naturalHeight;
+      if (img.naturalWidth && img.naturalHeight) shapes.set(id, (natural = img.naturalWidth / img.naturalHeight));
     },
     onerror() {
       if (!src) return;

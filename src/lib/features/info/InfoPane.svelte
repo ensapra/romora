@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** When the last one went away. */
+  let gone = -Infinity;
+</script>
+
 <script lang="ts">
   import { picture } from "$lib/api/api";
   // The one details window: the side pane an opened game, port or emulator shows in, beside the
@@ -6,7 +11,7 @@
   // equal columns, then a main and a side column. GameInfo and AppInfo only fill the parts, so a
   // change to the look here shows in both.
   import type { Snippet } from "svelte";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { controls } from "$lib/input/controls.svelte";
   import { layer } from "$lib/input/layer";
   import { openLevel } from "$lib/input/layers";
@@ -63,6 +68,10 @@
   /** On its own it covers the app, over what it was opened from (a port's details over a game's). */
   const level = untrack(() => rail) ? undefined : openLevel();
   const z = level ?? 10;
+  /** It takes the place of the one before or after it in the rail: it is there at once, as coming in
+   * again would show the list underneath for a moment. */
+  const follows = untrack(() => rail) && (!!document.querySelector(".info-pane:not(.alone)") || performance.now() - gone < 50);
+  onDestroy(() => { if (rail) gone = performance.now(); });
   let tried = $state(0);
   let shown = $state(false);
   const wall = $derived(prefs.infoWallpaper ? (wallpapers[tried] ?? null) : null);
@@ -82,8 +91,8 @@
   const showBanner = () => pane.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
 </script>
 
-<div class="modal-scrim info-scrim" onclick={onClose} role="presentation" style:z-index={z}></div>
-<div class="modal info-pane" data-nav-region class:alone={!rail} class:pictured data-game-id={id} role="dialog"
+<div class="modal-scrim info-scrim" class:follows onclick={onClose} role="presentation" style:z-index={z}></div>
+<div class="modal info-pane" data-nav-region class:alone={!rail} class:follows class:pictured data-game-id={id} role="dialog"
   use:layer={{ first: ["[data-primary]", ".actions *"], level, restore: !rail }}
   use:controls={{
     anywhere: true,
@@ -147,7 +156,7 @@
   .info-scrim {
     background: color-mix(in srgb, var(--bg) 90%, transparent);
     backdrop-filter: blur(8px);
-    animation: fade 0.28s ease;
+    animation: fade 0.26s ease;
   }
   .info-pane {
     --pad-x: 36px;
@@ -170,7 +179,9 @@
     scroll-padding: calc(20px + var(--bar)) 0 72px;
     container-type: inline-size;
     overflow-x: hidden;
-    animation: focus-in 0.38s cubic-bezier(.22,.75,.2,1);
+    /* With the covers beside it (GLIDE in state/focus.svelte.ts). */
+    --glide: 0.26s cubic-bezier(.3,.7,.15,1);
+    animation: focus-in var(--glide);
     border: 0;
     border-radius: 0;
     background: var(--bg);
@@ -194,7 +205,7 @@
       --gap: 18px;
       --hero: clamp(170px, 32vh, 280px);
       --name: 1.7rem;
-      animation: focus-up 0.32s cubic-bezier(.22,.75,.2,1);
+      animation: focus-up var(--glide);
     }
     .info-pane.alone {
       inset: var(--safe-top, 0px) 0 0;
@@ -203,6 +214,7 @@
       padding-bottom: calc(16px + var(--safe-bottom, 0px));
     }
   }
+  .info-scrim.follows, .info-pane.follows.follows { animation: none; }
   @keyframes focus-up {
     from { opacity: 0; transform: translateY(20px); }
   }
@@ -217,7 +229,7 @@
   .art { position: absolute; inset: 0 0 -12px; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(to right, transparent, var(--media-black) 14%); mask-image: linear-gradient(to right, transparent, var(--media-black) 14%); }
   .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, color-mix(in srgb, var(--bg) 62%, transparent), transparent 62%), linear-gradient(to top, var(--bg) 3%, color-mix(in srgb, var(--bg) 82%, transparent) 30%, color-mix(in srgb, var(--bg) 40%, transparent) 58%, transparent 82%); }
   .art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; opacity: 0; }
-  .art .on { opacity: 1; animation: arrive 0.9s cubic-bezier(.2,.7,.2,1); }
+  .art .on { opacity: 1; animation: arrive 0.45s cubic-bezier(.2,.7,.2,1); }
   .art .soft { filter: blur(24px) saturate(1.15); transform: scale(1.12); transition: opacity 0.5s ease; animation: none; }
   .art .soft.on { opacity: 0.7; }
   @keyframes arrive { from { opacity: 0; transform: scale(1.05); } }
