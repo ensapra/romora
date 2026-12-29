@@ -63,7 +63,8 @@ adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell "kill -9 \$(pidof $app)"
 sleep 3
-adb shell "rm -f $data/logs/*"
+# Android may clear the cache at any time: the check has to do without it.
+adb shell "rm -rf $data/logs/* $data/cache/addons"
 
 # RetroArch, opened on its own, saves two minutes ago.
 folder=/storage/emulated/0/Romora/retroarch/saves

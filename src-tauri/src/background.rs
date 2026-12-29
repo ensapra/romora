@@ -73,8 +73,13 @@ fn open(dirs: &Dirs) -> &'static Core {
     let core = Core::shared(dirs);
     if core.library.app().is_none() {
         // The window does these itself when it opens.
+        static ADDONS: OnceLock<crate::addons::Addons> = OnceLock::new();
         crate::platform::patched::remember(&core.library);
-        crate::addons::Addons::open(core.library.clone(), dirs);
+        let addons = ADDONS.get_or_init(|| crate::addons::Addons::open(core.library.clone(), dirs));
+        if crate::catalog::all().is_empty() {
+            // Android cleared the cache it is kept in.
+            tauri::async_runtime::block_on(addons.refresh_due(true));
+        }
     }
     core
 }
