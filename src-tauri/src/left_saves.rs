@@ -227,6 +227,8 @@ mod tests {
         let files = BTreeMap::from([("made.sav".to_string(), save.clone())]);
         assert!(!Left::at(&d, "a").unwrap().unwrap().made_since(&files), "not known to be new");
         no_folder_yet(&d).unwrap();
+        // The game makes it after that start.
+        std::fs::write(&save, b"new").unwrap();
         assert!(Left::at(&d, "a").unwrap().unwrap().made_since(&files));
         std::fs::File::options().write(true).open(&save).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(5)).unwrap();
         assert!(!Left::at(&d, "a").unwrap().unwrap().made_since(&files), "older than that start");
