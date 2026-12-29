@@ -184,7 +184,7 @@
   class="shell"
   class:home-screen={tab === "play" && !infoGame}
   class:home-focused={focused}
-  style:--home-card-width={`${focusCard.width}px`}
+  style:--home-card-width={`min(${focusCard.width}px, 100vw - 660px)`}
   data-nav-scope={focused ? "" : undefined}
   use:controls={{
     anywhere: true,

@@ -1,7 +1,8 @@
 // The one transition between a list and an opened item's info, for games and for ports and
 // emulators alike: the list's covers glide into the rail beside the info (and back), and the rail is
-// as wide as the card that was opened. Shell (games) and catalog (ports, emulators)
-// both use it. Switching between items already in the rail needs no transition.
+// as wide as the card that was opened, as long as the info keeps room for two columns (Shell.svelte).
+// Shell (games) and catalog (ports, emulators) both use it. Switching between items already in the
+// rail needs no transition.
 import { tick } from "svelte";
 import { focusItem, focusSoon } from "$lib/input/focus";
 

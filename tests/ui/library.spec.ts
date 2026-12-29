@@ -134,7 +134,7 @@ test("a running download pauses from its card and is cancelled in Downloads", as
   await expect(page.getByTitle("Download Castlevania: Symphony of the Night")).toBeVisible();
 });
 
-for (const [width, height, beside] of [[1280, 720, true], [960, 540, true], [620, 540, false]] as const) {
+for (const [width, height, beside] of [[1280, 720, true], [960, 540, true], [620, 540, true], [412, 892, false]] as const) {
   test(`game info fits: ways to play and saves under the banner, ${width}x${height}`, async ({ library: page }) => {
     await page.setViewportSize({ width, height });
     await gameCard(page, "Pokémon Emerald").getByRole("button", { name: "Game info" }).click();
@@ -147,7 +147,7 @@ for (const [width, height, beside] of [[1280, 720, true], [960, 540, true], [620
     // The main action is in sight, over the first way to play.
     expect(play.y).toBeGreaterThan(0);
     expect(play.y + play.height).toBeLessThan(w.y);
-    expect(w.y).toBeLessThan(height - (beside ? 100 : 40));
+    expect(w.y).toBeLessThan(height - (width > 620 ? 100 : 40));
     if (beside) {
       // Side by side, the same width, from the same line.
       expect(Math.abs(w.y - s.y)).toBeLessThan(2);
