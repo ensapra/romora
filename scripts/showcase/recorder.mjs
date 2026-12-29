@@ -101,6 +101,8 @@ function pageSetup(prefs) {
     frames = new Map();
     for (const fn of batch.values()) fn(now);
     await turn();
+    // One that has just begun waits for the next step: taking the picture is longer than it lasts.
+    stepAnimations(0);
   };
   const pad = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
   let plugged = false;

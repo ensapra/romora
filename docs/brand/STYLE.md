@@ -24,7 +24,12 @@ No hard lines, floating shapes, particles or lens flares.
 **Devices.** Modelled in `devices.js`, black and unbranded, tilted 15 to 25 degrees. The interface on
 them is always a recording, and pictures are cropped to fit, never stretched.
 
-**Movement.** Quick and certain: two to three seconds a shot, one idea in each, the camera
-travelling between devices with a fast start and a long soft stop.
+**Movement.** On the beat. The camera moves only to reach the next thing, unhurried and with a soft
+stop; it never pushes in on a device for its own sake. Things that travel (covers, a port, a save)
+leave a real place and land on a real place in the interface.
+
+**Sound.** One piece of electronic music from start to end, in one style: no solos, no sudden change of
+instruments. Scenes change on its beats. The only effect is one quick, soft swish, always the same, when
+the camera sweeps to a new scene or the logo comes together. Covers, buttons and downloads are silent.
 
 Both fonts are under the SIL Open Font License (`fonts/*-LICENSE.txt`).

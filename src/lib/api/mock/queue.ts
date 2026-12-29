@@ -5,7 +5,14 @@ import type { DownloadJob, Step } from "../api";
 type Emit = (event: string, payload: unknown) => void;
 type Item = DownloadJob & { rate: number };
 
-const MAX_ACTIVE = 2;
+/** Two at a time, or as many as Settings › Downloads would allow (`romora-preview-downloads`). */
+const MAX_ACTIVE = (() => {
+  try {
+    return Number(localStorage.getItem("romora-preview-downloads")) || 2;
+  } catch {
+    return 2;
+  }
+})();
 const TICK = 250;
 /** UI tests can make pretend downloads faster (`romora-preview-speed` in localStorage). */
 const SPEED = (() => {

@@ -37,7 +37,7 @@ const samples: Sample[] = [
   { name: "The Legend of Zelda: The Wind Waker HD", platform: "wiiu", platform_name: "Wii U", files: [WIIU, "Legend of Zelda, The - The Wind Waker HD (USA, Asia) (En,Fr,Es)"], hero: `${MEDIA}zeldawwhdrecomp-hero4k-a95a4009.jpg`,
     mb: 2_580, year: 2013, rating: 9.4, played: 2, minutes: 1_145, android: "zeldawwhdrecomp",
     summary: "Link leaves his island aboard a talking boat to find his sister. A wide open sea, an island in every square of the map and the wind at your command." },
-  { name: "The Legend of Zelda: Twilight Princess", platform: "ngc", platform_name: "GameCube", files: [GC, "Legend of Zelda, The - Twilight Princess (USA)"], hero: `${MEDIA}dusklight-hero4k-0d972fb2.jpg`,
+  { name: "The Legend of Zelda: Twilight Princess", platform: "ngc", platform_name: "GameCube", files: [GC, "Legend of Zelda, The - Twilight Princess (USA, Canada)"], hero: `${MEDIA}dusklight-hero4k-0d972fb2.jpg`,
     mb: 1_390, year: 2006, rating: 9.3, played: 1, minutes: 2_010, android: "dusklight",
     summary: "Twilight spreads over Hyrule, and inside it Link becomes a wolf. A long, moody adventure with some of the best dungeons in the series." },
   { name: "The Legend of Zelda: Breath of the Wild", platform: "wiiu", platform_name: "Wii U", files: [WIIU, "Legend of Zelda, The - Breath of the Wild (USA) (En,Fr,Es)"], hero: `${MEDIA}savagewindrecomp-hero-b1161c40.jpg`,
