@@ -598,24 +598,37 @@ pub fn has_noted(save_dir: &Path) -> bool {
     save_dir.join(PLACED).is_file()
 }
 
-/// This game's save files in the program's folder that changed after Romora last put them there
-/// or brought them back, by name, with when. Goes by file times only, so it is quick; bringing
-/// them back compares what they hold. Only files that are surely this game's: not a new folder
-/// among other games' ([`SaveMatching::GameFolders`]), and nothing where files can't be told
-/// apart ([`SaveMatching::Changed`]).
-pub fn saved_since(bridge: &Bridge, save_dir: &Path, rom: &Path) -> Result<Vec<(String, SystemTime)>, String> {
-    let Some(noted) = modified(&save_dir.join(PLACED)) else { return Ok(Vec::new()) };
-    if left_behind(save_dir, bridge, rom)?.is_some() {
-        return Ok(Vec::new());
-    }
+/// A game's own save files in a program's folder.
+#[derive(Debug, Default)]
+pub struct Own {
+    /// By name in that folder.
+    pub files: Vec<String>,
+    /// When the game last saved there without Romora: a file changed after Romora last put it
+    /// there or brought it back.
+    pub saved: Option<SystemTime>,
+}
+
+/// This game's save files in the program's folder, and whether it saved there without Romora.
+/// Goes by file times only, so it is quick; bringing them back compares what they hold. Only
+/// files Romora can tell are the game's: not a new folder among other games'
+/// ([`SaveMatching::GameFolders`]), nor a new memory card ([`SaveMatching::Changed`]).
+pub fn own_saves(bridge: &Bridge, save_dir: &Path, rom: &Path) -> Result<Own, String> {
+    // Never played through Romora: there is nothing to compare with.
+    let Some(noted) = modified(&save_dir.join(PLACED)) else { return Ok(Own::default()) };
     let files: Vec<PathBuf> = match (&bridge.archive, bridge.matching) {
         (Some(archive), SaveMatching::GameFolders) => super::tree_saves::game_folders(&bridge.dir, &save_files::top_folders(&save_dir.join(archive)), &|_| false)?.into_values().collect(),
         (Some(_), _) => super::tree_saves::files(&bridge.dir)?.into_values().collect(),
         (None, SaveMatching::Rom) => game_saves(&bridge.dir, rom),
-        (None, _) => Vec::new(),
+        (None, _) => {
+            let known = placed(save_dir);
+            all_saves(&bridge.dir).into_iter().filter(|p| known.contains_key(&key(p))).collect()
+        }
     };
-    let name = |p: &Path| key(p.strip_prefix(&bridge.dir).unwrap_or(p));
-    Ok(files.iter().filter_map(|p| Some((name(p), modified(p).filter(|t| *t > noted)?))).collect())
+    let saved = match left_behind(save_dir, bridge, rom)? {
+        Some(_) => None,
+        None => files.iter().filter_map(|p| modified(p)).filter(|t| *t > noted).max(),
+    };
+    Ok(Own { files: files.iter().map(|p| key(p.strip_prefix(&bridge.dir).unwrap_or(p))).collect(), saved })
 }
 
 /// [`collect_from`] where nobody has to be asked: `save_dir` only gathers what the program has.
@@ -976,62 +989,67 @@ mod tests {
         std::fs::remove_dir_all(emu).ok();
     }
 
+    fn save_at(path: PathBuf, bytes: &[u8], seconds_from_now: u64) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+        let at = SystemTime::now() + std::time::Duration::from_secs(seconds_from_now);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(at).unwrap();
+    }
+
     /// A game played in the emulator itself, without Romora.
     #[test]
     fn a_save_made_without_romora_is_found_once() {
-        let (saves, emu) = (tmp("since-saves"), tmp("since-emu"));
+        let (saves, emu) = (tmp("own-saves"), tmp("own-emu"));
         let rom = Path::new("/games/gba/Pokemon.gba");
         let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::Rom, archive: None };
-        let later = |n: u64| SystemTime::now() + std::time::Duration::from_secs(n);
-        let save = |name: &str, bytes: &[u8], at| {
-            std::fs::write(emu.join(name), bytes).unwrap();
-            std::fs::File::options().write(true).open(emu.join(name)).unwrap().set_modified(at).unwrap();
-        };
-        let found = || saved_since(&bridge, &saves, rom).unwrap().into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+        let own = || own_saves(&bridge, &saves, rom).unwrap();
 
-        save("Pokemon.sav", b"first", later(5));
-        assert!(!has_noted(&saves) && found().is_empty(), "never played through Romora");
+        save_at(emu.join("Pokemon.sav"), b"first", 5);
+        assert!(own().files.is_empty() && own().saved.is_none(), "never played through Romora");
         std::fs::remove_file(emu.join("Pokemon.sav")).unwrap();
 
         std::fs::write(saves.join("Pokemon.sav"), b"synced").unwrap();
         put_in_place(&saves, &bridge, rom).unwrap();
-        assert!(has_noted(&saves) && found().is_empty(), "what Romora put there isn't new");
+        assert_eq!(own().files, ["Pokemon.sav"]);
+        assert!(own().saved.is_none(), "what Romora put there isn't new");
 
-        save("Pokemon.sav", b"played", later(10));
-        save("Zelda.sav", b"other", later(10));
-        assert_eq!(found(), ["Pokemon.sav"]);
+        save_at(emu.join("Pokemon.sav"), b"played", 10);
+        save_at(emu.join("Zelda.sav"), b"other", 10);
+        assert!(own().saved.is_some());
+        assert_eq!(own().files, ["Pokemon.sav"]);
         assert_eq!(collect(&bridge, &saves, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
         assert_eq!(std::fs::read(saves.join("Pokemon.sav")).unwrap(), b"played");
-        std::fs::File::options().write(true).open(saves.join(PLACED)).unwrap().set_modified(later(20)).unwrap();
-        assert!(found().is_empty(), "brought back already");
+        let noted = std::fs::read(saves.join(PLACED)).unwrap();
+        save_at(saves.join(PLACED), &noted, 20);
+        assert!(own().saved.is_none(), "brought back already");
 
         // After a change of playthrough the emulator still has the other one's save.
-        save("Pokemon.sav", b"other playthrough", later(30));
+        save_at(emu.join("Pokemon.sav"), b"other playthrough", 30);
         left_saves::note(&saves).unwrap();
-        assert!(found().is_empty());
+        assert!(own().saved.is_none() && !own().files.is_empty());
         std::fs::remove_dir_all(saves).ok();
         std::fs::remove_dir_all(emu).ok();
     }
 
     #[test]
-    fn a_new_folder_among_other_games_is_never_guessed() {
-        let (saves, emu) = (tmp("since-folders"), tmp("since-savedata"));
-        let rom = Path::new("/games/psp/Game.iso");
-        let bridge = Bridge { dir: emu.clone(), matching: SaveMatching::GameFolders, archive: Some("psp.romora-saves.zip".into()) };
-        std::fs::create_dir_all(emu.join("ULUS1")).unwrap();
-        std::fs::write(emu.join("ULUS1/DATA.BIN"), b"mine").unwrap();
-        assert_eq!(collect(&bridge, &saves, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
-        let later = SystemTime::now() + std::time::Duration::from_secs(10);
-        std::fs::create_dir_all(emu.join("ULUS2")).unwrap();
-        for (file, bytes) in [("ULUS1/DATA.BIN", b"more"), ("ULUS2/DATA.BIN", b"new!")] {
-            std::fs::write(emu.join(file), bytes).unwrap();
-            std::fs::File::options().write(true).open(emu.join(file)).unwrap().set_modified(later).unwrap();
+    fn a_new_folder_or_card_among_other_games_is_never_guessed() {
+        for (matching, archive, mine, other) in [
+            (SaveMatching::GameFolders, Some("psp.romora-saves.zip".to_string()), "ULUS1/DATA.BIN", "ULUS2/DATA.BIN"),
+            (SaveMatching::Changed, None, "Crash_1.mcd", "Spyro_1.mcd"),
+        ] {
+            let (saves, emu) = (tmp("own-mine"), tmp("own-shared"));
+            let rom = Path::new("/games/psp/Game.iso");
+            let bridge = Bridge { dir: emu.clone(), matching, archive };
+            save_at(emu.join(mine), b"mine", 0);
+            assert_eq!(collect(&bridge, &saves, rom, SystemTime::UNIX_EPOCH).unwrap(), 1);
+            save_at(emu.join(other), b"new!", 10);
+            assert!(own_saves(&bridge, &saves, rom).unwrap().saved.is_none(), "{matching:?}: another game's");
+            save_at(emu.join(mine), b"more", 10);
+            let own = own_saves(&bridge, &saves, rom).unwrap();
+            assert!(own.saved.is_some() && own.files.len() == 1 && Path::new(&own.files[0]) == Path::new(mine), "{matching:?}: {own:?}");
+            std::fs::remove_dir_all(saves).ok();
+            std::fs::remove_dir_all(emu).ok();
         }
-        let found = saved_since(&bridge, &saves, rom).unwrap();
-        assert_eq!(found.len(), 1);
-        assert!(Path::new(&found[0].0).starts_with("ULUS1"));
-        std::fs::remove_dir_all(saves).ok();
-        std::fs::remove_dir_all(emu).ok();
     }
 
     /// Stop on a computer, carry on with the handheld, and back: RomM only moves the archive.
