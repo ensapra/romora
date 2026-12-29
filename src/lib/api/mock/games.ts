@@ -1,7 +1,7 @@
 // Games: the list, covers, artwork and details.
 import type { CoverQuery } from "../api";
 import { emit, NOT_MINE } from "./core";
-import { palette, coverArt, boxArt, realArt, games, summaries, details } from "./sampleGames";
+import { palette, coverArt, boxArt, realArt, games, summaries, years } from "./sampleGames";
 import { storeItems } from "./sampleStore";
 import { savedSetup, rommDown, currentRommAccount } from "./setup";
 import { addons } from "./addons";
@@ -87,7 +87,7 @@ export async function gamesCommands<T>(cmd: string, args: any): Promise<T | type
     case "game_details": {
       const i = games.findIndex((g) => g.id === args.id);
       if (games[i]?.save_only)
-        return { summary: "The third generation remake of the first Pokémon games, for the Game Boy Advance.", rating: 8.8, genres: ["RPG"], release_year: 2004, last_played: null, minutes_played: 1980, latest_save: new Date(Date.now() - 60 * 86_400_000).toISOString(), latest_save_name: "Pokemon FireRed.sav", screenshots: [] } as T;
+        return { summary: "The third generation remake of the first Pokémon games, for the Game Boy Advance.", rating: 8.8, release_year: 2004, last_played: null, minutes_played: 1980, latest_save: new Date(Date.now() - 60 * 86_400_000).toISOString(), latest_save_name: "Pokemon FireRed.sav", screenshots: [] } as T;
       if (showcase) {
         const d = showcaseDetails(i), at = new Date(games[i].last_played! * 1000).toISOString();
         return { ...d, last_played: at, latest_save: at, latest_save_name: null } as T;
@@ -97,8 +97,7 @@ export async function gamesCommands<T>(cmd: string, args: any): Promise<T | type
       return {
         summary: summaries[i],
         rating: [9.4, 8.9, 8.5, 8.1, 9.5, 8.7, 9.2, 8.3, 8.6, 8.8, 9.3, 9.0][i],
-        genres: details[i][0],
-        release_year: details[i][1],
+        release_year: years[i],
         last_played: games[i].last_played ? new Date(games[i].last_played! * 1000).toISOString() : null,
         minutes_played: played,
         latest_save: played ? new Date(Date.now() - (i + 1) * 2 * day).toISOString() : null,

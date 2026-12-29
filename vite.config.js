@@ -2,11 +2,13 @@ import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
+import { focusShown } from "./scripts/lib/focus-shown.mjs";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [sveltekit()],
+  css: { postcss: { plugins: [focusShown()] } },
 
   // Vitest: unit tests next to the code. tests/ holds the Playwright UI tests and the contract check.
   test: { include: ["src/**/*.test.ts"] },

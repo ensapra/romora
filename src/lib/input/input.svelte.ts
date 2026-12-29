@@ -19,6 +19,8 @@ export function setMode(mode: typeof input.mode) {
   if (input.mode === mode) return;
   input.mode = mode;
   document.body.classList.toggle("pad", mode === "pad");
+  // What has focus shows it (scripts/lib/focus-shown.mjs).
+  document.body.classList.toggle("keys", mode !== "pointer");
 }
 
 /** The text field being typed into with the on-screen keyboard (ui/TextEntry.svelte), if any. */

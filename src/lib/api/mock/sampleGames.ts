@@ -72,7 +72,7 @@ if (!showcase) games.push({
   size: 0, cover: null, has_cover: true, downloaded: false, deletable: false,
   last_played: null, save_only: true,
 });
-// Short descriptions in our own words, with the real genres and release years.
+// Short descriptions in our own words, with the real release years.
 export const summaries = [
   "Samus lands on Zebes again to recover the last Metroid. A dark, quiet world opens up one upgrade at a time, rewarding curiosity and sequence breaks.",
   "Catch, train and trade across Hoenn, then take on the Battle Frontier. The most complete version of the third generation.",
@@ -87,8 +87,4 @@ export const summaries = [
   "Alucard wakes to find Dracula's castle back. Explore, level up and find the secret that turns the whole map upside down.",
   "A bear and a bird with a backpack climb, fly and collect their way through Gruntilda's lair to rescue Tooty.",
 ];
-export const details: [string[], number][] = [
-  [["Action", "Adventure"], 1994], [["RPG"], 2004], [["Racing"], 1996], [["Platformer"], 1996],
-  [["RPG"], 1995], [["Action", "Adventure"], 2004], [["Action", "Adventure"], 2000], [["Platformer"], 1998],
-  [["Platformer"], 1992], [["Puzzle"], 1989], [["Action", "RPG"], 1997], [["Platformer", "Adventure"], 1998],
-];
+export const years = [1994, 2004, 1996, 1996, 1995, 2004, 2000, 1998, 1992, 1989, 1997, 1998];

@@ -1,4 +1,4 @@
-import { test, expect, tab } from "./fixtures";
+import { test, expect, settled, tab } from "./fixtures";
 
 // Nothing spills sideways on a phone or a small window: every tab, Settings and the info panel.
 
@@ -100,3 +100,29 @@ test("Downloads shows the speed only while something comes in", async ({ library
   await expect(page.locator("main .done .row").first()).toBeVisible();
   await expect(page.locator("main .done").getByRole("progressbar")).toHaveCount(0);
 });
+
+// A 1920x1080 handheld at several of Android's display sizes, a two-screen one's lower screen, and a phone.
+for (const [name, width, height, beside] of [
+  ["handheld, small", 960, 540, true],
+  ["handheld, default", 853, 480, true],
+  ["handheld, large", 808, 455, true],
+  ["handheld, largest", 640, 360, true],
+  ["lower screen", 620, 540, true],
+  ["handheld, largest covers", 853, 480, true],
+  ["phone", 412, 892, false],
+] as const)
+  test(`ways to play and saves are ${beside ? "side by side" : "stacked"} in game info: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((coverSize) => localStorage.setItem("romora-prefs", JSON.stringify({ libraryGroup: "type", coverSize })), name.endsWith("largest covers") ? 10 : 5);
+    await page.goto("/?showcase&plainart");
+    await tab(page, "Library").click();
+    await page.locator("main").getByRole("button", { name: /The Wind Waker HD/ }).first().click({ button: "right" });
+    const columns = page.locator(".info-pane .pair > .column");
+    await expect(columns).toHaveCount(2);
+    await settled(page);
+    const [ways, saves] = [(await columns.nth(0).boundingBox())!, (await columns.nth(1).boundingBox())!];
+    if (beside) {
+      expect(saves.x).toBeGreaterThanOrEqual(ways.x + ways.width);
+      expect(Math.abs(saves.y - ways.y)).toBeLessThan(1);
+    } else expect(saves.y).toBeGreaterThanOrEqual(ways.y + ways.height);
+  });

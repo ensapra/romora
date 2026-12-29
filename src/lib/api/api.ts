@@ -46,7 +46,6 @@ export type GameRef = { platform: string; title: string; aka?: string[]; igdb?: 
 export type Details = {
   summary: string | null;
   rating: number | null;
-  genres: string[];
   release_year: number | null;
   last_played: string | null;
   minutes_played: number | null;

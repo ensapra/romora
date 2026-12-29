@@ -190,7 +190,7 @@
         {/if}
         </div>
   {/snippet}
-  {#snippet meta()}{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}{#each details?.genres?.slice(0, 2) ?? [] as genre (genre)}{" · "}{genre}{/each}{#if details?.rating != null}{" · "}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}{/snippet}
+  {#snippet meta()}{game.platform_name}{details?.release_year ? ` · ${details.release_year}` : ""}{#if details?.rating != null}{" · "}<span class="rating">★ {details.rating.toFixed(1)}</span>{/if}{/snippet}
   {#snippet facts()}
     {#if details}
       <div><dt>Played</dt><dd>{played(details.minutes_played)}</dd></div>
