@@ -3,7 +3,8 @@
 import { api, inApp, openStorePage, type Game } from "$lib/api/api";
 import { platform } from "$lib/platform/platform.svelte";
 import type { GameState } from "$lib/utils/libraryGroups";
-import { lib, loadSetups, patchGame } from "./state.svelte";
+import { catalogItem } from "./catalog.svelte";
+import { lib, loadSetups, patchGame, type Reinstall } from "./state.svelte";
 import { syncSave } from "./gameSaves.svelte";
 
 /** Where a game's install stands, for the colour fill on its cover. */
@@ -182,12 +183,21 @@ function sendToStore(name: string, url: string) {
  * Android won't let Romora replace (ReinstallDialog). Every install of an app goes through it. */
 export async function installOver(id: string, name: string, install: () => Promise<void>) {
   // When this can't be told, the install itself says what is wrong.
-  if (await api.needsReinstall(id).catch(() => false)) {
-    // Asked for again while its question waits: the last pick counts, in the same place.
-    const at = lib.reinstalls.findIndex((r) => r.id === id);
-    lib.reinstalls.splice(at < 0 ? lib.reinstalls.length : at, at < 0 ? 0 : 1, { id, name, install });
-  }
+  if (await api.needsReinstall(id).catch(() => false)) askReinstall({ id, name, install });
   else await install();
+}
+
+function askReinstall(r: Reinstall) {
+  // Asked for again while its question waits: the last pick counts, in the same place.
+  const at = lib.reinstalls.findIndex((x) => x.id === r.id);
+  lib.reinstalls.splice(at < 0 ? lib.reinstalls.length : at, at < 0 ? 0 : 1, r);
+}
+
+/** Android: the APK of job `app:<id>` is here, but signed with another key than the copy installed
+ * now. With save sync off, only the download tells. Once that copy is gone, the job goes on. */
+export function askAboutClash(job: string) {
+  const id = job.slice("app:".length);
+  askReinstall({ id, name: catalogItem(id)?.name ?? id, install: () => api.resumeDownload(job), clash: true });
 }
 
 export const installApp = (id: string, name: string) => installOver(id, name, () => startInstall(id, name));

@@ -20,6 +20,10 @@ pub enum Error {
     /// Finding what to download failed (no release, not signed in, not in the catalog).
     #[error("{0}")]
     Source(String),
+    /// Android: the copy of the app installed now is signed with another key. The download is
+    /// kept, so trying again once that copy is gone installs it straight away.
+    #[error("The {0} on this device is signed with a different key, so Android won't let this one replace it. Back up its saves and uninstall it, then try again.")]
+    Clash(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
 }

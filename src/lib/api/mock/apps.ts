@@ -14,6 +14,11 @@ const fromElsewhere = (id: string) => {
   const version = installedApps.get(id)?.version;
   return androidUa() && patchingOn && (version === "latest" || (version === "v1.2.1" && localStorage.getItem("romora-preview-foreign-apps") === "1"));
 };
+/** Android with patching off: only a finished download tells that the copy here has another key. */
+export const clashOf = (id: string) =>
+  androidUa() && !patchingOn && installedApps.get(id)?.version === "v1.2.1" && localStorage.getItem("romora-preview-foreign-apps") === "1"
+    ? `The ${storeItems.find((i) => i.id === id)?.name ?? id} on this device is signed with a different key, so Android won't let this one replace it. Back up its saves and uninstall it, then try again.`
+    : null;
 /** Bytes the old app container left on a phone that had one. */
 let oldContainer = androidUa() ? 640_000_000 : 0;
 const versions = new Map<string, AppVersion[]>();

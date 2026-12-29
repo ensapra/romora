@@ -472,7 +472,14 @@ export type Progress = {
   eta?: number | null;
   step?: Step;
 };
-export type Finished = { id: string; error: string | null; cancelled: boolean };
+export type Finished = {
+  id: string;
+  error: string | null;
+  cancelled: boolean;
+  /** Android: a copy signed with another key is in the way, so the player is asked to uninstall it.
+   * The download is kept, and resuming the job installs it. */
+  clash?: boolean;
+};
 
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformInfo = () => call<PlatformInfo>("platform_info");
@@ -605,7 +612,7 @@ export const api = {
   setAppPatching: (on: boolean) => call<void>("set_app_patching", { on }),
   /** Android: whether the installed copy came from elsewhere, so Romora can't install over it. */
   needsReinstall: (id: string) => call<boolean>("needs_reinstall", { id }),
-  /** Opens Android's uninstall screen for that copy. `anyway`: see `uninstallApp`. */
+  /** Opens Android's uninstall screen for that copy, or for the one a finished download clashed with. `anyway`: see `uninstallApp`. */
   uninstallForReinstall: (id: string, anyway = false) => call<Uninstalled>("uninstall_for_reinstall", { id, anyway }),
   /** What the app container of the 0.1.2 betas left behind; size 0 when there is nothing. */
   oldContainer: () => call<{ size: number; not_copied: number }>("old_container"),

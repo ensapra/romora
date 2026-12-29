@@ -209,7 +209,9 @@ hands each game to the right app, and syncs that app's saves with RomM when you'
    So a copy from a store or the project's own page has to be uninstalled before Romora installs its
    own. Romora tells you before downloading anything, backs up the saves it can reach, and opens
    Android's uninstall screen. Nothing is uninstalled without your confirmation. Until you do it,
-   Play still works with your copy, but saves in its private folders don't sync.
+   Play still works with your copy, but saves in its private folders don't sync. With save sync off,
+   apps keep their developer's signature, so most copies update as they are. Romora asks only when
+   the downloaded app turns out to be signed with a different key.
 7. **Play.** Romora checks for an update to the app, puts the save in place (asking first if RomM
    and the device disagree), then starts the app with the game. The ROM is shared as a
    `content://` link to that one file, so games can stay in Romora's folders. Apps that ship a

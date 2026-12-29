@@ -16,7 +16,8 @@ const SPEED = (() => {
   }
 })();
 
-export function createQueue(emit: Emit, onDone: (id: string) => void) {
+/** `clash`: why a finished download can't be installed over the copy there is (Android), if so. */
+export function createQueue(emit: Emit, onDone: (id: string) => void, clash: (id: string) => string | null = () => null) {
   const now = () => Math.floor(Date.now() / 1000);
   const jobs: Item[] = [];
   let timer: number | undefined;
@@ -53,8 +54,13 @@ export function createQueue(emit: Emit, onDone: (id: string) => void) {
       anyChange = true;
       j.speed = 0;
       j.eta = null;
+      const refused = next ? null : clash(j.id);
       if (next) {
         j.step = next;
+      } else if (refused) {
+        j.status = "failed";
+        j.error = refused;
+        emit("download-finished", { id: j.id, error: refused, cancelled: false, clash: true });
       } else {
         j.status = "done";
         j.finished = now();
