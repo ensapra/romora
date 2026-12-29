@@ -37,11 +37,8 @@ Decisions and account steps only Pau can do.
 - [ ] macOS notarization with an Apple Developer account
 - [x] Updater signing key: `%USERPROFILE%\.tauri` backed up
 - [x] Updater signing key: repo secrets confirmed set
-- [x] Check that GitHub starring works
 - [x] Add "UI tests" back as a required check in the branch ruleset
 - [x] Allow auto-merge in the repository settings
-- [ ] GitHub App: Issues read and write, for in-app bug reports
-- [ ] GitHub sign-in: `ROMORA_GITHUB_CLIENT_ID` repo variable (for favourites and settings sync)
 - [x] Library by console: sticky console bar, a chip glides to its section, the bar follows the scroll
 - [x] Library console folders (games, ports, emulators) and a "Group by" setting: console, none, state, A–Z, last played
 
@@ -119,9 +116,8 @@ Planned, not started.
 - [x] Install shown on the cover: red game, green port or emulator, blue setup, liquid fill
 - [x] BIOS, firmware and keys from a folder or RomM, missing-BIOS dialog
 - [x] Every way to play shown per game, ranked; favourites and votes without an account
-- [x] Settings sync in a secret gist, optional passphrase
+- [ ] Settings sync between devices (the GitHub sign-in and secret gist version was taken out; it is in the git history)
 - [x] Emulator and port settings (graphics, enhancements, bindings) synced between devices, keys declared per Addon entry (`setup.sync`)
-- [ ] Settings sync for Eden, RPCS3, Vita3K, Cemu (YAML/XML configs), Dusklight, Longshot, Wind Waker HD recomp
 - [x] Emulator settings, portable mode and saves written before each game
 - [x] RetroAchievements: sign-in, game matching, progress and unlocks
 - [x] Two-way save sync with RomM, conflict policy, backups

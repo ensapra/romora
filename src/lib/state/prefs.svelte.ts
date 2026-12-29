@@ -145,6 +145,14 @@ function load(): Prefs {
 
 export const prefs = $state(load());
 
+// What the GitHub settings sync of earlier versions kept here, its passphrase included.
+try {
+  for (const k of ["romora-sync-enabled", "romora-sync-passphrase", "romora-prefs-times", "romora-prefs-last", "romora-config-sync", "romora-configs", "romora-configs-seen"])
+    localStorage.removeItem(k);
+} catch {
+  // Storage unavailable: nothing was kept either.
+}
+
 export function applyTheme() {
   document.documentElement.dataset.theme = prefs.theme;
 }
@@ -156,8 +164,6 @@ export function savePrefs() {
   } catch {
     // Storage unavailable (private mode, sandboxed preview): keep it for this session only.
   }
-  // Settings sync listens for this.
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("romora-prefs"));
 }
 
 /** Change one preference and save it. */

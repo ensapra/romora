@@ -67,6 +67,36 @@ test("Update all asks about each copy from elsewhere in turn @phone", async ({ p
   await expect(page.getByRole("status").filter({ hasText: /could not/i })).toHaveCount(0);
 });
 
+test("with save sync off, a download signed with another key asks before it replaces the copy here @phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Android only");
+  await page.addInitScript(() => localStorage.setItem("romora-preview-foreign-apps", "1"));
+  await openLibrary(page);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Store", exact: true }).click();
+  const sync = page.getByRole("switch", { name: /^Sync saves of Android apps/ });
+  await sync.click();
+  await expect(sync).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await tab(page, "Downloads").click();
+  const list = page.getByRole("list", { name: "Updates" });
+  const ask = page.getByRole("dialog", { name: "Uninstall your copy of mGBA first?" });
+  // It downloads first: only then can the signatures be compared.
+  await list.getByRole("button", { name: "Update mGBA" }).click();
+  await expect(ask).toContainText("signed with different keys", { timeout: 20_000 });
+  await expect(ask).not.toContainText("with save sync");
+  await ask.getByRole("button", { name: "Keep my copy" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("is signed with a different key");
+  // Retry asks again; once the copy is gone the same download is installed.
+  await page.locator("main .row").filter({ hasText: "is signed with a different key" }).getByRole("button", { name: "Retry" }).click();
+  page.once("dialog", (d) => d.accept());
+  await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.locator("main").getByText("Emulator · v1.2.2").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("main")).not.toContainText("is signed with a different key");
+});
+
 test("the Store fills in when its catalog arrives after it was opened", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("romora-preview-slow-store", "1"));
   await openLibrary(page);

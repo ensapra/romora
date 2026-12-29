@@ -3,7 +3,9 @@
 Android keeps each app's own folders to itself. So that Romora can sync the saves in them, it adds
 a small save provider to every port and emulator it installs. Settings > Store > **Sync saves of
 Android apps** switches this off; then new installs come as they are, and official copies update
-normally. An app that already has the bridge keeps getting updates with it, whatever the switch
+normally. An official copy signed with another key than the download (another store's build, say)
+can't be replaced either: Romora compares the signatures once the APK is here, asks whether to
+uninstall that copy, and then installs the APK it already has. An app that already has the bridge keeps getting updates with it, whatever the switch
 says. It needs Android 8: older devices install apps as they come.
 
 There is one rule for every app, also those that keep saves in shared storage (RetroArch): fewer

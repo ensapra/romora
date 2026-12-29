@@ -20,7 +20,8 @@ pub mod achievements;
 #[cfg(not(target_os = "android"))]
 mod adopt;
 mod bios;
-pub(crate) mod config;
+#[cfg(not(target_os = "android"))]
+mod config;
 #[cfg(not(target_os = "android"))]
 mod configure;
 pub mod firmware;
@@ -29,7 +30,6 @@ pub(crate) mod ini;
 mod missing;
 #[cfg(not(target_os = "android"))]
 mod seal;
-pub mod sync;
 mod validate;
 mod values;
 #[cfg(test)]
@@ -37,8 +37,9 @@ mod tests;
 
 #[cfg(not(target_os = "android"))]
 pub use configure::{Env, Launch, configure, fill_args};
-pub use folders::{config_path, folder_values, own_folders};
+pub use folders::own_folders;
 pub use missing::{MissingBios, check_bios, uses_bios};
 pub use validate::validate;
+#[cfg(not(target_os = "android"))]
 pub use values::Values;
 

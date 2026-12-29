@@ -146,9 +146,7 @@ capability contract and the distinction between automated evidence and real-devi
 - **One info window** for games, ports and emulators, over a blurred banner wallpaper, with a
   slideshow of pictures (RomM screenshots, in-game shots, the project's own README pictures).
 - **Settings in one place:** a page per section, RomM in its own section, the order of sources
-  per kind (ports, emulators, games, BIOS, covers), and favourites and settings synced through an
-  optional GitHub sign-in, including emulators' and ports' own graphics, enhancement and
-  control settings, so a new device plays the way you set things up.
+  per kind (ports, emulators, games, BIOS, covers).
 - **Android, ready to play:** the must-work emulators (RetroArch, Dolphin, Eden, PPSSPP, Azahar,
   melonDS, Vita3K, ARMSX2 and more) and ports such as Dusklight and Wind Waker HD Recomp
   install and start from Romora, each with its Windows and Linux counterparts. Romora asks for
@@ -209,7 +207,9 @@ hands each game to the right app, and syncs that app's saves with RomM when you'
    So a copy from a store or the project's own page has to be uninstalled before Romora installs its
    own. Romora tells you before downloading anything, backs up the saves it can reach, and opens
    Android's uninstall screen. Nothing is uninstalled without your confirmation. Until you do it,
-   Play still works with your copy, but saves in its private folders don't sync.
+   Play still works with your copy, but saves in its private folders don't sync. With save sync off,
+   apps keep their developer's signature, so most copies update as they are. Romora asks only when
+   the downloaded app turns out to be signed with a different key.
 7. **Play.** Romora checks for an update to the app, puts the save in place (asking first if RomM
    and the device disagree), then starts the app with the game. The ROM is shared as a
    `content://` link to that one file, so games can stay in Romora's folders. Apps that ship a
@@ -310,8 +310,7 @@ Full text: [docs/DISCLAIMER.md](docs/DISCLAIMER.md).
 
 No telemetry, analytics, ads or accounts of its own. Romora only connects to GitHub and the other
 sources its Addons read and the download sites they list, your RomM server, libretro-thumbnails (unless you switch its Addon off) and, if you sign
-in, RetroAchievements and the Romora GitHub App (favourites and settings sync in a secret
-gist; never passwords, tokens or folder paths). Sign-ins stay on your device, in the system
+in, RetroAchievements. Sign-ins stay on your device, in the system
 credential store where there is one.
 
 On Android, Romora asks for **Install unknown apps** (to install emulators and its own updates;

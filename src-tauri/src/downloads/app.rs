@@ -139,6 +139,48 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
         .await
         .map_err(|e| Error::Extract(e.to_string()))??;
     steps.step(Step::Install);
+    // Android: the app id comes from the APK itself, so detection never rests on the catalog.
+    let package = if applications::is_apk(&src.file) {
+        let (handle, apk) = (app.clone(), path.clone());
+        let file = tauri::async_runtime::spawn_blocking(move || applications::apk_file(&handle, &apk)).await.unwrap_or_default();
+        // A source that knows the developer's signing key: any other signer is refused.
+        if let Some(expected) = m.build_for("android").and_then(|b| b.signer.as_deref()) {
+            match applications::signed_by(&file.signers, expected) {
+                Some(false) => {
+                    let _ = tokio::fs::remove_file(&path).await;
+                    return Err(Error::Source(format!(
+                        "The downloaded {} app is not signed by its developer's key, so Romora didn't install it.",
+                        m.name
+                    )));
+                }
+                None => log::warn!("{}: could not read the APK's signature to check it", m.id),
+                Some(true) => {}
+            }
+        }
+        let read = file.package;
+        let listed = m.build_for("android").and_then(|b| b.android.as_ref()).map(|a| a.package.as_str());
+        if let (Some(read), Some(listed)) = (&read, listed) {
+            if read != listed {
+                log::warn!("{}: the APK's app id is {read}, the catalog says {listed}; using {read}", m.id);
+            }
+        }
+        let package = read.unwrap_or_default();
+        // A copy Android won't let this one replace: the player is asked to uninstall it first.
+        // The APK waits as the finished download it is, so going on doesn't fetch it again.
+        if !package.is_empty() {
+            let (handle, id, package, apk) = (app.clone(), m.id.clone(), package.clone(), path.clone());
+            let clash = tauri::async_runtime::spawn_blocking(move || crate::platform::patched::clashes(&handle, &id, &package, &apk))
+                .await
+                .map_err(|e| Error::Source(e.to_string()))??;
+            if clash {
+                tokio::fs::rename(&path, &src.part).await?;
+                return Err(Error::Clash(m.name.clone()));
+            }
+        }
+        package
+    } else {
+        String::new()
+    };
     let relative = path.strip_prefix(&staging).unwrap_or(&path).to_path_buf();
     let files = apps::list_files(&staging);
     let previous: Option<Installed> = apps::installed_in(&apps::app_dirs(&app.state::<Library>())).into_iter().find(|(_, i)| i.id == m.id).map(|(_, i)| i);
@@ -165,35 +207,6 @@ pub async fn install(app: &AppHandle, id: &str, src: &Source, steps: &dyn StepRe
     let unblock = dir.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || extract::allow_to_run(&unblock)).await;
     let path = dir.join(relative);
-    // Android: the app id comes from the APK itself, so detection never rests on the catalog.
-    let package = if applications::is_apk(&src.file) {
-        let (handle, apk) = (app.clone(), path.clone());
-        let file = tauri::async_runtime::spawn_blocking(move || applications::apk_file(&handle, &apk)).await.unwrap_or_default();
-        // A source that knows the developer's signing key: any other signer is refused.
-        if let Some(expected) = m.build_for("android").and_then(|b| b.signer.as_deref()) {
-            match applications::signed_by(&file.signers, expected) {
-                Some(false) => {
-                    let _ = tokio::fs::remove_file(&path).await;
-                    return Err(Error::Source(format!(
-                        "The downloaded {} app is not signed by its developer's key, so Romora didn't install it.",
-                        m.name
-                    )));
-                }
-                None => log::warn!("{}: could not read the APK's signature to check it", m.id),
-                Some(true) => {}
-            }
-        }
-        let read = file.package;
-        let listed = m.build_for("android").and_then(|b| b.android.as_ref()).map(|a| a.package.as_str());
-        if let (Some(read), Some(listed)) = (&read, listed) {
-            if read != listed {
-                log::warn!("{}: the APK's app id is {read}, the catalog says {listed}; using {read}", m.id);
-            }
-        }
-        read.unwrap_or_default()
-    } else {
-        String::new()
-    };
     let mut info = Installed {
         on_device,
         file: src.file.clone(),

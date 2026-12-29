@@ -1,9 +1,8 @@
 <script lang="ts">
   import Toggle from "$lib/ui/Toggle.svelte";
   // Settings › Report a bug: a short form, a preview of exactly what goes to GitHub, then
-  // either an issue filed with the player's GitHub account or GitHub's new-issue page in
-  // the browser with the report on the clipboard and in a file.
-  import { api, openUrl, type ReportFallback, type ReportPreview, type ReportSent } from "$lib/api/api";
+  // GitHub's new-issue page in the browser with the report on the clipboard and in a file.
+  import { api, openUrl, type ReportFallback, type ReportPreview } from "$lib/api/api";
   import { platform } from "$lib/platform/platform.svelte";
 
   let title = $state("");
@@ -12,7 +11,6 @@
   let includeLogs = $state(true);
 
   let preview = $state<ReportPreview | null>(null);
-  let sent = $state<ReportSent | null>(null);
   let fallback = $state<ReportFallback | null>(null);
   let copied = $state(false);
   let busy = $state(false);
@@ -23,19 +21,6 @@
     busy = true;
     try {
       preview = await api.bugReportPreview(title, description, steps, includeLogs);
-    } catch (e) {
-      error = String(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function send() {
-    if (!preview) return;
-    error = "";
-    busy = true;
-    try {
-      sent = await api.bugReportSend(preview.title, preview.body);
     } catch (e) {
       error = String(e);
     } finally {
@@ -71,22 +56,13 @@
   function reset() {
     title = description = steps = "";
     includeLogs = true;
-    preview = sent = fallback = null;
+    preview = fallback = null;
     copied = false;
     error = "";
   }
 </script>
 
-{#if sent}
-  <section>
-    <h3 class="section-title">Thanks</h3>
-    <p class="muted small">Your report is on GitHub as issue #{sent.number}. Replies show up there.</p>
-    <div class="action-row end">
-      <button class="btn ghost" onclick={reset}>Report something else</button>
-      <button class="btn primary" onclick={() => sent && openUrl(sent.url)}>View on GitHub</button>
-    </div>
-  </section>
-{:else if fallback && preview}
+{#if fallback && preview}
   <section>
     <h3 class="section-title">Finish on GitHub</h3>
     <p class="muted small">
@@ -111,22 +87,10 @@
     <div class="row"><span>Title</span><span class="muted name">{preview.title}</span></div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (focusable so keys and the right stick can scroll it) -->
     <pre class="body" tabindex="0" aria-label="Report text">{preview.body}</pre>
-    {#if preview.login}
-      <p class="muted small">Filed as <strong>{preview.login}</strong> on GitHub.</p>
-    {:else}
-      <p class="muted small">
-        You're not signed in with GitHub, so the issue page opens in your browser with the report filled in. Signing in
-        under Settings › GitHub lets Romora file it for you.
-      </p>
-    {/if}
+    <p class="muted small">GitHub's issue page opens in your browser with the report filled in.</p>
     <div class="action-row end">
       <button class="btn ghost" onclick={() => (preview = null)} disabled={busy}>Edit</button>
-      {#if preview.login}
-        <button class="btn" onclick={openInBrowser} disabled={busy}>Use browser</button>
-        <button class="btn primary" onclick={send} disabled={busy}>{busy ? "Sending…" : "Send to GitHub"}</button>
-      {:else}
-        <button class="btn primary" onclick={openInBrowser} disabled={busy}>Open on GitHub</button>
-      {/if}
+      <button class="btn primary" onclick={openInBrowser} disabled={busy}>Open on GitHub</button>
     </div>
   </section>
 {:else}

@@ -3,7 +3,6 @@ package dev.romora.app
 import android.app.Activity
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -36,7 +35,7 @@ class AppUpdatePlugin(private val activity: Activity) : Plugin(activity) {
       val result = JSObject()
       result.put("samePackage", archive.packageName == activity.packageName)
       val installed = installedInfo(pm)
-      val sameSigner = signedLike(installed, archive)
+      val sameSigner = ApkInstall.signedLike(installed, archive)
       if (sameSigner != null) result.put("sameSigner", sameSigner)
       invoke.resolve(result)
     } catch (e: Exception) {
@@ -90,33 +89,10 @@ class AppUpdatePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Suppress("DEPRECATION")
-  private fun signatureFlag(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-
-  @Suppress("DEPRECATION")
   private fun archiveInfo(pm: PackageManager, apk: File): PackageInfo? =
-    pm.getPackageArchiveInfo(apk.path, signatureFlag())
+    pm.getPackageArchiveInfo(apk.path, ApkInstall.signatureFlag())
 
   @Suppress("DEPRECATION")
   private fun installedInfo(pm: PackageManager): PackageInfo =
-    pm.getPackageInfo(activity.packageName, signatureFlag())
-
-  /**
-   * True when Android will accept `update` over `installed`: the installed signer is among the
-   * update's signers or their rotation history. Null when either signature can't be read.
-   */
-  @Suppress("DEPRECATION")
-  private fun signedLike(installed: PackageInfo, update: PackageInfo): Boolean? {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      val current = installed.signingInfo?.apkContentsSigners?.toSet() ?: return null
-      val info = update.signingInfo ?: return null
-      val accepted = (info.apkContentsSigners?.toList().orEmpty() + info.signingCertificateHistory?.toList().orEmpty()).toSet()
-      if (current.isEmpty() || accepted.isEmpty()) return null
-      return accepted.containsAll(current)
-    }
-    val current = installed.signatures?.toSet() ?: return null
-    val next = update.signatures?.toSet() ?: return null
-    if (current.isEmpty() || next.isEmpty()) return null
-    return current == next
-  }
+    pm.getPackageInfo(activity.packageName, ApkInstall.signatureFlag())
 }

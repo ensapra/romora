@@ -3,7 +3,6 @@ import type { ArtScreen, WindowMode } from "../api";
 import { emit, sleep, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { installedApps, storeItems } from "./sampleStore";
-import { githubLogin } from "./accounts";
 
 let windowMode: WindowMode = "fullscreen";
 /** `?twoscreens` pretends to be a handheld with two screens. */
@@ -122,12 +121,8 @@ export async function settingsCommands<T>(cmd: string, args: any): Promise<T | t
           log +
           "\n_Sent from Romora's bug report. Passwords, tokens, server addresses, user names and home folders were removed before sending._\n",
         log_lines: args.includeLogs ? 3 : 0,
-        login: githubLogin,
       } as T;
     }
-    case "bug_report_send":
-      if (!githubLogin) throw "Sign in with GitHub first";
-      return { number: 123, url: "https://github.com/ensapra/romora/issues" } as T;
     case "bug_report_fallback":
       return {
         url: "https://github.com/ensapra/romora/issues/new?template=in-app-report.md&title=" + encodeURIComponent(args.title),

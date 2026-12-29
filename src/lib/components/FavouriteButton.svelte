@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The star of a port or emulator: a favourite is always ranked first. The choice is saved here and
-  // synced with the player's settings; when saving fails the star goes back and `onError` says why.
+  // The star of a port or emulator: a favourite is always ranked first. The choice is kept on
+  // this device; when saving fails the star goes back and `onError` says why.
   import { api } from "$lib/api/api";
 
   let { id, on = $bindable(false), onError }: { id: string; on?: boolean; onError: (message: string) => void } = $props();
@@ -9,7 +9,6 @@
     on = !on;
     try {
       await api.setFavourite(id, on);
-      window.dispatchEvent(new Event("romora-prefs")); // settings sync picks it up
     } catch (e) {
       on = !on;
       onError(String(e));

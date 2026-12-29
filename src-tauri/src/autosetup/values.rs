@@ -1,7 +1,9 @@
 //! `{name}` placeholders in `[setup]` and `[[bios]]` catalog entries, and the folders they
 //! stand for when a game starts.
 
+#[cfg(not(target_os = "android"))]
 use std::collections::BTreeMap;
+#[cfg(not(target_os = "android"))]
 use std::path::Path;
 
 /// Placeholders every setup value may use. `{bios.<id>}` is allowed too, for each `[[bios]]`
@@ -69,9 +71,11 @@ pub fn is_known(name: &str, bios_ids: &[&str]) -> bool {
 }
 
 /// What each placeholder stands for at launch.
+#[cfg(not(target_os = "android"))]
 #[derive(Debug, Clone, Default)]
 pub struct Values(BTreeMap<String, String>);
 
+#[cfg(not(target_os = "android"))]
 impl Values {
     pub fn set(&mut self, name: &str, path: &Path) -> &mut Self {
         self.set_text(name, &path.to_string_lossy())

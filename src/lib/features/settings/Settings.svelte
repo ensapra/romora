@@ -21,7 +21,6 @@
   import RommPage from "./pages/RommPage.svelte";
   import SavesPage from "./pages/SavesPage.svelte";
   import StorePage from "./pages/StorePage.svelte";
-  import SyncPage from "./pages/SyncPage.svelte";
 
   let {
     setup,
@@ -43,7 +42,6 @@
     { id: "store", label: "Store" },
     { id: "downloads", label: "Downloads" },
     { id: "addons", label: "Addons" },
-    { id: "sync", label: "Sync" },
     { id: "about", label: "About" },
     { id: "report", label: "Report a bug" },
   ];
@@ -155,7 +153,6 @@
     {:else if page === "store"}<StorePage />
     {:else if page === "downloads"}<DownloadsPage />
     {:else if page === "addons"}<AddonsPage {openPage} />
-    {:else if page === "sync"}<SyncPage />
     {:else if page === "about"}<AboutPage />
     {:else if page === "report"}<BugReport />
     {:else if page.startsWith("addon:")}<AddonPage id={page.slice("addon:".length)} />

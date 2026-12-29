@@ -198,7 +198,7 @@
         "only_existing": { "type": "boolean" },
         "sync": {
           "type": "array",
-          "description": "Portable settings (graphics, enhancements, bindings) synced between the player's devices.",
+          "description": "Portable settings (graphics, enhancements, bindings) that mean the same on every device. Checked, but not used by Romora now.",
           "items": {
             "type": "object",
             "required": ["keys"],

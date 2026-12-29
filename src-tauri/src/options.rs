@@ -24,7 +24,7 @@ pub struct Game {
 /// The player's own picks, which rank ahead of the sources' ratings.
 #[derive(Debug, Clone, Default)]
 pub struct Mine {
-    /// Project ids marked as favourite (on this device or starred on GitHub).
+    /// Project ids marked as favourite on this device.
     pub favourites: HashSet<String>,
 }
 

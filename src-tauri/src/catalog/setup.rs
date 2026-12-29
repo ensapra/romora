@@ -64,7 +64,7 @@ pub struct Setup {
     #[serde(default)]
     pub achievements: Option<AchievementsSetup>,
     /// Settings that are the same on every device (graphics options, enhancements, button
-    /// bindings), synced between the player's devices through their GitHub settings sync.
+    /// bindings). Part of the Addon format and checked, but Romora doesn't sync them now.
     #[serde(default)]
     pub sync: Vec<SyncFile>,
 }
@@ -109,7 +109,7 @@ pub struct Adopt {
     pub if_empty: bool,
 }
 
-/// One config file whose portable settings sync between the player's devices.
+/// One config file and the settings in it that mean the same on every device.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SyncFile {
     /// Format of the file. Left out: the setup's own `format`.
@@ -119,17 +119,9 @@ pub struct SyncFile {
     #[serde(default)]
     pub config: BTreeMap<String, String>,
     /// Section (INI) or table path (TOML, JSON, parts joined with `.`; `""` for the top) to
-    /// the keys that sync there. A key may use `*` for any run of characters; in TOML and JSON
-    /// a matching table syncs every value inside it.
+    /// the portable keys there. A key may use `*` for any run of characters; in TOML and JSON
+    /// a matching table stands for every value inside it.
     pub keys: BTreeMap<String, Vec<String>>,
-}
-
-impl SyncFile {
-    /// The file's format and path template on a platform, falling back to the setup's own.
-    pub fn file_for<'a>(&'a self, setup: &'a Setup, platform: &str) -> Option<(ConfigFormat, &'a str)> {
-        let path = if self.config.is_empty() { setup.config_for(platform) } else { lookup(&self.config, platform).map(String::as_str) }?;
-        Some((self.format.or(setup.format)?, path))
-    }
 }
 
 /// How an emulator learns the player's RetroAchievements sign-in. Values may use the

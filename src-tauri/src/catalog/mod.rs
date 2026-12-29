@@ -19,9 +19,9 @@ pub use manifest::{GameRef, Kind, Manifest, Rating, Support, Tier};
 pub use saves::SameSaves;
 pub use saves::{SaveFind, SaveFormat, SaveLocation, SaveMatching, SaveShape};
 #[cfg(not(target_os = "android"))]
-pub use setup::{AchievementsSetup, Adopt};
-pub use setup::{Bios, ConfigFormat, KnownFile, Setup, SyncFile};
-pub use source::{Page, Source, SourceRef, key_of};
+pub use setup::{AchievementsSetup, Adopt, ConfigFormat, Setup};
+pub use setup::{Bios, KnownFile};
+pub use source::{Page, Source, SourceRef};
 use source::id_for;
 
 use std::collections::BTreeMap;

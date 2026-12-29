@@ -6,7 +6,7 @@
   import { uninstallAsking } from "$lib/state/removal.svelte";
   import { loadApps } from "$lib/state/state.svelte";
 
-  let { id, name, install, onClose }: { id: string; name: string; /** Runs once the old copy is gone. */ install: () => Promise<void>; onClose: () => void } = $props();
+  let { id, name, install, clash = false, onClose }: { id: string; name: string; /** Runs once the old copy is gone. */ install: () => Promise<void>; /** Told by the download itself, whose signature is another one. */ clash?: boolean; onClose: () => void } = $props();
 
   let busy = false;
   let problem = $state("");
@@ -35,13 +35,17 @@
 <ChoiceDialog
   kicker={name}
   title="Uninstall your copy of {name} first?"
-  choices={[{ id: "reinstall", label: "Uninstall, then install Romora's", hint: `Android asks you to confirm, then Romora installs ${name} again, with save sync` }]}
+  choices={[{ id: "reinstall", label: clash ? "Uninstall, then install the download" : "Uninstall, then install Romora's", hint: `Android asks you to confirm, then Romora installs ${name} again${clash ? "" : ", with save sync"}` }]}
   confirm="Uninstall"
   cancel="Keep my copy"
   onAnswer={answer}
 >
   {#snippet lead()}
-    <p>This {name} wasn't installed by Romora, and Android won't let one replace the other.</p>
+    {#if clash}
+      <p>Your {name} and the one Romora downloaded are signed with different keys, so Android won't let one replace the other.</p>
+    {:else}
+      <p>This {name} wasn't installed by Romora, and Android won't let one replace the other.</p>
+    {/if}
     <p><strong>Uninstalling deletes its data, including saves kept inside it.</strong> Back those up first, with the app's own export if it has one. You can also keep your copy: Play still works with it.</p>
   {/snippet}
   {#if problem}<p class="error small" role="alert">{problem}</p>{/if}

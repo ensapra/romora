@@ -5,7 +5,7 @@ import { emit, now, NOT_MINE } from "./core";
 import { games } from "./sampleGames";
 import { installedApps } from "./sampleStore";
 import { choices } from "./play";
-import { newest, stuckSaves, versionsFor } from "./apps";
+import { clashOf, newest, stuckSaves, versionsFor } from "./apps";
 import { showcase, showcaseChoices } from "./showcase";
 
 let downloadSettings = { max_downloads: 2, max_speed_mbps: 0, auto_update_apps: true };
@@ -25,7 +25,7 @@ export const queue = createQueue(emit, (id) => {
     }
     installedApps.set(app, { id: app, version, file: "", path: "" });
   }
-});
+}, (id) => (id.startsWith("app:") ? clashOf(id.slice(4)) : null));
 // As if Romora was closed half way through a download, plus one that finished earlier.
 if (!showcase) queue.seed({
   id: games[3].id, title: games[3].name, subtitle: games[3].platform_name, kind: "game", status: "paused",
