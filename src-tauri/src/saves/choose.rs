@@ -46,6 +46,7 @@ pub(super) async fn use_copy(remote: &impl Remote, saves_root: &Path, rom: &Rom,
         }
     }
     let stored = remote.store(rom.id, &name, bytes.clone()).await?;
+    super::uploads::sent(saves_root, rom, &stored.updated_at);
     let mut records = load_records(saves_root);
     records.insert(record_key(rom.id, &name), Record { sha1: sha1_hex(&bytes), remote_updated_at: stored.updated_at, local_only: false });
     save_records(saves_root, &records)?;

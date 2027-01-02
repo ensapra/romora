@@ -182,6 +182,12 @@ async fn collect_from_folder(core: &Core, held: &saves::SyncHeld, game: &GameFil
                 super::collect_saves(core, held, &place.bridge, game, &|t| record.wrote(t)).await.map_err(|e| format!("Saves could not be collected: {e}"))?;
             }
             crate::save_files::made(&game.save_dir, since)?;
+            // Android may have closed Romora before it saw the session end.
+            let files: Vec<PathBuf> = saves::local_files(&game.save_dir).into_values().collect();
+            let made = saves::made_at(&core.library.folder(crate::storage::Place::Saves), &files).into_values();
+            if let Some(at) = made.filter(|&at| record.wrote(UNIX_EPOCH + Duration::from_secs(at.max(0) as u64))).max() {
+                super::note_played(core, &game.id, at);
+            }
         }
         Located::NotYet(why) => return Ok(Waiting::Locked(why)),
         // The save the game may make there later isn't progress on the one Romora holds.
@@ -454,6 +460,11 @@ pub fn on_start(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         for id in pending {
+            // Still open in the record: Android closed Romora during play, so it never saw the end.
+            let core = Core::of(&app);
+            if let Some((started, None)) = core.launcher.records.get(&id).pending_sessions.last() {
+                super::note_played(&core, &id, *started);
+            }
             report(&app, &id, settle(&app, &id).await);
         }
         super::outside_saves::check(&app);

@@ -66,7 +66,7 @@ use status::emit_setup_status;
 use status::{emit, emit_failure, Failure, Stage};
 use lifecycle::{android_focus_changed, SessionCompletion};
 
-pub use records::Records;
+pub use records::{Records, iso};
 
 /// Checks that `folder` holds `m`'s program for this device (or a port's setup profile), so a
 /// copy the player installed themselves can be used. Desktop only.
@@ -636,6 +636,26 @@ pub(super) async fn collect_saves(core: &Core, held: &saves::SyncHeld, b: &bridg
     Ok(n)
 }
 
+/// A game was played at `at` (unix seconds), as its saves tell: "Last played" follows.
+fn note_played(core: &Core, id: &str, at: i64) {
+    // A file can be from the future when the clock was set back.
+    let at = at.min(crate::romm::now());
+    if core.launcher.records.get(id).last_played.is_some_and(|t| t >= at) {
+        return;
+    }
+    match core.launcher.records.update(id, |r| r.played_at(at)) {
+        Ok(true) => tell_games_changed(core.library.app()),
+        Ok(false) => {}
+        Err(e) => log::warn!("game {id}: could not note when it was played: {e}"),
+    }
+}
+
+fn tell_games_changed(app: Option<&AppHandle>) {
+    if let Some(app) = app {
+        let _ = tauri::Emitter::emit(app, "games-changed", ());
+    }
+}
+
 /// After a game: counts the time, brings its saves back and syncs them, frees the slot.
 async fn finish(
     app: &AppHandle,
@@ -653,6 +673,7 @@ async fn finish(
     if let Err(e) = launcher.records.update(&game.id, |r| r.add_session(seconds, ended)) {
         notes.push(format!("Play time was not saved: {e}"));
     }
+    tell_games_changed(Some(app));
     if matches!(completion, SessionCompletion::ReturnedToApp | SessionCompletion::GameClosed) {
         // Noted at launch already; noted again in case that failed. Unless the game watch saw
         // it close, Android can't tell whether the game closed: its saves sync once they stop

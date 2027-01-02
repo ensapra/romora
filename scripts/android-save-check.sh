@@ -67,6 +67,15 @@ start
 until_ok 60 log_has "started on" || fail "Romora did not start."
 scheduled() { adb shell dumpsys jobscheduler "$app" | grep -q "dev.romora.app.SaveCheckJob"; }
 until_ok 30 scheduled || fail "Opening Romora did not set up the background check."
+# Android hides notifications until they are allowed: Romora asks, and then the one that stays shows.
+asks() { adb shell dumpsys activity activities | grep -q "GrantPermissionsActivity"; }
+until_ok 30 asks || fail "Romora did not ask to show notifications."
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
+adb shell input keyevent KEYCODE_BACK
+start
+shown() { adb shell dumpsys notification --noredact | grep "NotificationRecord" | grep "pkg=$app" | grep -q "save_sync"; }
+until_ok 30 shown || fail "The notification of the background save sync does not show."
+echo "The notification shows."
 sleep 5
 adb shell input keyevent KEYCODE_HOME
 sleep 3
@@ -85,6 +94,10 @@ adb shell "touch -d @\$((\$(date +%s) - 120)) '$folder/Test Game.srm'"
 adb shell cmd jobscheduler run -f "$app" 4201 || fail "Android has no background check to run."
 uploaded() { [ "$(cat "$work/Test Game.srm" 2>/dev/null)" = "$1" ]; }
 until_ok 90 uploaded "level 2" || fail "The save did not reach RomM."
+# Last played is when that save was made, two minutes ago.
+played=$(adb shell "cat $data/play.json" | tr -dc '0-9a-z_:,' | sed -n 's/.*last_played:\([0-9]*\).*/\1/p')
+made=$(adb shell "stat -c %Y '$folder/Test Game.srm'" | tr -d '\r')
+[ -n "$played" ] && [ "$played" = "$made" ] || fail "Last played is '$played', but the save was made at $made."
 until_ok 60 log_has "Background save check done" || fail "The background check did not finish."
 log_has "started on" && fail "Romora's window opened during the background check."
 pid=$(adb shell pidof "$app")

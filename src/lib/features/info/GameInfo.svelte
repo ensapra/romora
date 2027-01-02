@@ -139,6 +139,9 @@
   /** The same wide pictures as behind Home. */
   const banners = $derived(wallpaperUrls({ console: game.platform, title: game.name, igdb: game.igdb }));
 
+  /** The list follows a game played while this is open; the details may know of play elsewhere. */
+  const lastPlayed = $derived(Math.max(details?.last_played ? Date.parse(details.last_played) / 1000 : 0, game.last_played ?? 0));
+
   function played(minutes: number | null | undefined) {
     if (minutes == null) return "—";
     if (minutes < 60) return minutes === 0 ? "Not yet" : `${minutes} min`;
@@ -195,8 +198,8 @@
     {#if details}
       <div><dt>Played</dt><dd>{played(details.minutes_played)}</dd></div>
       <!-- Playing writes a save, so one line covers both; the save only shows when never played here. -->
-      {#if details.last_played || !details.latest_save}
-        <div><dt>Last played</dt><dd>{details.last_played ? timeAgo(details.last_played) : "—"}</dd></div>
+      {#if lastPlayed || !details.latest_save}
+        <div><dt>Last played</dt><dd>{lastPlayed ? timeAgo(lastPlayed) : "—"}</dd></div>
       {:else}
         <div><dt>Latest save</dt><dd>{details.latest_save ? timeAgo(details.latest_save) : "—"}</dd></div>
       {/if}

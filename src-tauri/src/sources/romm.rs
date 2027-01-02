@@ -27,6 +27,11 @@ impl RommSource {
         lib.rom_for_source(&self.id, id)
     }
 
+    /// Only the first source's saves sync; another server's games have numbers of their own.
+    fn played(&self, lib: &Library) -> crate::saves::Played {
+        if self.legacy_ids { crate::saves::Played::load(&lib.folder(Place::Saves)) } else { Default::default() }
+    }
+
     async fn fresh_auth(&self, lib: &Library) -> Result<RommAuth, String> { lib.romm_auth_for_source(&self.id).await }
 
     pub async fn picture(&self, lib: &Library, path: &str) -> Result<String, String> {
@@ -48,7 +53,7 @@ fn artwork_names(rom: &Rom) -> Vec<String> {
     names
 }
 
-fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
+fn to_game(source: &RommSource, lib: &Library, played: &crate::saves::Played, rom: &Rom) -> Game {
     let id = source.game_id(rom);
     let cover = lib.cached_artwork(&id);
     let has_cover = cover.is_some()
@@ -66,7 +71,7 @@ fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
         has_cover,
         downloaded: lib.source_rom_local_path(&source.id, rom).is_file(),
         deletable: true,
-        last_played: rom.rom_user.as_ref().and_then(|u| u.last_played.as_deref()).and_then(romm::parse_time),
+        last_played: played.of(rom.id, rom.rom_user.as_ref().and_then(|u| u.last_played.as_deref())),
         save_only: false,
     }
 }
@@ -74,7 +79,8 @@ fn to_game(source: &RommSource, lib: &Library, rom: &Rom) -> Game {
 impl RomSource for RommSource {
     async fn games(&self, lib: &Library, refresh: bool) -> Result<Vec<Game>, String> {
         let roms = lib.roms_for_source(&self.id, refresh).await?;
-        Ok(roms.iter().map(|r| to_game(self, lib, r)).collect())
+        let played = self.played(lib);
+        Ok(roms.iter().map(|r| to_game(self, lib, &played, r)).collect())
     }
 
     async fn game_file(&self, lib: &Library, id: &str) -> Result<GameFile, String> {
@@ -126,7 +132,10 @@ impl RomSource for RommSource {
     async fn details(&self, lib: &Library, id: &str) -> Result<Details, String> {
         let rom = self.rom(lib, id)?;
         let auth = self.fresh_auth(lib).await?;
-        romm::details(&auth, rom.id).await
+        let mut details = romm::details(&auth, rom.id).await?;
+        let played = self.played(lib);
+        details.last_played = played.of(rom.id, details.last_played.as_deref()).map(crate::launcher::iso);
+        Ok(details)
     }
 }
 

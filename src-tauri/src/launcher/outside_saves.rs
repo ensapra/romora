@@ -116,11 +116,12 @@ async fn look(core: &Core, asks: &mut BTreeSet<String>, stable: Duration) -> boo
         if launcher.is_playing() {
             return false;
         }
+        let at = saved.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+        super::note_played(core, &game, at);
         // Waiting after a session already: that sync takes these too.
         if launcher.records.get(&game).pending_sync.is_some() {
             continue;
         }
-        let at = saved.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
         match launcher.records.update(&game, |r| r.wait_for_ended_session(at)) {
             Ok(()) => {
                 log::info!("game {game}: saved outside Romora; syncing");

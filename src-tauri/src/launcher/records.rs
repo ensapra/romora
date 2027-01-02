@@ -21,7 +21,8 @@ pub struct Record {
     pub seconds: u64,
     #[serde(default)]
     pub sessions: u32,
-    /// Unix seconds when the last session ended.
+    /// Unix seconds when it was last played: when the last session ended, or a later save was made
+    /// without Romora.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_played: Option<i64>,
     /// Unix seconds a session started whose saves are not synced yet (Android: Romora
@@ -102,6 +103,15 @@ impl Record {
         let open = [(self.pending_sync.unwrap_or(i64::MAX), None)];
         let sessions = if self.pending_sessions.is_empty() { &open[..] } else { &self.pending_sessions };
         sessions.iter().any(|(from, to)| at >= from.saturating_sub(2) as f64 && to.is_none_or(|to| at <= to as f64))
+    }
+
+    /// The game was played at `at` (unix seconds). Returns whether that is news.
+    pub fn played_at(&mut self, at: i64) -> bool {
+        let news = at > 0 && self.last_played.is_none_or(|t| at > t);
+        if news {
+            self.last_played = Some(at);
+        }
+        news
     }
 
     pub fn add_session(&mut self, seconds: u64, ended_at: i64) -> bool {
@@ -289,5 +299,14 @@ mod tests {
         assert_eq!(back.choice.as_deref(), Some("duckstation"));
         assert_eq!(back.seconds, 60);
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_save_made_without_romora_moves_last_played_only_forward() {
+        let mut r = Record::default();
+        assert!(r.add_session(600, 1000));
+        assert!(!r.played_at(900), "an older save");
+        assert!(r.played_at(5000));
+        assert_eq!((r.last_played, r.sessions, r.seconds), (Some(5000), 1, 600));
     }
 }
