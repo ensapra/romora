@@ -192,7 +192,9 @@ pub async fn sync_rom_reporting(
                         };
                         backup(saves_root, rom.id, name, Origin::Romm, &old)?;
                     }
-                    Ok(remote.store(rom.id, name, bytes).await?.updated_at)
+                    let at = remote.store(rom.id, name, bytes).await?.updated_at;
+                    super::uploads::sent(saves_root, rom, &at);
+                    Ok(at)
                 }
                 .await;
                 transfers.finished(&game_id, name, &done.as_ref().map(drop).map_err(Clone::clone));

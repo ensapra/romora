@@ -84,6 +84,7 @@ export async function playGame(g: Game) {
     await api.playGame(g.id, null, family() === "playstation" ? "playstation" : "xbox", ready.convert, ready.offline);
   } catch (e) {
     lib.playing = null;
+    patchGame(g.id, { last_played: g.last_played });
     lib.notice = `Could not play ${g.name}: ${e}`;
     revealMainWindow();
   }

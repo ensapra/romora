@@ -10,6 +10,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
+import android.webkit.WebView
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -43,6 +44,11 @@ class AppApkArgs {
  */
 @TauriPlugin
 class AndroidAppsPlugin(private val activity: Activity) : Plugin(activity) {
+  override fun load(webView: WebView) {
+    super.load(webView)
+    SaveWatch.openedIn(activity)
+  }
+
 
   /**
    * The launcher icon inside an APK Romora downloaded, for an emulator not installed yet

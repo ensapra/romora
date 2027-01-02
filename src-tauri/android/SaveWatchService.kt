@@ -1,5 +1,7 @@
 package dev.romora.app
 
+import android.Manifest
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +13,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
@@ -19,13 +22,23 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import java.lang.ref.WeakReference
 
 /** Turns [SaveWatchService] on and off: on while saves sync with RomM (src/background.rs). */
 object SaveWatch {
   private const val TAG = "RomoraSaveWatch"
   private const val ON = "instant"
+  private const val ASKED = "asked_to_notify"
+  /** Romora's window, to ask for notifications in. */
+  @Volatile
+  private var window = WeakReference<Activity>(null)
+
+  fun openedIn(activity: Activity) {
+    window = WeakReference(activity)
+  }
 
   /** Called whenever Romora opens or comes back to the front. */
   @JvmStatic
@@ -33,7 +46,25 @@ object SaveWatch {
     val app = context.applicationContext
     prefs(app).edit().putBoolean(ON, on == "true").apply()
     if (on != "true") app.stopService(Intent(app, SaveWatchService::class.java))
-    else if (!SaveWatchService.running) start(app)
+    else {
+      askToNotify()
+      // Also when it runs: Android only shows the notification once it is posted again after the
+      // player allowed it.
+      start(app)
+    }
+  }
+
+  /** Android 13+ hides every notification until the player allows them. Asked once. */
+  private fun askToNotify() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val activity = window.get() ?: return
+    val name = Manifest.permission.POST_NOTIFICATIONS
+    if (ContextCompat.checkSelfPermission(activity, name) == PackageManager.PERMISSION_GRANTED) return
+    activity.runOnUiThread {
+      if (activity.isFinishing || prefs(activity).getBoolean(ASKED, false)) return@runOnUiThread
+      prefs(activity).edit().putBoolean(ASKED, true).apply()
+      ActivityCompat.requestPermissions(activity, arrayOf(name), 4205)
+    }
   }
 
   fun isOn(context: Context) = prefs(context).getBoolean(ON, false)
@@ -168,8 +199,11 @@ class SaveWatchService : Service() {
 
   private fun notification(): Notification {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-        NotificationChannel(CHANNEL, "Save sync when a game closes", NotificationManager.IMPORTANCE_MIN).apply {
+      val manager = getSystemService(NotificationManager::class.java)
+      // Up to 0.1.4-beta.4, without an icon in the status bar. Android keeps a channel's importance.
+      manager?.deleteNotificationChannel("save_watch")
+      manager?.createNotificationChannel(
+        NotificationChannel(CHANNEL, "Save sync when a game closes", NotificationManager.IMPORTANCE_LOW).apply {
           description = "Shown while Romora waits for a game to close, so its saves sync with RomM right away."
           setShowBadge(false)
         },
@@ -187,7 +221,7 @@ class SaveWatchService : Service() {
       .setContentText(if (ask) "Tap to allow Usage access for Romora, so they also sync when you close a game." else null)
       .setContentIntent(open)
       .setOngoing(true)
-      .setPriority(NotificationCompat.PRIORITY_MIN)
+      .setPriority(NotificationCompat.PRIORITY_LOW)
       .setCategory(NotificationCompat.CATEGORY_SERVICE)
       .build()
   }
@@ -196,7 +230,7 @@ class SaveWatchService : Service() {
     @Volatile
     var running = false
     private const val TAG = "RomoraSaveWatch"
-    private const val CHANNEL = "save_watch"
+    private const val CHANNEL = "save_sync"
     private const val NOTICE = 4204
     private const val TICK_MS = 5_000L
     private const val OVERLAP_MS = 30_000L

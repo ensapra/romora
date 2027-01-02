@@ -606,3 +606,31 @@ fn newest_remote_wins_per_name() {
     let odd = newest_by_name(vec![RemoteSave { file_name: "a:b.srm".into(), ..mk(4, "2026-01-01T00:00:00Z") }]);
     assert!(odd.contains_key("a_b.srm"), "remote names pair with the sanitised local name");
 }
+
+/// RomM says a game was "last played" when it gets a save, whenever that save was made.
+#[test]
+fn an_upload_does_not_count_as_playing() {
+    let root = tmp("uploads");
+    let dir = game_dir(&root, &rom());
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.srm"), b"one").unwrap();
+    let time = |t: &str| crate::romm::parse_time(t);
+    let played = |said: &str| super::Played::load(&root).of(7, Some(said));
+    assert_eq!(played("2026-12-03T10:00:02Z"), time("2026-12-03T10:00:02Z"), "nothing sent yet");
+
+    let fake = Fake::default();
+    let mut rom = rom();
+    rom.rom_user = serde_json::from_str(r#"{"last_played":"2026-12-01T08:00:00Z"}"#).unwrap();
+    let send = |rom: &Rom| tauri::async_runtime::block_on(sync_rom(&fake, &root, rom, &HashMap::new())).unwrap();
+    assert_eq!(send(&rom).uploaded.len(), 1);
+    assert_eq!(played("2026-12-03T10:00:02Z"), time("2026-12-01T08:00:00Z"), "the upload's time");
+    assert_eq!(played("2026-12-03T12:00:00Z"), time("2026-12-03T12:00:00Z"), "played elsewhere since");
+    assert_eq!(super::Played::load(&root).of(8, Some("2026-12-03T10:00:02Z")), time("2026-12-03T10:00:02Z"), "another game");
+
+    // Sent again, with RomM's list now holding the first upload's time.
+    rom.rom_user = serde_json::from_str(r#"{"last_played":"2026-12-03T10:00:02Z"}"#).unwrap();
+    std::fs::write(dir.join("a.srm"), b"two").unwrap();
+    assert_eq!(send(&rom).uploaded.len(), 1);
+    assert_eq!(played("2026-12-03T10:00:03Z"), time("2026-12-01T08:00:00Z"));
+    std::fs::remove_dir_all(root).ok();
+}

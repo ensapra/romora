@@ -17,6 +17,7 @@ mod records;
 mod remote;
 mod saved_at;
 mod settings;
+mod uploads;
 #[cfg(test)]
 mod tests;
 
@@ -32,6 +33,7 @@ pub use settings::*;
 pub(crate) use files::{local_files, save_slot, set_aside, write_atomic};
 pub(crate) use saved_at::{made_at, remember as remember_saved_at, saved_at};
 pub(crate) use records::{META_DIR, forget_records, load_records, save_records};
+pub(crate) use uploads::Played;
 pub(crate) use remote::{InDownloads, Romm};
 
 use std::path::PathBuf;
